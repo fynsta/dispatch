@@ -4,6 +4,7 @@ import { NO_ALARM } from './events.js'
 import { htmlToText } from './format.js'
 import { calendarOf, fold, knownZone, stamp, text, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
+import { movedRule, parseRule } from './recur.js'
 
 /*
  * The calendars of Microsoft accounts, through Microsoft Graph with a token for CALENDAR_SCOPE of their own, so that the
@@ -267,12 +268,8 @@ export function ruleFrom({ pattern, range } = {}) {
   return parts.join(';')
 }
 
-/** A pattern for a series moved from the day `from` to `to`: a week's one weekday, or a month's one day, moves with it. */
-function moved(pattern, from, to) {
-  if (pattern.type === 'weekly' && pattern.daysOfWeek?.length === 1 && pattern.daysOfWeek[0] === WEEKDAYS[weekdayOf(from)]) return { ...pattern, daysOfWeek: [WEEKDAYS[weekdayOf(to)]] }
-  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth === Number(from.slice(8, 10))) return { ...pattern, dayOfMonth: Number(to.slice(8, 10)), ...(pattern.type === 'absoluteYearly' && { month: Number(to.slice(5, 7)) }) }
-  return pattern
-}
+/** A pattern for a series moved from the day `from` to `to`: the days it picks move by as many days (movedPattern). */
+const moved = (pattern, from, to) => movedPattern(pattern, Date.parse(from), Date.parse(to))
 
 const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
 
@@ -337,6 +334,36 @@ function bodyOf(draft, account) {
   return body
 }
 
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const ICAL_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const icalDay = (d) => ICAL_DAYS[DAYS.indexOf(d?.toLowerCase())]
+const INDEX = { first: 1, second: 2, third: 3, fourth: 4, last: -1 }
+
+/**
+ * A Graph recurrence pattern for a series whose first occurrence moves from the day `from` to the day `to` (UTC midnights):
+ * its days of the week, day of the month, week of the month and month move with it, as an RRULE's do (see movedRule).
+ */
+function movedPattern(pattern, from, to) {
+  const relative = /^relative/.test(pattern.type)
+  const byDay = (pattern.daysOfWeek ?? []).filter(icalDay).map((d) => `${relative ? (INDEX[pattern.index] ?? 1) : ''}${icalDay(d)}`)
+  const rule = [
+    `FREQ=${{ daily: 'DAILY', weekly: 'WEEKLY', absoluteMonthly: 'MONTHLY', relativeMonthly: 'MONTHLY', absoluteYearly: 'YEARLY', relativeYearly: 'YEARLY' }[pattern.type] ?? 'DAILY'}`,
+    `INTERVAL=${pattern.interval || 1}`,
+    ...(pattern.type !== 'daily' && byDay.length ? [`BYDAY=${byDay.join(',')}`] : []),
+    ...(/^absolute/.test(pattern.type) && pattern.dayOfMonth ? [`BYMONTHDAY=${pattern.dayOfMonth}`] : []),
+    ...(/Yearly$/.test(pattern.type) && pattern.month ? [`BYMONTH=${pattern.month}`] : []),
+    ...(icalDay(pattern.firstDayOfWeek) ? [`WKST=${icalDay(pattern.firstDayOfWeek)}`] : []),
+  ].join(';')
+  const moved = parseRule(movedRule(rule, from, to))
+  const out = { ...pattern }
+  if (pattern.daysOfWeek && pattern.type !== 'daily') out.daysOfWeek = moved.byDay.map((b) => DAYS[b.weekday])
+  if (relative && moved.byDay[0]?.nth) out.index = Object.keys(INDEX).find((k) => INDEX[k] === moved.byDay[0].nth) ?? 'last'
+  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth) out.dayOfMonth = moved.byMonthDay[0]
+  if (/Yearly$/.test(pattern.type) && pattern.month) out.month = moved.byMonth[0] + 1
+  if (pattern.firstDayOfWeek) out.firstDayOfWeek = DAYS[moved.wkst]
+  return out
+}
+
 /** The series an occurrence kept as `ics` is one of, or the event itself. */
 const seriesOf = ({ href, ics }) => ics?.match(new RegExp(`^${SERIES}:(.+)$`, 'm'))?.[1].trim() ?? href
 
@@ -373,8 +400,8 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const begins = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`) + by
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
-    // The series starts on the day its first occurrence now does, on the clock its start is given in, and a week's one
-    // day moves with it.
+    // The series starts on the day its first occurrence now does, on the clock its start is given in, and the days its
+    // pattern picks move by as many days.
     const startDate = body.start.dateTime.slice(0, 10)
     if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: moved(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)

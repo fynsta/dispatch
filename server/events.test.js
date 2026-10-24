@@ -109,6 +109,21 @@ describe('changing an event', () => {
     ])
   })
 
+  it('moves the weekdays and days of the month a rule picks when every occurrence moves to another day', () => {
+    const event = (rule, start) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:review@example.com', `DTSTART;TZID=Europe/Berlin:${start}T100000`, `DTEND;TZID=Europe/Berlin:${start}T110000`, `RRULE:${rule}`, 'SUMMARY:Review', 'END:VEVENT', 'END:VCALENDAR'])
+    const at = (start, end) => ({ uid: 'review@example.com', key: start, was: { start, end } })
+    // Mondays, from the second, moved to Tuesday: every one is on a Tuesday, not only the first.
+    const weekly = changeEvent(event('FREQ=WEEKLY;BYDAY=MO;COUNT=3', '20261026'), at('2026-11-02T09:00:00.000Z', '2026-11-02T10:00:00.000Z'), { start: '2026-11-03T09:00:00.000Z', end: '2026-11-03T10:00:00.000Z' }, { which: 'all' }).ics
+    expect(weekly).toContain('RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=3')
+    expect(occurrences(weekly).map((o) => o.start)).toEqual(['2026-10-27T09:00:00.000Z', '2026-11-03T09:00:00.000Z', '2026-11-10T09:00:00.000Z'])
+    // The 31st of each month, a day later, is the first; and a series made all day moves its days as well.
+    const monthly = changeEvent(event('FREQ=MONTHLY;BYMONTHDAY=31', '20261031'), at('2026-10-31T09:00:00.000Z', '2026-10-31T10:00:00.000Z'), { start: '2026-11-01T09:00:00.000Z', end: '2026-11-01T10:00:00.000Z' }, { which: 'all' }).ics
+    expect(monthly).toContain('RRULE:FREQ=MONTHLY;BYMONTHDAY=1')
+    expect(occurrences(monthly).map((o) => o.start)).toEqual(['2026-11-01T09:00:00.000Z'])
+    const allDay = changeEvent(event('FREQ=WEEKLY;BYDAY=MO;COUNT=3', '20261026'), at('2026-11-02T09:00:00.000Z', '2026-11-02T10:00:00.000Z'), { start: '2026-11-04', end: '2026-11-05', allDay: true }, { which: 'all' }).ics
+    expect(occurrences(allDay).map((o) => o.start)).toEqual(['2026-10-28', '2026-11-04', '2026-11-11'])
+  })
+
   it('keeps the occurrences left out and changed apart when every occurrence goes from a time of day to all day, and back', () => {
     const at = (start, end) => ({ uid: 'standup@example.com', key: start, was: { start, end } })
     const without = withoutOccurrence(weekly, second)

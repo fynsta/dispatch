@@ -251,3 +251,54 @@ function occursAt(master, zones, key) {
 
 /** A changed occurrence is one time, whatever rule its lines repeat. */
 const withoutRepeats = (event) => ({ ...event, lines: event.lines.filter((l) => !['RRULE', 'RDATE', 'EXDATE'].includes(l.name)) })
+
+/**
+ * Where a day falls in its month, as BYDAY counts weekdays (1 the first): from the start, or from the end (-1, the last)
+ * when `fromEnd` and it is in the month's last seven days.
+ */
+function positionIn(wall, fromEnd) {
+  const date = new Date(wall)
+  const length = daysIn(date.getUTCFullYear(), date.getUTCMonth())
+  return fromEnd && length - date.getUTCDate() < 7 ? -1 : Math.ceil(date.getUTCDate() / 7)
+}
+
+/**
+ * An RRULE's value for a series whose first occurrence moves from the day `from` to the day `to` (wall midnights, in ms, read
+ * as UTC): the weekdays and days of the month it picks move by as many days, so that every occurrence moves with the first,
+ * into another week or month as well. What picks the day the series started on picks the day it now starts on, its place in
+ * the month (BYDAY=1MO, BYMONTHDAY=31 or -1) worked out there again; another day the rule picks moves by as many days.
+ */
+export function movedRule(value, from, to) {
+  const days = Math.round((to - from) / DAY)
+  if (!days) return value
+  const rule = parseRule(value)
+  const [was, now] = [new Date(from), new Date(to)]
+  const monthly = rule.freq === 'MONTHLY' || (rule.freq === 'YEARLY' && rule.byMonth.length > 0)
+  const parts = value.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1)])
+  const set = (name, v) => {
+    const at = parts.findIndex(([k]) => k === name)
+    if (at >= 0) parts[at][1] = v
+    else parts.push([name, v])
+  }
+  if (rule.byDay.length) {
+    const byDay = rule.byDay.map(({ nth, weekday: wd }) => {
+      const moved = WEEKDAYS[mod(wd + days, 7)]
+      if (!nth) return moved
+      const own = monthly && wd === was.getUTCDay() && positionIn(from, nth < 0) === nth
+      return `${own ? positionIn(to, nth < 0) : nth}${moved}`
+    })
+    set('BYDAY', byDay.join(','))
+    // Weeks that alternate begin as many days later, so that the days of one week stay in one.
+    if (rule.freq === 'WEEKLY' && rule.interval > 1) set('WKST', WEEKDAYS[mod(rule.wkst + days, 7)])
+  }
+  if (rule.byMonthDay.length) {
+    const length = (date) => daysIn(date.getUTCFullYear(), date.getUTCMonth())
+    const own = (n) => (n > 0 ? n : length(was) + 1 + n) === was.getUTCDate()
+    const fromEnd = positionIn(to, true) === -1
+    const moved = (n) => (n > 0 ? mod(n - 1 + days, 31) + 1 : -(mod(-n - 1 - days, 31) + 1))
+    set('BYMONTHDAY', rule.byMonthDay.map((n) => (!own(n) ? moved(n) : n < 0 && fromEnd ? now.getUTCDate() - length(now) - 1 : now.getUTCDate())).join(','))
+  }
+  const months = now.getUTCFullYear() * 12 + now.getUTCMonth() - (was.getUTCFullYear() * 12 + was.getUTCMonth())
+  if (rule.byMonth.length && months) set('BYMONTH', rule.byMonth.map((m) => mod(m + months, 12) + 1).join(','))
+  return parts.map(([k, v]) => `${k}=${v}`).join(';')
+}

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { movedRule } from './recur.js'
 import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
 
@@ -177,6 +178,12 @@ function redated(l, zones, by) {
   return line(`${l.name}${Object.entries(l.params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${values.join(',')}`)
 }
 
+/** An event's rule once its start has moved from the line `before`: the days it picks move by as many days as its start. */
+function rerule(event, before, zones) {
+  const [from, to] = [dayOf(before, zones), dayOf(first(event, 'DTSTART'), zones)]
+  event.lines = event.lines.map((l) => (l.name === 'RRULE' ? line(`RRULE:${movedRule(l.value, from, to)}`) : l))
+}
+
 /**
  * A RECURRENCE-ID or EXDATE written as `start`, a DTSTART, writes times: each of its days `by` ms later, as a day alone or at
  * the start's time of day in its zone, as the occurrences of an event that has moved from all day to a time, or back, are.
@@ -224,7 +231,9 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     if (start && start.allDay === allDay) {
       const begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(ms(start.at) + by).toISOString()
       const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
+      const before = first(master, 'DTSTART')
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
+      rerule(master, before, zones)
       master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by) : l))
       const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
       for (const change of changes.values()) {
@@ -243,6 +252,7 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     const days = dayOf(starts, zones) - wasDay
     const like = (l) => retimed(l, starts, zones, days)
     master.lines = master.lines.map((l) => (['DTSTART', 'DTEND'].includes(l.name) ? redated(l, zones, first0 - wasDay) : l.name === 'EXDATE' ? like(l) : l))
+    rerule(master, before, zones)
     const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
     for (const change of changes.values()) {
       const key = first(change, 'RECURRENCE-ID')

@@ -310,6 +310,22 @@ describe('writing to Microsoft calendars', () => {
     expect(written[3]).toEqual({ method: 'DELETE', path: '/me/events/standup-series', body: null })
   })
 
+  it('moves the days the series’ pattern picks when the whole series moves to another day', async () => {
+    const series = (pattern, start) => ({ id: 'review-series', start: { dateTime: `${start}T09:00:00.0000000`, timeZone: 'UTC' }, end: { dateTime: `${start}T10:00:00.0000000`, timeZone: 'UTC' }, recurrence: { pattern, range: { type: 'noEnd', startDate: start } } })
+    const resource = (key) => ({ href: 'review-1', repeats: true, was: { start: key, end: key }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:review\r\nX-DISPATCH-SERIES:review-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' })
+    // Mondays, moved to Tuesday from the second.
+    stored['review-series'] = series({ type: 'weekly', interval: 1, daysOfWeek: ['monday'], firstDayOfWeek: 'sunday' }, '2026-10-26')
+    await mscal.update(account, calendar, resource('2026-11-02T09:00:00.000Z'), { start: '2026-11-03T09:00:00.000Z', end: '2026-11-03T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[0].body.recurrence).toEqual({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['tuesday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-10-27' } })
+    // The 31st, a day later, is the 1st; the last Friday, three days later, the first Monday.
+    stored['review-series'] = series({ type: 'absoluteMonthly', interval: 1, dayOfMonth: 31 }, '2026-10-31')
+    await mscal.update(account, calendar, resource('2026-10-31T09:00:00.000Z'), { start: '2026-11-01T09:00:00.000Z', end: '2026-11-01T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[1].body.recurrence.pattern).toEqual({ type: 'absoluteMonthly', interval: 1, dayOfMonth: 1 })
+    stored['review-series'] = series({ type: 'relativeMonthly', interval: 1, daysOfWeek: ['friday'], index: 'last' }, '2026-10-30')
+    await mscal.update(account, calendar, resource('2026-10-30T09:00:00.000Z'), { start: '2026-11-02T09:00:00.000Z', end: '2026-11-02T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[2].body.recurrence.pattern).toEqual({ type: 'relativeMonthly', interval: 1, daysOfWeek: ['monday'], index: 'first' })
+  })
+
   it('names an occurrence’s series, and keeps its reminder, or none', async () => {
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
     await calendars.refreshNow()

@@ -1,7 +1,8 @@
 import { needsAccess } from './apis.js'
-import { block, calendarOf, components, first, fold, stamp, wallIn } from './ical.js'
+import { block, calendarOf, components, DAY, first, fold, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule } from './events.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
+import { movedRule } from './recur.js'
 
 /*
  * The calendars of Google accounts, through the Google Calendar API with the token the account signed in with: the
@@ -237,6 +238,13 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const zone = master.start?.timeZone ?? draft.timeZone
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
     body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, 86_400_000)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
+    // The days its rule picks move by as many days as its start, on the start's own clock.
+    const dayOf = (instant) => {
+      const wall = !draft.allDay && knownZone(zone) && wallIn(instant, zone)
+      return Math.floor((wall ? wallMs(wall) : instant) / DAY) * DAY
+    }
+    const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
+    if (master.recurrence && before !== after) body.recurrence = master.recurrence.map((r) => r.replace(/^RRULE:(.*)$/i, (_, rule) => `RRULE:${movedRule(rule, before, after)}`))
   }
   const id = one ? instanceId(href, key) : href
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })

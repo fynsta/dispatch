@@ -231,6 +231,16 @@ describe('writing to Google calendars', () => {
     expect(written[3]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/standup' })
   })
 
+  it('moves the weekdays the series’ rule picks when the whole series moves to another day', async () => {
+    events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'], start: { dateTime: '2026-10-26T10:00:00+01:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-26T11:00:00+01:00', timeZone: 'Europe/Berlin' } }]
+    const resource = { href: 'review', key: '2026-11-09T09:00:00.000Z', was: { start: '2026-11-09T09:00:00.000Z', end: '2026-11-09T10:00:00.000Z' }, repeats: true }
+    await gcal.update(account, calendar, resource, { start: '2026-11-10T09:00:00.000Z', end: '2026-11-10T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-27T09:00:00.000Z', timeZone: 'Europe/Berlin' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'] })
+    // Later on the same day, the rule stays as it was.
+    await gcal.update(account, calendar, resource, { start: '2026-11-09T11:00:00.000Z', end: '2026-11-09T12:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[1].body.recurrence).toBeUndefined()
+  })
+
   it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {
     await gcal.remove(account, calendar, { href: 'lunch', key: iso(soon + 3 * HOUR), repeats: false }, { which: 'one' })
     expect(written[0]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/lunch', params: { sendUpdates: 'all' } })

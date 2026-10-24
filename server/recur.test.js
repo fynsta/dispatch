@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calendarOf, time } from './ical.js'
-import { expand, occurrencesOf } from './recur.js'
+import { expand, movedRule, occurrencesOf } from './recur.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const calendar = (...events) => calendarOf(crlf(['BEGIN:VCALENDAR', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR']))
@@ -186,5 +186,34 @@ describe('expand', () => {
   it('keeps events apart by their UID', () => {
     const { events, zones } = calendar(weekly, ['UID:lunch', 'DTSTART:20261021T110000Z', 'DTEND:20261021T120000Z'])
     expect(expand(events, zones, at('2026-10-19'), at('2026-10-26')).map((o) => o.uid)).toEqual(['standup', 'lunch'])
+  })
+})
+
+describe('a rule moved with its series', () => {
+  const moved = (rule, from, to) => movedRule(rule, at(from), at(to))
+
+  it('moves the weekdays it picks by as many days, into the next week too, and alternate weeks with them', () => {
+    expect(moved('FREQ=WEEKLY;BYDAY=MO;COUNT=3', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;BYDAY=TU;COUNT=3')
+    expect(moved('FREQ=WEEKLY;BYDAY=MO,WE,FR', '2026-10-26', '2026-10-25')).toBe('FREQ=WEEKLY;BYDAY=SU,TU,TH')
+    expect(moved('FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU', '2026-10-24', '2026-10-25')).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=TU')
+    // Saturday and Sunday every other week, a day later, are still one weekend's Sunday and the Monday after it.
+    const { events, zones } = calendar(['UID:x', 'DTSTART:20261025T090000Z', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=TU;COUNT=4'])
+    expect(occurrencesOf(events[0], zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start.slice(0, 10))).toEqual(['2026-10-25', '2026-10-26', '2026-11-08', '2026-11-09'])
+  })
+
+  it('moves a day of the month into the next month, and the last day or weekday of the month stays the last', () => {
+    expect(moved('FREQ=MONTHLY;BYMONTHDAY=31', '2026-10-31', '2026-11-01')).toBe('FREQ=MONTHLY;BYMONTHDAY=1')
+    expect(moved('FREQ=MONTHLY;BYMONTHDAY=1,15', '2026-10-15', '2026-10-17')).toBe('FREQ=MONTHLY;BYMONTHDAY=3,17')
+    expect(moved('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-10-31', '2026-10-30')).toBe('FREQ=MONTHLY;BYMONTHDAY=-2')
+    expect(moved('FREQ=MONTHLY;BYDAY=-1FR', '2026-10-30', '2026-10-29')).toBe('FREQ=MONTHLY;BYDAY=-1TH')
+    // The first Monday, a day earlier, is the first Sunday; the last Friday, three days later, the first Monday after it.
+    expect(moved('FREQ=MONTHLY;BYDAY=1MO', '2026-10-05', '2026-10-04')).toBe('FREQ=MONTHLY;BYDAY=1SU')
+    expect(moved('FREQ=MONTHLY;BYDAY=-1FR', '2026-10-30', '2026-11-02')).toBe('FREQ=MONTHLY;BYDAY=1MO')
+    expect(moved('FREQ=YEARLY;BYMONTH=10;BYDAY=-1SA', '2026-10-31', '2026-11-01')).toBe('FREQ=YEARLY;BYMONTH=11;BYDAY=1SU')
+  })
+
+  it('leaves a rule that picks no days, or a series that keeps its day, as it was', () => {
+    expect(moved('FREQ=WEEKLY;COUNT=4', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;COUNT=4')
+    expect(moved('FREQ=WEEKLY;BYDAY=MO', '2026-10-26', '2026-10-26')).toBe('FREQ=WEEKLY;BYDAY=MO')
   })
 })
