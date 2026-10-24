@@ -138,6 +138,7 @@ type ServerEvent =
   | { type: 'server' }
   | { type: 'update'; update: Updates }
   | { type: 'calendar' }
+  | { type: 'address-books' }
   | { type: 'tasks' }
   // A task's notification clicked: that task in Tasks, or without one, Today.
   | { type: 'task'; id?: string }
@@ -663,6 +664,8 @@ export function App() {
       calendar.refreshCalendars()
     } else if (event.type === 'tasks') {
       tasks.refreshTasks()
+    } else if (event.type === 'address-books') {
+      people.addressBooksChanged()
     } else if (event.type === 'task') {
       setOverlay(null)
       if (event.id) tasks.showTask(event.id)

@@ -3,6 +3,7 @@
   "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" }],
   "signature": "Mila",
   "allowed": { "mila@northwind.test": ["tasks"] },
+  "denied": { "mila@gmail.com": ["tasks"] },
   "taskLists": {
     "mila@gmail.com": [
       {

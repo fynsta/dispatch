@@ -340,7 +340,7 @@ describe('managing task lists', () => {
 
   it('shows a Google account’s tasks once asked, and its lists in Tasks', async () => {
     const server = await openLists(true)
-    fireEvent.click(screen.getByRole('button', { name: /Show its tasks from Google Tasks/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Access its tasks/ }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === 'accounts/g1/tasks')).toBe(true))
     await screen.findByRole('button', { name: 'Stop showing its tasks' })
     expect(screen.getByRole('switch', { name: 'Show My Tasks' })).toBeChecked()
@@ -348,7 +348,7 @@ describe('managing task lists', () => {
 
   it('offers to sign in again while Google has not allowed it', async () => {
     await openLists(false)
-    fireEvent.click(screen.getByRole('button', { name: /Show its tasks from Google Tasks/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Access its tasks/ }))
     await screen.findByRole('button', { name: 'Sign in to Google again' })
   })
 

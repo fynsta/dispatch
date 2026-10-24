@@ -34,9 +34,8 @@ export default {
     'Google- und Outlook-Kontakte kommen mit ihren Konten. CardDAV-Server (iCloud, Fastmail, Nextcloud) erscheinen in Personen und bei Adressvorschlägen; ein LDAP-Verzeichnis wird beim Tippen eines Namens durchsucht.',
   'None yet.': 'Noch keine.',
   'Your accounts': 'Deine Konten',
-  'Read the contacts of {address}': 'Kontakte von {address} lesen',
   'Not read yet': 'Noch nicht gelesen',
-  'Read its contacts': 'Seine Kontakte lesen',
+  'Access its contacts': 'Auf seine Kontakte zugreifen',
   'Its contacts couldn’t be read.': 'Seine Kontakte ließen sich nicht lesen.',
   'Other address books': 'Weitere Adressbücher',
 } satisfies Record<string, string>

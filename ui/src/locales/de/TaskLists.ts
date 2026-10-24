@@ -5,7 +5,8 @@ export default {
   'Its task lists show once its calendars do, from the same server.': 'Seine Aufgabenlisten erscheinen, sobald seine Kalender es tun, vom selben Server.',
   'No lists yet.': 'Noch keine Listen.',
   'Stop showing its tasks': 'Seine Aufgaben nicht mehr zeigen',
-  'Show its tasks from {source}': 'Seine Aufgaben aus {source} zeigen',
+  'Access its tasks': 'Auf seine Aufgaben zugreifen',
+  '{source}, not shown': '{source}, nicht eingeblendet',
   'Fetch all again': 'Alle neu laden',
   'Show {name}': '{name} einblenden',
   'Apple’s Reminders': 'Apples Erinnerungen',
@@ -19,5 +20,4 @@ export default {
     'Dispatch darf deine Erinnerungen nicht sehen. Erlaube es unter „Datenschutz & Sicherheit“ → „Erinnerungen“ und zeige sie dann erneut.',
   'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
   'Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.': 'Rechtsklick auf eine Liste in „Aufgaben“ oder ⌘K legt eine an, benennt sie um, färbt oder löscht sie.',
-  'Not shown': 'Nicht eingeblendet',
 } satisfies Record<string, string>

@@ -234,11 +234,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     spotlight.soon(5_000)
   }
 
-  // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
-  // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
   // Shows an account's calendars: a Google or Microsoft account's from its provider, once it has allowed Dispatch them; an IMAP account's from its
-  // host's CalDAV server at `url` or where the host usually keeps it.
-  // `quietly`, unless they were shown or stopped while it asked.
+  // host's CalDAV server at `url` or where the host usually keeps it. `quietly`, unless they were shown or stopped while it asked.
   async function showCalendars(account, url, { quietly = false } = {}) {
     const home = account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, url)
     const now = getAccount(account.id)
@@ -252,26 +249,57 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     return saved
   }
 
-  // An account's calendars show on their own where it already allows them, once a run, unless they were shown or stopped
-  // before (`calendar` null). An IMAP account whose host keeps none isn't asked again; a Google or Microsoft account is at
-  // the next start or sign-in, as it may allow them by then. A Dispatch server shows what the Mac it is linked to shows.
-  const calendarsTried = new Set()
-  const showCalendarsIfAllowed = (account) => {
-    if (account.calendar !== undefined || bookingPages || !calendarOn() || calendarsTried.has(account.id)) return
-    calendarsTried.add(account.id)
-    showCalendars(account, undefined, { quietly: true }).catch((error) => {
-      const now = listAccounts().find((a) => a.id === account.id)
-      if (account.kind === 'password' && now?.calendar === undefined) saveAccount({ ...now, calendar: null })
-      log.info('calendars: not shown on their own', { account: account.id, error })
-    })
+  // Shows a Google or Microsoft account's tasks, once it allows Dispatch them; an IMAP account's come with its calendars.
+  // `quietly`, unless they were shown or stopped while it asked.
+  async function showTasks(account, { quietly = false } = {}) {
+    if (account.kind === 'google') await gtasks.checkAccess(account)
+    else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
+    else throw Object.assign(new Error('An IMAP account’s tasks show with its calendars.'), { status: 400 })
+    const now = getAccount(account.id)
+    if (quietly && now.tasks !== undefined) return now
+    const saved = saveAccount({ ...now, tasks: true })
+    log.info('tasks: shown for an account', { account: account.id })
+    await tasks.refreshNow(account.id)
+    broadcast({ type: 'tasks' })
+    return saved
   }
 
+  // Reads an IMAP account's contacts where its host keeps them, signing in as the account; Google's and Outlook's come
+  // with the account (pictures.js).
+  async function readContacts(account) {
+    if (addressBooks.list().some((b) => b.account === account.id)) return
+    await addressBooks.add({ kind: 'carddav', account: account.id })
+    log.info('address books: read an account’s contacts', { account: account.id })
+    broadcast({ type: 'address-books' })
+  }
+
+  // What an account allows Dispatch besides its mail shows on its own, once a run: its calendars, a Google or Microsoft
+  // account's tasks and an IMAP account's contacts, unless they were shown or stopped before (`calendar` or `contacts`
+  // null, `tasks` false). What an IMAP account's host doesn't keep isn't looked for again; a Google or Microsoft account is
+  // asked again at the next start or sign-in, as it may allow it by then. A Dispatch server shows what the Mac it is
+  // linked to shows.
+  const tried = new Set()
+  const showWhatIsAllowed = (account) => {
+    if (bookingPages || tried.has(account.id)) return
+    tried.add(account.id)
+    const leaveBe = (field, none) => (error) => {
+      const now = listAccounts().find((a) => a.id === account.id)
+      if (account.kind === 'password' && now?.[field] === undefined) saveAccount({ ...now, [field]: none })
+      log.info(`${field}: not shown on its own`, { account: account.id, error })
+    }
+    if (account.calendar === undefined && calendarOn()) showCalendars(account, undefined, { quietly: true }).catch(leaveBe('calendar', null))
+    if (account.tasks === undefined && account.kind !== 'password' && tasksOn()) showTasks(account, { quietly: true }).catch(leaveBe('tasks', false))
+    if (account.contacts === undefined && account.kind === 'password' && settings().people !== false) readContacts(account).catch(leaveBe('contacts', null))
+  }
+
+  // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
+  // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
   const swept = new Set()
   const synced = new Set()
   const watchAll = () =>
     listAccounts().forEach((account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
-      showCalendarsIfAllowed(account)
+      showWhatIsAllowed(account)
       const changed = (account) => sync.soon(account, 'INBOX')
       mail.watch(account, async (account, arrived, { uidvalidity } = {}) => {
         // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
@@ -490,7 +518,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const signIn = signInStatus(req.query.state)
       pictures.forget(signIn.accountId)
       identities.forget(signIn.accountId)
-      calendarsTried.delete(signIn.accountId)
+      tried.delete(signIn.accountId)
       mailbox.forget(signIn.accountId)
       const missing = await leftOut(signIn)
       res.send(
@@ -1620,17 +1648,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Shows a Google or Microsoft account's tasks, once it allows Dispatch them, and no longer; an IMAP account's come with
   // its calendars.
-  app.post('/api/accounts/:id/tasks', async (req, res) => {
-    const account = getAccount(req.params.id)
-    if (account.kind === 'google') await gtasks.checkAccess(account)
-    else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
-    else return res.status(400).json({ error: 'An IMAP account’s tasks show with its calendars.' })
-    const saved = saveAccount({ ...account, tasks: true })
-    log.info('tasks: shown for an account', { account: account.id })
-    await tasks.refreshNow(account.id)
-    broadcast({ type: 'tasks' })
-    res.json(shown(saved))
-  })
+  app.post('/api/accounts/:id/tasks', async (req, res) => res.json(shown(await showTasks(getAccount(req.params.id)))))
 
   app.delete('/api/accounts/:id/tasks', (req, res) => {
     const { tasks: _, ...account } = getAccount(req.params.id)
@@ -1859,8 +1877,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.post('/api/address-books/:id/refresh', async (req, res) => res.json(await addressBooks.refresh(req.params.id)))
 
+  // An IMAP account's own, once removed, isn't read again on its own.
   app.delete('/api/address-books/:id', (req, res) => {
+    const owner = addressBooks.list().find((b) => b.id === req.params.id)?.account
     addressBooks.remove(req.params.id)
+    if (owner && listAccounts().some((a) => a.id === owner)) saveAccount({ ...getAccount(owner), contacts: null })
     res.json({})
   })
 

@@ -147,9 +147,9 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
                 {lists && !own.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
               </>
             ) : (
-              <Offer text={t('Not shown')}>
+              <Offer text={t('{source}, not shown', { source: SOURCE[account.kind as keyof typeof SOURCE] })}>
                 <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                  <CircleCheck size={15} /> {t('Show its tasks from {source}', { source: SOURCE[account.kind as keyof typeof SOURCE] })}
+                  <CircleCheck size={15} /> {t('Access its tasks')}
                 </button>
               </Offer>
             )}

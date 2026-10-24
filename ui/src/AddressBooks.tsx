@@ -225,8 +225,8 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
                   form
                 ) : (
                   <Offer text={t('Not read yet')}>
-                    <button className="ghost" disabled={busy !== null} aria-label={t('Read the contacts of {address}', { address: account.email })} onClick={() => findFor(account)}>
-                      <BookUser size={15} /> {t('Read its contacts')}
+                    <button className="ghost" disabled={busy !== null} onClick={() => findFor(account)}>
+                      <BookUser size={15} /> {t('Access its contacts')}
                     </button>
                   </Offer>
                 ))}

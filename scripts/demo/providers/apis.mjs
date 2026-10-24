@@ -28,7 +28,8 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
 
 /**
  * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
- * list of { name, email, organization }) and `allowed` (by account address: PERMISSIONS ids granted besides sign-in's).
+ * list of { name, email, organization }), `allowed` (by account address: PERMISSIONS ids granted besides sign-in's) and
+ * `denied` (by account address: those of sign-in's it didn't allow).
  * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
@@ -39,12 +40,12 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
       // With `welcome`, nothing is granted until the consent screen allows it, mail too.
-      const ids = new Set(welcome ? [] : [...PERMISSIONS[a.kind].filter((p) => p.atSignIn).map((p) => p.id), ...(allowed[a.email] ?? [])])
+      const ids = new Set(welcome ? [] : [...PERMISSIONS[a.kind].filter((p) => p.atSignIn && !denied[a.email]?.includes(p.id)).map((p) => p.id), ...(allowed[a.email] ?? [])])
       return [a.email, new Set([...(a.kind === 'google' && !welcome ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
     }),
   )

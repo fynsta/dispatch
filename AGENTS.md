@@ -93,7 +93,7 @@ To show your change:
    address and token the driver finds in `servers.dispatch` to link to; what it holds is printed (`dispatch-server.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
    Microsoft's sign-in and APIs answered on this Mac (`scripts/demo/providers/`). The seed gives each account a `kind`,
-   `contacts` and `allowed` (permissions granted beyond signing in's) by address; signing in again shows a consent screen
+   `contacts`, `allowed` (permissions granted beyond signing in's) and `denied` (signing in's left unticked) by address; signing in again shows a consent screen
    that `consent()` clicks through, and the contacts saved are printed (`save-to-contacts.js`, `labels.js`).
 3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
    look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or

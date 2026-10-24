@@ -79,7 +79,7 @@ describe('address books', () => {
     })
     // Google's contacts come with the account.
     expect(screen.queryByRole('button', { name: /me@gmail.com/ })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Read the contacts of me@icloud.com' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Access its contacts' }))
     await screen.findByText('There is no contacts server at icloud.com.')
     expect(server.requests('POST address-books')[0].body).toEqual({ kind: 'carddav', account: 'a1' })
     type('Server', 'contacts.icloud.com')

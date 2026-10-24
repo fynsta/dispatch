@@ -24,7 +24,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   await until('the sheet', () => $('.address-books'))
   await sleep(1200)
   await say('An IMAP account’s contacts, with its own sign-in')
-  await click(button('Read the contacts of'))
+  await click(button('Access its contacts'))
   // test.local is looked up over mDNS, which takes a few seconds to say it isn't there.
   await until('the server asked for', () => input('Server'), 60000)
   seen.push(`not found where the host usually keeps them: ${$('.address-books .error')?.textContent}`)

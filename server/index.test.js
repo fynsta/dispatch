@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startAiStub } from '../test/ai-stub.js'
 import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
-import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
+import { getSecret, listAccounts, saveAccount, saveAddressBooks, setSecret, settings } from './accounts.js'
 import * as booking from './booking.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
@@ -76,8 +76,8 @@ const mocks = vi.hoisted(() => {
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn() },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onAlert: fn() },
-    // Whether an account allows its calendars, which no test may ask a real server.
-    calendarAccess: { find: fn(), google: fn(), microsoft: fn() },
+    // Whether an account allows its calendars, tasks and contacts, which no test may ask a real server.
+    calendarAccess: { find: fn(), google: fn(), microsoft: fn(), googleTasks: fn(), microsoftTasks: fn(), contacts: fn() },
   }
 })
 
@@ -93,6 +93,13 @@ vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
 vi.mock('./caldav.js', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
 vi.mock('./gcal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
 vi.mock('./mscal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
+vi.mock('./gtasks.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.googleTasks }))
+vi.mock('./mstodo.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoftTasks }))
+// Adding an address book for an account is mocked; adding one with its own sign-in stays as it is.
+vi.mock('./addressbooks.js', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : real.add(book)) }
+})
 
 const { mail, smtp, schedule, oauth, pictures, identities, caller, calendarAccess } = mocks
 const token = 'secret-token'
@@ -1618,6 +1625,30 @@ describe('an account’s calendars, shown on their own', () => {
     await fetch(`${base}/oauth/callback?state=s1&code=c1`)
     await api('accounts')
     await vi.waitFor(() => expect(calendarOf('later-1')).toEqual({ url: 'https://graph.microsoft.com/v1.0' }))
+  })
+
+  it('shows a Google account’s tasks where it allows them, and not once they were stopped', async () => {
+    calendarAccess.googleTasks.mockResolvedValue(undefined)
+    saveAccount({ ...google, id: 'tasks-1', email: 'tasks@gmail.com', username: 'tasks@gmail.com' })
+    saveAccount({ ...google, id: 'tasks-2', email: 'notasks@gmail.com', username: 'notasks@gmail.com', tasks: false })
+    await api('accounts')
+    await vi.waitFor(() => expect(listAccounts().find((a) => a.id === 'tasks-1')?.tasks).toBe(true))
+    expect(calendarAccess.googleTasks.mock.calls.map(([a]) => a.id)).toEqual(['tasks-1'])
+    expect(listAccounts().find((a) => a.id === 'tasks-2')?.tasks).toBe(false)
+  })
+
+  it('reads an IMAP account’s contacts where its host keeps them, and not again once removed', async () => {
+    const one = account('contacts@example.com')
+    calendarAccess.contacts.mockImplementation(async ({ account: id }) => {
+      const book = { id: 'book-own', kind: 'carddav', name: 'contacts@example.com', url: 'https://dav.example.com/', username: null, account: id, base: null, added: new Date().toISOString() }
+      saveAddressBooks([book])
+      return book
+    })
+    await api('accounts')
+    await vi.waitFor(() => expect(calendarAccess.contacts).toHaveBeenCalledWith(expect.objectContaining({ kind: 'carddav', account: one.id })))
+    expect((await api('address-books')).body.map((b) => b.id)).toEqual(['book-own'])
+    await api('address-books/book-own', undefined, 'DELETE')
+    expect(listAccounts().find((a) => a.id === one.id)?.contacts).toBeNull()
   })
 
   it('looks once for an IMAP account’s calendar server, and leaves it be where there is none', async () => {
