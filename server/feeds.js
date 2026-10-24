@@ -20,7 +20,7 @@ import { t } from './words.js'
  */
 
 export const ID = 'feeds'
-const VERSION = 7
+const VERSION = 8
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -39,6 +39,8 @@ const SCHEMA = `
     -- The item's ID in its feed, by which it is known when the feed lists it again.
     key TEXT NOT NULL,
     title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
+    -- For a post about a page elsewhere, as Daring Fireball's linked ones are, that page; \`link\` is the post's own.
+    external TEXT,
     seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0,
     -- Deleted, or never shown: kept only so that the feed does not bring it again.
     gone INTEGER NOT NULL DEFAULT 0,
@@ -92,6 +94,9 @@ const MIGRATIONS = [
       if (!showsPictures({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
     }
   },
+  // 8: the page elsewhere a post is about. Each feed is read whole the next time, so that the posts kept with that
+  // page as their own link, and its article in place of what they say, are put right (see `save`).
+  'ALTER TABLE items ADD COLUMN external TEXT; UPDATE feeds SET etag = NULL, last_modified = NULL;',
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
@@ -431,8 +436,14 @@ function decode(bytes, type) {
 /** Saves the items a feed listed that are not yet kept; `hidden` ones only as known. Returns how many new ones show. */
 function save(feedId, items, hidden = () => false) {
   const insert = db.prepare(
-    `INSERT INTO items (feed, key, title, author, date, link, html, text, seen, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (feed, key) DO NOTHING`,
+  )
+  // A post about a page elsewhere kept before that page was told from its own: its link is the post, and the article
+  // fetched from that page goes, to be looked for again on the post's.
+  const putRight = db.prepare(
+    `UPDATE items SET link = ?, external = ?, article = NULL, article_checked = NULL, text = ?
+     WHERE feed = ? AND key = ? AND gone = 0 AND external IS NULL AND link = ?`,
   )
   const now = Date.now()
   let shown = 0
@@ -440,8 +451,10 @@ function save(feedId, items, hidden = () => false) {
   byDate(items).reverse().forEach((item, i) => {
     const hide = hidden(item)
     const date = item.date ?? new Date(now + i).toISOString()
-    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0)
+    const external = item.external ?? null
+    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, external, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0)
     if (changes && !hide) shown++
+    else if (!changes && external) putRight.run(item.link, external, item.text, feedId, item.key, external)
   })
   return shown
 }
@@ -722,6 +735,7 @@ export async function message(uid, { peek = false } = {}) {
     unsubscribe: false,
     attachments: [],
     link: row.link,
+    external: row.external,
   }
 }
 

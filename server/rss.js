@@ -61,8 +61,13 @@ function readAtom(feed, url) {
     siteUrl,
     icon: absolute(textOf(feed.icon) || textOf(feed.logo), url),
     items: (feed.entry ?? []).map((e) => {
-      const link = absolute(linkOf(e.link), siteUrl ?? url)
+      const alternate = absolute(linkOf(e.link), siteUrl ?? url)
+      // A post about a page elsewhere, as Daring Fireball's linked ones are, has that page as its alternate link and
+      // itself as a related one on its own site: the item is the post, and links to the page.
+      const own = absolute(e.link?.find((l) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
+      const link = own && own !== alternate ? own : alternate
       return entry({
+        external: link === alternate ? null : alternate,
         id: textOf(e.id) || link,
         title: clean(atomText(e.title)),
         author: name(e.author) || name(feed.author),
@@ -89,18 +94,22 @@ function readJsonFeed(text, url) {
     icon: absolute(feed.favicon ?? feed.icon, url),
     items: (Array.isArray(feed.items) ? feed.items : []).map((item) => {
       const link = absolute(item.url ?? item.external_url, siteUrl ?? url)
+      const external = absolute(item.external_url, siteUrl ?? url)
       const author = item.authors?.[0]?.name ?? item.author?.name ?? feed.authors?.[0]?.name
       const html = item.content_html ?? (item.content_text ? escape(item.content_text).replace(/\n/g, '<br>') : item.summary ? escape(item.summary) : '')
-      return entry({ id: item.id != null ? String(item.id) : link, title: clean(item.title), author: clean(author), date: when(item.date_published ?? item.date_modified), link, html })
+      return entry({ id: item.id != null ? String(item.id) : link, title: clean(item.title), author: clean(author), date: when(item.date_published ?? item.date_modified), link, external: external !== link ? external : null, html })
     }),
   }
 }
 
-/** An item in the one shape: keyed by its ID, else by its link, else by what it says, which is the same each time it is read. */
-function entry({ id, title, author, date, link, html }) {
+/**
+ * An item in the one shape: keyed by its ID, else by its link, else by what it says, which is the same each time it is read.
+ * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`.
+ */
+function entry({ id, title, author, date, link, external, html }) {
   const text = textFromHtml(html ?? '')
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
-  return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: link ?? null, html: html || null, text }
+  return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: link ?? null, ...(external && { external }), html: html || null, text }
 }
 
 /**
@@ -298,6 +307,17 @@ function absolute(href, base) {
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
   } catch {
     return null
+  }
+}
+
+/** Whether `href` is on the site at `site`, or a subdomain of it, as feeds.example is of example.org's. */
+function onSite(href, site) {
+  try {
+    const host = (url) => new URL(url, site).hostname.replace(/^www\./, '')
+    const [page, own] = [host(href), host(site)]
+    return page === own || page.endsWith(`.${own}`) || own.endsWith(`.${page}`)
+  } catch {
+    return false
   }
 }
 

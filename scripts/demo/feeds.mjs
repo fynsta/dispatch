@@ -7,6 +7,9 @@
 // Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
 // One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
 // followed anew shows only its newest few.
+// One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
+// that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
+// Daring Fireball's does.
 //
 // It also stands in for the web that mail loads images from: /web/<name> is a picture named so, and /web/requested lists
 // the paths asked for under /web, which run.sh prints at the end, to show which images loaded and which never did. A seed's mail gets
@@ -49,6 +52,33 @@ ${feed.items
   )
   .join('\n')}
 </channel></rss>
+`
+}
+
+function atom(feed, n) {
+  const listed = feed.items.filter((item) => !item.later || fetched.has(n))
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>${escape(feed.title)}</title>
+  <link rel="alternate" type="text/html" href="${base}/${n}/"/>
+${listed
+  .map((item) => {
+    const own = `${base}/${n}/${feed.items.indexOf(item)}`
+    const links = item.linked
+      ? `<link rel="alternate" type="text/html" href="${own.replace('127.0.0.1', 'localhost')}/linked"/>
+    <link rel="related" type="text/html" href="${own}"/>`
+      : `<link rel="alternate" type="text/html" href="${own}"/>`
+    return `  <entry>
+    <title>${escape(item.title)}</title>
+    ${links}
+    <id>${own}</id>
+    <published>${dateOf(item).toISOString()}</published>
+    ${item.author ? `<author><name>${escape(item.author)}</name></author>` : ''}
+    <content type="html">${escape(item.summary ?? articleOf(item))}</content>
+  </entry>`
+  })
+  .join('\n')}
+</feed>
 `
 }
 
@@ -108,9 +138,15 @@ createServer((req, res) => {
   const send = (type, body) => (res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }), res.end(body))
   if (!feed) return res.writeHead(404).end()
   if (rest === 'feed.xml') {
-    const body = rss(feed, n)
+    const linked = feed.items.some((item) => item.linked)
+    const body = linked ? atom(feed, n) : rss(feed, n)
     fetched.add(n)
-    return send('application/rss+xml', body)
+    return send(linked ? 'application/atom+xml' : 'application/rss+xml', body)
+  }
+  const [, i] = rest.match(/^(\d+)\/linked$/) ?? []
+  if (i && feed.items[Number(i)]?.linked) {
+    const { title, ...linked } = feed.items[Number(i)].linked
+    return send('text/html', `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title)}</title></head><body><main><article><h1>${escape(title)}</h1>\n${articleOf(linked)}</article></main></body></html>`)
   }
   if (rest === 'icon.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(icon(n))
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))

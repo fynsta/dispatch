@@ -713,19 +713,21 @@ function MessageBody({
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
   const domain = domainOf(sender)
+  // A post about a page elsewhere leads there; its title leads to the post.
+  const page = message.external ?? message.link
   return (
     <>
-      {message.link && (
+      {page && (
         <a
           className="item-link"
-          href={message.link}
+          href={page}
           target="_blank"
           rel="noopener noreferrer"
-          title={titled(t('Open in the browser'), key('browser'))}
-          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.link!))}
-          onContextMenu={(e) => (e.preventDefault(), linkMenu(message.link!, e.clientX, e.clientY))}
+          title={message.external ? page : titled(t('Open in the browser'), key('browser'))}
+          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(page))}
+          onContextMenu={(e) => (e.preventDefault(), linkMenu(page, e.clientX, e.clientY))}
         >
-          {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(message.link)}</span> })}
+          {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(page)}</span> })}
           <ArrowUpRight size={14} />
         </a>
       )}

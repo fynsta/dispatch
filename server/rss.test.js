@@ -86,6 +86,22 @@ describe('reading feeds', () => {
     expect(plain).toMatchObject({ title: 'Plain <angle>', date: '2026-10-17T12:00:00.000Z', html: 'Line one<br>Line two', text: 'Line one\nLine two' })
   })
 
+  it('tells a post about a page elsewhere from that page, in Atom as Daring Fireball links them and in JSON Feed', () => {
+    const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>DF</title><link rel="alternate" href="https://daringfireball.net/"/>
+      <entry><title>Linked</title><link rel="alternate" href="https://www.theverge.com/review"/><link rel="shorturl" href="http://df4.us/xo4"/>
+        <link rel="related" href="https://daringfireball.net/linked/review"/><id>a</id><content type="html">&lt;p&gt;Hi&lt;/p&gt;</content></entry>
+      <entry><title>Related elsewhere</title><link rel="alternate" href="https://daringfireball.net/2026/post"/>
+        <link rel="related" href="https://other.example/"/><id>b</id></entry></feed>`
+    const [linked, own] = readFeed(atom, 'https://daringfireball.net/feeds/main').items
+    expect(linked).toMatchObject({ link: 'https://daringfireball.net/linked/review', external: 'https://www.theverge.com/review' })
+    // A related page on another site is only related: the post is its alternate link, about nothing elsewhere.
+    expect(own.link).toBe('https://daringfireball.net/2026/post')
+    expect(own.external).toBeUndefined()
+
+    const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', items: [{ id: 1, url: 'https://jay.example/1', external_url: 'https://else.example/a', content_text: 'Hi' }] })
+    expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
+  })
+
   it('reads JSON Feed', () => {
     const json = JSON.stringify({
       version: 'https://jsonfeed.org/version/1.1',

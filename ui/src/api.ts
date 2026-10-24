@@ -213,6 +213,8 @@ export type Message = {
   security?: Security
   /** For a feed's item, the page it is about. */
   link?: string | null
+  /** For a feed's item that is a post about a page elsewhere, as Daring Fireball's linked ones are, that page; `link` is the post's. */
+  external?: string | null
   /** The page on its sender's site it points to, as Gmail's buttons do, with the sender's name for it (or ''). */
   action?: { name: string; url: string } | null
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */

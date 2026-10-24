@@ -354,6 +354,38 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
+  it('shows what a linked post says, with the page it links to, rather than that page, as Daring Fireball’s are', async () => {
+    // Daring Fireball's Atom: the alternate link is the page written about, elsewhere, and the related one the post itself.
+    const said = 'Patel and Johnson are fair and astute, but far more positive about the phone than me.'
+    const quoted = `<blockquote><p>${said}</p></blockquote>`
+    pages['/linked.xml'] = {
+      type: 'application/atom+xml',
+      body: `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Linked</title><link rel="alternate" href="${base}/"/>
+        <entry><title>The Review</title><link rel="alternate" type="text/html" href="http://localhost:${server.address().port}/review"/>
+        <link rel="shorturl" href="http://df4.us/xo4"/><link rel="related" type="text/html" href="${base}/linked/review"/>
+        <id>tag:linked,2026:1</id><published>2026-10-23T16:52:56Z</published>
+        <content type="html">${quoted.replace(/</g, '&lt;')}</content></entry></feed>`,
+    }
+    // The review quotes the words the post does, and has many more.
+    const review = 'The phone folds, and every time you open it you rotate it. '.repeat(40)
+    pages['/review'] = { type: 'text/html', body: `<html><body><article><p>${said}</p><p>${review}</p></article></body></html>` }
+    pages['/linked/review'] = { type: 'text/html', body: `<html><body><article>${quoted}</article></body></html>` }
+    const linked = await feeds.subscribe(`${base}/linked.xml`)
+    const [item] = feeds.page(linked.id).messages
+    const read = await feeds.message(item.uid)
+    expect(read.html).toBe(quoted)
+    expect(item.link).toBe(`${base}/linked/review`)
+    expect(read).toMatchObject({ link: `${base}/linked/review`, external: `http://localhost:${server.address().port}/review` })
+    expect(asked.some((a) => a.path === '/review')).toBe(false)
+
+    // One kept before, with the review as its link and its article, is put right when the feed is read again.
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    db.prepare("UPDATE items SET link = ?, external = NULL, article = '<p>The review</p>', text = 'The review' WHERE uid = ?").run(read.external, item.uid)
+    db.close()
+    await feeds.refresh(linked.id)
+    expect(await feeds.message(item.uid)).toMatchObject({ html: quoted, link: `${base}/linked/review`, external: read.external })
+  })
+
   it('shows the article of an item the feed gave no more than a title and a word, when the page says that title', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three, two] = feeds.page('INBOX').messages
@@ -574,7 +606,7 @@ describe('the database', () => {
     feeds.open(dir)
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
-    old.exec(`DROP TABLE folders;
+    old.exec(`DROP TABLE folders; ALTER TABLE items DROP COLUMN external;
       INSERT INTO feeds (id, url, title, added, folder) VALUES ('f1', 'https://a.example/feed', 'A', '2026-10-01T00:00:00Z', 'News'), ('f2', 'https://b.example/feed', 'B', '2026-10-01T00:00:00Z', NULL);
       PRAGMA user_version = 5;`)
     old.close()
