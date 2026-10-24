@@ -669,4 +669,15 @@ describe('a split inbox in the copy', () => {
     expect(cache.unseen('a', 'INBOX', { queries, homes: [-1] })).toBe(1)
     expect(cache.unseen('a', 'INBOX')).toBe(3)
   })
+
+  it('reads me in a split as the account’s own addresses, as search does', () => {
+    cache.put('a', 'INBOX', [
+      record({ subject: 'To James', to: [{ name: 'James', address: 'james@example.com' }], date: '2026-10-08T09:00:00.000Z' }),
+      record({ subject: 'To me', to: [{ name: 'Fynn', address: 'fynn@example.com' }], date: '2026-10-07T09:00:00.000Z' }),
+    ])
+    const toMe = (homes) => cache.page('a', 'INBOX', 0, 50, { queries: ['to:me'], homes, own: ['fynn@example.com'] }).map((m) => m.subject)
+    expect(toMe([0])).toEqual(['To me'])
+    expect(toMe([-1])).not.toContain('To me')
+    expect(toMe([-1])).toContain('To James')
+  })
 })

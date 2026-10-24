@@ -5,8 +5,9 @@
  * are kept, that finds it; what none finds stays in the inbox's own list. A split with `notify` tells of new mail and
  * counts in the Dock's badge, as the inbox does; the others keep quiet.
  *
- * The lists and counts come from the copy of mail on this Mac (cache.js, `homeIn`), as { queries, homes }: the splits'
- * queries in order, and which of them, by index, or -1 for the inbox's own list, are wanted.
+ * The lists and counts come from the copy of mail on this Mac (cache.js, `homeIn`), as { queries, homes, own }: the splits'
+ * queries in order, which of them, by index, or -1 for the inbox's own list, are wanted, and the account's own
+ * addresses, which `me` means.
  */
 
 import { matches } from './query.js'
@@ -17,23 +18,24 @@ export const splitsOf = (searches = [], accountId) =>
 
 /**
  * What of an account's inbox the split `id` has, or with none the inbox's own list: null when nothing splits it,
- * and no homes at all for a split that isn't this account's.
+ * and no homes at all for a split that isn't this account's. `own` is the account's addresses, which `me` in a query
+ * means, as in search.
  */
-export function inboxOf(searches, accountId, id) {
+export function inboxOf(searches, accountId, id, own = []) {
   const list = splitsOf(searches, accountId)
-  if (!list.length) return id ? { queries: [], homes: [] } : null
+  if (!list.length) return id ? { queries: [], homes: [], own } : null
   const queries = list.map((s) => s.query)
-  if (!id) return { queries, homes: [-1] }
+  if (!id) return { queries, homes: [-1], own }
   const at = list.findIndex((s) => s.id === id)
-  return { queries, homes: at < 0 ? [] : [at] }
+  return { queries, homes: at < 0 ? [] : [at], own }
 }
 
 /** What of an account's inbox tells of new mail and counts in the Dock: all of it but the quiet splits'; null for all of it. */
-export function noisyOf(searches, accountId) {
+export function noisyOf(searches, accountId, own = []) {
   const list = splitsOf(searches, accountId)
   if (!list.some((s) => !s.notify)) return null
-  return { queries: list.map((s) => s.query), homes: [-1, ...list.flatMap((s, i) => (s.notify ? [i] : []))] }
+  return { queries: list.map((s) => s.query), homes: [-1, ...list.flatMap((s, i) => (s.notify ? [i] : []))], own }
 }
 
-/** The split a message arriving in an account's inbox goes to, or undefined for the inbox's own list. */
-export const splitOf = (searches, accountId, message, now = new Date()) => splitsOf(searches, accountId).find((s) => matches(s.query, message, now))
+/** The split a message arriving in an account's inbox goes to, or undefined for the inbox's own list; `own` the account's addresses. */
+export const splitOf = (searches, accountId, message, now = new Date(), own = []) => splitsOf(searches, accountId).find((s) => matches(s.query, message, now, own))

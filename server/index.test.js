@@ -82,7 +82,7 @@ const mocks = vi.hoisted(() => {
     },
     discover: { discover: fn(async () => ({ kind: 'password' })) },
     pictures: { pictureOf: fn(async () => undefined), forget: fn() },
-    identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn() },
+    identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onAlert: fn() },
     // Whether an account allows its calendars, tasks and contacts, which no test may ask a real server.

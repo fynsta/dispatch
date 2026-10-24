@@ -30,6 +30,13 @@ describe('toNotify', () => {
     expect(toNotify({ searches: [{ ...shopping, account: 'a2' }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
     expect(toNotify({ searches: [{ ...shopping, split: false }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
   })
+
+  it('reads me in a split as the account’s own addresses', () => {
+    const mine = { id: 's1', name: 'Mine', query: 'from:me', split: true }
+    const james = { from: { address: 'james@example.com' } }
+    const fynn = { from: { address: 'fynn@example.com' } }
+    expect(toNotify({ searches: [mine] }, account, [james, fynn], writtenTo, ['fynn@example.com']).messages).toEqual([james])
+  })
 })
 
 describe('badgeOf', () => {

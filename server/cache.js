@@ -738,11 +738,11 @@ function wokeOrDate(accountId, path) {
 
 /**
  * The messages of a split inbox (see splits.js) whose split is one of `homes`, as SQL: the inbox's splits find what
- * `queries` do, in this order, and a message is in the first that finds it; a home is the index of a query, or -1 for
+ * `queries` do, `me` in them one of `own`, in this order, and a message is in the first that finds it; a home is the index of a query, or -1 for
  * the inbox's own list, what none of them finds.
  */
-function homeIn({ queries, homes }, now = new Date()) {
-  const found = queries.map((q) => matching(q, now))
+function homeIn({ queries, homes, own = [] }, now = new Date()) {
+  const found = queries.map((q) => matching(q, now, own))
   const none = (list) => list.map((f) => `NOT (${f.sql})`)
   const home = (i) => (i < 0 ? none(found) : [found[i].sql, ...none(found.slice(0, i))])
   const paramsOf = (i) => (i < 0 ? found : [found[i], ...found.slice(0, i)]).flatMap((f) => f.params)

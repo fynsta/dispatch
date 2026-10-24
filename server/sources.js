@@ -63,7 +63,7 @@ function mailSource(account) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
       if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split, oldest, size)
-      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, [], size) : [], next: null }
+      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
       return mail.page(account, path, at, oldest, size)
     },
     search: (path, q, deep, at, most) => find(account, path, q, deep, at, most),

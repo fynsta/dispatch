@@ -139,9 +139,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       // the Dock leaves out the quiet splits'.
       if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
       const splits = Object.fromEntries(
-        [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id))]),
+        [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
       )
-      const noisy = noisyOf(searches, account.id)
+      const noisy = noisyOf(searches, account.id, identities.addressesOf(account))
       return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
     })
     const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
@@ -340,7 +340,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (!messages.length) return
     broadcast({ type: 'mail', accountId: account.id })
     calendarNews(account.id)
-    const notified = toNotify(settings(), account, messages, writtenTo)
+    const notified = toNotify(settings(), account, messages, writtenTo, identities.addressesOf(account))
     if (notified.messages.length) onNewMail?.(account, notified.messages, { sound: notified.sound })
     schedule.answered(account, messages)
   }
@@ -881,7 +881,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   async function viewOf({ account, folder, role, split, q }) {
     // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
-    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, split) : null)
+    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, split, source.account ? identities.addressesOf(source.account) : []) : null)
     // With an account and `role`, that account's folder with the role.
     const byRole = role && !folder && account !== FEEDS
     const accounts = !account ? listAccounts() : byRole ? [getAccount(account)] : []

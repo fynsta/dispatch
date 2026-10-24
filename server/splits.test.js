@@ -19,18 +19,18 @@ describe('splitsOf', () => {
 
 describe('inboxOf', () => {
   it('names a split, or the inbox’s own list, by its place among the splits', () => {
-    expect(inboxOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1] })
-    expect(inboxOf(searches, 'a', 's2')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [1] })
+    expect(inboxOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1], own: [] })
+    expect(inboxOf(searches, 'a', 's2')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [1], own: [] })
     // Another account's split has nothing of this one.
     expect(inboxOf(searches, 'a', 's4').homes).toEqual([])
     expect(inboxOf([files], 'a')).toBeNull()
-    expect(inboxOf([files], 'a', 's4')).toEqual({ queries: [], homes: [] })
+    expect(inboxOf([files], 'a', 's4')).toEqual({ queries: [], homes: [], own: [] })
   })
 })
 
 describe('noisyOf', () => {
   it('leaves out the quiet splits', () => {
-    expect(noisyOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1, 0] })
+    expect(noisyOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1, 0], own: [] })
     expect(noisyOf([team], 'a')).toBeNull()
   })
 })
@@ -41,5 +41,17 @@ describe('splitOf', () => {
     expect(splitOf(searches, 'a', message)?.id).toBe('s1')
     expect(splitOf(searches, 'a', { ...message, from: { address: 'hi@weekly.example' } })?.id).toBe('s2')
     expect(splitOf(searches, 'a', { ...message, from: { address: 'carla@example.com' }, bulk: false })).toBeUndefined()
+  })
+
+  it('reads me as the account’s own addresses', () => {
+    const mine = { id: 's6', name: 'Mine', query: 'from:me', split: true }
+    const message = { from: { name: 'Jamie', address: 'jamie@example.com' }, subject: 'Hi', date: '2026-10-10T09:00:00.000Z' }
+    expect(splitOf([mine], 'a', message, undefined, ['fynn@example.com'])).toBeUndefined()
+    expect(splitOf([mine], 'a', { ...message, from: { address: 'fynn@example.com' } }, undefined, ['fynn@example.com'])?.id).toBe('s6')
+  })
+
+  it('hands what lists and counts a split the account’s own addresses', () => {
+    expect(inboxOf(searches, 'a', 's2', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
+    expect(noisyOf(searches, 'a', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
   })
 })

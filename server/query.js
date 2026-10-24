@@ -235,11 +235,16 @@ const named = (people) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p
 /**
  * Whether a message as the list shows it ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment })
  * is one the query finds, without its `in:` terms: as the copy on this Mac finds it, but for words, which are looked for
- * in what the message shows, its people, subject and the start of its text. For mail as it arrives, before it is kept.
+ * in what the message shows, its people, subject and the start of its text; `me` in from:, to:, cc:, bcc: and with: is one
+ * of `own`, the account's addresses. For mail as it arrives, before it is kept.
  */
-export function matches(text, message, now = new Date()) {
+export function matches(text, message, now = new Date(), own = []) {
   const has = (haystack, needle) => folded(haystack).includes(folded(needle).replace(/^"|"$/g, ''))
-  const people = { from: named(message.from), to: named([message.to, message.cc, message.bcc].flat().filter(Boolean)), cc: named(message.cc), bcc: named(message.bcc) }
+  const lists = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
+  const people = { from: named(message.from), to: named(lists.to.flat().filter(Boolean)), cc: named(message.cc), bcc: named(message.bcc) }
+  // `me`, as in to:me, is one of the account's own addresses, by the whole address.
+  const mine = new Set(own.map((a) => a.toLowerCase()))
+  const isMine = (key) => lists[key].flat().some((p) => p?.address && mine.has(p.address.toLowerCase()))
   const shows = `${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`
   const words = (raw) => (folded(raw.replace(/^-/, '')).match(/[\p{L}\p{N}]+/gu) ?? []).every((w) => has(shows, w))
   const one = ({ key, value, raw }) => {
@@ -251,9 +256,9 @@ export function matches(text, message, now = new Date()) {
       case 'to':
       case 'cc':
       case 'bcc':
-        return has(people[key], value)
+        return isMe(value) && mine.size ? isMine(key) : has(people[key], value)
       case 'with':
-        return has(`${people.from} ${people.to}`, value)
+        return isMe(value) && mine.size ? isMine(key) : has(`${people.from} ${people.to}`, value)
       case 'subject':
         return has(message.subject, value)
       case 'has':

@@ -182,6 +182,21 @@ describe('matches', () => {
   }
   const finds = (query) => matches(query, message, now)
 
+  it('reads me in from:, to:, cc:, bcc: and with: as the account’s own addresses, and literally without them', () => {
+    const own = ['me@example.com', 'fynn@alias.example']
+    const to = (address) => ({ ...message, to: [{ name: '', address }], cc: [] })
+    expect(matches('to:me', message, now, own)).toBe(true)
+    expect(matches('to:me', to('FYNN@alias.example'), now, own)).toBe(true)
+    // Not anyone with "me" in their address.
+    expect(matches('to:me', to('james@example.org'), now, own)).toBe(false)
+    expect(matches('from:me', message, now, own)).toBe(false)
+    expect(matches('from:me', { ...message, from: { name: 'Me', address: 'me@example.com' } }, now, own)).toBe(true)
+    expect(matches('cc:me', message, now, own)).toBe(false)
+    expect(matches('with:me', message, now, own)).toBe(true)
+    expect(matches('-to:me', to('james@example.org'), now, own)).toBe(true)
+    expect(matches('to:me', to('james@example.org'), now)).toBe(true)
+  })
+
   it('reads people, the subject, flags, files and dates', () => {
     expect(finds('from:northwind.example')).toBe(true)
     expect(finds('from:ben')).toBe(false)
