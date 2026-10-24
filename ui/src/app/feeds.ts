@@ -1,18 +1,19 @@
 import { api, FEEDS, type Feed, type Folder, type Settings } from '../api'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import { named, type Command } from '../Palette'
-import type { View } from '../Sidebar'
+import { feedName, type View } from '../Sidebar'
 import type { Shared } from './shared'
 
 /**
- * Folders of feeds, and the feeds, from the sidebar's right-click menu, as NetNewsWire has them; following and unfollowing
- * them; and turning them on and off in Settings → Feeds.
+ * Folders of feeds, and the feeds, from the sidebar's right-click menu, as NetNewsWire has them; marking all of one read;
+ * following and unfollowing them; and turning them on and off in Settings → Feeds.
  */
 export function feedActions({
   setSettings,
   notify,
   setOverlay,
   openSettings,
+  remember,
   folders,
   refreshFolders,
   refreshUnread,
@@ -38,22 +39,26 @@ export function feedActions({
 }) {
   const inFeeds = view.account === FEEDS
 
-  /** A right-click in the feeds: on their head with no path, else on a folder of feeds or a feed. */
+  /** A right-click in the feeds: on their head with no path, else on All feeds, Today, Unread or Starred, a folder of feeds or a feed. */
   function feedMenu(path?: string): Command[] {
     const item = path ? folders[FEEDS]?.find((f) => f.path === path) : undefined
+    const read = { id: 'menu:read', label: t('Mark all read'), group: '', run: () => markAllRead(item?.path ?? 'INBOX') }
     if (!item)
       return [
+        read,
         { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
         { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
         { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
       ]
     if (item.role === 'folder')
       return [
+        read,
         { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
         { id: 'menu:delete', label: t('Delete folder'), group: '', run: () => deleteFeedFolder(item.name) },
       ]
-    if (item.role) return []
+    if (item.role) return [read]
     return [
+      read,
       { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeed(item) },
       { id: 'menu:move', label: t('Move to folder…'), group: '', run: () => chooseFeedFolder(item) },
       { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => refreshFeed(item) },
@@ -61,6 +66,43 @@ export function feedActions({
       { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow(item) },
     ]
   }
+
+  /** The feeds' folder shown, by its path: INBOX for all of them. */
+  const shownPath = () => (inFeeds && view.folder) || 'INBOX'
+  const nameOf = (path: string) => {
+    const f = folders[FEEDS]?.find((g) => g.path === path)
+    return f ? feedName(f) : t('All feeds')
+  }
+
+  /** Marks all a folder of the feeds shows read, from its right-click menu or ⌘K; Z marks them unread again. */
+  async function markAllRead(path: string) {
+    const name = nameOf(path)
+    let uids: number[]
+    try {
+      uids = (await api<{ uids: number[] }>('feeds/read', { path })).uids
+    } catch (e) {
+      return notify((e as Error).message)
+    }
+    if (!uids.length) return notify(t('Nothing unread in {feed}', { feed: name }))
+    const after = () => (refreshUnread(), inFeeds && load())
+    after()
+    remember({
+      run: async () => {
+        try {
+          await api('flag', { items: uids.map((uid) => ({ accountId: FEEDS, folder: 'INBOX', uid })), flag: 'seen', value: false })
+        } catch (e) {
+          return notify((e as Error).message)
+        }
+        after()
+        notify(t('Undone'))
+      },
+    })
+    notify(tn(uids.length, 'Marked {n} item in {feed} read', 'Marked {n} items in {feed} read', { feed: name }), true)
+  }
+
+  /** ⌘K, in the feeds: marks all the folder shown read. */
+  const commands = (): Command[] =>
+    inFeeds ? [{ id: 'feeds-read', ...named('Mark all read in {feed}', { feed: nameOf(shownPath()) }), group: t('Feeds'), run: () => markAllRead(shownPath()) }] : []
 
   /** ⌘K → New feed folder, or New folder… on the feeds' head: its name, typed in the palette. */
   function newFeedFolder() {
@@ -224,5 +266,5 @@ export function feedActions({
     refreshUnread()
   }
 
-  return { feedMenu, newFeedFolder, moveFeed, followed, unfollow, turnFeeds }
+  return { feedMenu, markAllRead, commands, newFeedFolder, moveFeed, followed, unfollow, turnFeeds }
 }

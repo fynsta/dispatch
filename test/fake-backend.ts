@@ -209,6 +209,20 @@ export class FakeServer {
     return this
   }
 
+  /** Whether a feed's item shows in a folder of the feeds: All feeds is every feed's items; Today, Unread and Starred are views of them. */
+  inFeedView(folder: string, m: Summary) {
+    const now = new Date()
+    const views: Record<string, (m: Summary) => boolean> = {
+      INBOX: () => true,
+      today: (m) => m.date >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
+      unread: (m) => !m.seen,
+      starred: (m) => m.starred,
+    }
+    if (views[folder]) return views[folder](m)
+    if (folder.startsWith('folder:')) return this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
+    return m.folder === folder
+  }
+
   /** Whether feeds are on: as set in Settings, else as the server works it out, on where feeds are followed. */
   feedsOn() {
     return this.settings.feeds ?? this.feeds.length > 0
@@ -218,6 +232,7 @@ export class FakeServer {
     if (accountId === FEEDS)
       return [
         { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+        { path: 'today', name: 'Today', role: 'today' },
         { path: 'unread', name: 'Unread', role: 'unread' },
         { path: 'starred', name: 'Starred', role: 'starred' },
         ...[...new Set([...this.feedFolders, ...this.feeds.map((f) => f.folder).filter(Boolean)])].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
@@ -403,7 +418,7 @@ export class FakeServer {
     'GET unread': () => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
       const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)
-      const feeds: Record<string, number> = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
+      const feeds: Record<string, number> = { INBOX: items.length, today: items.filter((m) => this.inFeedView('today', m)).length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
       for (const f of this.feeds) if (f.folder) feeds[`folder:${f.folder}`] = (feeds[`folder:${f.folder}`] ?? 0) + feeds[f.id]
       // Each account's splits of its inbox count apart, '' the inbox's own list.
       const splits: Record<string, Record<string, number>> = {}
@@ -455,6 +470,11 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
     },
     'POST feeds/refresh': () => ({ new: 0 }),
+    'POST feeds/read': ({ body }) => {
+      const marked = this.mail.filter((m) => m.accountId === FEEDS && !m.seen && this.inFeedView(body.path, m))
+      this.mail = this.mail.map((m) => (marked.includes(m) ? { ...m, seen: true } : m))
+      return { uids: marked.map((m) => m.uid) }
+    },
     'GET templates': () => this.templateList(),
     'GET templates/:id': ({ path }) => {
       const template = this.templates.find((t) => t.id === path.split('/')[1])
@@ -680,16 +700,8 @@ export class FakeServer {
       const role = params.get('role')
       // Where to look, in:, is the folder's: the words are the rest.
       const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
-      // All feeds is every feed's items; Unread and Starred are views of them.
-      const feedView: Record<string, (m: Summary) => boolean> = { INBOX: () => true, unread: (m) => !m.seen, starred: (m) => m.starred }
       const inView = (m: Summary) =>
-        role
-          ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder)
-          : account === FEEDS && feedView[folder]
-            ? feedView[folder](m)
-            : account === FEEDS && folder.startsWith('folder:')
-              ? this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
-              : m.folder === folder
+        role ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) : account === FEEDS ? this.inFeedView(folder, m) : m.folder === folder
       // An inbox lists what its splits leave, or with `split` that split's mail.
       const inbox = !role && !params.get('folder') && !q && account !== FEEDS
       const split = params.get('split') ?? ''
@@ -785,7 +797,8 @@ export class FakeServer {
     'DELETE kept/:id': ({ path }) => void this.kept.delete(path.split('/')[1]),
     'POST flag': ({ body }) => {
       const name = body.flag as 'seen' | 'starred'
-      const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && i.folder === m.folder && i.uid === m.uid)
+      // A feed's item is its UID, in whichever of the feeds' folders it was listed.
+      const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && (i.folder === m.folder || m.accountId === FEEDS) && i.uid === m.uid)
       this.mail = this.mail.map((m) => (flagged(m) ? { ...m, [name]: body.value } : m))
     },
     // Gmail labels: on every message of each conversation, by its thread ID or its messages' IDs; one taken off takes them out of its folder.

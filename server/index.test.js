@@ -1482,6 +1482,7 @@ describe('feeds', () => {
         accountId: 'feeds',
         folders: [
           { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+          { path: 'today', name: 'Today', role: 'today' },
           { path: 'unread', name: 'Unread', role: 'unread' },
           { path: 'starred', name: 'Starred', role: 'starred' },
           { path: feed.id, name: 'Site', role: null, parent: null, url: feedUrl, error: null, icon: null },
@@ -1532,7 +1533,7 @@ describe('feeds', () => {
 
     const [newer] = page.messages
     expect((await api(`message?account=feeds&folder=${feed.id}&uid=${newer.uid}`)).body).toMatchObject({ subject: 'Newer', text: 'Two', link: feedUrl.replace('feed.xml', 'posts/2') })
-    expect((await api('unread')).body.feeds).toEqual({ INBOX: 1, [feed.id]: 1 })
+    expect((await api('unread')).body.feeds).toEqual({ INBOX: 1, today: 0, [feed.id]: 1 })
 
     const item = { accountId: 'feeds', folder: feed.id, uid: newer.uid, messageId: newer.messageId }
     await api('flag', { items: [item], flag: 'starred', value: true })

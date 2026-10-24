@@ -538,8 +538,8 @@ export function forgetOld(now = Date.now()) {
 // --- The feeds as a source of messages (see sources.js)
 
 /**
- * The folders: all feeds as the inbox, what is unread and what is starred in them, then the folders of feeds by name, and
- * each feed, with the folder it is in as its `parent`.
+ * The folders: all feeds as the inbox, what came today, what is unread and what is starred in them, then the folders of
+ * feeds by name, and each feed, with the folder it is in as its `parent`.
  */
 export function folders() {
   const feeds = list()
@@ -550,6 +550,7 @@ export function folders() {
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return [
     { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+    { path: 'today', name: 'Today', role: 'today' },
     { path: 'unread', name: 'Unread', role: 'unread' },
     { path: 'starred', name: 'Starred', role: 'starred' },
     ...named.map((name) => ({ path: FOLDER + name, name, role: 'folder' })),
@@ -558,7 +559,7 @@ export function folders() {
 }
 
 // The folders that show every feed, and how a folder of feeds' path begins.
-const ALL = ['INBOX', 'unread', 'starred']
+const ALL = ['INBOX', 'today', 'unread', 'starred']
 const FOLDER = 'folder:'
 
 /** The feeds a folder shows, as SQL over `items`: all, those in a folder of feeds, or one. */
@@ -568,8 +569,14 @@ function ofFeeds(path) {
   return { sql: 'gone = 0 AND feed = ?', params: [path] }
 }
 
+/** Since when an item is today's: the start of this day, here. */
+function today(now = new Date()) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+}
+
 /** What a folder shows, as SQL over `items`. */
 function inFolder(path) {
+  if (path === 'today') return { sql: 'gone = 0 AND date >= ?', params: [today()] }
   if (path === 'starred') return { sql: 'gone = 0 AND starred = 1', params: [] }
   if (path === 'unread') return { sql: 'gone = 0 AND seen = 0', params: [] }
   return ofFeeds(path)
@@ -766,10 +773,24 @@ export function restore({ messages }) {
   return messages.map((m) => ({ was: m.was, uid: m.was }))
 }
 
-/** How many items are unread, in all feeds (INBOX), in each folder of feeds by its path, and in each feed by its ID. */
-export function unread() {
+/** Marks everything a folder shows read: all feeds, Today, Starred, a folder of feeds or a feed. Returns the items it marked. */
+export function markRead(path) {
+  const where = inFolder(path)
+  const uids = data()
+    .prepare(`SELECT uid FROM items WHERE ${where.sql} AND seen = 0`)
+    .all(...where.params)
+    .map((r) => r.uid)
+  setFlag(uids, 'seen', true)
+  return uids
+}
+
+/**
+ * How many items are unread, in all feeds (INBOX), in what came today, in each folder of feeds by its path, and in each
+ * feed by its ID.
+ */
+export function unread(now = new Date()) {
   const rows = data().prepare('SELECT feed, folder, count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE gone = 0 AND seen = 0 GROUP BY feed').all()
-  const counts = { INBOX: 0 }
+  const counts = { INBOX: 0, today: data().prepare('SELECT count(*) AS n FROM items WHERE gone = 0 AND seen = 0 AND date >= ?').get(today(now)).n }
   for (const r of rows) {
     counts.INBOX += r.n
     counts[r.feed] = r.n

@@ -58,7 +58,7 @@ describe('following feeds', () => {
     expect(next).toBeNull()
     // Each row has the page it is about, for ⇧O to open without reading it.
     expect(messages[0].link).toMatch(/\/posts\/15$/)
-    expect(feeds.unread()).toEqual({ INBOX: 10, [feed.id]: 10 })
+    expect(feeds.unread()).toEqual({ INBOX: 10, today: 0, [feed.id]: 10 })
     // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
     if (process.platform !== 'win32') expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
   })
@@ -214,7 +214,7 @@ describe('following feeds', () => {
       ['B', 'Tech'],
       ['C', 'Art'],
     ])
-    expect(feeds.folders().slice(3)).toEqual([
+    expect(feeds.folders().slice(4)).toEqual([
       { path: 'folder:Art', name: 'Art', role: 'folder' },
       { path: 'folder:Tech', name: 'Tech', role: 'folder' },
       expect.objectContaining({ path: a.id, parent: 'folder:Tech' }),
@@ -223,7 +223,7 @@ describe('following feeds', () => {
     ])
     expect(subjects(feeds.page('folder:Tech').messages).sort()).toEqual(['Post 1', 'Post 1', 'Post 2', 'Post 2', 'Post 3'])
     expect(feeds.search('folder:Art', 'post')).toHaveLength(1)
-    expect(feeds.unread()).toEqual({ INBOX: 6, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
+    expect(feeds.unread()).toEqual({ INBOX: 6, today: 0, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
 
     // Opening a folder fetches its feeds, and only those.
     const db = new DatabaseSync(join(dir, 'feeds.db'))
@@ -308,7 +308,7 @@ describe('feed items as messages', () => {
     expect(feeds.page('INBOX').messages[0].seen).toBe(false)
     await feeds.message(three.uid)
     expect(feeds.page('INBOX').messages[0].seen).toBe(true)
-    expect(feeds.unread()).toEqual({ INBOX: 2, [feed.id]: 2 })
+    expect(feeds.unread()).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
   })
 
   it('shows the whole article from the page an item links to, fetched once, as it is first opened', async () => {
@@ -381,8 +381,33 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     expect(subjects(feeds.search('unread', 'post'))).toEqual(['Post 3', 'Post 2', 'Post 1'])
-    expect(feeds.unread()).toEqual({ INBOX: 2, [feed.id]: 2 })
-    expect(feeds.folders().map((f) => f.name)).toEqual(['All feeds', 'Unread', 'Starred', 'Example'])
+    expect(feeds.unread()).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
+    expect(feeds.folders().map((f) => f.name)).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'Example'])
+  })
+
+  it('lists in Today what came since the day began here', () => {
+    const [three, two] = feeds.page('INBOX').messages
+    const now = new Date()
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1).toISOString(), three.uid)
+    db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59).toISOString(), two.uid)
+    db.close()
+    expect(subjects(feeds.page('today').messages)).toEqual(['Post 3'])
+    expect(feeds.unread(now)).toEqual({ INBOX: 3, today: 1, [feed.id]: 3 })
+    feeds.setFlag([three.uid], 'seen', true)
+    expect(feeds.unread(now).today).toBe(0)
+    expect(subjects(feeds.page('today').messages)).toEqual(['Post 3'])
+  })
+
+  it('marks all a folder shows read, and says which items it marked', () => {
+    const [three, two, one] = feeds.page('INBOX').messages
+    feeds.setFlag([one.uid], 'seen', true)
+    feeds.setFlag([two.uid], 'starred', true)
+    expect(feeds.markRead('starred')).toEqual([two.uid])
+    expect(feeds.unread()).toEqual({ INBOX: 1, today: 0, [feed.id]: 1 })
+    expect(feeds.markRead(feed.id)).toEqual([three.uid])
+    expect(feeds.markRead('INBOX')).toEqual([])
+    expect(feeds.unread()).toEqual({ INBOX: 0, today: 0 })
   })
 
   it('stars and deletes, and undoes each as mail is, but moves nowhere else', async () => {
@@ -517,7 +542,7 @@ describe('the database', () => {
       ['Not done', false],
       ['Done before', true],
     ])
-    expect(feeds.unread()).toEqual({ INBOX: 1, f1: 1 })
+    expect(feeds.unread()).toEqual({ INBOX: 1, today: 0, f1: 1 })
   })
 
   it('keeps the folders feeds were in before folders were kept on their own', () => {

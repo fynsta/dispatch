@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { ContextMenu } from './ContextMenu'
@@ -469,20 +469,20 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
   )
 }
 
-const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, unread: CircleDot, starred: Star }
+const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
 /** The names of the feeds' own folders, by role, in English as the server has them; `t` gives them in the language shown. */
-const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), unread: phrase('Unread'), starred: phrase('Starred') }
-const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
+const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), today: phrase('Today'), unread: phrase('Unread'), starred: phrase('Starred') }
+export const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
 
 /**
- * The feeds, below the accounts and set apart from them: all feeds, Unread and Starred, then a line, then each feed. Its head
+ * The feeds, below the accounts and set apart from them: all feeds, Today, Unread and Starred, then a line, then each feed. Its head
  * subscribes to another and manages them, where an account's opens its settings. A feed whose last fetch failed says so,
- * and why on hover. How many are unread shows by Unread, which is what the number counts, and by each feed.
+ * and why on hover. How many are unread shows by Unread, which is what the number counts, and by Today and each feed.
  */
 /**
- * The feeds: All feeds, Unread and Starred, then below a line the folders of feeds, each folding away the feeds in it, and
+ * The feeds: All feeds, Today, Unread and Starred, then below a line the folders of feeds, each folding away the feeds in it, and
  * the feeds in none. Folded, a folder is in `collapsed` as `feeds:` and its path, as the feeds themselves are as `feeds`.
- * A right-click on the head makes a folder; on a folder or a feed, it offers what can be done with it.
+ * A right-click on the head makes a folder; on the feeds' own folders, a folder or a feed, it offers what can be done with it.
  * A feed dragged onto a folder, or onto one of the feeds in it, goes into it; dropped anywhere else below the line, it
  * leaves its folder.
  */
@@ -509,7 +509,7 @@ function FeedsSection({
   onSubscribe: () => void
   onManage: () => void
   onMoveFeed: (feedId: string, folder: string) => void
-  /** A right-click: on the head or the space below the feeds without a path, else on a folder of feeds or a feed. */
+  /** A right-click: on the head or the space below the feeds without a path, else on one of the feeds' own folders, a folder of feeds or a feed. */
   onMenu: (e: MouseEvent, path?: string) => void
 }) {
   const all = folders ?? []
@@ -575,11 +575,13 @@ function FeedsSection({
         <>
           {all
             .filter((f) => f.role && f.role !== 'folder')
-            .map((f) =>
-              f.role === 'inbox'
-                ? item({ account: FEEDS }, feedName(f), Rss)
-                : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
-            )}
+            .map((f) => (
+              <div key={f.path} onContextMenu={(e) => onMenu(e, f.path)}>
+                {f.role === 'inbox'
+                  ? item({ account: FEEDS }, feedName(f), Rss)
+                  : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : f.role === 'today' ? unread.today : 0)}
+              </div>
+            ))}
           <hr className="feeds-divider" />
           <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')} onContextMenu={(e) => onMenu(e)}>
             {all

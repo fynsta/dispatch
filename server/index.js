@@ -1512,6 +1512,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({ ok: true })
   })
 
+  // Marks all a folder of the feeds shows read, and returns the items, for undoing it.
+  app.post('/api/feeds/read', (req, res) => res.json({ uids: feeds.markRead(String(req.body.path ?? 'INBOX')) }))
+
   app.delete('/api/feeds/:id', (req, res) => {
     feeds.unsubscribe(req.params.id)
     res.json({})

@@ -16,6 +16,7 @@ export default {
     'Offline: Dispatch erreicht den Server dieses Kontos nicht. Was du tust, wartet, bis er wieder erreichbar ist.',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
   'All feeds': 'Alle Feeds',
+  Today: 'Heute',
   Unread: 'Ungelesen',
   Feeds: 'Feeds',
   'Subscribe to a feed': 'Feed abonnieren',
