@@ -1,6 +1,6 @@
 import { listAccounts } from './accounts.js'
 import * as cache from './cache.js'
-import { groupAddresses, groupMembers } from './groups.js'
+import { groupAddresses, groupMembers, membersAllowed } from './groups.js'
 import { identities } from './identities.js'
 import { profileOf, savedContacts } from './pictures.js'
 
@@ -55,12 +55,15 @@ export async function personOf(address) {
   // A group address says what it is, and who is in it where a directory says.
   const known = (await groupAddresses().catch(() => [])).find((g) => g.address === address)
   const members = known ? await groupMembers(address).catch(() => null) : null
+  // For a Microsoft group whose members its account may not read yet: that account, to ask (an admin) to allow it.
+  const allowing = known && !members ? await membersAllowed(address).catch(() => null) : null
   const group = known && {
     kind: known.kind,
     size: members?.length ?? known.size,
     members: members?.slice(0, MEMBERS) ?? null,
     // Whether one of your addresses is in it, where who is in it is known.
     you: members ? members.some((m) => own.has(m.address)) : null,
+    ...(allowing && !allowing.allowed && { allow: allowing.account }),
   }
 
   const domain = address.split('@')[1]

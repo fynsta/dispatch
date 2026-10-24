@@ -98,8 +98,14 @@ describe('a group address in the panel', () => {
     expect(onSearch).toHaveBeenCalledWith('with:ben@example.com')
   })
 
+  it('offers to ask the account’s admin to let Dispatch see who is in a Microsoft group', () => {
+    show({ kind: 'microsoft365', size: null, members: null, you: null, allow: me.id })
+    expect(panel()!.querySelector('.allow-access')).not.toBeNull()
+  })
+
   it('says who can let Dispatch see who is in a Microsoft group', () => {
     show({ kind: 'microsoft365', size: null, members: null, you: null })
+    expect(panel()!.querySelector('.allow-access')).toBeNull()
     expect(within(panel()!).getByText('Microsoft 365 group')).toBeInTheDocument()
     expect(within(panel()!).getByText('Who is in it, only your organisation’s admin can let Dispatch see')).toBeInTheDocument()
     expect(panel()!.querySelector('.entry.member')).toBeNull()

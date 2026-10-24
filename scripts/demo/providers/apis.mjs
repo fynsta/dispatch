@@ -256,6 +256,21 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const value = (groups[email] ?? []).map((g) => ({ displayName: g.name, scoredEmailAddresses: [{ address: g.address }], personType: { class: 'Group', subclass: g.subclass ?? 'UnifiedGroup' } }))
       return answer({ value })
     }
+    // A group by its address, and who is in it (a group's `members`, { name, address } each), for an account an admin let
+    // read groups' members.
+    const MEMBERS = ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All']
+    const all = Object.values(groups).flat()
+    if (path === 'groups') {
+      if (!has(email, MEMBERS)) return denied403()
+      const mail = url.searchParams.get('$filter')?.match(/^mail eq '(.*)'$/)?.[1]?.toLowerCase()
+      return answer({ value: all.filter((g) => g.address.toLowerCase() === mail).map((g) => ({ id: g.address })) })
+    }
+    const ofGroup = path.match(/^groups\/([^/]+)\/members$/)
+    if (ofGroup) {
+      if (!has(email, MEMBERS)) return denied403()
+      const found = all.find((g) => g.address === decodeURIComponent(ofGroup[1]))
+      return answer({ value: (found?.members ?? []).map((m) => ({ displayName: m.name, mail: m.address })) })
+    }
     // A shared mailbox's folders, for its members, as their own are below.
     const other = path.match(/^users\/([^/]+)\/(.*)$/)
     if (other) {

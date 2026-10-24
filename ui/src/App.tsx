@@ -2286,6 +2286,7 @@ export function App() {
             onPerson={(p) => people.pick(p.address!)}
             onWrite={() => people.writeToPerson()}
             onSearch={people.searchWith}
+            onAllowed={people.askAgain}
             onMenu={(at) => people.openPersonMenu(shownPerson, at)}
             onOpen={people.openPersonRow}
             onCopy={people.copyAddress}

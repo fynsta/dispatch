@@ -20,7 +20,9 @@ together. What is built is in *Today*; the rest is designed, not built.
   groups with an address; suggested in To as themselves, *to Team* in the list (the reader names whom it went to already), ⇧L answering the group,
   Reply all leaving out members a directory names, and `from:`/`to:`/`cc:`/`bcc:`/`with:` taking a contact group's name.
   The person panel of a group address says what it is, how many are in it, and where a directory says, whether you are
-  and who (`personOf`'s `group`). Not yet: groups learnt from mail alone, or Microsoft's members (admin only).
+  and who (`personOf`'s `group`), Microsoft's once an admin allows the `group-members` permission (`GroupMember.Read.All`
+  to find the group by its address and list its members, `User.ReadBasic.All` for their addresses; `groupMembers`), which
+  the panel offers to ask for. Not yet: groups learnt from mail alone.
 - **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
   sender where its `Sender:` differs (`sources.js`, the reader's `byWhom`), and the retry on behalf of the mailbox where
@@ -166,7 +168,7 @@ a folder you may only read has no Done, move or delete. **Built** ([server/mail.
    writing groups, *Add to group…* and *New group* follow.
 2. Microsoft shared mailboxes as accounts. **Built**, with *by Name*, sending on behalf and *Snooze for me*.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
-   suggestions and members. **Built**, but for Microsoft's members, which need an admin.
+   suggestions and members. **Built**, Microsoft's members too, once an admin allows them.
 4. The *Move to Bcc* concern. **Built**.
 5. Shared IMAP namespaces. **Built**.
 

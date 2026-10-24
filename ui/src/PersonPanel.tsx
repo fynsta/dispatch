@@ -1,5 +1,6 @@
 import { AtSign, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, Users } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import { AllowAccess } from './Access'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from './api'
 import { groupKind } from './groups'
 import { shortDate } from './MessageList'
@@ -50,13 +51,15 @@ type Props = {
   onSearch: (query: string) => void
   onOpen: (row: PersonRow) => void
   onCopy: (address: string) => void
+  /** An account allowed what shows more of them, as who is in a group: what the panel shows is asked again. */
+  onAllowed?: () => void
   onQuickLook?: (file: PersonFile) => void
   /** A click on their picture or name, a right-click on them, or …: what can be done with them, at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
 }
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onAllowed }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
@@ -151,6 +154,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                         ? t('The directory doesn’t say who is in it')
                         : t('Who is in it, only your organisation’s admin can let Dispatch see')}
                 </div>
+                {group.allow && accounts.some((a) => a.id === group.allow) && (
+                  <AllowAccess account={accounts.find((a) => a.id === group.allow)!} permission="group-members" onAllowed={() => onAllowed?.()} />
+                )}
               </dd>
             </div>
           )}

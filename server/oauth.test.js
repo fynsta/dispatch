@@ -420,6 +420,13 @@ describe('permissions', () => {
       },
       { id: 'groups', what: 'Suggest your organisation’s groups', scopes: ['https://graph.microsoft.com/People.Read'], admin: false, granted: false },
       {
+        id: 'group-members',
+        what: 'Show who is in your organisation’s groups',
+        scopes: ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All'],
+        admin: true,
+        granted: false,
+      },
+      {
         id: 'save-contacts',
         what: 'Save people to your contacts',
         scopes: ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite'],

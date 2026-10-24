@@ -11,7 +11,7 @@ import { contactsOf, personOf, suggestionsOf } from './person.js'
 const pictures = vi.hoisted(() => ({ profileOf: vi.fn(), savedContacts: vi.fn() }))
 vi.mock('./pictures.js', () => pictures)
 // The group addresses known, and who is in each where a directory says (see groups.js).
-const groups = vi.hoisted(() => ({ groupAddresses: vi.fn(async () => []), groupMembers: vi.fn(async () => null) }))
+const groups = vi.hoisted(() => ({ groupAddresses: vi.fn(async () => []), groupMembers: vi.fn(async () => null), membersAllowed: vi.fn(async () => null) }))
 vi.mock('./groups.js', () => groups)
 vi.mock('./identities.js', () => ({ identities: async (account) => [{ email: account.email }, { email: `alias@${account.email.split('@')[1]}` }] }))
 
@@ -172,6 +172,15 @@ describe('a group address, as the panel shows it', () => {
   it('says only what it is where nobody says who is in it', async () => {
     groups.groupAddresses.mockResolvedValueOnce([{ address: 'all@acme.de', name: 'All staff', kind: 'distribution', size: null }])
     expect((await personOf('all@acme.de')).group).toEqual({ kind: 'distribution', size: null, members: null, you: null })
+  })
+
+  it('names the account whose admin may let Dispatch see who is in a Microsoft group, until it may', async () => {
+    groups.groupAddresses.mockResolvedValue([{ address: 'team@acme.de', name: 'Team', kind: 'microsoft365', size: null, account: work.id }])
+    groups.membersAllowed.mockResolvedValueOnce({ account: work.id, allowed: false })
+    expect((await personOf('team@acme.de')).group).toMatchObject({ members: null, allow: work.id })
+    groups.membersAllowed.mockResolvedValueOnce({ account: work.id, allowed: true })
+    expect((await personOf('team@acme.de')).group).not.toHaveProperty('allow')
+    groups.groupAddresses.mockResolvedValue([])
   })
 
   it('is no group for anyone else, and asks nobody who is in them', async () => {

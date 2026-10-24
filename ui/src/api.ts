@@ -606,7 +606,8 @@ export type PersonInfo = {
    * For a group address (see groups.ts): what it is, how many are in it, and where a directory says, who (the first 50)
    * and whether you are; null where that isn't known.
    */
-  group?: { kind: GroupAddress['kind']; size: number | null; members: { name: string; address: string }[] | null; you: boolean | null } | null
+  /** For a group address: what it is, how many and who are in it, whether you are; `allow`, the account an admin may let read its members. */
+  group?: { kind: GroupAddress['kind']; size: number | null; members: { name: string; address: string }[] | null; you: boolean | null; allow?: string } | null
 }
 /** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
 export type Correspondent = {

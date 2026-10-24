@@ -58,7 +58,8 @@ organisational directory and personal Microsoft accounts.
 - Asked for later or allowed by an admin apart: `ProfilePhoto.Read.All` (pictures), `User.Read.All` (colleagues'
   titles), `Contacts.Read` and `Contacts.ReadWrite` (People, Save to contacts), `Calendars.ReadWrite`,
   `Mail.Read.Shared` and `Mail.Send.Shared` (shared mailboxes, asked for when the first is added), `People.Read`
-  (the organisation's groups and distribution lists, suggested as recipients).
+  (the organisation's groups and distribution lists, suggested as recipients), `GroupMember.Read.All` and
+  `User.ReadBasic.All` (who is in those groups, which an admin allows).
 
 Mail is read over IMAP and sent through Graph, so mailboxes need IMAP but not SMTP AUTH. Most organisations need their
 admin to approve the app once: `https://login.microsoftonline.com/<domain>/v2.0/adminconsent` with `client_id`,

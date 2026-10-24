@@ -1,6 +1,6 @@
 import { listAccounts } from './accounts.js'
 import * as addressBooks from './addressbooks.js'
-import { PEOPLE_SCOPE } from './graph.js'
+import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken, mayUse } from './oauth.js'
 import { googleGroups } from './pictures.js'
@@ -30,7 +30,8 @@ export async function contactGroups() {
  * Group addresses: addresses the mail server sends on to many, an Exchange distribution list, a Microsoft 365 group or a
  * directory's group. Microsoft's are the groups Graph's /me/people has among whom the user writes to, once People.Read is
  * allowed (the `groups` permission); a directory's, its groups with an address. Each is
- * { address, name, kind: 'microsoft365' | 'distribution' | 'directory', size }, `size` how many are in it where known.
+ * { address, name, kind: 'microsoft365' | 'distribution' | 'directory', size }, `size` how many are in it where known;
+ * Microsoft's with `account`, the ID of the account that knows it.
  */
 
 const GROUPS_FRESH = 30 * 60_000
@@ -44,8 +45,8 @@ export function groupAddresses() {
   return fresh.value
 }
 
-/** Forgets the group addresses, as after an account allows its groups. */
-export const forgetGroupAddresses = () => (addresses = null)
+/** Forgets the group addresses and who is in them, as after an account allows its groups or their members. */
+export const forgetGroupAddresses = () => ((addresses = null), members.clear())
 
 async function findGroupAddresses() {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
@@ -71,8 +72,57 @@ async function microsoftGroups(account) {
     name: p.displayName ?? '',
     kind: p.personType?.subclass === 'UnifiedGroup' ? 'microsoft365' : 'distribution',
     size: null,
+    account: account.id,
   }))
 }
 
-/** Who is in the group at `address`, where a directory says; null where nobody Dispatch can ask does. */
-export const groupMembers = (address) => addressBooks.directoryMembers(String(address ?? '').trim().toLowerCase())
+const MEMBERS_FRESH = 60 * 60_000
+const members = new Map() // address → { value: Promise, until }
+
+/**
+ * Who is in the group at `address`, [{ name, address }], where a directory says, or for a Microsoft group, once its
+ * account allows reading groups' members (the `group-members` permission, an admin's); null where nobody Dispatch can ask
+ * does. Asked again after an hour.
+ */
+export async function groupMembers(address) {
+  address = String(address ?? '').trim().toLowerCase()
+  const listed = await addressBooks.directoryMembers(address).catch(() => null)
+  if (listed) return listed
+  const known = members.get(address)
+  if (known && known.until > Date.now()) return known.value
+  const value = microsoftMembersOf(address).catch((error) => (log.warn('groups: could not ask Microsoft who is in a group', { error }), null))
+  members.set(address, { value, until: Date.now() + MEMBERS_FRESH })
+  return value
+}
+
+/** Whether a Microsoft group's members could be read once the account it is known through allowed it, and which account that is. */
+export async function membersAllowed(address) {
+  const group = (await groupAddresses()).find((g) => g.address === String(address ?? '').toLowerCase() && g.account)
+  const account = group && listAccounts().find((a) => a.id === group.account)
+  return account ? { account: account.id, allowed: await mayUse(account, GROUP_MEMBERS_SCOPES).catch(() => false) } : null
+}
+
+async function microsoftMembersOf(address) {
+  const group = (await groupAddresses()).find((g) => g.address === address && g.account)
+  const account = group && listAccounts().find((a) => a.id === group.account)
+  if (!account || !(await mayUse(account, GROUP_MEMBERS_SCOPES))) return null
+  const token = await accessToken(account, GROUP_MEMBERS_SCOPES.join(' '))
+  const get = async (url) => {
+    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+    return body
+  }
+  const filter = encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)
+  const [found] = (await get(`https://graph.microsoft.com/v1.0/groups?$filter=${filter}&$select=id`)).value ?? []
+  if (!found) return null
+  // A page at a time, as Graph gives them, up to a few thousand people.
+  const people = []
+  let next = `https://graph.microsoft.com/v1.0/groups/${found.id}/members?$select=displayName,mail&$top=999`
+  for (let pages = 0; next && pages < 5; pages++) {
+    const page = await get(next)
+    people.push(...(page.value ?? []).filter((m) => m.mail).map((m) => ({ name: m.displayName ?? '', address: m.mail.toLowerCase() })))
+    next = page['@odata.nextLink']
+  }
+  return people
+}

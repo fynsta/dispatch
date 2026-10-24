@@ -12,6 +12,9 @@ export const SHARED_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send.Shared'
 // The people and groups the user writes to most, from which the organisation's groups and distribution lists are
 // suggested as recipients (see groups.js); people may allow it themselves.
 export const PEOPLE_SCOPE = 'https://graph.microsoft.com/People.Read'
+// Who is in the organisation's groups: finding a group by its address and listing its members, which only an admin may
+// allow, with their addresses, which reading users' basic profiles gives.
+export const GROUP_MEMBERS_SCOPES = ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All']
 // Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'

@@ -241,7 +241,9 @@ export function usePeople({
     if (!personThread) setPersonOver(false)
   }, [personThread?.id])
 
-  // What is known shows at once, and is asked again each time someone is shown, as mail with them may have come since.
+  // What is known shows at once, and is asked again each time someone is shown, as mail with them may have come since, or
+  // once access was allowed that shows more of them (`askedAgain`).
+  const [askedAgain, setAskedAgain] = useState(0)
   useEffect(() => {
     if (!personVisible || !shownAddress) return
     let current = true
@@ -251,7 +253,7 @@ export function usePeople({
     return () => {
       current = false
     }
-  }, [personVisible, shownAddress])
+  }, [personVisible, shownAddress, askedAgain])
 
   function savePerson(changes: NonNullable<Settings['person']>) {
     const next = { ...settings.person, ...changes }
@@ -603,6 +605,7 @@ export function usePeople({
     /** Whom a message was copied to, as its body says. */
     copied: (summary: Summary, cc: Person[]) => void (cc.length && setCopiedTo((known) => ({ ...known, [summary.id]: cc }))),
     savePerson,
+    askAgain: () => setAskedAgain((n) => n + 1),
     togglePerson,
     stepPerson,
     intoPerson,
