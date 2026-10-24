@@ -121,6 +121,43 @@ describe('reading', () => {
   })
 })
 
+describe('triage in ⌘K', () => {
+  /** The commands ⌘K offers for what is typed, each with its key. */
+  async function offered(text: string) {
+    press('k', { metaKey: true })
+    const field = screen.getByPlaceholderText('Type a command or folder…')
+    await userEvent.clear(field)
+    await userEvent.type(field, text)
+    const items = [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('span')?.textContent} ${i.querySelector('kbd')?.textContent ?? ''}`.trim())
+    press('Escape')
+    return items
+  }
+
+  it('finds Done, Star, Mark read and Delete for the conversation under the cursor, with their keys', async () => {
+    await start()
+    press('j')
+    expect(await offered('archive')).toContain('Done E')
+    expect(await offered('erledigt')).toContain('Done E')
+    expect(await offered('star')).toContain('Star S')
+    expect(await offered('flag')).toContain('Star S')
+    // Lunch? is unread.
+    expect(await offered('mark read')).toContain('Mark read ⇧U')
+    expect(await offered('ungelesen')).toContain('Mark read ⇧U')
+    expect(await offered('trash')).toContain('Delete #')
+  })
+
+  it('runs them on the conversation under the cursor', async () => {
+    const server = await start()
+    press('j')
+    await command('star{Enter}')
+    await waitFor(() => expect(toast()).toHaveTextContent('Starred'))
+    expect(server.requests('POST flag')[0].body).toEqual(expect.objectContaining({ flag: 'starred', value: true }))
+    await command('archive{Enter}')
+    await waitFor(() => expect(toast()).toHaveTextContent('Marked done'))
+    expect(server.requests('POST move')[0].body).toEqual(expect.objectContaining({ to: 'archive' }))
+  })
+})
+
 describe('reminders', () => {
   it('lists what waits for a reply, to stop waiting', async () => {
     const server = inbox()

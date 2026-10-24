@@ -1567,6 +1567,15 @@ export function App() {
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
     { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => pickAll() },
+    // What E, S, ⇧U and # do to the conversations under the cursor or picked, as the row's menu has them.
+    ...(current && (mailOnly || inFeeds)
+      ? [
+          ...(mailOnly && !targets().every(isDoneless) ? [{ id: 'done', label: t('Done'), group: t('Actions'), keys: k('done'), run: () => markDone(targets()) }] : []),
+          { id: 'star', label: targets().some((t) => !t.starred) ? t('Star') : t('Unstar'), group: t('Actions'), keys: k('star'), run: () => star(targets()) },
+          { id: 'read', label: targets().some((t) => !t.seen) ? t('Mark read') : t('Mark unread'), group: t('Actions'), keys: k('read'), run: () => toggleRead(targets()) },
+          { id: 'delete', label: t('Delete'), group: t('Actions'), keys: k('delete'), run: () => remove(targets(), tn(targets().length, 'Deleted', '{n} deleted')) },
+        ]
+      : []),
     ...(mailOnly
       ? [
           { id: 'move', label: t('Move to folder'), group: t('Actions'), keys: k('move'), run: () => chooseFolder(targets()) },
