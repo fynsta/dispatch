@@ -514,10 +514,13 @@ function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: 
   const [index, setIndex] = useState(0)
   // What is typed repeats as it says, "3 days" as every 3 days, in English or German.
   const typed = text.trim() ? (parseTask(text.trim()).repeat ?? parseTask(`every ${text.trim()}`).repeat ?? parseTask(`alle ${text.trim()}`).repeat) : null
+  const presets = ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY']
+  // A rule none of these says (its days, its end, as another app made it) is offered first, as it is, so ↵ keeps it.
+  const kept = task.repeat && !presets.includes(task.repeat) ? [task.repeat] : []
   const choices: { label: string; repeat: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: repeatText(typed), repeat: typed, typed: true }] : []),
     ...[
-      ...['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY'].map((repeat) => ({ label: repeatText(repeat), repeat })),
+      ...[...kept, ...presets].map((repeat) => ({ label: repeatText(repeat), repeat })),
       { label: t('Doesn’t repeat'), repeat: null },
     ].filter((c) => !text.trim() || (c.label.toLowerCase().includes(text.trim().toLowerCase()) && c.repeat !== typed)),
   ]
@@ -526,7 +529,7 @@ function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: 
   function pick(choice = choices[index]) {
     if (!choice) return
     onClose()
-    onPick(choice.repeat)
+    if (choice.repeat !== task.repeat) onPick(choice.repeat)
   }
 
   function onKeyDown(e: KeyboardEvent) {

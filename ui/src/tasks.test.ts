@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Task, TaskList } from './api'
-import { dueCount, dueText, groupsOf, late, listFor, listName, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
+import { setLanguage } from './i18n'
+import { dueCount, dueText, groupsOf, late, listFor, listName, reordered, repeatText, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from './times'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
@@ -143,5 +144,35 @@ describe('lists on Windows and Linux', () => {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       vi.resetModules()
     }
+  })
+})
+
+describe('repeatText', () => {
+  afterEach(() => setLanguage('en'))
+  const cases: [string, string, string][] = [
+    ['FREQ=DAILY', 'Every day', 'Jeden Tag'],
+    ['FREQ=WEEKLY;INTERVAL=2', 'Every 2 weeks', 'Alle 2 Wochen'],
+    ['FREQ=WEEKLY;BYDAY=MO,WE,FR', 'Every Mon, Wed, Fri', 'Jeden Mo, Mi, Fr'],
+    ['FREQ=WEEKLY;BYDAY=TU', 'Every Tuesday', 'Jeden Dienstag'],
+    ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH', 'Every 2 weeks on Mon, Thu', 'Alle 2 Wochen am Mo, Do'],
+    ['FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=20', 'Every weekday, 20 times', 'Jeden Werktag, 20-mal'],
+    ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
+    ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
+    ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
+    ['FREQ=MONTHLY;BYMONTHDAY=15', 'Every month on the 15th', 'Jeden Monat am 15.'],
+    ['FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,22', 'Every 3 months on the 1st, 22nd', 'Alle 3 Monate am 1., 22.'],
+    ['FREQ=MONTHLY;BYDAY=1MO', 'Every month on the 1st Monday', 'Jeden Monat am 1. Montag'],
+    ['FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2', 'Every month on the 2nd Monday', 'Jeden Monat am 2. Montag'],
+    ['FREQ=MONTHLY;BYDAY=-1FR', 'Every month on the last Friday', 'Jeden Monat am letzten Freitag'],
+    ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1', 'Every month on the last weekday', 'Jeden Monat am letzten Werktag'],
+    ['FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15', 'Every year on March 15', 'Jedes Jahr am 15. März'],
+    ['FREQ=YEARLY;BYMONTH=11;BYDAY=4TH', 'Every year in November on the 4th Thursday', 'Jedes Jahr im November am 4. Donnerstag'],
+    ['FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Every week, until Dec 31', 'Jede Woche, bis 31. Dez.'],
+    ['FREQ=DAILY;UNTIL=20270115', 'Every day, until Jan 15, 2027', 'Jeden Tag, bis 15. Jan. 2027'],
+  ]
+  it.each(cases)('says %s in full, in English and German', (rule, english, german) => {
+    expect(repeatText(rule, now)).toBe(english)
+    setLanguage('de')
+    expect(repeatText(rule, now)).toBe(german)
   })
 })

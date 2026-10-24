@@ -531,6 +531,22 @@ describe('repeating tasks', () => {
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ repeat: 'FREQ=DAILY;INTERVAL=3' }))
   })
 
+  it('says a rule in full, and its picker keeps what it has no choice for', async () => {
+    const server = withTasks()
+    server.tasks[0].repeat = 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=12'
+    await openTasks(server)
+    const row = [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('cost estimate'))!
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: /Repeat…/ }))
+    const field = await screen.findByRole('textbox', { name: 'How it repeats' })
+    const choices = () => [...document.querySelectorAll('.palette-item')].map((n) => n.textContent)
+    expect(choices()[0]).toBe('Every Mon, Wed, Fri, 12 times')
+    expect(document.querySelector('.palette-item[data-selected]')?.textContent).toBe('Every Mon, Wed, Fri, 12 times')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(screen.queryByRole('textbox', { name: 'How it repeats' })).toBeNull()
+    expect(patches('t1')).toHaveLength(0)
+  })
+
   it('says the next one is made when one is done, and Z takes both back', async () => {
     const server = withTasks()
     server.tasks[0].repeat = 'FREQ=WEEKLY'

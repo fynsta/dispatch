@@ -1,6 +1,6 @@
 import { hueOf, shortName, type Account, type Task, type TaskList } from './api'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from './calendar'
-import { locale, phrase, t } from './i18n'
+import { language, locale, phrase, t } from './i18n'
 import { computer } from './platform'
 import { clock, type TaskLine } from './times'
 
@@ -201,14 +201,74 @@ export function tasksByMail(tasks: Task[]) {
   return found
 }
 
-/** How a task repeats, as people say it: "Every week", "Every 2 days". */
-export function repeatText(rule: string) {
-  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/) ?? []
-  const n = Number(interval)
-  if (freq === 'DAILY') return n > 1 ? t('Every {n} days', { n }) : t('Every day')
-  if (freq === 'WEEKLY') return n > 1 ? t('Every {n} weeks', { n }) : t('Every week')
-  if (freq === 'MONTHLY') return n > 1 ? t('Every {n} months', { n }) : t('Every month')
-  return n > 1 ? t('Every {n} years', { n }) : t('Every year')
+// iCalendar's weekdays, Sunday first as Date's are.
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const WORKDAYS = 'FR,MO,TH,TU,WE'
+
+/** A weekday by its iCalendar name, as the language shown writes it: "Monday", or "Mon" short ("Mo" in German). */
+function weekdayName(day: string, short = false) {
+  const at = new Date(2026, 0, 4 + WEEKDAYS.indexOf(day))
+  return at.toLocaleDateString(language(), { weekday: short ? 'short' : 'long' }).replace(/\.$/, '')
+}
+
+/** A day of the month counted, "15th" or "15." in German; or from its end, "last". */
+const ordinal = (n: number) => {
+  if (n === -1) return t('last')
+  if (language() === 'de') return `${n}.`
+  const tens = n % 100
+  return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
+}
+
+/**
+ * How a task repeats, as people say it, its whole rule: "Every week", "Every 2 days", "Every Mon, Wed, Fri", "Every
+ * weekday, 20 times", "Every month on the last day", "Every month on the 1st Monday", "Every year on March 15, until Dec 31".
+ */
+export function repeatText(rule: string, now = new Date()) {
+  const parts = Object.fromEntries(rule.split(';').map((p) => p.toUpperCase().split('=') as [string, string]))
+  const freq = parts.FREQ
+  const n = Number(parts.INTERVAL ?? 1)
+  let how =
+    freq === 'DAILY' ? (n > 1 ? t('Every {n} days', { n }) : t('Every day'))
+    : freq === 'WEEKLY' ? (n > 1 ? t('Every {n} weeks', { n }) : t('Every week'))
+    : freq === 'MONTHLY' ? (n > 1 ? t('Every {n} months', { n }) : t('Every month'))
+    : n > 1 ? t('Every {n} years', { n }) : t('Every year')
+  const byday = (parts.BYDAY ?? '').split(',').filter(Boolean).map((d) => d.match(/^([+-]?\d+)?([A-Z]{2})$/)).filter((m) => m && WEEKDAYS.includes(m[2])) as RegExpMatchArray[]
+  const days = byday.map((m) => m[2])
+  // Where in the month or year its days fall: "1MO" or BYSETPOS=1, the first; -1 the last.
+  const position = byday.find((m) => m[1])?.[1] ?? (parts.BYSETPOS && !parts.BYSETPOS.includes(',') ? parts.BYSETPOS : undefined)
+  const sorted = [...new Set(days)].sort().join(',')
+  // The days a position counts: any day, a weekday, or one day by its name.
+  const kind = sorted === [...WEEKDAYS].sort().join(',') ? t('day') : sorted === WORKDAYS ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
+  const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
+  const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
+
+  if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
+    how = t('{how} on {date}', { how, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(language(), { month: 'long', day: 'numeric' }) })
+  } else {
+    if (freq === 'YEARLY' && month) how = t('{how} in {month}', { how, month: new Date(2026, month - 1, 1).toLocaleDateString(language(), { month: 'long' }) })
+    if (days.length && !position) {
+      if (sorted === WORKDAYS && n === 1 && (freq === 'DAILY' || freq === 'WEEKLY')) how = t('Every weekday')
+      else {
+        const names = days.length === 1 ? weekdayName(days[0]) : days.map((d) => weekdayName(d, true)).join(', ')
+        how = n === 1 && (freq === 'DAILY' || freq === 'WEEKLY') ? t('Every {days}', { days: names }) : t('{how} on {days}', { how, days: names })
+      }
+    } else if (days.length && position && kind) {
+      const at = Number(position)
+      how = t('{how} on the {which}', { how, which: at === -1 ? t('last {day}', { day: kind }) : `${ordinal(at)} ${kind}` })
+    } else if (monthDays.length) {
+      how = t('{how} on the {which}', { how, which: monthDays.includes(-1) && monthDays.length === 1 ? t('last {day}', { day: t('day') }) : monthDays.map(ordinal).join(', ') })
+    }
+  }
+
+  if (parts.COUNT && /^\d+$/.test(parts.COUNT)) how = t('{how}, {n} times', { how, n: Number(parts.COUNT) })
+  const until = parts.UNTIL?.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/)
+  if (until) {
+    const [, y, mo, d, h = '0', mi = '0', s = '0', utc] = until
+    const at = utc ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)) : new Date(+y, +mo - 1, +d, +h, +mi, +s)
+    const day = at.toLocaleDateString(language(), { month: 'short', day: 'numeric', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+    how = t('{how}, until {day}', { how, day })
+  }
+  return how
 }
 
 /** What a conversation's task is, for its mark in the list. */

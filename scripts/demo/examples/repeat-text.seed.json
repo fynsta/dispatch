@@ -1,0 +1,17 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    { "name": "Work", "color": "#1BADF8", "events": [{ "summary": "Q4 planning", "day": 1, "at": "10:00", "minutes": 60 }] },
+    {
+      "name": "Reminders",
+      "color": "#FF9500",
+      "tasks": [
+        { "summary": "Gym", "day": 0, "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR" },
+        { "summary": "Write the standup notes", "day": 0, "rrule": "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=20" },
+        { "summary": "Send the invoices", "day": 0, "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1" },
+        { "summary": "Team breakfast", "day": 0, "rrule": "FREQ=MONTHLY;BYDAY=1MO;UNTIL=20271231" }
+      ]
+    }
+  ]
+}

@@ -186,7 +186,9 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
    main.test.js and the server's tests prove them.
 4. **Repeats and suggestions.** Built: repeating tasks, an RRULE (every day, week, month or year, or every n of them),
    read from the line ("every week", "daily", "every monday") or set on a task's page; one read from CalDAV or Reminders
-   keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.js`). Ticked off, the next one is
+   keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.js`), and its page says all of
+   it ("Every Mon, Wed, Fri", "Every month on the 1st Monday, until Dec 31": `repeatText`), the repeat picker offering
+   it first so ↵ keeps it (demo driver `repeat-text.js`). Ticked off, the next one is
    made, due on the next day the rule gives (`walls` in `recur.js`) but not before today, a COUNT as many fewer, and none
    once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
    (`anchored`, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
