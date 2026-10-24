@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CALDAV, MAILPIT, PASSWORD, serversReady, testAccount } from '../test/mail-servers.js'
-import { saveAccount } from './accounts.js'
+import { saveAccount, updateSettings } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as calendars from './calendars.js'
 
@@ -185,6 +185,21 @@ describe('writing', () => {
     expect(shown().map((o) => o.answer)).toEqual(['tentative'])
     expect(await onServer('party')).toContain(`ATTENDEE;PARTSTAT=TENTATIVE:mailto:${account.email}`)
     expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('METHOD:REPLY'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Party' }])
+  })
+
+  it('answers an invitation sent to another of the account’s addresses as that address', async () => {
+    updateSettings({ identities: { [account.id]: [{ name: 'Me at Work', email: 'me@work.test' }] } })
+    try {
+      await put(path, 'offsite', event('offsite', 'Offsite', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Me@Work.test']))
+      await calendars.refreshNow(account.id)
+      const id = calendars.inCalendar(account.id, 'offsite')
+      const { mail } = await calendars.respond(id, 'declined')
+      expect(shown().map((o) => o.answer)).toEqual(['declined'])
+      expect(await onServer('offsite')).toContain('ATTENDEE;PARTSTAT=DECLINED:mailto:Me@Work.test')
+      expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('ATTENDEE;PARTSTAT=DECLINED;CN="Me at Work":mailto:me@work.test'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Offsite', from: 'me@work.test' }])
+    } finally {
+      updateSettings({ identities: undefined })
+    }
   })
 
   it('refuses a change to an event changed elsewhere meanwhile', async () => {

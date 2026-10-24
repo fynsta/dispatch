@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
+import { addressesOf, identities } from './identities.js'
 import * as mscal from './mscal.js'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, NO_ALARM, organizes, splitEvent, untilFor, withoutOccurrence } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
@@ -253,10 +254,10 @@ function kept(now = Date.now()) {
   return fresh
 }
 
-/** Whose answers count in a calendar: the addresses of the account it belongs to. */
+/** Whose answers count in a calendar: the addresses of the account it belongs to, its own and the others it sends from. */
 const ownersOf = (source) => {
   const account = listAccounts().find((a) => a.id === source)
-  return new Set(account ? [account.email.toLowerCase()] : [])
+  return new Set(account ? addressesOf(account) : [])
 }
 const owners = new Map()
 
@@ -575,6 +576,8 @@ export async function refresh(id) {
   const owner = ownerOf(calendar.source, id)
   if (!kind || !owner) return false
   const key = `calendars ${id}`
+  // The addresses an answer counts for are read again, as one may have been added since.
+  owners.delete(calendar.source)
   try {
     const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
     const stored = (href) => data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
@@ -941,12 +944,19 @@ async function davRemove(account, calendar, resource, { which, untold = [] }) {
 }
 
 async function davRespond(account, calendar, resource, answer) {
-  const ics = answerIn(resource.ics, resource.uid, new Set([account.email.toLowerCase()]), answer)
+  const mine = new Set(addressesOf(account))
+  const ics = answerIn(resource.ics, resource.uid, mine, answer)
   if (!ics) throw new Error('You are not invited to that event.')
   await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
-  const organizer = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)?.organizer
+  const read = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)
+  const organizer = read?.organizer
   if (!organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [] }
-  return { mail: [{ method: 'REPLY', ics: replyTo(ics, meOf(account), answer), to: [organizer], summary: text(calendarOf(ics).events[0], 'SUMMARY') }] }
+  // The answer is from the address invited, which may be another of the account's than its own.
+  const invited = read.attendees.find((a) => mine.has(a.address))
+  const alias = invited && invited.address !== account.email.toLowerCase() && invited
+  const named = alias && (await identities(account).catch(() => [])).find((i) => i.email === alias.address)?.name
+  const me = alias ? { name: named || alias.name || account.name || '', address: alias.address } : meOf(account)
+  return { mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer), to: [organizer], summary: text(calendarOf(ics).events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
 }
 
 /** What to mail `guests` of an event of one's own: its invitation, or that it is called off, unless the server mails them. */

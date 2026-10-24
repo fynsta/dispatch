@@ -1,6 +1,7 @@
 import { needsAccess } from './apis.js'
 import { CALENDAR_SCOPE } from './graph.js'
 import { NO_ALARM } from './events.js'
+import { addressesOf } from './identities.js'
 import { htmlToText } from './format.js'
 import { calendarOf, fold, knownZone, stamp, text, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
@@ -178,9 +179,10 @@ function icsOf(account, event) {
   if (event.isCancelled) lines.push('STATUS:CANCELLED')
   if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${name(event.organizer.emailAddress)}:mailto:${event.organizer.emailAddress.address}`)
   const me = account.email.toLowerCase()
+  const mine = addressesOf(account)
   for (const a of event.attendees ?? []) {
     const address = a.emailAddress?.address
-    if (!address || address.toLowerCase() === me) continue
+    if (!address || mine.includes(address.toLowerCase())) continue
     lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.status?.response] ?? 'NEEDS-ACTION'}${name(a.emailAddress)}:mailto:${address}`)
   }
   // How the account answered is Graph's own, as its attendee line says it for others.

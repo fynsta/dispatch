@@ -1,0 +1,15 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "identities": [{ "name": "Mila Krause (Fieldwork)", "email": "mila@fieldwork.test" }],
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@fieldwork.test>",
+      "to": "Mila Krause <mila@fieldwork.test>",
+      "subject": "Invitation: Pitch Night rehearsal",
+      "text": "Lena Vogel invites you to the Pitch Night rehearsal.",
+      "invite": { "uid": "demo-day-rehearsal@fieldwork.test", "summary": "Pitch Night rehearsal", "day": 2, "at": "16:00", "minutes": 90, "location": "Room 2.01", "attendees": [{ "name": "Mila Krause", "address": "mila@fieldwork.test" }] },
+      "minutesAgo": 20
+    }
+  ]
+}

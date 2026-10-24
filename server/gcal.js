@@ -1,6 +1,7 @@
 import { needsAccess } from './apis.js'
 import { block, calendarOf, components, DAY, first, fold, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule } from './events.js'
+import { addressesOf } from './identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
 import { movedRule } from './recur.js'
 
@@ -314,9 +315,11 @@ export async function remove(account, calendar, { href, key, repeats, ics }, { w
 export async function respond(account, calendar, { href }, answer) {
   const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
   const event = await google(account, path)
-  const me = account.email.toLowerCase()
+  // Invited at another of the account's addresses, Google may not know it for the account's own.
+  const mine = addressesOf(account)
+  const me = (a) => a.self || mine.includes(a.email?.toLowerCase())
   const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
-  const attendees = (event.attendees ?? []).map((a) => (a.self || a.email?.toLowerCase() === me ? { ...a, responseStatus: status } : a))
-  if (!attendees.some((a) => a.responseStatus === status && (a.self || a.email?.toLowerCase() === me))) throw new Error('You are not invited to that event.')
+  const attendees = (event.attendees ?? []).map((a) => (me(a) ? { ...a, responseStatus: status } : a))
+  if (!attendees.some((a) => a.responseStatus === status && me(a))) throw new Error('You are not invited to that event.')
   await google(account, path, { sendUpdates: 'all' }, { method: 'PATCH', body: { attendees } })
 }

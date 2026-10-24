@@ -12,7 +12,7 @@ const oauth = vi.hoisted(() => ({
 }))
 vi.mock('./oauth.js', () => oauth)
 
-const { saveAccount, saveCalendarChoices } = await import('./accounts.js')
+const { saveAccount, saveCalendarChoices, updateSettings } = await import('./accounts.js')
 const calendars = await import('./calendars.js')
 const gcal = await import('./gcal.js')
 
@@ -247,6 +247,17 @@ describe('writing to Google calendars', () => {
     await gcal.respond(account, calendar, { href: 'standup' }, 'declined')
     expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'me@gmail.com', responseStatus: 'declined', self: true }] } })
     await expect(gcal.respond(account, calendar, { href: 'lunch' }, 'accepted')).rejects.toThrow('not invited')
+  })
+
+  it('answers as the address invited, when it is another of the account’s that Google does not mark as its own', async () => {
+    updateSettings({ identities: { g1: [{ name: 'Me at Work', email: 'me@work.example' }] } })
+    events['me@gmail.com'] = [{ ...standup, id: 'aliased', attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'Me@Work.example', responseStatus: 'needsAction' }] }]
+    try {
+      await gcal.respond(account, calendar, { href: 'aliased' }, 'accepted')
+      expect(written[0].body.attendees).toEqual([{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'Me@Work.example', responseStatus: 'accepted' }])
+    } finally {
+      updateSettings({ identities: undefined })
+    }
   })
 
   it('takes the guests whose invitation came back off an event without a word before deleting it, telling only the others', async () => {

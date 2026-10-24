@@ -344,6 +344,24 @@ describe('accounts’ calendars', () => {
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
+  it('shows the answer to an invitation sent to another of the account’s addresses, in the calendar and in the mail', async () => {
+    saveAccount(account)
+    updateSettings({ identities: { acc: [{ name: 'Me at Work', email: 'Me@Work.example' }] } })
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const asked = (partstat) => [...lunch, 'ORGANIZER:mailto:anna@example.com', `ATTENDEE;PARTSTAT=${partstat}:mailto:me@work.example`]
+    changes = () => ({ cursor: 'alias', all: [{ href: '/lunch.ics', ics: ics([asked('TENTATIVE')], []) }] })
+    try {
+      await calendars.refreshNow()
+      expect(calendars.between(soon, soon + 24 * HOUR).map((o) => [o.summary, o.answer, o.mine])).toEqual([['Lunch', 'tentative', false]])
+      expect(calendars.event(calendars.inCalendar('acc', 'lunch'))).toMatchObject({ answer: 'tentative' })
+      const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([asked('ACCEPTED')], ['METHOD:REQUEST'])) }] }
+      expect(inviteOf({ ...account, id: 'not-in-a-calendar' }, message).answer).toBeNull()
+      expect(inviteOf(account, message).answer).toBe('tentative')
+    } finally {
+      updateSettings({ identities: undefined })
+    }
+  })
+
   it('finds the event an Outlook mail says was called off only when its calendar marks exactly one so, by its title and organizer', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]

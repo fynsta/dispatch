@@ -2,6 +2,7 @@ import { answers, getAccount, listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
+import { addressesOf } from './identities.js'
 import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
 import { meetingOf } from './meetingmail.js'
@@ -244,7 +245,8 @@ export function inviteOf(account, parsed) {
   const saved = answers()[`${account.id} ${invite.uid}`]
   const here = typeof saved === 'string' ? { answer: saved } : saved
   const calendar = calendars.answerOf(account.id, invite.uid)
-  const own = invite.attendees.find((a) => a.address === account.email.toLowerCase())?.status
+  const mine = addressesOf(account)
+  const own = invite.attendees.find((a) => mine.includes(a.address))?.status
   const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) => ANSWERED.includes(a)) ?? null
   return { ...invite, answer }
 }

@@ -20,6 +20,15 @@ export async function identities(account) {
   return all.filter((identity, i) => all.findIndex((other) => other.email === identity.email) === i)
 }
 
+/**
+ * Every address of the account, lowercased, its own first: those typed in, and Gmail's "Send mail as" addresses as last
+ * read. What it is invited at, as an invitation's ATTENDEE names it.
+ */
+export function addressesOf(account) {
+  const all = [account.email, ...(settings().identities?.[account.id] ?? []).map((i) => i.email), ...(sendAsLists.get(account.id)?.list ?? []).map((i) => i.email)]
+  return [...new Set(all.filter(Boolean).map((a) => a.trim().toLowerCase()))]
+}
+
 /** The name and address to send from: the identity with `address`, or with none the account's own. */
 export async function sender(account, address) {
   if (!address || address.toLowerCase() === account.email) return { name: account.name, address: account.email }

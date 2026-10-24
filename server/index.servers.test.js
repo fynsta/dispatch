@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CALDAV, delivered, deliveredRaw, eventually, IMAP, PASSWORD, raw, seeder, serversReady, SMTP } from '../test/mail-servers.js'
+import { updateSettings } from './accounts.js'
 import { startServer } from './index.js'
 
 const TOKEN = 'test-token'
@@ -265,6 +266,25 @@ describe('the backend against Dovecot and Mailpit', () => {
     const saved = await api('drafts', draft)
     expect(await api(`draft?${query({ account: account.id, folder: saved.folder, uid: saved.uid })}`)).toMatchObject({ receipt: true })
     await api('drafts/delete', { items: [{ accountId: account.id, folder: saved.folder, uid: saved.uid }] }).catch(() => {})
+  })
+
+  it('answers an invitation sent to another of the account’s addresses from that address, and shows the answer', async () => {
+    const subject = `Offsite ${Date.now()}`
+    const alias = `work-${Date.now()}@test.local`
+    updateSettings({ identities: { [account.id]: [{ name: 'E2E at Work', email: alias }] } })
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', `UID:${subject.replace(' ', '-')}@example.com`, 'DTSTAMP:20261021T090000Z', 'DTSTART:20261122T080000Z', 'DTEND:20261122T090000Z', 'ORGANIZER;CN=Anna Schmidt:mailto:anna@example.com', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${alias}`, `SUMMARY:${subject}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    const body = ['--b', 'Content-Type: text/plain; charset=utf-8', '', 'You are invited.', '--b', 'Content-Type: text/calendar; charset=utf-8; method=REQUEST', '', ics, '--b--'].join('\r\n')
+    await client.append('INBOX', raw({ to: alias, from: 'Anna Schmidt <anna@example.com>', subject, body, contentType: 'multipart/alternative; boundary="b"' }))
+    try {
+      const message = (await inbox()).find((m) => m.subject === subject)
+      expect(await api('rsvp', { accountId: account.id, folder: 'INBOX', uid: message.uid, answer: 'accepted' })).toEqual({ answer: 'accepted' })
+      const [reply] = await eventually(() => delivered(`subject:"Accepted: ${subject}"`).then((list) => list.length && list))
+      expect(reply.From).toMatchObject({ Name: 'E2E at Work', Address: alias })
+      expect((await deliveredRaw(reply.ID)).replace(/\r\n /g, '')).toContain(`ATTENDEE;PARTSTAT=ACCEPTED;CN="E2E at Work":mailto:${alias}`)
+      expect((await api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)).invite).toMatchObject({ answer: 'accepted' })
+    } finally {
+      updateSettings({ identities: undefined })
+    }
   })
 
   it('says which mailing list a message came through, and where to write to it', async () => {

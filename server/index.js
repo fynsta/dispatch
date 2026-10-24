@@ -922,12 +922,18 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
     }
-    const content = replyTo(ics, { name: account.name, address: account.email }, answer)
+    // Invited at another of the account's addresses, an alias or one it sends as, it answers from that one, as the
+    // organizer asked it.
+    const own = await identities.identities(account).catch(() => [{ name: account.name, email: account.email.toLowerCase() }])
+    const invited = own.find((i) => invite.attendees.some((a) => a.address === i.email.toLowerCase()))
+    const me = invited ? { name: invited.name || account.name, address: invited.email } : { name: account.name, address: account.email }
+    const content = replyTo(ics, me, answer)
     const words = ANSWER_WORDS[answer]
     const unsaved = await smtp.send(account, {
+      from: me.address,
       to: invite.organizer.name ? `"${invite.organizer.name.replace(/"/g, "'")}" <${invite.organizer.address}>` : invite.organizer.address,
       subject: `${words}: ${invite.summary || parsed.subject || 'Invitation'}`,
-      text: `${account.name || account.email} has ${words.toLowerCase()} this invitation.`,
+      text: `${me.name || me.address} has ${words.toLowerCase()} this invitation.`,
       inReplyTo: parsed.messageId,
       references: [parsed.references, parsed.messageId].flat().filter(Boolean),
       icalEvent: { method: 'REPLY', content },
@@ -1822,7 +1828,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   async function mailGuests(account, mail = []) {
     if (!account) return
     const words = { REQUEST: 'Invitation', CANCEL: 'Cancelled' }
-    for (const { method, ics, to, summary } of mail) {
+    for (const { method, ics, to, summary, from } of mail) {
       const people = to.map((p) => (p.name ? `"${p.name.replace(/"/g, "'")}" <${p.address}>` : p.address))
       const answered = method === 'REPLY' && ics.match(/PARTSTAT=([A-Z-]+)/)?.[1]
       const word = answered ? ANSWER_WORDS[answered.toLowerCase()] : words[method]
@@ -1832,6 +1838,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         subject: `${word}: ${summary || 'Event'}`,
         text: method === 'REQUEST' ? `${name} invites you to ${summary || 'an event'}.` : method === 'CANCEL' ? `${name} has called off ${summary || 'an event'}.` : `${name} has ${word.toLowerCase()} this invitation.`,
         icalEvent: { method, content: ics },
+        ...(from && { from }),
       })
       if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
       log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })

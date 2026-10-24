@@ -45,6 +45,8 @@ if (seed.signature) await api('settings', { signatures: { [account.id]: seed.sig
 if (seed.identities) await api('settings', { identities: { [account.id]: seed.identities } })
 // `settings`: more of Settings to begin with, as the app saves them, such as `searches`.
 if (seed.settings) await api('settings', seed.settings)
+// `identities`: more addresses the account sends from ({ name, email }), as Settings → Accounts → Send as adds them.
+if (seed.identities) await api('settings', { identities: { [account.id]: seed.identities } })
 
 // `others`: more accounts ({ name, email }) on the same servers, without mail of their own.
 for (const other of seed.others ?? []) await api('accounts', { ...other, username: other.email, password: 'pass', ...servers })
