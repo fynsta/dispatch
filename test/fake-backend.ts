@@ -328,6 +328,11 @@ export class FakeServer {
       this.folders[body.accountId] = [...this.foldersOf(body.accountId), { path, name: body.name, role: null, parent: body.parent ?? null }]
       return { path }
     },
+    // A folder's color, kept with it, or none.
+    'POST folders/color': ({ body }) => {
+      this.folders[body.accountId] = this.foldersOf(body.accountId).map((f) => (f.path === body.path ? { ...f, color: body.color ?? undefined } : f))
+      return {}
+    },
     'POST folders/rename': ({ body }) => {
       const list = this.foldersOf(body.accountId)
       const folder = list.find((f) => f.path === body.path)!

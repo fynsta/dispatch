@@ -273,11 +273,12 @@ export function Sidebar({
     if (opening) opening()
     return Boolean(opening)
   }
-  const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
+  // `own`: a folder of the user's own, not one the server keeps such as Inbox, which can be renamed and colored.
+  const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string, own?: boolean) => {
     const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
-    const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
+    const base = [on ? 'item on' : 'item', own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
     const reorder = dragged && target(dragged)
     const take = takes(to)
     return (
@@ -390,6 +391,7 @@ export function Sidebar({
                     dragged,
                     false,
                     shownColor(f.color),
+                    !f.role,
                   )
                   const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !GMAIL_OWN.test(folder.path))
                   return first ? [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row] : row

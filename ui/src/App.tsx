@@ -114,7 +114,7 @@ import { feedActions } from './app/feeds'
 import { ClearTrash, folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { labelsOn, sizeKey, timeOf, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
-import { aiTour, windowTour } from './app/tours'
+import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour, type Live } from './app/tours'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
@@ -271,8 +271,16 @@ export function App() {
   const [lone, setLone] = useState(false)
   const loneOpened = useRef(false)
   const [overlay, setOverlay] = useState<Overlay>(null)
-  // The tour taken: of the window, which the first account's inbox starts with, or of AI; each is in ⌘K (`TOURS`).
+  // The tour taken: of the window, which the first account's inbox starts with, of AI, or of a part of the app; each is in ⌘K (`TOURS`).
   const [touring, setTouring] = useState<TourName | null>(null)
+  const tourState = useRef({ calendars: 0, contacts: null as number | null, contactFilter: '', search: '', searches: 0 })
+  const tourLive: Live = {
+    calendars: () => tourState.current.calendars,
+    contacts: () => tourState.current.contacts,
+    contactFilter: () => tourState.current.contactFilter,
+    search: () => tourState.current.search,
+    searches: () => tourState.current.searches,
+  }
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const [bodies] = useState(bodyStore)
   // The conversation the pointer is on, likely the next one clicked.
@@ -1774,6 +1782,14 @@ export function App() {
     />
     </>
   )
+  // What a tour's steps ask as they are watched, the newest each time.
+  tourState.current = {
+    calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
+    contacts: people.contacts?.length ?? null,
+    contactFilter: people.contactFilter,
+    search,
+    searches: searches.length,
+  }
   // A shortcut's first key, as the hints and the tours show it.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
   return (
@@ -2190,11 +2206,36 @@ export function App() {
       {touring && (
         <Tour
           key={touring}
-          steps={
-            touring === 'ai'
-              ? aiTour({ kb, aiReady: settings.ai?.ready === true, setUp: () => (setTouring(null), openSettings('ai')) })
-              : windowTour({ kb, makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined })
-          }
+          steps={(() => {
+            // A step's button that opens Settings or a sheet ends the tour, which would wait behind it.
+            const leaving = (go: () => void) => () => (setTouring(null), go())
+            const setUpAi = leaving(() => openSettings('ai'))
+            switch (touring) {
+              case 'ai':
+                return aiTour({ kb, aiReady: settings.ai?.ready === true, setUp: setUpAi })
+              case 'triage':
+                return triageTour({ kb })
+              case 'writing':
+                return writingTour({ kb })
+              // Setting up what a tour needs to show, a calendar or an address book, keeps the tour, which waits for it.
+              case 'planning':
+                return planningTour({ kb, calendar: calendarOn, tasks: tasksOn, live: tourLive, addCalendar: () => openSettings('calendars'), reminders: leaving(() => openSettings('tasks')) })
+              case 'search':
+                return searchTour({ kb, aiReady: settings.ai?.ready === true, live: tourLive, setUpAi, searches: leaving(() => openSettings('searches')) })
+              case 'people':
+                return peopleTour({ kb, people: peopleOn, live: tourLive, addressBooks: () => setOverlay({ name: 'address-books' }) })
+              case 'yours':
+                return yoursTour({
+                  kb,
+                  beside: pane !== 'off',
+                  toggleBeside: () => saveSettings({ appearance: { ...settings.appearance, readingPane: pane === 'off' ? 'right' : 'off' } }),
+                  newFolder: () => folderOps.newFolder(),
+                  settings: (section) => leaving(() => openSettings(section))(),
+                })
+              default:
+                return windowTour({ kb, makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined })
+            }
+          })()}
           onClose={() => setTouring(null)}
         />
       )}

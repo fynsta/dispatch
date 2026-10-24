@@ -1,9 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { phrase, t } from './i18n'
 
-/** The tours there are, each in ⌘K as Tour: and its name: of the window, and of AI. A new one gets a line here. */
+/** The tours there are, each in ⌘K as Tour: and its name: of the window, of AI and of a part of the app each. A new one gets a line here. */
 export const TOURS = [
   ['window', phrase('Tour: General')],
+  ['triage', phrase('Tour: Triage')],
+  ['writing', phrase('Tour: Writing')],
+  ['planning', phrase('Tour: Calendar & Tasks')],
+  ['search', phrase('Tour: Search')],
+  ['people', phrase('Tour: People')],
+  ['yours', phrase('Tour: Make it yours')],
   ['ai', phrase('Tour: AI')],
 ] as const
 export type TourName = (typeof TOURS)[number][0]
@@ -23,14 +29,23 @@ export type TourStep = {
   watch?: () => () => boolean
   /** A button of the step's own beside Continue. */
   action?: { label: string; run: () => void }
+  /** Shown above the sheets that cover the window, such as the composer, which a step about it points into. */
+  over?: boolean
+  /**
+   * Whether what the step asks about has come, such as the people People lists; until then the step shows nothing and
+   * waits, so a step that goes on once there is something doesn't flash up while it loads; a few seconds at most.
+   */
+  ready?: () => boolean
 }
 
 type Box = { left: number; top: number; width: number; height: number }
 
 const PAD = 6
 const OPTIONAL_WAIT = 1500
+// How long a step waits for what it asks about, such as People's list, which may never come if it can't be had.
+const READY_WAIT = 3000
 const GAP = 14
-const same = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
+const same = (a: Box | null, b: Box | null | undefined) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
 
 function boxOf(selector?: string): Box | null {
   const el = selector ? document.querySelector(selector) : null
@@ -58,6 +73,7 @@ function placeCard(box: Box | null, card: { width: number; height: number }) {
 export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
   const [at, setAt] = useState(0)
   const [box, setBox] = useState<Box | null>(null)
+  const [waiting, setWaiting] = useState(false)
   const [cardSize, setCardSize] = useState({ width: 320, height: 160 })
   const card = useRef<HTMLDivElement>(null)
   const step = steps[at]
@@ -65,19 +81,33 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
 
   const next = () => (last ? onClose() : setAt((i) => i + 1))
 
-  // Follows what the step points at as the window changes, and goes on once the step is done.
-  useEffect(() => {
+  // Follows what the step points at as the window changes, and goes on once the step is done. Looked at before the step
+  // shows, so one done already, such as making a folder there is one of, goes on without showing.
+  useLayoutEffect(() => {
     if (!step) return
     const done = step.watch?.()
-    const since = Date.now()
+    const began = Date.now()
+    let since = began
     let frame = 0
-    let seen: Box | null = null
+    let held: boolean | undefined
+    // Nothing seen yet, so a step that points at nothing, or at what isn't there, lets go of the last step's box.
+    let seen: Box | null | undefined
     const follow = () => {
+      const unready = step.ready ? !step.ready() && Date.now() - began < READY_WAIT : false
+      if (unready) since = Date.now()
+      // An optional step shows nothing while what it points at isn't there, and what may still be loading, such as the
+      // list, gets a moment to show; without it, it goes.
+      const absent = !unready && step.optional && !!step.target && !document.querySelector(step.target)
+      if (unready || absent) {
+        if (!held) setWaiting((held = true))
+        if (absent && (done?.() || Date.now() - since > OPTIONAL_WAIT)) return void (last ? onClose() : setAt((i) => i + 1))
+        frame = requestAnimationFrame(follow)
+        return
+      }
+      if (held !== false) setWaiting((held = false))
       const now = boxOf(step.target)
       if (!same(now, seen)) setBox((seen = now))
-      // What may still be loading, such as the list, gets a moment to show.
-      const missing = step.optional && step.target && !document.querySelector(step.target) && Date.now() - since > OPTIONAL_WAIT
-      if (missing || done?.()) return void (last ? onClose() : setAt((i) => i + 1))
+      if (done?.()) return void (last ? onClose() : setAt((i) => i + 1))
       frame = requestAnimationFrame(follow)
     }
     follow()
@@ -90,13 +120,13 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
     if (r && (r.width !== cardSize.width || r.height !== cardSize.height)) setCardSize({ width: r.width, height: r.height })
   })
 
-  if (!step) return null
+  if (!step || waiting) return null
   const place = placeCard(box, cardSize)
   // The pointer moves from step to step, and taps where it lands. It rests on the middle of what is pointed at, a little below, where a hand would hold it.
   const pointer = box ? { left: box.left + box.width / 2, top: box.top + Math.min(box.height / 2 + 4, box.height - 8) } : null
 
   return (
-    <div className="tour">
+    <div className={step.over ? 'tour over' : 'tour'}>
       <div className="tour-hole" style={box ?? { left: '50%', top: '50%', width: 0, height: 0 }} />
       {pointer && (
         <svg className="tour-pointer" style={pointer} width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">

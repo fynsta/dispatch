@@ -1732,6 +1732,11 @@ main {
   pointer-events: none;
 }
 
+/* A step about the composer shows above it, as the composer covers the window. */
+.tour.over {
+  z-index: 11;
+}
+
 .tour-hole {
   position: absolute;
   border-radius: var(--radius);
@@ -1807,13 +1812,20 @@ main {
   line-height: 1.55;
 }
 
+/* A step's own button with a longer name goes onto a line of its own with Continue, rather than breaking its words. */
 .tour-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
 }
 
+.tour-actions button {
+  white-space: nowrap;
+}
+
 .tour-actions .primary {
+  margin-left: auto;
   padding: 7px var(--s4);
 }
 
