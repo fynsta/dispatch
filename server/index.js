@@ -236,11 +236,42 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
   // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
+  // Shows an account's calendars: a Google or Microsoft account's from its provider, once it has allowed Dispatch them; an IMAP account's from its
+  // host's CalDAV server at `url` or where the host usually keeps it.
+  // `quietly`, unless they were shown or stopped while it asked.
+  async function showCalendars(account, url, { quietly = false } = {}) {
+    const home = account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, url)
+    const now = getAccount(account.id)
+    if (quietly && now.calendar !== undefined) return now
+    const saved = saveAccount({ ...now, calendar: { url: home } })
+    log.info('calendars: shown for an account', { account: account.id })
+    await calendars.refreshNow(account.id, { list: true })
+    broadcast({ type: 'calendar' })
+    // The same server may keep the account's tasks.
+    if (tasksOn()) await tasks.refreshNow(account.id).then((changed) => changed && broadcast({ type: 'tasks' }))
+    return saved
+  }
+
+  // An account's calendars show on their own where it already allows them, once a run, unless they were shown or stopped
+  // before (`calendar` null). An IMAP account whose host keeps none isn't asked again; a Google or Microsoft account is at
+  // the next start or sign-in, as it may allow them by then. A Dispatch server shows what the Mac it is linked to shows.
+  const calendarsTried = new Set()
+  const showCalendarsIfAllowed = (account) => {
+    if (account.calendar !== undefined || bookingPages || !calendarOn() || calendarsTried.has(account.id)) return
+    calendarsTried.add(account.id)
+    showCalendars(account, undefined, { quietly: true }).catch((error) => {
+      const now = listAccounts().find((a) => a.id === account.id)
+      if (account.kind === 'password' && now?.calendar === undefined) saveAccount({ ...now, calendar: null })
+      log.info('calendars: not shown on their own', { account: account.id, error })
+    })
+  }
+
   const swept = new Set()
   const synced = new Set()
   const watchAll = () =>
     listAccounts().forEach((account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
+      showCalendarsIfAllowed(account)
       const changed = (account) => sync.soon(account, 'INBOX')
       mail.watch(account, async (account, arrived, { uidvalidity } = {}) => {
         // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
@@ -459,6 +490,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const signIn = signInStatus(req.query.state)
       pictures.forget(signIn.accountId)
       identities.forget(signIn.accountId)
+      calendarsTried.delete(signIn.accountId)
       mailbox.forget(signIn.accountId)
       const missing = await leftOut(signIn)
       res.send(
@@ -1484,20 +1516,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({ new: shown })
   })
 
-  // Shows an account's calendars: a Google or Microsoft account's from its provider, once it has allowed Dispatch them; an IMAP account's from its
-  // host's CalDAV server at `url` or where the host usually keeps it. And no longer.
-  app.post('/api/accounts/:id/calendar', async (req, res) => {
-    const account = getAccount(req.params.id)
-    const url =
-      account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
-    const saved = saveAccount({ ...account, calendar: { url } })
-    log.info('calendars: shown for an account', { account: account.id })
-    await calendars.refreshNow(account.id, { list: true })
-    broadcast({ type: 'calendar' })
-    // The same server may keep the account's tasks.
-    if (tasksOn()) await tasks.refreshNow(account.id).then((changed) => changed && broadcast({ type: 'tasks' }))
-    res.json(shown(saved))
-  })
+  // Shows an account's calendars, as showCalendars does, and no longer.
+  app.post('/api/accounts/:id/calendar', async (req, res) =>
+    res.json(shown(await showCalendars(getAccount(req.params.id), String(req.body.url ?? '').trim() || undefined))),
+  )
 
   app.delete('/api/accounts/:id/calendar', (req, res) => {
     const { calendar: _, ...account } = getAccount(req.params.id)

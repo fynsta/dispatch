@@ -76,6 +76,8 @@ const mocks = vi.hoisted(() => {
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn() },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onAlert: fn() },
+    // Whether an account allows its calendars, which no test may ask a real server.
+    calendarAccess: { find: fn(), google: fn(), microsoft: fn() },
   }
 })
 
@@ -88,8 +90,11 @@ vi.mock('./discover.js', async (importOriginal) => ({ ...(await importOriginal()
 vi.mock('./pictures.js', () => mocks.pictures)
 vi.mock('./identities.js', () => mocks.identities)
 vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
+vi.mock('./caldav.js', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
+vi.mock('./gcal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
+vi.mock('./mscal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
 
-const { mail, smtp, schedule, oauth, pictures, identities, caller } = mocks
+const { mail, smtp, schedule, oauth, pictures, identities, caller, calendarAccess } = mocks
 const token = 'secret-token'
 const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-static-'))
 let base
@@ -128,6 +133,7 @@ afterAll(async () => {
 beforeEach(() => {
   resetData()
   vi.resetAllMocks()
+  for (const ask of Object.values(calendarAccess)) ask.mockRejectedValue(new Error('There is no calendar server for this account.'))
 })
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -1580,6 +1586,45 @@ describe('feeds', () => {
   it('renames a feed', async () => {
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect((await api(`feeds/${feed.id}`, { title: 'My site' }, 'PATCH')).body).toMatchObject({ id: feed.id, title: 'My site' })
+  })
+})
+
+describe('an account’s calendars, shown on their own', () => {
+  const google = { kind: 'google', name: '', imap: {}, smtp: {} }
+  const calendarOf = (id) => listAccounts().find((a) => a.id === id)?.calendar
+
+  it('shows a Google account’s calendars where signing in allowed them, and not once they were stopped', async () => {
+    calendarAccess.google.mockResolvedValue('https://www.googleapis.com/calendar/v3')
+    saveAccount({ ...google, id: 'allowed-1', email: 'allowed@gmail.com', username: 'allowed@gmail.com' })
+    saveAccount({ ...google, id: 'stopped-1', email: 'stopped@gmail.com', username: 'stopped@gmail.com', calendar: null })
+    await api('accounts')
+    await vi.waitFor(() => expect(calendarOf('allowed-1')).toEqual({ url: 'https://www.googleapis.com/calendar/v3' }))
+    expect(calendarAccess.google.mock.calls.map(([a]) => a.id)).toEqual(['allowed-1'])
+    expect(calendarOf('stopped-1')).toBeNull()
+  })
+
+  it('asks a Microsoft account that didn’t allow them again once it signs in again, not before', async () => {
+    calendarAccess.microsoft.mockRejectedValue(Object.assign(new Error('Sign in again to allow it.'), { access: 'microsoft' }))
+    saveAccount({ kind: 'microsoft', id: 'later-1', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
+    await api('accounts')
+    await vi.waitFor(() => expect(calendarAccess.microsoft).toHaveBeenCalledTimes(1))
+    await api('accounts')
+    expect(calendarAccess.microsoft).toHaveBeenCalledTimes(1)
+    expect(calendarOf('later-1')).toBeUndefined()
+
+    calendarAccess.microsoft.mockResolvedValue('https://graph.microsoft.com/v1.0')
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'later-1' })
+    oauth.permissions.mockResolvedValue([])
+    await fetch(`${base}/oauth/callback?state=s1&code=c1`)
+    await api('accounts')
+    await vi.waitFor(() => expect(calendarOf('later-1')).toEqual({ url: 'https://graph.microsoft.com/v1.0' }))
+  })
+
+  it('looks once for an IMAP account’s calendar server, and leaves it be where there is none', async () => {
+    const one = account('nocal@example.com')
+    await api('accounts')
+    await vi.waitFor(() => expect(calendarOf(one.id)).toBeNull())
+    expect(calendarAccess.find).toHaveBeenCalledTimes(1)
   })
 })
 

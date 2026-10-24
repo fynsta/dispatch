@@ -233,7 +233,7 @@ describe('managing calendars', () => {
     fireEvent.click(await screen.findByText('Manage calendars'))
     const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
     const group = within(sheet).getByRole('heading', { name: 'me@gmail.com' }).parentElement!
-    fireEvent.click(within(group).getByRole('button', { name: /Show its calendars/ }))
+    fireEvent.click(within(group).getByRole('button', { name: /Access its calendars/ }))
     expect(await within(group).findByText(/Signing in to Google again asks for it/)).toBeTruthy()
     fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Google again' }))
     await waitFor(() => expect(within(group).getByLabelText('Name of Mine')).toBeTruthy(), { timeout: 4000 })
@@ -256,7 +256,7 @@ describe('Microsoft calendars', () => {
     fireEvent.click(await screen.findByText('Manage calendars'))
     const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
     const group = within(sheet).getByRole('heading', { name: 'me@northwind.test' }).parentElement!
-    fireEvent.click(within(group).getByRole('button', { name: /Show its calendars/ }))
+    fireEvent.click(within(group).getByRole('button', { name: /Access its calendars/ }))
     expect(await within(group).findByText(/an admin may need to approve it/, { selector: '.allow-access p' })).toBeTruthy()
     fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Microsoft again' }))
     await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'microsoft', email: 'me@northwind.test', ask: ['calendars'] }))

@@ -493,8 +493,8 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await palette('Manage calendars')
     await until('the calendars sheet', () => $('.sheet'))
     seen.push(`calendars after sign-in: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 200)}`)
-    if (inSheet(/Show its calendars/)) {
-      await click(inSheet(/Show its calendars/))
+    if (inSheet(/Access its calendars/)) {
+      await click(inSheet(/Access its calendars/))
       await until('the calendars', () => document.querySelectorAll('.sheet .calendar-row, .sheet li').length > 0)
       await sleep(1200)
     }

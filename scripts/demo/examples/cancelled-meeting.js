@@ -21,9 +21,10 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await sleep(500)
   await press('↵', () => keydown(input, 'Enter'))
-  await until('the calendars sheet', () => inSheet(/Show its calendars/))
-  await click(inSheet(/Show its calendars/))
-  await until('the calendars', () => /Calendar/.test($('.sheet')?.textContent ?? '') && !inSheet(/Show its calendars/))
+  // They show by themselves where the account allows them.
+  await until('the calendars sheet', () => $('.sheet .calendar-row') || inSheet(/Access its calendars/))
+  if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
+  await until('the calendars', () => $('.sheet .calendar-row'))
   await sleep(800)
   await press('Esc', () => key('Escape'))
   await sleep(400)

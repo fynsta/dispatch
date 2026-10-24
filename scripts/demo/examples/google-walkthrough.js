@@ -226,8 +226,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
 
   // 6. Calendars.
   await palette('Manage calendars')
-  await until('the calendars sheet', () => inSheet(/Show its calendars/))
-  await click(inSheet(/Show its calendars/))
+  // They show by themselves where the account allows them.
+  await until('the calendars sheet', () => $('.sheet .calendar-row') || inSheet(/Access its calendars/))
+  if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
   await until('the calendars', () => document.querySelectorAll('.sheet .calendar-row, .sheet li').length > 0)
   await sleep(1400)
   seen.push(`calendars: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 200)}`)

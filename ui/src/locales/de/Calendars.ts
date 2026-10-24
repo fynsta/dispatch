@@ -17,10 +17,10 @@ export default {
     'Kalender der Konten aktualisieren sich alle fünf Minuten, Abonnements stündlich.',
   'No calendars yet.': 'Noch keine Kalender.',
   'Stop showing its calendars': 'Seine Kalender nicht mehr zeigen',
-  'Show its calendars': 'Seine Kalender zeigen',
+  'Access its calendars': 'Auf seine Kalender zugreifen',
   'Calendar server': 'Kalenderserver',
   'Calendar server, if Dispatch can’t find it': 'Kalenderserver, falls Dispatch ihn nicht findet',
-  'Show calendars': 'Kalender zeigen',
+  'Access calendars': 'Auf Kalender zugreifen',
   Subscriptions: 'Abonnements',
   'None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.':
     'Noch keine. Ein Abonnement ist die .ics-Adresse eines Kalenders, etwa eines mit Feiertagen oder dem eines Teams.',

@@ -215,7 +215,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
               ) : account.kind !== 'password' ? (
                 <>
                   <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                    <CalendarDays size={15} /> {t('Show its calendars')}
+                    <CalendarDays size={15} /> {t('Access its calendars')}
                   </button>
                   {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
                 </>
@@ -223,12 +223,12 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
                 <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
                   <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
                   <button type="submit" className="ghost" disabled={busy !== null}>
-                    {t('Show calendars')}
+                    {t('Access calendars')}
                   </button>
                 </form>
               ) : (
                 <button className="ghost" disabled={busy !== null} onClick={() => (setAsking({ id: account.id, url: '' }), showFor(account))}>
-                  <CalendarDays size={15} /> {t('Show its calendars')}
+                  <CalendarDays size={15} /> {t('Access its calendars')}
                 </button>
               )}
             </section>
