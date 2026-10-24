@@ -9,6 +9,7 @@ import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
 import * as booking from './booking.js'
+import * as cache from './cache.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import * as tasks from './tasks.js'
@@ -2176,15 +2177,53 @@ describe('AI', () => {
     expect(lines[0]).toEqual({ queries: ['from:landlord lease', 'Mietvertrag'], sources: [{ summary: lease, query: 'from:landlord lease' }] })
     expect(textIn(lines)).toBe('It ends on 31 March [1].')
     expect(mail.search.mock.calls.map(([a]) => a.id)).not.toContain(work.id)
-    expect(stub.requests[0].body.messages[1].content).toBe('<ask>\nwhen does my lease end?\n</ask>')
-    expect(stub.requests[1].body.messages[1].content).toContain('<message number="1" from="landlord@example.com"')
-    expect(stub.requests[1].body.messages[1].content).toContain('Your lease ends on 31 March.')
+    // Searches to try, the searches kept from what those found, then the answer.
+    expect(stub.requests).toHaveLength(3)
+    expect(stub.requests[0].body.messages[1].content).toBe('<context>\nThe user: Me <me@example.com>\n</context>\n\n<ask>\nwhen does my lease end?\n</ask>\n\n<reading>\nDispatch, without AI, reads the words as: lease end\n</reading>')
+    expect(stub.requests[1].body.messages[1].content).toContain('<search query="from:landlord lease" messages="1" events="0">\n- landlord@example.com · "Lease" · 2026-01-05\n</search>')
+    expect(stub.requests[2].body.messages[1].content).toContain('<message number="1" from="landlord@example.com"')
+    expect(stub.requests[2].body.messages[1].content).toContain('Your lease ends on 31 March.')
 
     // Nothing found: no answer is asked for.
     stub.requests = []
     mail.search.mockResolvedValue([])
     expect(await streamOf('ai/ask', { question: 'where is my passport?' })).toEqual([{ queries: ['from:landlord lease', 'Mietvertrag'], sources: [] }])
-    expect(stub.requests).toHaveLength(1)
+    expect(stub.requests).toHaveLength(2)
+  })
+
+  it('searches as said in two rounds: searches to try, told what the user’s mail holds, then one kept from what they found', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const work = account('me@work.org')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [work.id] }, 'PUT')
+    await api('settings', { searches: [{ id: 's1', name: 'Bills', query: 'from:stadtwerke OR from:telekom' }] })
+    // The copy of mail on this Mac, whom the user has mail with: the power company twice, Anna once, and Ben written to
+    // once, later, which puts him before her.
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-search-'))
+    cache.open(dir)
+    const kept = (uid, from, to = [{ name: 'Me', address: 'me@example.com' }]) => ({ uid, messageId: `<k${uid}@x>`, parents: [], threadId: null, from, to, cc: [], bcc: [], subject: 'x', date: `2026-10-0${uid}T10:00:00Z`, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '' })
+    const power = { name: 'Stadtwerke', address: 'rechnung@stadtwerke.de' }
+    cache.put(me.id, 'INBOX', [kept(1, power), kept(2, power), kept(3, { name: 'Anna', address: 'anna@example.com' })])
+    cache.put(me.id, 'Sent', [kept(4, { name: 'Me', address: 'me@example.com' }, [{ name: 'Ben', address: 'ben@example.com' }])])
+    cache.put(work.id, 'INBOX', [kept(5, { name: 'Secret', address: 'boss@work.org' })])
+    const bill = { id: `${me.id}:INBOX:1`, accountId: me.id, folder: 'INBOX', uid: 1, from: power, to: [], subject: 'Ihre Rechnung Oktober', date: '2026-10-01T10:00:00Z', attachment: true }
+    mail.search.mockImplementation(async (a, path, query) => (query.includes('stadtwerke') ? [bill] : []))
+    stub.requests = []
+    stub.reply = (body) => (body.messages[1].content.includes('<tried>') ? 'from:stadtwerke.de has:attachment' : 'subject:"power bill"\nfrom:stadtwerke rechnung')
+    try {
+      expect((await api('ai/query', { text: 'the power bill with the PDF' })).body).toEqual({ query: 'from:stadtwerke.de has:attachment', by: 'ai' })
+    } finally {
+      cache.close()
+    }
+    const [trying, keeping] = stub.requests.map((r) => r.body)
+    expect([trying.model, keeping.model]).toEqual(['small-1', 'small-1'])
+    const context = '<context>\nThe user: Me <me@example.com>\nPeople and senders in their mail, most mail first: Stadtwerke <rechnung@stadtwerke.de> (2), Ben <ben@example.com> (1), Anna <anna@example.com> (1)\nTheir saved searches: Bills = from:stadtwerke OR from:telekom\n</context>'
+    expect(trying.messages[1].content).toBe(`${context}\n\n<ask>\nthe power bill with the PDF\n</ask>\n\n<reading>\nDispatch, without AI, reads the words as: power bill has:attachment\n</reading>`)
+    expect(trying.messages[0].content).toContain('one to three searches to try')
+    expect(keeping.messages[1].content).toContain('<search query="subject:\'power bill\'" messages="0" events="0">\n</search>')
+    expect(keeping.messages[1].content).toContain('<search query="from:stadtwerke rechnung" messages="1" events="0">\n- Stadtwerke <rechnung@stadtwerke.de> · "Ihre Rechnung Oktober" · 2026-10-01 · attachment\n</search>')
+    // Nothing of an account left out goes, nor is it searched.
+    for (const { messages } of [trying, keeping]) expect(JSON.stringify(messages)).not.toMatch(/work\.org/)
+    expect(mail.search.mock.calls.map(([a]) => a.id)).not.toContain(work.id)
   })
 
   it('turns words as people say them into one search', async () => {

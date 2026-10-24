@@ -3,8 +3,10 @@
   "signature": "Mila Krause",
   "ai": {
     "replies": [
-      { "when": "exactly one search", "text": "subject:rechnung has:attachment" },
-      { "when": "one to three searches", "text": "lease end\nMietvertrag" },
+      { "when": "exactly one search on one line.*<tried>", "text": "from:stadtwerke.test.local has:attachment" },
+      { "when": "that between them find what answers.*<tried>", "text": "Mietvertrag\nlease end" },
+      { "when": "searches to try.*power company", "text": "invoice OR rechnung has:attachment\nfrom:stadtwerke" },
+      { "when": "searches to try", "text": "lease end\nMietvertrag" },
       {
         "when": "You answer questions about the mail",
         "text": "Your lease runs until 31 March 2027 [1]. To extend it, the property management wants to hear from you by 31 December [1]."

@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveReceipt, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
-import { answering, eventsFound, found, querying, queriesIn } from './ask.js'
+import { answering, contextOf, eventsFound, found, querying, queriesIn, refining } from './ask.js'
 import { understood } from './said.js'
 import * as cache from './cache.js'
 import * as addressBooks from './addressbooks.js'
@@ -2085,15 +2085,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     } catch (error) {
       return refuse(res, error)
     }
-    const left = new Set(ai.state().left)
-    const accounts = listAccounts().filter((a) => !left.has(a.id))
+    const accounts = forAi()
     const me = accounts[0] ?? { email: '' }
-    const search = async (query) =>
-      (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', withTaskMail(query), false).then((r) => r.messages ?? [], () => []))))
-        .flat()
-        .sort((a, b) => b.date.localeCompare(a.date))
+    const search = (query) => searchMail(accounts, query)
     await streamed(res, 'ask', async (signal, say) => {
-      const queries = queriesIn(await ai.answer({ ...querying(question, { many: true }), feature: 'ask: search', quick: true, maxTokens: 300 }, signal))
+      const queries = await searchesFor(question, accounts, { many: true, signal })
       const hits = await found(queries, search)
       // The events the same searches find, after the mail, as the answer numbers them.
       const events = calendarOn() ? eventsFound(queries, (query) => calendars.search(query)) : []
@@ -2107,13 +2103,71 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     })
   })
 
-  // Search as you'd say it: `?` and words in the search field, as one search in Dispatch's words; nothing of the mail goes.
-  // With AI off, or when its provider can't be reached, said.js reads the words on this Mac instead.
+  /** The accounts AI may read, all but those left out in Settings → AI. */
+  const forAi = () => {
+    const left = new Set(ai.state().left)
+    return listAccounts().filter((a) => !left.has(a.id))
+  }
+
+  /** The mail a search finds in `accounts`, every folder but Spam and Trash unless it says in:, newest first. */
+  const searchMail = async (accounts, query) =>
+    (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', withTaskMail(query), false).then((r) => r.messages ?? [], () => []))))
+      .flat()
+      .sort((a, b) => b.date.localeCompare(a.date))
+
+  /**
+   * What the model is told of the mail in `accounts` to search it (ask.js `contextOf`): whom they have most mail with,
+   * from the copy on this Mac, but in Spam, Trash and Drafts; their own folders; the calendars shown; the saved searches.
+   */
+  function searchContext(accounts) {
+    const own = new Set(accounts.map((a) => a.email.toLowerCase()))
+    const people = new Map()
+    const count = (p) => {
+      const address = p?.address?.toLowerCase()
+      if (!address || own.has(address)) return
+      const known = people.get(address) ?? { name: '', address, count: 0 }
+      if (!known.name && p.name?.trim()) known.name = p.name.trim()
+      known.count++
+      people.set(address, known)
+    }
+    const folders = []
+    for (const account of accounts) {
+      const listed = cache.folderList(account.id) ?? []
+      folders.push(...listed.filter((f) => !f.role).map((f) => f.path))
+      const skip = listed.filter((f) => ['spam', 'trash', 'drafts'].includes(f.role)).map((f) => f.path)
+      for (const m of cache.correspondence(account.id, skip)) own.has(m.from?.address?.toLowerCase()) ? m.to.forEach(count) : count(m.from)
+    }
+    return contextOf({
+      me: accounts.map((a) => ({ name: a.name, email: a.email })),
+      people: [...people.values()].sort((a, b) => b.count - a.count),
+      folders,
+      calendars: calendarOn() ? calendars.list().filter((c) => !c.hidden).map((c) => c.name) : [],
+      searches: (settings().searches ?? []).map((s) => ({ name: s.name, query: s.query })),
+    })
+  }
+
+  /**
+   * The searches for what someone wants, in two rounds with the quick model (see ask.js): searches to try, which run on
+   * the mail of `accounts` and the calendars, and then, from what they found, the ones to keep: one, or with `many` up to three.
+   */
+  async function searchesFor(question, accounts, { many = false, signal } = {}) {
+    const context = searchContext(accounts)
+    const asked = { quick: true, maxTokens: 300 }
+    const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
+    if (!tries.length) return []
+    const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(accounts, query), events: calendarOn() ? calendars.search(query) : [] })))
+    const kept = queriesIn(await ai.answer({ ...refining(question, tried, { many, context }), ...asked, feature: many ? 'ask: search again' : 'search again' }, signal), many)
+    return kept.length ? kept : tries.slice(0, many ? 3 : 1)
+  }
+
+  // Search as you'd say it: `?` and words in the search field, as one search in Dispatch's words, which the model writes
+  // from what searches it tries find (searchesFor). With AI off, or when its provider can't be reached, said.js reads the
+  // words on this Mac instead.
   app.post('/api/ai/query', async (req, res) => {
     const text = String(req.body?.text ?? '')
     if (!ai.state().ready) return res.json({ query: understood(text).query, by: 'words' })
     try {
-      const [query] = queriesIn(await ai.answer({ ...querying(text), feature: 'search', quick: true, maxTokens: 200 }), false)
+      const [query] = await searchesFor(text, forAi())
       res.json({ query: query ?? understood(text).query, by: 'ai' })
     } catch (error) {
       log.warn('ai: could not turn words into a search', { error })
