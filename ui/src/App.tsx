@@ -79,6 +79,7 @@ import { emptyKindOf } from './EmptyArt'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
 import { folderName, inOrder, roleName } from './folders'
+import { askGroupAddressesAgain } from './groups'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
@@ -684,6 +685,8 @@ export function App() {
       else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
     } else if (event.type === 'mail') {
       refreshUnread()
+      // New mail may show a group it came through.
+      askGroupAddressesAgain()
       // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
       if (reading) setConversationAsked((n) => n + 1)
       if ((!reading || listKept) && !search) load('merge')

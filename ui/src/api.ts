@@ -347,7 +347,7 @@ export type GroupPlace = { account: string } | { book: string }
  * An address the mail server sends on to many, as /api/group-addresses lists them: a Microsoft 365 group, an Exchange
  * distribution list, or a group in a company directory; `size` how many are in it, where known.
  */
-export type GroupAddress = { address: string; name: string; kind: 'microsoft365' | 'distribution' | 'directory'; size: number | null }
+export type GroupAddress = { address: string; name: string; kind: 'microsoft365' | 'distribution' | 'directory' | 'learnt'; size: number | null }
 /**
  * An address book beside the accounts' contacts: a CardDAV one, whose people count as saved contacts, signing in with its
  * own username or a password account's (`account`); or a company's LDAP directory, searched as names are typed. Once read,

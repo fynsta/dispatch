@@ -40,7 +40,7 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } fro
 import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
-import { changeGroup, contactGroups, forgetGroupAddresses, groupAddresses, groupMembers, newGroup } from './groups.js'
+import { changeGroup, contactGroups, forgetGroupAddresses, groupAddresses, groupMembers, mailChanged, newGroup } from './groups.js'
 import { addShared, onAccountsChanged, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
 import { withGroups, withTasks } from './query.js'
@@ -247,6 +247,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   if (keepCache) {
     sync.start((accountId) => {
       written.at = 0
+      mailChanged()
       broadcast({ type: 'mail', accountId })
       unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
       spotlight.soon()

@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { api, type GroupAddress, type Person } from './api'
 import { t } from './i18n'
 
-// The group addresses the server knows (see groups.js), fetched once and again after ten minutes, by address.
+// The group addresses the server knows (see groups.js), fetched once and again after ten minutes, by address, or as new
+// mail may have taught it more (`askGroupAddressesAgain`).
 let known: { at: number; list: Promise<Map<string, GroupAddress>> } | null = null
+const hearing = new Set<(groups: Map<string, GroupAddress>) => void>()
+
+/** Asks the server for the group addresses again, as mail came, and tells those who show them. */
+export function askGroupAddressesAgain() {
+  known = null
+  loadGroupAddresses().then((found) => hearing.forEach((hear) => hear(found)))
+}
 export function loadGroupAddresses() {
   if (!known || known.at < Date.now() - 10 * 60_000) {
     known = {
@@ -22,8 +30,10 @@ export function useGroupAddresses() {
   useEffect(() => {
     let current = true
     loadGroupAddresses().then((found) => current && setGroups(found))
+    hearing.add(setGroups)
     return () => {
       current = false
+      hearing.delete(setGroups)
     }
   }, [])
   return groups

@@ -152,7 +152,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                       ? t('You aren’t in it')
                       : group.kind === 'directory'
                         ? t('The directory doesn’t say who is in it')
-                        : t('Who is in it, only your organisation’s admin can let Dispatch see')}
+                        : group.kind === 'learnt'
+                          ? t('Mail from several people came to you through it')
+                          : t('Who is in it, only your organisation’s admin can let Dispatch see')}
                 </div>
                 {group.allow && accounts.some((a) => a.id === group.allow) && (
                   <AllowAccess account={accounts.find((a) => a.id === group.allow)!} permission="group-members" onAllowed={() => onAllowed?.()} />

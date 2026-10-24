@@ -24,7 +24,9 @@ together. What is built is in *Today*; the rest is designed, not built.
   The person panel of a group address says what it is, how many are in it, and where a directory says, whether you are
   and who (`personOf`'s `group`), Microsoft's once an admin allows the `group-members` permission (`GroupMember.Read.All`
   to find the group by its address and list its members, `User.ReadBasic.All` for their addresses; `groupMembers`), which
-  the panel offers to ask for. Not yet: groups learnt from mail alone.
+  the panel offers to ask for. Learnt from mail alone too (`learntGroups`): an address mail from two people or more came
+  to the user through, in To or Cc where none of their addresses is, as a Google Group's does; learnt again as the copy
+  of mail changes.
 - **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
   sender where its `Sender:` differs (`sources.js`, the reader's `byWhom`), and the retry on behalf of the mailbox where

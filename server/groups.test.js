@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { listAccounts, saveAccount } from './accounts.js'
-import { forgetGroupAddresses, groupAddresses, groupMembers, membersAllowed } from './groups.js'
+import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groups.js'
 
 // Whether each Microsoft account may read whom it writes to (People.Read), and what Graph's /me/people has.
 const oauth = vi.hoisted(() => ({ mayUse: vi.fn(), accessToken: vi.fn(async (account) => `token-${account.email}`) }))
@@ -131,5 +131,41 @@ describe('who is in a Microsoft group', () => {
   it('is unknown for an address Graph has no group for', async () => {
     directory = []
     expect(await groupMembers('team@work.org')).toBeNull()
+  })
+})
+
+describe('group addresses learnt from mail', () => {
+  const own = new Set(['me@work.org'])
+  const mail = (from, ...to) => ({ from: { address: from }, to: to.map((t) => (typeof t === 'string' ? { name: '', address: t } : t)), date: '2026-10-01' })
+
+  it('are where mail came to you without naming you, from two people or more, named as most name them', () => {
+    expect(
+      learntGroups(
+        [
+          mail('anna@x.de', { name: 'Hiking', address: 'hiking@googlegroups.com' }),
+          mail('ben@y.de', { name: 'Hiking club', address: 'hiking@googlegroups.com' }, 'carla@z.de'),
+          mail('carla@z.de', { name: 'Hiking', address: 'hiking@googlegroups.com' }),
+        ],
+        own,
+      ),
+    ).toEqual([{ address: 'hiking@googlegroups.com', name: 'Hiking', kind: 'learnt', size: null }])
+  })
+
+  it('are not mail to you, from you, from one person alone, or a newsletter written to itself', () => {
+    expect(
+      learntGroups(
+        [
+          mail('anna@x.de', 'team@x.de', 'me@work.org'),
+          mail('ben@y.de', 'team@x.de', 'me@work.org'),
+          mail('me@work.org', 'board@x.de'),
+          mail('dora@x.de', 'board@x.de'),
+          mail('client@a.de', 'partner@b.de'),
+          mail('client@a.de', 'partner@b.de'),
+          mail('news@shop.example', 'news@shop.example'),
+          mail('news@shop.example', 'news@shop.example'),
+        ],
+        own,
+      ),
+    ).toEqual([])
   })
 })

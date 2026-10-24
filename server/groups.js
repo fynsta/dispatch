@@ -1,6 +1,8 @@
 import { getAccount, listAccounts } from './accounts.js'
 import * as addressBooks from './addressbooks.js'
+import * as cache from './cache.js'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from './graph.js'
+import { identities } from './identities.js'
 import * as log from './log.js'
 import { accessToken, mayUse } from './oauth.js'
 import { googleGroups } from './pictures.js'
@@ -53,23 +55,33 @@ function googleAccount(place) {
  * Group addresses: addresses the mail server sends on to many, an Exchange distribution list, a Microsoft 365 group or a
  * directory's group. Microsoft's are the groups Graph's /me/people has among whom the user writes to, once People.Read is
  * allowed (the `groups` permission); a directory's, its groups with an address. Each is
- * { address, name, kind: 'microsoft365' | 'distribution' | 'directory', size }, `size` how many are in it where known;
- * Microsoft's with `account`, the ID of the account that knows it.
+ * { address, name, kind: 'microsoft365' | 'distribution' | 'directory' | 'learnt', size }, `size` how many are in it
+ * where known; Microsoft's with `account`, the ID of the account that knows it. `learnt` ones are known from mail alone,
+ * as a Google Group is, which has no API (see `learntGroups`).
  */
 
 const GROUPS_FRESH = 30 * 60_000
 let addresses = null // { value: Promise, until }
 
-/** Every group address known, each once, Microsoft's first; asked again after half an hour. */
-export function groupAddresses() {
-  if (addresses && addresses.until > Date.now()) return addresses.value
-  const fresh = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses() }
-  addresses = fresh
-  return fresh.value
+/**
+ * Every group address known, each once, Microsoft's first; asked again after half an hour, and those learnt from mail
+ * after five minutes, as mail comes into the copy on this Mac.
+ */
+export async function groupAddresses() {
+  if (!addresses || addresses.until <= Date.now()) addresses = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses() }
+  if (!learnt || learnt.until <= Date.now()) learnt = { until: Date.now() + LEARNT_FRESH, value: fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), [])) }
+  const found = [...(await addresses.value), ...(await learnt.value)]
+  return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 }
 
+const LEARNT_FRESH = 5 * 60_000
+let learnt = null // { value: Promise, until }
+
+/** The copy of mail changed: what was learnt from it is learnt again when next asked. */
+export const mailChanged = () => void (learnt = null)
+
 /** Forgets the group addresses and who is in them, as after an account allows its groups or their members. */
-export const forgetGroupAddresses = () => ((addresses = null), members.clear())
+export const forgetGroupAddresses = () => ((addresses = null), (learnt = null), members.clear())
 
 async function findGroupAddresses() {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
@@ -78,6 +90,41 @@ async function findGroupAddresses() {
     ...(await addressBooks.directoryGroups().catch(() => [])).map(({ book, ...g }) => ({ ...g, kind: 'directory' })),
   ]
   return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
+}
+
+// Folders whose mail says nothing of whom the user hears from.
+const LEFT_OUT = ['spam', 'trash', 'drafts']
+
+/** The group addresses the copy of mail on this Mac shows, in every account (see `learntGroups`). */
+async function fromMail() {
+  const accounts = listAccounts()
+  const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email.toLowerCase()))
+  const messages = accounts.flatMap((account) => cache.correspondence(account.id, (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)))
+  return learntGroups(messages, own)
+}
+
+/**
+ * Group addresses learnt from mail alone: an address that mail came to the user through, in To or Cc where none of the
+ * user's own addresses is, from at least two people, as a team's Google Group gets it. A sender's own address, as a
+ * newsletter writes to itself, and mail the user was Bcc'd on by one person don't make one. `messages` are as
+ * cache.correspondence gives them, `own` the user's addresses.
+ */
+export function learntGroups(messages, own) {
+  const seen = new Map() // address → { senders: Set, names: Map }
+  for (const m of messages) {
+    const from = m.from?.address?.toLowerCase()
+    if (!from || own.has(from) || m.to.some((p) => own.has(p.address))) continue
+    for (const p of m.to) {
+      if (p.address === from) continue
+      const entry = seen.get(p.address) ?? { senders: new Set(), names: new Map() }
+      entry.senders.add(from)
+      if (p.name) entry.names.set(p.name, (entry.names.get(p.name) ?? 0) + 1)
+      seen.set(p.address, entry)
+    }
+  }
+  return [...seen]
+    .filter(([, e]) => e.senders.size >= 2)
+    .map(([address, e]) => ({ address, name: [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '', kind: 'learnt', size: null }))
 }
 
 /** The groups among whom the account writes to, as Graph's /me/people has them; none until People.Read is allowed. */

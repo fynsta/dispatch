@@ -1,4 +1,5 @@
 export default {
+  'Mail from several people came to you through it': 'Mail von mehreren Leuten kam darüber zu dir',
   'People in this conversation': 'Personen in dieser Unterhaltung',
   'What to do with {name}': 'Was du mit {name} tun kannst',
   'Copy address': 'Adresse kopieren',
