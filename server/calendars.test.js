@@ -586,18 +586,36 @@ describe('writing to an account’s calendar', () => {
 
 describe('reminders', () => {
   const at = (minutes) => soon + minutes * 60_000
+  const alarm = ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', 'END:VALARM']
+  const quiet = ['UID:quiet', `DTSTART:${stamp(at(60))}`, `DTEND:${stamp(at(90))}`, 'SUMMARY:Quiet', 'X-DISPATCH-NO-ALARM:TRUE']
+  const early = ['UID:early', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Early', ...alarm]
+  const day = ['UID:day', `DTSTART;VALUE=DATE:${stamp(soon).slice(0, 8)}`, 'SUMMARY:Day']
+  // An account's calendar, holding what `held` says; other accounts' calendars, made above, are left out.
+  let held
+  const from = (source, list) => summaries(list.filter((o) => calendars.list().find((c) => c.id === o.calendar)?.source === source))
+  beforeAll(() => {
+    calendars.addSource('reminding', (a) => a?.id === 'reminded', {
+      calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
+      changes: async () => ({ cursor: null, all: [{ href: '/cal/home/all.ics', etag: null, ics: held }] }),
+    })
+  })
 
   it('come ten minutes before a timed event, as long before as its VALARM says, and never when it says none', async () => {
-    const alarm = ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', 'END:VALARM']
-    const quiet = ['UID:quiet', `DTSTART:${stamp(at(60))}`, `DTEND:${stamp(at(90))}`, 'SUMMARY:Quiet', 'X-DISPATCH-NO-ALARM:TRUE']
-    const early = ['UID:early', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Early', ...alarm]
-    const day = ['UID:day', `DTSTART;VALUE=DATE:${stamp(soon).slice(0, 8)}`, 'SUMMARY:Day']
+    saveAccount({ id: 'reminded', kind: 'password', email: 'reminded@example.com', name: 'Reminded', imap: {}, smtp: {} })
+    held = ics([standup, quiet, early, day], [])
+    await calendars.refreshNow()
+    // The standup at `soon`, ten minutes before; the early one half an hour before two hours on.
+    expect(from('reminded', calendars.due(at(-11), at(-10)))).toEqual(['Standup'])
+    expect(from('reminded', calendars.due(at(-10), at(89)))).toEqual([])
+    expect(from('reminded', calendars.due(at(89), at(90)))).toEqual(['Early'])
+    expect(from('reminded', calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Standup', 'Early', 'Standup'])
+  })
+
+  it('come for a subscription’s event only when the feed gives it a VALARM', async () => {
     pages['/team.ics'] = { body: ics([standup, quiet, early, day]) }
     await calendars.subscribe(`${base}/team.ics`)
-    // The standup at `soon`, ten minutes before; the early one half an hour before two hours on.
-    expect(summaries(calendars.due(at(-11), at(-10)))).toEqual(['Standup'])
-    expect(summaries(calendars.due(at(-10), at(89)))).toEqual([])
-    expect(summaries(calendars.due(at(89), at(90)))).toEqual(['Early'])
-    expect(summaries(calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Standup', 'Early', 'Standup'])
+    expect(from('subscription', calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Early'])
+    const standupShown = calendars.between(soon, soon + HOUR).find((o) => o.summary === 'Standup' && calendars.list().find((c) => c.id === o.calendar)?.source === 'subscription')
+    expect(calendars.event(standupShown.id)).toMatchObject({ summary: 'Standup', reminder: null })
   })
 })

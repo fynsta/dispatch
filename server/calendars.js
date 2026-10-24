@@ -31,8 +31,9 @@ import { expand } from './recur.js'
  * and `stored(href)`, a resource's iCalendar as it is kept.
  */
 
-// 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out.
-const VERSION = 5
+// 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
+// the reminders of subscriptions' events, kept only where the feed gives them.
+const VERSION = 6
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -266,13 +267,13 @@ function store({ calendar, href, ics }, window) {
   )
   const source = data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
-  for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source))) {
+  for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source), source === SUBSCRIPTION)) {
     insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.remind, o.mine ? 1 : 0)
   }
 }
 
-/** The occurrences an iCalendar text makes between two instants, with what the views show of each. */
-function occurrencesIn(ics, from, to, me = new Set()) {
+/** The occurrences an iCalendar text makes between two instants, with what the views show of each; `subscribed` for a subscription's. */
+function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
   const read = calendarOf(ics)
   if (!read) return []
   return expand(read.events, read.zones, from, to).map((o) => {
@@ -294,7 +295,7 @@ function occurrencesIn(ics, from, to, me = new Set()) {
       busy: !transparent && status !== 'CANCELLED' && answer !== 'declined',
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
-      remind: reminderOf(o.event, o.allDay),
+      remind: reminderOf(o.event, o.allDay, subscribed),
       mine: isMine(o.event, me),
     }
   })
@@ -306,14 +307,15 @@ const isMine = (event, me) => {
   return !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
 }
 
-// Without a reminder of its own, a timed event reminds this long before it.
+// Without a reminder of its own, a timed event in an account's calendar reminds this long before it.
 export const REMINDER = 10 * 60_000
 
 /**
  * How long before an event starts to remind of it, in ms: its first VALARM that shows or sounds, as long before its start
- * as its TRIGGER says; null when it says it has none, or for a day that says nothing; else Dispatch's ten minutes.
+ * as its TRIGGER says; null when it says it has none, or for a day or a subscription's event that says nothing (a feed of
+ * holidays or a timetable would remind of every one); else Dispatch's ten minutes.
  */
-export function reminderOf(event, allDay) {
+export function reminderOf(event, allDay, subscribed = false) {
   if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return null
   for (const valarm of event.children.filter((c) => c.name === 'VALARM')) {
     if (!['DISPLAY', 'AUDIO'].includes(text(valarm, 'ACTION').toUpperCase())) continue
@@ -322,7 +324,7 @@ export function reminderOf(event, allDay) {
     const before = duration(trigger.value)
     if (before != null) return Math.max(0, -before)
   }
-  return allDay ? null : REMINDER
+  return allDay || subscribed ? null : REMINDER
 }
 
 /** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
@@ -372,7 +374,7 @@ export function between(from, to, { hidden = false } = {}) {
     found = data()
       .prepare('SELECT calendar, href, ics FROM resources')
       .all()
-      .flatMap((r) => occurrencesIn(r.ics, from, to, ownersOf(sources[r.calendar])).map((o) => ({ ...o, calendar: r.calendar, href: r.href })))
+      .flatMap((r) => occurrencesIn(r.ics, from, to, ownersOf(sources[r.calendar]), sources[r.calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar: r.calendar, href: r.href })))
       .sort((a, b) => a.startMs - b.startMs || Number(b.allDay) - Number(a.allDay) || a.endMs - b.endMs)
   }
   return found.filter((o) => !skip.has(o.calendar)).map(shape)
@@ -439,7 +441,7 @@ export function search(query, now = new Date()) {
       // Those outside the kept span, worked out a few years either side.
       const all =
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
-        occurrencesIn(resource.ics, Math.min(window.from, now.getTime() - LOOKED), Math.max(window.to, now.getTime() + LOOKED), ownersOf(sources[resource.calendar]))
+        occurrencesIn(resource.ics, Math.min(window.from, now.getTime() - LOOKED), Math.max(window.to, now.getTime() + LOOKED), ownersOf(sources[resource.calendar]), sources[resource.calendar] === SUBSCRIPTION)
           .filter((o) => o.uid === event.uid)
           .map((o) => ({ ...o, calendar: resource.calendar, href: resource.href }))
       if (!all.length) continue
@@ -502,7 +504,7 @@ export function event(id) {
   const me = ownersOf(source)
   const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
-  const remind = reminderOf(occurrence.event, occurrence.allDay)
+  const remind = reminderOf(occurrence.event, occurrence.allDay, source === SUBSCRIPTION)
   return {
     ...readEvent(occurrence.event, read.zones),
     // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
