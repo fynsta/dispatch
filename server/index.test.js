@@ -537,6 +537,32 @@ describe('folders and messages', () => {
     expect(mail.page.mock.calls.map(([a, path]) => [a.id, path])).toEqual([[one.id, 'Archive']])
   })
 
+  it('shows one account’s Starred and Snoozed, where it has no such folder: its starred mail, and nothing', async () => {
+    const one = account('one@example.com')
+    account('two@example.com')
+    mail.search.mockResolvedValue([summary(one.id, 4, '2026-10-01T00:00:00.000Z')])
+    const starred = await api(`messages?account=${one.id}&role=starred`)
+    expect(starred.status).toBe(200)
+    expect(mail.search.mock.calls.map(([a, path, q]) => [a.id, path, q])).toEqual([[one.id, 'INBOX', 'is:starred']])
+    expect(starred.body.messages.map((m) => m.id)).toEqual([`${one.id}:INBOX:4`])
+    // Searched in it, the words go with is:starred.
+    await api(`messages?account=${one.id}&role=starred&q=lunch`)
+    expect(mail.search.mock.calls.at(-1)[2]).toBe('lunch is:starred')
+    // Snoozed is made by the first snooze: until then it is empty, not the inbox.
+    const snoozed = await api(`messages?account=${one.id}&role=snoozed`)
+    expect(snoozed.status).toBe(200)
+    expect(snoozed.body.messages).toEqual([])
+    expect(mail.page).not.toHaveBeenCalled()
+  })
+
+  it('shows one account’s folder with a role, where it has one', async () => {
+    const one = account('one@example.com')
+    mail.folderFor.mockImplementation(async (a, role) => ({ starred: '[Gmail]/Starred', trash: 'Trash' })[role] ?? null)
+    await api(`messages?account=${one.id}&role=starred`)
+    expect(mail.page.mock.calls.map(([a, path]) => [a.id, path])).toEqual([[one.id, '[Gmail]/Starred']])
+    expect(mail.search).not.toHaveBeenCalled()
+  })
+
   it('loads the next page only for the accounts the cursor names', async () => {
     account('one@example.com')
     const two = account('two@example.com')

@@ -1110,6 +1110,9 @@ export function App() {
     else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
     // The palette finds folders by the names it shows them by.
     else if (found.length > 1) setOverlay({ name: 'palette', text: roleName(role) })
+    // Starred, where the host has no folder for it, is the account's starred mail wherever it is; Snoozed, before the first
+    // snooze makes it, is empty.
+    else if (!inFeeds && ['starred', 'snoozed'].includes(role)) show(candidates.length === 1 ? { account: candidates[0], role } : { role })
     else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
   }
 
@@ -1774,14 +1777,18 @@ export function App() {
         }))
       : []),
     ...(peopleOn ? [{ id: 'contacts', label: t('People'), group: t('All accounts'), keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
-    ...accounts.flatMap((a) =>
-      (folders[a.id] ?? []).map((f) => ({
+    ...accounts.flatMap((a) => [
+      ...(folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
         label: folderName(f),
         group: accountName(a),
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
       })),
-    ),
+      // Starred, where the host has no folder for it: the account's starred mail, as G S shows it.
+      ...(folders[a.id] && !folders[a.id].some((f) => f.role === 'starred')
+        ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]
+        : []),
+    ]),
     ...(folders[FEEDS] ?? []).map((f) => ({
       id: `${FEEDS}:${f.path}`,
       label: f.name,

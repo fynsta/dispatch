@@ -809,16 +809,19 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
   // copy too, with `deeper` when the server may find more, in mail older than the plain text kept, which `deep` asks it for.
   // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
-  // account without one is left out.
+  // account without one is left out. With an account and `role`, that account's folder with the role. Starred, where an
+  // account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it; Snoozed, before the
+  // first snooze makes it, is empty.
   app.get('/api/messages', async (req, res) => {
     const { q, deep } = req.query
     // Oldest first, the list starts at a folder's oldest and pages forward in time.
     const oldest = req.query.order === 'oldest'
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
-    const { all, pathOf, splitOf } = await viewOf(req.query)
+    const { all, pathOf, splitOf, queryOf } = await viewOf(req.query)
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
-      if (q) return { accountId: source.id, ...(await source.search(pathOf(source), withTaskMail(q), Boolean(deep))), next: null }
+      const asked = queryOf(source)
+      if (asked) return { accountId: source.id, ...(await source.search(pathOf(source), withTaskMail(asked), Boolean(deep))), next: null }
       return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
@@ -838,12 +841,13 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // and on the servers both, up to EVERY an account, newest first; `more` where an account has more than that.
   app.get('/api/every', async (req, res) => {
     const { q } = req.query
-    const { all, pathOf, splitOf } = await viewOf(req.query)
+    const { all, pathOf, splitOf, queryOf } = await viewOf(req.query)
     const results = await perAccount(q ? 'search' : 'messages', all, async (source) => {
       const path = pathOf(source)
-      if (q) {
-        const found = await source.search(path, withTaskMail(q), false, EVERY)
-        const deeper = found.deeper ? (await source.search(path, withTaskMail(q), true, EVERY)).messages : []
+      const asked = queryOf(source)
+      if (asked) {
+        const found = await source.search(path, withTaskMail(asked), false, EVERY)
+        const deeper = found.deeper ? (await source.search(path, withTaskMail(asked), true, EVERY)).messages : []
         const messages = [...found.messages, ...deeper.filter((m) => !found.messages.some((f) => f.id === m.id || (m.messageId && f.messageId === m.messageId)))]
         return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
       }
@@ -873,11 +877,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
     const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, split) : null)
-    const accounts = account ? [] : listAccounts()
-    const paths = role ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
-    const all = account ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i])
-    const pathOf = (source) => folder ?? (role ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined) ?? 'INBOX'
-    return { all, pathOf, splitOf }
+    // With an account and `role`, that account's folder with the role.
+    const byRole = role && !folder && account !== FEEDS
+    const accounts = !account ? listAccounts() : byRole ? [getAccount(account)] : []
+    const paths = byRole ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
+    const all = account && !byRole ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i] || role === 'starred')
+    const found = (source) => (byRole ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined)
+    const pathOf = (source) => folder ?? found(source) ?? 'INBOX'
+    // Starred, where an account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it.
+    const queryOf = (source) => (byRole && !found(source) ? [q, 'is:starred'].filter(Boolean).join(' ') : q)
+    return { all, pathOf, splitOf, queryOf }
   }
 
   // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.

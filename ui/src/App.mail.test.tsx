@@ -751,10 +751,41 @@ describe('folders', () => {
     expect(server.requests('POST flag')).toHaveLength(0)
   })
 
+  it('shows starred mail with G S on a host with no Starred folder, from every folder but Spam and Trash', async () => {
+    const server = inbox()
+    server.mail.push(
+      mail({ folder: 'Archive', subject: 'Boarding pass', from: anna, starred: true, seen: true, date: day(3) }),
+      mail({ folder: 'Trash', subject: 'Old coupon', from: shop, starred: true, seen: true, date: day(2) }),
+    )
+    server.mail = server.mail.map((m) => (m.subject === 'Autumn sale' ? { ...m, starred: true } : m))
+    await start(server)
+    go('s')
+    await waitFor(() => expect(title()).toBe('Starred'))
+    expect(screen.queryByRole('status')).toBeNull()
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale', 'Boarding pass']))
+    expect(server.requests('GET messages').at(-1)!.params.get('role')).toBe('starred')
+    // ⌘K finds it among the account's folders too.
+    go('i')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    command('Starred')
+    await waitFor(() => expect(title()).toBe('Starred'))
+  })
+
+  it('shows an empty Snoozed with G H before anything was snoozed', async () => {
+    const server = inbox()
+    server.folders.a1 = FOLDERS.filter((f) => f.role !== 'snoozed')
+    await start(server)
+    go('h')
+    await waitFor(() => expect(title()).toBe('Snoozed'))
+    expect(screen.queryByRole('status')).toBeNull()
+    await waitFor(() => expect(document.querySelector('.empty')).toHaveTextContent('Snoozed is empty.'))
+    expect(subjects()).toEqual([])
+  })
+
   it('says when there is no such folder', async () => {
     await start()
-    go('s')
-    await toasted('There is no Starred folder.')
+    go('a')
+    await toasted('There is no All mail folder.')
     expect(title()).toBe('Inbox')
   })
 

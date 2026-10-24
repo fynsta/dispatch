@@ -1,0 +1,9 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240, "starred": true },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60 },
+    { "from": "Lufthansa <noreply@lufthansa.test>", "subject": "Your boarding pass", "text": "Your boarding pass for LH 400.", "minutesAgo": 3000, "folder": "Archive", "starred": true },
+    { "from": "Mara Klein <mara@test.local>", "subject": "Lease renewal", "text": "Signed copy attached.", "minutesAgo": 5000, "folder": "Archive" }
+  ]
+}

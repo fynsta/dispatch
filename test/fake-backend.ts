@@ -289,8 +289,15 @@ export class FakeServer {
     const role = params.get('role')
     // Where to look, in:, is the folder's: the words are the rest.
     const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
+    // Starred, where an account has no folder for it, is its starred mail but in Spam and Trash, as is:starred finds it.
+    const flagged = (m: Summary) =>
+      m.starred && !this.foldersOf(m.accountId).some((f) => f.role === 'starred' || (['spam', 'trash'].includes(f.role ?? '') && f.path === m.folder))
     const inView = (m: Summary) =>
-      role ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) : account === FEEDS ? this.inFeedView(folder, m) : m.folder === folder
+      role
+        ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m))
+        : account === FEEDS
+          ? this.inFeedView(folder, m)
+          : m.folder === folder
     // An inbox lists what its splits leave, or with `split` that split's mail.
     const inbox = !role && !params.get('folder') && !q && account !== FEEDS
     const split = params.get('split') ?? ''
