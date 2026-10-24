@@ -5614,7 +5614,7 @@ summary {
   background: var(--selected);
 }
 
-.shared-mailboxes .account-row span {
+.shared-mailboxes .shared-name {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;

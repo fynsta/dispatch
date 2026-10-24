@@ -50,7 +50,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
             <li key={a.id}>
               <button type="button" className="account-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: a.label || a.email })}>
                 <AccountBadge account={a} />
-                <span>{a.label || a.email}</span>
+                <span className="shared-name">{a.label || a.email}</span>
                 {onOpen && <ChevronRight size={15} className="chevron" />}
               </button>
             </li>
