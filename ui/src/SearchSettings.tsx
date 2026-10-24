@@ -1,9 +1,22 @@
 import { Bell, BellOff, Filter, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SavedSearch, Settings } from './api'
-import { t, tx } from './i18n'
+import { phrase, t, tx } from './i18n'
+import { system } from './platform'
 import { savedOf, splittable, viewOf } from './searches'
 import { Choice, Switch } from './Settings'
+
+// What a split's bell says it does, where each system shows Dispatch's unread mail (as Settings → Notifications names it).
+const NOTIFIED = {
+  mac: phrase('Tells of new mail, and counts in the Dock'),
+  windows: phrase('Tells of new mail, and shows on the taskbar'),
+  linux: phrase('Tells of new mail, and counts in the launcher'),
+}
+const QUIET = {
+  mac: phrase('Quiet: no notifications, and not in the Dock'),
+  windows: phrase('Quiet: no notifications, and not on the taskbar'),
+  linux: phrase('Quiet: no notifications, and not in the launcher'),
+}
 
 type Props = {
   searches: SavedSearch[]
@@ -91,7 +104,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
           <button
             className="icon"
             aria-pressed={Boolean(s.notify)}
-            title={s.notify ? t('Tells of new mail, and counts in the Dock') : t('Quiet: no notifications, and not in the Dock')}
+            title={t(s.notify ? NOTIFIED[system] : QUIET[system])}
             aria-label={t('Notify of new mail in {name}', { name: s.name || s.query })}
             onClick={() => edit(s.id, { notify: !s.notify })}
           >

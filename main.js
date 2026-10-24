@@ -506,12 +506,13 @@ function setMenu() {
           command(t('Show Original'), 'source', 'Alt+CmdOrCtrl+U'),
         ],
       },
-      // Its own items, in every language, with macOS's list of the windows below them.
+      // Its own items, in every language, with macOS's list of the windows below them. Off the Mac, Minimize has German of
+      // its own, as macOS's names the Dock.
       {
         ...standard('windowMenu', 'Window'),
         submenu: mac
           ? [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, ...newWindows.slice(1), separator, standard('front', 'Bring All to Front')]
-          : [standard('minimize', 'Minimize'), separator, ...newWindows.slice(1)],
+          : [standard('minimize', 'Minimize Window'), separator, ...newWindows.slice(1)],
       },
       { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(updates ? [{ label: t('Check for Updates…'), click: () => updates.check({ manual: true }) }] : []), ...(mac ? [] : [separator, standard('about', 'About {name}')])] },
     ]),

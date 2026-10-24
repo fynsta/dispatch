@@ -99,6 +99,7 @@ export const GERMAN = {
   'Zoom Out': 'Verkleinern',
   Window: 'Fenster',
   Minimize: 'Im Dock ablegen',
+  'Minimize Window': 'Fenster minimieren',
   Zoom: 'Zoomen',
   'Bring All to Front': 'Alle nach vorne bringen',
   // main.js: windows of their own.
@@ -214,6 +215,7 @@ export const GERMAN = {
   'Make “{title}”': '„{title}“ anlegen',
   'Change “{title}”': '„{title}“ ändern',
   'Delete “{title}”': '„{title}“ löschen',
+  'The last list on this Mac can’t be deleted.': 'Die letzte Liste auf diesem Mac kann nicht gelöscht werden.',
   // booking.js: a time booked or cancelled, told on the Mac.
   '{name} booked {when}: “{note}”': '{name} hat {when} gebucht: „{note}“',
   '{name} booked {when}.': '{name} hat {when} gebucht.',

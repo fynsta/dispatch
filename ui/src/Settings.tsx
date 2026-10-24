@@ -842,7 +842,7 @@ export function ViewSettings({
         )}
       </Hint>
       <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>{t('Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.')}</Hint>
+      <Hint>{computer(t('Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.'))}</Hint>
       {settings.tasks !== false && settings.calendar !== false && (
         <>
           <Switch label={t('Tasks in the calendar')} checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />

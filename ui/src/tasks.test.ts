@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Task, TaskList } from './api'
 import { dueCount, dueText, groupsOf, late, listFor, listName, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from './times'
@@ -123,5 +123,25 @@ describe('lists on this Mac', () => {
     expect(listName(local, [])).toBe('On this Mac')
     expect(listName({ ...local, name: 'Home' }, [])).toBe('Home')
     expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('Errands')
+  })
+})
+
+describe('lists on Windows and Linux', () => {
+  // The first list keeps its stored name, “On this Mac”; only how it is shown follows the system.
+  it('are on this computer, in English and German', async () => {
+    vi.resetModules()
+    Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })
+    try {
+      const tasks = await import('./tasks')
+      const i18n = await import('./i18n')
+      expect(tasks.listName(local, [])).toBe('On this computer')
+      expect(tasks.whereKept(local, [])).toBe('Kept on this computer, in Dispatch alone.')
+      i18n.setLanguage('de')
+      expect(tasks.listName(local, [])).toBe('Auf diesem Computer')
+      i18n.setLanguage('en')
+    } finally {
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+      vi.resetModules()
+    }
   })
 })

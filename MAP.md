@@ -157,7 +157,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 - Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `App.tsx` (`runShortcut`),
   listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`. Off the Mac, `keyOf` takes Ctrl for ⌘ and
   `shown` writes keys as Windows and Linux say them.
-- Windows and Linux: `ui/src/platform.ts` (`system`, `here`, the words that differ) and `server/system.js` (`here`, `computer`);
+- Windows and Linux: `ui/src/platform.ts` (`system`, `computer` for "this Mac", the words that differ; `i18n.test.ts` fails on "this Mac" or the Dock named outside them) and `server/system.js` (`here`, `computer`);
   in `main.js`, links as arguments (`openLink`, `second-instance`), the tray (`keepInTray`), the taskbar's dot and the
   launcher's count (`badge`), the menu without the app menu (`setMenu`), autostart (`login`) and the keyring check
   (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).

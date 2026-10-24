@@ -1,11 +1,24 @@
 import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, query, type Page, type SavedSearch } from './api'
-import { t, tn } from './i18n'
+import { phrase, t, tn } from './i18n'
 import { shown, titled } from './keys'
+import { system } from './platform'
 import { Hint, Switch } from './Settings'
 import type { View } from './Sidebar'
 import { threadsOf, type Thread } from './threads'
+
+// Whether a split's new mail counts where each system shows Dispatch's unread mail (as Settings → Notifications names it).
+const COUNTED = {
+  mac: phrase('As in the inbox, and it counts in the Dock’s badge.'),
+  windows: phrase('As in the inbox, and it shows on the taskbar.'),
+  linux: phrase('As in the inbox, and it counts in the launcher.'),
+}
+const UNCOUNTED = {
+  mac: phrase('Off, and it doesn’t count in the Dock’s badge either.'),
+  windows: phrase('Off, and it doesn’t show on the taskbar either.'),
+  linux: phrase('Off, and it doesn’t count in the launcher either.'),
+}
 
 type SheetProps = {
   /** The inbox to split, and what is searched for to begin with. */
@@ -77,7 +90,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
           </div>
         )}
         <Switch label={t('Notify me of new mail here')} checked={loud} onChange={setLoud} />
-        <Hint>{loud ? t('As in the inbox, and it counts in the Dock’s badge.') : t('Off, and it doesn’t count in the Dock’s badge either.')}</Hint>
+        <Hint>{t(loud ? COUNTED[system] : UNCOUNTED[system])}</Hint>
         <div className="sheet-buttons">
           <button type="button" className="ghost" onClick={onClose}>
             {t('Cancel')}

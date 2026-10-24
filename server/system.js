@@ -5,4 +5,4 @@ export const here = process.platform === 'darwin' ? 'this Mac' : 'this computer'
  * does: "this Mac" is "this computer", and "dieser Mac" "dieser Computer", whose article is the same.
  */
 export const computer = (text) =>
-  process.platform === 'darwin' ? text : text.replace(/\b([Tt]his) Mac\b/g, '$1 computer').replace(/\b([Dd]iese[mnrs]?|[Ii]hre[mnrs]?|Ihr) Mac(s?)\b/g, '$1 Computer$2')
+  process.platform === 'darwin' ? text : text.replace(/\b([Tt]his|another) Mac\b/g, '$1 computer').replace(/\b([Dd]iese[mnrs]?|[Ii]hre[mnrs]?|Ihr|andere[mnrs]?) Mac(s?)\b/g, '$1 Computer$2')

@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { t, tx } from '../i18n'
 import { shown } from '../keys'
-import { mac } from '../platform'
+import { computer, mac } from '../platform'
 import type { TourStep } from '../Tour'
 
 /** A shortcut's key, as a tour's text shows it. */
@@ -105,7 +105,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
       : {
           target: '.reader h1',
           title: t('Sum it up'),
-          text: keyed(tx('With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.', { key: kb('ai') })),
+          text: keyed(computer(tx('With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.', { key: kb('ai') }))),
           optional: true,
           action: setUpAi,
         },

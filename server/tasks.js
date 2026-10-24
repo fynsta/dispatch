@@ -13,6 +13,7 @@ import { unreachable } from './reach.js'
 import { parseRule, walls } from './recur.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
+import { computer } from './system.js'
 import { phrase, t } from './words.js'
 
 /*
@@ -221,7 +222,7 @@ export function deleteList(id) {
   const list = listRow(id)
   if (!list) throw new Error('That list no longer exists.')
   if (list.source !== LOCAL) throw new Error(`${list.name} is deleted where it is kept.`)
-  if (data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL).n < 2) throw new Error('The last list on this Mac can’t be deleted.')
+  if (data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL).n < 2) throw new Error(computer(t('The last list on this Mac can’t be deleted.')))
   const { n } = data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id)
   drop(id)
   log.info('tasks: list deleted', { tasks: n })

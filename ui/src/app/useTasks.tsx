@@ -4,6 +4,7 @@ import { Confirm } from '../Confirm'
 import { named, type Command } from '../Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
+import { computer } from '../platform'
 import { listColor, listName, TASK_MODES, tasksByMail, type TaskMode } from '../tasks'
 import { useTaskActions, type TaskData, type TasksHandle } from '../TasksView'
 import type { Thread } from '../threads'
@@ -92,7 +93,7 @@ export function useTasks({
   function chooseOwnList(placeholder: string, onPick: (list: TaskList) => void) {
     const own = ownLists()
     if (own.length === 1) return onPick(own[0])
-    setOverlay({ name: 'palette', commands: own.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: t('On this Mac'), swatch: listColor(l, all), run: () => onPick(l) })), placeholder })
+    setOverlay({ name: 'palette', commands: own.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: computer(t('On this Mac')), swatch: listColor(l, all), run: () => onPick(l) })), placeholder })
   }
 
   async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color'>>, done: string) {
@@ -126,8 +127,8 @@ export function useTasks({
     setOverlay({
       name: 'palette',
       commands: [
-        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: t('On this Mac'), swatch: c.shown, run: () => set(c.shown) })),
-        { id: 'color:none', label: t('No color'), group: t('On this Mac'), swatch: null, run: () => set(null) },
+        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: computer(t('On this Mac')), swatch: c.shown, run: () => set(c.shown) })),
+        { id: 'color:none', label: t('No color'), group: computer(t('On this Mac')), swatch: null, run: () => set(null) },
       ],
       placeholder: t('Color for {list}…', { list: name }),
     })
@@ -136,7 +137,7 @@ export function useTasks({
   /** ⌘K → Delete task list, or Delete… on a list in Tasks: asks first, saying how many tasks go with it. The last stays. */
   function deleteTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Delete task list…'), deleteTaskList)
-    if (ownLists().length < 2) return notify(t('The last list on this Mac can’t be deleted.'))
+    if (ownLists().length < 2) return notify(computer(t('The last list on this Mac can’t be deleted.')))
     setOverlay({ name: 'delete-task-list', list })
   }
 
@@ -190,7 +191,7 @@ export function useTasks({
       name: 'palette',
       commands: [],
       text: '',
-      placeholder: t('Name of the new list on this Mac…'),
+      placeholder: computer(t('Name of the new list on this Mac…')),
       typed: (name) => ({
         id: 'name',
         ...named('New list {name}', { name }),

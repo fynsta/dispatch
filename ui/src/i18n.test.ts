@@ -70,6 +70,39 @@ describe('the German table', () => {
     expect(bare).toEqual([])
   })
 
+  // Off the Mac, "this Mac" is "this computer" and there is no Dock: a text that names them goes through `computer`, or is
+  // the Mac's own in a by-system map ({ mac: phrase('…'), windows: …, linux: … }) or `mac ? …`, or shows only on a Mac.
+  it('names the Mac and the Dock only through the platform’s words', () => {
+    const MAC_ONLY = [
+      'Settings.tsx: Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.',
+      'Dictation.tsx: {language} needs a download, once, before this Mac can hear it.', // Apple's speech
+      'Dictation.tsx: This Mac', // Apple's speech, as an engine
+      'Dictation.tsx: On this Mac', // a language Apple's speech has
+    ]
+    const throughComputer = (source: string, at: number) => {
+      // Out through the calls the text is in, to one of `computer`.
+      let depth = 0
+      for (let i = at - 1; i >= 0 && at - i < 3000; i--) {
+        if (source[i] === ')') depth++
+        else if (source[i] === '(') {
+          if (depth > 0) depth--
+          else if (/\bcomputer\s*$/.test(source.slice(Math.max(0, i - 20), i))) return true
+        } else if (depth === 0 && (source[i] === ';' || source[i] === '}')) return false
+      }
+      return false
+    }
+    const loose = Object.entries(SOURCES).flatMap(([file, source]) =>
+      [...source.matchAll(new RegExp(String.raw`\b(?:(?:t|tx|named|phrase)\(|tn\([^,]+,)\s*(?:${LITERAL})`, 'g'))].flatMap((m) => {
+        const text = unescape(m[1] ?? m[2] ?? m[3])
+        if (!/\b[Tt]his Mac\b|\banother Mac\b|\bDock\b/.test(text)) return []
+        const before = source.slice(Math.max(0, m.index - 40), m.index)
+        if (/\bmac:\s*$|\bmac\s*\?\s*$/.test(before) || throughComputer(source, m.index) || MAC_ONLY.includes(`${file}: ${text}`)) return []
+        return [`${file}: ${text}`]
+      }),
+    )
+    expect(loose).toEqual([])
+  })
+
   it('marks no text built from pieces, which no table could have', () => {
     const built = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\b(?:t|tn|tx|named|phrase)\(\s*`[^`]*\$\{/g)].map(() => file))
     expect(built).toEqual([])

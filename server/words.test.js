@@ -50,6 +50,14 @@ describe('words', () => {
     }
   })
 
+  // Windows and Linux have no Dock: the Window menu there, which macOS's German names for it, says its own.
+  it('names the Dock only in the Mac’s menu', () => {
+    const offMac = SOURCES[0][1].match(/\n\s*: \[standard\('minimize', '([^']+)'\)/)?.[1]
+    expect(offMac).toBeDefined()
+    setLanguage('de')
+    expect(t(offMac)).not.toMatch(/Dock/)
+  })
+
   // A notice shows in the window, and an alert as a notification, as the server words it: never in English alone.
   it('words every notice through t', () => {
     const bare = SOURCES.flatMap(([file, source]) =>

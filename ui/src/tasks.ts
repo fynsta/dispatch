@@ -1,6 +1,7 @@
 import { hueOf, shortName, type Account, type Task, type TaskList } from './api'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from './calendar'
 import { locale, phrase, t } from './i18n'
+import { computer } from './platform'
 import { clock, type TaskLine } from './times'
 
 /*
@@ -53,7 +54,7 @@ export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? nul
 /** Where a list keeps its tasks, as a sentence about a task says it. */
 export function whereKept(list: TaskList | undefined, accounts: Account[]) {
   const account = accounts.find((a) => a.id === list?.source)
-  if (!list || list.kind === 'local') return t('Kept on this Mac, in Dispatch alone.')
+  if (!list || list.kind === 'local') return computer(t('Kept on this Mac, in Dispatch alone.'))
   const vars = { list: list.name, account: account?.email ?? '' }
   if (list.kind === 'google') return t('In {list} of {account}, in Google Tasks, where Gmail and your phone see it too.', vars)
   if (list.kind === 'microsoft') return t('In {list} of {account}, in Microsoft To Do, where Outlook and your phone see it too.', vars)
@@ -67,8 +68,9 @@ export function whereKept(list: TaskList | undefined, accounts: Account[]) {
  */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return t('No list')
-  // The first list on this Mac is named by Dispatch, in the language shown.
-  if (list.source === 'local') return list.id === 'local' && list.name === 'On this Mac' ? t('On this Mac') : list.name
+  // The first list on this Mac is named by Dispatch, in the language shown, and as Windows and Linux say it; what it is
+  // stored as stays.
+  if (list.source === 'local') return list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name
   // Reminders' own list, which Reminders names so, is named once.
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
