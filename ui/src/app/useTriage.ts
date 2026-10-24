@@ -724,11 +724,12 @@ export function useTriage({
       ...(mayMark(list, 'seen') ? [{ id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) }] : []),
       ...(mayMark(list, 'starred') ? [{ id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) }] : []),
       ...(list.every(isDoneless) ? [] : [{ id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) }]),
-      ...(mail && (movable || snoozesHere(list)) ? [{ id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }] : []),
+      ...(mail && !movable && snoozesHere(list) ? [{ id: 'row-snooze', label: t('Snooze for me…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }] : []),
       ...(mail && movable
         ? [
             { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
             ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
+            { id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
             ...(isShared(list) ? [] : [{ id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) }]),
             ...(one && mailingListOf(list[0]) && !isShared(list)
               ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
