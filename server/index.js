@@ -40,10 +40,10 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } fro
 import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
-import { contactGroups } from './groups.js'
+import { contactGroups, forgetGroupAddresses, groupAddresses, groupMembers } from './groups.js'
 import { addShared, onAccountsChanged, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
-import { withTasks } from './query.js'
+import { withGroups, withTasks } from './query.js'
 import * as reach from './reach.js'
 import * as rules from './rules.js'
 import { saveContact } from './save-contact.js'
@@ -190,7 +190,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Apple's Reminders, on a Mac, once shown.
   const tasksOn = () => settings().tasks !== false
   // has:task in a search, as the Message-IDs of the mail open tasks came from; with Tasks off, it finds nothing.
-  const withTaskMail = (q) => withTasks(q, tasksOn() ? tasks.mailWithTasks() : [])
+  // has:task as the mail tasks were made from, and a contact group's name in from:, to:, cc:, bcc: or with: as its members.
+  const withTaskMail = async (q) => withGroups(withTasks(q, tasksOn() ? tasks.mailWithTasks() : []), await contactGroups().catch(() => []))
   const remindersShown = () => settings().reminders === true && appleReminders.available()
   // Changes made while a list's server can't be reached wait, and are told of, as mail's do in the outbox.
   tasks.onNotice((text, alert) => {
@@ -550,6 +551,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       pictures.forget(signIn.accountId)
       identities.forget(signIn.accountId)
       tried.delete(signIn.accountId)
+      forgetGroupAddresses()
       mailbox.forget(signIn.accountId)
       const missing = await leftOut(signIn)
       res.send(
@@ -752,6 +754,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     cache.forget(id)
     pictures.forget(id)
     identities.forget(id)
+    forgetGroupAddresses()
     mailbox.forget(id)
     calendars.forget(id)
     tasks.forget(id)
@@ -867,7 +870,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const asked = queryOf(source)
-      if (asked) return { accountId: source.id, next: null, ...(await source.search(pathOf(source), withTaskMail(asked), Boolean(deep), cursor?.[source.id])) }
+      if (asked) return { accountId: source.id, next: null, ...(await source.search(pathOf(source), await withTaskMail(asked), Boolean(deep), cursor?.[source.id])) }
       return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
@@ -892,8 +895,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const path = pathOf(source)
       const asked = queryOf(source)
       if (asked) {
-        const found = await source.search(path, withTaskMail(asked), false, null, EVERY)
-        const deeper = found.deeper ? (await source.search(path, withTaskMail(asked), true, null, EVERY)).messages : []
+        const found = await source.search(path, await withTaskMail(asked), false, null, EVERY)
+        const deeper = found.deeper ? (await source.search(path, await withTaskMail(asked), true, null, EVERY)).messages : []
         const messages = [...found.messages, ...deeper.filter((m) => !found.messages.some((f) => f.id === m.id || (m.messageId && f.messageId === m.messageId)))]
         return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
       }
@@ -1561,7 +1564,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const q = String(req.query.q ?? '').trim()
     if (!q) return res.status(400).json({ error: t('Say what to search for.') })
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
-    const results = await perAccount('search', account ? [account] : listAccounts(), async (a) => ({ account: a, messages: (await sourceOf(a.id).search('INBOX', withTaskMail(q), false)).messages }))
+    const results = await perAccount('search', account ? [account] : listAccounts(), async (a) => ({ account: a, messages: (await sourceOf(a.id).search('INBOX', await withTaskMail(q), false)).messages }))
     res.json({ messages: shortcutsFound(results.filter((r) => r.messages), limit) })
   })
 
@@ -1940,6 +1943,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // The groups kept among the contacts, Google's labels and CardDAV books' groups, to write to all at once; see groups.js.
   app.get('/api/groups', async (req, res) => res.json(await contactGroups()))
 
+  // Addresses the mail server sends on to many, Microsoft's groups and distribution lists and directories' groups, and
+  // who is in one where a directory says; see groups.js.
+  app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
+  app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
+
   // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
   app.post('/api/contacts/save', async (req, res) => {
     const { accountId, bookId, address, name, organization } = req.body
@@ -2274,10 +2282,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   }
 
   /** The mail a search finds in `accounts`, every folder but Spam and Trash unless it says in:, newest first. */
-  const searchMail = async (accounts, query) =>
-    (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', withTaskMail(query), false).then((r) => r.messages ?? [], () => []))))
+  const searchMail = async (accounts, query) => {
+    const expanded = await withTaskMail(query)
+    return (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', expanded, false).then((r) => r.messages ?? [], () => []))))
       .flat()
       .sort((a, b) => b.date.localeCompare(a.date))
+  }
 
   /**
    * What the model is told of the mail in `accounts` to search it (ask.js `contextOf`): whom they have most mail with,

@@ -5,6 +5,7 @@ import { read, type Attaching, type Stored } from '../Composer'
 import { blankDraft, firstName, forwardAllDraft, identityFor, replyAs, signatureOf, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
+import { groupOf, loadGroupAddresses } from '../groups'
 import { computer } from '../platform'
 import type { Thread } from '../threads'
 import { oldestFirst, timeOf, type Shared, type Undo } from './shared'
@@ -124,10 +125,26 @@ export function useCompose({
     if (begun) return editDraft(begun, false, listen, thread)
     try {
       const message = await bodies.get(target)
-      if (kind === 'list' && !message.list) return notify(t('This conversation didn’t come through a mailing list.'))
-      if (kind === 'list' && !message.list?.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list?.name ?? '' }))
+      // The group address it came to you through, which ⇧L answers where no mailing list does.
+      const groups = kind === 'list' || kind === 'all' ? await loadGroupAddresses() : new Map()
+      const ownAddresses = new Set([account.email.toLowerCase(), ...(identities[account.id] ?? []).map((i) => i.email.toLowerCase())])
+      const group = groupOf([...message.to, ...message.cc], (p) => ownAddresses.has(p.address?.toLowerCase() ?? ''), groups)
+      if (kind === 'list' && !message.list && !group) return notify(t('This conversation didn’t come through a mailing list or a group.'))
+      if (kind === 'list' && message.list && !message.list.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list.name }))
+      // Reply all leaves out those known to be in a group address it goes to, as the group reaches them.
+      const members = new Set<string>()
+      if (kind === 'all') {
+        const going = [...message.to, ...message.cc].filter((p) => p.address && groups.has(p.address.toLowerCase()))
+        for (const g of going) {
+          const found = await api<{ members: { address: string }[] | null }>(`group-members?${query({ address: g.address! })}`).catch(() => ({ members: null }))
+          for (const m of found.members ?? []) members.add(m.address.toLowerCase())
+        }
+      }
       // From the address it was sent to, with that address's signature.
-      const draft = replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part)
+      const draft = replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
+        group: group && { name: group.name, address: group.address },
+        members,
+      })
       // Text chosen to pass on goes without the message's files.
       if (kind !== 'forward' || !message.attachments.length || to?.part) return showDraft({ draft, listen, thread })
       // A forward opens at once, and its message's files follow.

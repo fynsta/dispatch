@@ -418,6 +418,7 @@ describe('permissions', () => {
         admin: false,
         granted: false,
       },
+      { id: 'groups', what: 'Suggest your organisation’s groups', scopes: ['https://graph.microsoft.com/People.Read'], admin: false, granted: false },
       {
         id: 'save-contacts',
         what: 'Save people to your contacts',

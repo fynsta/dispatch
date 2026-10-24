@@ -85,6 +85,21 @@ export function withTasks(text, ids) {
   })
 }
 
+/**
+ * The query with a contact group's name (see groups.js) in from:, to:, cc:, bcc: or with: as each of its members: any of
+ * them, or with a leading - none of them. A name with an @ is an address, and stays; so does one no group has.
+ */
+export function withGroups(text, groups) {
+  if (!groups.length) return text
+  const byName = new Map(groups.map((g) => [folded(g.name), g]))
+  return text.replace(/(^|\s)(-?)(from|to|cc|bcc|with):("[^"]*"?|\S+)/gi, (all, space, minus, key, value) => {
+    const name = value.replace(/^"|"$/g, '')
+    const group = !name.includes('@') && byName.get(folded(name))
+    if (!group) return all
+    return space + group.members.map((m) => `${minus}${key}:${m.address}`).join(minus ? ' ' : ' OR ')
+  })
+}
+
 /** A day as people write it: 2026-10-01, 2026/10/01, 1.10.2026 or 1.10.26; its start, in local time. */
 export function day(value) {
   let match = value.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/)

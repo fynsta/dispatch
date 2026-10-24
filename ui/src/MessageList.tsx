@@ -1,7 +1,8 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { displayName, FEEDS, type Person, type Summary } from './api'
+import { displayName, FEEDS, type GroupAddress, type Person, type Summary } from './api'
 import { tipsOf } from './branches'
+import { groupOf, useGroupAddresses } from './groups'
 import { locale, t } from './i18n'
 import { clock } from './times'
 import type { Thread } from './threads'
@@ -81,6 +82,7 @@ export const actionOf = (thread: Thread) => [...thread.messages].reverse().find(
 
 export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
+  const groups = useGroupAddresses()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
@@ -185,7 +187,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                     <ChevronRight size={14} />
                   </button>
                 )}
-                <People thread={thread} isOwn={isOwn} size={size?.(thread)} />
+                <People thread={thread} isOwn={isOwn} size={size?.(thread)} groups={groups} />
                 {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
               </span>
               <span className="line">
@@ -319,7 +321,7 @@ export function spoken(thread: Thread, { isOwn, size, drafted, answered, forward
 }
 
 /** Who is in a conversation: one name, two, or the first and the last with how many messages; a draft shows whom it is to. */
-function People({ thread, isOwn, size }: { thread: Thread; isOwn: (person: Person) => boolean; size?: number }) {
+function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (person: Person) => boolean; size?: number; groups: Map<string, GroupAddress> }) {
   if (thread.latest.draft) {
     return (
       <>
@@ -330,9 +332,12 @@ function People({ thread, isOwn, size }: { thread: Thread; isOwn: (person: Perso
   const count = Math.max(size ?? 0, thread.messages.length)
   const names = namesOf(thread, isOwn)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
+  // Mail that came to you through a group says which, as Gmail's lists say "via".
+  const group = groupOf(thread.latest.to, isOwn, groups)
   return (
     <>
       {shown}
+      {group && <span className="muted to-group">{t('to {group}', { group: group.name || group.address })}</span>}
       {count > 1 && <span className="number">{count}</span>}
     </>
   )

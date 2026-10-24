@@ -166,6 +166,28 @@ describe('LDAP', () => {
     expect(await profileOf(`nobody.${tag}@example.com`)).toBeUndefined()
   })
 
+  it('knows the directory’s groups with an address, how many are in each, and who is', async () => {
+    const tag = randomUUID().slice(0, 6)
+    const lena = await employee({ name: `Lena Group${tag}`, mail: `lena.g${tag}@example.com` })
+    const lars = await employee({ name: `Lars Group${tag}`, mail: `lars.g${tag}@example.com` })
+    await directory((client) =>
+      client.add(`cn=team-${tag},ou=people,${LDAP.base}`, {
+        objectClass: ['groupOfNames', 'extensibleObject'],
+        cn: `team-${tag}`,
+        displayName: `Team ${tag}`,
+        mail: `team.${tag}@example.com`,
+        member: [`uid=${lena},ou=people,${LDAP.base}`, `uid=${lars},ou=people,${LDAP.base}`],
+      }),
+    )
+    await add()
+    expect(await books.directoryGroups()).toContainEqual(expect.objectContaining({ name: `Team ${tag}`, address: `team.${tag}@example.com`, size: 2 }))
+    expect(await books.directoryMembers(`team.${tag}@example.com`)).toEqual([
+      { name: `Lena Group${tag}`, address: `lena.g${tag}@example.com` },
+      { name: `Lars Group${tag}`, address: `lars.g${tag}@example.com` },
+    ])
+    expect(await books.directoryMembers(`nobody.${tag}@example.com`)).toBeNull()
+  })
+
   it('signs in with a bind DN, and says so when the password is wrong', async () => {
     expect(await add({ username: LDAP.admin, password: LDAP.password, base: `ou=people,${LDAP.base}` })).toMatchObject({ username: LDAP.admin, base: `ou=people,${LDAP.base}` })
     await expect(add({ username: LDAP.admin, password: 'wrong' })).rejects.toThrow('did not accept that sign-in')

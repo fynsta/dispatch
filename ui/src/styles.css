@@ -1315,6 +1315,12 @@ main {
   border-color: var(--accent);
 }
 
+/* "to Team", after whom a conversation is with, where it came to you through a group. */
+.to-group {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
 .number {
   margin-left: 6px;
   font-size: var(--text-xs);
@@ -2059,6 +2065,7 @@ main {
 }
 
 .who .via,
+.who .to-group,
 .who .unsubscribe {
   margin-left: var(--s2);
 }

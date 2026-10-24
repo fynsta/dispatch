@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { api, formatPerson, type Contact, type ContactGroup, type DirectoryPerson } from './api'
+import { api, formatPerson, type Contact, type ContactGroup, type DirectoryPerson, type GroupAddress } from './api'
 import { isAddress, recipients } from './drafts'
+import { groupKind, loadGroupAddresses } from './groups'
 import { t, tn } from './i18n'
 
 /** Where the recipients that show as chips end: just after the last comma, semicolon or line break outside quotes and <…>. */
@@ -83,8 +84,9 @@ const keyOf = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `grou
 
 /**
  * A recipients field: comma-separated addresses, each before the last comma shown as a chip, with people and contact
- * groups suggested as you type, and then whom the company directories have. Picking a group puts in each of its members
- * not in already. A semicolon or a line pasted separates them as a comma does.
+ * groups suggested as you type, and then whom the company directories have. Picking a contact group puts in each of its
+ * members not in already; a group address, such as a distribution list, goes in as itself, marked as what it is. A
+ * semicolon or a line pasted separates them as a comma does.
  */
 export function AddressInput({
   value,
@@ -101,13 +103,19 @@ export function AddressInput({
 }) {
   const [people, setPeople] = useState<Contact[]>([])
   const [groupList, setGroupList] = useState<ContactGroup[]>([])
+  const [groupAddresses, setGroupAddresses] = useState<Map<string, GroupAddress>>(new Map())
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(Boolean(autoFocus))
 
   useEffect(() => {
-    loadContacts().then(setPeople)
+    // Group addresses nobody has written to yet are suggested too, after the people.
+    Promise.all([loadContacts(), loadGroupAddresses()]).then(([found, groups]) => {
+      const known = new Set(found.map((c) => c.address))
+      setPeople([...found, ...[...groups.values()].filter((g) => !known.has(g.address)).map((g) => ({ name: g.name, address: g.address, weight: 0 }))])
+      setGroupAddresses(groups)
+    })
     loadGroups().then(setGroupList)
   }, [])
 
@@ -236,7 +244,16 @@ export function AddressInput({
               onMouseDown={(e) => (e.preventDefault(), pick(s))}
               onMouseEnter={() => setIndex(i)}
             >
-              {s.kind === 'person' ? (
+              {s.kind === 'person' && groupAddresses.has(s.person.address) ? (
+                <>
+                  <span>{s.person.name || s.person.address}</span>
+                  <span className="muted">
+                    {[groupKind(groupAddresses.get(s.person.address)!.kind), groupAddresses.get(s.person.address)!.size != null && tn(groupAddresses.get(s.person.address)!.size!, '{n} person', '{n} people'), s.person.name && s.person.address]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </>
+              ) : s.kind === 'person' ? (
                 <>
                   <span>{s.person.name || s.person.address}</span>
                   {s.person.name && <span className="muted">{s.person.address}</span>}

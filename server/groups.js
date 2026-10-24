@@ -1,5 +1,8 @@
 import { listAccounts } from './accounts.js'
 import * as addressBooks from './addressbooks.js'
+import { PEOPLE_SCOPE } from './graph.js'
+import * as log from './log.js'
+import { accessToken, mayUse } from './oauth.js'
 import { googleGroups } from './pictures.js'
 
 /*
@@ -22,3 +25,54 @@ export async function contactGroups() {
     .filter((g) => g.members.length)
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/*
+ * Group addresses: addresses the mail server sends on to many, an Exchange distribution list, a Microsoft 365 group or a
+ * directory's group. Microsoft's are the groups Graph's /me/people has among whom the user writes to, once People.Read is
+ * allowed (the `groups` permission); a directory's, its groups with an address. Each is
+ * { address, name, kind: 'microsoft365' | 'distribution' | 'directory', size }, `size` how many are in it where known.
+ */
+
+const GROUPS_FRESH = 30 * 60_000
+let addresses = null // { value: Promise, until }
+
+/** Every group address known, each once, Microsoft's first; asked again after half an hour. */
+export function groupAddresses() {
+  if (addresses && addresses.until > Date.now()) return addresses.value
+  const fresh = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses() }
+  addresses = fresh
+  return fresh.value
+}
+
+/** Forgets the group addresses, as after an account allows its groups. */
+export const forgetGroupAddresses = () => (addresses = null)
+
+async function findGroupAddresses() {
+  const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
+  const found = [
+    ...(await Promise.all(microsoft.map((a) => microsoftGroups(a).catch((error) => (log.warn('groups: could not ask Microsoft for groups', { account: a.id, error }), []))))).flat(),
+    ...(await addressBooks.directoryGroups().catch(() => [])).map(({ book, ...g }) => ({ ...g, kind: 'directory' })),
+  ]
+  return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
+}
+
+/** The groups among whom the account writes to, as Graph's /me/people has them; none until People.Read is allowed. */
+async function microsoftGroups(account) {
+  if (!(await mayUse(account, [PEOPLE_SCOPE]))) return []
+  const token = await accessToken(account, PEOPLE_SCOPE)
+  const filter = encodeURIComponent("personType/class eq 'Group'")
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/people?$top=200&$filter=${filter}&$select=displayName,scoredEmailAddresses,personType`, {
+    headers: { authorization: `Bearer ${token}` },
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+  return (body.value ?? []).map((p) => ({
+    address: p.scoredEmailAddresses?.[0]?.address?.toLowerCase() ?? '',
+    name: p.displayName ?? '',
+    kind: p.personType?.subclass === 'UnifiedGroup' ? 'microsoft365' : 'distribution',
+    size: null,
+  }))
+}
+
+/** Who is in the group at `address`, where a directory says; null where nobody Dispatch can ask does. */
+export const groupMembers = (address) => addressBooks.directoryMembers(String(address ?? '').trim().toLowerCase())

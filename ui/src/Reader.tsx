@@ -1,6 +1,7 @@
 import { ArrowUpRight, CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
+import { groupOf, useGroupAddresses } from './groups'
 import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
@@ -154,6 +155,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const [listed, setListed] = useState(new Set<string>())
   // The names of the mailing lists messages came through, by message, said after their sender.
   const [lists, setLists] = useState(new Map<string, string>())
+  // Group addresses, which say "to Team" after the sender of mail that came to you through one.
+  const groups = useGroupAddresses()
   const loaded: Props['onLoaded'] = (summary, message) => {
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
     const list = message.list

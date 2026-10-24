@@ -100,6 +100,34 @@ export function search(book, text, limit = LIMIT) {
   })
 }
 
+// A group with an address, as OpenLDAP's groupOfNames and groupOfUniqueNames and Active Directory's distribution groups are.
+const GROUP_CLASSES = ['group', 'groupOfNames', 'groupOfUniqueNames']
+const GROUP_FILTER = `(&(mail=*)(|${GROUP_CLASSES.map((c) => `(objectClass=${c})`).join('')}))`
+const memberDns = (entry) => [...all(entry.member), ...all(entry.uniqueMember)]
+
+/** The directory's groups that have an address, at most `limit`: { name, address, size }, `size` how many are in each. */
+export function groups(book, limit = 500) {
+  return connected(book, async (client) => {
+    const { searchEntries } = await client.search(await baseOf(client, book), { scope: 'sub', filter: GROUP_FILTER, attributes: ['cn', 'displayName', 'mail', 'member', 'uniqueMember'], sizeLimit: limit })
+    return searchEntries.map((e) => ({ name: one(e.displayName) || one(e.cn) || '', address: one(e.mail).toLowerCase(), size: memberDns(e).length }))
+  })
+}
+
+/** The people in the group with `address` who have an address of their own, at most `limit`: { name, address } each. */
+export function members(book, address, limit = 500) {
+  return connected(book, async (client) => {
+    const base = await baseOf(client, book)
+    const { searchEntries } = await client.search(base, { scope: 'sub', filter: `(&${GROUP_FILTER}${addressFilter(address)})`, attributes: ['member', 'uniqueMember'], sizeLimit: 1 })
+    const found = []
+    for (const dn of memberDns(searchEntries[0] ?? {}).slice(0, limit)) {
+      const entry = (await client.search(dn, { scope: 'base', attributes: ATTRIBUTES }).catch(() => ({ searchEntries: [] }))).searchEntries[0]
+      const person = entry && personOf(entry)
+      if (person?.addresses.length) found.push({ name: person.name, address: person.addresses[0] })
+    }
+    return found
+  })
+}
+
 /** Who has `address`, with their picture as { type, data } where the directory keeps one; undefined for nobody. */
 export function lookup(book, address) {
   return connected(book, async (client) => {

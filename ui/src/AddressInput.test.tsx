@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Contact, ContactGroup, DirectoryPerson } from './api'
+import type { Contact, ContactGroup, DirectoryPerson, GroupAddress } from './api'
 
 type Module = typeof import('./AddressInput')
 
@@ -20,9 +20,10 @@ const fetchesOf = (url: string) => fetch.mock.calls.filter(([asked]) => asked ==
 
 // The directories answer whom they have for what was typed: none, unless a test gives them people; and there are no
 // contact groups unless a test gives some.
-function serve(list: Contact[] | Error, directory: DirectoryPerson[] = [], groups: ContactGroup[] = []) {
+function serve(list: Contact[] | Error, directory: DirectoryPerson[] = [], groups: ContactGroup[] = [], groupAddresses: GroupAddress[] = []) {
   fetch = vi.fn(async (url: string) => {
     if (url === '/api/groups') return { ok: true, status: 200, statusText: 'OK', json: async () => groups }
+    if (url === '/api/group-addresses') return { ok: true, status: 200, statusText: 'OK', json: async () => groupAddresses }
     if (url.startsWith('/api/directory?q=')) {
       const q = decodeURIComponent(url.slice('/api/directory?q='.length)).toLowerCase()
       return { ok: true, status: 200, statusText: 'OK', json: async () => directory.filter((p) => p.name.toLowerCase().includes(q)) }
@@ -266,6 +267,31 @@ describe('AddressInput', () => {
     expect(fetchesOf('/api/contacts')).toBe(2)
     expect(fetchesOf('/api/groups')).toBe(2)
     expect(first.input).not.toBe(second.input)
+  })
+
+  describe('group addresses', () => {
+    beforeEach(async () => {
+      serve(people, [], [], [
+        { address: 'anna@example.com', name: 'Anna Schmidt', kind: 'directory', size: 4 },
+        { address: 'allstaff@example.com', name: 'All staff', kind: 'distribution', size: null },
+      ])
+      vi.resetModules()
+      module = await import('./AddressInput')
+    })
+
+    it('suggests a group address nobody has written to yet, saying what it is, and puts in the address itself', async () => {
+      const { input, options, user } = setup()
+      await user.type(input, 'all')
+      expect(options()).toEqual(['All staffDistribution list · allstaff@example.com'])
+      await user.keyboard('{Enter}')
+      expect(input).toHaveValue('All staff <allstaff@example.com>, ')
+    })
+
+    it('marks a known address that is a group, with how many are in it', async () => {
+      const { input, options, user } = setup()
+      await user.type(input, 'anna s')
+      expect(options()).toEqual(['Anna SchmidtGroup · 4 people · anna@example.com'])
+    })
   })
 
   describe('contact groups', () => {

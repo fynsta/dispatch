@@ -104,6 +104,7 @@ export async function refresh(id) {
 function forget(id) {
   read.delete(id)
   for (const key of looked.keys()) if (key.split(' ')[0] === id) looked.delete(key)
+  for (const key of grouped.keys()) if (key.split(' ')[0] === id) grouped.delete(key)
 }
 
 /** A CardDAV book's address books and people, kept for hours; none for minutes when it can't be read. */
@@ -206,6 +207,32 @@ export async function lookup(address) {
     const found = await entry.value
     if (found) return found
   }
+}
+
+const grouped = new Map() // `${book id}` or `${book id} ${address}` → { value: Promise, until }
+/** What `work` finds in a directory, kept for an hour; none, for minutes, where it can't be asked. */
+function inDirectory(key, book, work) {
+  const entry = grouped.get(key)
+  if (entry && entry.until > Date.now()) return entry.value
+  const fresh = { until: Date.now() + LOOKUP, value: queued(work).catch((error) => (log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }), (fresh.until = Date.now() + RETRY), [])) }
+  grouped.set(key, fresh)
+  return fresh.value
+}
+
+/** The groups with an address in every directory, each { name, address, size, book }. */
+export async function directoryGroups() {
+  const found = await Promise.all(directories().map((book) => inDirectory(book.id, book, () => ldap.groups(book)).then((list) => list.map((g) => ({ ...g, book: book.id })))))
+  return found.flat()
+}
+
+/** Who is in the group at `address`, as the first directory that has it says: { name, address } each, or null. */
+export async function directoryMembers(address) {
+  for (const group of await directoryGroups()) {
+    if (group.address !== address) continue
+    const book = directories().find((b) => b.id === group.book)
+    if (book) return inDirectory(`${book.id} ${address}`, book, () => ldap.members(book, address))
+  }
+  return null
 }
 
 /** The people in the directories whose name or address has every word of `text`, each address once. */

@@ -1,0 +1,15 @@
+{
+  "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" },
+  "signature": "Mila",
+  "allowed": { "mila@northwind.test": ["groups"] },
+  "groups": {
+    "mila@northwind.test": [
+      { "name": "Team", "address": "team@northwind.test", "subclass": "UnifiedGroup" },
+      { "name": "All staff", "address": "allstaff@northwind.test", "subclass": "PublicDistributionList" }
+    ]
+  },
+  "messages": [
+    { "from": "Jonas Weber <jonas@northwind.test>", "to": "Mila Krause <mila@northwind.test>", "subject": "Your expenses", "text": "Hi Mila,\n\nyour expenses for October went through.\n\nJonas", "minutesAgo": 200, "seen": true },
+    { "from": "Lena Vogel <lena@northwind.test>", "to": "Team <team@northwind.test>", "subject": "Offsite in May", "text": "Hi all,\n\nwhich week in May works for the offsite?\n\nLena", "minutesAgo": 60 }
+  ]
+}

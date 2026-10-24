@@ -433,7 +433,7 @@ describe('mailing lists', () => {
   it('says so where there is no list to reply to, or it takes no mail', async () => {
     await readSale(inbox(), null)
     press('L', { shiftKey: true })
-    await toasted('This conversation didn’t come through a mailing list.')
+    await toasted('This conversation didn’t come through a mailing list or a group.')
     cleanup()
     await readSale(inbox(), { id: talk.id, name: talk.name })
     press('L', { shiftKey: true })

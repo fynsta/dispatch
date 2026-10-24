@@ -9,6 +9,9 @@ export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadW
 // folders read through Graph, and mail sent from them. People may allow both themselves; adding a shared mailbox asks.
 export const SHARED_READ_SCOPE = 'https://graph.microsoft.com/Mail.Read.Shared'
 export const SHARED_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send.Shared'
+// The people and groups the user writes to most, from which the organisation's groups and distribution lists are
+// suggested as recipients (see groups.js); people may allow it themselves.
+export const PEOPLE_SCOPE = 'https://graph.microsoft.com/People.Read'
 // Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'

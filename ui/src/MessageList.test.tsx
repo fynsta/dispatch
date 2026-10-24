@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Person, Summary } from './api'
@@ -318,6 +318,45 @@ describe('MessageList', () => {
   it('has no spinner at the end when everything is loaded', () => {
     const { view } = setup(threadsOf([message()]))
     expect(view.container.querySelector('.end .spinner')).toBeNull()
+  })
+})
+
+describe('mail that came through a group', () => {
+  const team = { name: 'Team', address: 'team@example.com' }
+  // The server knows team@ as a group address; the list asks for them once.
+  const serve = () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify([{ address: 'team@example.com', name: 'Team', kind: 'microsoft365', size: null }]))),
+    )
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says “to Team” after whom it is with, where it went to the group and not to you', async () => {
+    serve()
+    vi.resetModules()
+    const { MessageList: List } = await import('./MessageList')
+    const view = render(
+      <List
+        threads={threadsOf([message({ to: [team, carla], subject: 'Offsite' }), message({ subject: 'Lunch', to: [me, team] })])}
+        index={0}
+        checked={() => false}
+        selecting={false}
+        isOwn={(p) => p.address === me.address}
+        loading={false}
+        hasMore={false}
+        empty=""
+        onOpen={vi.fn()}
+        onCheck={vi.fn()}
+        onMore={vi.fn()}
+        onDone={vi.fn()}
+        onStar={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(view.container.querySelectorAll('.to-group')).toHaveLength(1))
+    const row = [...view.container.querySelectorAll('.row')].find((r) => r.textContent?.includes('Offsite'))!
+    expect(row.querySelector('.to-group')).toHaveTextContent('to Team')
   })
 })
 

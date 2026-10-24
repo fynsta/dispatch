@@ -39,12 +39,14 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
  * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
+ * `groups` (by account address: [{ name, address, subclass }]) are the groups and distribution lists Graph's /me/people
+ * has for a Microsoft account once it allows People.Read; `subclass` is Graph's, 'UnifiedGroup' or 'PublicDistributionList'.
  * `shared` are Microsoft shared mailboxes ({ email, members }), whose folders Graph lists and which it sends from for their
  * members once they allow shared mailboxes; `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
  * mailbox it went from.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -233,6 +235,12 @@ export function providers({ shared = [], outlookMail, accounts, contacts = {}, a
       } else if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
       outlookMail?.sent(from, Buffer.from(String(init.body), 'base64'))
       return new Response(null, { status: 202 })
+    }
+    // The groups among whom the account writes to, which Graph's /me/people filters for.
+    if (path === 'me/people') {
+      if (!has(email, ['https://graph.microsoft.com/People.Read'])) return denied403()
+      const value = (groups[email] ?? []).map((g) => ({ displayName: g.name, scoredEmailAddresses: [{ address: g.address }], personType: { class: 'Group', subclass: g.subclass ?? 'UnifiedGroup' } }))
+      return answer({ value })
     }
     // A shared mailbox's folders, for its members, as their own are below.
     const other = path.match(/^users\/([^/]+)\/(.*)$/)

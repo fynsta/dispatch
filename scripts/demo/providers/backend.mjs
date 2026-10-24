@@ -5,7 +5,8 @@
 // `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
 // apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
 // and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai` and `feeds` are as
-// seed.mjs takes them, set through the server's own routes once it runs. `shared` are Microsoft shared mailboxes,
+// seed.mjs takes them, set through the server's own routes once it runs. `groups` are the groups a Microsoft account
+// writes to, by its address, as apis.mjs takes them. `shared` are Microsoft shared mailboxes,
 // { email, name, members, send }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
 // Microsoft accounts) open, and send from unless `send` is false, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -51,7 +52,7 @@ const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vac
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
-}, shared: sharedMailboxes, outlookMail: {
+}, groups: seed.groups, shared: sharedMailboxes, outlookMail: {
   // As Exchange files what Graph sends: in the Sent Items of the mailbox it went from.
   sent: (from, source) => (sharedHosts[from] ?? hostsOf.microsoft)?.add('Sent', { source, flags: ['\\Seen'], internalDate: new Date() }),
 }, realFetch: globalThis.fetch })

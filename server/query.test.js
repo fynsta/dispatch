@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, clauses, criteria, day, forGmail, matches, matchesEvent, scope, serversOnly, tokens, withTasks } from './query.js'
+import { bytes, clauses, criteria, day, forGmail, matches, matchesEvent, scope, serversOnly, tokens, withGroups, withTasks } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -38,6 +38,26 @@ describe('scope', () => {
 
   it('names no places without in:', () => {
     expect(scope('from:anna')).toEqual({ places: null, without: [], text: 'from:anna' })
+  })
+})
+
+describe('withGroups', () => {
+  const board = { name: 'Board', members: [{ address: 'anna@example.com' }, { address: 'ben@example.com' }] }
+  const club = { name: 'Book club', members: [{ address: 'mara@example.com' }] }
+
+  it('finds mail from, to or with any member of a contact group named in from:, to:, cc:, bcc: or with:', () => {
+    expect(withGroups('from:board lunch', [board])).toBe('from:anna@example.com OR from:ben@example.com lunch')
+    expect(withGroups('with:"Book club"', [board, club])).toBe('with:mara@example.com')
+    expect(clauses(withGroups('from:Board lunch', [board])).map((g) => g.map((t) => t.raw))).toEqual([['from:anna@example.com', 'from:ben@example.com'], ['lunch']])
+  })
+
+  it('leaves out every member with a leading -', () => {
+    expect(withGroups('-from:Board', [board])).toBe('-from:anna@example.com -from:ben@example.com')
+  })
+
+  it('leaves addresses, names no group has, and other terms as they are', () => {
+    expect(withGroups('from:board@example.com subject:Board from:Nobody', [board])).toBe('from:board@example.com subject:Board from:Nobody')
+    expect(withGroups('from:Board', [])).toBe('from:Board')
   })
 })
 
