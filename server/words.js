@@ -220,6 +220,19 @@ export const GERMAN = {
   '{name} booked {when}: “{note}”': '{name} hat {when} gebucht: „{note}“',
   '{name} booked {when}.': '{name} hat {when} gebucht.',
   '{name} cancelled {when}.': '{name} hat {when} abgesagt.',
+  // booking.js: the mail to the user of a time booked or cancelled.
+  'Booked: {event}, {when}': 'Gebucht: {event}, {when}',
+  '{name} ({address}) booked {span}.': '{name} ({address}) hat {span} gebucht.',
+  'Guests: {guests}': 'Gäste: {guests}',
+  'Note: “{note}”': 'Notiz: „{note}“',
+  'It is in your calendar, and the invitation went to them. Answering this mail answers {name}.':
+    'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Wer auf diese E-Mail antwortet, antwortet {name}.',
+  'It is in your calendar, and the invitation went to {name}. Answering this mail answers {name}.':
+    'Der Termin ist in deinem Kalender, und die Einladung ging an {name}. Wer auf diese E-Mail antwortet, antwortet {name}.',
+  'To cancel it: {link}': 'Zum Absagen: {link}',
+  'Cancelled: {event}, {when}': 'Abgesagt: {event}, {when}',
+  '{name} ({address}) cancelled {span}. It is gone from your calendar.': '{name} ({address}) hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
+  '{name} cancelled {span}. It is gone from your calendar.': '{name} hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
   // What the server answers when something can't be done, which the window shows as it comes.
   // Any file: a host or provider that can't be reached, or answers otherwise than asked.
   '{host} took too long to answer.': '{host} hat zu lange nicht geantwortet.',

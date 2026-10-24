@@ -226,12 +226,12 @@ const whenText = (start, zone, locale = 'en-GB') =>
   new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date(start))
 
-/** How the Mac's notices write a time: as the language Dispatch shows does. */
+/** How the Mac's notices and the mail to the user write a time: as the language Dispatch shows does. */
 const noticeLocale = () => (language() === 'de' ? 'de' : 'en-GB')
 
-/** A booking's time for a mail: "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
+/** A booking's time for the user's mail: "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
 const spanText = (start, end, zone) =>
-  `${whenText(start, zone)}–${new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
+  `${whenText(start, zone, noticeLocale())}–${new Intl.DateTimeFormat(noticeLocale(), { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
 
 /** The first of `addresses` no mail can reach, by its domain; null when all can be. */
 async function firstUnreached(addresses) {
@@ -297,15 +297,18 @@ async function booking(id, form, now) {
   const when = whenText(start, s.zone || 'UTC', noticeLocale())
   deps.notice(note ? t('{name} booked {when}: “{note}”', { name, when, note }) : t('{name} booked {when}.', { name, when }))
   // And a mail, which reaches the user's phone too and stays: what was booked, by whom, and their note, answered to them.
+  // It is the user's, in the language Dispatch shows; the event, which goes to the guests, isn't.
   await deps.mailOwner(link.calendar, {
-    subject: `Booked: ${draft.summary}, ${whenText(start, s.zone || 'UTC')}`,
+    subject: t('Booked: {event}, {when}', { event: draft.summary, when }),
     replyTo: address,
     text: [
-      `${name} (${address}) booked ${spanText(start, end, s.zone || 'UTC')}.`,
-      guests.length ? `Guests: ${guests.join(', ')}` : '',
-      note ? `Note: “${note}”` : '',
-      `It is in your calendar, and the invitation went to ${guests.length ? 'them' : name}. Answering this mail answers ${name}.`,
-      `To cancel it: ${cancelUrl}`,
+      t('{name} ({address}) booked {span}.', { name, address, span: spanText(start, end, s.zone || 'UTC') }),
+      guests.length ? t('Guests: {guests}', { guests: guests.join(', ') }) : '',
+      note ? t('Note: “{note}”', { note }) : '',
+      guests.length
+        ? t('It is in your calendar, and the invitation went to them. Answering this mail answers {name}.', { name })
+        : t('It is in your calendar, and the invitation went to {name}. Answering this mail answers {name}.', { name }),
+      t('To cancel it: {link}', { link: cancelUrl }),
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -341,9 +344,11 @@ export async function cancel(token, now = Date.now(), { untold = [], owner = fal
   if (!was.gone && !owner) {
     deps.notice(t('{name} cancelled {when}.', { name: b.name, when: whenText(b.start, was.zone, noticeLocale()) }))
     await deps.mailOwner(b.calendar, {
-      subject: `Cancelled: ${was.title}, ${whenText(b.start, was.zone)}`,
+      subject: t('Cancelled: {event}, {when}', { event: was.title, when: whenText(b.start, was.zone, noticeLocale()) }),
       ...(b.address && { replyTo: b.address }),
-      text: `${b.name}${b.address ? ` (${b.address})` : ''} cancelled ${spanText(b.start, b.end, was.zone)}. It is gone from your calendar.`,
+      text: b.address
+        ? t('{name} ({address}) cancelled {span}. It is gone from your calendar.', { name: b.name, address: b.address, span: spanText(b.start, b.end, was.zone) })
+        : t('{name} cancelled {span}. It is gone from your calendar.', { name: b.name, span: spanText(b.start, b.end, was.zone) }),
     })
   }
   log.info('booking: cancelled', { gone: was.gone })

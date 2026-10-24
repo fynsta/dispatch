@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import * as booking from './booking.js'
 import { linkPage } from './bookpage.js'
+import { setLanguage } from './words.js'
 
 // What DNS answers in `takesMail`'s tests, by type and domain: records, or an error's code.
 const zone = vi.hoisted(() => ({ answers: {} }))
@@ -124,6 +125,30 @@ describe('booking', () => {
     expect(mail.text).toContain('Guests: bo@example.com')
     expect(mail.text).toContain('Note: “About the deck”')
     expect(mail.text).toMatch(/To cancel it: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}/)
+  })
+
+  it('mails its owner in the language Dispatch shows', async () => {
+    setLanguage('de')
+    try {
+      await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
+      const [[, mail]] = deps.mailOwner.mock.calls
+      expect(mail.subject).toBe('Gebucht: Anna Keller and Fynn, Do., 22. Okt., 09:00')
+      expect(mail.text.split('\n\n')).toEqual([
+        'Anna Keller (anna@example.com) hat Do., 22. Okt., 09:00–10:00 (Europe/Zurich) gebucht.',
+        'Gäste: bo@example.com',
+        'Notiz: „About the deck“',
+        'Der Termin ist in deinem Kalender, und die Einladung ging an sie. Wer auf diese E-Mail antwortet, antwortet Anna Keller.',
+        expect.stringMatching(/^Zum Absagen: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}$/),
+      ])
+      await booking.cancel(made.at(-1).draft.description.match(/cancel\/(\w+)/)[1], NOW)
+      expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
+        subject: 'Abgesagt: Anna Keller and Fynn, Do., 22. Okt., 09:00',
+        replyTo: 'anna@example.com',
+        text: 'Anna Keller (anna@example.com) hat Do., 22. Okt., 09:00–10:00 (Europe/Zurich) abgesagt. Der Termin ist aus deinem Kalender entfernt.',
+      })
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('gives a time to one of two who book it at once', async () => {
