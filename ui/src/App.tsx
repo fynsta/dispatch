@@ -3,8 +3,10 @@ import {
   ArrowLeft,
   Bell,
   BellOff,
+  CalendarPlus,
   Check,
   CircleCheck,
+  CirclePlus,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -1083,6 +1085,7 @@ export function App() {
     setAsking(true)
     try {
       const { query } = await api<{ query: string }>('ai/query', { text })
+      leaveContacts()
       searchFor(query)
     } catch (e) {
       notify((e as Error).message)
@@ -1125,9 +1128,15 @@ export function App() {
     markDone,
   })
 
+  /** People lists people, not mail: a search from there looks through all mail, as one from the calendar or Tasks does. */
+  function leaveContacts() {
+    if (inContacts) setView({})
+  }
+
   /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
   function searchTyped(query: string) {
     setLeavingSearch(false)
+    leaveContacts()
     setSearch(query)
     if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
   }
@@ -1441,6 +1450,16 @@ export function App() {
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : accounts.some((a) => a.kind === 'google'))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
+
+  // The button at the header's end does what C does here: a new event in the calendar, a new task in Tasks, a message to
+  // the person picked in People, and a new message elsewhere.
+  const fresh = calendarOpen
+    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => runShortcut('calendar-new') }
+    : tasksOpen
+      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => runShortcut('task-new') }
+      : inContacts && !openThread && people.contacts?.length
+        ? { label: t('Write'), key: 'compose', icon: <SquarePen size={17} />, run: () => people.onContactsKey('c') }
+        : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
   const commands: Command[] = withWords([
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
@@ -1951,9 +1970,9 @@ export function App() {
             <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
-          <button className="compose" title={titled(t('Compose'), k('compose'))} aria-label={t('Compose')} onClick={() => compose()}>
-            <SquarePen size={17} />
-            <span className="dispensable">{t('Compose')}</span>
+          <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
+            {fresh.icon}
+            <span className="dispensable">{fresh.label}</span>
           </button>
         </header>
 

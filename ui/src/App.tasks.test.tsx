@@ -279,6 +279,15 @@ describe('making tasks', () => {
     await waitFor(() => expect(toast()).toHaveTextContent('Made Call Anna'))
   })
 
+  it('makes one with the button at the header’s end, which C makes in Tasks, in place of Compose', async () => {
+    await openTasks()
+    const button = document.querySelector('header button.compose') as HTMLElement
+    expect(button).toHaveAccessibleName('New task')
+    fireEvent.click(button)
+    expect(await screen.findByRole('textbox', { name: 'New task' })).toBeInTheDocument()
+    expect(screen.queryByText('New message')).toBeNull()
+  })
+
   it('makes one from the conversation picked with T, linked to it, and ⌘↵ marks the conversation Done too', async () => {
     const server = await start()
     press('j')

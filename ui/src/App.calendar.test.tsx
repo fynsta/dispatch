@@ -328,6 +328,16 @@ describe('making and changing events', () => {
     expect(await screen.findByText(/“Planning” is in a calendar Dispatch cannot change/)).toBeTruthy()
   })
 
+  it('makes an event with the button at the header’s end, which C makes there, in place of Compose', async () => {
+    await start(withHome())
+    await openAgenda()
+    const button = document.querySelector('header button.compose') as HTMLElement
+    expect(button).toHaveAccessibleName('New event')
+    fireEvent.click(button)
+    expect(await screen.findByRole('textbox', { name: 'New event' })).toBeInTheDocument()
+    expect(screen.queryByText('New message')).toBeNull()
+  })
+
   it('asks whether to delete one occurrence of a repeating event or all of them', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))

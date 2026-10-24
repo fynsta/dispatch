@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
 import type { Correspondent, PersonInfo } from './api'
@@ -125,6 +126,26 @@ describe('contacts', () => {
     press('j')
     press('c')
     await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@gmail.com>'))
+  })
+
+  it('writes to the one picked with the button at the header’s end too, named Write there', async () => {
+    await start()
+    await openContacts()
+    press('j')
+    const button = document.querySelector('header button.compose') as HTMLElement
+    expect(button).toHaveAccessibleName('Write')
+    fireEvent.click(button)
+    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@gmail.com>'))
+  })
+
+  it('searches all mail from the search at the top, as from the calendar', async () => {
+    const server = await start()
+    await openContacts()
+    fireEvent.click(within(document.querySelector('header') as HTMLElement).getByRole('button', { name: /^Search/ }))
+    await userEvent.type(document.querySelector('header .search input') as HTMLInputElement, 'hello{Enter}')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
+    expect(document.querySelector('.contacts')).toBeNull()
+    await waitFor(() => expect([...document.querySelectorAll('.row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
   })
 })
 
