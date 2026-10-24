@@ -235,10 +235,18 @@ describe('writing to Google calendars', () => {
     events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'], start: { dateTime: '2026-10-26T10:00:00+01:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-26T11:00:00+01:00', timeZone: 'Europe/Berlin' } }]
     const resource = { href: 'review', key: '2026-11-09T09:00:00.000Z', was: { start: '2026-11-09T09:00:00.000Z', end: '2026-11-09T10:00:00.000Z' }, repeats: true }
     await gcal.update(account, calendar, resource, { start: '2026-11-10T09:00:00.000Z', end: '2026-11-10T10:00:00.000Z', allDay: false }, { which: 'all' })
-    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-27T09:00:00.000Z', timeZone: 'Europe/Berlin' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'] })
-    // Later on the same day, the rule stays as it was.
+    // The Monday skipped is the Tuesday skipped, so it doesn't come back.
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-27T09:00:00.000Z', timeZone: 'Europe/Berlin' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261103T100000'] })
+    // Later on the same day, the rule stays as it was, and the occurrence skipped is skipped at its new time.
     await gcal.update(account, calendar, resource, { start: '2026-11-09T11:00:00.000Z', end: '2026-11-09T12:00:00.000Z', allDay: false }, { which: 'all' })
-    expect(written[1].body.recurrence).toBeUndefined()
+    expect(written[1].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T120000'])
+    // Days skipped in UTC, or a series all day, move as far.
+    events['me@gmail.com'][0].recurrence = ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE:20261102T090000Z,20261109T090000Z']
+    await gcal.update(account, calendar, resource, { start: '2026-11-11T09:00:00.000Z', end: '2026-11-11T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[2].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4', 'EXDATE:20261104T090000Z,20261111T090000Z'])
+    events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO', 'EXDATE;VALUE=DATE:20261102'], start: { date: '2026-10-26' }, end: { date: '2026-10-27' } }]
+    await gcal.update(account, calendar, { href: 'review', key: '2026-11-09', was: { start: '2026-11-09', end: '2026-11-10' }, repeats: true }, { start: '2026-11-12', end: '2026-11-13', allDay: true }, { which: 'all' })
+    expect(written[3].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=TH', 'EXDATE;VALUE=DATE:20261105'])
   })
 
   it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {

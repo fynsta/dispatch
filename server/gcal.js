@@ -212,6 +212,50 @@ export async function create(account, calendar, draft) {
   return { href: made.id }
 }
 
+/** The instant a wall time (ms, read as UTC) is in the IANA zone `zone`. */
+function instantOf(wall, zone) {
+  let at = wall
+  for (let i = 0; i < 2; i++) at = wall - (wallMs(wallIn(at, zone)) - at)
+  return at
+}
+
+const wallText = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
+
+/**
+ * An EXDATE of Google's recurrence for a series moved as `move` says: each day it skips `days` later, each time as far on
+ * its own clock (`wallShift`, ms) as the series' start, an instant in UTC as far in the series' zone; a day alone once the
+ * series is all day, and a time of day, the series' new one, once it is no longer.
+ */
+function movedExdate(line, { allDay, zone, begins, by, wallShift, days, wasAllDay }) {
+  const [, params = '', list] = line.match(/^EXDATE((?:;[^:]*)?):(.*)$/i) ?? []
+  if (list == null) return line
+  const values = list.split(',').map((v) => v.trim()).filter(Boolean)
+  if (allDay !== wasAllDay) {
+    // Each day skipped, as many days on, at the time the series now starts at.
+    const dayOfValue = (v) => {
+      const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
+      if (!m) return null
+      const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
+      const wall = m[7] && zone ? wallMs(wallIn(at, zone)) : at
+      return Math.floor(wall / DAY) * DAY + days * DAY
+    }
+    const shifted = values.map(dayOfValue).filter((d) => d != null)
+    if (allDay) return `EXDATE;VALUE=DATE:${shifted.map((d) => wallText(d).slice(0, 8)).join(',')}`
+    const clock = (zone ? wallMs(wallIn(begins, zone)) : begins) % DAY
+    return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallText(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallText(d + clock)}Z`).join(',')}`
+  }
+  const moved = values.map((v) => {
+    const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
+    if (!m) return v
+    const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
+    if (!m[4]) return wallText(at + days * DAY).slice(0, 8)
+    if (!m[7]) return wallText(at + wallShift)
+    // A time in UTC moves as far on the series' clock, which may cross a change of summer time.
+    return `${wallText(zone ? instantOf(wallMs(wallIn(at, zone)) + wallShift, zone) : at + by)}Z`
+  })
+  return `EXDATE${params}:${moved.join(',')}`
+}
+
 /**
  * Changes the occurrence `key` of the event `href` (see calendars.js); or with `which` 'all' the event and every occurrence,
  * moved by as much as this one is from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
@@ -245,7 +289,14 @@ export async function update(account, calendar, resource, draft, { which = 'all'
       return Math.floor((wall ? wallMs(wall) : instant) / DAY) * DAY
     }
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
-    if (master.recurrence && before !== after) body.recurrence = master.recurrence.map((r) => r.replace(/^RRULE:(.*)$/i, (_, rule) => `RRULE:${movedRule(rule, before, after)}`))
+    // The occurrences it skips (EXDATE) move as far as each occurrence does, or one skipped would come back.
+    const timed = { allDay: Boolean(draft.allDay), zone: !draft.allDay && knownZone(zone) ? zone : null, begins: begins.getTime() }
+    const wallShift = timed.zone ? wallMs(wallIn(begins.getTime(), zone)) - wallMs(wallIn(Date.parse(from), zone)) : by
+    const exdates = (master.recurrence ?? []).some((r) => /^EXDATE[;:]/i.test(r))
+    if (master.recurrence && (before !== after || (exdates && by !== 0)))
+      body.recurrence = master.recurrence.map((r) =>
+        /^RRULE:/i.test(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule) => `RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
+      )
   }
   const id = one ? instanceId(href, key) : href
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
