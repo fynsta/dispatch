@@ -6,6 +6,9 @@ reading around, and keep it current when files are added or a feature moves. The
 setting up, running, testing, filming, packaging, releasing and deploying the server. Features aren't described there;
 the reference is where they go.
 
+Change files with the Edit tool, not with shell commands (`sed`, `perl`, heredocs, `echo >`) or by rewriting a whole file
+with Write, so the user can see what changed. Write is for new files.
+
 The website's reference, `site/reference.html` (an overview, served at dispatch.fynnstarke.com/reference.html) and its pages in `site/reference/` (one per part of the app), describes every
 feature, shortcut, palette command and link for people using Dispatch. A change to any of these updates it in the same
 commit: a new section or line in the same voice on the page it belongs to, the shortcut tables, the palette list. A change that shows in a
