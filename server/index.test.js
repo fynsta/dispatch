@@ -585,6 +585,17 @@ describe('folders and messages', () => {
     expect(mail.search).not.toHaveBeenCalled()
   })
 
+  it('shows every account’s Starred together: Gmail’s folder, and the others’ starred mail', async () => {
+    const gmail = account('me@gmail.com', { kind: 'google' })
+    const other = account('two@example.com')
+    mail.folderFor.mockImplementation(async (a, role) => (a.id === gmail.id && role === 'starred' ? '[Gmail]/Starred' : null))
+    mail.search.mockResolvedValue([summary(other.id, 4, '2026-10-01T00:00:00.000Z')])
+    const starred = await api('messages?role=starred')
+    expect(mail.page.mock.calls.map(([a, path]) => [a.id, path])).toEqual([[gmail.id, '[Gmail]/Starred']])
+    expect(mail.search.mock.calls.map(([a, path, q]) => [a.id, path, q])).toEqual([[other.id, 'INBOX', 'is:starred']])
+    expect(starred.body.messages.map((m) => m.id)).toContain(`${other.id}:INBOX:4`)
+  })
+
   it('loads the next page only for the accounts the cursor names', async () => {
     account('one@example.com')
     const two = account('two@example.com')

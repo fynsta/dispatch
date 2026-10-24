@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@gmail.test" },
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" }],
+  "signature": "Mila",
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240, "starred": true, "thread": "2001" },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60, "thread": "2002" },
+    { "account": "mila@fieldwork.test", "from": "Mara Klein <mara@test.local>", "subject": "Pitch Night running order", "text": "Hi Mila,\n\nthe running order for Pitch Night is attached.\n\nMara", "minutesAgo": 120, "starred": true },
+    { "account": "mila@fieldwork.test", "from": "Tom Becker <tom@test.local>", "subject": "Build Days rooms", "text": "Rooms are booked.", "minutesAgo": 30 }
+  ]
+}

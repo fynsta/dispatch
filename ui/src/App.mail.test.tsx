@@ -771,6 +771,28 @@ describe('folders', () => {
     await waitFor(() => expect(title()).toBe('Starred'))
   })
 
+  it('shows every account’s starred mail with G S in All accounts, Gmail’s Starred and the others’ starred mail together', async () => {
+    const gmail = { ...account('g1', 'me@gmail.com', 'Me at Gmail'), kind: 'google' as const }
+    const server = twoAccounts(gmail)
+    server.folders.g1 = [
+      { path: 'INBOX', name: 'Inbox', role: 'inbox' },
+      { path: '[Gmail]/Starred', name: 'Starred', role: 'starred' },
+      { path: '[Gmail]/All Mail', name: 'All Mail', role: 'all' },
+    ]
+    server.mail.push(
+      mail({ accountId: 'g1', folder: '[Gmail]/Starred', subject: 'Gmail star', from: ben, starred: true, seen: true, date: day(9) }),
+      mail({ folder: 'Archive', subject: 'Dovecot star', from: anna, starred: true, seen: true, date: day(8) }),
+    )
+    await start(server)
+    // All accounts' inbox, which the list starts with.
+    expect(server.requests('GET messages')[0].params.get('account')).toBeNull()
+    go('s')
+    await waitFor(() => expect(subjects()).toEqual(['Gmail star', 'Dovecot star']))
+    expect(title()).toBe('Starred')
+    const asked = server.requests('GET messages').at(-1)!.params
+    expect([asked.get('role'), asked.get('account')]).toEqual(['starred', null])
+  })
+
   it('shows an empty Snoozed with G H before anything was snoozed', async () => {
     const server = inbox()
     server.folders.a1 = FOLDERS.filter((f) => f.role !== 'snoozed')

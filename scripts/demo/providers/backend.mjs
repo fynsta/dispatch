@@ -54,7 +54,7 @@ if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
 // Each account's mail, on a host of its kind in memory: a message goes to the first account unless it names another by
 // `account` (its address). Gmail's is in All Mail, and in the inbox and the folder of each label it has, as Gmail shows
-// it. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
+// it, and in Starred when starred. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
 // `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `ics` (an invitation: { summary, start,
 // minutes, location, organizer }), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
 // `draft` and `sent` (the account's own, in Drafts or Sent).
@@ -96,7 +96,7 @@ for (const m of seed.messages ?? []) {
   const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']
   // As Gmail does, a draft has its label but no \\Draft flag.
   const all = host.add('[Gmail]/All Mail', { source, flags: flags.filter((f) => f !== '\\Draft'), labels: [...own, ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
-  for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? [])]) host.put(path, all)
+  for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : [])]) host.put(path, all)
 }
 
 const { saveAccount, setSecret, updateSettings } = await import('../../../server/accounts.js')

@@ -1118,7 +1118,10 @@ export function App() {
     if (role === 'inbox') return show(view.account && !inContacts ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
-    if (found.length === 1) show(found[0])
+    // Starred of several accounts, where some have no folder for it, is all their starred mail together: Gmail's folder
+    // and the others' starred mail wherever it is.
+    if (role === 'starred' && !inFeeds && candidates.length > 1 && found.length < candidates.length) show({ role })
+    else if (found.length === 1) show(found[0])
     // From All accounts, theirs together, where it has it.
     else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
     // The palette finds folders by the names it shows them by.
