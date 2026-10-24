@@ -14,7 +14,6 @@ export default {
   'Read mail': 'Gelesene E-Mails',
   'Starred mail': 'Markierte E-Mails',
   'Important mail': 'Wichtige E-Mails',
-  'Other mail': 'Sonstige E-Mails',
   'Only the inbox': 'Nur der Posteingang',
   'Only Sent': 'Nur Gesendet',
   'Only Drafts': 'Nur Entwürfe',

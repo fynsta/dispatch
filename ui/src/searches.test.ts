@@ -41,6 +41,8 @@ describe('saved searches', () => {
     expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed'])
     expect(completions('-fr', null)).toEqual([{ text: '-from:', label: '-from:', hint: 'Mail from someone' }])
     expect(completions('is:unread', null)).toEqual([])
+    // Only what search reads: is:other went with the split into Important and Other; is:bulk finds that mail now.
+    expect(completions('is:', null, 20).map((c) => c.label)).toEqual(['is:unread', 'is:read', 'is:starred', 'is:important', 'is:bulk'])
     expect(completions('lunch ', null)).toEqual([])
   })
 

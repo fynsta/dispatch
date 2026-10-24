@@ -88,7 +88,6 @@ export const OPERATORS: { term: string; hint: string }[] = [
   { term: 'is:starred', hint: phrase('Starred mail') },
   { term: 'is:important', hint: phrase('Important mail') },
   { term: 'is:bulk', hint: phrase('Newsletters, lists and mail machines send') },
-  { term: 'is:other', hint: phrase('Other mail') },
   { term: 'in:inbox', hint: phrase('Only the inbox') },
   { term: 'in:sent', hint: phrase('Only Sent') },
   { term: 'in:drafts', hint: phrase('Only Drafts') },
