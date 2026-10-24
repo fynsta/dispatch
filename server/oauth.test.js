@@ -418,6 +418,7 @@ describe('permissions', () => {
         admin: false,
         granted: false,
       },
+      { id: 'shared-calendars', what: 'Show shared mailboxes’ calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite.Shared'], admin: false, granted: false },
       { id: 'groups', what: 'Suggest your organisation’s groups', scopes: ['https://graph.microsoft.com/People.Read'], admin: false, granted: false },
       {
         id: 'group-members',

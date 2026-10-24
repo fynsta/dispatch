@@ -1,5 +1,5 @@
 import { needsAccess } from './apis.js'
-import { CALENDAR_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from './graph.js'
 import { NO_ALARM } from './events.js'
 import { addressesOf } from './identities.js'
 import { htmlToText } from './format.js'
@@ -29,6 +29,9 @@ const AGAIN = 30 * DAY
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
+const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
+// Whom Dispatch asks to allow a calendar: a shared mailbox's, the account it opens through, for its own permission.
+const refused = (account) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars') : needsAccess('microsoft', NO_ACCESS, 'calendars'))
 
 /** Where Graph is asked, for the tests' stand-in. */
 export const useGraph = (url) => (GRAPH = url)
@@ -36,12 +39,18 @@ export const useGraph = (url) => (GRAPH = url)
 /** Whether an account's calendars come from here: a Microsoft account whose calendars are shown. */
 export const of = (account) => account?.kind === 'microsoft' && Boolean(account.calendar?.url)
 
-/** A token for the calendars; Microsoft refuses it, with an AADSTS error, until the account or its admin has consented. */
+/**
+ * A token for the calendars; Microsoft refuses it, with an AADSTS error, until the account or its admin has consented. A
+ * shared mailbox's comes through the account it was added through, for Calendars.ReadWrite.Shared.
+ */
 async function token(account) {
-  return accessToken(account, CALENDAR_SCOPE).catch((error) => {
-    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_ACCESS, 'calendars') : error
+  return accessToken(account, account.via ? SHARED_CALENDAR_SCOPE : CALENDAR_SCOPE).catch((error) => {
+    throw /AADSTS\d+/.test(error.message) ? refused(account) : error
   })
 }
+
+/** Graph's path for the account: a shared mailbox's own, `users/<its address>/`, in place of the member's `me/`. */
+const pathFor = (account, url) => (account.via && url.startsWith('me/') ? `users/${encodeURIComponent(account.email).replace('%40', '@')}/${url.slice(3)}` : url)
 
 /** Throws, for the UI to offer to sign in again, unless Microsoft gives the account a token for its calendars. */
 export async function checkAccess(account) {
@@ -51,7 +60,7 @@ export async function checkAccess(account) {
 
 /** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text. */
 async function graph(account, url, { method = 'GET', body } = {}) {
-  const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${url}`, {
+  const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${pathFor(account, url)}`, {
     method,
     headers: {
       authorization: `Bearer ${await token(account)}`,
@@ -66,7 +75,7 @@ async function graph(account, url, { method = 'GET', body } = {}) {
   const answer = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (method === 'DELETE' && response.status === 404) return {}
-  if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'calendars')
+  if (response.status === 403 || response.status === 401) throw refused(account)
   throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
 }
 

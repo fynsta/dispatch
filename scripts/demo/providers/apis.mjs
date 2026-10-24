@@ -217,7 +217,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const viewOf = (calendar) =>
       (calendar.events ?? []).flatMap((e, i) => {
         const id = `${calendar.id}-e${i}`
-        const organizer = e.organizer ? { emailAddress: { name: e.organizer.name, address: e.organizer.email } } : { emailAddress: { name: byEmail.get(email).name, address: email } }
+        const owner = byEmail.get(email)?.name ?? shared.find((m) => m.email === email)?.name ?? ''
+        const organizer = e.organizer ? { emailAddress: { name: e.organizer.name, address: e.organizer.email } } : { emailAddress: { name: owner, address: email } }
         const invited = e.organizer && { attendees: [{ emailAddress: organizer.emailAddress, status: { response: 'organizer' } }], responseStatus: { response: 'accepted' } }
         const whole = { id, iCalUId: `${id}@outlook`, subject: e.summary, location: { displayName: e.location ?? '' }, showAs: 'busy', isReminderOn: false, organizer, isOrganizer: !e.organizer, ...invited, ...(e.cancelled && { isCancelled: true }) }
         if (deleted.has(id)) return []
@@ -295,6 +296,12 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     }
     // A shared mailbox's folders, for its members, as their own are below.
     const other = path.match(/^users\/([^/]+)\/(.*)$/)
+    // A shared mailbox's calendars (the seed's `calendars` by its address), for members who allow them.
+    if (other && /^calendars?\b|^events\b/.test(other[2])) {
+      const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
+      if (!mailbox?.members.includes(email) || !has(email, ['https://graph.microsoft.com/Calendars.ReadWrite.Shared'])) return denied403()
+      return outlookCalendar(`me/${other[2]}`, url, mailbox.email, init) ?? answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+    }
     if (other) {
       const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
       if (!mailbox || !has(email, ['https://graph.microsoft.com/Mail.Read.Shared'])) return denied403()

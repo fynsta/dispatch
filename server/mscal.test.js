@@ -36,7 +36,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'DELETE' || url.pathname.match(/\/(accept|decline|tentativelyAccept)$/)) return res.writeHead(202).end()
     return send(req.method === 'POST' ? 201 : 200, req.method === 'POST' ? { id: 'made' } : {})
   }
-  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
+  asked.push({ path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
+  // A shared mailbox's calendars, at users/<its address>/, are answered as the member's own.
+  url.pathname = url.pathname.replace(/^\/users\/[^/]+/, '/me')
   const byId = url.pathname.match(/^\/me\/events\/([^/]+)$/)
   if (byId && stored[decodeURIComponent(byId[1])]) return send(200, stored[decodeURIComponent(byId[1])])
   if (url.pathname === '/me/events/standup-series/instances') return send(200, { value: instances })
@@ -109,6 +111,16 @@ const found = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.betw
 const summaries = (...span) => found(...span).map((o) => o.summary)
 
 describe('Microsoft calendars', () => {
+  it('of a shared mailbox are its own, asked through the account it opens through, which allows them apart', async () => {
+    // Saved without its calendars shown, so the other tests' refreshes leave it alone.
+    const shared = saveAccount({ id: 'm2', kind: 'microsoft', via: account.id, email: 'info@northwind.test', name: 'Info', imap: {}, smtp: {} })
+    expect((await mscal.calendars(shared)).map((c) => c.name)).toEqual(['Calendar', 'Team'])
+    expect(asked[0].path).toBe('/users/info@northwind.test/calendars')
+    expect(oauth.accessToken).toHaveBeenCalledWith(shared, 'https://graph.microsoft.com/Calendars.ReadWrite.Shared')
+    oauth.accessToken.mockRejectedValue(new Error('AADSTS65001: The user or administrator has not consented to use the application.'))
+    await expect(mscal.calendars(shared)).rejects.toMatchObject({ access: 'microsoft', permission: 'shared-calendars' })
+  })
+
   it('asks Graph with a token for the calendars of their own, in UTC', async () => {
     expect(await mscal.calendars(account)).toEqual([
       { remote: 'AAMk-cal', name: 'Calendar', color: '#e74856', writable: true },

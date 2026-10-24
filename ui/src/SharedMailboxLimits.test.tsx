@@ -20,10 +20,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a shared mailbox', () => {
-  it('has no calendars to show, and its account does', async () => {
+  it('shows its calendars as its account does', async () => {
     render(<CalendarSettings accounts={[work, info]} onSubscribe={() => {}} onChanged={() => {}} />)
-    expect(await screen.findByText('A shared mailbox’s calendar doesn’t show in Dispatch.')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Show its calendars/ })).toHaveLength(1)
+    expect(await screen.findAllByRole('button', { name: /Show its calendars/ })).toHaveLength(2)
   })
 
   it('says Microsoft keeps its tasks from apps, and its account has them', async () => {

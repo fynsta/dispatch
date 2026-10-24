@@ -234,7 +234,14 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
             ) : (
               <Offer text={t('Not shown')}>{access(account)}</Offer>
             )}
-            {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
+            {/* A shared mailbox's calendar is allowed by the account it opens through. */}
+            {needsAccess === account.id && (
+              <AllowAccess
+                account={(account.via && accounts.find((a) => a.id === account.via)) || account}
+                permission={account.via ? 'shared-calendars' : 'calendars'}
+                onAllowed={() => showFor(account)}
+              />
+            )}
           </Connection>
         )
       })}

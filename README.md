@@ -57,7 +57,8 @@ organisational directory and personal Microsoft accounts.
   OneDrive), `offline_access`, `openid`, `email`, `profile`.
 - Asked for later or allowed by an admin apart: `ProfilePhoto.Read.All` (pictures), `User.Read.All` (colleagues'
   titles), `Contacts.Read` and `Contacts.ReadWrite` (People, Save to contacts), `Calendars.ReadWrite`,
-  `Mail.Read.Shared` and `Mail.Send.Shared` (shared mailboxes, asked for when the first is added), `People.Read`
+  `Mail.Read.Shared` and `Mail.Send.Shared` (shared mailboxes, asked for when the first is added),
+  `Calendars.ReadWrite.Shared` (their calendars), `People.Read`
   (the organisation's groups and distribution lists, suggested as recipients), `GroupMember.Read.All` and
   `User.ReadBasic.All` (who is in those groups, which an admin allows).
 
