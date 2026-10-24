@@ -961,6 +961,9 @@ export function App() {
     remove,
     discardDrafts,
     move,
+    mayMove,
+    mayMark,
+    isShared,
     flag,
     star,
     toggleRead,
@@ -2028,23 +2031,24 @@ export function App() {
               )}
               {/* What's done most comes first; after the divider, what's done now and then. */}
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={isDoneless(openThread)} onClick={() => markDone([openThread])} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!mayMove([openThread])} onClick={() => remove([openThread], t('Deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!mayMove([openThread]) || isShared([openThread])} onClick={() => snooze([openThread])} />}
+              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!mayMark([openThread], 'starred')} onClick={() => star([openThread])} />
               {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread)} />}
-              <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} disabled={!mayMark([openThread], 'seen')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <span className="group occasional">
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} onClick={() => chooseFolder([openThread])} />
+                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!mayMove([openThread])} onClick={() => chooseFolder([openThread])} />
                   {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} onClick={() => chooseLabels([openThread])} />}
                   <Action
                     icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
                     label={isMuted(openThread) ? t('Unmute') : t('Mute')}
                     keys={k('mute')}
+                    disabled={!mayMove([openThread]) || isShared([openThread])}
                     onClick={() => toggleMute([openThread])}
                   />
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />
+                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!mayMove([openThread])} onClick={() => spam([openThread])} />
                 </span>
               )}
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
@@ -2065,22 +2069,22 @@ export function App() {
               <span className="divider" />
               {/* In Drafts, Sent, Done, Spam or Trash, or with only such mail picked, there is nothing to mark done. */}
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current} onClick={() => star(listed)} />
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current || !mayMove(listed)} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current || !mayMove(listed) || isShared(listed)} onClick={() => snooze(listed)} />}
+              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current || !mayMark(listed, 'starred')} onClick={() => star(listed)} />
               <Action
                 icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
                 label={marksRead ? t('Mark read') : t('Mark unread')}
                 keys={k('read')}
-                disabled={!current}
+                disabled={!current || !mayMark(listed, 'seen')}
                 onClick={() => toggleRead(listed)}
               />
               {mailOnly && (
                 <span className="group occasional">
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
+                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current || !mayMove(listed)} onClick={() => chooseFolder(listed)} />
                   {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
+                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current || !mayMove(listed)} onClick={() => spam(listed)} />
                 </span>
               )}
             </div>

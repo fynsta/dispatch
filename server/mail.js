@@ -27,6 +27,17 @@ const ROLES = {
   '\\Junk': 'spam',
   '\\Trash': 'trash',
 }
+// What another user's folders are by their names, for servers that mark them for their owner alone (Dovecot marks a shared
+// folder's special use for no one): as the folder's last part is called, without case.
+const NAMED_ROLES = {
+  sent: ['sent', 'sent items', 'sent messages', 'gesendet', 'gesendete elemente', 'gesendete objekte'],
+  drafts: ['drafts', 'entwürfe'],
+  archive: ['archive', 'archives', 'archiv'],
+  spam: ['junk', 'spam', 'junk e-mail', 'junk email', 'junk-e-mail'],
+  trash: ['trash', 'deleted items', 'deleted messages', 'papierkorb', 'gelöschte elemente', 'gelöschte objekte'],
+}
+const roleByName = (name) => Object.keys(NAMED_ROLES).find((role) => NAMED_ROLES[role].includes(name.toLowerCase())) ?? null
+
 // The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
@@ -182,6 +193,37 @@ async function inMailbox(account, path, work) {
 
 const folderCache = new Map() // account id → folders
 
+/**
+ * Whose a folder is, if another's: in the server's namespace of other users' folders (RFC 2342), as Dovecot and others
+ * share them, `owner` the user it is under and `inbox` whether it is their inbox; in a namespace of public folders, no
+ * one's (`owner` null).
+ */
+export function sharedOf(client, path) {
+  const within = (namespaces) => (namespaces || []).find((n) => n.prefix && path.startsWith(n.prefix))
+  const other = within(client?.namespaces?.other)
+  if (other) {
+    const [owner, ...rest] = path.slice(other.prefix.length).split(other.delimiter || '/')
+    return { owner, inbox: rest.length === 0 }
+  }
+  if (within(client?.namespaces?.shared)) return { owner: null, inbox: false }
+  return null
+}
+
+/**
+ * What the user may do in a shared folder, as RFC 4314's MYRIGHTS letters (`lrs`: see it, read it, keep what was read),
+ * or null where the server doesn't say.
+ */
+async function rightsIn(client, path) {
+  if (!client.capabilities?.has('ACL')) return null
+  let rights = null
+  try {
+    const response = await client.exec('MYRIGHTS', [{ type: 'STRING', value: path }], { untagged: { MYRIGHTS: async (u) => void (rights = String(u.attributes?.[1]?.value ?? '')) } })
+    // As ImapFlow's own commands do: until the answer is let go, no other command goes.
+    response.next()
+  } catch {}
+  return rights
+}
+
 export async function folders(account) {
   let list
   let client
@@ -197,13 +239,20 @@ export async function folders(account) {
   }
   const result = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
-    .map((f) => ({
-      path: f.path,
-      name: f.name,
-      role: f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null)),
-      // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
-      parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
-    }))
+    .map((f) => {
+      const shared = sharedOf(client, f.path)
+      const role = f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null))
+      return {
+        path: f.path,
+        name: f.name,
+        // Another's Sent or Trash is no folder of the user's own: its role is theirs, where Done and Delete take their mail.
+        role: shared ? null : role,
+        // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
+        parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
+        ...(shared && { shared: { ...shared, role: shared.inbox ? 'inbox' : (ROLES[f.specialUse] ?? roleByName(f.name)) } }),
+      }
+    })
+  for (const f of result) if (f.shared) f.rights = await rightsIn(client, f.path)
   const shown = await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result)
   folderCache.set(account.id, shown)
   cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
@@ -306,6 +355,22 @@ async function mailFoldersOnly(account, folders) {
 export async function folderFor(account, role) {
   const list = folderCache.get(account.id) ?? (await folders(account))
   return list.find((f) => f.role === role)?.path
+}
+
+// What Done, Delete and Spam call the folders they move to, in what is said when another user shares none.
+const ROLE_WORDS = { inbox: 'inbox', archive: 'Done folder', trash: 'Trash', spam: 'Spam folder' }
+
+/**
+ * Where mail in `path` goes for `role`: for mail in a folder another user shares, their folder of that role, which they
+ * must share too, so it stays theirs; else the account's own.
+ */
+export async function destinationFor(account, path, role) {
+  const list = folderCache.get(account.id) ?? (await folders(account))
+  const from = list.find((f) => f.path === path)
+  if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
+  const theirs = list.find((f) => f.shared && f.shared.owner === from.shared.owner && f.shared.role === role)?.path
+  if (!theirs) throw new Error(`${from.shared.owner ?? 'Its owner'} doesn’t share their ${ROLE_WORDS[role] ?? role} with you, so this mail stays where it is.`)
+  return theirs
 }
 
 /** How many messages the account's Drafts has: from the copy once all of it is in, else as the server counts them; 0 with no Drafts. */
@@ -1091,7 +1156,7 @@ export async function move(account, path, messages, to) {
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
-  const destination = to.path ?? (await folderFor(account, to.role)) ?? (to.role === 'archive' ? await folderFor(account, 'all') : undefined)
+  const destination = to.path ?? (await destinationFor(account, path, to.role))
   if (!destination) throw noFolder(account, to.role)
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {

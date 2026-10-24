@@ -1,4 +1,8 @@
 export default {
+  'Mail others share with you can’t be snoozed or muted.': 'Mail, die andere mit dir teilen, kann nicht zurückgestellt oder stummgeschaltet werden.',
+  'You may read mail in {folder}, but not move or delete it.': 'Mail in {folder} darfst du lesen, aber nicht verschieben oder löschen.',
+  'You may not mark mail read or unread in {folder}.': 'In {folder} darfst du Mail nicht als gelesen oder ungelesen markieren.',
+  'You may not star mail in {folder}.': 'In {folder} darfst du Mail nicht mit Stern markieren.',
   'It holds no messages.': 'Er enthält keine E-Mails.',
   'Its {n} message stays in All mail.': '{n} E-Mail darin bleibt in „Alle Nachrichten“.',
   'Its {n} messages stay in All mail.': '{n} E-Mails darin bleiben in „Alle Nachrichten“.',

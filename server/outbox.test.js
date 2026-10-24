@@ -14,6 +14,8 @@ const { mail } = vi.hoisted(() => ({
     discardDraft: vi.fn(),
     label: vi.fn(),
     folderFor: vi.fn(),
+    // As mail.js's own does for the user's own folders: by the folder of that role, or for Done, All Mail.
+    destinationFor: vi.fn(async (account, path, role) => (await mail.folderFor(account, role)) ?? (role === 'archive' ? await mail.folderFor(account, 'all') : undefined)),
     reconnect: vi.fn(),
     uidFor: vi.fn(),
     folderTree: vi.fn(),

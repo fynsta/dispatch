@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { accountName, api, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder, type Settings } from '../api'
 import { Confirm } from '../Confirm'
-import { folderName } from '../folders'
+import { folderName, mayIn } from '../folders'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../Palette'
@@ -234,17 +234,14 @@ export function folderActions({
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
-    const canHold = !folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')
+    const canHold = (!folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')) && mayIn(folder, 'create')
+    // A folder another user shares changes only as far as they let the user.
+    const changes = folder && !folder.role && mayIn(folder, 'change')
     return [
       ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
-      ...(folder && !folder.role
-        ? [
-            { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) },
-            { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) },
-            { id: 'menu:color', label: t('Color…'), group: '', run: () => chooseColorOf(account, folder) },
-            { id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteFolder(account, folder) },
-          ]
-        : []),
+      ...(changes ? [{ id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) }, { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) }] : []),
+      ...(folder && !folder.role ? [{ id: 'menu:color', label: t('Color…'), group: '', run: () => chooseColorOf(account, folder) }] : []),
+      ...(changes ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteFolder(account, folder) }] : []),
       ...(folder ? folderFileCommands(account, folder) : []),
     ]
   }
@@ -254,7 +251,7 @@ export function folderActions({
     const group = 'file'
     const shownHere = importFolder()
     return [
-      ...(shownHere?.account === account.id && shownHere.folder.path === folder.path
+      ...(shownHere?.account === account.id && shownHere.folder.path === folder.path && mayIn(folder, 'insert')
         ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: () => importInput.current?.click() }]
         : []),
       { id: 'menu:export', label: t('Export as mbox'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => download(mboxUrl({ account: account.id, folder: folder.path, name: folderName(folder) })) },

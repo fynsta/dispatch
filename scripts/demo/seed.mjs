@@ -30,6 +30,33 @@ const api = async (path, body, method = 'POST') => {
 const { name, email } = seed.account
 const servers = { imap: { host: 'localhost', port: Number(DEMO_IMAP) }, smtp: { host: 'localhost', port: Number(DEMO_SMTP) } }
 
+// `shared`: folders other users share with the account, { owner, folder, rights, messages }: the owner's `folder` (INBOX
+// for their inbox) holding `messages` ({ from, subject, text, minutesAgo, seen }), shared with RFC 4314's `rights` (`lrs`
+// to read it only). Done first, as Dovecot learns what is shared with a user only as a connection begins.
+for (const share of seed.shared ?? []) {
+  let owner
+  for (let tries = 0; !owner; tries++) {
+    try {
+      owner = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: share.owner, pass: 'pass' }, logger: false })
+      owner.on('error', () => {})
+      await owner.connect()
+    } catch (e) {
+      owner = null
+      if (tries > 40) throw e
+      await new Promise((r) => setTimeout(r, 1000))
+    }
+  }
+  if (share.folder !== 'INBOX') await owner.mailboxCreate(share.folder).catch(() => {})
+  for (const m of share.messages ?? []) {
+    const sent = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
+    const headers = [`From: ${m.from}`, `To: ${share.owner}`, `Subject: ${m.subject}`, `Date: ${sent.toUTCString()}`, `Message-ID: <${crypto.randomUUID()}@test.local>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8']
+    await owner.append(share.folder, [...headers, '', (m.text ?? '').replace(/\r?\n/g, '\r\n')].join('\r\n'), m.seen ? ['\\Seen'] : [], sent)
+  }
+  // As ImapFlow's own commands do, the answer is let go, or no other command would go.
+  ;(await owner.exec('SETACL', [{ type: 'STRING', value: share.folder }, { type: 'STRING', value: email }, { type: 'STRING', value: share.rights }])).next()
+  await owner.logout()
+}
+
 // Docker takes a few seconds to start the servers.
 let account
 for (let tries = 0; !account; tries++) {

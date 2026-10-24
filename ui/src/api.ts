@@ -66,6 +66,10 @@ export type Folder = {
   icon?: string | null
   /** For a feed, whether its items show the whole article from their pages. */
   articles?: boolean
+  /** Set on a folder another user shares: `owner` whose (null for public folders), `inbox` whether it is their inbox. */
+  shared?: { owner: string | null; inbox: boolean }
+  /** For such a folder, what the user may do in it, as RFC 4314's letters, or null where the server doesn't say. */
+  rights?: string | null
 }
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'

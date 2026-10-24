@@ -122,7 +122,7 @@ export async function move(account, path, messages, to) {
     })
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
-  const destination = to.path ?? (await mail.folderFor(account, to.role)) ?? (to.role === 'archive' ? await mail.folderFor(account, 'all') : undefined)
+  const destination = to.path ?? (await mail.destinationFor(account, path, to.role))
   if (!destination) throw mail.noFolder(account, to.role)
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)

@@ -147,8 +147,16 @@ it), and replying as the group is Gmail's send-as, which Dispatch already reads.
 
 Dovecot, Fastmail and others share folders through IMAP's NAMESPACE (*Other users*, *Shared*). They show under the
 account below a **Shared** heading, and the rights the server gives (ACL's `MYRIGHTS`, RFC 4314) decide what is offered:
-a folder you may only read has no Done, move or delete. Whether ImapFlow's `list()` returns the other namespaces needs
-checking against Dovecot with a shared namespace set up in the test servers.
+a folder you may only read has no Done, move or delete. **Built** ([server/mail.js](server/mail.js) `sharedOf`,
+`rightsIn`, `destinationFor`; `ui/src/folders.ts` `mayIn`), as found against Dovecot 2.4 with a shared namespace in
+`test/dovecot.conf`:
+
+- ImapFlow's `list()` returns other users' folders (`LIST "" "*"`), the owner's inbox as `Shared/<owner>`.
+- Dovecot marks no special use on them, so their roles come from their names (Sent, Archive, Trash…).
+- Done, Delete and Spam take mail to the owner's folder of that role, which must be shared too, and never to the user's
+  own; Snooze and Mute, the user's own, are refused for shared mail.
+- Dovecot learns what is shared with a user as a session begins: a new share shows on Dispatch's next connection.
+- ImapFlow's `exec` holds every later command until the answer is let go with `next()`, as its own commands do.
 
 ## Order to build
 
@@ -159,7 +167,7 @@ checking against Dovecot with a shared namespace set up in the test servers.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members. **Built**, but for Microsoft's members, which need an admin.
 4. The *Move to Bcc* concern. **Built**.
-5. Shared IMAP namespaces.
+5. Shared IMAP namespaces. **Built**.
 
 Each step updates the reference, the shortcut tables and the palette list, and MAP.md, as it lands.
 

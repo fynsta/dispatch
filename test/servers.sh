@@ -1,6 +1,7 @@
 #!/bin/sh
 # Throwaway mail servers in Docker for trying and testing Dispatch, reachable from this Mac only:
-#   Dovecot, IMAP on localhost:31143, where any address logs in with the password "pass", ManageSieve on localhost:34190
+#   Dovecot, IMAP on localhost:31143, where any address logs in with the password "pass" and sees what others share with it
+#   (SETACL) under Shared/<their address>/, ManageSieve on localhost:34190
 #   and LMTP on localhost:31124, which delivers mail through the account's Sieve script;
 #   Mailpit, SMTP on localhost:31025 (any login), its web view and API on http://localhost:31080;
 #   Radicale, CalDAV and CardDAV on http://localhost:31232, where any address signs in with any password;

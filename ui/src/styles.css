@@ -2729,6 +2729,12 @@ a.file:hover {
 .person-name:hover {
   text-decoration: underline;
 }
+/* The header's lines cut off what overflows them, the halo's top and bottom among it: the name lights up within its line. */
+.person-name:focus-visible {
+  outline: none;
+  border-radius: 3px;
+  background: var(--accent-ring);
+}
 
 .avatar-button {
   flex: none;

@@ -17,7 +17,7 @@ import {
   type Summary,
 } from '../api'
 import type { Bodies } from '../bodies'
-import { folderName, GMAIL_OWN } from '../folders'
+import { folderName, GMAIL_OWN, mayIn } from '../folders'
 import { t, tn } from '../i18n'
 import { fileName } from '../mailfiles'
 import { named, type Command } from '../Palette'
@@ -163,12 +163,28 @@ export function useTriage({
     refreshUnread()
   }
 
+  /** The folder a conversation or message is in, as its account lists it. */
+  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.find((f) => f.path === m.folder)
+  /** Whether mail in each may leave its folder: not where another user shares it to be read only. */
+  const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
+  /** Whether stars, or what was read, may change on each: not where another user shares it without letting the user. */
+  const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
+  /** Whether any of them is in a folder another user shares, whose mail is snoozed or muted for no one: both are the user's own. */
+  const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
+  /** Says that mail in a folder another user shares can't leave it. */
+  const readOnly = (list: Thread[]) => {
+    const folder = list.map(folderOf).find((f) => !mayIn(f, 'move'))
+    notify(t('You may read mail in {folder}, but not move or delete it.', { folder: folder ? folderName(folder) : '' }))
+  }
+
+
   /**
    * Moves conversations out of the list, which Z puts back; with `undoneBy`, what puts them back is handed to it rather
    * than to Z, and nothing is said, as when they go with a message sent.
    */
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
+    if (!mayMove(list)) return readOnly(list)
     const gone = list.flatMap((t) => t.messages)
     // Done on Gmail in a label, Starred or Important takes the conversation out of the inbox only: it stays in that list.
     const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
@@ -228,6 +244,13 @@ export function useTriage({
 
   /** Sets a flag on messages, in the list at once and then on the server, and lets Z set each back as it was. */
   async function flag(list: Summary[], name: 'seen' | 'starred', value: boolean, done?: string) {
+    // In a folder another user shares, as far as they let the user: said when asked for, and left alone when only read.
+    const allowed = list.filter((m) => mayIn(folderOf(m), name === 'seen' ? 'seen' : 'flag'))
+    if (done && allowed.length < list.length) {
+      const folder = list.map(folderOf).find((f) => !mayIn(f, name === 'seen' ? 'seen' : 'flag'))
+      return notify(name === 'seen' ? t('You may not mark mail read or unread in {folder}.', { folder: folder ? folderName(folder) : '' }) : t('You may not star mail in {folder}.', { folder: folder ? folderName(folder) : '' }))
+    }
+    list = allowed
     if (!list.length) return
     const before = list.filter((m) => m[name] !== value)
     const apply = async (ms: Summary[], to: boolean) => {
@@ -272,6 +295,7 @@ export function useTriage({
   function markDone(list: Thread[], undoneBy?: (undo: Undo) => void) {
     // A draft is sent or deleted; out of Drafts it would be lost from sight.
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
+    if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
     // Mail in Done is done already, sent mail is done as it goes, and mail in Spam or Trash is on its way out.
     if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
     list = list.filter((t) => !isDoneless(t))
@@ -300,7 +324,8 @@ export function useTriage({
    * A conversation never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is All Mail without the
    * inbox, so there the view says it, not the folder.
    */
-  const isDoneless = (t: Thread) => isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '')
+  const isDoneless = (t: Thread) =>
+    isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
 
   /**
    * Whether the conversation has a draft, which the list shows beside who is in it: one of its messages, as in Gmail's
@@ -329,6 +354,7 @@ export function useTriage({
   /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
   function toggleMute(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
+    if (isShared(list)) return notify(t('Mail others share with you can’t be snoozed or muted.'))
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     setChecked(new Set())
     api('unmute', { threads: list.map(conversationOf) })
@@ -352,6 +378,7 @@ export function useTriage({
   function toggleMuteList(thread: Thread) {
     const list = mailingListOf(thread)
     if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
+    if (isShared([thread])) return notify(t('Mail others share with you can’t be snoozed or muted.'))
     if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
     api('unmute', { list: { accountId: thread.accountId, id: list.id } })
       .then(() => notify(t('Unmuted {list}', { list: list.name })))
@@ -398,6 +425,7 @@ export function useTriage({
   /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
+    if (isShared(list)) return notify(t('Mail others share with you can’t be snoozed or muted.'))
     const pick = (at: Date) => {
       const done = tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
@@ -498,8 +526,8 @@ export function useTriage({
   function takesThreads(to: View) {
     const list = draggedThreads.current
     const folder = folderAt(to)
-    if (!list || !folder || folder.role === 'drafts' || folder.role === 'starred' || folder.role === 'snoozed') return false
-    return list.every((t) => t.accountId === to.account && t.folder !== folder.path)
+    if (!list || !folder || folder.role === 'drafts' || folder.role === 'starred' || folder.role === 'snoozed' || !mayIn(folder, 'insert')) return false
+    return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
   }
 
   function dropThreads(to: View) {
@@ -512,13 +540,14 @@ export function useTriage({
   /** V: the palette, listing the folders of the conversations' account to move them to. */
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'))) return
+    if (!mayMove(list)) return readOnly(list)
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
     // Snoozed is H's: a conversation put there by hand would have no time to come back at.
     const commands = (folders[accountId] ?? [])
-      .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed')
+      .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed' && mayIn(f, 'insert'))
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
     // A name no folder has yet makes that folder, among the account's own, and moves them there.
     const typed = (name: string) =>
@@ -682,27 +711,33 @@ export function useTriage({
     const unstarred = list.some((t) => !t.starred)
     const pages = list.some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action))
     const doneLabel = mail ? t('Done') : t('Mark read')
+    // In a folder another user shares, only what they let the user do.
+    const movable = mayMove(list)
     return [
       ...(one ? [{ id: 'row-open', label: t('Open'), ...group('open'), keys: k('open'), run: () => open(i) }] : []),
-      { id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) },
-      { id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) },
+      ...(mayMark(list, 'seen') ? [{ id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) }] : []),
+      ...(mayMark(list, 'starred') ? [{ id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) }] : []),
       ...(list.every(isDoneless) ? [] : [{ id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) }]),
-      ...(mail
+      ...(mail && movable
         ? [
             { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
             ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
-            { id: 'row-snooze', label: t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
-            { id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) },
-            ...(one && mailingListOf(list[0])
+            ...(isShared(list)
+              ? []
+              : [
+                  { id: 'row-snooze', label: t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
+                  { id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) },
+                ]),
+            ...(one && mailingListOf(list[0]) && !isShared(list)
               ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
               : []),
             ...(taskFrom && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => taskFrom(list[0]) }] : []),
           ]
         : []),
       ...(pages ? [{ id: 'row-browser', label: t('Open in the browser'), ...group('other'), keys: k('browser'), run: () => openInBrowser(list) }] : []),
-      ...(mail ? [{ id: 'row-unsubscribe', label: t('Unsubscribe'), ...group('other'), keys: k('unsubscribe'), run: () => unsubscribe(list) }] : []),
-      ...(mail ? [{ id: 'row-spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), ...group('bad'), keys: k('spam'), danger: true, run: () => spam(list) }] : []),
-      { id: 'row-trash', label: t('Delete'), ...group('bad'), keys: k('delete'), run: () => remove(list, t('Deleted')) },
+      ...(mail && movable ? [{ id: 'row-unsubscribe', label: t('Unsubscribe'), ...group('other'), keys: k('unsubscribe'), run: () => unsubscribe(list) }] : []),
+      ...(mail && movable ? [{ id: 'row-spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), ...group('bad'), keys: k('spam'), danger: true, run: () => spam(list) }] : []),
+      ...(movable ? [{ id: 'row-trash', label: t('Delete'), ...group('bad'), keys: k('delete'), run: () => remove(list, t('Deleted')) }] : []),
     ]
   }
 
@@ -710,6 +745,9 @@ export function useTriage({
     remove,
     discardDrafts,
     move,
+    mayMove,
+    mayMark,
+    isShared,
     flag,
     star,
     toggleRead,

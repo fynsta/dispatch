@@ -253,6 +253,22 @@ describe('folders', () => {
   })
 })
 
+describe('whose a folder is', () => {
+  const client = { namespaces: { personal: [{ prefix: '', delimiter: '/' }], other: [{ prefix: 'Shared/', delimiter: '/' }], shared: [{ prefix: 'Public/', delimiter: '/' }] } }
+
+  it('is another user’s in the namespace of other users’ folders, their inbox at its top', () => {
+    expect(mail.sharedOf(client, 'Shared/team@acme.de')).toEqual({ owner: 'team@acme.de', inbox: true })
+    expect(mail.sharedOf(client, 'Shared/team@acme.de/Support/2026')).toEqual({ owner: 'team@acme.de', inbox: false })
+  })
+
+  it('is no one’s in a namespace of public folders, and the user’s own elsewhere', () => {
+    expect(mail.sharedOf(client, 'Public/Announcements')).toEqual({ owner: null, inbox: false })
+    expect(mail.sharedOf(client, 'Shared notes')).toBeNull()
+    expect(mail.sharedOf(client, 'INBOX')).toBeNull()
+    expect(mail.sharedOf({}, 'Shared/team@acme.de')).toBeNull()
+  })
+})
+
 describe('Outlook’s folders', () => {
   // Outlook's IMAP lists the mailbox's calendars, contacts and notes beside its mail; Graph lists only the mail folders.
   const OUTLOOK = [

@@ -25,4 +25,8 @@ export default {
   'Unfold {folder}': '{folder} aufklappen',
   // Tasks.
   'Due today or overdue': 'Heute fällig oder überfällig',
+  'Shared': 'Geteilt',
+  'Shared by {owner}': 'Geteilt von {owner}',
+  'Public folder': 'Öffentlicher Ordner',
+  'Read only': 'Nur lesen',
 } satisfies Record<string, string>

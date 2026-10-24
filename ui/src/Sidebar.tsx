@@ -3,7 +3,7 @@ import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperti
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { ContextMenu } from './ContextMenu'
 import { FeedIcon } from './Feeds'
-import { folderName, GMAIL_OWN, moved, roleName, sidebarFolders } from './folders'
+import { folderName, GMAIL_OWN, mayIn, moved, roleName, sidebarFolders } from './folders'
 import { phrase, t } from './i18n'
 import type { Command } from './Palette'
 import { shown, titled, useKey } from './keys'
@@ -380,21 +380,24 @@ export function Sidebar({
                   const dragged = { account: a.id, folder: f.path, parent }
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, dragged)
                   // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
-                  const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path)
+                  const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path) && !f.shared
                   const row = item(
                     { account: a.id, folder: f.path },
                     folderName(f),
-                    gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : (f.role && ICONS[f.role]) || FolderIcon,
+                    gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : f.shared?.inbox ? Inbox : (f.role && ICONS[f.role]) || FolderIcon,
                     f.role === 'drafts' ? (drafts[a.id] ?? 0) : 0,
                     depth,
-                    f.role ? undefined : f.path,
+                    f.shared ? sharedTitle(f) : f.role ? undefined : f.path,
                     dragged,
                     false,
                     shownColor(f.color),
                     !f.role,
                   )
-                  const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !GMAIL_OWN.test(folder.path))
-                  return first ? [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row] : row
+                  const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !folder.shared && !GMAIL_OWN.test(folder.path))
+                  if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
+                  // Folders others share with the user, under a heading of their own.
+                  if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
+                  return row
                 })}
             </section>
           )
@@ -448,6 +451,12 @@ export function Sidebar({
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
   )
+}
+
+/** On hover over a folder another user shares: whose it is, and that it can only be read, if it can only be read. */
+function sharedTitle(f: Folder) {
+  const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')
+  return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
 }
 
 const AddAccount = ({ onAdd }: { onAdd: () => void }) => (

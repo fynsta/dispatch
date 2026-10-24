@@ -309,6 +309,67 @@ describe('folders against Dovecot', () => {
   })
 })
 
+describe('folders others share, against Dovecot', () => {
+  it('lists them as whose they are, with what the user may do in each, and as no folder of the user’s own', async () => {
+    const owner = testAccount('Team')
+    const theirs = await seeder(owner)
+    try {
+      await theirs.mailboxCreate('Support')
+      await theirs.mailboxCreate('Projects')
+      // Dovecot makes no files for the folders it makes by itself until mail goes in, and can't share them until then.
+      for (const folder of ['INBOX', 'Sent']) await theirs.append(folder, raw({ to: owner.email, subject: 'Hello' }))
+      // As another mail app shares a folder: SETACL (RFC 4314) on the owner's own connection.
+      const share = async (path, rights) => (await theirs.exec('SETACL', [{ type: 'STRING', value: path }, { type: 'STRING', value: account.email }, { type: 'STRING', value: rights }])).next()
+      await share('Support', 'lrs')
+      await share('Projects', 'lrswite')
+      await share('Sent', 'lr')
+      await share('INBOX', 'lrswite')
+      const prefix = `Shared/${owner.email}`
+      // Dovecot learns who shares what with a user as a connection begins: a share shows on Dispatch's next one.
+      await mail.forget(account.id)
+      const shared = (await mail.folders(account)).filter((f) => f.path.startsWith(prefix))
+      // Dovecot orders the letters its own way, and adds RFC 2086's d for t and e.
+      const letters = (rights) => [...rights].sort().join('')
+      expect(shared.map(({ path, role, parent, shared, rights }) => ({ path, role, parent, shared, rights: letters(rights) }))).toEqual(
+        expect.arrayContaining([
+          { path: prefix, role: null, parent: 'Shared', shared: { owner: owner.email, inbox: true, role: 'inbox' }, rights: 'deilrstw' },
+          { path: `${prefix}/Support`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: null }, rights: 'lrs' },
+          { path: `${prefix}/Projects`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: null }, rights: 'deilrstw' },
+          // Their Sent is theirs: no folder Dispatch sends into.
+          { path: `${prefix}/Sent`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: 'sent' }, rights: 'lr' },
+        ]),
+      )
+      expect((await mail.folders(account)).filter((f) => f.role === 'sent').map((f) => f.path)).toEqual(['Sent'])
+    } finally {
+      await theirs.logout()
+    }
+  })
+
+  it('marks their mail done into their Done folder, once they share it, and never into the user’s own', async () => {
+    const owner = testAccount('Support')
+    const theirs = await seeder(owner)
+    try {
+      for (const folder of ['INBOX', 'Archive']) await theirs.append(folder, raw({ to: owner.email, subject: `Hello ${folder}` }))
+      const share = async (path, rights) => (await theirs.exec('SETACL', [{ type: 'STRING', value: path }, { type: 'STRING', value: account.email }, { type: 'STRING', value: rights }])).next()
+      await share('INBOX', 'lrswite')
+      await mail.forget(account.id)
+      const inbox = `Shared/${owner.email}`
+      const [message] = (await listed(inbox)).messages
+      await expect(mail.move(account, inbox, [message], { role: 'archive' })).rejects.toThrow(`${owner.email} doesn’t share their Done folder with you, so this mail stays where it is.`)
+      await share('Archive', 'lrswite')
+      await mail.forget(account.id)
+      await listed(inbox)
+      const { from } = await mail.move(account, inbox, [message], { role: 'archive' })
+      expect(from).toBe(`${inbox}/Archive`)
+      await theirs.mailboxOpen('Archive')
+      expect(subjects(await theirs.fetchAll('1:*', { envelope: true }).then((ms) => ms.map((m) => m.envelope)))).toEqual(['Hello Archive', 'Hello INBOX'])
+      expect(subjects((await listed('Archive')).messages)).not.toContain('Hello INBOX')
+    } finally {
+      await theirs.logout()
+    }
+  })
+})
+
 describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
   // Dovecot has both; Dispatch's connections for this account are made to think it has neither, the test's own keeps them.
   const connect = ImapFlow.prototype.connect

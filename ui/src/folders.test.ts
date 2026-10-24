@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Folder } from './api'
-import { folderName, inOrder, moved, sidebarFolders } from './folders'
+import { folderName, inOrder, mayIn, moved, sidebarFolders } from './folders'
 import { setLanguage } from './i18n'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
@@ -55,6 +55,35 @@ describe('sidebarFolders', () => {
       'Sent',
       'Receipts',
     ])
+  })
+})
+
+describe('folders others share', () => {
+  const team = (path: string, rights: string | null, parent: string | null = 'Shared/team@acme.de'): Folder => ({
+    ...folder(path, null, parent),
+    shared: { owner: 'team@acme.de', inbox: parent === 'Shared' },
+    rights,
+  })
+  const list = [
+    team('Shared/team@acme.de/Support', 'lrs'),
+    folder('INBOX', 'inbox'),
+    team('Shared/team@acme.de', 'lrswite', 'Shared'),
+    folder('Receipts'),
+    team('Shared/team@acme.de/Projects', 'lrswitekx'),
+  ]
+
+  it('come after the user’s own, each owner’s under their inbox, named by whose it is', () => {
+    expect(listed(list)).toEqual(['Inbox', 'Receipts', 'team@acme.de', '  Projects', '  Support'])
+  })
+
+  it('allow only what their rights say, and the user’s own anything', () => {
+    const [support, , inbox, receipts, projects] = list
+    expect(['seen', 'flag', 'move', 'insert', 'create', 'change'].filter((what) => mayIn(support, what as 'seen'))).toEqual(['seen'])
+    expect(['seen', 'flag', 'move', 'insert', 'create', 'change'].filter((what) => mayIn(inbox, what as 'seen'))).toEqual(['seen', 'flag', 'move', 'insert'])
+    expect(mayIn(projects, 'change') && mayIn(projects, 'create')).toBe(true)
+    expect(mayIn(receipts, 'move') && mayIn({ ...support, rights: null }, 'move') && mayIn(undefined, 'move')).toBe(true)
+    // RFC 2086's d, which some servers still give for deleting and expunging.
+    expect(mayIn({ ...support, rights: 'lrd' }, 'move')).toBe(true)
   })
 })
 

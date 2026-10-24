@@ -40,9 +40,44 @@ const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 
 /** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
 export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
 
-/** A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, else its own. */
+/**
+ * A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, another user's
+ * inbox by whose it is, else its own.
+ */
 export const folderName = (f: Folder) =>
-  f.role && ROLE_NAMES[f.role] ? roleName(f.role) : f.builtIn && BUILT_IN_NAMES[f.builtIn] ? t(BUILT_IN_NAMES[f.builtIn]) : f.name
+  f.role && ROLE_NAMES[f.role]
+    ? roleName(f.role)
+    : f.builtIn && BUILT_IN_NAMES[f.builtIn]
+      ? t(BUILT_IN_NAMES[f.builtIn])
+      : f.shared?.inbox && f.shared.owner
+        ? f.shared.owner
+        : f.name
+
+/**
+ * Whether the user may do `what` in a folder another user shares, as its rights (RFC 4314) say: `seen` keep what was read,
+ * `flag` star, `move` take mail out (Done, Move, Delete, Snooze, Spam), `insert` put mail in, `create` make folders in it,
+ * `change` rename, move or delete it. Anything in the user's own folders, and where the server doesn't say.
+ */
+export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'insert' | 'create' | 'change') {
+  const rights = f?.shared ? f.rights : null
+  if (rights == null) return true
+  const has = (letter: string) => rights.includes(letter)
+  switch (what) {
+    case 'seen':
+      return has('s')
+    case 'flag':
+      return has('w')
+    case 'insert':
+      return has('i')
+    case 'create':
+      return has('k') || has('c')
+    case 'change':
+      return has('x') || has('c')
+    // RFC 2086's d stood for both t and e.
+    case 'move':
+      return (has('t') || has('d')) && (has('e') || has('d'))
+  }
+}
 
 /** The items in the order saved, those not in it after them in the order they came in. */
 export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {
@@ -69,14 +104,17 @@ export function moved(keys: string[], from: string, to: string, after: boolean):
 export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
   const hasRole = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
   const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role))
-  const own = list.filter((f) => !hasRole(f))
-  const paths = new Set(own.map((f) => f.path))
   const byName = (a: Folder, b: Folder) => folderName(a).localeCompare(folderName(b), undefined, { numeric: true, sensitivity: 'base' })
-  const children = (parent: string | null) => own.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
-  const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
-    inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
-      { folder, depth, parent },
-      ...(hasRole(folder) ? [] : tree(children(folder.path), depth + 1, folder.path)),
-    ])
-  return tree([...roles, ...children(null)], 0, null)
+  const treeOf = (folders: Folder[], first: Folder[]) => {
+    const paths = new Set(folders.map((f) => f.path))
+    const children = (parent: string | null) => folders.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
+    const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
+      inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
+        { folder, depth, parent },
+        ...(hasRole(folder) ? [] : tree(children(folder.path), depth + 1, folder.path)),
+      ])
+    return tree([...first, ...children(null)], 0, null)
+  }
+  // Folders others share come last, each owner's under their inbox where it is shared too.
+  return [...treeOf(list.filter((f) => !hasRole(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
 }

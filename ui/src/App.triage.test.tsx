@@ -89,6 +89,49 @@ describe('mute', () => {
   })
 })
 
+describe('a folder another user shares to be read only', () => {
+  const support = { path: 'Shared/team@example.com/Support', name: 'Support', role: null, parent: 'Shared/team@example.com', shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' }
+
+  async function startIn() {
+    const server = inbox()
+    server.folders.a1 = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Archive', name: 'Archive', role: 'archive' }, { path: 'Trash', name: 'Trash', role: 'trash' }, support]
+    server.mail.push(mail({ subject: 'Refund for order 1182', folder: support.path, from: anna, date: day(10) }))
+    await start(server)
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).getByText('Shared')).toBeInTheDocument()
+    fireEvent.click(within(nav).getByRole('button', { name: /Support/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Refund for order 1182']))
+    return server
+  }
+
+  it('is listed under Shared, whose it is said on hover', async () => {
+    await startIn()
+    expect(within(screen.getByRole('navigation')).getByRole('button', { name: /Support/ })).toHaveAttribute('title', 'Shared by team@example.com · Read only')
+  })
+
+  it('keeps its mail where it is: E, # and V say so, and the row’s menu offers none of them', async () => {
+    const server = await startIn()
+    press('j')
+    press('e')
+    expect(toast()).toHaveTextContent('You may read mail in Support, but not move or delete it.')
+    press('#')
+    press('v')
+    expect(server.requests('POST move')).toHaveLength(0)
+    // Snoozing and muting are the user's own, which mail others share takes no part in.
+    press('h')
+    expect(toast()).toHaveTextContent('Mail others share with you can’t be snoozed or muted.')
+    expect(subjects()).toEqual(['Refund for order 1182'])
+    fireEvent.contextMenu(document.querySelector('.row')!)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).queryByText('Done')).toBeNull()
+    expect(within(menu).queryByText('Delete')).toBeNull()
+    expect(within(menu).queryByText('Move to folder…')).toBeNull()
+    expect(within(menu).getByText('Mark read')).toBeInTheDocument()
+    // Starring needs the right to write flags, which lrs doesn't give.
+    expect(within(menu).queryByText('Star')).toBeNull()
+  })
+})
+
 describe('reading', () => {
   const focused = () => document.querySelector('[data-focused] strong')?.textContent
   const open = () => document.querySelectorAll('section.message').length
