@@ -65,6 +65,11 @@ describe('the German table', () => {
     expect(Object.entries(GERMAN).filter(([en, de]) => names(en).join() !== names(de).join())).toEqual([])
   })
 
+  it('shows no toast in English alone', () => {
+    const bare = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\bnotify\(\s*(?:'([^']*)'|"([^"]*)")\s*[,)]/g)].map((m) => `${file}: ${m[1] ?? m[2]}`))
+    expect(bare).toEqual([])
+  })
+
   it('marks no text built from pieces, which no table could have', () => {
     const built = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\b(?:t|tn|tx|named|phrase)\(\s*`[^`]*\$\{/g)].map(() => file))
     expect(built).toEqual([])

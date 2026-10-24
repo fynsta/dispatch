@@ -13,6 +13,7 @@ import { unreachable } from './reach.js'
 import { parseRule, walls } from './recur.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
+import { phrase, t } from './words.js'
 
 /*
  * Tasks (see TASKS.md), in tasks.db beside the settings: the list on this Mac, which is Dispatch's own and held nowhere
@@ -984,14 +985,14 @@ const unwaitTask = (id) => data().prepare("DELETE FROM waiting WHERE json_extrac
 /** A task's ID at its source, or null for one not there yet, or gone. */
 const remoteOf = (id) => data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id)?.remote ?? null
 /** Whose tasks they are, as a notice names them. */
-const ownerOf = (source) => (source === REMINDERS ? 'Reminders' : (accountOf(source)?.email ?? 'An account'))
+const ownerOf = (source) => (source === REMINDERS ? t('Reminders') : (accountOf(source)?.email ?? t('An account')))
 
 /** Keeps what is to be done in a list once its account's server answers; the first to wait says so. */
 function wait(list, action) {
   const first = !waitsFor(list.source)
   data().prepare('INSERT INTO waiting (source, list, action) VALUES (?, ?, ?)').run(list.source, list.id, JSON.stringify(action))
   log.info('tasks: kept until the server answers', { list: list.id, kind: action.kind })
-  if (first) tell(`${ownerOf(list.source)} can’t be reached. Dispatch makes your changes to its tasks once it can.`)
+  if (first) tell(t('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.', { owner: ownerOf(list.source) }))
 }
 
 /**
@@ -1067,8 +1068,8 @@ async function flushNow(source) {
   data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
   for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(source)) await refresh(id)
   log.info('tasks: done what waited', { source, done, refused: refused.length })
-  if (refused.length) tell(`${ownerOf(source)} is back, but would not take all you changed in its tasks: ${refused.join('; ')}.`, true)
-  else tell(`${ownerOf(source)} is back. What you changed in its tasks meanwhile is done.`)
+  if (refused.length) tell(t('{owner} is back, but would not take all you changed in its tasks: {refused}.', { owner: ownerOf(source), refused: refused.join('; ') }), true)
+  else tell(t('{owner} is back. What you changed in its tasks meanwhile is done.', { owner: ownerOf(source) }))
   return true
 }
 
@@ -1117,7 +1118,11 @@ function renamed(made, listId, remote) {
 }
 
 /** What waited, as a notice says it. */
-const what = (action) => `${{ create: 'Make', update: 'Change', put: action.create ? 'Make' : 'Change', remove: 'Delete', delete: 'Delete' }[action.kind]} “${action.title}”`
+const what = (action) => {
+  const kind = action.kind === 'put' ? (action.create ? 'create' : 'update') : action.kind
+  const said = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”') }[kind]
+  return t(said, { title: action.title })
+}
 
 // --- Reminders
 

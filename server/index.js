@@ -67,6 +67,7 @@ import { TRANSLATE_LIMIT, translating } from './translate.js'
 import * as voice from './voice.js'
 import * as whisper from './whisper.js'
 import { writing } from './write.js'
+import { language, setLanguage, t } from './words.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1, or on `host` where a server of its own says (standalone.js); every API call carries the token handed to the window that opens the UI.
@@ -103,7 +104,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   listAccounts().forEach((account) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
   desktop?.keys?.(settings().keys)
-  desktop?.language?.(settings().language)
+  // What the server says itself, sign-in errors and notices, in the language Settings → General picks. The app tells it the
+  // system's languages for 'system' too, and speaks it in the menu and notifications; without it, the server speaks English.
+  const speak = (chosen) => (setLanguage(chosen), desktop?.language?.(chosen))
+  speak(settings().language)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change,
@@ -345,9 +349,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
   kept.start(saveDraft, (saved) => {
     broadcast({ type: 'kept' })
-    const name = saved.draft.subject ? `“${saved.draft.subject}”` : 'A message without a subject'
+    const name = saved.draft.subject ? t('“{subject}”', { subject: saved.draft.subject }) : t('A message without a subject')
     // Left open as Dispatch quit, it was being written: what was sent in Undo's seconds is the schedule's, and goes.
-    tell({ type: 'notice', text: saved.quit ? `${name}, still open when Dispatch quit, is in Drafts, not sent.` : `${name} is in Drafts now.` })
+    tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
   })
 
   // Linked to a Dispatch server, what it can run waits here until it is handed over (link.js).
@@ -392,7 +396,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         await mailGuests(ownerOfCalendar(calendar), mail)
       } catch (error) {
         log.warn('booking: could not send the invitation', { error })
-        broadcast({ type: 'notice', text: `The invitation to “${draft.summary}” could not be sent: ${error.message}`, alert: true })
+        broadcast({ type: 'notice', text: t('The invitation to “{event}” could not be sent: {error}', { event: draft.summary, error: error.message }), alert: true })
       }
       broadcast({ type: 'calendar' })
       return { uid }
@@ -1197,7 +1201,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     try {
       const counts = await mail.importInto(account, folder, messagesIn(req), {
         name,
-        onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: `Importing… ${imported.toLocaleString('en')} messages so far` }),
+        onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(language()) }) }),
       })
       res.json(counts)
     } catch (error) {
@@ -2036,7 +2040,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   function settingsChanged(changes) {
     if (changes.appearance) desktop?.theme?.(changes.appearance.theme)
     if ('keys' in changes) desktop?.keys?.(changes.keys)
-    if ('language' in changes) desktop?.language?.(changes.language)
+    if ('language' in changes) speak(changes.language)
     // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
     if ('spotlight' in changes) spotlight.update()
@@ -2076,8 +2080,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((error) => {
         if (!error) return
-        const why = error.access ? 'Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.' : error.message
-        broadcast({ type: 'notice', text: `${account.email}’s signature is saved in Dispatch, not in Gmail. ${why}` })
+        const why = error.access ? t('Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.') : error.message
+        broadcast({ type: 'notice', text: t('{account}’s signature is saved in Dispatch, not in Gmail. {why}', { account: account.email, why }) })
       })
     }
   })

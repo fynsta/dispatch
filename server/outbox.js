@@ -4,6 +4,7 @@ import * as cache from './cache.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as reach from './reach.js'
+import { phrase, t, tn } from './words.js'
 
 /*
  * What the user does to mail while its server cannot be reached, kept in outbox.json and done in order once it can:
@@ -33,12 +34,12 @@ import * as reach from './reach.js'
 
 const PROBE = 30_000 // how often an offline account, or one with something waiting, is tried again
 const FLAG_NAMES = {
-  '\\Seen': [(which) => `Mark ${which} read`, (which) => `Mark ${which} unread`],
-  '\\Flagged': [(which) => `Star ${which}`, (which) => `Unstar ${which}`],
-  '\\Answered': [(which) => `Mark ${which} answered`, (which) => `Mark ${which} not answered`],
-  $Forwarded: [(which) => `Mark ${which} forwarded`, (which) => `Mark ${which} not forwarded`],
+  '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],
+  '\\Flagged': [phrase('Star {which}'), phrase('Unstar {which}')],
+  '\\Answered': [phrase('Mark {which} answered'), phrase('Mark {which} not answered')],
+  $Forwarded: [phrase('Mark {which} forwarded'), phrase('Mark {which} not forwarded')],
 }
-const ROLE_NAMES = { archive: 'Archive', trash: 'Delete', spam: 'Mark as spam', inbox: 'Move to Inbox' }
+const ROLE_NAMES = { archive: phrase('Archive {which}'), trash: phrase('Delete {which}'), spam: phrase('Mark as spam {which}'), inbox: phrase('Move to Inbox {which}') }
 
 let emit = () => {}
 let stop = () => {}
@@ -327,7 +328,7 @@ export function flush(accountId) {
         run.current = action.id
         try {
           const without = missing.find((path) => pathsOf(action).some((p) => within(accountId, p, path)))
-          if (without) throw new Error(`the server did not make the folder “${nameIn(without)}”`)
+          if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without) }))
           await unchanged(check, action)
           await replay(account, action)
           done++
@@ -350,8 +351,8 @@ export function flush(accountId) {
     if (done || refused.length) {
       log.info('outbox: done', { account: accountId, done, refused: refused.length })
       emit({ type: 'mail', accountId })
-      if (refused.length) emit({ type: 'notice', text: `${account.email} is back, but would not do all you did offline: ${refused.join('; ')}.`, alert: true })
-      else emit({ type: 'notice', text: `${account.email} is back. What you did offline is done.` })
+      if (refused.length) emit({ type: 'notice', text: t('{account} is back, but would not do all you did offline: {refused}.', { account: account.email, refused: refused.join('; ') }), alert: true })
+      else emit({ type: 'notice', text: t('{account} is back. What you did offline is done.', { account: account.email }) })
     }
     run.finished = true
     return done
@@ -392,7 +393,7 @@ function keep(action) {
   const first = !waits(action.accountId)
   update((list) => [...list, { id: randomUUID(), at: new Date().toISOString(), ...action }])
   log.info('outbox: kept until the server answers', { account: action.accountId, kind: action.kind })
-  if (first) emit({ type: 'notice', text: `${getAccount(action.accountId).email} can’t be reached. Dispatch does what you do once it can.` })
+  if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(action.accountId).email }) })
   changed()
   // An account that is up but has something waiting goes on with it.
   if (!reach.isDown(action.accountId)) flush(action.accountId).catch(() => {})
@@ -511,27 +512,33 @@ function settle(accountId, folder, stand, uid) {
   )
 }
 
-const counted = (n) => (n === 1 ? 'a conversation' : `${n} conversations`)
+const counted = (n) => tn(n, 'a conversation', '{n} conversations')
 const subjectsOf = (account, path, uids) => cache.described(account.id, path, uids).map((m) => m.subject)
 
-/** What an action does, in a few words, as the UI lists it and notices tell of it. */
+/** What an action does, in a few words, as the UI lists it and notices tell of it, in the language Dispatch shows. */
 function describe(action) {
   const n = action.kind === 'restore' ? action.move.messages.length : action.uids || action.messages || action.conversations ? (action.uids ?? action.messages ?? action.conversations).length : 1
-  const which = action.subjects?.length === 1 && n === 1 ? `“${action.subjects[0] || '(no subject)'}”` : n === 1 ? 'a message' : `${n} messages`
-  if (action.kind === 'flag') return FLAG_NAMES[action.flag][action.value ? 0 : 1](which)
+  const subject = () => t('“{subject}”', { subject: action.subjects[0] || t('(no subject)') })
+  const which = action.subjects?.length === 1 && n === 1 ? subject() : tn(n, 'a message', '{n} messages')
+  if (action.kind === 'flag') return t(FLAG_NAMES[action.flag][action.value ? 0 : 1], { which })
   if (action.kind === 'label') {
     const names = (list) => list.map((l) => l.split('/').at(-1)).join(', ')
-    const what = action.conversations.length === 1 && action.subjects?.length === 1 ? `“${action.subjects[0] || '(no subject)'}”` : counted(action.conversations.length)
-    return [action.add.length && `Label ${what} ${names(action.add)}`, action.remove.length && `Take ${names(action.remove)} off ${what}`].filter(Boolean).join('; ')
+    const what = action.conversations.length === 1 && action.subjects?.length === 1 ? subject() : counted(action.conversations.length)
+    return [
+      action.add.length && t('Label {what} {labels}', { what, labels: names(action.add) }),
+      action.remove.length && t('Take {labels} off {what}', { what, labels: names(action.remove) }),
+    ]
+      .filter(Boolean)
+      .join('; ')
   }
-  if (action.kind === 'discard') return 'Delete a draft'
-  if (action.kind === 'make') return `Make the folder “${nameIn(action.path)}”`
-  if (action.kind === 'rename') return `Rename “${nameIn(action.from)}” to “${nameIn(action.to)}”`
-  if (action.kind === 'delete') return `Delete the folder “${nameIn(action.paths.at(-1))}”`
-  if (action.kind === 'restore') return `Move ${which} back`
-  if (action.destination === action.folder) return `Delete ${which} for good`
+  if (action.kind === 'discard') return t('Delete a draft')
+  if (action.kind === 'make') return t('Make the folder “{name}”', { name: nameIn(action.path) })
+  if (action.kind === 'rename') return t('Rename “{from}” to “{to}”', { from: nameIn(action.from), to: nameIn(action.to) })
+  if (action.kind === 'delete') return t('Delete the folder “{name}”', { name: nameIn(action.paths.at(-1)) })
+  if (action.kind === 'restore') return t('Move {which} back', { which })
+  if (action.destination === action.folder) return t('Delete {which} for good', { which })
   const name = action.to.role ? ROLE_NAMES[action.to.role] : null
-  return name ? `${name} ${which}` : `Move ${which} to ${nameIn(action.destination)}`
+  return name ? t(name, { which }) : t('Move {which} to {folder}', { which, folder: nameIn(action.destination) })
 }
 
 /** A folder's name, the last part of its path. */

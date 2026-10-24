@@ -5,6 +5,7 @@ vi.mock('node:dns/promises', () => ({ resolveMx }))
 
 import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.js'
 import { here } from './system.js'
+import { setLanguage } from './words.js'
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -28,6 +29,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setLanguage('en')
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
@@ -176,6 +178,17 @@ describe('loginError', () => {
     )
     expect(loginError(said({ message: 'error:0A00010B:SSL routines:wrong version number', code: 'ESOCKET' }), account, 'smtp').message).toMatch(/SMTP usually takes 465 or 587/)
     expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toContain(`certificate ${here} doesn’t trust`)
+  })
+
+  it('says it in the language Dispatch shows, as the notes are', async () => {
+    setLanguage('de')
+    const gmx = { ...account, email: 'me@gmx.de', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } }
+    expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), gmx, 'imap').message).toBe(
+      'imap.gmx.net hat das Passwort für me@gmx.de nicht angenommen. GMX lässt Mail-Apps herein, sobald IMAP eingeschaltet ist: in den E-Mail-Einstellungen von GMX unter „POP3 & IMAP“.',
+    )
+    expect(loginError(said({ code: 'ENOTFOUND' }), account, 'imap').message).toMatch(/^Es gibt keinen IMAP-Server imap\.example\.com, oder diese[rm]? (Mac|Computer) ist offline\./)
+    expect(passwordNote('imap.mail.yahoo.com')?.note).toMatch(/^Yahoo nimmt hier ein App-Passwort/)
+    await expect(discover('nobody')).rejects.toThrow('Gib deine vollständige E-Mail-Adresse ein.')
   })
 
   it('names the host and what it said otherwise', () => {

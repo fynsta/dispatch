@@ -5,6 +5,7 @@ import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 import * as reach from './reach.js'
 import * as smtp from './send.js'
+import { t } from './words.js'
 
 /*
  * What Dispatch does later, kept in schedule.json and done on time while it runs, or as soon as it starts again:
@@ -305,12 +306,12 @@ async function followUp(job) {
     return changed()
   }
   const account = getAccount(job.accountId)
-  const name = job.subject ? `“${job.subject}”` : 'your message'
+  const name = job.subject ? t('“{subject}”', { subject: job.subject }) : t('your message')
   try {
     if (!(await mail.answeredBySomeone(account, job.messageId))) {
       const back = await mail.sentToInbox(account, job.messageId)
       if (back) addWoken({ accountId: account.id, folder: 'INBOX', messageId: job.messageId, at: new Date().toISOString() })
-      emit({ type: 'notice', text: `No reply yet to ${name}${back ? '; it is back in your inbox' : ''}.`, alert: true })
+      emit({ type: 'notice', text: back ? t('No reply yet to {name}; it is back in your inbox.', { name }) : t('No reply yet to {name}.', { name }), alert: true })
       if (back) emit({ type: 'mail', accountId: account.id })
     }
     remove()
@@ -334,6 +335,9 @@ export function mayHaveGone(error) {
   return error.code === 'ECONNECTION' && !/^Cannot connect/.test(error.message ?? '')
 }
 
+/** A message as a notice names it: by its subject, in quotes, or as one without. */
+const nameOf = (draft) => (draft.subject ? t('“{subject}”', { subject: draft.subject }) : t('A message without a subject'))
+
 /**
  * Sends a scheduled message. It is marked as being sent first, so that nothing sends it twice, and leaves the schedule once
  * it went; if sending fails it goes back to Drafts, and only if that fails too does it stay scheduled, to be tried again. A
@@ -342,7 +346,7 @@ export function mayHaveGone(error) {
  */
 async function send(job) {
   const { draft } = job
-  const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
+  const name = nameOf(draft)
   // Without its account it can be neither sent nor put in Drafts; it stays, to be taken off and sent from another.
   if (!listAccounts().some((a) => a.id === draft.accountId)) return orphaned(job, name)
   const account = getAccount(draft.accountId)
@@ -370,8 +374,8 @@ async function send(job) {
         remove()
         log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
         const text = gone
-          ? `${name} may or may not have been sent: the connection broke while it was (${reason(e)}). It is in Drafts; look in Sent before sending it again.`
-          : `${name} was not sent (${reason(e)}). It is in Drafts.`
+          ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason(e) })
+          : t('{name} was not sent ({error}). It is in Drafts.', { name, error: reason(e) })
         emit({ type: 'notice', text, alert: true })
       } catch (drafts) {
         // One that may have gone stays marked, so that the next try puts it in Drafts rather than send it again.
@@ -385,8 +389,8 @@ async function send(job) {
     if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
     if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
     if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-    if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
-    else emit({ type: 'notice', text: `Sent ${name}` })
+    if (unsaved) emit({ type: 'notice', text: t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) }), alert: true })
+    else emit({ type: 'notice', text: t('Sent {name}', { name }) })
     changed()
   } finally {
     sendingNow = null
@@ -445,7 +449,7 @@ async function sendHeld(job) {
  */
 async function unsure(job) {
   const { draft } = job
-  const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
+  const name = nameOf(draft)
   if (!listAccounts().some((a) => a.id === draft.accountId)) return orphaned(job, name)
   const account = getAccount(draft.accountId)
   try {
@@ -453,7 +457,7 @@ async function unsure(job) {
     if (!(job.held && draft.saved)) await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
     update((list) => list.filter((j) => j.id !== job.id))
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
-    emit({ type: 'notice', text: `${name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.`, alert: true })
+    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name }), alert: true })
   } catch (e) {
     update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
     log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
@@ -467,7 +471,7 @@ function orphaned(job, name) {
   update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error } : j)))
   if (job.error !== error) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
-    emit({ type: 'notice', text: `${name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.`, alert: true })
+    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name }), alert: true })
   }
   changed()
 }

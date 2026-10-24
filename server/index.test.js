@@ -463,6 +463,15 @@ describe('accounts', () => {
     expect(dataFile('secrets.json')).toBeUndefined()
   })
 
+  // A server without the app, as the demos' and the Docker image's, has no menu to tell its language to: it speaks it itself.
+  it('says why in the language Settings → General picks', async () => {
+    mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
+    await api('settings', { language: 'de' })
+    const { body } = await api('accounts', { email: 'me@gmx.de', password: 'wrong', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } })
+    await api('settings', { language: 'en' })
+    expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. GMX lässt Mail-Apps herein/)
+  })
+
   it('adds nothing when the SMTP server does not answer, and points at the server settings', async () => {
     smtp.verify.mockRejectedValue(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))
     const { status, body } = await api('accounts', { email: 'me@example.com', password: 'pass', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })

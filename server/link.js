@@ -20,6 +20,8 @@ import {
   updateSettings,
 } from './accounts.js'
 import * as log from './log.js'
+import { computer } from './system.js'
+import { t } from './words.js'
 
 /*
  * This Mac linked to a Dispatch server of the user's own (standalone.js, in Docker), which stays awake when the Mac
@@ -77,17 +79,17 @@ export function publicProblem(url) {
   try {
     parsed = new URL(url)
   } catch {
-    return 'That isn’t an address.'
+    return t('That isn’t an address.')
   }
   // A demo's server, on this Mac (scripts/demo/run.sh), is reached as people outside would reach a real one.
   if (process.env.DISPATCH_LOCAL_BOOKING === '1' && /^(127\.0\.0\.1|localhost)$/.test(parsed.hostname)) return null
-  if (parsed.protocol !== 'https:') return 'People book through it from anywhere, so it needs an https:// address.'
+  if (parsed.protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
   const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.localhost')) return 'That address is this machine’s own, which nobody else reaches.'
-  if (host.endsWith('.ts.net')) return 'That is a Tailscale address, which only your own devices reach.'
+  if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.localhost')) return t('That address is this machine’s own, which nobody else reaches.')
+  if (host.endsWith('.ts.net')) return t('That is a Tailscale address, which only your own devices reach.')
   const [a, b] = host.split('.').map(Number)
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && ((a === 100 && b >= 64 && b < 128) || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b < 32)))
-    return 'That address is a private network’s, which people outside don’t reach.'
+    return t('That address is a private network’s, which people outside don’t reach.')
   return null
 }
 
@@ -102,7 +104,7 @@ export const bookable = () => Boolean(publicAddress()) && settings().calendar !=
  * answered at it, which is as far as the Mac can tell, as it may be on the same network.
  */
 export async function setPublic(address) {
-  if (!linked()) throw new Error('Link Dispatch to a server first.')
+  if (!linked()) throw new Error(t('Link Dispatch to a server first.'))
   address = String(address ?? '').trim().replace(/\/+$/, '')
   if (!address) {
     updateSettings({ server: { ...settings().server, public: undefined } })
@@ -190,7 +192,7 @@ function bookingHanded() {
 
 /** A request about booking to the server; throws in words, and when not linked. */
 export async function booking(method, path, body) {
-  if (!bookable()) throw Object.assign(new Error('Booking needs a Dispatch server with a public address.'), { status: 409 })
+  if (!bookable()) throw Object.assign(new Error(t('Booking needs a Dispatch server with a public address.')), { status: 409 })
   await tick()
   return call(method, `/api/link/booking${path}`, body)
 }
@@ -207,8 +209,8 @@ async function call(method, path, body, { url = base(), token = getSecret(TOKEN)
     signal: AbortSignal.timeout(30_000),
   })
   const answer = await res.json().catch(() => ({}))
-  if (res.status === 401) throw Object.assign(new Error('The server didn’t take the token.'), { status: 401 })
-  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}.`), { status: res.status })
+  if (res.status === 401) throw Object.assign(new Error(t('The server didn’t take the token.')), { status: 401 })
+  if (!res.ok) throw Object.assign(new Error(answer.error ?? t('The server answered {status}.', { status: res.status })), { status: res.status })
   return answer
 }
 
@@ -228,11 +230,11 @@ export function handable(job) {
 export async function link(url, token) {
   url = String(url ?? '').trim().replace(/\/+$/, '')
   if (!/^https?:\/\//i.test(url)) url = `https://${url}`
-  if (!safe(url)) throw new Error('Passwords go to the server, so it needs an https:// address (or http:// on this Mac or over Tailscale).')
+  if (!safe(url)) throw new Error(computer(t('Passwords go to the server, so it needs an https:// address (or http:// on this Mac or over Tailscale).')))
   const hello = await call('GET', '/api/link', undefined, { url, token: String(token ?? '').trim() }).catch((error) => {
-    throw error.status ? error : new Error(`No Dispatch server answers at ${new URL(url).host}.`)
+    throw error.status ? error : new Error(t('No Dispatch server answers at {host}.', { host: new URL(url).host }))
   })
-  if (!hello.dispatch) throw new Error(`What answers at ${new URL(url).host} isn’t a Dispatch server.`)
+  if (!hello.dispatch) throw new Error(t('What answers at {host} isn’t a Dispatch server.', { host: new URL(url).host }))
   setSecret(TOKEN, String(token).trim())
   // People book at the same address, unless it is one only this Mac, or its own network, reaches; another can be set later.
   const open = !publicProblem(url) && (await answersAt(url))
@@ -260,7 +262,7 @@ export async function unlink({ anyway = false } = {}) {
     await call('PUT', '/api/link/rules', { rules: {} })
     await call('PUT', '/api/link/booking', { settings: null })
   } catch (error) {
-    if (!anyway) throw new Error(`The server can’t be reached to take back what it runs (${error.message}).`)
+    if (!anyway) throw new Error(t('The server can’t be reached to take back what it runs ({error}).', { error: error.message }))
   }
   stopListening()
   remote = []
@@ -410,7 +412,7 @@ function listen() {
   const connect = async () => {
     try {
       const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, signal: controller.signal })
-      if (!res.ok) throw new Error(`The server answered ${res.status}.`)
+      if (!res.ok) throw new Error(t('The server answered {status}.', { status: res.status }))
       wait = 5_000
       let rest = ''
       for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {

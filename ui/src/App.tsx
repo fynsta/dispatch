@@ -833,7 +833,7 @@ export function App() {
     }
     if ('tasks' in target) {
       if (!tasksOn) return notify(t('Tasks are off: Settings → Views turns them on.'), false, 6000)
-      if (composing) return notify('Send or close this message first.', false, 6000)
+      if (composing) return notify(t('Send or close this message first.'), false, 6000)
       return tasks.openLink(target.tasks)
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)

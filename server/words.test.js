@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { GERMAN, language, setLanguage, systemLanguage, t, tn } from './words.js'
 
@@ -25,14 +25,36 @@ describe('words', () => {
     expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue E-Mails')
   })
 
-  it('has German for every text main.js says, with the same placeholders, and none it does not', () => {
-    const source = readFileSync(new URL('../main.js', import.meta.url), 'utf8')
-    const said = new Set([...source.matchAll(/\b(?:t|standard\('\w+',)\s*\(?'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]))
+  // What main.js and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.js speaks to the
+  // people who book, in their browser's language, from a table of its own.
+  const SOURCES = [
+    ['main.js', readFileSync(new URL('../main.js', import.meta.url), 'utf8')],
+    ...readdirSync(new URL('.', import.meta.url))
+      .filter((file) => file.endsWith('.js') && !/\.test\.js$|^(words|bookpage|rolldown\.config)\.js$/.test(file))
+      .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
+  ]
+  const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
+  const said = new Set(
+    SOURCES.flatMap(([, source]) => [
+      ...[...source.matchAll(new RegExp(String.raw`\b(?:t\(|phrase\(|standard\('\w+',)\s*${QUOTED}`, 'g'))].map((m) => m[1]),
+      ...[...source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*${QUOTED},\s*${QUOTED}`, 'g'))].flatMap((m) => [m[1], m[2]]),
+    ]),
+  )
+
+  it('has German for every text main.js and the server say, with the same placeholders, and none they do not', () => {
     for (const text of said) expect(GERMAN, text).toHaveProperty([text])
     for (const [english, german] of Object.entries(GERMAN)) {
       expect(said, english).toContain(english)
       const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
       expect(holes(german), english).toEqual(holes(english))
     }
+  })
+
+  // A notice shows in the window, and an alert as a notification, as the server words it: never in English alone.
+  it('words every notice through t', () => {
+    const bare = SOURCES.flatMap(([file, source]) =>
+      [...source.matchAll(/(?:type: 'notice', text: |\b(?:tell|notice)\(\s*)(['"`])/g)].map((m) => `${file}: ${source.slice(m.index, m.index + 80)}`),
+    )
+    expect(bare).toEqual([])
   })
 })

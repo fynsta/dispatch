@@ -157,7 +157,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 - Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `App.tsx` (`runShortcut`),
   listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`. Off the Mac, `keyOf` takes Ctrl for ⌘ and
   `shown` writes keys as Windows and Linux say them.
-- Windows and Linux: `ui/src/platform.ts` (`system`, `here`, the words that differ) and `server/system.js` (`here`);
+- Windows and Linux: `ui/src/platform.ts` (`system`, `here`, the words that differ) and `server/system.js` (`here`, `computer`);
   in `main.js`, links as arguments (`openLink`, `second-instance`), the tray (`keepInTray`), the taskbar's dot and the
   launcher's count (`badge`), the menu without the app menu (`setMenu`), autostart (`login`) and the keyring check
   (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).
@@ -171,7 +171,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
   (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
-  translates, checked by `i18n.test.ts`), the menu's and notifications' in `server/words.js`; Exchange's own folders'
+  translates, checked by `i18n.test.ts`), the menu's and notifications', and what the server says itself (sign-in errors, password notes, notices), in `server/words.js` (`t`, `phrase`, checked by `words.test.js`; the server speaks the language Settings picks, `speak` in `index.js`); Exchange's own folders'
   names: `server/mail.js` (`isExchange`, `exchangeOwn`), shown by `folders.ts` (`folderName`). Picked in Settings → General.
 - VoiceOver: the list a listbox of options named by `spoken` and a status reading the selected row (`MessageList.tsx`);
   messages named by `heard`, and a status for N and P (`Reader.tsx`); ⌘K a combobox over a listbox (`Palette.tsx`).

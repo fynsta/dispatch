@@ -3,6 +3,7 @@ import { Resolver } from 'node:dns/promises'
 import { bookingData, saveBookingData } from './accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
 import * as log from './log.js'
+import { language, t } from './words.js'
 
 /*
  * Booking time with the user, on a Dispatch server of their own (see AVAILABILITY.md): their booking link, which always
@@ -221,9 +222,12 @@ export function cleanName(name) {
     .trim()
 }
 
-const whenText = (start, zone) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+const whenText = (start, zone, locale = 'en-GB') =>
+  new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date(start))
+
+/** How the Mac's notices write a time: as the language Dispatch shows does. */
+const noticeLocale = () => (language() === 'de' ? 'de' : 'en-GB')
 
 /** A booking's time for a mail: "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
 const spanText = (start, end, zone) =>
@@ -290,7 +294,8 @@ async function booking(id, form, now) {
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
   // The note is the Mac's alone: never in the event, which goes to the guests, nor in the mail.
-  deps.notice(`${name} booked ${whenText(start, s.zone || 'UTC')}${note ? `: “${note}”` : '.'}`)
+  const when = whenText(start, s.zone || 'UTC', noticeLocale())
+  deps.notice(note ? t('{name} booked {when}: “{note}”', { name, when, note }) : t('{name} booked {when}.', { name, when }))
   // And a mail, which reaches the user's phone too and stays: what was booked, by whom, and their note, answered to them.
   await deps.mailOwner(link.calendar, {
     subject: `Booked: ${draft.summary}, ${whenText(start, s.zone || 'UTC')}`,
@@ -334,7 +339,7 @@ export async function cancel(token, now = Date.now(), { untold = [], owner = fal
   after.links = after.links.map((l) => (l.id === b.link && l.booked ? { ...l, booked: null } : l))
   save(after)
   if (!was.gone && !owner) {
-    deps.notice(`${b.name} cancelled ${whenText(b.start, was.zone)}.`)
+    deps.notice(t('{name} cancelled {when}.', { name: b.name, when: whenText(b.start, was.zone, noticeLocale()) }))
     await deps.mailOwner(b.calendar, {
       subject: `Cancelled: ${was.title}, ${whenText(b.start, was.zone)}`,
       ...(b.address && { replyTo: b.address }),
