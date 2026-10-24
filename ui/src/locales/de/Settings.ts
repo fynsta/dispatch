@@ -91,11 +91,12 @@ export default {
   'The subject and the start of the message. A notification goes away once its message is read, here or elsewhere.':
     'Der Betreff und der Anfang der E-Mail. Eine Mitteilung verschwindet, sobald ihre E-Mail gelesen ist, hier oder anderswo.',
   VIPs: 'VIPs',
-  'Add a VIP’s address': 'Adresse eines VIP hinzufügen',
+  'Add a VIP': 'VIP hinzufügen',
+  'Address of a VIP': 'Adresse eines VIP',
   'Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.':
     'Ihre E-Mails melden sich immer, in jedem Account, auch wo alles andere still bleibt. Ein Rechtsklick auf jemanden macht ihn zum VIP.',
-  'Events remind': 'Ereignisse erinnern',
-  'All-day events remind': 'Ganztägige Ereignisse erinnern',
+  'Timed events': 'Ereignisse mit Uhrzeit',
+  'All-day events': 'Ganztägige Ereignisse',
   'Unless an event sets its own reminders, which it can have several of.': 'Außer ein Ereignis hat eigene Hinweise, auch mehrere.',
   Theme: 'Design',
   Light: 'Hell',

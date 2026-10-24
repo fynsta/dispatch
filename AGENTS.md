@@ -24,7 +24,8 @@ first. A feature that is obvious once seen gets its key or command in the tables
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
 name typed for something new), is made with `named` (`ui/src/Palette.tsx`): the name shows in italics, without quotes,
-and stays plain text for finding the command.
+and stays plain text for finding the command. A menu opened on the thing itself (someone's, from their name or picture)
+doesn't name it again: "Block", not "Block Anna".
 
 ## Git
 

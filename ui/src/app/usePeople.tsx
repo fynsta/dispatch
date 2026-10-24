@@ -287,29 +287,33 @@ export function usePeople({
     searchFor(query)
   }
 
-  /** What can be done with someone: what a click on their profile, a right-click on them, . and ⌘K offer. */
-  function personCommands(person: Person): Command[] {
+  /**
+   * What can be done with someone: what a click on their profile, a right-click on them, . and ⌘K offer. ⌘K's say whom
+   * (`named`); a menu opened on them, `inMenu`, doesn't, since it is plain whom it is for.
+   */
+  function personCommands(person: Person, inMenu = false): Command[] {
     const address = person.address?.toLowerCase()
     if (!address) return []
     const name = people[address]?.name || displayName(person)
     const first = name.split(/\s+/)[0]
     const group = t('People')
+    const says = (short: string, long: ReturnType<typeof named>) => (inMenu ? { label: short } : long)
     return [
       // C writes to them except in People, where it makes a new contact.
-      { id: 'person-write', ...named('Write to {name}', { name }), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
-      { id: 'person-mail', ...named('All mail with {name}', { name }), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
-      { id: 'person-files', ...named('Files with {name}', { name }), group, run: () => searchWith(`with:${address} has:attachment`) },
-      { id: 'person-copy', ...named('Copy {address}', { address }), group, run: () => copyAddress(address) },
+      { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
+      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
+      { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
+      { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
-        ? [{ id: 'person-images', ...named('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
+        ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
         : []),
       vips.includes(address)
-        ? { id: 'person-vip', ...named('Remove {name} from VIPs', { name }), group, run: () => setVip(address, name, false) }
-        : { id: 'person-vip', ...named('Make {name} a VIP', { name }), group, run: () => setVip(address, name, true) },
-      ...(savable(address).length ? [{ id: 'person-save', ...named('Save {name} to contacts', { name }), group, run: () => chooseWhereToSave(person) }] : []),
+        ? { id: 'person-vip', ...says(t('Remove from VIPs'), named('Remove {name} from VIPs', { name })), group, run: () => setVip(address, name, false) }
+        : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
+      ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
       settings.blocked?.[address]
-        ? { id: 'person-unblock', ...named('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
-        : { id: 'person-block', ...named('Block {name}', { name }), group, run: () => blockPerson(address, name) },
+        ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address) }
+        : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, run: () => blockPerson(address, name) },
     ]
   }
 

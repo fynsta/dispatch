@@ -165,25 +165,18 @@ describe('what can be done with someone', () => {
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     fireEvent.click(panel()!.querySelector('.profile')!)
-    expect(menu()).toEqual([
-      'Write to Anna Schmidt',
-      'All mail with Anna Schmidt',
-      'Files with Anna Schmidt',
-      'Copy anna@acme.example',
-      'Always show images from Anna',
-      'Make Anna Schmidt a VIP',
-      'Block Anna Schmidt',
-    ])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy anna@acme.example' }))
+    // Plain whom it is for, the menu doesn't say.
+    expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Block'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy address' }))
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
     expect(document.querySelector('.context-menu')).toBeNull()
 
     // . opens it for the one picked too.
     press('.')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Always show images from Anna' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Always show images' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ imagesFrom: ['anna@acme.example'] }))
     press('.')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Files with Anna Schmidt' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Files' }))
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@acme.example has:attachment'))
   })
 
@@ -192,19 +185,21 @@ describe('what can be done with someone', () => {
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Make Anna Schmidt a VIP' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Make a VIP' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@acme.example'] } }))
     expect(await screen.findByText('Anna Schmidt is a VIP: their mail always notifies')).toBeInTheDocument()
     press('.')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove Anna Schmidt from VIPs' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from VIPs' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: [] } }))
   })
 
   it('opens on a right-click on a contact, and on someone’s name in a conversation', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await start()
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[2], { clientX: 300, clientY: 200 })
-    expect(menu()[0]).toBe('Write to Zoë Quiet')
+    expect(menu()[0]).toBe('Write a message')
     expect(shown()).toBe('Zoë Quiet')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
     expect(document.querySelector('.context-menu')).toBeNull()
@@ -215,7 +210,8 @@ describe('what can be done with someone', () => {
     press('Enter')
     await waitFor(() => expect(document.querySelector('.reader .meta strong')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.reader .meta strong')!)
-    expect(menu()[0]).toBe('Write to Anna Schmidt')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy address' }))
+    expect(writeText).toHaveBeenCalledWith('anna@acme.example')
   })
 })
 
@@ -229,16 +225,16 @@ describe('saving someone to contacts', () => {
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[2], { clientX: 300, clientY: 200 })
     // Zoë is saved already.
-    expect(menu()).not.toContain('Save Zoë Quiet to contacts')
+    expect(menu()).not.toContain('Save to contacts')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
 
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Anna Schmidt to contacts' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Saved Anna Schmidt to .*contacts/))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a1', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
     // Saved, it isn't offered again.
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
-    expect(menu()).not.toContain('Save Anna Schmidt to contacts')
+    expect(menu()).not.toContain('Save to contacts')
   })
 
   it('asks which account with several, and none for an account with a password', async () => {
@@ -246,7 +242,7 @@ describe('saving someone to contacts', () => {
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Ben Okafor to contacts' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     const choices = [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
     expect(choices).toHaveLength(2)
     expect(choices.some((c) => c?.includes('me@outlook.com'))).toBe(true)
@@ -263,7 +259,7 @@ describe('saving someone to contacts', () => {
     server.on('POST oauth', () => ({ state: 's1' }))
     await openContacts()
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Ben Okafor to contacts' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     const sheet = await screen.findByRole('dialog', { name: 'Save Ben Okafor to contacts' })
     expect(sheet.textContent).toContain('Google hasn’t allowed Dispatch to add to this account’s contacts.')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
@@ -379,7 +375,7 @@ describe('address books', () => {
     expect(document.querySelector('.row.contact .date')?.textContent).toBe('Directory')
 
     fireEvent.contextMenu(document.querySelector('.row.contact')!, { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Lena Kraus to contacts' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ bookId: 'b2', address: 'lena@example.com', name: 'Lena Kraus', organization: 'Example GmbH' })
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lena Kraus to me@icloud.com'))
@@ -409,19 +405,19 @@ describe('blocking someone', () => {
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Block Anna Schmidt' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Block' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 1 message moved to Trash/))
     expect(server.requests('POST block')[0].body).toEqual({ address: 'anna@acme.example' })
     expect(server.requests('POST move').at(-1)!.body.to).toBe('trash')
     press('.')
-    expect(menu().at(-1)).toBe('Unblock Anna Schmidt')
+    expect(menu().at(-1)).toBe('Unblock')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
 
     press('z')
     await waitFor(() => expect(server.requests('POST unblock')).toHaveLength(1))
     await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
     press('.')
-    await waitFor(() => expect(menu().at(-1)).toBe('Block Anna Schmidt'))
+    await waitFor(() => expect(menu().at(-1)).toBe('Block'))
   })
 })
 

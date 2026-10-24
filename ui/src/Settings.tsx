@@ -1,9 +1,11 @@
-import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Plus, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { api, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from './api'
 import type { Appearance } from './appearance'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
+import { Connection, LineSwitch } from './Connections'
+import { Avatar } from './Reader'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { rank } from './meaning'
@@ -72,8 +74,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Play a sound'), section: 'notifications' },
   { label: phrase('Show a preview'), section: 'notifications', also: 'subject text privacy' },
   { label: phrase('VIPs'), section: 'notifications', also: 'important senders always notify' },
-  { label: phrase('Events remind'), section: 'notifications', also: 'calendar reminder alarm default' },
-  { label: phrase('All-day events remind'), section: 'notifications', also: 'calendar reminder alarm default' },
+  { label: phrase('Reminders'), section: 'notifications', also: 'calendar events all-day timed alarm default' },
   { label: phrase('Tasks due today'), section: 'notifications', also: 'morning reminder' },
   { label: phrase('Theme'), section: 'appearance', also: 'light dark' },
   { label: phrase('Turn HTML mail dark in the dark theme'), section: 'appearance', also: 'dark mode' },
@@ -662,13 +663,13 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   const left = notifications.left ?? []
   const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
   const on = notifications.on !== false
+  const calendar = settings.calendar !== false
+  const tasks = settings.tasks !== false
   return (
-    <div className="notifications">
+    <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
       <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
-      <Hint>
-        {t(NOTIFICATIONS[system])}
-      </Hint>
+      <Hint>{t(NOTIFICATIONS[system])}</Hint>
 
       {on && (
         <>
@@ -690,43 +691,49 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
 
           <Vips vips={notifications.vips ?? []} onChange={(vips) => set({ vips })} />
 
-          {settings.calendar !== false && (
-            <>
-              <Choice
-                label={t('Events remind')}
-                value={String(notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore)}
-                options={EVENTS_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
-                onChange={(m) => set({ eventsBefore: m === 'null' ? null : Number(m) })}
-              />
-              <Choice
-                label={t('All-day events remind')}
-                value={String(notifications.allDayBefore ?? null)}
-                options={ALL_DAY_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
-                onChange={(m) => set({ allDayBefore: m === 'null' ? null : Number(m) })}
-              />
-              <Hint>{t('Unless an event sets its own reminders, which it can have several of.')}</Hint>
-            </>
-          )}
-
-          {settings.tasks !== false && (
-            <>
-              <Choice
-                label={t('Tasks due today')}
-                value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
-                options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
-                onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
-              />
-              <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
-            </>
-          )}
-
           {accounts.length > 1 && (
-            <div className="stacked">
-              <span>{t('Accounts')}</span>
+            <Connection title={t('Accounts')}>
               {accounts.map((a) => (
-                <Switch key={a.id} label={a.email} checked={!left.includes(a.id)} onChange={(on) => set({ left: on ? left.filter((id) => id !== a.id) : [...left, a.id] })} />
+                <div key={a.id} className="feed-row">
+                  <span className="feed-about">{a.email}</span>
+                  <LineSwitch label={a.email} checked={!left.includes(a.id)} onChange={(on) => set({ left: on ? left.filter((id) => id !== a.id) : [...left, a.id] })} />
+                </div>
               ))}
-            </div>
+            </Connection>
+          )}
+
+          {(calendar || tasks) && (
+            <>
+              <h3>{t('Reminders')}</h3>
+              {calendar && (
+                <>
+                  <Choice
+                    label={t('Timed events')}
+                    value={String(notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore)}
+                    options={EVENTS_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
+                    onChange={(m) => set({ eventsBefore: m === 'null' ? null : Number(m) })}
+                  />
+                  <Choice
+                    label={t('All-day events')}
+                    value={String(notifications.allDayBefore ?? null)}
+                    options={ALL_DAY_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
+                    onChange={(m) => set({ allDayBefore: m === 'null' ? null : Number(m) })}
+                  />
+                  <Hint>{t('Unless an event sets its own reminders, which it can have several of.')}</Hint>
+                </>
+              )}
+              {tasks && (
+                <>
+                  <Choice
+                    label={t('Tasks due today')}
+                    value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
+                    options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
+                    onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
+                  />
+                  <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
+                </>
+              )}
+            </>
           )}
         </>
       )}
@@ -751,40 +758,54 @@ const ALL_DAY_BEFORE: [number | null, string][] = [
   [2340, phrase('Two days before at 9:00')],
 ]
 
-/** The VIPs, whose mail always notifies: removed with their bin, added by typing their address. */
+/** The VIPs, whose mail always notifies, as a card: each with their picture and a bin, and a last line that adds one. */
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
+  const [adding, setAdding] = useState(false)
   const [typed, setTyped] = useState('')
   const address = typed.trim().toLowerCase()
   const add = () => {
-    if (!/^[^\s@]+@[^\s@]+$/.test(address)) return
-    onChange([...new Set([...vips, address])])
+    if (/^[^\s@]+@[^\s@]+$/.test(address)) onChange([...new Set([...vips, address])])
     setTyped('')
   }
   return (
-    <div className="stacked vips">
-      <span>{t('VIPs')}</span>
-      <div className="settings-card">
+    <>
+      <Connection title={t('VIPs')}>
         {vips.map((vip) => (
-          <div key={vip} className="vip-row">
-            <span>{vip}</span>
+          <div key={vip} className="feed-row vip-row">
+            <Avatar person={{ name: vip.split('@')[0], address: vip }} small />
+            <span className="feed-about">{vip}</span>
             <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
               <Trash2 size={15} />
             </button>
           </div>
         ))}
-        <input
-          className="vip-add"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())}
-          onBlur={add}
-          placeholder={t('Add a VIP’s address')}
-          aria-label={t('Add a VIP’s address')}
-          spellCheck={false}
-        />
-      </div>
+        {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
+        {adding ? (
+          <div className="feed-row vip-row">
+            <AtSign size={16} className="muted" />
+            <input
+              autoFocus
+              className="vip-add"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault(), add()
+                if (e.key === 'Escape') e.stopPropagation(), setTyped(''), setAdding(false)
+              }}
+              onBlur={() => (add(), setAdding(false))}
+              placeholder="name@example.com"
+              aria-label={t('Address of a VIP')}
+              spellCheck={false}
+            />
+          </div>
+        ) : (
+          <button className="settings-card-add" onClick={() => setAdding(true)}>
+            <Plus size={15} /> {t('Add a VIP')}
+          </button>
+        )}
+      </Connection>
       <Hint>{t('Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.')}</Hint>
-    </div>
+    </>
   )
 }
 
