@@ -8,7 +8,7 @@ import { block, calendarOf, components, contentLine, escapeText, fileId, first, 
  * Its files are inline ATTACH lines, added by `attach` ({ name, type, content }, base64) and taken away by `detach`, a
  * file's ID. What the user gives a task, its fields: { title, notes, due, remind, important, done, parent, messageId }. `due` is a
  * day (YYYY-MM-DD), an ISO instant, or null for none; `remind` an instant to remind of it at, as an alarm at that time,
- * or null; `repeat` an RRULE of FREQ and INTERVAL, or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
+ * or null; `repeat` an RRULE (see repeatOf in ical.js), or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
  * of the mail it came from, written as an RFC 2392 `mid:` URL.
  */
 

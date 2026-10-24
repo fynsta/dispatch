@@ -184,9 +184,12 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
 3. **Calendar and reminders.** Built: tasks in the all-day strip, the day panel and the agenda; reminders and the
    morning notification; `dispatch:` links. Demo driver `tasks-calendar.js`; notifications don't show headless, so
    main.test.js and the server's tests prove them.
-4. **Repeats and suggestions.** Built: repeating tasks, an RRULE of FREQ and INTERVAL (every day, week, month or year,
-   or every n of them), read from the line ("every week", "daily", "every monday") or set on a task's page. Ticked off,
-   the next one is made, due as far on as the rule says but not before today, its reminder moved as far and its steps
+4. **Repeats and suggestions.** Built: repeating tasks, an RRULE (every day, week, month or year, or every n of them),
+   read from the line ("every week", "daily", "every monday") or set on a task's page; one read from CalDAV or Reminders
+   keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.js`). Ticked off, the next one is
+   made, due on the next day the rule gives (`walls` in `recur.js`) but not before today, a COUNT as many fewer, and none
+   once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
+   (`anchored`, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
    undone, and the one done repeats no more; Z takes both back. CalDAV keeps it as an RRULE with a DTSTART of the day it
    is due; To Do as its recurrence pattern, and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
    the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing

@@ -323,6 +323,55 @@ describe('repeating tasks', () => {
     await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
   })
 
+  it('keeps the 31st the last of the month after a shorter month, rather than the day that month ended on', async () => {
+    // Ticked off on the 31st of January, then on the 28th of February: the next is due on the 31st of March.
+    const rent = await tasks.create('local', { title: 'Pay the rent', due: '2027-01-31', repeat: 'FREQ=MONTHLY' })
+    const { next: inFebruary } = await tasks.change(rent.id, { done: true })
+    expect(tasks.task(inFebruary)).toMatchObject({ due: '2027-02-28' })
+    const { next: inMarch } = await tasks.change(inFebruary, { done: true })
+    expect(tasks.task(inMarch)).toMatchObject({ due: '2027-03-31' })
+
+    const february = tasks.nextRepeat('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))
+    expect(february).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
+    expect(tasks.nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
+    // The 30th is the last of the days up to it, the 29th of February the last of February.
+    const thirtieth = tasks.nextRepeat('2027-01-30', 'FREQ=MONTHLY', new Date(2027, 0, 1))
+    expect(thirtieth).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1' })
+    expect(tasks.nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
+    const leap = tasks.nextRepeat('2028-02-29', 'FREQ=YEARLY', new Date(2028, 0, 1))
+    expect(leap).toEqual({ due: '2029-02-28', repeat: 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1' })
+    expect(tasks.nextDue('2031-02-28', leap.repeat, new Date(2031, 0, 1))).toBe('2032-02-29')
+  })
+
+  it('follows the days a rule picks, and ends where it says', async () => {
+    // Every weekday, from a Friday; Monday, Wednesday and Friday; the first Monday of the month.
+    expect(tasks.nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
+    expect(tasks.nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
+    expect(tasks.nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
+    expect(tasks.nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
+    expect(tasks.nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
+    expect(tasks.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=3', new Date(2027, 0, 1))).toEqual({ due: '2027-01-11', repeat: 'FREQ=WEEKLY;COUNT=2' })
+    // One done late moves on past the times it missed, as many fewer to go.
+    expect(tasks.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
+    expect(tasks.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
+
+    // Ticked off, the next keeps the whole rule; the last makes none.
+    const standup = await tasks.create('local', { title: 'Write the standup notes', due: inDays(1), repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=2' })
+    const { next } = await tasks.change(standup.id, { done: true })
+    expect(tasks.task(next)).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1' })
+    const last = await tasks.change(next, { done: true })
+    expect(last).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1', done: expect.any(String) })
+    expect(last).not.toHaveProperty('next')
+    expect(tasks.all().filter((t) => !t.done)).toEqual([])
+  })
+
+  it('reads a whole rule from CalDAV, and writes it back as it was', () => {
+    const rule = 'FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20271231T230000Z'
+    const read = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:gym', 'DUE;VALUE=DATE:20261026', 'DTSTART;VALUE=DATE:20261026', `RRULE:${rule}`, 'SUMMARY:Gym', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
+    expect(readTodo(read.todos[0]).repeat).toBe(rule)
+    expect(newTodo({ title: 'Gym', due: '2026-10-28', repeat: rule }).ics).toContain(`RRULE:${rule}\r\n`)
+  })
+
   it('writes a repeat as an RRULE from the day it is due, and reads one back', () => {
     const { ics } = newTodo({ title: 'Plants', due: '2026-10-23', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
     expect(ics).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2\r\n')

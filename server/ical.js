@@ -69,12 +69,36 @@ export function calendarOf(ics) {
   }
 }
 
-/** A rule as Dispatch repeats tasks by: its FREQ and INTERVAL, of one of four; null for none, or one it can't follow. */
+// What of a rule Dispatch repeats tasks by, after its FREQ and INTERVAL, each part as it may be written.
+const WEEKDAY = '(?:[+-]?\\d{1,2})?(?:SU|MO|TU|WE|TH|FR|SA)'
+const NUMBERS = '[+-]?\\d{1,3}(?:,[+-]?\\d{1,3})*'
+const RULE_PARTS = {
+  BYMONTH: new RegExp(`^${NUMBERS}$`),
+  BYMONTHDAY: new RegExp(`^${NUMBERS}$`),
+  BYDAY: new RegExp(`^${WEEKDAY}(?:,${WEEKDAY})*$`),
+  BYSETPOS: new RegExp(`^${NUMBERS}$`),
+  WKST: /^(SU|MO|TU|WE|TH|FR|SA)$/,
+  COUNT: /^[1-9]\d{0,3}$/,
+  UNTIL: /^\d{8}(T\d{6}Z?)?$/,
+}
+
+/**
+ * A rule as Dispatch repeats tasks by: of one of four FREQs, every INTERVAL of them, on the days its BYMONTH,
+ * BYMONTHDAY, BYDAY and BYSETPOS pick (every weekday, Monday, Wednesday and Friday, the first Monday, the last day of the
+ * month), until its UNTIL or for its COUNT; FREQ and INTERVAL first. Null for none, or one it can't follow.
+ */
 export function repeatOf(rule) {
-  const parts = Object.fromEntries(rule.split(';').filter(Boolean).map((p) => p.toUpperCase().split('=')))
+  const parts = Object.fromEntries(
+    rule
+      .split(';')
+      .filter((p) => p.includes('='))
+      .map((p) => [p.slice(0, p.indexOf('=')).trim().toUpperCase(), p.slice(p.indexOf('=') + 1).trim().toUpperCase()]),
+  )
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
   const interval = Number(parts.INTERVAL ?? 1)
-  return `FREQ=${parts.FREQ}${interval > 1 ? `;INTERVAL=${interval}` : ''}`
+  if (!Number.isInteger(interval) || interval < 1 || interval > 999) return null
+  const kept = Object.keys(RULE_PARTS).filter((name) => parts[name] && RULE_PARTS[name].test(parts[name]))
+  return [`FREQ=${parts.FREQ}`, ...(interval > 1 ? [`INTERVAL=${interval}`] : []), ...kept.map((name) => `${name}=${parts[name]}`)].join(';')
 }
 
 /**

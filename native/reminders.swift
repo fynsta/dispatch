@@ -12,7 +12,8 @@
 //   update { remote, patch } → {}
 //   remove { remote }   → {}
 //
-// `due` is a day (YYYY-MM-DD) or an instant (ISO, UTC); `remind` an instant; `repeat` an RRULE of FREQ and INTERVAL.
+// `due` is a day (YYYY-MM-DD) or an instant (ISO, UTC); `remind` an instant; `repeat` an RRULE: its FREQ, INTERVAL,
+// BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS and WKST, and its UNTIL or COUNT.
 
 import EventKit
 import Foundation
@@ -95,23 +96,88 @@ func componentsOf(_ due: String) -> DateComponents? {
 // --- Repeats
 
 let frequencies: [EKRecurrenceFrequency: String] = [.daily: "DAILY", .weekly: "WEEKLY", .monthly: "MONTHLY", .yearly: "YEARLY"]
+// iCalendar's weekdays in EKWeekday's order, Sunday its 1.
+let weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
 
-func ruleOf(_ rules: [EKRecurrenceRule]?) -> Any {
-  guard let rule = rules?.first, let freq = frequencies[rule.frequency] else { return NSNull() }
-  return rule.interval > 1 ? "FREQ=\(freq);INTERVAL=\(rule.interval)" : "FREQ=\(freq)"
+/// An UNTIL as iCalendar writes one, in UTC.
+func untilOf(_ date: Date) -> String {
+  let format = DateFormatter()
+  format.locale = Locale(identifier: "en_US_POSIX")
+  format.timeZone = TimeZone(identifier: "UTC")
+  format.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+  return format.string(from: date)
 }
 
+/// The end an UNTIL gives: a day alone ends at its last second here, a time as it says.
+func untilDate(_ text: String) -> Date? {
+  let format = DateFormatter()
+  format.locale = Locale(identifier: "en_US_POSIX")
+  if text.count == 8 {
+    format.timeZone = .current
+    format.dateFormat = "yyyyMMdd"
+    return format.date(from: text).map { $0.addingTimeInterval(86_399) }
+  }
+  format.timeZone = text.hasSuffix("Z") ? TimeZone(identifier: "UTC") : .current
+  format.dateFormat = text.hasSuffix("Z") ? "yyyyMMdd'T'HHmmss'Z'" : "yyyyMMdd'T'HHmmss"
+  return format.date(from: text)
+}
+
+/// A reminder's rule as an RRULE: how often, the days it picks, and when it ends, as server/ical.js's repeatOf keeps one.
+func ruleOf(_ rules: [EKRecurrenceRule]?) -> Any {
+  guard let rule = rules?.first, let freq = frequencies[rule.frequency] else { return NSNull() }
+  var parts = ["FREQ=\(freq)"]
+  if rule.interval > 1 { parts.append("INTERVAL=\(rule.interval)") }
+  let numbers = { (list: [NSNumber]?) in (list ?? []).map { $0.stringValue }.joined(separator: ",") }
+  if !numbers(rule.monthsOfTheYear).isEmpty { parts.append("BYMONTH=\(numbers(rule.monthsOfTheYear))") }
+  if !numbers(rule.daysOfTheMonth).isEmpty { parts.append("BYMONTHDAY=\(numbers(rule.daysOfTheMonth))") }
+  let days = (rule.daysOfTheWeek ?? []).map { "\($0.weekNumber == 0 ? "" : String($0.weekNumber))\(weekdays[$0.dayOfTheWeek.rawValue - 1])" }
+  if !days.isEmpty { parts.append("BYDAY=\(days.joined(separator: ","))") }
+  if !numbers(rule.setPositions).isEmpty { parts.append("BYSETPOS=\(numbers(rule.setPositions))") }
+  if (1...7).contains(rule.firstDayOfTheWeek) { parts.append("WKST=\(weekdays[rule.firstDayOfTheWeek - 1])") }
+  if let end = rule.recurrenceEnd {
+    if end.occurrenceCount > 0 {
+      parts.append("COUNT=\(end.occurrenceCount)")
+    } else if let date = end.endDate {
+      parts.append("UNTIL=\(untilOf(date))")
+    }
+  }
+  return parts.joined(separator: ";")
+}
+
+/// An RRULE as Reminders' rule: FREQ and INTERVAL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS, and an UNTIL or COUNT.
 func recurrenceOf(_ text: String) -> EKRecurrenceRule? {
   var freq: EKRecurrenceFrequency?
   var interval = 1
+  var days: [EKRecurrenceDayOfWeek]?
+  var monthDays: [NSNumber]?
+  var months: [NSNumber]?
+  var positions: [NSNumber]?
+  var end: EKRecurrenceEnd?
+  let numbers = { (value: String) in value.split(separator: ",").compactMap { Int($0) }.map { NSNumber(value: $0) } }
   for part in text.uppercased().split(separator: ";") {
-    let pair = part.split(separator: "=").map(String.init)
+    let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
     guard pair.count == 2 else { continue }
-    if pair[0] == "FREQ" { freq = frequencies.first { $0.value == pair[1] }?.key }
-    if pair[0] == "INTERVAL" { interval = Int(pair[1]) ?? 1 }
+    switch pair[0] {
+    case "FREQ": freq = frequencies.first { $0.value == pair[1] }?.key
+    case "INTERVAL": interval = Int(pair[1]) ?? 1
+    case "BYMONTH": months = numbers(pair[1])
+    case "BYMONTHDAY": monthDays = numbers(pair[1])
+    case "BYSETPOS": positions = numbers(pair[1])
+    case "BYDAY":
+      days = pair[1].split(separator: ",").compactMap { token -> EKRecurrenceDayOfWeek? in
+        guard let index = weekdays.firstIndex(of: String(token.suffix(2))), let weekday = EKWeekday(rawValue: index + 1) else { return nil }
+        let week = Int(token.dropLast(2)) ?? 0
+        return week == 0 ? EKRecurrenceDayOfWeek(weekday) : EKRecurrenceDayOfWeek(weekday, weekNumber: week)
+      }
+    case "COUNT": end = Int(pair[1]).map { EKRecurrenceEnd(occurrenceCount: $0) }
+    case "UNTIL": end = untilDate(pair[1]).map { EKRecurrenceEnd(end: $0) }
+    default: break
+    }
   }
   guard let freq else { return nil }
-  return EKRecurrenceRule(recurrenceWith: freq, interval: max(1, interval), end: nil)
+  return EKRecurrenceRule(
+    recurrenceWith: freq, interval: max(1, interval), daysOfTheWeek: days, daysOfTheMonth: monthDays, monthsOfTheYear: months,
+    weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: positions, end: end)
 }
 
 // --- Lists and reminders

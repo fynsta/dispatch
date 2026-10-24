@@ -6,10 +6,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { listAccounts } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as gtasks from './gtasks.js'
-import { calendarOf, readTodo } from './ical.js'
+import { calendarOf, DAY, day, readTodo, repeatOf } from './ical.js'
 import * as log from './log.js'
 import * as mstodo from './mstodo.js'
 import { unreachable } from './reach.js'
+import { parseRule, walls } from './recur.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 
@@ -54,7 +55,7 @@ const SCHEMA = `
     done TEXT, created TEXT NOT NULL,
     -- When to remind of it, an instant; a task due at a time without one reminds then.
     remind TEXT,
-    -- How it repeats, as an iCalendar RRULE of FREQ and INTERVAL alone; ticked off, the next one is made.
+    -- How it repeats, as an iCalendar RRULE (see repeatOf in ical.js); ticked off, the next one is made.
     repeat TEXT
   );
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -616,11 +617,11 @@ function instantOf(at) {
   throw new Error('That is not a time to remind at.')
 }
 
-/** A repeat as Dispatch keeps it, FREQ and INTERVAL of an RRULE, or a refusal for what is not one. */
+/** A repeat as Dispatch keeps it, an RRULE (see repeatOf), or a refusal for what is not one. */
 function ruleOf(rule) {
-  const match = String(rule).toUpperCase().match(/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;INTERVAL=(\d{1,3}))?$/)
-  if (!match || match[2] === '0') throw new Error('That is not a way to repeat.')
-  return `FREQ=${match[1]}${match[2] && match[2] !== '1' ? `;INTERVAL=${match[2]}` : ''}`
+  const kept = repeatOf(String(rule))
+  if (!kept) throw new Error('That is not a way to repeat.')
+  return kept
 }
 
 /** What a request may give a task, read and checked: only the fields it gives. */
@@ -708,12 +709,14 @@ export async function change(id, given) {
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
-  // A repeating task ticked off makes the next one, but in To Do, which makes it itself; the one done repeats no more.
+  // A repeating task ticked off makes the next one, but in To Do, which makes it itself, and none once its rule has run
+  // out, by its UNTIL or COUNT; the one done repeats no more.
   const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf(listRow(before.list)) !== 'microsoft'
-  if (repeats) fields.repeat = null
+  const following = repeats && nextOf(task(id), before.repeat)
+  if (following) fields.repeat = null
   const changed = await changeFields(id, before, fields)
-  if (!repeats) return changed
-  const next = await create(before.list, nextOf(task(id), before.repeat), { mail: task(id)?.mail ?? undefined })
+  if (!following) return changed
+  const next = await create(before.list, following, { mail: task(id)?.mail ?? undefined })
   for (const step of data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id)) await create(before.list, { title: step.title, parent: next.id })
   log.info('tasks: next made', { list: before.list })
   return { ...task(id), next: next.id }
@@ -1158,39 +1161,64 @@ export function morningDue(at, now = new Date()) {
 
 // --- Repeating
 
-const UNITS = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }
-
-/** A day or an instant moved on by `count` of `unit`s, here on this Mac: the same time of day, a month's day kept where it can be. */
-function later(due, unit, count) {
-  const timed = due.length > 10
-  const at = timed ? new Date(due) : new Date(`${due}T00:00:00`)
-  const day = at.getDate()
-  if (unit === 'day') at.setDate(day + count)
-  else if (unit === 'week') at.setDate(day + 7 * count)
-  else {
-    at.setDate(1)
-    at.setMonth(at.getMonth() + (unit === 'year' ? 12 * count : count))
-    at.setDate(Math.min(day, new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate()))
-  }
+/** A day or an instant, here on this Mac, as a wall time read as UTC, as recur.js works them out; and back. */
+function wallOf(due) {
+  const at = due.length > 10 ? new Date(due) : new Date(`${due}T00:00:00`)
+  return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds())
+}
+function fromWall(wall, timed) {
+  const w = new Date(wall)
+  const at = new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds())
   return timed ? at.toISOString() : at.toLocaleDateString('sv')
 }
 
 /**
- * The day a repeating task is due next: its due day moved on by the rule, again until it is today or later, so one done
- * late doesn't come back overdue. Without a due day, from today.
+ * A rule that repeats on the day of the month it starts on, kept there when a month is too short for it: from the 31st,
+ * the last day of each month; from the 29th or 30th, the last of the days up to it; and from the 29th of February, the
+ * last day of February. Otherwise as it was. The next of a task then comes back to its day after February has passed.
  */
-export function nextDue(due, rule, now = new Date()) {
-  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/) ?? []
-  const unit = UNITS[freq] ?? 'day'
-  const today = now.toLocaleDateString('sv')
-  let next = later(due ?? today, unit, Number(interval))
-  for (let i = 0; (next.length > 10 ? new Date(next).toLocaleDateString('sv') : next) < today && i < 1000; i++) next = later(next, unit, Number(interval))
-  return next
+function anchored(rule, wall) {
+  const parsed = parseRule(rule)
+  const date = new Date(wall)
+  const [d, month] = [date.getUTCDate(), date.getUTCMonth()]
+  if (parsed.byDay.length || parsed.byMonthDay.length || parsed.bySetPos.length || d < 29) return rule
+  const days = d === 31 ? 'BYMONTHDAY=-1' : `BYMONTHDAY=${Array.from({ length: d - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`
+  if (parsed.freq === 'MONTHLY' && !parsed.byMonth.length) return `${rule};${days}`
+  if (parsed.freq === 'YEARLY' && month === 1 && d === 29) return `${rule}${parsed.byMonth.length ? '' : ';BYMONTH=2'};${days}`
+  return rule
 }
 
-/** The next of a repeating task: what it says, due next, its reminder moved on as far. */
+/**
+ * The next of a repeating task due `due`: { due, repeat }, its next day by the rule, on again until it is today or
+ * later, so that one done late doesn't come back overdue, with the rule it then repeats by, as many fewer times to go as
+ * it was moved on when it has a COUNT. Null when the rule has run out. Without a due day, from today.
+ */
+export function nextRepeat(due, rule, now = new Date()) {
+  const today = now.toLocaleDateString('sv')
+  const timed = Boolean(due && due.length > 10)
+  const start = wallOf(due ?? today)
+  const kept = anchored(rule, start)
+  const parsed = parseRule(kept)
+  const until = parsed.until?.slice(0, 8)
+  const ends = (wall) => Boolean(until) && day(wall).replace(/-/g, '') > until
+  let n = 0
+  for (const wall of walls(parsed, start, Math.max(start, wallOf(today)) + 2000 * 366 * DAY, ends)) {
+    if (n++ === 0) continue
+    const next = fromWall(wall, timed)
+    if ((timed ? new Date(next).toLocaleDateString('sv') : next) < today) continue
+    return { due: next, repeat: parsed.count == null ? kept : kept.replace(/COUNT=\d+/, `COUNT=${parsed.count - (n - 1)}`) }
+  }
+  return null
+}
+
+/** The day a repeating task is due next (see nextRepeat), or null when its rule has run out. */
+export const nextDue = (due, rule, now = new Date()) => nextRepeat(due, rule, now)?.due ?? null
+
+/** The next of a repeating task: what it says, due next, its reminder moved on as far; null when its rule has run out. */
 function nextOf(done, rule) {
-  const due = nextDue(done.due, rule)
+  const next = nextRepeat(done.due, rule)
+  if (!next) return null
+  const { due, repeat } = next
   const moved = done.due && done.remind ? Date.parse(due.length > 10 ? due : `${due}T00:00:00`) - Date.parse(done.due.length > 10 ? done.due : `${done.due}T00:00:00`) : 0
-  return { title: done.title, notes: done.notes, important: done.important, due, repeat: rule, remind: done.remind ? new Date(Date.parse(done.remind) + moved).toISOString() : null }
+  return { title: done.title, notes: done.notes, important: done.important, due, repeat, remind: done.remind ? new Date(Date.parse(done.remind) + moved).toISOString() : null }
 }

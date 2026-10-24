@@ -97,6 +97,20 @@ describe('Apple’s Reminders', () => {
     expect(all).toEqual([expect.objectContaining({ done: expect.any(String), repeat: null }), expect.objectContaining({ done: null, repeat: 'FREQ=WEEKLY', important: true })])
   })
 
+  it('keeps the whole rule of a reminder ticked off: its days and when it ends', async () => {
+    const lists = structuredClone(LISTS)
+    lists[0].reminders[0].repeat = 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10'
+    remindersFile(file, { lists })
+    await tasks.showReminders(true)
+    expect(named('Water the plants').repeat).toBe('FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10')
+    await tasks.change(named('Water the plants').id, { done: true })
+    const all = state().lists[0].reminders.filter((r) => r.title === 'Water the plants')
+    expect(all.map((r) => [r.done ? 'done' : 'next', r.repeat])).toEqual([
+      ['done', null],
+      ['next', expect.stringMatching(/^FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=\d$/)],
+    ])
+  })
+
   it('makes a step a reminder of its own, as Reminders has no steps to give', async () => {
     await tasks.showReminders(true)
     const task = named('Call the dentist')

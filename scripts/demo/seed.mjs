@@ -106,7 +106,7 @@ function vevent(e, method) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
 }
 
-/** A task as iCalendar: { summary, day, at, important, done, notes } as the events above have their time; no day, no DUE. */
+/** A task as iCalendar: { summary, day, at, important, done, notes, rrule } as the events above have their time; no day, no DUE. */
 function vtodo(t) {
   const today = dayZero()
   const lines = [`UID:${crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, `CREATED:${stamp(new Date())}`, `SUMMARY:${escape(t.summary)}`]
@@ -116,6 +116,8 @@ function vtodo(t) {
     lines.push(`DUE:${stamp(new Date(today.getFullYear(), today.getMonth(), today.getDate() + (t.day ?? 0), h, m))}`)
   }
   if (t.important) lines.push('PRIORITY:1')
+  // A rule repeats from a start, the day it is due, as Apple's Reminders writes one.
+  if (t.rrule) lines.push(`RRULE:${t.rrule}`, lines.find((l) => l.startsWith('DUE')).replace(/^DUE/, 'DTSTART'))
   if (t.notes) lines.push(`DESCRIPTION:${escape(t.notes)}`)
   lines.push(t.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION')
   if (t.done) lines.push(`COMPLETED:${stamp(new Date())}`)

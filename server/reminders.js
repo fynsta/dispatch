@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { repeatOf } from './ical.js'
 
 /*
  * Apple's Reminders, on a Mac, through EventKit: native/reminders.swift, built into the app as dispatch-reminders, which
@@ -108,7 +109,7 @@ export async function changes(account, list) {
       done: r.done ?? null,
       created: r.created ?? new Date().toISOString(),
       remind: r.remind ?? null,
-      repeat: r.repeat ?? null,
+      repeat: r.repeat ? repeatOf(r.repeat) : null,
       messageId: messageIdOf(r.url),
     })),
   }
