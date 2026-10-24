@@ -45,4 +45,14 @@ describe('phishing hints, read from Dovecot', () => {
     const message = raw({ from: 'Anna Schmidt <anna@example.com>', to: account.email, headers: ['List-Id: <team.example.com>', 'Reply-To: team@lists.example.net'] })
     expect(await delivered(message, { known: new Set(['anna@example.com']) })).toEqual([])
   })
+
+  it('finds a popular-site lookalike in mail read from the server', async () => {
+    expect(await delivered(raw({ from: 'Updates <mail@glthub.com>', to: account.email, subject: 'Account alert' }))).toEqual([
+      "This was sent from glthub.com, which looks like github.com but isn't.",
+    ])
+  })
+
+  it('accepts a declared service domain for its brand', async () => {
+    expect(await delivered(raw({ from: 'Stripe <receipts@stripecdn.com>', to: account.email, subject: 'Receipt' }))).toEqual([])
+  })
 })

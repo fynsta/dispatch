@@ -265,6 +265,71 @@ describe('a very long sender name', () => {
 describe('lookalike domains', () => {
   const written = new Set(['anna@company.com', 'ben@hu-berlin.de'])
 
+  it('checks popular sites beyond the handwritten brands, without needing previous correspondence', async () => {
+    expect(await hints([], { from: 'Updates <mail@glthub.com>' })).toEqual(["This was sent from glthub.com, which looks like github.com but isn't."])
+    expect(await hints([], { from: 'Updates <mail@wikipedla.org>' })).toEqual(["This was sent from wikipedla.org, which looks like wikipedia.org but isn't."])
+    expect(await hints([], { from: 'Updates <mail@githbu.com>' })).toEqual(["This was sent from githbu.com, which looks like github.com but isn't."])
+    expect(await hints([], { from: 'Updates <mail@e1ster.de>' })).toEqual(["This was sent from e1ster.de, which looks like elster.de but isn't."])
+  })
+
+  it('checks popular domains embedded in subdomains, including on shared hosting', async () => {
+    expect(await hints([], { from: 'Updates <mail@github.com.account-check.net>' })).toEqual([
+      'This was sent from github.com.account-check.net, which belongs to account-check.net, not to github.com.',
+    ])
+    expect(await hints([], { from: 'Updates <mail@github.com.login.blogspot.com>' })).toEqual([
+      'This was sent from github.com.login.blogspot.com, which belongs to login.blogspot.com, not to github.com.',
+    ])
+  })
+
+  it('does not take a shared host’s tenant for the brand it names', async () => {
+    expect(await hints([], { from: '"bob.blogspot.com" <mail@bob.blogspot.com>' })).toEqual([])
+    expect(await hints([], { from: 'PayPal <mail@paypal.blogspot.com>' })).toEqual([
+      "This says it's from PayPal, but it was sent from paypal.blogspot.com.",
+    ])
+    expect(await hints([], { from: 'Updates <mail@github.blogspot.com>' })).toEqual([
+      "This was sent from github.blogspot.com, which looks like github.com but isn't.",
+    ])
+    expect(await hints([], { from: '"anna@alice.blogspot.com" <anna@bob.blogspot.com>' })).toEqual([
+      "This says it's from anna@alice.blogspot.com, but it was sent from bob.blogspot.com.",
+    ])
+  })
+
+  it.each(['github.com', 'mail.github.com', 'wikipedia.org', 'mercadolibre.com.ar', 'mercadolivre.com.br'])(
+    'does not warn just because %s is close to another popular domain', async (domain) => {
+      expect(await hints([], { from: `Updates <mail@${domain}>` })).toEqual([])
+    },
+  )
+
+  it('recognizes declared related sites in a displayed domain, without trusting arbitrary namesakes', async () => {
+    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual([])
+    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com.attacker.net>' })).toEqual([
+      "This says it's from mercadolibre.com, but it was sent from attacker.net.",
+    ])
+    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.example>' })).toEqual([
+      "This says it's from mercadolibre.com, but it was sent from mercadopago.example.",
+    ])
+  })
+
+  it('keeps authentication failures on related domains', async () => {
+    expect(await hints(google(['dmarc=fail header.from=mercadopago.com']), { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual([
+      'Your mail provider could not confirm that this came from mercadopago.com.',
+    ])
+  })
+
+  it('recognizes a brand’s declared service domain, without exempting a lookalike', async () => {
+    expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual([])
+    expect(await hints([], { from: 'Stripe <mail@stripecdn.com.attacker.net>' })).toEqual([
+      "This says it's from Stripe, but it was sent from attacker.net.",
+    ])
+  })
+
+  it('checks a popular lookalike in a forwarded message from someone known', async () => {
+    const parsed = await simpleParser('From: Friend <friend@example.org>\r\nSubject: Fwd: Account\r\n\r\nFrom: Updates <mail@glthub.com>\r\nSubject: Account\r\n')
+    expect(hintsOf(parsed, { known: new Set(['friend@example.org']) })).toEqual([
+      "The message forwarded here was sent from glthub.com, which looks like github.com but isn't.",
+    ])
+  })
+
   it('says so when the domain looks like one the user writes to', async () => {
     expect(await hints([], { from: 'Anna <anna@cornpany.com>' }, { known: written })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
     expect(await hints([], { from: 'Anna <anna@company-com.de>' }, { known: written })).toEqual([])

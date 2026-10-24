@@ -100,6 +100,15 @@ npm run test:servers                      # the backend against Dovecot and Mail
 
 CI (`.github/workflows/ci.yml`) runs the tests on Windows and Linux for every push.
 
+The offline lookalike-domain snapshot is regenerated with `node scripts/update-lookalike-domains.mjs`. The script pins
+its source revisions; update Chromium's revision there to refresh it, then review the data diff and run
+`npm test -- server/domains.test.js server/phishing.test.js`. The generated `server/domain-data.js` carries the source
+URLs, input hashes and licenses into desktop packages and the server bundle. Chromium's list is a popularity list,
+not evidence of ownership or safe mail. Related Website Sets stopped accepting submissions in 2025; that frozen
+snapshot only avoids mismatches between explicitly listed sites. Neither list bypasses authentication failures.
+The existing brand rules remain a partial heuristic; no ownership registry covers every sender. No sender lookup
+is sent to those sources when reading mail.
+
 ## Show a change on video
 
 A change that shows in the app is filmed doing what it should, headlessly, against test servers:

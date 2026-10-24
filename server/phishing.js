@@ -2,8 +2,10 @@ import { domainToASCII, domainToUnicode } from 'node:url'
 import libmime from 'libmime'
 import { parseHTML } from 'linkedom'
 import addressparser from 'nodemailer/lib/addressparser'
-import { getDomain, getDomainWithoutSuffix, parse } from 'tldts'
+import { getDomain, parse } from 'tldts'
 import { givesPassword, isLocked } from './protect.js'
+import { popularDomains, topCount } from './domain-data.js'
+import { labelOf, related, siteOf } from './domains.js'
 
 /*
  * Reasons to distrust a message, from its headers alone and on this Mac: whether the user's own mail provider could confirm
@@ -144,12 +146,10 @@ const FILLER = new Set(
     ' ',
   ),
 )
-// Domains well enough known to be imitated, beside those the user writes to: these, and the brands' longer names in .com.
+// Frequent phishing targets get first choice where several popular domains have the same label.
+// Further targets come from the snapshot; a brand name alone is no reason to invent a domain in .com.
 const FAMOUS = [
-  ...new Set([
-    ...['paypal.com', 'apple.com', 'icloud.com', 'microsoft.com', 'outlook.com', 'office.com', 'live.com', 'google.com', 'gmail.com', 'amazon.com', 'netflix.com', 'dhl.com', 'fedex.com', 'docusign.com', 'dropbox.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'ebay.com', 'coinbase.com', 'binance.com', 'adobe.com'],
-    ...BRANDS.flatMap(([, labels]) => labels.filter((l) => l.length >= 5).map((l) => `${l}.com`)),
-  ]),
+  'paypal.com', 'apple.com', 'icloud.com', 'microsoft.com', 'outlook.com', 'office.com', 'live.com', 'google.com', 'gmail.com', 'amazon.com', 'netflix.com', 'dhl.com', 'fedex.com', 'docusign.com', 'dropbox.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'ebay.com', 'coinbase.com', 'binance.com', 'adobe.com', 'stripe.com', 'zoom.us', 'zoom.com',
 ]
 
 // Letters of other alphabets that look like Latin ones, and Latin letters, digits and signs that look like others.
@@ -181,7 +181,7 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
   if (failed) hints.push(`Your mail provider could not confirm that this came from ${shown(failed)}.`)
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
-    if (claimed) hints.push(`This says it's from ${claimed}, but it was sent from ${shown(home(domain))}.`)
+    if (claimed) hints.push(`This says it's from ${claimed}, but it was sent from ${shown(siteOf(domain))}.`)
     // Where the name already says whom it poses as, that its domain does too says nothing more.
     const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
@@ -200,7 +200,7 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
     const at = domainToASCII(domainOf(inner.address)) || domainOf(inner.address)
     const what = inner.attached ? 'The message attached here' : 'The message forwarded here'
     const claimed = claimedSender(inner.name, at)
-    if (claimed) hints.push(`${what} says it's from ${claimed}, but it was sent from ${shown(home(at))}.`)
+    if (claimed) hints.push(`${what} says it's from ${claimed}, but it was sent from ${shown(siteOf(at))}.`)
     const like = !claimed && lookalike(at, [...known, ...own].map(domainOf), what)
     if (like) hints.push(like)
   }
@@ -429,27 +429,30 @@ const ADDRESS_IN_NAME = /(?<![^\s<>"'(),;:@])[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[
  */
 export function claimedSender(name, domain) {
   if (!name || /\b(?:via|on behalf of|im auftrag von)\b/i.test(name)) return null
-  const at = home(domain)
+  const at = siteOf(domain)
   // Each match starts where a run of its characters does, not at every one of them, so a long name costs no more than its length.
   for (const [address] of name.matchAll(ADDRESS_IN_NAME)) {
-    if (home(domainOf(address)) !== at) return address.toLowerCase()
+    if (!related(domainOf(address), domain)) return address.toLowerCase()
   }
   const rest = name.replace(ADDRESS_IN_NAME, ' ')
   for (const [named] of rest.matchAll(/(?<![\w.])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b/gi)) {
     // A word with a dot is a site only where its end is a top-level domain: "Node.js Weekly" and "max.mustermann" are no one's.
-    const where = named.length <= 253 && parse(named).isIcann ? getDomain(named) : null
-    if (where && home(where) !== at) return named.toLowerCase()
+    const where = named.length <= 253 && parse(named).isIcann ? getDomain(named, { allowPrivateDomains: true }) : null
+    if (where && !related(named, domain)) return named.toLowerCase()
   }
-  const label = getDomainWithoutSuffix(domain) ?? ''
+  const label = labelOf(domain)
   // Words as they look, so that "PayPaI" with a capital I, "Pаypal" with a Cyrillic а and "Pay Pal" all read as PayPal.
   const words = wordsOf(rest)
   for (const [names, labels, shared = []] of BRANDS) {
-    if (labels.includes(label) || shared.some((s) => (s.endsWith('-') ? localTo(label, s) : s === label))) continue
     const found = brandIn(words, names)
     if (!found) continue
     const own = new Set(names.flatMap((n) => wordsOf(n)))
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
     if (left.length) continue
+    // service.gov.uk is a private suffix in the PSL, but its services belong to the UK government.
+    if (shared.includes('service') && home(domain) === 'service.gov.uk') continue
+    if (at === home(domain) && (labels.includes(label) || shared.some((s) => (s.endsWith('-') ? localTo(label, s) : s === label)))) continue
+    if (FAMOUS.some((f) => labels.includes(FAMOUS_LABELS.get(f)) && related(at, f))) continue
     // Letters other than the brand's are there to deceive, and the name is worth showing as it is written.
     const written = rest.replace(/\p{Cf}/gu, '').trim()
     if (!bare(written).includes(bare(found.said))) return `“${written}” (made to look like ${names[0]})`
@@ -493,22 +496,28 @@ const displayed = (name, said) =>
  * `what` is what was sent, "This" message or "The message forwarded here".
  */
 export function lookalike(domain, others, what = 'This') {
-  const at = home(domain)
-  const label = getDomainWithoutSuffix(at)
+  domain = domainToASCII(domain.toLowerCase().replace(/\.$/, '')) || domain
+  const at = siteOf(domain)
+  const label = labelOf(at)
   if (!label) return null
-  const candidates = [...new Set([...others.map(home), ...FAMOUS])].filter(Boolean)
-  if (candidates.includes(at)) return null
+  const candidates = [...new Set([...others.map(siteOf), ...FAMOUS])].filter(Boolean)
+  // A popular domain in front of another remains deceptive even on a popular hosting service.
+  const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
+  const parts = before.split('.').filter(Boolean)
+  const hyphenated = new Set(parts.filter((p) => p.includes('-')).map(skeleton))
+  const posed = (parts.length >= 2 || hyphenated.size) && (candidates.find((f) =>
+    (before.includes(`.${f}.`) || hyphenated.has(FAMOUS_POSED.get(f) ?? skeleton(f.replaceAll('.', '-')))) && !related(at, f)) || posedPopular(before, at))
+  if (posed) return `${what} was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
+  if (candidates.includes(at) || POPULAR.has(at)) return null
   for (const other of candidates) {
     // The same name in another country, such as company.de beside company.com, is usually the same company.
-    const otherLabel = getDomainWithoutSuffix(other)
-    if (otherLabel && otherLabel !== label && looksLike(label, otherLabel)) {
+    const otherLabel = FAMOUS_LABELS.get(other) ?? labelOf(other)
+    if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) {
       return `${what} was sent from ${shown(at)}, which looks like ${other} but isn't.`
     }
   }
-  // A famous domain in front of another, "paypal.com.account-check.net", or written into one of its names, "paypal-com.account-check.net".
-  const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
-  const posed = FAMOUS.find((f) => before.includes(`.${f}.`) || before.split('.').some((part) => skeleton(part) === skeleton(f.replace('.', '-'))))
-  if (posed) return `${what} was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
+  const popular = popularLike(at, label)
+  if (popular) return `${what} was sent from ${shown(at)}, which looks like ${popular} but isn't.`
   const brand = brandOf(label)
   if (brand) return `${what} was sent from ${shown(at)}, which isn't ${brand}'s.`
   return null
@@ -556,4 +565,48 @@ function look(text) {
     .join('')
     .replace(/rn/g, 'm')
     .replace(/vv/g, 'w')
+}
+
+const POPULAR = new Set(popularDomains)
+const FAMOUS_LABELS = new Map(FAMOUS.map((d) => [d, labelOf(d)]))
+const FAMOUS_POSED = new Map(FAMOUS.map((d) => [d, skeleton(d.replaceAll('.', '-'))]))
+// Index once, rather than comparing every message with thousands of domains. The larger bucket only supplies
+// visual confusables; one missing/extra/swapped letter is checked against the most popular bucket, as in Chromium.
+const BY_LOOK = new Map(), BY_LENGTH = new Map(), POSED_BY_LOOK = new Map()
+for (const [i, domain] of popularDomains.entries()) {
+  const posedKey = skeleton(domain.replaceAll('.', '-'))
+  if (!POSED_BY_LOOK.has(posedKey)) POSED_BY_LOOK.set(posedKey, domain)
+  const label = labelOf(domain)
+  if (label.length < 5) continue
+  const key = skeleton(label)
+  if (!BY_LOOK.has(key)) BY_LOOK.set(key, [])
+  BY_LOOK.get(key).push(domain)
+  if (i >= topCount) continue
+  if (!BY_LENGTH.has(label.length)) BY_LENGTH.set(label.length, [])
+  BY_LENGTH.get(label.length).push([domain, label])
+}
+
+function posedPopular(before, at) {
+  const parts = before.split('.').filter(Boolean)
+  for (let i = 0; i < parts.length; i++) {
+    const hyphenated = POSED_BY_LOOK.get(skeleton(parts[i]))
+    if (hyphenated && !related(at, hyphenated)) return hyphenated
+    for (let end = i + 2; end <= parts.length; end++) {
+      const named = domainToASCII(parts.slice(i, end).join('.'))
+      if (POPULAR.has(named) && !related(at, named)) return named
+    }
+  }
+  return null
+}
+
+function popularLike(at, label) {
+  const privateSite = at !== home(at)
+  const differs = (domain, otherLabel = labelOf(domain)) => (otherLabel !== label || privateSite) && !related(at, domain)
+  const visual = BY_LOOK.get(skeleton(label))?.find((domain) => differs(domain))
+  if (visual) return visual
+  for (const length of [label.length, label.length - 1, label.length + 1]) {
+    const found = BY_LENGTH.get(length)?.find(([domain, otherLabel]) => looksLike(label, otherLabel) && differs(domain, otherLabel))
+    if (found) return found[0]
+  }
+  return null
 }
