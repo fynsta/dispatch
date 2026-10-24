@@ -131,6 +131,21 @@ describe('from the Mac app', () => {
     expect(server.requests('POST send')).toHaveLength(1)
   })
 
+  it('sends a reply typed into a notification from the send-as address the message went to, with its signature', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.sendAs = { a1: [{ name: 'Sales', email: 'sales@example.com', source: 'google' }] }
+    server.settings = { signatures: { a1: 'Me', 'a1 sales@example.com': 'The sales team' } }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET identities')).toHaveLength(1))
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    server.bodies.set('<numbers@test>', { to: [{ name: 'Sales', address: 'Sales@example.com' }] })
+    emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: numbers.uid, messageId: numbers.messageId }, text: 'Sounds good.' })
+    await toasted('Sending…')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({ from: 'sales@example.com', text: expect.stringMatching(/^Sounds good\.\n\n-- \nThe sales team\n/) })
+  })
+
   it('says so when the message a notification replied to has gone', async () => {
     await start()
     emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: 999, messageId: null }, text: 'Hi' })

@@ -83,6 +83,7 @@ To show your change:
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail;
+   `identities` adds send-as addresses ({ name, email }) as Settings → Identities does (`reply-all-own.seed.json`);
    `settings` sets more of Settings to begin with, such as saved `searches`, as `split-inbox.seed.json` does; `"midweek": true` counts events' days from this week's Wednesday rather than today, so a week view holds them whatever day it is filmed on, as `site-screens.seed.json` does); otherwise `seed.mjs` seeds two.
    `feeds` turns feeds on and follows them, served on this Mac by `feeds.mjs` with a page per item (`feed-folders.seed.json`:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).

@@ -106,7 +106,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Send and mark done (⌘⌥↵): the conversation a reply answers marked done as it goes, Z taking back both | | `Composer.tsx` (`onSendAndDone`), `App.tsx` (`sendAndDone`), `app/useTriage.ts` (`move`'s `undoneBy`) |
 | Sending, Undo: Gmail through its API, Microsoft through Graph, the rest over SMTP | `send.js`, `apis.js` (`sendGmail`), `graph.js` (`sendMime`), `/api/send` | `app/useCompose.ts` (`send`) |
 | Addresses and suggestions; recipients as chips, split at commas, semicolons and lines pasted | `/api/contacts` | `AddressInput.tsx` (`chipsEnd`, `type`, `paste`), `drafts.ts` (`recipients`) |
-| Send-as identities, signatures | `identities.js` | `Identities.tsx`, `Writing.tsx` |
+| Send-as identities, signatures; replies from the address mail went to, reply all copying none of them | `identities.js` | `Identities.tsx`, `Writing.tsx`, `drafts.ts` (`identityFor`, `replyAs`, `replyDraft`) |
 | Templates, snippets | `templates.js` | `Writing.tsx` |
 | Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |
 | More main windows: ⌘N a whole one; a conversation, the calendar, Tasks or People alone in one (`focus=1`), each sent there by a dispatch: link | `/api/windows/main`, `tell` and `mains` in `index.js`, `main.js` (`openWindow`, `focused`, `show`, `newWindows` in `setMenu`) | `app/windows.ts` (`newWindow`, `linkOf`, `linkHere`, `windowCommands`), `App.tsx` (`arrived`, `lone`), `App.windows.test.tsx`, `Sidebar.tsx` (`newWindow`, `opensWindow`), `api.ts` (`mainWindow`, `focusedWindow`), `links.ts` (`message`, `people`) |

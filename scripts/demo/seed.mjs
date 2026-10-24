@@ -41,6 +41,8 @@ for (let tries = 0; !account; tries++) {
   }
 }
 if (seed.signature) await api('settings', { signatures: { [account.id]: seed.signature } })
+// `identities`: more addresses ({ name, email }) the account sends from, as Settings → Identities adds them.
+if (seed.identities) await api('settings', { identities: { [account.id]: seed.identities } })
 // `settings`: more of Settings to begin with, as the app saves them, such as `searches`.
 if (seed.settings) await api('settings', seed.settings)
 

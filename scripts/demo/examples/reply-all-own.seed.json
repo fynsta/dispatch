@@ -1,0 +1,15 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "identities": [{ "name": "Mila Krause", "email": "mila@alias.test" }, { "name": "Sales", "email": "sales@test.local" }],
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "to": "Mila Krause <mila@test.local>, Mila Krause <mila@alias.test>, Jonas Weber <jonas@test.local>",
+      "cc": "Sales <sales@test.local>, Jonas Weber <JONAS@test.local>, Mara Klein <mara@test.local>, mara@test.local",
+      "subject": "Messestand im Juni",
+      "text": "Hallo zusammen,\n\nwer übernimmt den Stand am Freitag?\n\nLena",
+      "minutesAgo": 30
+    }
+  ]
+}

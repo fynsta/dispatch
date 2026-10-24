@@ -115,10 +115,11 @@ const forwardedHeader = (message: Message) => [
 
 /**
  * A reply, reply to all or forward of `message`, from the identity `from` if given, the signature above what it quotes:
- * the whole message, or only `part` of its text, as chosen in it.
+ * the whole message, or only `part` of its text, as chosen in it; `addresses` are the account's others, which a reply
+ * to all copies no more than the account's own.
  * What answers or passes on encrypted mail starts encrypted, where the account can encrypt, so its text doesn't go out readable.
  */
-export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string, part?: string): Draft {
+export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string, part?: string, addresses: string[] = []): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
     return {
@@ -128,14 +129,17 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
       ...(message.messageId && { forwarding: message.messageId }),
     }
   }
-  const own = (p: Person) => [account.email.toLowerCase(), from].includes(p.address?.toLowerCase())
+  const mine = new Set([account.email, from, ...addresses].filter((a): a is string => !!a).map((a) => a.toLowerCase()))
+  const own = (p: Person) => mine.has(p.address?.toLowerCase() ?? '')
   // Answering your own message writes again to the people it went to.
   const sender = kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
-  const isOwnOrSender = (p: Person) => own(p) || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())
+  // Everyone else, each once, as the first of their lines names them.
+  const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
+  const others = [...message.to, ...message.cc].filter((p) => !own(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
   return {
     ...draft,
     to: list(sender),
-    cc: kind === 'all' ? list([...message.to, ...message.cc].filter((p) => !isOwnOrSender(p))) : '',
+    cc: kind === 'all' ? list(others) : '',
     subject: prefixed('Re:', message.subject),
     ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], originalOf(message, part), true),
     inReplyTo: message.messageId,
@@ -166,4 +170,10 @@ export function forwardAllDraft(messages: Message[], account: Account, signature
     ...withOriginal(draft.text, intro, original, false),
     ...(newest.messageId && { forwarding: newest.messageId }),
   }
+}
+
+/** A reply, reply to all or forward of `message` (or only `part` of its text) from the identity it went to, with that identity's signature. */
+export function replyAs(kind: ReplyKind, message: Message, account: Account, identities: Identity[], signatures: Record<string, string>, part?: string) {
+  const from = identityFor(message, account, identities)
+  return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, identities.map((i) => i.email))
 }

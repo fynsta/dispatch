@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, 
 import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../bodies'
 import { read, type Attaching, type Stored } from '../Composer'
-import { blankDraft, firstName, forwardAllDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from '../drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, replyAs, signatureOf, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
 import { computer } from '../platform'
@@ -127,8 +127,7 @@ export function useCompose({
       if (kind === 'list' && !message.list) return notify(t('This conversation didn’t come through a mailing list.'))
       if (kind === 'list' && !message.list?.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list?.name ?? '' }))
       // From the address it was sent to, with that address's signature.
-      const from = identityFor(message, account, identities[account.id] ?? [])
-      const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from, to?.part)
+      const draft = replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part)
       // Text chosen to pass on goes without the message's files.
       if (kind !== 'forward' || !message.attachments.length || to?.part) return showDraft({ draft, listen, thread })
       // A forward opens at once, and its message's files follow.
@@ -262,7 +261,8 @@ export function useCompose({
     if (!account) return
     try {
       const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
-      const draft = replyDraft('reply', message, account, settings.signatures?.[account.id])
+      // From the address it was sent to, with that address's signature, as R would.
+      const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {})
       send({ ...draft, text: text.trim() + draft.text })
     } catch (e) {
       notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)

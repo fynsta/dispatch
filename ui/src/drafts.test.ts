@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
 import { markdownToHtml } from '../../server/markdown.js'
-import { blankDraft, forwardAllDraft, identityFor, isAddress, recipients, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { blankDraft, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -204,6 +204,30 @@ describe('identities', () => {
     expect(draft.cc).toBe('Ben <ben@example.com>')
     expect(draft.text).toMatch(/^\n\n-- \nSales team\n/)
     expect(replyDraft('reply', m, account)).not.toHaveProperty('from')
+  })
+
+  it('copies nobody of yours on reply all, and each person once', () => {
+    const alias = { name: 'Me', address: 'Me@Alias.com' }
+    const sales = { name: 'Sales', address: 'sales@example.com' }
+    // Sent to the account's own address first, so the reply goes from it, and to its alias and Sales besides.
+    const m = message({ to: [me, alias, ben], cc: [sales, { name: 'Ben', address: 'BEN@example.com' }, carla, carla] })
+    expect(identityFor(m, account, identities)).toBeUndefined()
+    const draft = replyAs('all', m, account, identities, {})
+    expect(draft.to).toBe('Anna <anna@example.com>')
+    expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
+  })
+
+  it('answers your own message from an alias to the people it went to, not to you', () => {
+    const m = message({ from: { name: 'Me', address: 'me@alias.com' }, to: [ben], cc: [me, carla] })
+    const draft = replyAs('all', m, account, identities, {})
+    expect(draft).toMatchObject({ from: 'me@alias.com', to: 'Ben <ben@example.com>', cc: 'carla@example.com' })
+  })
+
+  it('replies from the identity a message went to, with its signature', () => {
+    const m = message({ to: [{ name: 'Sales', address: 'Sales@example.com' }] })
+    const draft = replyAs('reply', m, account, identities, { me: 'Me', 'me sales@example.com': 'Sales team' })
+    expect(draft.from).toBe('sales@example.com')
+    expect(draft.text).toMatch(/^\n\n-- \nSales team\n/)
   })
 
   it('takes the identity’s signature, or else the account’s', () => {
