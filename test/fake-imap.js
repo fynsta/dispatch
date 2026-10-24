@@ -413,6 +413,19 @@ export class FakeImapFlow extends EventEmitter {
     const uidMap = new Map()
     for (const { m } of this.resolve(range, options.uid)) {
       messages.splice(messages.indexOf(m), 1)
+      if (this.host.gmail) {
+        // On Gmail a folder is a label: moving out of one takes that label off, or out of Starred the star, and the
+        // message stays wherever else it is; in All Mail, where every message already is, it gets no second copy.
+        const from = this.host.box(this.mailbox.path)
+        const label = from.path === 'INBOX' ? '\\Inbox' : from.specialUse ? null : from.path
+        if (label) m.labels.delete(label)
+        if (from.specialUse === '\\Flagged') for (const box of this.host.mailboxes.values()) for (const c of box.messages) if (c.labels === m.labels) c.flags.delete('\\Flagged')
+        const there = this.host.messages(destination).find((c) => c.labels === m.labels)
+        if (there && this.host.box(destination).specialUse === '\\All') {
+          uidMap.set(m.uid, there.uid)
+          continue
+        }
+      }
       uidMap.set(m.uid, this.host.put(destination, m).uid)
     }
     return this.host.uidplus ? { path: this.mailbox.path, destination, uidMap } : { path: this.mailbox.path, destination }

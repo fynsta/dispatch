@@ -1037,10 +1037,51 @@ describe('restore', () => {
     gmail.addFolder({ path: 'Projects' })
     const account = gmailAccount()
     const messages = gmail.add('Projects', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'Projects', items(messages), { role: 'archive' })
+    const undo = await mail.move(account, 'Projects', items(messages), { path: '[Gmail]/All Mail' })
     await mail.restore(account, undo)
     expect(gmail.called('messageFlagsAdd')[0].args[1]).toEqual(['Projects'])
     expect(gmail.messages('Projects')).toHaveLength(1)
+  })
+
+  /** A starred Gmail message in the inbox, labelled Work: in All Mail, INBOX, Work and Starred. */
+  function starredAtWork() {
+    gmail.addFolder({ path: 'Work' })
+    const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>', labels: ['\\Inbox', 'Work'], flags: ['\\Flagged'] }])
+    gmail.put('INBOX', message)
+    return { work: gmail.put('Work', message), starred: gmail.put('[Gmail]/Starred', message) }
+  }
+  const where = () => ['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'].filter((path) => gmail.messages(path).length)
+
+  it.each([
+    ['Work', 'work'],
+    ['[Gmail]/Starred', 'starred'],
+  ])('marks Gmail mail done from %s by taking it out of the inbox, keeping its label and star, and Z puts it back', async (path, copy) => {
+    const account = gmailAccount()
+    const copies = starredAtWork()
+    const undo = await mail.move(account, path, items([copies[copy]]), { role: 'archive' })
+    expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
+    expect([...gmail.messages('[Gmail]/All Mail')[0].labels]).toEqual(['Work'])
+    expect(gmail.messages('[Gmail]/All Mail')[0].flags.has('\\Flagged')).toBe(true)
+    await mail.restore(account, undo)
+    expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
+  })
+
+  it('marks nothing done on Gmail from a label of mail no longer in the inbox', async () => {
+    const account = gmailAccount()
+    const copies = starredAtWork()
+    await mail.move(account, 'INBOX', items(gmail.messages('INBOX')), { role: 'archive' })
+    expect(await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })).toBeNull()
+    expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
+  })
+
+  it('marks snoozed Gmail mail done by taking it out of Snoozed, as it is out of the inbox', async () => {
+    gmail.addFolder({ path: 'Snoozed' })
+    const account = gmailAccount()
+    const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>', labels: ['Snoozed'] }])
+    const snoozed = gmail.put('Snoozed', message)
+    const undo = await mail.move(account, 'Snoozed', items([snoozed]), { role: 'archive' })
+    expect(undo.to).toBe('Snoozed')
+    expect(gmail.messages('Snoozed')).toEqual([])
   })
 
   it('moves Gmail mail back from Trash, which is not a label', async () => {

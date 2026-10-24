@@ -113,6 +113,14 @@ export async function markOriginal(account, messageId, mark = '\\Answered') {
 export async function move(account, path, messages, to) {
   let record = null
   if (await now(account, async () => (record = await mail.move(account, path, messages, to)))) return record
+  // Done on Gmail from a label, Starred or Important takes the inbox's copies out, as mail.move does, found in the copy here.
+  if (mail.isGmailDone(account, path, to) && path !== (await mail.folderFor(account, 'snoozed'))) {
+    const inInbox = messages.flatMap((m) => {
+      const uid = m.messageId ? cache.uidWith(account.id, 'INBOX', m.messageId) : null
+      return uid != null ? [{ uid, messageId: m.messageId }] : []
+    })
+    return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
+  }
   const destination = to.path ?? (await mail.folderFor(account, to.role)) ?? (to.role === 'archive' ? await mail.folderFor(account, 'all') : undefined)
   if (!destination) throw new Error(`${account.email} has no ${to.role} folder.`)
   const uids = messages.map((m) => m.uid)

@@ -3,7 +3,7 @@ import { dataFile, resetData } from '../test/electron.js'
 import { jobs, saveAccount, saveJobs } from './accounts.js'
 
 const { mail, smtp } = vi.hoisted(() => ({
-  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
+  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
 vi.mock('./mail.js', () => mail)

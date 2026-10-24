@@ -1073,6 +1073,15 @@ export async function setFlag(account, path, uids, flag, value) {
  * Returns what `restore` needs to move them back, or null when they cannot come back.
  */
 export async function move(account, path, messages, to) {
+  // On Gmail, Done takes the Inbox label off, wherever it is done: moving out of a label's folder would take that label off
+  // instead, and out of Starred the star, leaving the mail in the inbox. So the inbox's copies go, found by their Message-IDs;
+  // without any, the mail is done already.
+  if (isGmailDone(account, path, to) && (await roleOf(account, path)) !== 'snoozed') {
+    const inInbox = await inMailbox(account, 'INBOX', async (client) =>
+      (await Promise.all(messages.map(async (m) => ({ uid: await uidOf(client, m.messageId), messageId: m.messageId })))).filter((m) => m.uid),
+    )
+    return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
+  }
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
   const destination = to.path ?? (await folderFor(account, to.role)) ?? (to.role === 'archive' ? await folderFor(account, 'all') : undefined)
   if (!destination) throw new Error(`${account.email} has no ${to.role} folder.`)
@@ -1092,6 +1101,12 @@ export async function move(account, path, messages, to) {
     return { accountId: account.id, from: destination, to: path, messages: moved }
   })
 }
+
+/**
+ * Whether a move is Done on Gmail from somewhere other than the inbox: from a label's folder, Starred or Important. Snoozed
+ * mail is out of the inbox, and is done by leaving Snoozed.
+ */
+export const isGmailDone = (account, path, to) => account.kind === 'google' && to.role === 'archive' && !to.path && path !== 'INBOX'
 
 /** Deletes every message in `path` for good, as Clear Trash does, and returns how many went. */
 export async function emptyFolder(account, path) {

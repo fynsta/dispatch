@@ -152,6 +152,24 @@ describe('while it cannot be reached', () => {
     expect(mail.restore).not.toHaveBeenCalled()
   })
 
+  it('marks Gmail mail done from a label by taking the inbox’s copy out, leaving the label’s', async () => {
+    const gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
+    cache.put(gmail.id, 'INBOX', [record(1, 'Lunch on Friday')])
+    cache.put(gmail.id, 'Work', [record(9, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
+    cache.put(gmail.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
+    mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
+    mail.move.mockRejectedValue(offline())
+    const undo = await outbox.move(gmail, 'Work', [{ uid: 9, messageId: '<m1@example.com>' }], { role: 'archive' })
+    const inGmail = (path) => cache.page(gmail.id, path, 0, 50).map((m) => m.uid)
+    expect([inGmail('INBOX'), inGmail('Work'), inGmail('All Mail')]).toEqual([[], [9], [500]])
+    expect(undo).toMatchObject({ from: 'All Mail', to: 'INBOX', messages: [{ was: 1, uid: 500 }] })
+    expect(mail.move.mock.calls.map((c) => c[1])).toEqual(['Work'])
+    // Undone, it is back in the inbox.
+    await outbox.restore(gmail, undo)
+    expect(inGmail('INBOX')).toEqual([1])
+    removeAccount(gmail.id)
+  })
+
   it('uses the UID a folder’s copy has for the message already, as Gmail’s All Mail has the inbox', async () => {
     cache.put(account.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
