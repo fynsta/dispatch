@@ -71,6 +71,25 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 **Built** (the first version, phases 1 and 2 of [AVAILABILITY.md](AVAILABILITY.md)). Later: a page for the guest to move
 a booking, several kinds of meeting on one link, and questions the booker answers.
 
+## Checks not yet made against the real thing
+
+**When:** with a Mac and accounts that can be tried on without harm.
+
+**Why:** two fixes of 24 October 2026 are tested only against stand-ins:
+
+- **Reminders' repeating rules** ("Repeating tasks keep their whole rule"). `native/reminders.swift` now reads and writes
+  a rule's weekdays with their week numbers, days of the month, months, BYSETPOS and its end (UNTIL or COUNT), and
+  drops WKST, which EventKit takes none of. It builds, but has only met `test/fake-reminders.js`, never EventKit. To
+  check: in a list of test reminders, make "every Mon, Wed, Fri", "every weekday", "monthly on the last day" and one
+  ending after 5 times; tick each off in Dispatch, and see that Reminders' next one keeps its rule, and that Reminders
+  shows the rule Dispatch wrote for one made in Dispatch.
+- **Outlook's skipped occurrences when a series moves** ("A moved series keeps its new weekday", "A moved Google series
+  keeps the days it skips"). Google's EXDATEs and CalDAV's now move with their series. Dispatch sends Graph nothing
+  about skipped occurrences, trusting Outlook to keep them, but nobody has seen what Outlook does with them when the
+  whole series moves to another day. To check: in a test Outlook calendar, delete one occurrence of a weekly series,
+  move the series a day later with All events, and see whether the deleted one stays gone (on its new day) or comes
+  back. If it comes back, Dispatch should delete it again after the move (`mscal.js`, `update`).
+
 ## Dispatch on the phone
 
 **When:** some day, when Dispatch is wanted away from the Mac. Mockups: [design/phone.html](design/phone.html).
