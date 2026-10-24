@@ -263,8 +263,8 @@ function notify(account, messages, { sound = true } = {}) {
       ...(message && { actions: [{ type: 'button', text: t('Done') }], hasReply: true, replyPlaceholder: t('Reply') }),
     })
     const item = message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId }
-    // Clicking brings Dispatch forward and opens the message.
-    notification.on('click', () => show(message && { type: 'open', id: message.id }))
+    // Clicking brings Dispatch forward and opens the message, in the split of the inbox it went to if any.
+    notification.on('click', () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }))
     notification.on('action', ({ actionIndex }) => actionIndex === 0 && markDone(account, item, body))
     notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
     notification.on('close', () => notifications.delete(notification))

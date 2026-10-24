@@ -417,7 +417,14 @@ describe('new mail notifications', () => {
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
     expect(fake.windows[0].focus).toHaveBeenCalled()
-    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1', accountId: 'a', messageId: '<1@test>' })
+  })
+
+  it('opens the message in the split of the inbox it went to', async () => {
+    await launch()
+    fake.options.onNewMail(account, [message({ split: 's1' })])
+    fake.notifications[0].handlers.click()
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1', accountId: 'a', messageId: '<1@test>', split: 's1' })
   })
 
   it('opens a window to show the message in when none is open', async () => {
@@ -428,7 +435,7 @@ describe('new mail notifications', () => {
     expect(fake.windows).toHaveLength(1)
     expect(fake.windows[0].show).toHaveBeenCalled()
     // The window is still loading: the server holds the message for it until it listens.
-    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1', accountId: 'a', messageId: '<1@test>' })
   })
 
   it('opens no message from the notification for many', async () => {

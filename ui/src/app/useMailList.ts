@@ -6,6 +6,9 @@ import { t } from '../i18n'
 import { threadsOf, type Thread } from '../threads'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 
+/** Which list a view and a search show, as a message waiting to open there names it. */
+export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
+
 /** How many conversations from the end of what has loaded stepping down loads the next page. */
 const AHEAD = 10
 
@@ -35,8 +38,10 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const cursor = useRef<Cursor | null>(null)
   const loadId = useRef(0)
   const anchor = useRef<number | null>(null)
-  // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder.
-  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null } | null>(null)
+  // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder;
+  // `where` the view and search it is looked for in (see `listKey`), which forget it when another list shows.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string } | null>(null)
+  const where = listKey(view, search)
   // A conversation open as a search closes, open again if the list next loaded has it.
   const keepOpen = useRef<Summary | null>(null)
 
@@ -170,12 +175,14 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     setMessages([])
     setHasMore(false)
     cursor.current = null
+    // A message waiting to open in another list is not looked for in this one, nor later in the next.
+    if (pendingOpen.current && pendingOpen.current.where !== where) pendingOpen.current = null
     load().then(hideSplash)
   }, [accountIds, view, search, load])
 
   useEffect(() => {
     const pending = pendingOpen.current
-    if (!pending) return
+    if (!pending || pending.where !== where) return
     // By its Message-ID in any account, where it is not known which: a task's mail, from a list kept on a server.
     const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
     const message = threads.flatMap((t) => t.messages).find(matches)

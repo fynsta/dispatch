@@ -1,6 +1,8 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, occurrence, Refusal } from '../../test/fake-backend'
+import type { Summary } from './api'
+import { App } from './App'
 import { applyAppearance } from './appearance'
 import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, body, header, searchField, palette, item, command, sheet, sidebar, folderItems, dragTo, openFolder, runCommand, toasted, typeInPalette } from '../../test/app'
 
@@ -1108,6 +1110,74 @@ describe('news from the server', () => {
     await waitFor(() => expect(title()).toBe('Sent'))
     emit({ type: 'open', id: numbers.id })
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
+  })
+
+  // What main.js tells of a notification clicked: the message, and the split of the inbox it went to, if any.
+  const clicked = (m: Summary, split?: string) => emit({ type: 'open', id: m.id, accountId: m.accountId, messageId: m.messageId, ...(split && { split }) })
+  const opened = (subject: string) => waitFor(() => expect(screen.getByRole('heading', { name: subject })).toBeInTheDocument())
+  /** The inbox with Ben's mail split off, which tells of new mail. */
+  function splitInbox() {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Ben', query: 'from:ben', split: true, notify: true }]
+    return server
+  }
+
+  it('opens a notification’s message from a split, where the inbox’s own list has it', async () => {
+    const server = await start(splitInbox())
+    press('2', { metaKey: true, code: 'Digit2' })
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    clicked(server.mail.find((m) => m.messageId === '<lunch-3@test>')!)
+    await opened('Re: Lunch on Friday?')
+  })
+
+  it('opens a notification’s message filed into a split that tells of new mail', async () => {
+    const server = await start(splitInbox())
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale']))
+    clicked(server.mail.find((m) => m.messageId === '<numbers@test>')!, 's1')
+    await opened('Quarterly numbers')
+    // Leaving it goes back to the split it is in.
+    press('Escape')
+    press('Escape')
+    await waitFor(() => expect(title()).toBe('Ben'))
+  })
+
+  it('opens a notification of another account’s mail without All accounts', async () => {
+    const server = twoAccounts()
+    server.settings = { appearance: { allAccounts: false } }
+    await start(server)
+    await waitFor(() => expect(subjects()).toEqual(['Home again', 'Home news']))
+    clicked(server.mail.find((m) => m.subject === 'Work news')!)
+    await opened('Work news')
+  })
+
+  it('opens a notification’s message in a list oldest first, where new mail is not on the first page', async () => {
+    const server = inbox()
+    server.settings.listOrder = 'oldest'
+    server.pageSize = 2
+    // Not `start`, which waits for the list to have all it will load.
+    server.install()
+    render(<App />)
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale', 'Lunch on Friday?']))
+    clicked(server.mail.find((m) => m.messageId === '<numbers@test>')!)
+    await opened('Quarterly numbers')
+  })
+
+  it('forgets a notification’s message it could not find once another list shows', async () => {
+    const server = await start()
+    const late = mail({ subject: 'Late news', from: ben, date: day(20) })
+    // Clicked before the server has it, it is not found; the user goes on to Sent.
+    const asked = server.requests('GET messages').length
+    clicked(late)
+    await waitFor(() => expect(server.requests('GET messages').length).toBeGreaterThan(asked))
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    // It comes later, and the inbox shows it, but it doesn't pop open there.
+    server.mail.push(late)
+    go('i')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.result?.messages.map((m: Summary) => m.subject)).toContain('Late news'))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(reading()).toBeNull()
+    expect(subjects()).toContain('Late news')
   })
 
   it('shows notices', async () => {

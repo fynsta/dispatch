@@ -124,7 +124,7 @@ import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
 import { useMailFiles } from './app/useMailFiles'
-import { useMailList } from './app/useMailList'
+import { useMailList, listKey } from './app/useMailList'
 import { usePeople } from './app/usePeople'
 import { useSearches } from './app/useSearches'
 import { mailOf, useTasks } from './app/useTasks'
@@ -133,7 +133,8 @@ import { windowLinks } from './app/windows'
 
 type ServerEvent =
   | { type: 'mail'; accountId: string }
-  | { type: 'open'; id: string }
+  // A notification clicked: its message, and the split of the inbox it went to, if any.
+  | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
   | { type: 'scheduled' }
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
@@ -671,15 +672,19 @@ export function App() {
       if (reading) setConversationAsked((n) => n + 1)
       if ((!reading || listKept) && !search) load('merge')
     } else if (event.type === 'open') {
-      // A notification was clicked: its message opens once the inbox it is in has loaded it.
-      pendingOpen.current = { id: event.id }
+      // A notification was clicked: its message, found by itself, as a dispatch: link finds one, over its account's inbox
+      // or the split it went to, whatever list shows and in whichever order.
       setOverlay(null)
       setReading(false)
+      const accountId = event.accountId ?? event.id.split(':')[0]
+      if (event.messageId) return openMail(event.messageId, accountId, event.split)
       calendar.close()
       tasks.close()
-      const inView = !view.folder && !view.role && !search && (!view.account || event.id.startsWith(`${view.account}:`))
-      if (inView) load('merge')
-      else (setSearch(''), setSearchText(null), setView({}))
+      const where = inboxFor(accountId)
+      pendingOpen.current = { id: event.id, where: listKey(where, '') }
+      setSearch('')
+      setSearchText(null)
+      setView(where)
     } else if (event.type === 'calendar') {
       calendar.refreshCalendars()
     } else if (event.type === 'tasks') {
@@ -1064,13 +1069,21 @@ export function App() {
   const cramped = !panelFits(dayShown ? sizeOf('day') : sizeOf('person'))
   const squeezed = room.width - sizeOf('person') < 312
 
-  /** The conversation of the message with this Message-ID, found among all mail, in `accountId` if it is known. */
-  function openMail(messageId: string, accountId?: string) {
-    pendingOpen.current = { id: '', accountId, messageId }
+  /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
+  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
+
+  /**
+   * The conversation of the message with this Message-ID, found among all mail, in `accountId` if it is known, over its
+   * inbox, or with `split` that split of it, which leaving it goes back to.
+   */
+  function openMail(messageId: string, accountId?: string, split?: string) {
+    const where = { ...inboxFor(accountId), ...(split && { split }) }
+    const query = `rfc822msgid:${messageId}`
+    pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
     tasks.close()
     calendar.close()
-    setView({})
-    searchFor(`rfc822msgid:${messageId}`)
+    setView(where)
+    searchFor(query)
     // The search shows what found it, but the keys go to the conversation, as after searching with ↵.
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur())
   }
@@ -1131,10 +1144,11 @@ export function App() {
   /** An event a search found, open in the calendar on its day. */
   const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
 
-  /** A message's conversation, found by the search `query` from All accounts, so U goes back to that. */
+  /** A message's conversation, found by the search `query` from All accounts, or without it from its account's inbox, so U goes back to that. */
   function openFrom(summary: Summary, query: string) {
-    pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId }
-    setView({})
+    const where = inboxFor(summary.accountId)
+    pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
+    setView(where)
     searchFor(query)
   }
 
