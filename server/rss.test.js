@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedLinks, iconLinks, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -139,6 +139,37 @@ describe('reading feeds', () => {
     expect(based.html).toBe('<img src="https://cdn.ex.org/posts/pic.png" srcset="https://cdn.ex.org/posts/pic.png 1x, https://cdn.ex.org/posts/big.png 2x"> <a href="#fn1">1</a>')
     const [plain] = readFeed(rss(`<item><title>A</title><link>https://ex.org/2026/a</link><description>&lt;a href='/about'&gt;Me&lt;/a&gt; &lt;img src="pic.png"&gt; &lt;a href="mailto:me@ex.org"&gt;Mail&lt;/a&gt;</description></item>`), 'https://ex.org/feed').items
     expect(plain.html).toBe(`<a href='https://ex.org/about'>Me</a> <img src="https://ex.org/2026/pic.png"> <a href="mailto:me@ex.org">Mail</a>`)
+  })
+
+  // Substack's pictures, as its feeds and pages send them: commas inside each address of a srcset, which only the
+  // spaces before the next address separate.
+  const substack = (w) => `https://substackcdn.com/image/fetch/$s_!0A8p!,w_${w},c_limit,f_auto/https%3A%2F%2Fs3.amazonaws.com%2Fpic.png`
+  const pictures = `<img src="${substack(1456)}" srcset="${substack(424)} 424w, ${substack(848)} 848w,${substack(1456)} 1456w" sizes="auto, 100vw">`
+
+  it('makes the web addresses an item says as text links, as Bite Code’s notes give them', () => {
+    const note = `<p>Hacker finds AI always listening</p><p>https://www.reddit.com/r/antiai/comments/1xdv3e5/hacker/</p><p>See https://ex.org/a?b=1&amp;c=2. Or <a href="https://ex.org/x">https://ex.org/x</a>, <code>https://ex.org/code</code></p>`
+    const [item] = readFeed(rss(`<item><title>A</title><link>https://new.bitecode.dev/notes/a/</link><description>${note.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</description></item>`), 'https://new.bitecode.dev/feed').items
+    expect(item.html).toBe(
+      '<p>Hacker finds AI always listening</p><p><a href="https://www.reddit.com/r/antiai/comments/1xdv3e5/hacker/">https://www.reddit.com/r/antiai/comments/1xdv3e5/hacker/</a></p>' +
+        '<p>See <a href="https://ex.org/a?b=1&amp;c=2">https://ex.org/a?b=1&amp;c=2</a>. Or <a href="https://ex.org/x">https://ex.org/x</a>, <code><a href="https://ex.org/code">https://ex.org/code</a></code></p>',
+    )
+  })
+
+  it('finds no article on a page with too little to read, as Daring Fireball’s linked posts are, rather than the whole page', () => {
+    const post = '<p>It seems like this amazing Easter egg only launched yesterday, to celebrate the original iPod’s 25th anniversary. Exquisitely well done. More like this, please.</p>'
+    const page = `<html><body><div id="Box"><p><a href="/"><img src="/logo.png" alt="Daring Fireball"></a></p>
+      <div id="Sidebar"><p>By <strong>John Gruber</strong></p><ul>${['Archive', 'The Talk Show', 'Dithering', 'Projects', 'Contact', 'Colophon', 'Feeds / Social', 'Sponsorship'].map((s) => `<li><a href="/${s}">${s}</a></li>`).join('')}</ul>
+      <div id="SidebarMartini"><p><a href="https://workos.com/">WorkOS</a>: How SSO works and the fastest way to add it.</p></div></div>
+      <div id="Main"><dl><dt><a href="https://music.apple.com/404">Apple Built a Photo-Realistic Functional Original iPod</a></dt><dd>${post}<p>★ <em>Saturday, 24 October 2026</em></p></dd></dl>
+      <div id="Footer"><p><a href="/preferences/">Display Preferences</a></p><p>Copyright © 2002–2026 The Daring Fireball Company LLC.</p></div></div></div></body></html>`
+    expect(readArticle(page, 'https://daringfireball.net/linked/2026/10/24/apple-music-ipod-404-page')).toBeNull()
+  })
+
+  it('keeps the commas inside the addresses of a srcset', () => {
+    const [item] = readFeed(rss(`<item><title>A</title><link>https://ex.substack.com/p/a</link><description>${pictures.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</description></item>`), 'https://ex.substack.com/feed').items
+    expect(item.html).toBe(pictures)
+    const article = readArticle(`<html><body><article><h1>A</h1><p>${'Words about reasoning. '.repeat(40)}</p>${pictures}<p>${'More words. '.repeat(40)}</p></article></body></html>`, 'https://ex.substack.com/p/a')
+    expect(article.html).toContain(`srcset="${substack(424)} 424w, ${substack(848)} 848w, ${substack(1456)} 1456w"`)
   })
 
   it('takes an RSS item’s guid as its page when it has no link, unless the guid says it is no permalink', () => {

@@ -1,0 +1,36 @@
+// What three feeds' items show: Substack's pictures, whose addresses have commas in them; a Daring Fireball linked post,
+// whose page has too little to read to be its article, so the post shows as the feed sent it; and a web address that a
+// Bite Code note gives as text, a link. The seed's feeds are served on this Mac by feeds.mjs; Substack's pictures come
+// from its own servers.
+async ({ sleep, $, say, click, pointAt }) => {
+  const seen = []
+  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const doc = () => $('iframe.mail')?.contentDocument
+  /** Opens the one item of the feed called `name`, once its frame has `ready`. */
+  async function open(name, ready) {
+    for (let i = 0; i < 40 && !feedRow(name); i++) await sleep(250)
+    await click(feedRow(name))
+    for (let i = 0; i < 40 && !$('.list .row'); i++) await sleep(250)
+    await click($('.list .row'))
+    for (let i = 0; i < 60 && !(doc() && ready(doc())); i++) await sleep(250)
+    await sleep(600)
+  }
+
+  await open('Ahead of AI', (d) => d.images.length && [...d.images].every((img) => img.complete))
+  const pictures = [...doc().images]
+  seen.push(`Substack: ${pictures.map((img) => `${img.naturalWidth}×${img.naturalHeight} from ${img.currentSrc.slice(0, 60)}`).join('; ')}`)
+  pictures[0].scrollIntoView({ block: 'center' })
+  await say('Substack’s pictures show', 2600)
+
+  await open('Daring Fireball', (d) => d.body?.textContent.includes('Easter egg'))
+  seen.push(`Daring Fireball: “${doc().body.textContent.trim().replace(/\s+/g, ' ').slice(0, 160)}”; menu shown: ${/The Talk Show|Colophon/.test(doc().body.textContent)}`)
+  await say('A Daring Fireball linked post shows as the feed sent it, without the site around it', 3200)
+
+  await open('Bite Code!', (d) => d.body?.textContent.includes('Samsung'))
+  const link = doc().querySelector('a[href*="reddit.com"]')
+  seen.push(`Bite Code: link ${link ? `to ${link.href}` : 'missing'}`)
+  await pointAt(link)
+  await say('A web address in a post is a link', 2600)
+  await pointAt(null)
+  return seen
+}

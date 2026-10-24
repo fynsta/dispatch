@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
 import { ago, clauses, day } from './query.js'
-import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, isAbout, readable, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import { t } from './words.js'
 
 /*
@@ -20,7 +20,7 @@ import { t } from './words.js'
  */
 
 export const ID = 'feeds'
-const VERSION = 9
+const VERSION = 10
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -109,6 +109,16 @@ const MIGRATIONS = [
   `ALTER TABLE items RENAME COLUMN gone TO forgotten;
    ALTER TABLE feeds ADD COLUMN due TEXT; ALTER TABLE feeds ADD COLUMN ttl INTEGER;
    ALTER TABLE feeds ADD COLUMN gone INTEGER NOT NULL DEFAULT 0; ALTER TABLE feeds ADD COLUMN articles INTEGER NOT NULL DEFAULT 1;`,
+  // 10: Substack's pictures were kept without the commas in their addresses, and a page with too little to read, as
+  // Daring Fireball's linked posts are, whole as the article. Each feed is read whole the next time, and those articles
+  // are fetched again as their items open.
+  (db) => {
+    db.exec('UPDATE feeds SET etag = NULL, last_modified = NULL')
+    const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
+    for (const row of db.prepare('SELECT uid, html, article FROM items WHERE article IS NOT NULL').all()) {
+      if (/\ssrcset\s*=/i.test(row.article) || !readable(row.article)) forget.run(textFromHtml(row.html ?? ''), row.uid)
+    }
+  },
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day. A site may ask for longer:

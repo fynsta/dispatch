@@ -10,6 +10,7 @@
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
 // Daring Fireball's does.
+// One with `page` has that HTML as its page, whole, in place of one made of what the item says (feed-items.seed.json).
 // One with `enclosure` ({ url, type }) sends that episode or video, as a podcast's do; one with `media`
 // ({ thumbnail, description }) says no more than Media RSS does, as YouTube's do, and has no page of its own. Their
 // addresses may be relative to the server, as /web/<name>, and `html` may say relative ones, which stay so in the feed.
@@ -161,5 +162,6 @@ createServer((req, res) => {
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
   const item = feed.items[Number(rest)]
   if (!item) return res.writeHead(404).end()
+  if (item.page) return send('text/html', item.page)
   send('text/html', page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(item)}</article></main>`, n))
 }).listen(Number(port), '127.0.0.1', () => console.log(`Feeds on ${port}: ${feeds.length}`))

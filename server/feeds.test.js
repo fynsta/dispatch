@@ -731,7 +731,7 @@ describe('the database', () => {
       INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://news.example/feed', 'News', '2026-10-01T00:00:00Z');
       INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
         ('f1', 'a', 'Meta raises spending', '2026-10-01T00:00:00Z', '<p>${feed}</p>', 'Featured podcasts every week', '<p>Featured podcasts every week</p>', '2026-10-01T00:00:00Z'),
-        ('f1', 'b', 'Meta raises spending', '2026-10-02T00:00:00Z', '<p>${feed}</p>', '${feed} and more', '<p>${feed} and more</p>', '2026-10-02T00:00:00Z');
+        ('f1', 'b', 'Meta raises spending', '2026-10-02T00:00:00Z', '<p>${feed}</p>', '${feed} and more', '<p>${feed} and more. ${'More words. '.repeat(50)}</p>', '2026-10-02T00:00:00Z');
       PRAGMA user_version = 3;`)
     old.close()
     feeds.open(join(file, '..'))
@@ -759,7 +759,7 @@ describe('the database', () => {
       INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://news.example/feed', 'News', '2026-10-01T00:00:00Z');
       INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
         ('f1', 'a', 'Forms of Water', '2026-10-01T00:00:00Z', '<img src="https://imgs.example/a.png">', 'Comics I enjoy', '<p>Comics I enjoy</p>', '2026-10-01T00:00:00Z'),
-        ('f1', 'b', 'Another', '2026-10-02T00:00:00Z', '<img src="https://imgs.example/b.png">', 'The comic and more', '<img src="https://imgs.example/b.png"><p>The comic and more</p>', '2026-10-02T00:00:00Z');
+        ('f1', 'b', 'Another', '2026-10-02T00:00:00Z', '<img src="https://imgs.example/b.png">', 'The comic and more', '<img src="https://imgs.example/b.png"><p>The comic and more. ${'More words. '.repeat(50)}</p>', '2026-10-02T00:00:00Z');
       PRAGMA user_version = 6;`)
     old.close()
     feeds.open(join(file, '..'))
@@ -767,6 +767,30 @@ describe('the database', () => {
     expect(db.prepare('SELECT key, article IS NOT NULL AS kept, text FROM items ORDER BY key').all().map((r) => ({ ...r }))).toEqual([
       { key: 'a', kept: 0, text: '' },
       { key: 'b', kept: 1, text: 'The comic and more' },
+    ])
+    db.close()
+  })
+
+  it('reads every feed whole again, and fetches again the articles kept with Substack’s pictures or too little to read', () => {
+    feeds.close()
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-feeds-'))
+    feeds.open(dir)
+    feeds.close()
+    const old = new DatabaseSync(join(dir, 'feeds.db'))
+    old.exec(`INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES ('f1', 'https://daringfireball.net/feeds/main', 'Daring Fireball', '2026-10-01T00:00:00Z', '"e1"', 'Sat, 24 Oct 2026 15:50:11 GMT');
+      INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
+        ('f1', 'a', 'An iPod for a 404 page', '2026-10-24T15:50:02Z', '<p>Exquisitely well done.</p>', 'Archive The Talk Show Exquisitely well done.', '<ul><li>Archive</li></ul><p>Exquisitely well done.</p>', '2026-10-24T16:00:00Z'),
+        ('f1', 'b', 'Reasoning models', '2026-10-24T15:00:00Z', '<p>Summary.</p>', 'Summary. ${'Words. '.repeat(90)}', '<p>Summary. ${'Words. '.repeat(90)}</p><img src="https://substackcdn.com/image/fetch/$s_!0A8p!,https://ex.org/w_424" srcset="https://substackcdn.com/image/fetch/$s_!0A8p!,https://ex.org/w_424 424w">', '2026-10-24T16:00:00Z'),
+        ('f1', 'c', 'A whole post', '2026-10-24T14:00:00Z', '<p>Summary.</p>', 'Summary. ${'Words. '.repeat(90)}', '<p>Summary. ${'Words. '.repeat(90)}</p>', '2026-10-24T16:00:00Z');
+      PRAGMA user_version = 9;`)
+    old.close()
+    feeds.open(dir)
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    expect({ ...db.prepare('SELECT etag, last_modified FROM feeds').get() }).toEqual({ etag: null, last_modified: null })
+    expect(db.prepare('SELECT key, article IS NOT NULL AS kept, article_checked IS NOT NULL AS checked, text FROM items ORDER BY key').all().map((r) => ({ ...r }))).toEqual([
+      { key: 'a', kept: 0, checked: 0, text: 'Exquisitely well done.' },
+      { key: 'b', kept: 0, checked: 0, text: 'Summary.' },
+      { key: 'c', kept: 1, checked: 1, text: `Summary. ${'Words. '.repeat(90)}` },
     ])
     db.close()
   })

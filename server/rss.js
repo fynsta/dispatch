@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { Readability } from '@mozilla/readability'
+import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
 import { t } from './words.js'
@@ -209,7 +209,7 @@ function readJsonFeed(text, url) {
  * says has its addresses made absolute against `base`, and the episode or video it carries, of `enclosures`, after it.
  */
 function entry({ id, title, author, date, link, external, html: said, base, enclosures = [] }) {
-  const html = absoluteIn(said ?? '', base) + enclosures.map((e) => player(e, said ?? '')).join('')
+  const html = linked(absoluteIn(said ?? '', base)) + enclosures.map((e) => player(e, said ?? '')).join('')
   const text = textFromHtml(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
   // Known by the link it came with, as it was before links were kept without what they carry for tracking.
@@ -313,6 +313,9 @@ function* linkTags(html) {
  * there is none to find. Its links and images point where they did on the page.
  */
 export function readArticle(page, url) {
+  // A page with too little to read, as Daring Fireball's linked posts are, has no article: what Readability gives for it
+  // is the whole page, its menus and all.
+  if (!readable(page)) return null
   const { document } = parseHTML(page)
   const article = new Readability(document).parse()
   if (!article?.content) return null
@@ -328,13 +331,15 @@ export function readArticle(page, url) {
     for (const element of content.querySelectorAll(selector)) element.setAttribute(name, absolute(element.getAttribute(name)))
   }
   for (const element of content.querySelectorAll('[srcset]')) {
-    const set = element.getAttribute('srcset').split(',').map((part) => part.trim().replace(/^\S+/, absolute))
-    element.setAttribute('srcset', set.join(', '))
+    element.setAttribute('srcset', srcset(element.getAttribute('srcset'), absolute).map(([address, size]) => address + size).join(', '))
   }
   const html = content.body.innerHTML
   const text = textFromHtml(html)
   return text ? { html, text, title: article.title ?? '' } : null
 }
+
+/** Whether a page, or what it holds, has enough to read to have an article, as Readability judges it. */
+export const readable = (html) => isProbablyReaderable(parseHTML(/<body\b/i.test(html) ? html : `<html><body>${html}</body></html>`).document)
 
 /**
  * Whether an article found on a page is the item's, rather than what else the page has: most of the words the feed sent
@@ -459,6 +464,23 @@ function player({ url, type = '' }, html) {
   return ''
 }
 
+/**
+ * HTML with the web addresses its text says links, as Bite Code's notes give them, without a link around them. One
+ * within a link already stays as it is, and so does what a script, a style or a field holds.
+ */
+function linked(html) {
+  if (!/https?:\/\//i.test(html)) return html
+  let within = 0
+  return html.replace(/<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)\b[^>]*>|[^<]+/gi, (part, closing, name) => {
+    if (name) {
+      if (/^(?:a|script|style|textarea)$/i.test(name) && !part.endsWith('/>')) within = Math.max(0, within + (closing ? -1 : 1))
+      return part
+    }
+    if (within || part.startsWith('<')) return part
+    return part.replace(/https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]']/g, (address) => `<a href="${address}">${address}</a>`)
+  })
+}
+
 /** Plain text as HTML: its paragraphs, and its lines within them. */
 const plainHtml = (text) =>
   text
@@ -491,7 +513,7 @@ function absoluteIn(html, base) {
     const kept = untracked(plain)
     return kept === plain ? resolved : kept.replace(/&/g, '&amp;')
   }
-  const set = (value) => value.split(',').map((part) => part.replace(/^(\s*)(\S+)/, (_, space, url) => space + resolve(url))).join(',')
+  const set = (value) => srcset(value, resolve).map(([address, size, before]) => before + address + size).join(',')
   return html.replace(/<[a-z][^>]*>/gi, (tag) =>
     tag.replace(/(\s(href|src|srcset|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (whole, start, name, double, single) => {
       const value = double ?? single
@@ -500,6 +522,27 @@ function absoluteIn(html, base) {
       return `${start}${quote}${kind === 'srcset' ? set(value) : kind === 'href' ? link(value) : resolve(value)}${quote}`
     }),
   )
+}
+
+/**
+ * The pictures a srcset offers, each as [its address, as `resolve` makes it, what follows it (" 2x"), the space before
+ * it], read as browsers read one: an address runs to the next space, commas and all, as Substack's have them, and only
+ * a comma after it, or after what follows it, begins the next.
+ */
+function srcset(value, resolve) {
+  const pictures = []
+  let rest = value
+  while (rest) {
+    const [, before, word] = rest.match(/^,*(\s*),*(\S*)/)
+    if (!word) break
+    // An address that ends in commas ends there, with nothing after it; else what follows it runs to the next comma.
+    const address = word.replace(/,+$/, '')
+    rest = rest.slice(rest.indexOf(word) + word.length)
+    const size = address === word ? rest.match(/^[^,]*/)[0] : ''
+    rest = rest.slice(size.length)
+    pictures.push([resolve(address), size.replace(/\s+$/, ''), before])
+  }
+  return pictures
 }
 
 /**
