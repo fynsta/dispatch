@@ -59,6 +59,9 @@ const mocks = vi.hoisted(() => {
       forget: fn(),
       list: fn(() => ({ snoozed: [], sends: [] })),
       snooze: fn(async () => []),
+      // Nothing is snoozed for the user alone unless a test says so.
+      snoozedHere: fn(() => () => false),
+      unsnoozeHere: fn(),
       sendLater: fn(() => 'job-1'),
       unschedule: fn(() => null),
       resume: fn(),
@@ -552,6 +555,19 @@ describe('folders and messages', () => {
       [one.id, 'INBOX', undefined],
       [two.id, 'INBOX', undefined],
     ])
+  })
+
+  it('leaves out what the user snoozed for themselves alone until it wakes, but a search finds it, and undoing calls it off', async () => {
+    const one = account('one@example.com')
+    mail.page.mockImplementation(async () => ({ messages: [summary(one.id, 5, '2026-10-02T10:00:00.000Z'), summary(one.id, 6, '2026-10-04T10:00:00.000Z')], next: null }))
+    mocks.schedule.snoozedHere.mockReturnValue((m) => m.uid === 6)
+    expect((await api('messages')).body.messages.map((m) => m.uid)).toEqual([5])
+    mail.search.mockResolvedValue([summary(one.id, 6, '2026-10-04T10:00:00.000Z')])
+    expect((await api('messages?q=lunch')).body.messages.map((m) => m.uid)).toEqual([6])
+    const { body } = await api('restore', { moves: [{ accountId: one.id, from: 'INBOX', to: 'INBOX', messages: [{ was: 6, uid: 6, messageId: null }], here: 'here-1' }] })
+    expect(mocks.schedule.unsnoozeHere).toHaveBeenCalledWith('here-1')
+    expect(body.restored).toEqual([{ accountId: one.id, folder: 'INBOX', was: 6, uid: 6 }])
+    expect(mail.restore).not.toHaveBeenCalled()
   })
 
   it('shows one account’s folder', async () => {

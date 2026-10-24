@@ -24,7 +24,8 @@ together. What is built is in *Today*; the rest is designed, not built.
 - **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
   sender where its `Sender:` differs (`sources.js`, the reader's `byWhom`), and the retry on behalf of the mailbox where
-  Send As is refused (`send.js` `deliver`, `sendsOnBehalf`); not yet *Snooze for me*.
+  Send As is refused (`send.js` `deliver`, `sendsOnBehalf`), and *Snooze for me* (`schedule.js`'s `snooze-here` jobs,
+  also for folders another user shares).
 
 ## Three things, by who keeps the members
 
@@ -155,7 +156,7 @@ a folder you may only read has no Done, move or delete. **Built** ([server/mail.
 - ImapFlow's `list()` returns other users' folders (`LIST "" "*"`), the owner's inbox as `Shared/<owner>`.
 - Dovecot marks no special use on them, so their roles come from their names (Sent, Archive, Trash…).
 - Done, Delete and Spam take mail to the owner's folder of that role, which must be shared too, and never to the user's
-  own; Snooze and Mute, the user's own, are refused for shared mail.
+  own; H is *Snooze for me*, as in a Microsoft shared mailbox, and Mute, the user's own, is refused for shared mail.
 - Dovecot learns what is shared with a user as a session begins: a new share shows on Dispatch's next connection.
 - ImapFlow's `exec` holds every later command until the answer is let go with `next()`, as its own commands do.
 
@@ -163,7 +164,7 @@ a folder you may only read has no Done, move or delete. **Built** ([server/mail.
 
 1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, read only;
    writing groups, *Add to group…* and *New group* follow.
-2. Microsoft shared mailboxes as accounts. **Built**, *by Name* and sending on behalf too, but for *Snooze for me*.
+2. Microsoft shared mailboxes as accounts. **Built**, with *by Name*, sending on behalf and *Snooze for me*.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members. **Built**, but for Microsoft's members, which need an admin.
 4. The *Move to Bcc* concern. **Built**.

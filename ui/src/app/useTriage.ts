@@ -169,8 +169,10 @@ export function useTriage({
   const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
   /** Whether stars, or what was read, may change on each: not where another user shares it without letting the user. */
   const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
-  /** Whether any of them is in a folder another user shares, whose mail is snoozed or muted for no one: both are the user's own. */
+  /** Whether any of them is in a folder another user shares, whose mail is muted for no one: muting is the user's own. */
   const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
+  /** Whether others read each of them too, in a shared mailbox or a folder another user shares: snoozing it is for the user alone. */
+  const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
   /** Says that mail in a folder another user shares can't leave it. */
   const readOnly = (list: Thread[]) => {
     const folder = list.map(folderOf).find((f) => !mayIn(f, 'move'))
@@ -184,7 +186,8 @@ export function useTriage({
    */
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
-    if (!mayMove(list)) return readOnly(list)
+    // Snoozed for the user alone, mail in a folder shared to be read moves nowhere.
+    if (!mayMove(list) && !(typeof to === 'object' && 'until' in to && snoozesHere(list))) return readOnly(list)
     const gone = list.flatMap((t) => t.messages)
     // Done on Gmail in a label, Starred or Important takes the conversation out of the inbox only: it stays in that list.
     const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
@@ -354,7 +357,7 @@ export function useTriage({
   /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
   function toggleMute(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
-    if (isShared(list)) return notify(t('Mail others share with you can’t be snoozed or muted.'))
+    if (isShared(list)) return notify(t('Mail others share with you can’t be muted.'))
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     setChecked(new Set())
     api('unmute', { threads: list.map(conversationOf) })
@@ -378,7 +381,7 @@ export function useTriage({
   function toggleMuteList(thread: Thread) {
     const list = mailingListOf(thread)
     if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
-    if (isShared([thread])) return notify(t('Mail others share with you can’t be snoozed or muted.'))
+    if (isShared([thread])) return notify(t('Mail others share with you can’t be muted.'))
     if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
     api('unmute', { list: { accountId: thread.accountId, id: list.id } })
       .then(() => notify(t('Unmuted {list}', { list: list.name })))
@@ -425,9 +428,12 @@ export function useTriage({
   /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
-    if (isShared(list)) return notify(t('Mail others share with you can’t be snoozed or muted.'))
+    if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
     const pick = (at: Date) => {
-      const done = tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
+      // Where others read it too, it stays where it is for them, and leaves only this Mac's list until then.
+      const done = snoozesHere(list)
+        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeOf(at) })
+        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       setChecked(new Set())
       api('snooze', { threads: list.map(conversationOf), at: at.toISOString() })
@@ -718,16 +724,12 @@ export function useTriage({
       ...(mayMark(list, 'seen') ? [{ id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) }] : []),
       ...(mayMark(list, 'starred') ? [{ id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) }] : []),
       ...(list.every(isDoneless) ? [] : [{ id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) }]),
+      ...(mail && (movable || snoozesHere(list)) ? [{ id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }] : []),
       ...(mail && movable
         ? [
             { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
             ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
-            ...(isShared(list)
-              ? []
-              : [
-                  { id: 'row-snooze', label: t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
-                  { id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) },
-                ]),
+            ...(isShared(list) ? [] : [{ id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) }]),
             ...(one && mailingListOf(list[0]) && !isShared(list)
               ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
               : []),
@@ -748,6 +750,7 @@ export function useTriage({
     mayMove,
     mayMark,
     isShared,
+    snoozesHere,
     flag,
     star,
     toggleRead,

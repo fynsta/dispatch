@@ -3,7 +3,7 @@ import { dataFile, resetData } from '../test/electron.js'
 import { jobs, saveAccount, saveJobs } from './accounts.js'
 
 const { mail, smtp } = vi.hoisted(() => ({
-  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn() },
+  mail: { snoozeFolder: vi.fn(), isShared: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
 vi.mock('./mail.js', () => mail)
@@ -63,6 +63,7 @@ beforeEach(() => {
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   mail.snoozeFolder.mockResolvedValue('Snoozed')
+  mail.isShared.mockResolvedValue(false)
   mail.setFlag.mockResolvedValue()
   mail.restore.mockResolvedValue([])
   mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
@@ -189,6 +190,38 @@ describe('snooze', () => {
     mail.move.mockRejectedValue(new Error('No room'))
     await expect(schedule.snooze([{ items: [item()] }], iso(MINUTE))).rejects.toThrow('No room')
     expect(jobs()).toEqual([])
+  })
+})
+
+describe('snoozing for the user alone, where others read the mail too', () => {
+  const item = (fields = {}) => ({ folder: 'INBOX', uid: 1, messageId: '<1@x>', ...fields })
+
+  it('in a shared mailbox moves nothing, leaves it out of the list, and brings it back at the top when it wakes', async () => {
+    await begin()
+    const shared = saveAccount({ kind: 'microsoft', via: account.id, name: 'Info', email: 'info@example.com', username: '', imap: {}, smtp: {} })
+    const items = [item({ accountId: shared.id }), item({ accountId: shared.id, uid: 2, messageId: '<2@x>' })]
+    const undo = await schedule.snooze([{ items, ids: ['<1@x>'], threadId: null }], iso(60 * MINUTE))
+    expect(mail.move).not.toHaveBeenCalled()
+    expect(undo).toEqual([{ accountId: shared.id, from: 'INBOX', to: 'INBOX', messages: [{ was: 1, uid: 1, messageId: '<1@x>' }, { was: 2, uid: 2, messageId: '<2@x>' }], here: expect.any(String) }])
+    const hidden = schedule.snoozedHere()
+    expect([hidden({ accountId: shared.id, folder: 'INBOX', uid: 2 }), hidden({ accountId: shared.id, folder: 'INBOX', uid: 3, messageId: '<3@x>' })]).toEqual([true, false])
+    expect(schedule.list().snoozed).toEqual([expect.objectContaining({ accountId: shared.id, folder: 'INBOX', here: true })])
+    await vi.advanceTimersByTimeAsync(61 * MINUTE)
+    expect(jobs()).toEqual([])
+    expect(mail.restore).not.toHaveBeenCalled()
+    expect(dataFile('woken.json')).toEqual([{ accountId: shared.id, folder: 'INBOX', messageId: '<2@x>', at: expect.any(String) }])
+    expect(events).toContainEqual({ type: 'mail', accountId: shared.id })
+  })
+
+  it('in a folder another user shares, and undoing it calls it off', async () => {
+    await begin()
+    mail.isShared.mockResolvedValue(true)
+    const [undo] = await schedule.snooze([{ items: [item({ accountId: account.id, folder: 'Shared/team@x/Support' })] }], iso(60 * MINUTE))
+    expect(mail.move).not.toHaveBeenCalled()
+    expect(mail.isShared).toHaveBeenCalledWith(account, 'Shared/team@x/Support')
+    schedule.unsnoozeHere(undo.here)
+    expect(jobs()).toEqual([])
+    expect(schedule.snoozedHere()({ accountId: account.id, folder: 'Shared/team@x/Support', uid: 1 })).toBe(false)
   })
 })
 

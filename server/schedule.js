@@ -25,6 +25,10 @@ import { t } from './words.js'
  *     be sent, put in Drafts.
  *   { id, kind: 'remind', at, accountId, messageId, subject, to }
  *     a message sent with "remind me if no reply", which comes back to the inbox at `at` unless someone has answered it.
+ *   { id, kind: 'snooze-here', at, accountId, folder, messages: [{ uid, messageId }], ids, threadId }
+ *     a conversation snoozed for the user alone, in a mailbox others read too (a Microsoft shared mailbox, a folder another
+ *     user shares): it stays where it is for them, this Mac's list leaves it out until `at`, and then it comes back at
+ *     the top, as woken mail does.
  * A job that fails is tried again a minute later.
  */
 
@@ -60,8 +64,8 @@ export function start(onEvent, { leave, send: sender } = {}) {
 export function list(all = jobs()) {
   return {
     snoozed: all
-      .filter((j) => j.kind === 'snooze')
-      .map((j) => ({ id: j.id, at: j.at, accountId: j.accountId, folder: j.from, messages: j.messages.map(({ uid, messageId }) => ({ uid, messageId })) })),
+      .filter((j) => j.kind === 'snooze' || j.kind === 'snooze-here')
+      .map((j) => ({ id: j.id, at: j.at, accountId: j.accountId, folder: j.from ?? j.folder, messages: j.messages.map(({ uid, messageId }) => ({ uid, messageId })), ...(j.kind === 'snooze-here' && { here: true }) })),
     // A message held for Undo shows as sending, in the app that sent it.
     sends: all
       .filter((j) => j.kind === 'send' && !j.held)
@@ -103,6 +107,15 @@ export async function snooze(threads, at) {
   const undo = []
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)
+    // Where others read the same mail, moving it would snooze it for them too.
+    if (account.via || (await mail.isShared(account, items[0].folder))) {
+      const id = randomUUID()
+      const messages = items.map((m) => ({ uid: m.uid, messageId: m.messageId ?? null }))
+      update((list) => [...list.filter((j) => !(j.kind === 'snooze-here' && j.accountId === account.id && j.folder === items[0].folder && j.messages.some(matches(items)))), { id, kind: 'snooze-here', at, accountId: account.id, folder: items[0].folder, messages, ids, threadId }])
+      undo.push({ accountId: account.id, from: items[0].folder, to: items[0].folder, messages: messages.map((m) => ({ was: m.uid, ...m })), here: id })
+      log.info('schedule: snoozed here', { job: id, account: account.id, messages: items.length, until: at })
+      continue
+    }
     const folder = await outbox.snoozeFolder(account)
     let record
     if (items[0].folder === folder) {
@@ -131,6 +144,18 @@ function settled(accountId, folder, stand, uid) {
       j.kind === 'snooze' && j.accountId === accountId && j.from === folder ? { ...j, messages: j.messages.map((m) => (m.uid === stand ? { ...m, uid } : m)) } : j,
     ),
   )
+  changed()
+}
+
+/** Whether a message ({ accountId, folder, uid, messageId }) is snoozed for the user alone, which leaves it out of this Mac's list until it wakes. */
+export function snoozedHere() {
+  const here = jobs().filter((j) => j.kind === 'snooze-here')
+  return (m) => here.some((j) => j.accountId === m.accountId && j.folder === m.folder && j.messages.some(matches([m])))
+}
+
+/** Calls off a snooze for the user alone, as undoing it does. */
+export function unsnoozeHere(id) {
+  update((list) => list.filter((j) => j.id !== id))
   changed()
 }
 
@@ -262,7 +287,7 @@ function run() {
       // What waits for an offline account goes once it answers, which runs this again. A message held for Undo is this Mac's.
       const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)) && (j.held || !elsewhere(j)))
       if (!job) break
-      await (job.sending ? unsure(job) : job.held && deliver ? sendHeld(job) : { send, snooze: wake, remind: followUp }[job.kind](job))
+      await (job.sending ? unsure(job) : job.held && deliver ? sendHeld(job) : { send, snooze: wake, 'snooze-here': wakeHere, remind: followUp }[job.kind](job))
     }
   })()
     // Nothing is left to hear of it otherwise; the next run, 20 seconds on, tries again.
@@ -295,6 +320,16 @@ async function wake(job) {
     update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
     log.warn('schedule: could not wake a snoozed conversation', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
   }
+  changed()
+}
+
+/** Brings back a conversation snoozed for the user alone: at the top of this Mac's list, where it never left for others. */
+function wakeHere(job) {
+  update((list) => list.filter((j) => j.id !== job.id))
+  const newest = job.messages.at(-1)
+  if (newest?.messageId && listAccounts().some((a) => a.id === job.accountId)) addWoken({ accountId: job.accountId, folder: job.folder, messageId: newest.messageId, at: new Date().toISOString() })
+  log.info('schedule: woke a conversation snoozed here', { job: job.id, account: job.accountId })
+  emit({ type: 'mail', accountId: job.accountId })
   changed()
 }
 

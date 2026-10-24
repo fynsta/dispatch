@@ -1,6 +1,10 @@
 export default {
   'Exchange doesn’t let you send as {mailbox}, so your message went on its behalf: it shows your name too, and its copy is in your own Sent.': 'Exchange lässt dich nicht als {mailbox} senden, darum ging deine Nachricht in seinem Auftrag: Sie zeigt auch deinen Namen, und ihre Kopie liegt in deinen eigenen Gesendeten.',
-  'Mail others share with you can’t be snoozed or muted.': 'Mail, die andere mit dir teilen, kann nicht zurückgestellt oder stummgeschaltet werden.',
+  'Mail others share with you can’t be muted.': 'Mail, die andere mit dir teilen, kann nicht stummgeschaltet werden.',
+  'Pick mail of one kind to snooze: yours, or what others read too.': 'Wähle zum Zurückstellen Mail einer Art: deine, oder solche, die auch andere lesen.',
+  'Snoozed for you until {time}': 'Für dich zurückgestellt bis {time}',
+  '{n} snoozed for you until {time}': '{n} für dich zurückgestellt bis {time}',
+  'Snooze for me…': 'Für mich zurückstellen …',
   'You may read mail in {folder}, but not move or delete it.': 'Mail in {folder} darfst du lesen, aber nicht verschieben oder löschen.',
   'You may not mark mail read or unread in {folder}.': 'In {folder} darfst du Mail nicht als gelesen oder ungelesen markieren.',
   'You may not star mail in {folder}.': 'In {folder} darfst du Mail nicht mit Stern markieren.',

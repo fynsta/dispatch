@@ -877,8 +877,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const newest = (a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
     // How many come after this page, where every account could say.
     const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
+    // What the user snoozed for themselves alone, in mail others read too, stays out until it wakes; a search finds it.
+    const snoozedHere = q ? () => false : schedule.snoozedHere()
     res.json({
-      messages: results.flatMap((r) => r.messages ?? []).sort(oldest ? (a, b) => newest(b, a) : newest),
+      messages: results.flatMap((r) => r.messages ?? []).filter((m) => !snoozedHere(m)).sort(oldest ? (a, b) => newest(b, a) : newest),
       cursor: Object.keys(next).length ? next : null,
       ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
       errors: results.filter((r) => r.error),
@@ -1351,6 +1353,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/restore', async (req, res) => {
     const restored = []
     for (const move of req.body.moves) {
+      // A snooze for the user alone moved nothing: calling it off brings the messages back where they are.
+      if (move.here) {
+        schedule.unsnoozeHere(move.here)
+        restored.push(...move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: m.uid })))
+        continue
+      }
       const messages = await sourceOf(move.accountId).restore(move)
       schedule.forget(move.accountId, move.from, move.messages)
       link.forget(move.accountId, move.from, move.messages)

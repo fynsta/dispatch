@@ -117,9 +117,9 @@ describe('a folder another user shares to be read only', () => {
     press('#')
     press('v')
     expect(server.requests('POST move')).toHaveLength(0)
-    // Snoozing and muting are the user's own, which mail others share takes no part in.
-    press('h')
-    expect(toast()).toHaveTextContent('Mail others share with you can’t be snoozed or muted.')
+    // Muting is the user's own, which mail others share takes no part in.
+    press('m', { shiftKey: true })
+    expect(toast()).toHaveTextContent('Mail others share with you can’t be muted.')
     expect(subjects()).toEqual(['Refund for order 1182'])
     fireEvent.contextMenu(document.querySelector('.row')!)
     const menu = screen.getByRole('menu')
@@ -129,6 +129,17 @@ describe('a folder another user shares to be read only', () => {
     expect(within(menu).getByText('Mark read')).toBeInTheDocument()
     // Starring needs the right to write flags, which lrs doesn't give.
     expect(within(menu).queryByText('Star')).toBeNull()
+    expect(within(menu).getByText('Snooze for me…')).toBeInTheDocument()
+  })
+
+  it('snoozes for the user alone, which moves nothing for the others who read it', async () => {
+    const server = await startIn()
+    press('j')
+    press('h')
+    await userEvent.type(screen.getByPlaceholderText(/^Snooze until…/), 'tomorrow 9am{Enter}')
+    await waitFor(() => expect(server.requests('POST snooze')).toHaveLength(1))
+    await waitFor(() => expect(toast()).toHaveTextContent(/^Snoozed for you until/))
+    expect(subjects()).toEqual([])
   })
 })
 

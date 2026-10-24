@@ -352,6 +352,12 @@ async function mailFoldersOnly(account, folders) {
   }
 }
 
+/** Whether `path` is a folder another user shares with the account. */
+export async function isShared(account, path) {
+  const list = folderCache.get(account.id) ?? (await folders(account).catch(() => []))
+  return Boolean(list.find((f) => f.path === path)?.shared)
+}
+
 export async function folderFor(account, role) {
   const list = folderCache.get(account.id) ?? (await folders(account))
   return list.find((f) => f.role === role)?.path
