@@ -32,8 +32,9 @@
         <section id="search">
           <div class="prose">
             <p>
-              <kbd>/</kbd> searches every folder but Spam and Trash in every account. Gmail's operators work on every
-              host and can be combined.
+              <kbd>/</kbd> searches every folder but Spam and Trash in every account. The operators below work on every
+              host and can be combined; Gmail accounts also take the rest of Gmail's, such as <code>category:promotions</code>
+              and <code>is:important</code>.
             </p>
             <p>
               Events the search finds show above the mail, the next ones first; a click opens one in the calendar. For events,
@@ -58,11 +59,16 @@
               <tbody>
                 <tr><td><code>from:anna</code></td><td>Mail from Anna. Also <code>to:</code>, <code>cc:</code> and <code>subject:</code>.</td></tr>
                 <tr><td><code>with:anna</code></td><td>Mail from, to or copied to Anna.</td></tr>
+                <tr><td><code>from:me</code></td><td>Mail from any of the account's addresses. Also <code>to:me</code>.</td></tr>
                 <tr><td><code>"two words"</code></td><td>Exactly that phrase.</td></tr>
                 <tr><td><code>has:attachment</code></td><td>Mail with files.</td></tr>
                 <tr><td><code>has:task</code></td><td>Mail with an open task made from it.</td></tr>
+                <tr><td><code>filename:pdf</code></td><td>Mail with a file of that name or kind.</td></tr>
+                <tr><td><code>label:work</code></td><td>Mail with that Gmail label; elsewhere, that keyword.</td></tr>
+                <tr><td><code>larger:5M</code></td><td>Mail bigger than 5 MB. Also <code>smaller:</code>, and <code>K</code> for KB.</td></tr>
                 <tr><td><code>is:unread</code></td><td>Unread mail. Also <code>is:read</code> and <code>is:starred</code>.</td></tr>
                 <tr><td><code>is:bulk</code></td><td>Newsletters, mailing lists and machine mail.</td></tr>
+                <tr><td><code>list:news.example.com</code></td><td>Mail from that mailing list. Also <code>deliveredto:</code> an address.</td></tr>
                 <tr><td><code>before:2026-10-01</code></td><td>Mail from before a date. Also <code>after:</code>.</td></tr>
                 <tr><td><code>older_than:2w</code></td><td>Mail older than two weeks. Also <code>newer_than:</code>, with <code>3d</code>, <code>6m</code>, <code>1y</code>.</td></tr>
                 <tr><td><code>in:sent</code></td><td>Only that folder. <code>in:anywhere</code> includes Spam and Trash.</td></tr>

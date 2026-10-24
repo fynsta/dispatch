@@ -807,7 +807,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
-  // copy too, with `deeper` when the server may find more, in mail older than the plain text kept, which `deep` asks it for.
+  // copy too, a page at a time as a folder does, with `deeper` when the server may find more, in mail older than the plain
+  // text kept, which `deep` asks it for.
   // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
   // account without one is left out. With an account and `role`, that account's folder with the role. Starred, where an
   // account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it; Snoozed, before the
@@ -821,7 +822,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const asked = queryOf(source)
-      if (asked) return { accountId: source.id, ...(await source.search(pathOf(source), withTaskMail(asked), Boolean(deep))), next: null }
+      if (asked) return { accountId: source.id, next: null, ...(await source.search(pathOf(source), withTaskMail(asked), Boolean(deep), cursor?.[source.id])) }
       return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
@@ -831,7 +832,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({
       messages: results.flatMap((r) => r.messages ?? []).sort(oldest ? (a, b) => newest(b, a) : newest),
       cursor: Object.keys(next).length ? next : null,
-      ...(!q && lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
+      ...(lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
       errors: results.filter((r) => r.error),
       ...(results.some((r) => r.deeper) && { deeper: true }),
     })
@@ -846,8 +847,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const path = pathOf(source)
       const asked = queryOf(source)
       if (asked) {
-        const found = await source.search(path, withTaskMail(asked), false, EVERY)
-        const deeper = found.deeper ? (await source.search(path, withTaskMail(asked), true, EVERY)).messages : []
+        const found = await source.search(path, withTaskMail(asked), false, null, EVERY)
+        const deeper = found.deeper ? (await source.search(path, withTaskMail(asked), true, null, EVERY)).messages : []
         const messages = [...found.messages, ...deeper.filter((m) => !found.messages.some((f) => f.id === m.id || (m.messageId && f.messageId === m.messageId)))]
         return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
       }

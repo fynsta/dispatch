@@ -14,7 +14,8 @@ import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 import { hintsOf } from './phishing.js'
 import { isLocked } from './protect.js'
-import { tokens } from './query.js'
+import { identities } from './identities.js'
+import { serversOnly, tokens } from './query.js'
 import * as reach from './reach.js'
 import * as sync from './sync.js'
 
@@ -23,7 +24,7 @@ import * as sync from './sync.js'
  * through feeds.js. The routes that list, read, flag and move messages ask a source, whichever kind it is; what only
  * mail has, such as replying, drafts, snoozing and muting, stays with mail.js and the accounts.
  *
- * A source: { id, email (what errors name it by), kind, folders(), page(path, at, split, oldest, size), search(path, q, deep, most), message(path, uid, { peek, writtenTo }),
+ * A source: { id, email (what errors name it by), kind, folders(), page(path, at, split, oldest, size), search(path, q, deep, at, most), message(path, uid, { peek, writtenTo }),
  * conversation(path, { threadId, ids }), setFlag(path, uids, 'seen' | 'starred', value), move(path, items, to), restore(move), unread() }.
  */
 
@@ -61,10 +62,10 @@ function mailSource(account) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
       if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split, oldest, size)
-      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, size) : [], next: null }
+      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, [], size) : [], next: null }
       return mail.page(account, path, at, oldest, size)
     },
-    search: (path, q, deep, most) => find(account, path, q, deep, most),
+    search: (path, q, deep, at, most) => find(account, path, q, deep, at, most),
     // `writtenTo()` gives whom the user has written to, which tells mail that may not be from whom it says.
     async message(path, uid, { peek, writtenTo = () => new Set() } = {}) {
       let parsed
@@ -152,7 +153,7 @@ const feedSource = {
     if (at == null) feeds.soon(path).catch(() => {})
     return feeds.page(path, at, oldest)
   },
-  search: async (path, q, deep, most) => ({ messages: feeds.search(path, q, undefined, most) }),
+  search: async (path, q, deep, at, most) => ({ messages: feeds.search(path, q, undefined, most) }),
   message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
   // An item is a conversation of its own.
   conversation: async () => [],
@@ -204,17 +205,30 @@ function kept(account, path, at, split, oldest, size = PAGE) {
 
 /**
  * Searches an account's mail: in the copy, once its inbox is complete there, in every folder but Spam and Trash unless
- * `in:` says otherwise; else on the server. The copy keeps the plain text of recent mail only, so a search for words is
- * `deeper`: the server can find them in older mail, which with `deep` it is asked for. At most `most` of them, if given.
+ * `in:` says otherwise; else on the server, as for an operator the copy can't answer, such as larger:. The copy keeps the
+ * plain text of recent mail only, so a search for words is `deeper`: the server can find them in older mail, which with
+ * `deep` it is asked for. A page at a time, from `at`, the cursor of the page before: `cache:` and the last message shown,
+ * or the server's (`mail.searchPage`). At most `most` to a page, if given.
  */
-async function find(account, path, q, deep, most) {
-  if (!cache.folder(account.id, 'INBOX')?.complete) return { messages: await mail.search(account, path, q, most) }
+async function find(account, path, q, deep, at, most) {
+  // `me`, as in from:me, is any of the account's addresses.
+  const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me') ? (await identities(account)).map((i) => i.email) : []
+  const server = () => mail.searchPage(account, path, q, at, own, most)
+  if (!cache.folder(account.id, 'INBOX')?.complete || serversOnly(q, { labels: account.kind === 'google' }) || String(at ?? '').startsWith('imap:')) return server()
   const places = await mail.searchFolders(account, path, q, { wide: true })
   const known = places.filter((p) => cache.folder(account.id, p.path))
   // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
   const everywhere = known.length < places.length
-  if (deep) return { messages: await mail.search(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, most) }
-  return { messages: cache.search(account.id, known, q, undefined, most), deeper: everywhere || tokens(q).some((t) => !t.key) }
+  if (deep) return { messages: await mail.search(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, own, most) }
+  const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
+  const { messages, left } = cache.searchPage(account.id, known, q, { after, own, most })
+  const last = messages.at(-1)
+  return {
+    messages,
+    next: left ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, id: last.messageId })}` : null,
+    left,
+    ...(!at && { deeper: everywhere || tokens(q).some((t) => !t.key) }),
+  }
 }
 
 const ANSWERED = ['accepted', 'tentative', 'declined']

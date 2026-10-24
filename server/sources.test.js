@@ -56,3 +56,27 @@ describe('a message the server won’t send', () => {
     )
   })
 })
+
+describe('searching an account', () => {
+  const subjectsOf = (found) => found.messages.map((m) => m.subject).sort()
+
+  it('asks the server for an operator the copy can’t answer, rather than looking for its words', async () => {
+    host.add('INBOX', [{ subject: 'Big', body: 'x'.repeat(4000) }, { subject: 'Small', body: 'hi' }])
+    kept(1, { subject: 'Big' })
+    kept(2, { subject: 'Small' })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'larger:2K'))).toEqual(['Big'])
+    expect(host.called('search').map((c) => c.args[0])).toContainEqual({ larger: 2048 })
+  })
+
+  it('pages the server’s search past its first page, saying how many more there are', async () => {
+    host.add('INBOX', Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, body: 'quarterly numbers' })))
+    const source = sourceOf(account.id)
+    const first = await source.search('INBOX', 'quarterly')
+    expect(first.messages).toHaveLength(50)
+    expect(first.left).toBe(10)
+    const second = await source.search('INBOX', 'quarterly', false, first.next)
+    expect(second).toMatchObject({ next: null, left: 0 })
+    expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
+  })
+})

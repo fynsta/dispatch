@@ -400,9 +400,9 @@ describe('search in the copy', () => {
   })
 
   it('searches for an unknown term as words, and takes FTS syntax as words', () => {
-    cache.put('a', 'INBOX', [record({ subject: 'Ticket label:urgent NEAR AND OR the end' })])
-    expect(search('label:urgent')).toEqual(['Ticket label:urgent NEAR AND OR the end'])
-    expect(search('NEAR AND "the')).toEqual(['Ticket label:urgent NEAR AND OR the end'])
+    cache.put('a', 'INBOX', [record({ subject: 'Ticket ref:urgent NEAR AND OR the end' })])
+    expect(search('ref:urgent')).toEqual(['Ticket ref:urgent NEAR AND OR the end'])
+    expect(search('NEAR AND "the')).toEqual(['Ticket ref:urgent NEAR AND OR the end'])
     expect(search('100%_')).toEqual([])
   })
 
@@ -423,6 +423,52 @@ describe('search in the copy', () => {
     expect(search('with:ben')).toEqual(['Lunch?', 'Re: Budget for Q3'])
     expect(search('with:dana@example.com')).toEqual(['The contract'])
     expect(search('budget -with:ben')).toEqual(['Budget for Q2', 'Budget for Q3'])
+  })
+
+  it('reads me as the account’s own addresses, not as the letters “me” in someone else’s', () => {
+    cache.put('a', 'INBOX', [
+      record({ subject: 'From James', from: { name: 'James Hale', address: 'james@example.com' } }),
+      record({ subject: 'From the members', from: { name: 'Club', address: 'members@club.org' }, to: [{ name: 'Me', address: 'alias@example.com' }] }),
+    ])
+    const own = ['me@example.com', 'alias@example.com']
+    const mine = (query) => subjects(cache.search('a', [{ path: 'INBOX' }, { path: 'Sent' }], query, new Date('2026-10-21T12:00:00Z'), own))
+    expect(mine('from:me')).toEqual(['Re: Budget for Q3'])
+    expect(mine('-from:me subject:from')).toEqual(['From James', 'From the members'])
+    expect(mine('to:me subject:from')).toEqual(['From James', 'From the members'])
+    expect(mine('to:me -to:me@example.com')).toEqual(['From the members'])
+  })
+
+  it('finds Gmail’s labels, as Gmail names them', () => {
+    cache.put('a', 'INBOX', [record({ subject: 'Labelled', labels: ['Work', 'Projects/Big Plan'] }), record({ subject: 'Mentions the label work' })])
+    expect(search('label:work')).toEqual(['Labelled'])
+    expect(search('label:projects-big-plan')).toEqual(['Labelled'])
+    expect(search('label:"Projects/Big Plan"')).toEqual(['Labelled'])
+    expect(search('label:wor')).toEqual([])
+  })
+
+  it('finds attachments by their names', () => {
+    cache.put('a', 'INBOX', [record({ uid: 300, subject: 'With a PDF', attachment: true }), record({ uid: 301, subject: 'About a pdf' })])
+    cache.putFiles('a', 'INBOX', new Map([[300, [{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }]]]))
+    expect(search('filename:pdf')).toEqual(['With a PDF'])
+    expect(search('filename:plan.pdf')).toEqual(['With a PDF'])
+    expect(search('filename:doc')).toEqual([])
+  })
+
+  it('answers a page at a time past the first 200, and says how many more there are', () => {
+    const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
+    cache.put('a', 'INBOX', many)
+    // The same messages in All Mail, as on Gmail, count once.
+    cache.put('a', 'All', many.map((m) => ({ ...m, uid: m.uid + 5000 })))
+    const places = [{ path: 'INBOX' }, { path: 'All' }]
+    const first = cache.searchPage('a', places, 'report')
+    expect(first.messages).toHaveLength(200)
+    expect(first.left).toBe(50)
+    const last = first.messages.at(-1)
+    const second = cache.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, id: last.messageId } })
+    expect(second).toMatchObject({ left: 0 })
+    expect(second.messages).toHaveLength(50)
+    expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(250)
+    expect([...first.messages, ...second.messages].every((m) => m.folder === 'INBOX')).toBe(true)
   })
 
   it('finds everything with no terms, newest first', () => {

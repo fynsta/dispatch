@@ -557,21 +557,37 @@ export function page(account, path, end, oldest = false, size = PAGE) {
 
 /**
  * Searches, newest first, in the folders the query's `in:` names, or else in the folder `path` and wherever else mail is kept:
- * All Mail on Gmail, which reads the query itself; Inbox, Done and Sent elsewhere, where query.js makes IMAP SEARCH of it.
- * A message in two of the folders shows once, from the first, so what is in the folder being looked at acts from there.
+ * All Mail on Gmail, which reads the query itself; Inbox, Done and Sent elsewhere, where query.js makes IMAP SEARCH of it,
+ * `me` there being one of `own`, the account's addresses. A message in two of the folders shows once, from the first, so
+ * what is in the folder being looked at acts from there.
  */
-export async function search(account, path, query, most = PAGE) {
+export async function search(account, path, query, own = [], most = PAGE) {
+  return (await searchPage(account, path, query, null, own, most)).messages
+}
+
+/**
+ * A page of what `search` finds: the newest of each folder, or with `at` ("imap:" and, by folder, the lowest UID shown)
+ * those below it, `most` of each; the cursor of the next page, and how many come after this one.
+ */
+export async function searchPage(account, path, query, at = null, own = [], most = PAGE) {
   const google = account.kind === 'google'
   const { text } = scope(query)
+  const below = at ? JSON.parse(String(at).slice('imap:'.length)) : null
   const found = []
+  const next = {}
+  let left = 0
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
+    if (below && !below[folder]) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
-    found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text), most)))
+    const page = await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, new Date(), own), below?.[folder], most)
+    found.push(...page.messages)
+    if (page.left) (next[folder] = page.lowest), (left += page.left)
   }
   const seen = new Set()
-  return found
+  const messages = found
     .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
+  return { messages, next: left ? `imap:${JSON.stringify(next)}` : null, left }
 }
 
 /**
@@ -627,19 +643,24 @@ export async function conversationFolders(account, path) {
 export function inConversation(account, folder, { threadId, ids = [] }) {
   const byId = ids.slice(0, 40).flatMap((id) => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
   if (!threadId && !byId.length) return []
-  return findIn(account, folder, threadId ? { threadId } : { or: byId })
+  return findIn(account, folder, threadId ? { threadId } : { or: byId }).then((found) => found.messages)
 }
 
 /** The messages in `folder` that came through a list, by its List-Id; the host's search finds the ID among the header's words. */
 export async function inList(account, folder, id) {
-  return (await findIn(account, folder, { header: { 'list-id': id } })).filter((m) => m.list === id)
+  return (await findIn(account, folder, { header: { 'list-id': id } })).messages.filter((m) => m.list === id)
 }
 
-/** The newest `most` of the messages in `folder` that match an ImapFlow search query. */
-function findIn(account, folder, query, most = PAGE) {
+/**
+ * The newest `most` of the messages in `folder` that match an ImapFlow search query, or those with a UID below `below`; how many
+ * older ones there are, and the lowest UID of those found.
+ */
+function findIn(account, folder, query, below = null, most = PAGE) {
   return inMailbox(account, folder, async (client) => {
-    const uids = (await client.search(query, { uid: true })) || []
-    return uids.length ? summaries(account, folder, await client.fetchAll(pack(uids.slice(-most)), SUMMARY, { uid: true })) : []
+    const uids = ((await client.search(query, { uid: true })) || []).filter((uid) => !below || uid < below).sort((a, b) => a - b)
+    const these = uids.slice(-most)
+    const messages = these.length ? await summaries(account, folder, await client.fetchAll(pack(these), SUMMARY, { uid: true })) : []
+    return { messages, left: uids.length - these.length, lowest: these[0] ?? null }
   })
 }
 

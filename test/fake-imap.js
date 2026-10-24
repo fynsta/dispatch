@@ -351,6 +351,8 @@ export class FakeImapFlow extends EventEmitter {
     if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
     if (query.threadId) return m.threadId === query.threadId
+    if (query.larger) return m.source.length > query.larger
+    if (query.smaller) return m.source.length < query.smaller
     if (query.header) {
       const fields = fieldsOf(m.source)
       return Object.entries(query.header).every(([name, value]) => (valueOf(fields, name) ?? '').toLowerCase().includes(value.toLowerCase()))

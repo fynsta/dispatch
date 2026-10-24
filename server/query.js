@@ -2,7 +2,9 @@
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
  *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  has:task  is:unread  is:read  is:starred  is:bulk
  *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent  rfc822msgid:<id@host>
- * each of them turned around by a leading -, and OR, in capitals, between two to find either. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
+ *   label:work  filename:pdf  larger:5M  smaller:100K  list:  deliveredto:  category:  is:important
+ * each of them turned around by a leading -, and OR, in capitals, between two to find either; `me` in from:, to:, cc:, bcc:
+ * and with: is the account's own addresses. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
  * to or copied to someone, and is:bulk, mail sent to many: newsletters, lists and what machines send. Other hosts get it as IMAP SEARCH.
  * `in:` says which folders to look in, for every host. has:task, mail a task not yet done was made from, is Dispatch's own
  * too, which `withTasks` turns into the Message-IDs of that mail before anything else reads the query.
@@ -103,22 +105,68 @@ export function ago(value, now) {
   return match ? new Date(now.getTime() - +match[1] * UNITS[match[2].toLowerCase()]) : null
 }
 
-/** One term as an ImapFlow search query, or null for one that is not a term (then it is searched for as text). */
-function criterion({ key, value }, now) {
+/** A size as Gmail takes it, in bytes: 5M, 100K, 2G or a number of bytes; null for what is none. */
+export function bytes(value) {
+  const match = value.match(/^(\d+(?:\.\d+)?)\s*([kmg]?)b?$/i)
+  return match ? Math.round(+match[1] * 1024 ** ' kmg'.indexOf(match[2].toLowerCase() || ' ')) : null
+}
+
+// Who `me` is, as from:me, to:me and the like say it: the account's own addresses.
+const isMe = (value) => value.toLowerCase() === 'me'
+
+// What the copy on this Mac can tell of `is:` and `has:`.
+const IS = new Set(['unread', 'read', 'starred', 'flagged', 'bulk'])
+// Gmail's operators the copy cannot answer, which the server is asked: the whole message's size, Gmail's categories, a
+// list's or a delivery's address.
+const SERVERS = new Set(['larger', 'smaller', 'size', 'category', 'list', 'deliveredto'])
+
+/**
+ * Whether a query has an operator the copy on this Mac cannot answer, so that the server is asked rather than its words
+ * looked for: larger:, smaller:, category:, list:, deliveredto:, is: and has: but for what the copy keeps, and label:
+ * where the host has no labels (`labels` false), as there it is the server's keywords.
+ */
+export function serversOnly(text, { labels = false } = {}) {
+  return tokens(text).some(({ key, value }) => {
+    if (!value) return false
+    if (SERVERS.has(key)) return true
+    if (key === 'is') return !IS.has(value.toLowerCase())
+    if (key === 'has') return !/^(attachments?|tasks?)$/i.test(value)
+    return key === 'label' && !labels
+  })
+}
+
+/** One term as an ImapFlow search query, or null for one that is not a term (then it is searched for as text); `own` the account's addresses, which `me` means. */
+function criterion({ key, value }, now, own = []) {
   if (!value) return null
+  const anyOf = (list) => (list.length > 1 ? { or: list } : list[0])
+  const whom = (field) => (isMe(value) && own.length ? anyOf(own.map((address) => ({ [field]: address }))) : { [field]: value })
   switch (key) {
     case null:
       return { text: value }
     case 'from':
     case 'cc':
     case 'bcc':
+      return whom(key)
     case 'subject':
       return { [key]: value }
     // As in Gmail, whom a message is to includes its Cc and Bcc.
     case 'to':
-      return { or: [{ to: value }, { cc: value }, { bcc: value }] }
+      return { or: [whom('to'), whom('cc'), whom('bcc')] }
     case 'with':
-      return { or: [{ from: value }, { to: value }, { cc: value }] }
+      return { or: [whom('from'), whom('to'), whom('cc')] }
+    case 'larger':
+    case 'size':
+    case 'smaller': {
+      const size = bytes(value)
+      return size == null ? null : { [key === 'smaller' ? 'smaller' : 'larger']: size }
+    }
+    case 'list':
+      return { header: { 'list-id': value } }
+    case 'deliveredto':
+      return { header: { 'delivered-to': value } }
+    // Where a host has no labels, its keywords are what come nearest.
+    case 'label':
+      return { keyword: value }
     // A message with attachments is, nearly always, multipart/mixed.
     case 'has':
       return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
@@ -155,10 +203,10 @@ function all(list) {
   }, null)
 }
 
-/** The query, without its `in:` terms, as an ImapFlow search query. */
-export function criteria(text, now = new Date()) {
+/** The query, without its `in:` terms, as an ImapFlow search query; `own` the account's addresses, which `me` means. */
+export function criteria(text, now = new Date(), own = []) {
   const one = (token) => {
-    const c = criterion(token, now) ?? { text: token.raw.replace(/^-/, '') }
+    const c = criterion(token, now, own) ?? { text: token.raw.replace(/^-/, '') }
     return token.negated ? { not: c } : c
   }
   const groups = clauses(text)

@@ -781,29 +781,48 @@ function once(messages, folders) {
 /**
  * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
  * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
- * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:,
+ * bcc: and with: (from, to or cc) in a name or address, `me` one of `own`, the account's addresses; subject: in the subject, label: among Gmail's labels,
+ * filename: in an attachment's name, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:,
  * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first;
  * at most `most` of them.
  */
-export function search(accountId, places, text, now = new Date(), most = FOUND) {
-  if (!db || !places.length) return []
+export function search(accountId, places, text, now = new Date(), own = [], most = FOUND) {
+  return searchPage(accountId, places, text, { now, own, most }).messages
+}
+
+/**
+ * A page of what `search` finds, the first or that after the message `after` ({ date, uid, id }, the last one shown), and
+ * how many messages come after it; `most` to a page.
+ */
+export function searchPage(accountId, places, text, { after = null, own = [], now = new Date(), most = FOUND } = {}) {
+  if (!db || !places.length) return { messages: [], left: 0 }
   const folders = places.map((p) => p.path)
   // A folder's mail, or with `outOf` only what is not in that folder as well.
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
-  const found = matching(text, now)
+  const found = matching(text, now, own)
   const where = ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`]
   const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params]
-  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, most * folders.length)
-  return withWoke(accountId, once(rows.map(summary), folders))
+  // After the last one shown, whose copy in another of the folders may come next.
+  const beyond = (at) => ({ sql: "(date, uid) < (?, ?) AND coalesce(message_id, '') != ?", params: [at.date, at.uid, at.id ?? ''] })
+  const from = after ? beyond(after) : { sql: '1', params: [] }
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, ...from.params, most * folders.length)
+  const messages = withWoke(accountId, once(rows.map(summary), folders))
     .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
     .slice(0, most)
+  if (messages.length < most) return { messages, left: 0 }
+  const last = messages.at(-1)
+  const rest = beyond({ date: last.date, uid: last.uid, id: last.messageId })
+  const left = db
+    .prepare(`SELECT count(DISTINCT coalesce(message_id, folder || ' ' || uid)) AS n FROM messages WHERE ${where.join(' AND ')} AND ${rest.sql}`)
+    .get(...params, ...rest.params).n
+  return { messages, left }
 }
 
 /** The messages a query finds, without its `in:` terms, as SQL on `messages`: every group of its terms, each of them one that OR joins. */
-function matching(text, now) {
+function matching(text, now, own = []) {
   const groups = clauses(text).map((group) => {
     const conditions = group.map((token) => {
-      const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
+      const condition = term(token, now, own) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
       return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
     })
     return { sql: `(${conditions.map((c) => c.sql).join(' OR ')})`, params: conditions.flatMap((c) => c.params) }
@@ -822,26 +841,44 @@ function words(text, prefix) {
   return { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] }
 }
 
-/** One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words). */
-function term({ key, value, raw }, now) {
+/**
+ * Whom a message is from or to, in its `columns`, as from: and to: name them: anyone with `value` in their name or address,
+ * or for `me` one of the account's addresses `own`, by the whole address.
+ */
+function whom(columns, value, own) {
+  const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
+  return { sql: `(${columns.flatMap((column) => values.map(() => `${column} LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => values.map(like)) }
+}
+
+/** One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words); `own` the account's addresses, which `me` means. */
+function term({ key, value, raw }, now, own = []) {
   if (!value) return null
   switch (key) {
     case null:
       return words(value, !raw.replace(/^-/, '').startsWith('"'))
     case 'from':
-      return contains('from_text', value)
+      return whom(['from_text'], value, own)
     case 'cc':
-      return contains('cc_text', value)
+      return whom(['cc_text'], value, own)
     case 'bcc':
-      return contains('bcc_text', value)
+      return whom(['bcc_text'], value, own)
     case 'subject':
       return contains('subject', value)
     // As in Gmail, whom a message is to includes its Cc and Bcc.
     case 'to':
-      return { sql: "(to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\' OR bcc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
+      return whom(['to_text', 'cc_text', 'bcc_text'], value, own)
     // Mail with someone: from them, or to or copied to them.
     case 'with':
-      return { sql: "(from_text LIKE ? ESCAPE '\\' OR to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
+      return whom(['from_text', 'to_text', 'cc_text'], value, own)
+    // Gmail's labels, by their folders' paths, whatever their case; as in Gmail, a - may stand for a / or a space.
+    case 'label':
+      return {
+        sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE lower(value) = ? OR replace(replace(lower(value), '/', '-'), ' ', '-') = ?)",
+        params: [value.toLowerCase(), value.toLowerCase().replace(/[\s/]/g, '-')],
+      }
+    // An attachment by its name, or part of it, as filename:pdf finds PDFs.
+    case 'filename':
+      return { sql: "EXISTS (SELECT 1 FROM json_each(messages.files) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '\\')", params: [like(value)] }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
     // Gmail's own: the message with that Message-ID, with or without its angle brackets.

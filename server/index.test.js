@@ -18,6 +18,7 @@ import { startServer } from './index.js'
 
 const mocks = vi.hoisted(() => {
   const { fn } = vi
+  const search = fn(async () => [])
   return {
     mail: {
       watch: fn(),
@@ -25,7 +26,9 @@ const mocks = vi.hoisted(() => {
       verify: fn(async () => {}),
       folders: fn(async () => []),
       page: fn(async () => ({ messages: [], next: null })),
-      search: fn(async () => []),
+      search,
+      // A page of the server's search, as `search` finds it.
+      searchPage: fn(async (account, path, query, at, own, most) => ({ messages: await search(account, path, query, own, most), next: null, left: 0 })),
       message: fn(),
       conversation: fn(async () => []),
       discardDraft: fn(async () => {}),
@@ -241,7 +244,7 @@ describe('Shortcuts', () => {
     account('me@example.com')
     mail.search.mockResolvedValue([found(1, '2026-10-20T10:00:00.000Z'), found(2, '2026-10-22T10:00:00.000Z', { seen: true }), found(3, '2026-10-21T10:00:00.000Z', { messageId: null })])
     const { body } = await ask('find?q=from%3Aanna&limit=5')
-    expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna', undefined)
+    expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna', [], undefined)
     expect(body.messages.map((m) => m.subject)).toEqual(['Message 2', 'Message 1'])
     expect(body.messages[0]).toEqual({
       link: 'dispatch://message?id=%3Cm2%40example.com%3E&account=me%40example.com',
@@ -618,11 +621,11 @@ describe('folders and messages', () => {
 
   it('hands over all a search finds, not the first fifty', async () => {
     const one = account('one@example.com')
-    mail.search.mockImplementation(async (a, path, q, most) => Array.from({ length: Math.min(most ?? 50, 120) }, (_, i) => summary(a.id, i + 1, '2026-10-01T00:00:00.000Z')))
+    mail.search.mockImplementation(async (a, path, q, own, most) => Array.from({ length: Math.min(most ?? 50, 120) }, (_, i) => summary(a.id, i + 1, '2026-10-01T00:00:00.000Z')))
     expect((await api('messages?q=lunch')).body.messages).toHaveLength(50)
     const { body } = await api(`every?account=${one.id}&q=lunch`)
     expect(body.messages).toHaveLength(120)
-    expect(mail.search.mock.calls.at(-1).slice(2)).toEqual(['lunch', 10000])
+    expect(mail.search.mock.calls.at(-1).slice(2)).toEqual(['lunch', [], 10000])
   })
 
   it('lists a split of the inbox as its search there, until the inbox is all in the copy', async () => {

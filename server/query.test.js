@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clauses, criteria, day, forGmail, matches, matchesEvent, scope, tokens, withTasks } from './query.js'
+import { bytes, clauses, criteria, day, forGmail, matches, matchesEvent, scope, serversOnly, tokens, withTasks } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -112,10 +112,38 @@ describe('criteria', () => {
     expect(criteria('OR budget OR')).toEqual({ or: [{ text: 'OR', or: [{ text: 'budget' }] }, { text: 'OR budget' }] })
   })
 
+  it('reads me as the account’s own addresses, not as the letters “me”', () => {
+    const own = ['me@example.com', 'sales@example.com']
+    expect(criteria('from:me', NOW, own)).toEqual({ or: [{ from: 'me@example.com' }, { from: 'sales@example.com' }] })
+    expect(criteria('cc:me', NOW, ['me@example.com'])).toEqual({ cc: 'me@example.com' })
+    expect(criteria('to:me', NOW, ['me@example.com'])).toEqual({ or: [{ to: 'me@example.com' }, { cc: 'me@example.com' }, { bcc: 'me@example.com' }] })
+  })
+
+  it('reads sizes, lists, deliveries and, where the host has no labels, keywords', () => {
+    expect(criteria('larger:5M')).toEqual({ larger: 5 * 1024 * 1024 })
+    expect(criteria('size:100K')).toEqual({ larger: 100 * 1024 })
+    expect(criteria('smaller:2000')).toEqual({ smaller: 2000 })
+    expect(criteria('list:news.example.com')).toEqual({ header: { 'list-id': 'news.example.com' } })
+    expect(criteria('deliveredto:me@example.com')).toEqual({ header: { 'delivered-to': 'me@example.com' } })
+    expect(criteria('label:work')).toEqual({ keyword: 'work' })
+    expect(bytes('1.5m')).toBe(1.5 * 1024 * 1024)
+    expect(bytes('big')).toBeNull()
+  })
+
   it('searches for what is not a term as text', () => {
-    expect(criteria('label:work')).toEqual({ text: 'label:work' })
+    expect(criteria('larger:huge')).toEqual({ text: 'larger:huge' })
     expect(criteria('before:someday')).toEqual({ text: 'before:someday' })
     expect(criteria('-has:rocket')).toEqual({ not: { text: 'has:rocket' } })
+  })
+})
+
+describe('serversOnly', () => {
+  it('names the operators the copy on this Mac cannot answer', () => {
+    for (const q of ['larger:5M', 'smaller:1M', 'category:promotions', 'is:important', 'has:drive', 'list:news', 'deliveredto:me', 'budget -is:snoozed']) expect(serversOnly(q)).toBe(true)
+    for (const q of ['budget', 'from:me', 'is:unread', 'has:attachment', 'filename:pdf', 'http://example.com', 'subject:"re: lunch"']) expect(serversOnly(q)).toBe(false)
+    // Labels are Gmail's, which the copy keeps; elsewhere the server's keywords.
+    expect(serversOnly('label:work', { labels: true })).toBe(false)
+    expect(serversOnly('label:work')).toBe(true)
   })
 })
 
