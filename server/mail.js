@@ -530,9 +530,9 @@ async function roleOf(account, path) {
 /**
  * The newest messages up to sequence number `end`, and where the next older page ends; or with `oldest` the oldest after
  * the UID `end` ("after:uid"), as mail moved away from the start of the folder moves the sequence numbers after it, and
- * the cursor of the next page. With how many come after the page.
+ * the cursor of the next page. With how many come after the page, of `size` messages.
  */
-export function page(account, path, end, oldest = false) {
+export function page(account, path, end, oldest = false, size = PAGE) {
   return inMailbox(account, path, async (client) => {
     // A mailbox that stayed open may have grown since; NOOP brings its count up to date before the first page.
     if (end == null) await client.noop()
@@ -541,7 +541,7 @@ export function page(account, path, end, oldest = false) {
       if (exists < 1) return { messages: [], next: null, left: 0 }
       const from = end == null ? 1 : Number(String(end).slice('after:'.length)) + 1
       const uids = ((await client.search({ uid: `${from}:*` }, { uid: true })) || []).filter((uid) => uid >= from).sort((a, b) => a - b)
-      const these = uids.slice(0, PAGE)
+      const these = uids.slice(0, size)
       if (!these.length) return { messages: [], next: null, left: 0 }
       const fetched = await client.fetchAll(these.join(','), SUMMARY, { uid: true })
       const left = uids.length - these.length
@@ -549,7 +549,7 @@ export function page(account, path, end, oldest = false) {
     }
     const last = Math.min(end ?? exists, exists)
     if (last < 1) return { messages: [], next: null, left: 0 }
-    const first = Math.max(1, last - PAGE + 1)
+    const first = Math.max(1, last - size + 1)
     const fetched = await client.fetchAll(`${first}:${last}`, SUMMARY)
     return { messages: await summaries(account, path, fetched), next: first > 1 ? first - 1 : null, left: first - 1 }
   })
@@ -560,13 +560,13 @@ export function page(account, path, end, oldest = false) {
  * All Mail on Gmail, which reads the query itself; Inbox, Done and Sent elsewhere, where query.js makes IMAP SEARCH of it.
  * A message in two of the folders shows once, from the first, so what is in the folder being looked at acts from there.
  */
-export async function search(account, path, query) {
+export async function search(account, path, query, most = PAGE) {
   const google = account.kind === 'google'
   const { text } = scope(query)
   const found = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
-    found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text))))
+    found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text), most)))
   }
   const seen = new Set()
   return found
@@ -635,11 +635,11 @@ export async function inList(account, folder, id) {
   return (await findIn(account, folder, { header: { 'list-id': id } })).filter((m) => m.list === id)
 }
 
-/** The newest of the messages in `folder` that match an ImapFlow search query. */
-function findIn(account, folder, query) {
+/** The newest `most` of the messages in `folder` that match an ImapFlow search query. */
+function findIn(account, folder, query, most = PAGE) {
   return inMailbox(account, folder, async (client) => {
     const uids = (await client.search(query, { uid: true })) || []
-    return uids.length ? summaries(account, folder, await client.fetchAll(pack(uids.slice(-PAGE)), SUMMARY, { uid: true })) : []
+    return uids.length ? summaries(account, folder, await client.fetchAll(pack(uids.slice(-most)), SUMMARY, { uid: true })) : []
   })
 }
 

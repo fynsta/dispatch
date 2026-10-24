@@ -281,6 +281,29 @@ export class FakeServer {
     }
   }
 
+  /** The messages of the view or search the params name, newest first or oldest. */
+  private listed(params: URLSearchParams) {
+    const account = params.get('account')
+    const folder = params.get('folder') ?? 'INBOX'
+    // With a role, each account's folder with that role.
+    const role = params.get('role')
+    // Where to look, in:, is the folder's: the words are the rest.
+    const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
+    const inView = (m: Summary) =>
+      role ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) : account === FEEDS ? this.inFeedView(folder, m) : m.folder === folder
+    // An inbox lists what its splits leave, or with `split` that split's mail.
+    const inbox = !role && !params.get('folder') && !q && account !== FEEDS
+    const split = params.get('split') ?? ''
+    return this.mail
+      .filter((m) => {
+        // A message by its Message-ID, in any folder, as a task's or a link's conversation is found.
+        const id = q?.match(/^rfc822msgid:<?([^>]*)>?$/)?.[1]
+        if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
+        return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
+      })
+      .sort(params.get('order') === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst)
+  }
+
   private find(params: URLSearchParams) {
     return this.mail.find((m) => m.accountId === params.get('account') && m.folder === params.get('folder') && m.uid === Number(params.get('uid')))
   }
@@ -694,33 +717,17 @@ export class FakeServer {
       return { answer: body.answer }
     },
     'GET messages': ({ params }) => {
-      const account = params.get('account')
-      const folder = params.get('folder') ?? 'INBOX'
-      // With a role, each account's folder with that role.
-      const role = params.get('role')
-      // Where to look, in:, is the folder's: the words are the rest.
-      const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
-      const inView = (m: Summary) =>
-        role ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) : account === FEEDS ? this.inFeedView(folder, m) : m.folder === folder
-      // An inbox lists what its splits leave, or with `split` that split's mail.
-      const inbox = !role && !params.get('folder') && !q && account !== FEEDS
-      const split = params.get('split') ?? ''
-      const messages = this.mail
-        .filter((m) => {
-          // A message by its Message-ID, in any folder, as a task's or a link's conversation is found.
-          const id = q?.match(/^rfc822msgid:<?([^>]*)>?$/)?.[1]
-          if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
-          return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
-        })
-        .sort(params.get('order') === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst)
+      const messages = this.listed(params)
       if (this.pageSize === Infinity) return { messages, cursor: null, errors: this.errors }
       // Paged as the server pages, after the message the cursor names, with how many come after the page.
       const after = Object.values(JSON.parse(params.get('cursor') ?? '{}'))[0]
       const from = after ? messages.findIndex((m) => m.id === after) + 1 : 0
       const page = messages.slice(from, from + this.pageSize)
       const left = messages.length - from - page.length
-      return { messages: page, cursor: left ? { [account ?? 'all']: page.at(-1)!.id } : null, errors: this.errors, left }
+      return { messages: page, cursor: left ? { [params.get('account') ?? 'all']: page.at(-1)!.id } : null, errors: this.errors, left }
     },
+    // Every message of a view or search, unpaged.
+    'GET every': ({ params }) => ({ messages: this.listed(params), errors: this.errors }),
     'GET message': ({ params }) => {
       const m = this.find(params)
       if (!m) throw new Refusal('This message is gone; it may have been moved.')

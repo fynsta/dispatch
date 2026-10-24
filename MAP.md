@@ -72,6 +72,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Gmail labels | `/api/labels`, `mail.js` | `app/useTriage.ts` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |
 | Clear Trash | `/api/folders/empty`, `mail.js` (`emptyFolder`) | `app/folders.tsx` (`clearTrash`), `App.tsx` (`trashesOfView`), `MessageList.tsx` (`banner`), `Confirm.tsx` |
 | Deleting for good from Trash, held keys, the selection pinned | `mail.js` (`expunge`, safe without UIDPLUS) | `app/useTriage.ts` (`remove`), `App.tsx` (`ONCE`), `app/useMailList.ts` (`movedUnder`), `Confirm.tsx` (`waiting`, `ARMING`) |
+| Picking every conversation of a view or search, loaded or not (⌘A) | `index.js` (`/api/every`, `viewOf`, `EVERY`), `sources.js` (`page`'s `size`, `search`'s `most`) | `app/useMailList.ts` (`pickAll`, `everything`, `all`, `targets`), `App.tsx` (`select-all`, `PickAll`, `gathering`) |
 | Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `app/useTriage.ts` (`snooze`) |
 | Mute, and muting a mailing list (an entry with its List-Id) | `mute.js`, `mail.js` (`inList`) | `app/useTriage.ts` (`toggleMute`, `toggleMuteList`), `App.tsx` (`listCommands`) |
 | Mailing lists: List-Id and List-Post read, "via" a list after the sender, ⇧L replying to it | `lists.js` (`listOf`, `listIdOf`), `mail.js` (`summaries`' `list`), `sources.js` (`message`'s `list`) | `drafts.ts` (`replyDraft`'s `list`), `Reader.tsx` (`lists`), `app/useCompose.ts` (`reply`), `app/useTriage.ts` (`mailingListOf`) |

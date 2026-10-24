@@ -342,6 +342,8 @@ export default {
   'Copy address': 'Adresse kopieren',
   More: 'Mehr',
   '{n} selected': '{n} ausgewählt',
+  'Selecting all…': 'Alle werden ausgewählt…',
+  'Selected the newest {n} of each account': 'Die neuesten {n} jedes Kontos ausgewählt',
   'Mark read': 'Als gelesen markieren',
   '{n} of {total}': '{n} von {total}',
   Previous: 'Vorherige',

@@ -618,7 +618,7 @@ export function page(path, at, oldest = false) {
  * Searches a feed, or with any other folder every item not deleted, for words and the terms of query.js that items have:
  * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
  */
-export function search(path, text, now = new Date()) {
+export function search(path, text, now = new Date(), most = FOUND) {
   const where = [ofFeeds(path)]
   for (const group of clauses(text)) {
     const conditions = group
@@ -630,7 +630,7 @@ export function search(path, text, now = new Date()) {
   }
   const rows = data()
     .prepare(`${SELECT} WHERE ${where.map((w) => `(${w.sql})`).join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`)
-    .all(...where.flatMap((w) => w.params), FOUND)
+    .all(...where.flatMap((w) => w.params), most)
   return rows.map((row) => summary(row, path))
 }
 

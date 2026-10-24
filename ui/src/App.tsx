@@ -315,6 +315,9 @@ export function App() {
     setConversationAsked,
     checked,
     setChecked,
+    all,
+    gathering,
+    pickAll,
     pendingOpen,
     keepOpen,
     oldestOnTop,
@@ -1201,7 +1204,7 @@ export function App() {
         if (!openThread) check(index)
         return true
       case 'select-all':
-        if (!openThread) setChecked(new Set(threads.map((t) => t.id)))
+        if (!openThread) pickAll()
         return true
       case 'open':
         if (!openThread) open(index)
@@ -1477,7 +1480,7 @@ export function App() {
             : (splitShown?.name ?? t('Inbox'))
   const subtitle = searching ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
-  const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
+  const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
   // What the toolbar's actions apply to, in the list.
   const listed = openThread ? [] : targets()
   const marksRead = listed.some((t) => !t.seen)
@@ -1525,7 +1528,7 @@ export function App() {
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
-    { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
+    { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => pickAll() },
     ...(mailOnly
       ? [
           { id: 'move', label: t('Move to folder'), group: t('Actions'), keys: k('move'), run: () => chooseFolder(targets()) },
@@ -1956,8 +1959,9 @@ export function App() {
             </div>
           ) : inContacts ? null : (
             <div className="actions">
-              <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
-              {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
+              <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
+              {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
+              {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
               <span className="divider" />
               {/* In Drafts, Sent, Done, Spam or Trash, or with only such mail picked, there is nothing to mark done. */}
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}

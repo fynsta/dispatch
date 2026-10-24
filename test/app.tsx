@@ -55,7 +55,8 @@ export async function start(server = inbox()) {
     if (document.querySelector('.welcome-start')) return
     const [first] = server.requests('GET messages')
     expect(first?.result).toBeDefined()
-    expect(document.querySelector('.spinner')).toBeNull()
+    // The spinner at the list's foot says more pages are there, not that the first is still to come.
+    expect(document.querySelector('.spinner:not(.end .spinner)')).toBeNull()
     expect(first.result.messages.length ? document.querySelector('.row') : document.querySelector('.empty')).toBeTruthy()
   })
   return server

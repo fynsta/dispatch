@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebarRow, sidebar, folderItems, dragTo, openFolder, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, typeInPalette, sidebarRow, sidebar, folderItems, dragTo, openFolder, runCommand, toasted } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, moved into folders, printed, imported and exported.
 
@@ -288,6 +288,40 @@ describe('picking several', () => {
     expect(server.requests('POST move')[0].body.items).toHaveLength(4)
     await toasted('3 marked done')
     expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+  })
+
+  /** The inbox with 45 more unread notices, Notice 1 the oldest, paged 20 at a time, as the server pages it. */
+  function longInbox() {
+    const server = inbox()
+    server.pageSize = 20
+    for (let i = 1; i <= 45; i++) server.mail.push(mail({ subject: `Notice ${i}`, date: new Date(Date.UTC(2026, 9, 1, i)).toISOString() }))
+    return server
+  }
+
+  it('picks every conversation of the folder with ⌘A, not only the pages loaded, and acts on all of them', async () => {
+    const server = await start(longInbox())
+    const unread = server.in('INBOX').filter((m) => !m.seen).length
+    press('a', { metaKey: true })
+    await waitFor(() => expect(picked()).toBe(48))
+    expect(rows().length).toBeLessThan(48)
+    press('U', { shiftKey: true })
+    expect(server.requests('POST flag')[0].body).toMatchObject({ flag: 'seen', value: true })
+    expect(server.requests('POST flag')[0].body.items).toHaveLength(unread)
+  })
+
+  it('picks all a search finds with the bar’s box, and lets go of them as one is unpicked', async () => {
+    const server = await start(longInbox())
+    press('/')
+    await userEvent.type(searchField()!, 'notice{Enter}')
+    await waitFor(() => expect(subjects()[0]).toBe('Notice 45'))
+    fireEvent.click(header().getByRole('checkbox', { name: 'Select all' }))
+    await waitFor(() => expect(picked()).toBe(45))
+    expect(server.requests('GET every')[0].params.get('q')).toBe('notice')
+    press('x')
+    const left = rows().length - 1
+    expect(picked()).toBe(left)
+    fireEvent.click(header().getByRole('button', { name: 'Done' }))
+    expect(server.requests('POST move')[0].body.items).toHaveLength(left)
   })
 
   it('acts on what is picked with keys too', async () => {

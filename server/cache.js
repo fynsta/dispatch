@@ -782,9 +782,10 @@ function once(messages, folders) {
  * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
  * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
  * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:,
- * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first.
+ * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first;
+ * at most `most` of them.
  */
-export function search(accountId, places, text, now = new Date()) {
+export function search(accountId, places, text, now = new Date(), most = FOUND) {
   if (!db || !places.length) return []
   const folders = places.map((p) => p.path)
   // A folder's mail, or with `outOf` only what is not in that folder as well.
@@ -792,10 +793,10 @@ export function search(accountId, places, text, now = new Date()) {
   const found = matching(text, now)
   const where = ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`]
   const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params]
-  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, FOUND * folders.length)
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, most * folders.length)
   return withWoke(accountId, once(rows.map(summary), folders))
     .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
-    .slice(0, FOUND)
+    .slice(0, most)
 }
 
 /** The messages a query finds, without its `in:` terms, as SQL on `messages`: every group of its terms, each of them one that OR joins. */

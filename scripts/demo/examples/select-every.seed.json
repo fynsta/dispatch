@@ -1,0 +1,524 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 30
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe numbers are in.\n\nJonas",
+      "minutesAgo": 95
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #84",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 180
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #83",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 240
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #82",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 300
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #81",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 360
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #80",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 420
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #79",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 480
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #78",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 540
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #77",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 600
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #76",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 660
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #75",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 720
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #74",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 780
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #73",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 840
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #72",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 900
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #71",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 960
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #70",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1020
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #69",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1080
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #68",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1140
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #67",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1200
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #66",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1260
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #65",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1320
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #64",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1380
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #63",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1440
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #62",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1500
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #61",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1560
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #60",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1620
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #59",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1680
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #58",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1740
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #57",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1800
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #56",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1860
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #55",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1920
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #54",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 1980
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #53",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2040
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #52",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2100
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #51",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2160
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #50",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2220
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #49",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2280
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #48",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2340
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #47",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2400
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #46",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2460
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #45",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2520
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #44",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2580
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #43",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2640
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #42",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2700
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #41",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2760
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #40",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2820
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #39",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2880
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #38",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 2940
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #37",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3000
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #36",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3060
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #35",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3120
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #34",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3180
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #33",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3240
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #32",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3300
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #31",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3360
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #30",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3420
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #29",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3480
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #28",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3540
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #27",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3600
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #26",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3660
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #25",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3720
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #24",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3780
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #23",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3840
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #22",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3900
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #21",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 3960
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #20",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4020
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #19",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4080
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #18",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4140
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #17",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4200
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #16",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4260
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #15",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4320
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #14",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4380
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #13",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4440
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: markets open higher #12",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4500
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: rain over the weekend #11",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4560
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: a new train line #10",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4620
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: what to read #9",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4680
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: the week in review #8",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4740
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: five ideas #7",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4800
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: city council news #6",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4860
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: a chart of the day #5",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4920
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: tools we like #4",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 4980
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: quiet trading #3",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 5040
+    },
+    {
+      "from": "The Morning Brief <brief@news.test.local>",
+      "subject": "The Morning Brief: election notes #2",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 5100
+    },
+    {
+      "from": "Product Digest <digest@news.test.local>",
+      "subject": "Product Digest: new releases #1",
+      "text": "Today's issue.\n\nRead it in your browser.",
+      "minutesAgo": 5160
+    }
+  ]
+}

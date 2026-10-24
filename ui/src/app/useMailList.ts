@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { api, CONTACTS, FEEDS, query, type Account, type Cursor, type Page, type Settings, type Summary } from '../api'
 import type { View } from '../Sidebar'
 import { hideSplash } from '../splash'
+import { t } from '../i18n'
 import { threadsOf, type Thread } from '../threads'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 
@@ -26,6 +27,11 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const [conversationAsked, setConversationAsked] = useState(0)
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
+  // Every conversation of the view or search, loaded or not, picked with ⌘A: what actions take while all those loaded
+  // stay picked. `gathering` while they come, and a new view or search leaves them, also as they come.
+  const [everything, setEverything] = useState<Thread[] | null>(null)
+  const [gathering, setGathering] = useState(false)
+  const shownAt = useRef(0)
   const cursor = useRef<Cursor | null>(null)
   const loadId = useRef(0)
   const anchor = useRef<number | null>(null)
@@ -159,6 +165,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     lastIndex.current = 0
     setReading(false)
     setChecked(new Set())
+    shownAt.current++
     // The last view's mail makes way for the spinner, rather than standing in for this one until it loads.
     setMessages([])
     setHasMore(false)
@@ -201,9 +208,39 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     if (reading && !openThread) setReading(false)
   }, [reading, openThread])
 
-  /** What an action applies to: the open conversation, or those picked with X, or else the selected one. */
+  // All of the list picked, which may have more than it has loaded: what a search finds beyond the first, or the pages below.
+  const allPicked = threads.length > 0 && threads.every((t) => checked.has(t.id))
+  const more = (hasMore || Boolean(search)) && threads.length > 0 && view.account !== CONTACTS
+  const all = allPicked ? everything : null
+  useEffect(() => {
+    if (!allPicked) setEverything(null)
+  }, [allPicked])
+
+  /** ⌘A: every conversation the view or search has, loaded or not; those loaded at once, the rest as they come. */
+  async function pickAll() {
+    setChecked(new Set(threads.map((t) => t.id)))
+    if (!more || all || gathering) return
+    const at = shownAt.current
+    setGathering(true)
+    try {
+      const found = await api<{ messages: Summary[]; more?: boolean; errors: Page['errors'] }>(
+        `every?${query({ account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })}`,
+      )
+      if (at !== shownAt.current) return
+      setEverything(threadsOf(found.messages))
+      found.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+      if (found.more) notify(t('Selected the newest {n} of each account', { n: (10000).toLocaleString() }))
+    } catch (e) {
+      notify((e as Error).message)
+    } finally {
+      setGathering(false)
+    }
+  }
+
+  /** What an action applies to: the open conversation, or those picked with X (all of the view's, if picked), or else the selected one. */
   function targets(): Thread[] {
     if (openThread) return [openThread]
+    if (all) return all
     const picked = threads.filter((t) => checked.has(t.id))
     return picked.length ? picked : current ? [current] : []
   }
@@ -270,6 +307,9 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     setConversationAsked,
     checked,
     setChecked,
+    all,
+    gathering,
+    pickAll,
     pendingOpen,
     keepOpen,
     oldestOnTop,

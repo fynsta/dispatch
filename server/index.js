@@ -811,22 +811,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
   // account without one is left out.
   app.get('/api/messages', async (req, res) => {
-    const { account, folder, role, q, deep } = req.query
+    const { q, deep } = req.query
     // Oldest first, the list starts at a folder's oldest and pages forward in time.
     const oldest = req.query.order === 'oldest'
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
-    // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
-    const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
-    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, req.query.split) : null)
-    const accounts = account ? [] : listAccounts()
-    const paths = role ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
-    const all = account ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i])
-    const pathOf = (source) => (role ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined)
+    const { all, pathOf, splitOf } = await viewOf(req.query)
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
-      const path = folder ?? pathOf(source) ?? 'INBOX'
-      if (q) return { accountId: source.id, ...(await source.search(path, withTaskMail(q), Boolean(deep))), next: null }
-      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id], splitOf(source), oldest)) }
+      if (q) return { accountId: source.id, ...(await source.search(pathOf(source), withTaskMail(q), Boolean(deep))), next: null }
+      return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
     const newest = (a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
@@ -840,6 +833,52 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       ...(results.some((r) => r.deeper) && { deeper: true }),
     })
   })
+
+  // Every message a view or a search has, not a page of it, for acting on all of them: what a search finds in the copy
+  // and on the servers both, up to EVERY an account, newest first; `more` where an account has more than that.
+  app.get('/api/every', async (req, res) => {
+    const { q } = req.query
+    const { all, pathOf, splitOf } = await viewOf(req.query)
+    const results = await perAccount(q ? 'search' : 'messages', all, async (source) => {
+      const path = pathOf(source)
+      if (q) {
+        const found = await source.search(path, withTaskMail(q), false, EVERY)
+        const deeper = found.deeper ? (await source.search(path, withTaskMail(q), true, EVERY)).messages : []
+        const messages = [...found.messages, ...deeper.filter((m) => !found.messages.some((f) => f.id === m.id || (m.messageId && f.messageId === m.messageId)))]
+        return { messages: messages.slice(0, EVERY), more: messages.length > EVERY || found.messages.length === EVERY }
+      }
+      const messages = []
+      let at
+      do {
+        const page = await source.page(path, at, splitOf(source), false, EVERY)
+        messages.push(...page.messages)
+        at = page.next
+      } while (at != null && messages.length < EVERY)
+      return { messages: messages.slice(0, EVERY), more: at != null }
+    })
+    const newest = (a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+    res.json({
+      messages: results.flatMap((r) => r.messages ?? []).sort(newest),
+      ...(results.some((r) => r.more) && { more: true }),
+      errors: results.filter((r) => r.error),
+    })
+  })
+
+  /**
+   * The sources a view lists, from `account`, `folder`, `role` and `split` as the UI asks for them, with each one's folder
+   * and split. Without an account, every account's inbox, or with `role` each account's folder with that role, such as
+   * Sent; an account without one is left out.
+   */
+  async function viewOf({ account, folder, role, split, q }) {
+    // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
+    const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
+    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, split) : null)
+    const accounts = account ? [] : listAccounts()
+    const paths = role ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
+    const all = account ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i])
+    const pathOf = (source) => folder ?? (role ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined) ?? 'INBOX'
+    return { all, pathOf, splitOf }
+  }
 
   // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
   app.get('/api/message', async (req, res) => {
@@ -2404,6 +2443,9 @@ function writtenTo() {
   written = { at: Date.now(), addresses: cache.recipients(places) }
   return written.addresses
 }
+
+/** The most messages of an account that acting on everything a view or search has takes (/api/every). */
+const EVERY = 10000
 
 /** A job's time, which must be one Date can read, or it would never come due. */
 const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
