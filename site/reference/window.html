@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="The sidebar, folders, labels, more windows, the person panel, People, address books, VoiceOver and contrast, and Settings." />
+    <meta name="description" content="The sidebar, folders, labels, more windows, the person panel, People, address books, text size and Settings." />
     <meta name="theme-color" content="#ffffff" />
     <title>The window and settings · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,12 +25,12 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>The window and settings<span>.</span></h1>
-          <p class="bio">The sidebar, folders, labels, more windows, the person panel, People, address books, VoiceOver and contrast, and Settings.</p>
+          <p class="bio">The sidebar, folders, labels, more windows, the person panel, People, address books, text size and Settings.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#sidebar">Sidebar</a></li><li><a href="#folders-of-your-own">Folders of your own</a></li><li><a href="#gmail-labels">Gmail labels</a></li><li><a href="#shared-folders">Folders others share</a></li><li><a href="#more-windows">More windows</a></li><li><a href="#the-person-panel">The person panel</a></li><li><a href="#people">People</a></li><li><a href="#address-books">Address books</a></li><li><a href="#voiceover-and-contrast">VoiceOver and contrast</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#sidebar">Sidebar</a></li><li><a href="#folders-of-your-own">Folders of your own</a></li><li><a href="#gmail-labels">Gmail labels</a></li><li><a href="#shared-folders">Folders others share</a></li><li><a href="#more-windows">More windows</a></li><li><a href="#the-person-panel">The person panel</a></li><li><a href="#people">People</a></li><li><a href="#address-books">Address books</a></li><li><a href="#text-size">Text size</a></li></ol></div>
         </section>
 
         <section id="window">
@@ -42,41 +42,35 @@
           <div class="prose">
             <h3 id="sidebar">Sidebar</h3>
             <p>
-              <kbd>G</kbd> keys go to folders, <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> step between inboxes, and <kbd>⌃⌘S</kbd> hides it.
-            </p>
-            <p>
-              The gear beside an account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, sets its name and color. For a Google or Microsoft account it also lists what the provider allows beyond mail; <strong>Ask</strong> signs in for one and <strong>Allow everything</strong> for all. <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon.
+              <kbd>G</kbd> keys go to folders, <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> step between inboxes, and <kbd>⌃⌘S</kbd> hides it. <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon.
             </p>
 
             <h3 id="folders-of-your-own">Folders of your own</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> change your folders, and so does a right-click on one in the sidebar, which also exports it as mbox, imports mail into it and clears Trash. <kbd>V</kbd> makes a folder too: type a new name and <kbd>↵</kbd> on <strong>New folder</strong> moves the conversation there. <strong>Clear Trash of all accounts</strong> clears every account's.
+              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> change your folders; a right-click on one also exports it as mbox or imports mail into it. In <kbd>V</kbd>, type a new name and <kbd>↵</kbd> on <strong>New folder</strong> moves the conversation there. <kbd>⌘K</kbd> → <strong>Clear Trash of all accounts</strong> clears every account's.
             </p>
 
             <h3 id="gmail-labels">Gmail labels</h3>
             <p>
-              <kbd>L</kbd>, <kbd>⌘K</kbd> → <strong>Label</strong> or the toolbar's Label ticks Gmail labels on and off, and <strong>New label</strong> makes one. <kbd>Z</kbd> puts them back; <kbd>V</kbd> still moves, as Gmail's Move to does.
+              <kbd>L</kbd> ticks Gmail labels on and off.
             </p>
 
             <h3 id="shared-folders">Folders others share</h3>
             <p>
-              Folders someone shares with you on your mail server show under <strong>Shared</strong>, their inbox by their address. You can do there only what they let you: in one shared to be read, mail can't be marked done, moved or deleted. Done and Delete take their mail to their own Done folder and Trash, once they share those too. <kbd>H</kbd> there is <strong>Snooze for me</strong>: the mail stays where the others see it and leaves only your list until its time. Mute is for your own mail.
+              <kbd>H</kbd> in a folder someone shares with you is <strong>Snooze for me</strong>: the mail leaves only your list.
             </p>
 
             <h3 id="more-windows">More windows</h3>
             <p>
-              <kbd>⌘N</kbd> opens another Dispatch window. <kbd>⇧⌘O</kbd>, or the window button while reading, opens the conversation alone in a window of its own, and <kbd>Esc</kbd> closes it. Calendar, Tasks, People and folders open alone too, from right-click → <strong>Open in a new window</strong>.
+              <kbd>⌘N</kbd> opens another Dispatch window and <kbd>⇧⌘O</kbd> the conversation alone in one. Calendar, Tasks, People and folders open alone from right-click → <strong>Open in a new window</strong>.
             </p>
 
             <h3 id="the-person-panel">The person panel</h3>
-            
             <ul>
               <li><kbd>I</kbd> hides or shows it.</li>
               <li><kbd>[</kbd> and <kbd>]</kbd> go through the others in the conversation.</li>
               <li><kbd>⇧I</kbd> goes into it, where <kbd>J</kbd>/<kbd>K</kbd>, <kbd>Enter</kbd>, <kbd>C</kbd> and <kbd>/</kbd> open, write and search; <kbd>⇧I</kbd> again comes out.</li>
-              <li>A click on someone's name or picture in a message shows them in it.</li>
-              <li>A click on their picture or name, the <strong>…</strong> or <kbd>.</kbd> shows what can be done with them, as below.</li>
-              <li>A group address says what it is and, where a company directory says, whether you're in it and who is; a click on one of them shows all mail with them. For a Microsoft group, it offers to ask your organisation's admin to let Dispatch see who is in it.</li>
+              <li><kbd>.</kbd> shows what can be done with them.</li>
             </ul>
 
             <h3 id="people">People</h3>
@@ -87,33 +81,25 @@
           </figure>
           <div class="prose">
             <p>
-              <strong>People</strong> at the foot of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, and the contacts saved in Google, Outlook and your address books.
+              <kbd>G</kbd> <kbd>P</kbd> lists everyone you have written to and your saved contacts.
             </p>
             <ul>
-              <li><kbd>J</kbd>/<kbd>K</kbd> go through them; <kbd>/</kbd> finds someone as you type, in a company directory too.</li>
-              <li><kbd>Enter</kbd> or a double click shows all mail with them, and <strong>Write</strong> in the panel writes to them.</li>
-              <li><kbd>C</kbd> or <strong>New contact</strong> adds someone new to Google, Outlook or a CardDAV address book, starting from what you typed to find them.</li>
-              <li><strong>All</strong> and <strong>Saved</strong> show everyone or only saved contacts; the button beside them opens the address books.</li>
-              <li><strong>Groups</strong> shows your Google labels and address books' groups, each with the people in it; <kbd>Enter</kbd> on a group writes to all of them. <strong>Add</strong> <em>person</em> <strong>to group…</strong> and <strong>New group</strong> change them, where Google or the address book keeps them.</li>
-              <li><kbd>.</kbd>, a right-click or the <strong>…</strong> shows what can be done with them.</li>
+              <li><kbd>/</kbd> finds someone, in a company directory too.</li>
+              <li><kbd>Enter</kbd> shows all mail with them; on a group, it writes to all of them.</li>
+              <li><kbd>C</kbd> adds a contact, starting from what you typed to find them.</li>
+              <li><kbd>.</kbd> or a right-click shows what can be done with someone.</li>
             </ul>
-            
             <p>
-              <strong>Save to contacts</strong> adds someone to your Google or Outlook contacts or a CardDAV address book.
-            </p>
-            <p>
-              <strong>Block</strong> sends their mail to Trash, even with Dispatch closed. <kbd>Z</kbd> takes it back, <strong>Unblock</strong> follows, and Settings → Views lists everyone blocked.
+              <strong>Block</strong> sends their mail to Trash; Settings → Views lists everyone blocked.
             </p>
 
             <h3 id="address-books">Address books</h3>
             <p>
-              CardDAV contacts (iCloud, Fastmail, Nextcloud, mailbox.org, Posteo) and a company's LDAP directory join People and the suggestions in To. An IMAP account's own contacts are read by themselves where its host keeps them. <kbd>⌘K</kbd> → <strong>Address books</strong> opens Settings → Address books, beside Calendars and Tasks, which adds others.
+              <kbd>⌘K</kbd> → <strong>Address books</strong> adds CardDAV address books and a company's LDAP directory.
             </p>
-            <h3 id="voiceover-and-contrast">VoiceOver and contrast</h3>
+            <h3 id="text-size">Text size</h3>
             <p>
-              VoiceOver reads each conversation in the list in words, and <kbd>J</kbd>, <kbd>K</kbd>, <kbd>N</kbd> and <kbd>P</kbd> say where they land, as
-              <kbd>↑</kbd> and <kbd>↓</kbd> do in <kbd>⌘K</kbd>. <kbd>⌘+</kbd> and <kbd>⌘−</kbd> draw everything larger or smaller. Dispatch follows
-              macOS's <strong>Increase contrast</strong> and Windows' contrast themes.
+              <kbd>⌘+</kbd> and <kbd>⌘−</kbd> draw everything larger or smaller.
             </p>
           </div>
         </section>
@@ -122,7 +108,7 @@
           <div class="section-heading"><h2>Settings</h2></div>
           <div class="prose">
             <p>
-              <kbd>⌘,</kbd>, <strong>Settings</strong> at the foot of the sidebar, or <strong>Settings…</strong> in the Dispatch menu opens Settings. Its search field finds a setting by what it does, such as <em>dark</em> or <em>pgp</em>.
+              Settings' search finds a setting by what it does, such as <em>dark</em> or <em>pgp</em>.
             </p>
           </div>
           <figure>

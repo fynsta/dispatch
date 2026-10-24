@@ -36,37 +36,35 @@
         <section id="ai">
           <div class="prose">
             <p>
-              With a key of your own, Dispatch writes mail, summarizes conversations, translates messages and answers questions about your mail, with Anthropic's model, OpenAI's, Google's, or one on your Mac through Ollama or LM Studio. It is off until <strong>Enable AI features</strong> in Settings → AI (or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>) turns it on. <kbd>⌘J</kbd> asks it, wherever you are; <kbd>⌘K</kbd> → <strong>Tour: AI</strong> shows where each part is.
+<kbd>⌘K</kbd> → <strong>Turn on AI</strong> turns it on, with a key of your own or a model on your Mac through Ollama or LM Studio. <kbd>⌘J</kbd> asks it, wherever you are.
             </p>
             <h3 id="write-with-ai">Write with AI</h3>
             <ul>
-              <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong>, opens a line above the text.</li>
+              <li><kbd>⌘J</kbd> in the composer opens a line above the text.</li>
               <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it.</li>
               <li>In an empty reply, “yes, but only after 4” is enough, and <kbd>↵</kbd> alone drafts a reply.</li>
               <li>With text written, it rewrites it as you say, or only the selection. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
-              <li><kbd>Esc</kbd> stops it, <kbd>⌘Z</kbd> puts back what was there.</li>
             </ul>
             <h3 id="summaries-and-questions-about-a-conversation">Summaries and questions about a conversation</h3>
             <ul>
-              <li><kbd>⌘J</kbd> while reading, or <kbd>⌘K</kbd> → <strong>Summarize this conversation</strong>, puts at its top what it is about, where it stands and what is asked of you.</li>
-              <li>A line below it takes questions about the conversation, such as “what did they say the budget was?”.</li>
-              <li><strong>Suggest tasks</strong>, or <kbd>⌘K</kbd> → <strong>Suggest tasks from this conversation</strong>, lists what you haven't done; <kbd>↵</kbd> makes the one picked, <kbd>Tab</kbd> opens it to change first.</li>
+              <li><kbd>⌘J</kbd> while reading summarizes the conversation and takes questions about it.</li>
+              <li><kbd>⌘K</kbd> → <strong>Suggest tasks from this conversation</strong> lists what you haven't done; <kbd>Tab</kbd> opens one to change first.</li>
             </ul>
             <div class="pair"><figure><img src="../images/ai-summary.webp" alt="A conversation with Lena Vogel with a summary above it: three lines about the offsite, and a field to ask about the conversation." width="2000" height="1250" loading="lazy" /><figcaption>⌘J summarizes the conversation.</figcaption></figure><figure><img src="../images/ai-ask.webp" alt="The same conversation after a question, “which week works?”, with the answer from the conversation beneath it." width="2000" height="1250" loading="lazy" /><figcaption>Questions are answered from it.</figcaption></figure></div>
 
             <h3 id="translate">Translate</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Translate this message</strong> shows the message read, or a feed's item, in your language: the one Settings → General picks, or your Mac's. <strong>Show original</strong> puts it back.
+              <kbd>⌘K</kbd> → <strong>Translate this message</strong> shows a message, or a feed's item, in your language.
             </p>
 
             <h3 id="ask-your-mail">Ask your mail</h3>
-            <ul>
-              <li><kbd>⌘J</kbd> from the list, or <kbd>⌘K</kbd> → <strong>Ask your mail</strong>, asks all your mail and calendars, such as “when does my lease end?” or “when is the dentist?”.</li>
-              <li>Each fact names the message or event it came from; <kbd>↑</kbd>, <kbd>↓</kbd> and <kbd>↵</kbd> open them.</li>
-            </ul>
+            <p>
+              <kbd>⌘J</kbd> from the list asks all your mail and calendars, such as “when does my lease end?”.
+            </p>
             <h3 id="search-as-you-d-say-it">Search as you'd say it</h3>
             <p>
-              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become a search like <code>from:stadtwerke.de has:attachment</code>, shown to change. It knows whom you have the most mail with, your folders, calendars and saved searches, tries a few searches and keeps the one that finds it. Without AI, <kbd>?</kbd> reads plainer words: who, when, unread, attachments and folders (see <a href="search.html">Search</a>).
+              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become a search like <code>from:stadtwerke.de has:attachment</code>.
+              Without AI, <kbd>?</kbd> reads plainer words (see <a href="search.html">Search</a>).
             </p>
             <figure>
               <img src="../images/settings-ai.webp" alt="Settings, AI: Enable AI features at the top, then the providers as tabs over the key and the models, Sonnet and Haiku, each with the model it stands for now." width="2000" height="1250" loading="lazy" />
@@ -75,16 +73,10 @@
 
             <h3 id="settings-ai">Settings → AI</h3>
             <ul>
-              
-              <li><strong>Provider</strong>: Anthropic, OpenAI, Google Gemini or Other, each with its own key. <strong>Other</strong> takes any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>.</li>
-              <li><strong>Model</strong> and a cheaper <strong>quick model</strong>, by family such as <strong>Sonnet</strong> or <strong>Haiku</strong> or by exact name.</li>
+              <li><strong>Other</strong>, as a provider, takes any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>.</li>
               <li><strong>How you write</strong>: a few lines of your own, such as “short, first names”, that go with everything it writes.</li>
               <li><strong>Mail it may send</strong>: accounts left out are never sent.</li>
-              <li><strong>This month</strong>: an estimate of what it has cost and the tokens used.</li>
             </ul>
-            <p>
-              Only what you ask about goes, when you ask; nothing is sent in the background. A search or a question to your mail also sends whom you have the most mail with, your folders' and calendars' names and saved searches, and the senders and subjects its searches find.
-            </p>
           </div>
         </section>
 

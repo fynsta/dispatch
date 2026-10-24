@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Conversations, HTML mail and dark mode, attachments, invitations, phishing hints, signed and encrypted mail." />
+    <meta name="description" content="Conversations, attachments, import and export, invitations, signed and encrypted mail." />
     <meta name="theme-color" content="#ffffff" />
     <title>Reading mail · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,12 +25,12 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Reading mail<span>.</span></h1>
-          <p class="bio">Conversations, HTML mail and dark mode, attachments, invitations, phishing hints, signed and encrypted mail.</p>
+          <p class="bio">Conversations, attachments, import and export, invitations, signed and encrypted mail.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#conversations">Conversations</a></li><li><a href="#html-mail-and-dark-mode">HTML mail and dark mode</a></li><li><a href="#the-page-a-message-points-to">The page a message points to</a></li><li><a href="#attachments">Attachments</a></li><li><a href="#printing-and-pdfs">Printing and PDFs</a></li><li><a href="#import-and-export">Import and export</a></li><li><a href="#invitations">Invitations</a></li><li><a href="#mail-that-came-back">Mail that came back</a></li><li><a href="#read-receipts">Read receipts</a></li><li><a href="#phishing-hints">Phishing hints</a></li><li><a href="#signed-and-encrypted-mail">Signed and encrypted mail</a></li><li><a href="#pgp">PGP</a></li><li><a href="#password-protected-mail">Password-protected mail</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#conversations">Conversations</a></li><li><a href="#the-page-a-message-points-to">The page a message points to</a></li><li><a href="#attachments">Attachments</a></li><li><a href="#printing-and-pdfs">Printing and PDFs</a></li><li><a href="#import-and-export">Import and export</a></li><li><a href="#invitations">Invitations</a></li><li><a href="#signed-and-encrypted-mail">Signed and encrypted mail</a></li><li><a href="#pgp">PGP</a></li><li><a href="#password-protected-mail">Password-protected mail</a></li></ol></div>
         </section>
 
         <section id="reading">
@@ -41,30 +41,21 @@
           <div class="prose">
             <h3 id="conversations">Conversations</h3>
             <ul>
-              <li><kbd>Enter</kbd> or <kbd>O</kbd> opens the selected conversation; <kbd>U</kbd> or <kbd>Esc</kbd> goes back to the list.</li>
-              <li>Settings → General → <strong>List mail</strong>, or <kbd>⌘K</kbd> → <strong>Show mail oldest first</strong>, turns the order round.</li>
+              <li><kbd>O</kbd> opens a conversation and <kbd>U</kbd> goes back to the list.</li>
+              <li><kbd>⌘K</kbd> → <strong>Show mail oldest first</strong> turns the order round.</li>
               <li><kbd>⌘K</kbd> → <strong>Open mail to the right of the list</strong> or <strong>Open mail below the list</strong> keeps the list beside the conversation; <kbd>J</kbd> and <kbd>K</kbd> read the next and previous.</li>
-              <li>A double-click on an edge between the panes restores its size. Dragged narrow, the sidebar shows icons alone (<kbd>⌘K</kbd> → <strong>Show the sidebar as icons</strong>), and a panel dragged away closes.</li>
+              <li><kbd>⌘K</kbd> → <strong>Show the sidebar as icons</strong> narrows the sidebar. A double-click on an edge between panes restores its size.</li>
               <li><kbd>N</kbd> and <kbd>P</kbd> go from message to message, <kbd>Space</kbd> and <kbd>⇧Space</kbd> page down and up.</li>
               <li><kbd>O</kbd>, reading, opens or folds all the messages.</li>
-              <li>Where someone answers an earlier message than the newest, Settings → Appearance → <strong>Messages in a conversation</strong> lays them out by time, with a line above the reply saying which message it answers (a click goes there); as a tree, each reply under what it answers; or in lanes, a branch to a lane of its own.</li>
-              <li>In the list, a conversation where two branches have unread answers shows the newest of each. Settings → Appearance → <strong>Conversations in the list</strong> → <strong>With their messages</strong> lists the selected conversation's messages below its row, as Outlook does; <kbd>→</kbd> and <kbd>←</kbd> open and fold others, and a click opens the conversation at that message.</li>
-              <li><kbd>⌘F</kbd> finds in the conversation, folded messages too; <kbd>↵</kbd> and <kbd>⇧↵</kbd> (or <kbd>⌘G</kbd> and <kbd>⌘⇧G</kbd>) go from match to match, and <kbd>Esc</kbd> closes it. Quoted text behind ••• is left out.</li>
+              <li>Settings → Appearance → <strong>Messages in a conversation</strong> lays replies out by time, as a tree or in lanes.</li>
+              <li>Settings → Appearance → <strong>Conversations in the list</strong> → <strong>With their messages</strong> lists a conversation's messages below its row; <kbd>→</kbd> and <kbd>←</kbd> open and fold others.</li>
+              <li><kbd>⌘F</kbd> finds in the conversation, folded messages too.</li>
               <li><kbd>⌘K</kbd> → <strong>Show original</strong> shows a message as it came, headers and all.</li>
             </ul>
 
-            <h3 id="html-mail-and-dark-mode">HTML mail and dark mode</h3>
-            <p>
-              Images stay unloaded until you show them or choose <strong>Allow sender</strong> or <strong>Allow domain</strong>; click a grey box to show that image alone.
-              Trackers never load, even with images allowed: the line above the mail says how many it blocked, and pointing at it, whose.
-            </p>
-            <p>
-              In dark mode, HTML mail turns dark with its colours kept; the sun at its top right shows it as sent.
-            </p>
-
             <h3 id="the-page-a-message-points-to">The page a message points to</h3>
             <p>
-              Mail that names its page, as GitHub's <strong>View Pull Request</strong> or a shop's <strong>Track package</strong>, shows a link above the message and at the end of its row; <kbd>⇧O</kbd> opens it.
+              <kbd>⇧O</kbd> opens the page a message names, such as GitHub's <strong>View Pull Request</strong>.
             </p>
           </div>
           <div class="pair">
@@ -80,25 +71,25 @@
           <div class="prose">
             <h3 id="attachments">Attachments</h3>
             <p>
-              The eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look. <strong>Save all</strong>, <kbd>⇧⌘S</kbd> or <kbd>⌘K</kbd> → Save all attachments saves every file of a message to a folder.
+              <kbd>Space</kbd> on an attachment shows it in Quick Look. <kbd>⇧⌘S</kbd> saves every file of a message to a folder.
             </p>
 
             <h3 id="printing-and-pdfs">Printing and PDFs</h3>
             <p>
-              <kbd>⌘P</kbd>, reading, prints the conversation; <kbd>⌘K</kbd> → <strong>Save as PDF</strong> saves it as a PDF. <strong>Print this message</strong> and <strong>Save this message as PDF</strong> take only the one message.
+              <kbd>⌘K</kbd> → <strong>Save as PDF</strong> saves the conversation as a PDF. <strong>Print this message</strong> and <strong>Save this message as PDF</strong> take only the one message.
             </p>
 
             <h3 id="import-and-export">Import and export</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Import mail into</strong> <em>folder</em>, or dropping files on the window, takes <code>.eml</code>, <code>.emlx</code> and mbox files; importing again adds only what is new. Outlook's <code>.pst</code> and <code>.olm</code> archives come in with their folders.
+              <kbd>⌘K</kbd> → <strong>Import mail into</strong> <em>folder</em>, or dropping files on the window, takes <code>.eml</code>, <code>.emlx</code> and mbox files, and Outlook's <code>.pst</code> and <code>.olm</code> archives with their folders.
             </p>
             <p>
-              <strong>Save as .eml</strong>, <strong>Save conversation as mbox</strong> and <strong>Export</strong> <em>folder</em> <strong>as mbox</strong> save mail for other apps, and conversations dragged to the Finder are saved there.
+              <strong>Save as .eml</strong>, <strong>Save conversation as mbox</strong> and <strong>Export</strong> <em>folder</em> <strong>as mbox</strong> save mail for other apps; a conversation dragged to the Finder is saved there.
             </p>
 
             <h3 id="invitations">Invitations</h3>
             <p>
-              <kbd>D</kbd> on an invitation shows its day beside it, and its title opens the calendar. One called off offers <strong>Remove from calendar</strong>.
+              <kbd>D</kbd> on an invitation shows its day beside it.
             </p>
           </div>
           <figure>
@@ -106,47 +97,18 @@
             <figcaption>An invitation, answered from the message.</figcaption>
           </figure>
           <div class="prose">
-            <h3 id="mail-that-came-back">Mail that came back</h3>
-            <p>
-              A bounce shows <strong>Find message</strong> for the message that didn't arrive; a bounced invitation or booking offers <strong>Show in calendar</strong> or <strong>Cancel booking</strong>.
-            </p>
-
-            <h3 id="read-receipts">Read receipts</h3>
-            <p>
-              Mail that asks for a receipt shows who asks, with <strong>Send receipt</strong> and <strong>Don't send</strong>. <strong>Settings → General → Read receipts</strong> asks each time, always sends, or never does. To ask for one, see <a href="writing.html#read-receipts">Writing mail</a>.
-            </p>
-
-            <h3 id="phishing-hints">Phishing hints</h3>
-            <p>Above a message that gives a reason to doubt it, a short note says what:</p>
-            <ul>
-              <li>your mail provider could not confirm where it came from;</li>
-              <li>its sender's name claims PayPal, ELSTER, a bank or an address that its mail does not come from;</li>
-              <li>it comes from a domain that only looks like one you write to or a well-known one ("paypa1.com");</li>
-              <li>a link's text is an address on another site than the one it goes to.</li>
-            </ul>
-            <p>A message someone forwards to you, or attaches, gets the same note about its sender, even when the person who passed it on is someone you write to.</p>
-            <p>Dismiss takes the note away for that message, or for all mail from its sender. A trusted sender's mail still gets one where their mail provider couldn't confirm it came from them, or about a message they forwarded.</p>
-            
-          </div>
-          <figure>
-            <img src="../images/phishing.webp" alt="A message from “PayPaI Support” at paypa1-billing.test, with a red note above it: This says it's from “PayPaI Support” (made to look like PayPal), but it was sent from paypa1-billing.test. Dismiss is at its end." width="2000" height="1250" loading="lazy" />
-            <figcaption>A sender whose name only looks like PayPal's.</figcaption>
-          </figure>
-          <div class="prose">
             <h3 id="signed-and-encrypted-mail">Signed and encrypted mail</h3>
             <p>
-              Add your S/MIME certificate in Settings → Advanced, under the account, from your Keychain or a <code>.p12</code> file. What you send then goes signed; the
-              composer's Signed button, or <kbd>⌘⇧S</kbd>, sends unsigned, and Encrypted, or <kbd>⌘⇧E</kbd>, encrypts.
+              Add your S/MIME certificate in Settings → Advanced, from your Keychain or a <code>.p12</code> file, and what you send goes signed;
+              <kbd>⌘⇧S</kbd> sends unsigned and <kbd>⌘⇧E</kbd> encrypts.
             </p>
             <h3 id="pgp">PGP</h3>
             <p>
-              In Settings → Advanced, <em>Make a key</em> makes a PGP key and <em>Add key…</em> takes one from another app; <em>Copy public key</em> gives it to anyone.
-              The composer's <em>Key</em> button attaches it, and <em>Look for their keys</em> finds the recipients'.
+              Settings → Advanced makes a PGP key or takes one from another app.
             </p>
             <h3 id="password-protected-mail">Password-protected mail</h3>
             <p>
-              For someone encryption can't reach, the composer's Password button, or <kbd>⌘⇧L</kbd>, sends the message as password-protected PDFs and a ZIP. Dispatch makes
-              the password for you to give them by phone or text; it isn't kept.
+              For someone encryption can't reach, <kbd>⌘⇧L</kbd> sends the message as password-protected PDFs and a ZIP. Give them the password by phone or text; it isn't kept.
             </p>
           </div>
         </section>

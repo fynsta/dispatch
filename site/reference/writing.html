@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="The composer: formatting, templates, send later, remind me, dictation and checks before you send." />
+    <meta name="description" content="The composer: formatting, templates, send later, remind me and dictation." />
     <meta name="theme-color" content="#ffffff" />
     <title>Writing mail · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,27 +25,25 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Writing mail<span>.</span></h1>
-          <p class="bio">The composer: formatting, templates, send later, remind me, dictation and checks before you send.</p>
+          <p class="bio">The composer: formatting, templates, send later, remind me and dictation.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#formatting">Formatting</a></li><li><a href="#find-and-replace">Find and replace</a></li><li><a href="#drafts">Drafts</a></li><li><a href="#drafts-in-windows-of-their-own">Drafts in windows of their own</a></li><li><a href="#signatures-and-snippets">Signatures and snippets</a></li><li><a href="#templates">Templates</a></li><li><a href="#groups">Groups</a></li><li><a href="#send-as-addresses">Send-as addresses</a></li><li><a href="#send-later">Send later</a></li><li><a href="#remind-me">Remind me</a></li><li><a href="#read-receipts">Read receipts</a></li><li><a href="#forgotten-attachments-and-subjects">Forgotten attachments and subjects</a></li><li><a href="#attachments-too-large">Attachments too large</a></li><li><a href="#dictation">Dictation</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#formatting">Formatting</a></li><li><a href="#find-and-replace">Find and replace</a></li><li><a href="#drafts-in-windows-of-their-own">Drafts in windows of their own</a></li><li><a href="#signatures-and-snippets">Signatures and snippets</a></li><li><a href="#templates">Templates</a></li><li><a href="#groups">Groups</a></li><li><a href="#send-as-addresses">Send-as addresses</a></li><li><a href="#send-later">Send later</a></li><li><a href="#remind-me">Remind me</a></li><li><a href="#read-receipts">Read receipts</a></li><li><a href="#attachments-too-large">Attachments too large</a></li><li><a href="#dictation">Dictation</a></li></ol></div>
         </section>
 
         <section id="writing">
           <div class="prose">
             <p>
               <kbd>C</kbd> writes a new message; <kbd>R</kbd>, <kbd>A</kbd> and <kbd>F</kbd> reply, reply to all and forward, and <kbd>⇧L</kbd> replies to the mailing list
-              or group a message came through. <kbd>⌘↵</kbd> sends, after five seconds in which <kbd>Z</kbd> takes it back.
+              or group a message came through. <kbd>Z</kbd> takes back what <kbd>⌘↵</kbd> sent for five seconds.
             </p>
             <p>
-              In a conversation they answer the newest message, or the one <kbd>N</kbd> and <kbd>P</kbd> or a click went to; each
-              message also has its own reply and forward buttons. With text selected in a message, the reply quotes only that.
-              <kbd>⇧F</kbd> forwards the whole conversation, every message with its files.
+              With text selected in a message, the reply quotes only that. <kbd>⇧F</kbd> forwards the whole conversation, every message with its files.
             </p>
             <p>
-              <kbd>⌘⌥↵</kbd>, or the button beside Send, sends a reply and marks its conversation Done; <kbd>Z</kbd> takes back both.
+              <kbd>⌘⌥↵</kbd> sends a reply and marks its conversation Done.
             </p>
           </div>
           <figure>
@@ -55,8 +53,7 @@
           <div class="prose">
             <h3 id="formatting">Formatting</h3>
             <p>
-              The buttons or the keys below format what is selected, and Markdown formats as you type it
-              (<code>**so**</code>, <code>- </code>, <code>1. </code>, <code>&gt; </code>); <kbd>⌫</kbd> right after takes it back.
+              Markdown formats as you type it (<code>**so**</code>, <code>- </code>, <code>1. </code>, <code>&gt; </code>); <kbd>⌫</kbd> right after takes it back.
             </p>
             <table>
               <tbody>
@@ -69,23 +66,16 @@
                 <tr><td><kbd>⌘⇧7</kbd></td><td>A numbered list</td></tr>
                 <tr><td><kbd>⌘⇧9</kbd></td><td>A quote</td></tr>
                 <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Indent a list item more, or less</td></tr>
-                <tr><td><kbd>⌘Z</kbd> <kbd>⌘⇧Z</kbd></td><td>Undo, redo</td></tr>
-                <tr><td>Paste</td><td>Keeps formatting from a web page, Word or Google Docs; <kbd>⌘⇧V</kbd> pastes it plain.</td></tr>
-                <tr><td>Paste an address</td><td>Over words, it links them. A Google Docs or OneDrive link alone shows the document's name.</td></tr>
-                <tr><td>Paste recipients</td><td>In To, Cc or Bcc, addresses between commas, semicolons or on lines each become one. Double-click a recipient to change it.</td></tr>
+                <tr><td><kbd>⌘⇧V</kbd></td><td>Paste plain</td></tr>
+                <tr><td>Paste an address</td><td>Over words, it links them.</td></tr>
+                <tr><td>Double-click a recipient</td><td>Change it</td></tr>
                 <tr><td>Drop files</td><td>With no message open, they start one.</td></tr>
               </tbody>
             </table>
 
             <h3 id="find-and-replace">Find and replace</h3>
             <p>
-              <kbd>⌘F</kbd> finds in what you are writing, <kbd>↵</kbd> and <kbd>⇧↵</kbd> (or <kbd>⌘G</kbd> and <kbd>⌘⇧G</kbd>) go from one match to the next, and <strong>Aa</strong>
-              matches case. <kbd>⌘⌥F</kbd> adds Replace: <kbd>↵</kbd> replaces one, <kbd>⌥↵</kbd> all.
-            </p>
-
-            <h3 id="drafts">Drafts</h3>
-            <p>
-              Deleting a draft removes it for good, not to Trash; <kbd>Z</kbd> brings it back.
+              <kbd>⌘F</kbd> finds in what you are writing; <kbd>⌘⌥F</kbd> adds Replace: <kbd>↵</kbd> replaces one, <kbd>⌥↵</kbd> all.
             </p>
 
             <h3 id="drafts-in-windows-of-their-own">Drafts in windows of their own</h3>
@@ -95,81 +85,55 @@
 
             <h3 id="signatures-and-snippets">Signatures and snippets</h3>
             <p>
-              Signatures and snippets are set in Settings → Writing. Type <kbd>;</kbd> and a snippet's name to put it in, with
-              <code>{first_name}</code> filled in from the first recipient. Gmail's signatures stay in step with Dispatch's.
+              Type <kbd>;</kbd> and a snippet's name to put it in, with <code>{first_name}</code> filled in from the first recipient.
             </p>
 
             <h3 id="templates">Templates</h3>
             <p>
-              <strong>Template</strong> in the composer saves the message, recipients and files included, to start others from. Type <kbd>;</kbd> and
-              its name to use it, or <kbd>⌘K</kbd> → <strong>New message from ;<em>name</em></strong>. Settings → Writing lists them.
+              <strong>Template</strong> in the composer saves a message to start others from; type <kbd>;</kbd> and its name to use it, or
+              <kbd>⌘K</kbd> → <strong>New message from ;<em>name</em></strong>.
             </p>
 
             <h3 id="groups">Groups</h3>
             <p>
-              Type a group's name in To, a label of your Google contacts or a group in an address book, and picking it puts in everyone in it. With more than ten of a group in To and Cc, <strong>Move to Bcc</strong> keeps them from seeing each other's addresses.
-            </p>
-            <p>
-              Your organisation's distribution lists and Microsoft 365 groups, a company directory's groups, and an address several people's mail has come to you through, such as a Google Group, are suggested as themselves, marked as what they are; Microsoft's once its account allows <strong>Suggest your organisation's groups</strong>. Mail that came to you through one says <em>to Team</em> after its sender, and <strong>Reply all</strong> leaves out those a directory says are in it.
+              Type a group's name in To, a label of your Google contacts or a group in an address book, to put in everyone in it.
             </p>
 
             <h3 id="send-as-addresses">Send-as addresses</h3>
             <p>
-              An account can send from more than its own address. Gmail's <em>Send mail as</em> addresses show up by themselves; others are added in Settings → Send-as addresses.
-              Pick one in the From line.
+              Settings → Send-as addresses adds addresses an account sends from; pick one in the From line.
             </p>
 
             <h3 id="send-later">Send later</h3>
             <p>
-              <kbd>⌘⇧↵</kbd>, or Later, sends at a time you pick; <kbd>⌘K</kbd> lists what waits, to edit or send another time.
+              <kbd>⌘⇧↵</kbd> sends at a time you pick; <kbd>⌘K</kbd> lists what waits.
             </p>
 
             <h3 id="remind-me">Remind me</h3>
             <p>
-              <kbd>⌘⇧H</kbd>, or Remind, brings a message back to the top of the inbox if nobody has answered it by the time you pick.
+              <kbd>⌘⇧H</kbd> brings a message back to the top of the inbox if nobody has answered it by the time you pick.
             </p>
 
             <h3 id="read-receipts">Read receipts</h3>
             <p>
-              <kbd>⌘⇧R</kbd>, or Receipt, asks for a read receipt. One that comes shows as a card saying who opened which message
-              (see <a href="reading.html#read-receipts">Reading mail</a>).
-            </p>
-
-            <h3 id="forgotten-attachments-and-subjects">Forgotten attachments and subjects</h3>
-            <p>
-              If you wrote "see attached" or "im Anhang" but attached nothing, sending asks first. A message without a subject is asked about the same way.
-            </p>
-            <p>
-              A Google Docs, OneDrive or SharePoint link to a document some recipients can't open is named under the message, and sending asks first;
-              <strong>Open it to share it</strong> opens it where you can share it.
+              <kbd>⌘⇧R</kbd> asks for a read receipt.
             </p>
 
             <h3 id="attachments-too-large">Attachments too large</h3>
             <p>
-              Attachments over what your account can send turn red, and sending asks first: <kbd>↵</kbd> sends anyway, <strong>Remove the largest</strong> takes off the biggest file.
-            </p>
-            <p>
-              From a Google or Microsoft account, <strong>Share them as links</strong> puts the largest files in a Dispatch folder in your Drive or OneDrive and links
-              to them above your signature instead; right-click a file to share just that one. Where your organisation allows no links for anyone, only its
-              people can open them.
+              From a Google or Microsoft account, a right-click on an attachment shares it as a link from your Drive or OneDrive.
             </p>
 
             <h3 id="dictation">Dictation</h3>
             <p>
-              <kbd>⌘D</kbd> listens and writes what you say at the caret, in German or English; tap to start and stop, or hold. Reading a conversation, it opens a reply
-              that is already listening. <kbd>⌘⇧D</kbd> switches language.
+              <kbd>⌘D</kbd> listens and writes what you say, in German or English; tap to start and stop, or hold. <kbd>⌘⇧D</kbd> switches language.
             </p>
             <ul>
-              <li><kbd>⌘Z</kbd> takes back all it wrote.</li>
-              <li>"New line", "new paragraph", "bullet", "quote", "delete that" and "stop listening" do what they say, as do their German forms.</li>
-              <li>With AI on, <kbd>⌘J</kbd> right after tidies it up: the "ähm"s go.</li>
-              <li>Settings → Writing can hand it to a speech provider with your own key (Groq, Mistral, OpenAI).</li>
+              <li>"New line", "new paragraph", "bullet", "quote", "delete that" and "stop listening" work, in German too.</li>
+              <li>With AI on, <kbd>⌘J</kbd> right after tidies it up.</li>
+              <li>Settings → Writing can hand it to a speech provider with your own key.</li>
             </ul>
           </div>
-          <figure>
-            <img src="../images/attachment-check.webp" alt="Above the Send button: The message mentions an attachment, but nothing is attached. With Add attachment and Send anyway." width="2000" height="1250" loading="lazy" />
-            <figcaption>The text says the deck is attached, but nothing is.</figcaption>
-          </figure>
         </section>
 
         <nav class="pagenav" aria-label="Pages"><a href="triage.html">← Triage, filters and auto-reply</a><a href="search.html">Search and saved views →</a></nav>
