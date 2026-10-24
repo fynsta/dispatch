@@ -220,7 +220,8 @@ export type Written = { markdown: string; text: string; anchors: Anchor[]; plain
 // The order marks open in, outermost first; code, which holds nothing formatted, is always innermost.
 const RANK = ['link', 'strong', 'em', 'strike']
 const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== 'code').sort((a, b) => RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
-const WORD = /[\p{L}\p{N}_]/u
+// Between two of these a _ never formats, as in snake_case; beside another _ it can, as in __init__.
+const WORD = /[\p{L}\p{N}]/u
 const BARE = /^https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]']$/
 
 type Piece = { node: Node; pm: number; marks: Mark[]; text?: string; code: boolean }
@@ -434,6 +435,19 @@ function endOf(pieces: Piece[], i: number, mark: Mark) {
   let end = i
   while (end < pieces.length && pieces[end].marks.some((m) => m.eq(mark))) end++
   return end
+}
+
+/**
+ * Plain text as Markdown that shows it as written, as a reply quotes mail that came without formatting: nothing in it
+ * formats, and its web addresses, which go out as links anyway, stay as they are.
+ */
+export function plainAsMarkdown(text: string) {
+  const runs = (line: string) =>
+    line
+      .split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/)
+      .flatMap((run, i) => (!run ? [] : i % 2 ? [schema.text(run, [schema.marks.link.create({ href: run })])] : [schema.text(run)]))
+  const lines = text.replace(/\r\n?/g, '\n').split('\n').map((line) => paragraph.create(null, runs(line)))
+  return serialize(schema.node('doc', null, lines)).markdown
 }
 
 /** Where a line's text starts with what Markdown would read as a list, quote or heading: the character to escape. */

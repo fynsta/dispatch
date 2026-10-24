@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText, inline, isFormatted, markdownToHtml, messageHtml, quoteOf } from './format.js'
+import { htmlToText, inline, isFormatted, markdownToHtml, messageHtml, plainOf, quoteOf } from './format.js'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
@@ -75,9 +75,10 @@ describe('isFormatted', () => {
       expect(isFormatted(text), text).toBe(true)
   })
 
-  it('finds a quoted original, and a mark kept from formatting', () => {
+  it('finds a quoted original, but not a mark kept from formatting, which plain text shows as it is', () => {
     expect(isFormatted('Yes', '<p>Anna wrote:</p>')).toBe(true)
-    expect(isFormatted('\\*not italic\\*')).toBe(true)
+    expect(isFormatted('\\*not italic\\* and > 2\\. Mai')).toBe(false)
+    expect(plainOf('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
   })
 })
 

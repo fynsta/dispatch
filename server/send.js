@@ -5,7 +5,7 @@ import MailComposer from 'nodemailer/lib/mail-composer'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess, sendGmail } from './apis.js'
-import { htmlToText, isFormatted, messageHtml } from './format.js'
+import { htmlToText, isFormatted, messageHtml, plainOf } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import { sender } from './identities.js'
 import { encryptionTo } from './keys.js'
@@ -104,7 +104,7 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   const sealed = password
     ? await protect(
         {
-          text: formatted ? htmlToText(html) : (draft.text ?? ''),
+          text: formatted ? htmlToText(html) : plainOf(draft.text),
           files: [...files.map((a) => ({ ...a, content: Buffer.from(a.content, 'base64') })), ...parts],
         },
         password,
@@ -121,7 +121,7 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: sealed ? coverNote(sealed) : forDrafts || !formatted ? draft.text : htmlToText(html),
+    text: sealed ? coverNote(sealed) : forDrafts ? draft.text : formatted ? htmlToText(html) : plainOf(draft.text),
     html: sealed ? undefined : html,
     // Only the mail the server writes to its owner sets it: a booking's news, answered to whoever booked.
     replyTo: draft.replyTo,

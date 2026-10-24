@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
+import { markdownToHtml } from '../../server/markdown.js'
 import { blankDraft, forwardAllDraft, identityFor, isAddress, recipients, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
@@ -155,6 +156,18 @@ describe('replyDraft', () => {
     const draft = replyDraft('reply', formatted, account, undefined, undefined, 'Bring cake & <tea>')
     expect(draft.quote).toMatch(/<blockquote type="cite" style="[^"]+"><div style="white-space:pre-wrap">Bring cake &amp; &lt;tea&gt;<\/div><\/blockquote>$/)
     expect(draft.quote).not.toContain('noon')
+  })
+
+  it('quotes and forwards plain text as it was written, with nothing in it formatting', () => {
+    const lines = ['2. Mai passt', '*wichtig*', '# 3 Leute', '- ja', '> nein', '__init__ und C:\\_x', 'Siehe https://example.com/_a_ und ~~so~~ [1](2)']
+    const m = message({ from: { name: '1. FC *Anna*', address: 'anna@example.com' }, subject: '**Lunch**', text: lines.join('\n') })
+    for (const kind of ['reply', 'forward'] as const) {
+      const html = markdownToHtml(replyDraft(kind, m, account).text)
+      expect(html, kind).not.toMatch(/<(?:ol|ul|li|em|strong|s|h\d)\b/)
+      const shown = html.replace(/<a href="https:\/\/example.com\/_a_">https:\/\/example.com\/_a_<\/a>/, 'https://example.com/_a_').replace(/<[^>]*>/g, '')
+      for (const line of lines) expect(shown, kind).toContain(line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+      expect(shown, kind).toContain('1. FC *Anna*')
+    }
   })
 
   it('starts without a signature when the account has none', () => {

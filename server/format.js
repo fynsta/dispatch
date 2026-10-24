@@ -8,15 +8,20 @@ import { markdownToHtml } from './markdown.js'
 export { inline, markdownToHtml } from './markdown.js'
 
 /**
- * Whether the Markdown formats anything, and so needs HTML. A `>` quote and a bare web address read the same as plain text;
- * a quoted original in HTML, or a backslash that keeps a mark from formatting, do not.
+ * Whether the Markdown formats anything, and so needs HTML. A `>` quote, a bare web address and a backslash that keeps a
+ * mark from formatting read the same as plain text (see `plainOf`); a quoted original in HTML does not.
  */
 export function isFormatted(markdown, quote) {
   if (quote) return true
-  if (/\\[\\`*_[\]()#+\-.!>~]/.test(markdown ?? '')) return true
   const html = markdownToHtml(markdown).replace(/<a href="([^"]*)">\1<\/a>/g, '')
   return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
 }
+
+/**
+ * Markdown that formats nothing as the plain text it reads as: without the backslashes that keep marks from formatting,
+ * but those in a web address, which goes out as written.
+ */
+export const plainOf = (markdown) => (markdown ?? '').replace(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g, (whole, address, escaped) => address ?? escaped)
 
 // A reply's or forward's quoted original follows what was written, marked so a saved draft gives it back.
 const QUOTE_START = '<div data-dispatch-quote>'

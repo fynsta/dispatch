@@ -1,0 +1,12 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Termin im Mai",
+      "text": "Hallo Mila,\n\n2. Mai passt mir, *wichtig* ist nur der Raum.\n# 3 Leute kommen mit\n- Jonas\n__init__ läuft schon, C:\\_daten liegt bereit.\n\nLena",
+      "minutesAgo": 30
+    }
+  ]
+}

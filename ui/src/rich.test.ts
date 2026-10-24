@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalized, parseMarkdown, parser, schema, serialize, sliceOfMarkdown, toOffset, toPosition } from './rich'
+import { normalized, parseMarkdown, parser, plainAsMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition } from './rich'
 
 const { doc, paragraph: p, bullet_list, ordered_list, list_item, blockquote, heading, image } = schema.nodes
 const { strong, em, link, code, strike } = schema.marks
@@ -66,6 +66,11 @@ describe('formatting written as Markdown', () => {
     expect(written(t('- not a list'))).toBe('\\- not a list')
     expect(written(t('# not a heading'))).toBe('\\# not a heading')
     expect(written(t('C:\\Users and \\*'))).toBe('C:\\Users and \\\\\\*')
+    expect(written(t('__init__ and a__b'))).toBe('\\_\\_init\\_\\_ and a\\_\\_b')
+  })
+
+  it('writes plain text as Markdown that shows it as written, its addresses as they are', () => {
+    expect(plainAsMarkdown('2. Mai passt\n\n*wichtig*, see https://example.com/_a_.')).toBe('2\\. Mai passt\n\n\\*wichtig\\*, see https://example.com/_a_.')
   })
 
   it('writes images', () => {

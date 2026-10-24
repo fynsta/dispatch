@@ -1,5 +1,6 @@
 import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from './api'
 import { locale, t } from './i18n'
+import { plainAsMarkdown } from './rich'
 
 /** `list` answers the mailing list a message came through, at its List-Post address. */
 export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'
@@ -82,14 +83,16 @@ type Original = { html?: string; text: string }
 
 /**
  * The original below `text`: formatted mail as its HTML, after the lines that introduce it, which keeps its formatting;
- * plain text in the text itself, where `quote` marks each of its lines.
+ * plain text in the text itself, as Markdown that reads as it was written, where `quote` marks each of its lines.
  */
 function withOriginal(text: string, intro: string[], original: Original, quote: boolean) {
   if (original.html) {
     return { text, quote: `<p>${intro.map(escape).join('<br>')}</p>${quote ? `<blockquote type="cite" style="${QUOTE_STYLE}">${original.html}</blockquote>` : original.html}` }
   }
-  const lines = quote ? original.text.split('\n').map((line) => `> ${line}`).join('\n') : `\n${original.text}`
-  return { text: `${text}\n\n${intro.join('\n')}\n${lines}` }
+  // As it was written: a line that starts 2. or #, or a word between stars, is no list, heading or italics in a reply.
+  const plain = plainAsMarkdown(original.text)
+  const lines = quote ? plain.split('\n').map((line) => `> ${line}`).join('\n') : `\n${plain}`
+  return { text: `${text}\n\n${plainAsMarkdown(intro.join('\n'))}\n${lines}` }
 }
 
 /** Text as HTML that keeps its lines. */

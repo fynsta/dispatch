@@ -217,6 +217,16 @@ describe('compose', () => {
     expect(parsed.text.trim()).toBe('Hi Anna')
   })
 
+  it('sends a reply to plain text as plain text, its original as it was written', async () => {
+    const text = 'Passt!\n\nOn Monday, Anna wrote:\n> 2\\. Mai, \\*wichtig\\*, \\_\\_init\\_\\_ and C:\\\\\\_x\n> https://example.com/_a_'
+    const raw = await compose(account(), draft({ text }))
+    const parsed = await simpleParser(raw)
+    expect(parsed.html).toBe(false)
+    expect(parsed.text.trim()).toBe('Passt!\n\nOn Monday, Anna wrote:\n> 2. Mai, *wichtig*, __init__ and C:\\_x\n> https://example.com/_a_')
+    // A draft keeps the Markdown, which the composer reads back.
+    expect((await simpleParser(await compose(account(), draft({ text }), { forDrafts: true }))).text.trim()).toBe(text)
+  })
+
   it('leaves out the Bcc line, unless asked to keep it for a draft', async () => {
     const a = account()
     const sent = (await compose(a, draft({ bcc: 'secret@example.com' }))).toString()
