@@ -61,6 +61,7 @@ import {
   type Reminder,
   type Person,
   type KeptDraft,
+  type Saved,
   type Scheduled,
   type Settings,
   type Sizes,
@@ -117,6 +118,7 @@ import { feedActions } from './app/feeds'
 import { ClearTrash, folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { labelsOn, sizeKey, timeOf, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
+import { useOpenedOut } from './app/useOpenedOut'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour, type Live } from './app/tours'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
@@ -339,6 +341,16 @@ export function App() {
     onCheck,
   } = useMailList({ accounts, settings, view, search, notify })
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
+  const appearance = settings.appearance ?? {}
+  // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
+  const openedOut = useOpenedOut({
+    on: appearance.listing === 'messages',
+    threads,
+    selected: current,
+    many: (t) => Math.max(sizes[sizeKey(t)] ?? 0, t.messages.length) > 1,
+  })
+  // The message a conversation opens at, as one listed below its row was clicked.
+  const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
 
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
@@ -520,6 +532,7 @@ export function App() {
     saveTemplate,
     editDraft,
     reply,
+    forwardAll,
     compose,
     composeWith,
     composeInWindow,
@@ -741,9 +754,11 @@ export function App() {
     }
   }
 
-  function open(i: number) {
+  /** Opens the conversation at a place in the list, at `at`, one of its messages, or else where it would. */
+  function open(i: number, at?: string) {
     const thread = threads[i]
     if (!thread) return
+    setStartAt(at ? { thread: thread.id, message: at } : undefined)
     setSelectedId(thread.latest.id)
     // A draft opens in the composer, to carry on writing it.
     if (thread.latest.draft || roleOf(thread.accountId, thread.folder) === 'drafts') return editDraft(thread.latest)
@@ -1010,6 +1025,20 @@ export function App() {
     ]
   }
 
+  /** The message of the conversation read that R, A and F answer, if the reader has one chosen, and the text chosen in it. */
+  const answering = () => (openThread ? reader.current?.answering() : undefined)
+
+  /**
+   * Send and mark done: the conversation a message answers or passes on is done as it goes, and Z, as it calls the message
+   * back, puts the conversation back too, as does its not being sent.
+   */
+  function sendAndDone(draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) {
+    closed()
+    let done: Undo | undefined
+    markDone([threads.find((t) => t.id === thread.id) ?? thread], (undo) => (done = undo))
+    send(draft, (draft, error) => (done?.run(), showDraft({ draft, error })), saved)
+  }
+
   /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
   async function refresh() {
     if (inFeeds) await api('feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
@@ -1267,15 +1296,23 @@ export function App() {
       case 'reply-all':
       case 'reply-list':
       case 'forward':
-        reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : id === 'reply-list' ? 'list' : 'forward')
+        reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : id === 'reply-list' ? 'list' : 'forward', false, answering())
+        return true
+      case 'forward-all':
+        forwardAll()
         return true
       case 'compose':
         compose()
         return true
+      case 'open-out':
+      case 'fold-in':
+        if (openThread || (appearance.listing ?? 'row') !== 'messages' || !threads[index]) return false
+        openedOut.toggle(threads[index], id === 'open-out')
+        return true
       // ⌘D, reading: a reply, already listening.
       case 'dictate-reply':
         if (!openThread || !dictating || isFeed(openThread)) return false
-        reply('reply', true)
+        reply('reply', true, answering())
         return true
       case 'new-event':
         if (calendarOn) calendar.dialogs.actions.create()
@@ -1504,10 +1541,11 @@ export function App() {
 
   const commands: Command[] = withWords([
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
+    ...(openThread && mailOnly ? [{ id: 'forward-all', label: t('Forward the whole conversation'), group: t('Actions'), keys: k('forward-all'), run: forwardAll }] : []),
     ...(dictating
       ? [
           { id: 'dictate', label: t('Dictate a message'), group: t('Actions'), run: () => compose(true) },
-          ...(openThread && !isFeed(openThread) ? [{ id: 'dictate-reply', label: t('Dictate a reply'), group: t('Actions'), keys: k('dictate-reply'), run: () => reply('reply', true) }] : []),
+          ...(openThread && !isFeed(openThread) ? [{ id: 'dictate-reply', label: t('Dictate a reply'), group: t('Actions'), keys: k('dictate-reply'), run: () => reply('reply', true, answering()) }] : []),
         ]
       : []),
     { id: 'voice-settings', label: t('Dictation settings'), group: t('Settings'), run: () => openSettings('writing') },
@@ -1779,6 +1817,12 @@ export function App() {
       answered={hasAnswer}
       forwarded={hasForward}
       size={(t) => sizes[sizeKey(t)]}
+      openedOut={{
+        isOpen: openedOut.isOpen,
+        messagesOf: openedOut.messagesOf,
+        onToggle: openedOut.toggle,
+        onOpenAt: (i, m) => open(i, m.id),
+      }}
       task={(t) => {
         const task = tasks.taskOf(t)
         return task && taskMark(task)
@@ -1951,9 +1995,9 @@ export function App() {
               {mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
-                  <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply')} />
-                  <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all')} />
-                  <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward')} />
+                  <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply', false, answering())} />
+                  <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all', false, answering())} />
+                  <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward', false, answering())} />
                 </span>
               )}
             </div>
@@ -2067,6 +2111,7 @@ export function App() {
           ) : openThread ? (
             <Reader
               key={openThread.id}
+              startAt={startAt?.thread === openThread.id ? startAt.message : undefined}
               thread={openThread}
               conversation={shownConversation}
               sending={(m) => outgoingOf(m)?.state}
@@ -2087,8 +2132,8 @@ export function App() {
                 if (!summary.seen) readOnOpen(summary)
               }}
               onTrust={trust}
-              onReply={reply}
-              onDraft={editDraft}
+              onReply={(kind, to) => reply(kind, false, to)}
+              onDraft={(m, now) => editDraft(m, now, false, openThread)}
               onDiscard={(m) => discardDrafts([m])}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
               onSaveAll={saveAttachments}
@@ -2501,6 +2546,7 @@ export function App() {
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}
+          onSendAndDone={composing.thread && !isFeed(composing.thread) && !isDoneless(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
           onSendLater={(draft, at, saved) => (closed(), sendLater(draft, at, undefined, saved))}
           onClose={closeComposer}
           onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}

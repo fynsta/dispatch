@@ -17,4 +17,7 @@ export default {
   '{n} messages': '{n} Nachrichten',
   Starred: 'Markiert',
   'Task: {task}': 'Aufgabe: {task}',
+  'Hide its messages': 'Ihre Nachrichten ausblenden',
+  'Show its messages': 'Ihre Nachrichten zeigen',
+  'Messages of {subject}': 'Nachrichten von {subject}',
 } satisfies Record<string, string>

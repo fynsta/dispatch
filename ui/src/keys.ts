@@ -37,6 +37,9 @@ export const SHORTCUTS: Shortcut[] = [
   move('next', phrase('Next'), 'J'),
   move('previous', phrase('Previous'), 'K'),
   shortcut(phrase('Move around'), ['list'])('open', phrase('Open'), 'O'),
+  // With Settings → Appearance listing conversations with their messages.
+  shortcut(phrase('Move around'), ['list'])('open-out', phrase('Show a conversation’s messages in the list'), '→'),
+  shortcut(phrase('Move around'), ['list'])('fold-in', phrase('Hide a conversation’s messages in the list'), '←'),
   move('back', phrase('Back to the list'), 'U'),
   shortcut(phrase('Move around'), ['list'])('select', phrase('Select'), 'X'),
   shortcut(phrase('Move around'), ['list'])('select-next', phrase('Select the next too'), '⇧J'),
@@ -98,6 +101,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('reply-all', phrase('Reply all'), 'A'),
   act('reply-list', phrase('Reply to list'), '⇧L'),
   act('forward', phrase('Forward'), 'F'),
+  act('forward-all', phrase('Forward the whole conversation'), '⇧F'),
   shortcut(phrase('Act'), ['reading'])('print', phrase('Print'), '⌘P'),
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
   shortcut(phrase('Act'), ['reading'])('dictate-reply', phrase('Reply by voice'), '⌘D'),

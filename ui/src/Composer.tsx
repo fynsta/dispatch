@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AllowAccess } from './Access'
 import { AddressInput } from './AddressInput'
@@ -57,6 +57,8 @@ type Props = {
    * what was written since; `saved` is the copy in Drafts once a save already under way is done, for the app to remove.
    */
   onSend: (draft: Draft, saved: Promise<Saved | undefined>) => void
+  /** Where the message answers or passes on a conversation that can be marked done: sending it and marking it done, ⌘⌥↵. */
+  onSendAndDone?: (draft: Draft, saved: Promise<Saved | undefined>) => void
   /** Sending later is the app's too. */
   onSendLater: (draft: Draft, at: Date, saved: Promise<Saved | undefined>) => void
   /**
@@ -80,10 +82,13 @@ type Props = {
 }
 
 /** What was asked for while a forward's files were on their way, to do once they are in. */
-type Queued = { then: 'send' | 'close' | 'window' } | { then: 'later'; at: Date }
+type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'window' } | { then: 'later'; at: Date }
 
-/** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
-type Asking = { about: 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later' }
+/**
+ * What to ask about before a message goes, and whether it was to go now or at a time still to be picked; `done` that its
+ * conversation is to be marked done as it goes.
+ */
+type Asking = { about: 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
@@ -96,7 +101,7 @@ const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offe
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
 export function Composer(props: Props) {
-  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
+  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0 } = props
   const [draft, setDraft] = useState(initial)
   // The right-click menu of an attached file, by its place in the draft's files.
@@ -180,7 +185,7 @@ export function Composer(props: Props) {
   useEffect(() => {
     if (arriving.length || uploading.length || !queued) return
     setQueued(null)
-    if (queued.then === 'send') send()
+    if (queued.then === 'send') send(queued.done)
     else if (queued.then === 'later') sendLater(queued.at)
     else if (queued.then === 'window') popOut()
     else close()
@@ -637,7 +642,7 @@ export function Composer(props: Props) {
     if (!asking) return
     waived.current.add(asking.about)
     setAsking(null)
-    if (asking.then === 'send') send()
+    if (asking.then === 'send') send(asking.done)
     else later()
   }
 
@@ -659,12 +664,14 @@ export function Composer(props: Props) {
     if (where === 'files') files.current?.click()
   }
 
-  function send() {
+  /** Sends, and with `done` marks the conversation it answers done as it goes. */
+  function send(done = false) {
     if (!addressed()) return
     const about = concern()
-    if (about) return setAsking({ about, then: 'send' })
-    if (arriving.length || uploading.length) return setQueued({ then: 'send' })
-    onSend(...going())
+    if (about) return setAsking({ about, then: 'send', done })
+    if (arriving.length || uploading.length) return setQueued({ then: 'send', done })
+    if (done && onSendAndDone) onSendAndDone(...going())
+    else onSend(...going())
   }
 
   function sendLater(at: Date) {
@@ -999,6 +1006,7 @@ export function Composer(props: Props) {
     else if (e.key.toLowerCase() === 'e' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleEncrypt()
     else if (e.key.toLowerCase() === 'l' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleProtect()
     else if (e.key.toLowerCase() === 'r' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleReceipt()
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.altKey && onSendAndDone) send(true)
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -1381,9 +1389,10 @@ export function Composer(props: Props) {
         )}
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <div className="composer-foot">
-          <button className="primary" onClick={send}>
+          <button className="primary" onClick={() => send()}>
             {t('Send')} <kbd>{shown('⌘↵')}</kbd>
           </button>
+          {onSendAndDone && <Action icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys="⌘⌥↵" onClick={() => send(true)} />}
           <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⌘⇧↵" onClick={later} />
           {draft.remind ? (
             <span className="reminder">

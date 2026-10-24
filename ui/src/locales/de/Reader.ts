@@ -54,4 +54,8 @@ export default {
   'Save all {n} attachments…': 'Alle {n} Anhänge sichern …',
   'Open link': 'Link öffnen',
   'Copy link': 'Link kopieren',
+  'Reply to this message': 'Auf diese Nachricht antworten',
+  'Reply all to this message': 'Allen auf diese Nachricht antworten',
+  'Forward this message': 'Diese Nachricht weiterleiten',
+  'to {name}': 'an {name}',
 } satisfies Record<string, string>

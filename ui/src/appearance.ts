@@ -10,6 +10,13 @@ export type Appearance = {
   density?: 'comfortable' | 'compact'
   /** Where a conversation opens: in place of the list, or to its right or below it, with the list kept beside it. */
   readingPane?: 'off' | 'right' | 'below'
+  /**
+   * How a conversation's messages are laid out: by time, with a line above one that answers another than the one before
+   * it; as a tree, replies under what they answer; or by time, each branch in a lane of its own.
+   */
+  conversation?: 'time' | 'tree' | 'lanes'
+  /** Conversations in the list: a row each, or, as in Outlook, a row with its messages below it, opened out. */
+  listing?: 'row' | 'messages'
   /** False when the sidebar leaves out All accounts, their inboxes and other folders together, above the accounts. */
   allAccounts?: boolean
 }

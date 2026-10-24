@@ -1,13 +1,15 @@
-import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, Pencil, Send, ShieldAlert, ShieldCheck, Sun, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { ArrowUpRight, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
+import { answeredBy, asTree, lanesOf } from './branches'
 import type { Bodies } from './bodies'
 import { ContextMenu } from './ContextMenu'
 import { darken } from './dark'
 import type { Command } from './Palette'
 import type { ReplyKind } from './drafts'
+import type { Answering } from './app/useCompose'
 import { BounceCard } from './Bounce'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from './Invite'
@@ -27,6 +29,11 @@ export type ReaderControl = {
   /** Runs one of the shortcuts for reading, by its ID (see keys.ts); returns whether it was one. */
   act: (id: string) => boolean
   focused: () => Summary | undefined
+  /**
+   * The message R, A and F answer, if not the newest: the one text is chosen in, with that text to quote alone, or else
+   * the one N, P or a click went to.
+   */
+  answering: () => Answering | undefined
   printable: (one?: boolean) => { messages: Summary[]; images: (summary: Summary, message: Message) => boolean }
 }
 
@@ -53,7 +60,8 @@ type Props = {
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
-  onReply: (kind: ReplyKind) => void
+  /** A reply or forward: of the newest message, or of `to`, one chosen in the conversation. */
+  onReply: (kind: ReplyKind, to?: Answering) => void
   /** A draft in the conversation: Edit opens it in the composer, Send sends it as it is. */
   onDraft?: (draft: Summary, send: boolean) => void
   /** Whether a draft in the conversation is on its way out: sending, while Undo can call it back, or waiting for its server. */
@@ -84,26 +92,42 @@ type Props = {
   onFindMail?: (messageId: string) => void
   /** Show in calendar clicked on mail that came back: the event whose invitation it was. */
   onShowEvent?: (start: string, id: string) => void
+  /** The message to open at, as one listed below the conversation's row was clicked; else the first unread, or the newest. */
+  startAt?: string
   /** What shows under the subject, such as the task made from the conversation. */
   strip?: ReactNode
   /** Making a task the AI suggested from the conversation, at once or in the line that makes one first; ⌘J offers it. */
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
   const key = useKey()
-  const list = conversation ?? thread.messages
+  const byTime = conversation ?? thread.messages
+  const newest = byTime.at(-1)!
+  // Settings → Appearance lays the messages out by time, as a tree, or by time in lanes; N and P go in the order shown.
+  const layout = useAppearance().conversation ?? 'time'
+  const { list, answers, depths, lanes } = useMemo(() => {
+    const tree = layout === 'tree' ? asTree(byTime) : null
+    return {
+      list: tree ? tree.map((x) => x.message) : byTime,
+      answers: answeredBy(byTime),
+      depths: new Map(tree?.map((x) => [x.message.id, x.depth])),
+      lanes: layout === 'lanes' ? lanesOf(byTime) : new Map<string, number>(),
+    }
+  }, [byTime, layout])
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
   const [toggled, setToggled] = useState(new Map<string, boolean>())
-  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m.id === start.current || m === list.at(-1))
+  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m.id === start.current || m === newest)
   // N and P go from message to message, starting at the first unread one, or else the newest.
   // Where the conversation is opened from, a message of the folder it was clicked in, stays the one they are on, even when
   // an answer came after it.
-  const [focusId, setFocusId] = useState(() => (thread.messages.find((m) => !m.seen) ?? thread.latest).id)
+  const [focusId, setFocusId] = useState(() => startAt ?? (thread.messages.find((m) => !m.seen) ?? thread.latest).id)
   const start = useRef(focusId)
+  // Whether N, P or a click went to a message, which R then answers rather than the newest.
+  const [picked, setPicked] = useState(false)
   const found = list.findIndex((m) => m.id === focusId)
-  const focused = found >= 0 ? found : list.length - 1
+  const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<string | null>(null)
   // Messages whose images Show showed, for now.
@@ -123,11 +147,19 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     if (list) setLists((names) => (names.get(summary.id) === list.name ? names : new Map(names).set(summary.id, list.name)))
     onLoaded(summary, message)
   }
-  const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id))
+  const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id), setPicked(true))
+
+  /** Goes to a message, open, as the line saying what one answers does. */
+  function show(m: Summary) {
+    setFocusId(m.id)
+    setToggled((was) => new Map(was).set(m.id, true))
+    scrollTo.current = m.id
+  }
 
   function go(delta: number) {
     const next = list[Math.max(0, Math.min(list.length - 1, focused + delta))]
     setFocusId(next.id)
+    setPicked(true)
     setToggled((was) => new Map(was).set(next.id, true))
     scrollTo.current = next.id
   }
@@ -156,10 +188,35 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
       return true
     },
     focused: () => list[focused],
+    answering: () => chosenText() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
     printable: (one) => ({
       messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft),
       images: (summary, message) => imagesOn(summary, message, imagesFrom, imagesShown),
     }),
+  }
+
+  /**
+   * The text chosen in a message, and the message: in a message's frame, which has the focus while its text is chosen, or
+   * in the page, for plain text.
+   */
+  function chosenText(): Answering | undefined {
+    const active = document.activeElement
+    const frame = active instanceof HTMLIFrameElement && root.current?.contains(active) ? active : null
+    const selection = frame ? frame.contentWindow?.getSelection() : window.getSelection()
+    const text = selection && !selection.isCollapsed ? selection.toString().trim() : ''
+    const node = selection?.anchorNode
+    const within = frame ?? (node instanceof Element ? node : node?.parentElement)
+    const id = text ? within?.closest<HTMLElement>('section.message[data-id]')?.dataset.id : undefined
+    const message = id ? list.find((m) => m.id === id && !m.draft) : undefined
+    return message && { message, part: text }
+  }
+
+  /** A reply or forward of one message, quoting the text chosen in it, if there is some. */
+  function replyTo(kind: ReplyKind, m: Summary) {
+    const chosen = chosenText()
+    setFocusId(m.id)
+    setPicked(true)
+    onReply(kind, chosen?.message.id === m.id ? chosen : { message: m })
   }
 
   const focusedMessage = list[focused]
@@ -169,7 +226,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
 
   // Once the whole conversation is there, with answers after the message it was opened from, it shows that one first.
   useEffect(() => {
-    if (conversation && list.at(-1)?.id !== start.current) root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)?.scrollIntoView({ block: 'start' })
+    if (conversation && newest.id !== start.current) root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)?.scrollIntoView({ block: 'start' })
   }, [conversation])
 
   useEffect(() => {
@@ -180,7 +237,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   }, [focusId, toggled])
 
   const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
-  const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
+  const answered = (picked && !focusedMessage?.draft && focusedMessage) || byTime.findLast((m) => !m.draft && !own(m.from)) || newest
   // A message for a screen reader: who wrote it and when.
   const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })
 
@@ -224,79 +281,115 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         <div className="conversation">
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.
-            const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined, 'aria-current': (list.length > 1 && i === focused) || undefined }
+            const marks = {
+              'data-id': m.id,
+              'data-focused': (list.length > 1 && i === focused) || undefined,
+              'aria-current': (list.length > 1 && i === focused) || undefined,
+              // How deep in the tree, or which lane, it is in.
+              ...(depths.get(m.id) && { 'data-depth': true, style: { '--depth': Math.min(depths.get(m.id)!, 4) } as CSSProperties }),
+              ...(lanes.has(m.id) && { 'data-lane': lanes.get(m.id)! % 4, style: { '--lane': Math.min(lanes.get(m.id)!, 3) } as CSSProperties }),
+            }
+            // By time, a message that answers another than the one before it says which, and goes to it on a click.
+            const answered = answers.get(m.id)
+            const jump = layout === 'time' && i > 0 && answered && answered !== list[i - 1] && (
+              <button className="in-reply-to" onClick={() => show(answered)}>
+                <CornerDownRight size={13} aria-hidden />
+                <span className="to">{t('to {name}', { name: own(answered.from) ? t('me') : displayName(answered.from) })}</span>
+                <span className="snippet">{answered.snippet}</span>
+              </button>
+            )
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
-            return isOpen(m) ? (
-              <section key={m.id} className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} aria-label={heard(m)} {...marks}>
-                <div
-                  className="meta"
-                  onClick={list.length > 1 ? () => toggle(m) : undefined}
-                  data-toggles={list.length > 1 || undefined}
-                  onContextMenu={
-                    onPersonMenu &&
-                    ((e) => {
-                      if (!(e.target as HTMLElement).closest('.avatar-button, strong')) return
-                      e.preventDefault()
-                      onPersonMenu(m.from, { x: e.clientX, y: e.clientY })
-                    })
-                  }
-                >
-                  {onPerson ? (
-                    <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
-                      <Avatar person={m.from} />
-                    </button>
-                  ) : (
-                    <Avatar person={m.from} />
-                  )}
-                  <div className="who">
-                    <div>
-                      <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>{' '}
-                      <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
-                      {lists.has(m.id) && <span className="muted via">{t('via {list}', { list: lists.get(m.id) ?? '' })}</span>}
-                      {onUnsubscribe && listed.has(m.id) && (
-                        <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
-                          {t('Unsubscribe')}
+            return (
+              <Fragment key={m.id}>
+                {jump}
+                {isOpen(m) ? (
+                  <section className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} aria-label={heard(m)} {...marks}>
+                    <div
+                      className="meta"
+                      onClick={list.length > 1 ? () => toggle(m) : undefined}
+                      data-toggles={list.length > 1 || undefined}
+                      onContextMenu={
+                        onPersonMenu &&
+                        ((e) => {
+                          if (!(e.target as HTMLElement).closest('.avatar-button, strong')) return
+                          e.preventDefault()
+                          onPersonMenu(m.from, { x: e.clientX, y: e.clientY })
+                        })
+                      }
+                    >
+                      {onPerson ? (
+                        <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
+                          <Avatar person={m.from} />
                         </button>
+                      ) : (
+                        <Avatar person={m.from} />
                       )}
-                      {m.draft && <span className="draft-tag">{tag}</span>}
+                      <div className="who">
+                        <div>
+                          <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>{' '}
+                          <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                          {lists.has(m.id) && <span className="muted via">{t('via {list}', { list: lists.get(m.id) ?? '' })}</span>}
+                          {onUnsubscribe && listed.has(m.id) && (
+                            <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
+                              {t('Unsubscribe')}
+                            </button>
+                          )}
+                          {m.draft && <span className="draft-tag">{tag}</span>}
+                        </div>
+                        {m.accountId !== FEEDS && <div className="muted small">{t('to {people}', { people: m.to.map(displayName).join(', ') || t('undisclosed recipients') })}</div>}
+                      </div>
+                      <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                      {/* In a conversation of more than one, each message can be answered or passed on by itself. Pressing a
+                          button keeps the text chosen in the message, which the reply quotes. */}
+                      {list.length > 1 && !m.draft && thread.accountId !== FEEDS && (
+                        <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
+                          <button className="icon small" aria-label={t('Reply to this message')} title={titled(t('Reply to this message'), key('reply'))} onClick={() => replyTo('reply', m)}>
+                            <Reply size={15} />
+                          </button>
+                          <button className="icon small" aria-label={t('Reply all to this message')} title={titled(t('Reply all to this message'), key('reply-all'))} onClick={() => replyTo('all', m)}>
+                            <ReplyAll size={15} />
+                          </button>
+                          <button className="icon small" aria-label={t('Forward this message')} title={titled(t('Forward this message'), key('forward'))} onClick={() => replyTo('forward', m)}>
+                            <Forward size={15} />
+                          </button>
+                        </span>
+                      )}
                     </div>
-                    {m.accountId !== FEEDS && <div className="muted small">{t('to {people}', { people: m.to.map(displayName).join(', ') || t('undisclosed recipients') })}</div>}
-                  </div>
-                  <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
-                </div>
-                <MessageBody
-                  summary={m}
-                  bodies={bodies}
-                  imagesFrom={imagesFrom}
-                  imagesShown={imagesShown.has(m.id)}
-                  onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  translated={translated.has(m.id)}
-                  onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
-                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
-                {m.draft && !going && onDraft && (
-                  <div className="draft-actions">
-                    <button className="primary" onClick={() => onDraft(m, false)}>
-                      <Pencil size={14} /> {t('Edit draft')}
-                    </button>
-                    <button onClick={() => onDraft(m, true)}>
-                      <Send size={14} /> {t('Send')}
-                    </button>
-                    {onDiscard && (
-                      <button className="draft-delete" onClick={() => onDiscard(m)}>
-                        <Trash2 size={14} /> {t('Delete draft')}
-                      </button>
+                    <MessageBody
+                      summary={m}
+                      bodies={bodies}
+                      imagesFrom={imagesFrom}
+                      imagesShown={imagesShown.has(m.id)}
+                      onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
+                      translated={translated.has(m.id)}
+                      onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
+                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                    {m.draft && !going && onDraft && (
+                      <div className="draft-actions">
+                        <button className="primary" onClick={() => onDraft(m, false)}>
+                          <Pencil size={14} /> {t('Edit draft')}
+                        </button>
+                        <button onClick={() => onDraft(m, true)}>
+                          <Send size={14} /> {t('Send')}
+                        </button>
+                        {onDiscard && (
+                          <button className="draft-delete" onClick={() => onDiscard(m)}>
+                            <Trash2 size={14} /> {t('Delete draft')}
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
+                  </section>
+                ) : (
+                  <button className="message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
+                    <Avatar person={m.from} small />
+                    <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
+                    <span className="snippet">{m.draft ? tag : m.snippet}</span>
+                    <time className="muted small">{shortDate(m.date)}</time>
+                  </button>
                 )}
-              </section>
-            ) : (
-              <button key={m.id} className="message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
-                <Avatar person={m.from} small />
-                <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
-                <span className="snippet">{m.draft ? tag : m.snippet}</span>
-                <time className="muted small">{shortDate(m.date)}</time>
-              </button>
+              </Fragment>
             )
           })}
         </div>
@@ -306,8 +399,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         </div>
         {/* A feed's item is no account's mail, and has nobody to answer. */}
         {thread.accountId !== FEEDS && (
-          <button className="reply-hint" onClick={() => onReply('reply')}>
-            {t('Reply to {name} …', { name: own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
+          <button className="reply-hint" onClick={() => (picked && answered === focusedMessage ? onReply('reply', { message: answered }) : onReply('reply'))}>
+            {t('Reply to {name} …', { name: own(answered.from) ? displayName(answered.to[0] ?? {}) : displayName(answered.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
           </button>
         )}
       </article>

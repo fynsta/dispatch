@@ -77,37 +77,51 @@ const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;
 const bodyOf = (html: string) => html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')
 const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 
+/** What a reply or forward quotes: the original's HTML, where it is formatted mail, and its text. */
+type Original = { html?: string; text: string }
+
 /**
  * The original below `text`: formatted mail as its HTML, after the lines that introduce it, which keeps its formatting;
  * plain text in the text itself, where `quote` marks each of its lines.
  */
-function withOriginal(text: string, intro: string[], message: Message, quote: boolean) {
-  if (message.html) {
-    const original = bodyOf(message.html)
-    return { text, quote: `<p>${intro.map(escape).join('<br>')}</p>${quote ? `<blockquote type="cite" style="${QUOTE_STYLE}">${original}</blockquote>` : original}` }
+function withOriginal(text: string, intro: string[], original: Original, quote: boolean) {
+  if (original.html) {
+    return { text, quote: `<p>${intro.map(escape).join('<br>')}</p>${quote ? `<blockquote type="cite" style="${QUOTE_STYLE}">${original.html}</blockquote>` : original.html}` }
   }
-  const original = quote ? message.text.split('\n').map((line) => `> ${line}`).join('\n') : `\n${message.text}`
-  return { text: `${text}\n\n${intro.join('\n')}\n${original}` }
+  const lines = quote ? original.text.split('\n').map((line) => `> ${line}`).join('\n') : `\n${original.text}`
+  return { text: `${text}\n\n${intro.join('\n')}\n${lines}` }
 }
 
+/** Text as HTML that keeps its lines. */
+const asHtml = (text: string) => `<div style="white-space:pre-wrap">${escape(text)}</div>`
+
 /**
- * A reply, reply to all or forward of `message`, from the identity `from` if given, the signature above what it quotes.
+ * What of `message` is quoted: all of it, or only `part`, the text chosen in it, which in formatted mail keeps its lines
+ * as HTML rather than taking the formatting of the page it was chosen on.
+ */
+const originalOf = (message: Message, part?: string): Original =>
+  part ? { text: part, ...(message.html && { html: asHtml(part) }) } : { text: message.text, ...(message.html && { html: bodyOf(message.html) }) }
+
+/** The lines above a forwarded message: who it was from and to, when, and its subject. In the language shown, as Mail writes them in the user's. */
+const forwardedHeader = (message: Message) => [
+  t('From: {from}', { from: formatPerson(message.from) }),
+  t('Date: {date}', { date: when(message) }),
+  t('Subject: {subject}', { subject: message.subject }),
+  t('To: {to}', { to: list(message.to) }),
+]
+
+/**
+ * A reply, reply to all or forward of `message`, from the identity `from` if given, the signature above what it quotes:
+ * the whole message, or only `part` of its text, as chosen in it.
  * What answers or passes on encrypted mail starts encrypted, where the account can encrypt, so its text doesn't go out readable.
  */
-export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string): Draft {
+export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string, part?: string): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
-    // In the language shown, as Mail writes them in the user's.
-    const header = [
-      t('From: {from}', { from: formatPerson(message.from) }),
-      t('Date: {date}', { date: when(message) }),
-      t('Subject: {subject}', { subject: message.subject }),
-      t('To: {to}', { to: list(message.to) }),
-    ]
     return {
       ...draft,
       subject: prefixed('Fwd:', message.subject),
-      ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...header], message, false),
+      ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...forwardedHeader(message)], originalOf(message, part), false),
       ...(message.messageId && { forwarding: message.messageId }),
     }
   }
@@ -120,8 +134,33 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
     to: list(sender),
     cc: kind === 'all' ? list([...message.to, ...message.cc].filter((p) => !isOwnOrSender(p))) : '',
     subject: prefixed('Re:', message.subject),
-    ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], message, true),
+    ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], originalOf(message, part), true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
+  }
+}
+
+/**
+ * A forward of a whole conversation, `messages` oldest first, each below its own header, as Gmail forwards one. Formatted
+ * as HTML if any of them is, with the plain ones keeping their lines. Encrypted, as a forward of one is, where any was.
+ */
+export function forwardAllDraft(messages: Message[], account: Account, signature?: string, from?: string): Draft {
+  const newest = messages.at(-1)!
+  const encrypted = messages.some((m) => m.security?.encrypted?.ok) && (account.smime || account.pgp)
+  const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(encrypted && { encrypt: true }) }
+  const intro = [t('---------- Forwarded conversation ----------'), t('Subject: {subject}', { subject: newest.subject })]
+  const formatted = messages.some((m) => m.html)
+  const each = messages.map((m) => {
+    const header = forwardedHeader(m)
+    return formatted
+      ? `<p>${header.map(escape).join('<br>')}</p>${m.html ? bodyOf(m.html) : asHtml(m.text)}`
+      : `${header.join('\n')}\n\n${m.text}`
+  })
+  const original = formatted ? { text: '', html: each.join('<hr>') } : { text: each.join('\n\n') }
+  return {
+    ...draft,
+    subject: prefixed('Fwd:', newest.subject),
+    ...withOriginal(draft.text, intro, original, false),
+    ...(newest.messageId && { forwarding: newest.messageId }),
   }
 }

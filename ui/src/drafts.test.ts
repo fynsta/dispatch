@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
-import { blankDraft, identityFor, isAddress, recipients, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { blankDraft, forwardAllDraft, identityFor, isAddress, recipients, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -148,6 +148,15 @@ describe('replyDraft', () => {
     )
   })
 
+  it('quotes only the text chosen, in plain mail and formatted', () => {
+    const m = message({ text: 'Line one\nLine two\nLine three' })
+    expect(replyDraft('reply', m, account, undefined, undefined, 'Line two\nLine three').text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Line two\n> Line three`)
+    const formatted = message({ html: '<p>Lunch at <b>noon</b>?</p><p>Bring <i>cake</i></p>' })
+    const draft = replyDraft('reply', formatted, account, undefined, undefined, 'Bring cake & <tea>')
+    expect(draft.quote).toMatch(/<blockquote type="cite" style="[^"]+"><div style="white-space:pre-wrap">Bring cake &amp; &lt;tea&gt;<\/div><\/blockquote>$/)
+    expect(draft.quote).not.toContain('noon')
+  })
+
   it('starts without a signature when the account has none', () => {
     const m = message({ text: 'Hi' })
     expect(replyDraft('reply', m, account).text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Hi`)
@@ -208,5 +217,29 @@ describe('recipients', () => {
   it('takes an address alone or after a name, and nothing else', () => {
     expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isAddress)).toBe(true)
     expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isAddress)).toBe(false)
+  })
+})
+
+describe('forwarding a whole conversation', () => {
+  const first = message({ subject: 'Lunch', text: 'Friday?', messageId: '<1@x>', date: '2026-10-20T10:00:00.000Z' })
+  const second = message({ subject: 'Re: Lunch', from: me, to: [anna], cc: [], text: 'Noon works.', messageId: '<2@x>', date: '2026-10-20T11:00:00.000Z' })
+
+  it('passes on every message, oldest first, each under its header', () => {
+    const draft = forwardAllDraft([first, second], account, 'Sig')
+    expect(draft.subject).toBe('Fwd: Re: Lunch')
+    expect(draft.forwarding).toBe('<2@x>')
+    expect(draft.to).toBe('')
+    expect(draft.text).toBe(
+      `\n\n-- \nSig\n\n---------- Forwarded conversation ----------\nSubject: Re: Lunch\n\n` +
+        `From: Anna <anna@example.com>\nDate: ${when(first)}\nSubject: Lunch\nTo: Me <me@example.com>, Ben <ben@example.com>\n\nFriday?\n\n` +
+        `From: Me <me@example.com>\nDate: ${when(second)}\nSubject: Re: Lunch\nTo: Anna <anna@example.com>\n\nNoon works.`,
+    )
+  })
+
+  it('passes it on formatted where one message is, keeping the plain one’s lines', () => {
+    const draft = forwardAllDraft([first, { ...second, html: '<html><body><p>Noon <b>works</b>.</p></body></html>' }], account)
+    expect(draft.text).toBe('')
+    expect(draft.quote).toContain('<div style="white-space:pre-wrap">Friday?</div><hr><p>From: Me &lt;me@example.com&gt;')
+    expect(draft.quote).toMatch(/<p>Noon <b>works<\/b>\.<\/p>$/)
   })
 })

@@ -25,7 +25,7 @@ import { hostOf } from '../Reader'
 import type { View } from '../Sidebar'
 import type { Thread } from '../threads'
 import { describe, snoozeChoices } from '../times'
-import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Shared } from './shared'
+import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Shared, type Undo } from './shared'
 
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -163,7 +163,11 @@ export function useTriage({
     refreshUnread()
   }
 
-  async function move(list: Thread[], to: Destination, done: string) {
+  /**
+   * Moves conversations out of the list, which Z puts back; with `undoneBy`, what puts them back is handed to it rather
+   * than to Z, and nothing is said, as when they go with a message sent.
+   */
+  async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
     const gone = list.flatMap((t) => t.messages)
     const ids = new Set(gone.map((m) => m.id))
@@ -185,7 +189,7 @@ export function useTriage({
         : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
     // What was in Trash and is deleted goes for good: there is nothing to undo.
     const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
-    if (!final) remember({
+    const undo: Undo = {
       run: async () => {
         const { undo } = await request
         if (muting) await api('unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
@@ -204,8 +208,10 @@ export function useTriage({
         notify(tn(list.length, 'Moved back', '{n} moved back'))
         refreshUnread()
       },
-    })
-    notify(done, !final)
+    }
+    if (final) notify(done)
+    else if (undoneBy) undoneBy(undo)
+    else (remember(undo), notify(done, true))
     try {
       await request
       // The first snooze makes the account's Snoozed folder, which G H and the palette then go to.
@@ -256,14 +262,17 @@ export function useTriage({
     flag(affected, 'seen', on, on ? tn(list.length, 'Marked read', '{n} marked read') : tn(list.length, 'Marked unread', '{n} marked unread'))
   }
 
-  /** E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed. */
-  function markDone(list: Thread[]) {
+  /**
+   * E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed.
+   * `undoneBy` is as `move` has it.
+   */
+  function markDone(list: Thread[], undoneBy?: (undo: Undo) => void) {
     // A draft is sent or deleted; out of Drafts it would be lost from sight.
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     // Mail in Done is done already, sent mail is done as it goes, and mail in Spam or Trash is on its way out.
     if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
     list = list.filter((t) => !isDoneless(t))
-    if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'))
+    if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'), undoneBy)
     setChecked(new Set())
     flag(
       list.flatMap((t) => t.messages.filter((m) => !m.seen)),

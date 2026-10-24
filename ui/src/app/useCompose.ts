@@ -2,15 +2,21 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, 
 import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../bodies'
 import { read, type Attaching, type Stored } from '../Composer'
-import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from '../drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
 import { computer } from '../platform'
 import type { Thread } from '../threads'
 import { oldestFirst, timeOf, type Shared, type Undo } from './shared'
 
-/** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
-type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean }
+/**
+ * A message being written in the composer, with what went wrong sending it, and a forward's files on their way; `thread`
+ * the conversation it answers or passes on, which Send and mark done marks done.
+ */
+type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean; thread?: Thread }
+
+/** The message of a conversation a reply answers, chosen in the reader, and `part`, the text chosen in it to quote alone. */
+export type Answering = { message: Summary; part?: string }
 
 /**
  * A draft on its way out, as the conversation `thread` shows it, by the IDs of its copies there and the one it showed:
@@ -88,41 +94,71 @@ export function useCompose({
     return [...openConversation.filter((m) => !sent.some((o) => o.ids.includes(m.id))), ...standIns].sort(oldestFirst)
   }, [openConversation, outgoing, openThread?.id])
 
-  /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is. */
-  async function editDraft(m: Summary, now = false, listen = false) {
+  /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is; `thread` the conversation it is in. */
+  async function editDraft(m: Summary, now = false, listen = false, thread?: Thread) {
     try {
       const draft = await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
       if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
-      else showDraft({ draft, listen })
+      else showDraft({ draft, listen, thread })
     } catch (e) {
       notify((e as Error).message)
     }
   }
 
-  /** A reply, a reply to all or a forward of the conversation read; with `listen`, dictation starts as it opens. */
-  async function reply(kind: ReplyKind, listen = false) {
+  /**
+   * A reply, a reply to all or a forward of the conversation read; with `listen`, dictation starts as it opens. It answers
+   * the newest message, or `to`, one chosen in the reader, quoting only the text chosen in it if there is some.
+   */
+  async function reply(kind: ReplyKind, listen = false, to?: Answering) {
     const thread = current
     if (thread && feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))) return
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     // The newest message answers for the conversation, as in Gmail.
     const list = openConversation ?? thread.messages
-    // A reply begun already is written on, as in Gmail, rather than another beside it.
-    const begun = kind !== 'forward' && list.findLast((m) => m.draft)
-    if (begun) return editDraft(begun, false, listen)
-    const target = list.findLast((m) => !m.draft) ?? thread.latest
+    const target = (to && !to.message.draft && to.message) || list.findLast((m) => !m.draft) || thread.latest
+    // A reply begun already to the same message is written on, as in Gmail, rather than another beside it; one quoting
+    // text chosen is a new one.
+    const answers = (m: Summary) => !to || target === list.findLast((m) => !m.draft) || (!!target.messageId && m.parents.includes(target.messageId))
+    const begun = kind !== 'forward' && !to?.part && list.findLast((m) => m.draft && answers(m))
+    if (begun) return editDraft(begun, false, listen, thread)
     try {
       const message = await bodies.get(target)
       if (kind === 'list' && !message.list) return notify(t('This conversation didn’t come through a mailing list.'))
       if (kind === 'list' && !message.list?.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list?.name ?? '' }))
       // From the address it was sent to, with that address's signature.
       const from = identityFor(message, account, identities[account.id] ?? [])
-      const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
-      if (kind !== 'forward' || !message.attachments.length) return showDraft({ draft, listen })
+      const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from, to?.part)
+      // Text chosen to pass on goes without the message's files.
+      if (kind !== 'forward' || !message.attachments.length || to?.part) return showDraft({ draft, listen, thread })
       // A forward opens at once, and its message's files follow.
-      const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
-      const files = api<Attachment[]>(`attachments?${where}`).catch((e: Error) => e)
-      showDraft({ draft, attaching: { names: message.attachments.map((a) => a.filename), files } })
+      showDraft({ draft, thread, attaching: { names: message.attachments.map((a) => a.filename), files: filesOf([target]) } })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** The files of messages, to pass them on, in their order; or what went wrong fetching them. */
+  const filesOf = (messages: Summary[]) =>
+    Promise.all(messages.map((m) => api<Attachment[]>(`attachments?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)))
+      .then((files) => files.flat())
+      .catch((e: Error) => e)
+
+  /** ⇧F: a forward of the whole conversation read, every message but its drafts, with all their files. */
+  async function forwardAll() {
+    const thread = current
+    if (thread && feedsCannot([thread], t('Feed items can’t be forwarded.'))) return
+    const account = accounts?.find((a) => a.id === thread?.accountId)
+    if (!thread || !account) return
+    const list = (openConversation ?? thread.messages).filter((m) => !m.draft)
+    if (!list.length) return
+    try {
+      const messages = await Promise.all(list.map((m) => bodies.get(m)))
+      const from = identityFor(messages.at(-1)!, account, identities[account.id] ?? [])
+      const draft = forwardAllDraft(messages, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
+      const names = messages.flatMap((m) => m.attachments.map((a) => a.filename))
+      const carrying = list.filter((_, i) => messages[i].attachments.length)
+      showDraft({ draft, thread, ...(names.length && { attaching: { names, files: filesOf(carrying) } }) })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -351,6 +387,7 @@ export function useCompose({
     saveTemplate,
     editDraft,
     reply,
+    forwardAll,
     compose,
     composeWith,
     composeInWindow,

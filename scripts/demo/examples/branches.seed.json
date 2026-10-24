@@ -1,0 +1,70 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "id": "plans",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Mila Krause <mila@test.local>, Jonas Klein <jonas@test.local>",
+      "subject": "Offsite plans",
+      "text": "Hi both,\n\nshall we hold the offsite in Mainz this year? Thursday or Friday both work for me.\n\nAnna",
+      "minutesAgo": 600,
+      "seen": true
+    },
+    {
+      "id": "venue",
+      "replyTo": "plans",
+      "from": "Jonas Klein <jonas@test.local>",
+      "to": "Anna Weber <anna@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Mainz sounds good. I called the venue by the Rhine: they have a room for twenty. They need an answer by Monday, and a deposit of 200 euros.\n\nJonas",
+      "minutesAgo": 500,
+      "seen": true
+    },
+    {
+      "id": "book",
+      "replyTo": "venue",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Jonas Klein <jonas@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Great, let's book it. Jonas, can you pay the deposit?\n\nAnna",
+      "minutesAgo": 400,
+      "seen": true
+    },
+    {
+      "id": "friday",
+      "replyTo": "plans",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Anna Weber <anna@test.local>",
+      "folder": "Sent",
+      "subject": "Re: Offsite plans",
+      "text": "Friday suits me better than Thursday.\n\nMila",
+      "minutesAgo": 300,
+      "seen": true
+    },
+    {
+      "id": "deposit",
+      "replyTo": "book",
+      "from": "Jonas Klein <jonas@test.local>",
+      "to": "Anna Weber <anna@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Deposit paid.\n\nJonas",
+      "minutesAgo": 120
+    },
+    {
+      "replyTo": "friday",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Friday it is, then.\n\nAnna",
+      "minutesAgo": 45
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Slides for the board",
+      "text": "Hi Mila, the slides are in the shared folder.\n\nLena",
+      "minutesAgo": 30,
+      "seen": true
+    }
+  ]
+}

@@ -111,4 +111,7 @@ export default {
   'Reply by voice': 'Per Stimme antworten',
   'Move a task up': 'Aufgabe nach oben',
   'Move a task down': 'Aufgabe nach unten',
+  'Forward the whole conversation': 'Ganze Konversation weiterleiten',
+  'Show a conversation’s messages in the list': 'Nachrichten einer Konversation in der Liste zeigen',
+  'Hide a conversation’s messages in the list': 'Nachrichten einer Konversation in der Liste ausblenden',
 } satisfies Record<string, string>

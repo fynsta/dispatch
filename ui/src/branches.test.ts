@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { mail } from '../../test/fake-backend'
+import { answeredBy, asTree, branches, lanesOf, tipsOf } from './branches'
+
+// Anna asks, Jonas answers, Anna answers him; I answer Anna's first message, from Sent; Jonas and Anna each answer on.
+const plans = mail({ messageId: '<plans>', snippet: 'plans' })
+const venue = mail({ messageId: '<venue>', parents: ['<plans>'], snippet: 'venue' })
+const book = mail({ messageId: '<book>', parents: ['<plans>', '<venue>'], snippet: 'book' })
+const friday = mail({ folder: 'Sent', messageId: '<friday>', parents: ['<plans>'], snippet: 'friday' })
+const deposit = mail({ messageId: '<deposit>', parents: ['<plans>', '<venue>', '<book>'], snippet: 'deposit' })
+const agreed = mail({ messageId: '<agreed>', parents: ['<plans>', '<friday>'], snippet: 'agreed' })
+const all = [plans, venue, book, friday, deposit, agreed]
+const snippets = (list: { snippet: string }[]) => list.map((m) => m.snippet)
+
+describe('branches', () => {
+  it('knows what each message answers', () => {
+    const answers = answeredBy(all)
+    expect(all.map((m) => answers.get(m.id)?.snippet)).toEqual([undefined, 'plans', 'venue', 'plans', 'book', 'friday'])
+  })
+
+  it('answers the nearest message there is, where the one answered is elsewhere', () => {
+    const inbox = all.filter((m) => m !== friday)
+    expect(answeredBy(inbox).get(agreed.id)?.snippet).toBe('plans')
+  })
+
+  it('tells a conversation that branches from one that goes on in a line', () => {
+    expect(branches(all)).toBe(true)
+    expect(branches([plans, venue, book, deposit])).toBe(false)
+  })
+
+  it('lays them out as a tree, replies under what they answer', () => {
+    expect(asTree(all).map(({ message, depth }) => `${'  '.repeat(depth)}${message.snippet}`)).toEqual(['plans', '  venue', '    book', '      deposit', '  friday', '    agreed'])
+  })
+
+  it('puts a branch in a lane of its own', () => {
+    const lanes = lanesOf(all)
+    expect(all.map((m) => lanes.get(m.id))).toEqual([0, 0, 0, 1, 0, 1])
+  })
+
+  it('finds the newest message of each branch, newest first', () => {
+    expect(snippets(tipsOf(all))).toEqual(['agreed', 'deposit'])
+    expect(snippets(tipsOf([plans, venue, book]))).toEqual(['book'])
+  })
+})

@@ -24,7 +24,7 @@ const mention = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ATTACHMENT_WORDS.join('|')})
  */
 export function ownText(text: string) {
   const lines = text.split('\n')
-  const end = lines.findIndex((line) => /^--\s*$/.test(line) || /^-{3,}\s*(?:Forwarded message|Weitergeleitete Nachricht)\s*-{3,}$/i.test(line.trim()))
+  const end = lines.findIndex((line) => /^--\s*$/.test(line) || /^-{3,}\s*(?:Forwarded (?:message|conversation)|Weitergeleitete (?:Nachricht|Konversation))\s*-{3,}$/i.test(line.trim()))
   const above = end === -1 ? lines : lines.slice(0, end)
   const quoted = (line?: string) => line?.trimStart().startsWith('>')
   return above

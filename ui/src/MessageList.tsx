@@ -1,6 +1,7 @@
-import { AlarmClock, ArrowUpRight, Check, CircleCheck, Forward, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { displayName, FEEDS, type Person } from './api'
+import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { displayName, FEEDS, type Person, type Summary } from './api'
+import { tipsOf } from './branches'
 import { locale, t } from './i18n'
 import { clock } from './times'
 import type { Thread } from './threads'
@@ -39,6 +40,16 @@ type Props = {
   size?: (thread: Thread) => number | undefined
   /** A conversation with an open task made from it: what the task is, for its mark. */
   task?: (thread: Thread) => string | undefined
+  /**
+   * With Settings → Appearance listing conversations with their messages: whether one is opened out, its messages, oldest
+   * first, opening or folding it, and opening it at one of them.
+   */
+  openedOut?: {
+    isOpen: (thread: Thread) => boolean
+    messagesOf: (thread: Thread) => Summary[]
+    onToggle: (thread: Thread, open: boolean) => void
+    onOpenAt: (index: number, message: Summary) => void
+  }
   loading: boolean
   hasMore: boolean
   empty: string
@@ -68,10 +79,11 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
-  const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
+  const { density = 'comfortable', listing = 'row' } = useAppearance()
+  const roomy = density === 'comfortable'
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -122,9 +134,15 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const labelled = labels?.(thread) ?? []
           const action = actionOf(thread)
           const tasked = task?.(thread)
+          const count = Math.max(size?.(thread) ?? 0, thread.messages.length)
+          // With their messages, a conversation of several opens out; as a row, one where more than one branch has
+          // something unread shows the newest of each, which the snippet alone would hide.
+          const opens = listing === 'messages' && !!openedOut && count > 1
+          const open = opens && openedOut.isOpen(thread)
+          const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
           return (
+            <Fragment key={thread.id}>
             <div
-              key={thread.id}
               className={`row${thread.seen ? '' : ' unread'}`}
               role="option"
               aria-label={spokenOf(thread)}
@@ -156,12 +174,23 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                     <title>{t('Forwarded')}</title>
                   </Forward>
                 )}
+                {opens && (
+                  <button
+                    className="opener"
+                    aria-expanded={open}
+                    aria-label={open ? t('Hide its messages') : t('Show its messages')}
+                    title={titled(open ? t('Hide its messages') : t('Show its messages'), key(open ? 'fold-in' : 'open-out'))}
+                    onClick={(e) => (e.stopPropagation(), openedOut.onToggle(thread, !open))}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                )}
                 <People thread={thread} isOwn={isOwn} size={size?.(thread)} />
                 {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
               </span>
               <span className="line">
                 <span className="subject">{thread.subject || t('(no subject)')}</span>
-                <span className="snippet">{thread.latest.snippet}</span>
+                {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
                 {action && (
                   <a
                     className="row-action"
@@ -177,6 +206,17 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   </a>
                 )}
               </span>
+              {tips.length > 1 && (
+                <span className="tips">
+                  {tips.slice(0, 3).map((m) => (
+                    <span key={m.id} className="tip">
+                      <GitBranch size={12} aria-hidden />
+                      <strong>{isOwn(m.from) ? t('me') : displayName(m.from).split(/[\s@]/)[0]}</strong>
+                      <span className="snippet">{m.snippet}</span>
+                    </span>
+                  ))}
+                </span>
+              )}
               {/* The end of the row: labels, task, date and star, which the buttons take the place of on hover. Its star
                   is last, where the Star button shows, so it stays put; a row without one keeps its place. */}
               <span className="row-end">
@@ -224,6 +264,19 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 </button>
               </span>
             </div>
+            {open && (
+              <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: thread.subject || t('(no subject)') })}>
+                {/* Newest first, as Outlook lists them; a click opens the conversation at that one. */}
+                {openedOut.messagesOf(thread).toReversed().map((m) => (
+                  <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
+                    <span className="who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : isOwn(m.from) ? t('me') : displayName(m.from)}</span>
+                    <span className="snippet">{m.snippet}</span>
+                    <span className="date">{shortDate(m.date)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            </Fragment>
           )
         })}
       </div>

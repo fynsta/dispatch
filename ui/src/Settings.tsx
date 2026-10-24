@@ -7,6 +7,7 @@ import { PgpSettings } from './PgpKey'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { rank } from './meaning'
+import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, system } from './platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
@@ -75,6 +76,8 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Text size'), section: 'appearance', also: 'font small large' },
   { label: phrase('Rows in the list'), section: 'appearance', also: 'density compact comfortable' },
   { label: phrase('Open mail'), section: 'appearance', also: 'reading pane preview right below' },
+  { label: phrase('Messages in a conversation'), section: 'appearance', also: 'thread threaded tree branch lanes order reply' },
+  { label: phrase('Conversations in the list'), section: 'appearance', also: 'thread outlook expand messages rows branch' },
   { label: phrase('All accounts in the sidebar'), section: 'appearance', also: 'unified' },
   { label: phrase('Shortcuts'), section: 'shortcuts', also: 'keys keyboard bindings rebind' },
   { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
@@ -285,6 +288,27 @@ export function Choice<T extends string | number>({ label, value, options, onCha
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * One of a few values, each shown as a drawing of what it does with its name below, in a row under the setting's name;
+ * picked as a choice's buttons are.
+ */
+export function PictureChoice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string, ReactNode][]; onChange: (value: T) => void }) {
+  const id = useId()
+  return (
+    <div className="stacked pictured">
+      <span id={id}>{label}</span>
+      <div className="pictures" role="radiogroup" aria-labelledby={id}>
+        {options.map(([option, text, picture]) => (
+          <button key={option} type="button" role="radio" aria-checked={option === value} onClick={() => onChange(option)}>
+            {picture}
+            <span>{text}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -733,13 +757,13 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         {t('Comfortable rows show the sender’s picture over the subject and the start of the message; compact rows are one line, about twice as many.')}
       </Hint>
 
-      <Choice
+      <PictureChoice
         label={t('Open mail')}
         value={appearance.readingPane ?? 'off'}
         options={[
-          ['off', t('In place of the list')],
-          ['right', t('To the right of the list')],
-          ['below', t('Below the list')],
+          ['off', t('In place of the list'), <OpenMail where="off" />],
+          ['right', t('To the right of the list'), <OpenMail where="right" />],
+          ['below', t('Below the list'), <OpenMail where="below" />],
         ]}
         onChange={(readingPane) => set({ readingPane })}
       />
@@ -747,6 +771,33 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         {t(
           'To the right or below, the list stays beside the conversation; drag the edge to resize. Where both don’t fit, mail replaces the list.',
         )}
+      </Hint>
+
+      <PictureChoice
+        label={t('Messages in a conversation')}
+        value={appearance.conversation ?? 'time'}
+        options={[
+          ['time', t('By time'), <ConversationLayout layout="time" />],
+          ['tree', t('As a tree'), <ConversationLayout layout="tree" />],
+          ['lanes', t('In lanes'), <ConversationLayout layout="lanes" />],
+        ]}
+        onChange={(conversation) => set({ conversation })}
+      />
+      <Hint>
+        {t('Where someone answers an earlier message: by time, a line above it says which; as a tree, it sits under that message; in lanes, by time, each branch keeps to a lane of its own.')}
+      </Hint>
+
+      <PictureChoice
+        label={t('Conversations in the list')}
+        value={appearance.listing ?? 'row'}
+        options={[
+          ['row', t('A row each'), <Listing listing="row" />],
+          ['messages', t('With their messages'), <Listing listing="messages" />],
+        ]}
+        onChange={(listing) => set({ listing })}
+      />
+      <Hint>
+        {t('A row each shows the newest of every branch with something unread. With their messages, the conversation selected opens out to list them below it, as in Outlook; → and ← open and fold the others.')}
       </Hint>
 
       <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />

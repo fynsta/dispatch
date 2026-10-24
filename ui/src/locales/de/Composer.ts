@@ -130,4 +130,6 @@ export default {
   'Receipt': 'Lesebestätigung',
   'Send it without asking for a read receipt': 'Ohne Bitte um Lesebestätigung senden',
   'Ask for a read receipt, which their mail app may send when they open it': 'Um eine Lesebestätigung bitten, die ihre E-Mail-App beim Öffnen senden kann',
+  'Send and mark done': 'Senden und erledigen',
+  'Send, and mark the conversation done': 'Senden und die Konversation als erledigt markieren',
 } satisfies Record<string, string>

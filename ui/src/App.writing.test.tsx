@@ -151,6 +151,69 @@ describe('writing', () => {
     expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
   })
 
+  it('replies to the message P went to, rather than the newest', async () => {
+    const server = await start()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    press('p')
+    press('p')
+    expect(screen.getByRole('button', { name: /^Reply to Anna Schmidt/ })).toBeInTheDocument()
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    const lunch1 = server.mail.find((m) => m.messageId === '<lunch-1@test>')!
+    expect(server.requests('GET message').at(-1)!.params.get('uid')).toBe(String(lunch1.uid))
+    expect(body().value).toMatch(/wrote:\n> Text of Lunch on Friday\?$/)
+  })
+
+  it('answers or passes on one message of a conversation by its own buttons', async () => {
+    await start()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    press('o')
+    const first = document.querySelectorAll<HTMLElement>('section.message')[0]
+    fireEvent.click(within(first).getByRole('button', { name: 'Forward this message' }))
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Lunch on Friday?'))
+    expect(body().value).toMatch(/Subject: Lunch on Friday\?\nTo: .*\n\nText of Lunch on Friday\?$/)
+  })
+
+  it('quotes only the text chosen in a message', async () => {
+    const server = inbox()
+    server.bodies.set('<lunch-3@test>', { text: 'Friday suits me.\nShall we say noon?\nI could book the place.' })
+    await start(server)
+    press('j')
+    press('Enter')
+    const text = (await screen.findByText(/Shall we say noon\?/)).firstChild as Text
+    const from = text.data.indexOf('Shall')
+    const range = document.createRange()
+    range.setStart(text, from)
+    range.setEnd(text, from + 'Shall we say noon?'.length)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    expect(body().value).toMatch(/wrote:\n> Shall we say noon\?$/)
+  })
+
+  it('forwards the whole conversation with ⇧F, with every message and its files', async () => {
+    const server = inbox()
+    server.bodies.set('<lunch-1@test>', { attachments: [files[0]] })
+    server.bodies.set('<lunch-3@test>', { attachments: [files[1]] })
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    press('F', { shiftKey: true })
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Re: Lunch on Friday?'))
+    const text = body().value
+    expect(text).toContain('---------- Forwarded conversation ----------')
+    const order = ['Text of Lunch on Friday?', 'Text of Re: Lunch on Friday?'].map((t) => text.indexOf(t))
+    expect(order.every((i) => i > 0)).toBe(true)
+    expect(text.match(/^From: /gm)).toHaveLength(3)
+    await waitFor(() => expect(chips().map((c) => c.textContent?.trim())).toEqual(['q3.pdf', 'notes.txt']))
+  })
+
   it('carries on with a draft from Drafts', async () => {
     const server = inbox()
     const draft = mail({ folder: 'Drafts', subject: 'Packing list', from: self, to: [{ name: 'Carla Gomez', address: 'carla@example.com' }], draft: true, seen: true })
@@ -407,6 +470,42 @@ describe('sending', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', from: 'help@example.com', to: 'Ben Okafor <ben@example.com>' })
+  })
+
+  it('sends a reply and marks its conversation done with ⌘⌥↵, which Z takes back together', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    const numbers = itemsOf(server, 'Quarterly numbers')[0]
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, altKey: true })
+    await toasted('Sending…')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'archive', items: [{ uid: numbers.uid }] })
+    expect(subjects()).not.toContain('Quarterly numbers')
+    press('z')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(server.requests('POST send')).toHaveLength(0)
+  })
+
+  it('sends and marks done by the composer’s button, the message going after Undo’s seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.click(screen.getByRole('button', { name: 'Send and mark done' }))
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({ subject: 'Re: Quarterly numbers', inReplyTo: '<numbers@test>' })
+  })
+
+  it('offers no Send and mark done for a new message', async () => {
+    await start()
+    press('c')
+    await screen.findByText('New message')
+    expect(screen.queryByRole('button', { name: 'Send and mark done' })).toBeNull()
   })
 
   it('takes the message back to the composer with Z before it goes', async () => {

@@ -166,4 +166,13 @@ export default {
   'Always send': 'Immer senden',
   'Never send': 'Nie senden',
   'When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.': 'Wenn eine E-Mail wissen möchte, ob du sie geöffnet hast. Auch mit „Immer senden“ wird gefragt, wenn sie nicht an dich ging oder die Bestätigung woandershin will, als sie herkam.',
+  'Messages in a conversation': 'Nachrichten einer Konversation',
+  'Conversations in the list': 'Konversationen in der Liste',
+  'By time': 'Nach Zeit',
+  'As a tree': 'Als Baum',
+  'In lanes': 'In Bahnen',
+  'Where someone answers an earlier message: by time, a line above it says which; as a tree, it sits under that message; in lanes, by time, each branch keeps to a lane of its own.': 'Wenn jemand auf eine frühere Nachricht antwortet: nach Zeit sagt eine Zeile darüber, auf welche; als Baum steht sie unter dieser Nachricht; in Bahnen, nach Zeit, bleibt jeder Zweig in einer eigenen Bahn.',
+  'A row each': 'Eine Zeile je',
+  'With their messages': 'Mit ihren Nachrichten',
+  'A row each shows the newest of every branch with something unread. With their messages, the conversation selected opens out to list them below it, as in Outlook; → and ← open and fold the others.': 'Eine Zeile je zeigt die neueste Nachricht jedes Zweigs mit Ungelesenem. Mit ihren Nachrichten klappt die ausgewählte Konversation auf und listet sie darunter, wie in Outlook; → und ← klappen die anderen auf und zu.',
 } satisfies Record<string, string>
