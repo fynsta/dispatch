@@ -59,7 +59,7 @@ describe('startSignIn', () => {
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
       scope:
-        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.metadata.readonly',
+        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/drive.file',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',
@@ -82,7 +82,7 @@ describe('startSignIn', () => {
     expect(url.startsWith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?')).toBe(true)
     const params = paramsOf(url)
     expect(params.redirect_uri).toBe('http://localhost:5000/oauth/callback')
-    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic https://graph.microsoft.com/Files.Read.All`)
+    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Files.ReadWrite`)
     expect(params.prompt).toBe('select_account')
     expect(params.login_hint).toBe('me@company.com')
     expect(params.client_id).toBe('microsoft-id')
@@ -357,6 +357,7 @@ describe('permissions', () => {
       { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], admin: false, granted: false },
       { id: 'tasks', what: 'Show and change your tasks', scopes: ['https://www.googleapis.com/auth/tasks'], admin: false, granted: false },
       { id: 'files', what: 'Show the names of Drive files you link to', scopes: ['https://www.googleapis.com/auth/drive.metadata.readonly'], admin: false, granted: false },
+      { id: 'uploads', what: 'Send files too large for mail as links to your Drive', scopes: ['https://www.googleapis.com/auth/drive.file'], admin: false, granted: false },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
   })
@@ -364,7 +365,7 @@ describe('permissions', () => {
   it('counts Google’s contacts scope, which saving someone asks for, as reading them too', async () => {
     reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${GOOGLE_CONTACTS_WRITE_SCOPE} https://www.googleapis.com/auth/contacts.other.readonly` })
     const granted = Object.fromEntries((await permissions(add('google'))).map((p) => [p.id, p.granted]))
-    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true, tasks: false, files: false })
+    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true, tasks: false, files: false, uploads: false })
   })
 
   it('asks Google for saving to contacts at sign-in with the rest, and Microsoft only when asked', () => {
@@ -406,9 +407,10 @@ describe('permissions', () => {
       },
       { id: 'tasks', what: 'Show and change your tasks', scopes: ['https://graph.microsoft.com/Tasks.ReadWrite'], admin: false, granted: false },
       { id: 'files', what: 'Show the names of OneDrive and SharePoint files you link to', scopes: ['https://graph.microsoft.com/Files.Read.All'], admin: false, granted: false },
+      { id: 'uploads', what: 'Send files too large for mail as links to your OneDrive', scopes: ['https://graph.microsoft.com/Files.ReadWrite'], admin: false, granted: false },
     ])
     // A personal account has no admin to ask, and may allow its contacts, calendars, tasks and files itself.
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files'])
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

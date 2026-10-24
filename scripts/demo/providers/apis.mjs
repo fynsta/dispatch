@@ -17,6 +17,8 @@ const GOOGLE_TASKS = 'https://www.googleapis.com/auth/tasks'
 const GRAPH_TASKS = 'https://graph.microsoft.com/Tasks.ReadWrite'
 const DRIVE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
 const GRAPH_FILES = 'https://graph.microsoft.com/Files.Read.All'
+const DRIVE_UPLOADS = 'https://www.googleapis.com/auth/drive.file'
+const GRAPH_UPLOADS = 'https://graph.microsoft.com/Files.ReadWrite'
 // What Microsoft asks for with every token, which needs no consent of its own here.
 const BASIC = new Set(['openid', 'email', 'profile', 'offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'])
 
@@ -29,7 +31,9 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * list of { name, email, organization }) and `allowed` (by account address: PERMISSIONS ids granted besides sign-in's).
  * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
- * account address: [{ link, name }]) are the documents its Drive or OneDrive has, which their links are named by.
+ * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
+ * `shared` lists who may open one, the addresses or 'anyone', and without it Dispatch isn't told. Files put in a Drive or
+ * OneDrive to go as links land in `uploaded`, by account address.
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
  * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
@@ -46,6 +50,9 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
   )
   const book = new Map(accounts.map((a) => [a.email, { saved: [...(contacts[a.email]?.saved ?? [])], other: [...(contacts[a.email]?.other ?? [])] }]))
   const created = []
+  const uploaded = []
+  const folders = new Map() // address → Drive's ID of the Dispatch folder Dispatch made
+  const uploading = new Map() // upload address → { email, name, kind }
   const pending = []
   const tasks = fakeTasks()
   for (const [thread, messageId] of Object.entries(threads)) tasks.threads.set(thread, messageId)
@@ -263,15 +270,74 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     const shared = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/shares\/u!([^/]+)\/driveItem$/)
     if (!google && !shared) return null
     if (!has(email, [google ? DRIVE : GRAPH_FILES])) return google ? scopeShort(403) : answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
-    const file = (files[email] ?? []).find((f) =>
+    const at = (files[email] ?? []).findIndex((f) =>
       google ? documentOf(f.link)?.id === decodeURIComponent(google[1]) : f.link === Buffer.from(shared[1], 'base64url').toString(),
     )
-    return file ? answer({ name: file.name }) : answer({ error: { code: 404, message: 'File not found.' } }, 404)
+    const file = files[email]?.[at]
+    if (!file) return answer({ error: { code: 404, message: 'File not found.' } }, 404)
+    // Who may open it, as Drive's permissions say, where the seed tells.
+    const permissions = file.shared && [{ type: 'user', emailAddress: email }, ...file.shared.map((who) => (who === 'anyone' ? { type: 'anyone' } : { type: 'user', emailAddress: who }))]
+    if (google) return answer({ name: file.name, ...(permissions && url.searchParams.get('fields')?.includes('permissions') && { permissions }) })
+    return answer({ id: `doc-${at}`, name: file.name, parentReference: { driveId: 'drive' } })
+  }
+
+  /** Who may open a OneDrive or SharePoint document, by the item ID its share gave, as Graph's permissions say. */
+  function permissionsOf(url, email) {
+    const item = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/drives\/drive\/items\/doc-(\d+)\/permissions$/)
+    if (!item) return null
+    const file = files[email]?.[Number(item[1])]
+    if (!file?.shared) return answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
+    return answer({
+      value: [
+        { roles: ['owner'], grantedToV2: { user: { email } } },
+        ...file.shared.map((who) => (who === 'anyone' ? { roles: ['read'], link: { scope: 'anonymous' } } : { roles: ['read'], grantedToV2: { user: { email: who } } })),
+      ],
+    })
+  }
+
+  /** Files put in Drive or OneDrive, as Dispatch puts those too large to send, and the links to them. */
+  async function uploads(url, init, email) {
+    const method = init?.method ?? 'GET'
+    const denied = (google) => (google ? scopeShort(403) : answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403))
+    // The file itself, to where starting the upload said, which is on the same path.
+    if (url.host === 'www.googleapis.com' && method === 'PUT' && uploading.has(String(url))) {
+      const { name } = uploading.get(String(url))
+      const id = `up${uploaded.length + 1}DispatchDemo`
+      uploaded.push({ email, name, bytes: Buffer.from(await new Response(init.body).arrayBuffer()).length, link: `https://drive.google.com/file/d/${id}/view?usp=drivesdk` })
+      return answer({ id, webViewLink: uploaded.at(-1).link })
+    }
+    if (url.host === 'www.googleapis.com' && (url.pathname === '/drive/v3/files' || url.pathname === '/upload/drive/v3/files')) {
+      if (!has(email, [DRIVE_UPLOADS])) return denied(true)
+      if (method === 'GET') return answer({ files: folders.has(email) ? [{ id: folders.get(email) }] : [] })
+      if (url.pathname === '/drive/v3/files') return answer({ id: folders.set(email, `folder-${email}`).get(email) })
+      const name = JSON.parse(String(init.body)).name
+      const location = `https://www.googleapis.com/upload/drive/v3/files?upload_id=${uploading.size + 1}`
+      uploading.set(location, { email, name, kind: 'google' })
+      return new Response(null, { status: 200, headers: { location } })
+    }
+    if (url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/[^/]+\/permissions$/)) return has(email, [DRIVE_UPLOADS]) ? answer({ id: 'anyoneWithLink' }) : denied(true)
+    const session = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/me\/drive\/root:\/Dispatch\/(.+):\/createUploadSession$/)
+    if (session) {
+      if (!has(email, [GRAPH_UPLOADS])) return denied(false)
+      const location = `https://graph.microsoft.com/upload/${uploading.size + 1}`
+      uploading.set(location, { email, name: decodeURIComponent(session[1]), kind: 'microsoft' })
+      return answer({ uploadUrl: location })
+    }
+    if (url.host === 'graph.microsoft.com' && method === 'PUT' && uploading.has(String(url))) {
+      const { email: owner, name } = uploading.get(String(url))
+      const [, end, total] = new Headers(init.headers).get('content-range').match(/-(\d+)\/(\d+)$/)
+      if (Number(end) + 1 < Number(total)) return answer({ nextExpectedRanges: [`${Number(end) + 1}-`] }, 202)
+      uploaded.push({ email: owner, name, bytes: Number(total), link: `https://1drv.ms/u/s!Demo${uploaded.length + 1}` })
+      return answer({ id: `up-${uploaded.length}` }, 201)
+    }
+    const link = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/me\/drive\/items\/up-(\d+)\/createLink$/)
+    if (link) return has(email, [GRAPH_UPLOADS]) ? answer({ link: { webUrl: uploaded[Number(link[1]) - 1].link } }) : denied(false)
+    return null
   }
 
   async function fetch(input, init) {
     const url = new URL(String(input))
-    const named = document(url, whose(init))
+    const named = document(url, whose(init)) ?? permissionsOf(url, whose(init)) ?? (await uploads(url, init, whose(init)))
     if (named) return named
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return realFetch(input, init)
     if (url.host === 'oauth2.googleapis.com') return token('google', new URLSearchParams(String(init.body)))
@@ -310,7 +376,8 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
 
   /**
    * A server on `port` for the driver, which the page may ask: GET /pending, the sign-in waiting for consent (or null);
-   * POST /allow?id= allows it and goes back to Dispatch, as the provider's page would; GET /created, the contacts saved.
+   * POST /allow?id= allows it and goes back to Dispatch, as the provider's page would; GET /created, the contacts saved;
+   * GET /uploaded, the files put in Drive and OneDrive.
    */
   function listen(port) {
     return createServer(async (req, res) => {
@@ -318,6 +385,7 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
       const send = (body) => res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }).end(JSON.stringify(body))
       if (url.pathname === '/pending') return send(pending[0] ?? null)
       if (url.pathname === '/created') return send(created)
+      if (url.pathname === '/uploaded') return send(uploaded)
       if (url.pathname === '/allow' && req.method === 'POST') {
         const at = pending.findIndex((p) => p.id === Number(url.searchParams.get('id')))
         if (at < 0) return send({ error: 'No such sign-in.' })
@@ -330,5 +398,5 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     }).listen(port, '127.0.0.1')
   }
 
-  return { fetch, openExternal, listen, created }
+  return { fetch, openExternal, listen, created, uploaded }
 }

@@ -133,6 +133,8 @@ curl -s "http://127.0.0.1:$providers/created" | node -e '
     if (!list.length) console.log("  none")
     for (const c of list) console.log(`  ${c.provider} ${c.account}: ${c.name} <${c.email}>${c.organization ? `, ${c.organization}` : ""}`)
   })'; }
+[[ $fake == 1 ]] && { uploaded=$(curl -s "http://127.0.0.1:$providers/uploaded")
+[[ $uploaded != '[]' ]] && { echo "Files put in Drive and OneDrive:"; echo "$uploaded" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => JSON.parse(s).forEach((f) => console.log(`  ${f.email}: ${f.name}, ${f.bytes} bytes, ${f.link}`)))'; }; }
 
 [[ $fake == 1 ]] || { echo "Mail that reached Mailpit:"
 curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '

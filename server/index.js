@@ -36,7 +36,8 @@ import { notice } from './notice.js'
 import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
-import { documentName } from './doclinks.js'
+import { upload } from './cloudfiles.js'
+import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 import * as pictures from './pictures.js'
 import { withTasks } from './query.js'
@@ -612,6 +613,21 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const first = String(req.query.account ?? '')
     const accounts = listAccounts()
     res.json({ name: await documentName(String(req.query.url ?? ''), [...accounts.filter((a) => a.id === first), ...accounts.filter((a) => a.id !== first)]) })
+  })
+
+  // The documents linked to in a message that some of its recipients may not open, as its account, or another, sees them.
+  app.post('/api/links/access', async (req, res) => {
+    const first = String(req.body.account ?? '')
+    const accounts = listAccounts()
+    const links = (req.body.links ?? []).map(String)
+    const recipients = (req.body.recipients ?? []).map(String)
+    res.json({ closed: await closedTo(links, recipients, [...accounts.filter((a) => a.id === first), ...accounts.filter((a) => a.id !== first)]) })
+  })
+
+  // A file too large to send, put in the account's Drive or OneDrive, for a link to it to go in its place.
+  app.post('/api/cloud/upload', async (req, res) => {
+    const { filename, contentType, content } = req.body
+    res.json(await upload(getAccount(String(req.body.account)), { filename: String(filename), contentType: String(contentType || 'application/octet-stream'), content: Buffer.from(String(content), 'base64') }))
   })
 
   // Looks for the PGP keys of `addresses` in their domains' Web Key Directories and at keys.openpgp.org, as the user asks.

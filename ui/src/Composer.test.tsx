@@ -1405,6 +1405,91 @@ describe('asking before sending', () => {
       expect(onSend.mock.calls[0][0].attachments.map((a: Attachment) => a.filename)).toEqual(['notes.pdf'])
     })
 
+    describe('shared as links', () => {
+      const google = { ...me, kind: 'google' as const }
+      const link = 'https://drive.google.com/file/d/f1/view'
+      const withDrive = (server: FakeServer) => {
+        tenMegabytes(server)
+        server.on('POST cloud/upload', () => ({ link, scope: 'anyone' }))
+      }
+
+      it('puts the largest in Drive, its link above the signature, and sends without asking once the rest fit', async () => {
+        const { server, onSend } = open(
+          { to: 'anna@example.com', subject: 'Deck', text: `Here it is.${signatureBlock('Me')}`, attachments: [file('notes.pdf', 500_000), file('deck.pdf', 8_000_000)] },
+          { accounts: [google], signatures: { a1: 'Me' } },
+          withDrive,
+        )
+        await waitFor(() => expect(note()).toHaveTextContent('Remove some, or share them as links to your Drive.'))
+        fireEvent.click(screen.getByRole('button', { name: 'Share it as a link' }))
+        await waitFor(() => expect(body().value).toBe(`Here it is.\n\n[deck.pdf](${link}) (8 MB)${signatureBlock('Me')}`))
+        expect(server.requests('POST cloud/upload').map((r) => r.body)).toEqual([{ account: 'a1', filename: 'deck.pdf', contentType: 'application/pdf', content: 'AAAA' }])
+        expect(document.querySelector('.composer .files')).not.toHaveTextContent('deck.pdf')
+        expect(note()).toBeNull()
+        send()
+        await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+        expect(onSend.mock.calls[0][0].attachments.map((a: Attachment) => a.filename)).toEqual(['notes.pdf'])
+      })
+
+      it('offers it when asking before sending, and sends once the link is in', async () => {
+        const upload = Promise.withResolvers<{ link: string; scope: string }>()
+        const { onSend } = open({ to: 'anna@example.com', subject: 'Deck', text: 'Here it is.', attachments: [file('deck.pdf', 8_000_000)] }, { accounts: [google] }, (server) => {
+          tenMegabytes(server)
+          server.on('POST cloud/upload', () => upload.promise)
+        })
+        await waitFor(() => expect(note()).not.toBeNull())
+        send()
+        fireEvent.click(within(asked()!).getByRole('button', { name: /Share it as a link/ }))
+        expect(asked()).toBeNull()
+        send()
+        expect(asked()).toBeNull()
+        expect(status()).toBe('Waiting for your Drive…')
+        expect(onSend).not.toHaveBeenCalled()
+        await act(async () => upload.resolve({ link, scope: 'anyone' }))
+        await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+        expect(onSend.mock.calls[0][0]).toMatchObject({ text: `Here it is.\n\n[deck.pdf](${link}) (8 MB)\n`, attachments: [] })
+      })
+
+      it('shares a file on a right-click, and says when only the organisation’s people may open it', async () => {
+        const { server } = open({ text: 'Here it is.', attachments: [file('deck.pdf', 1_000)] }, { accounts: [{ ...me, kind: 'microsoft' }] }, (server) =>
+          server.on('POST cloud/upload', () => ({ link: 'https://northwind.sharepoint.com/:b:/g/deck', scope: 'organization' })),
+        )
+        fireEvent.contextMenu(screen.getByText('deck.pdf'))
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Share as a link to your OneDrive' }))
+        await waitFor(() => expect(body().value).toBe('Here it is.\n\n[deck.pdf](https://northwind.sharepoint.com/:b:/g/deck) (1 KB)\n'))
+        expect(server.requests('POST cloud/upload')).toHaveLength(1)
+        expect(screen.getByText('Your organisation allows no links for anyone, so only its people can open them.')).toBeInTheDocument()
+      })
+
+      it('offers to sign in again where Google hasn’t allowed it, and shares it once it has', async () => {
+        let allowed = false
+        const { server } = open({ text: 'Hi', attachments: [file('deck.pdf', 8_000_000)] }, { accounts: [google] }, (server) => {
+          tenMegabytes(server)
+          server.on('POST cloud/upload', () => {
+            if (!allowed) throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to put files in this account’s Drive.', 403), { access: 'google' })
+            return { link, scope: 'anyone' }
+          })
+          server.on('POST oauth', () => ({ state: 'again' }))
+          server.on('GET oauth/again', () => ({ status: allowed ? 'done' : 'waiting' }))
+        })
+        await waitFor(() => expect(note()).not.toBeNull())
+        fireEvent.click(screen.getByRole('button', { name: 'Share it as a link' }))
+        await waitFor(() => expect(screen.getByText(/Couldn’t put it in your Drive: Google hasn’t allowed Dispatch/)).toBeInTheDocument())
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
+        await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'google', email: 'me@example.com', ask: ['uploads'] }))
+        allowed = true
+        await waitFor(() => expect(body().value).toBe(`Hi\n\n[deck.pdf](${link}) (8 MB)\n`), { timeout: 3000 })
+        expect(screen.getByText('deck.pdf', { exact: false, selector: 'a' })).toBeInTheDocument()
+      })
+
+      it('isn’t offered for an account with a password', async () => {
+        open({ attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
+        await waitFor(() => expect(note()).toHaveTextContent('Remove some, or share them as a link.'))
+        expect(screen.queryByRole('button', { name: /as a link/ })).toBeNull()
+        fireEvent.contextMenu(screen.getByText('deck.pdf'))
+        expect(screen.queryByRole('menuitem', { name: /Share as a link/ })).toBeNull()
+      })
+    })
+
     it('asks again once other files are added after sending anyway was chosen', async () => {
       const { onSend } = open({ to: 'anna@example.com', subject: 'Deck', attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
       await waitFor(() => expect(note()).not.toBeNull())
@@ -1415,6 +1500,44 @@ describe('asking before sending', () => {
       send()
       expect(asked()).toHaveAccessibleName('Attachments too large')
       expect(onSend).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('documents not shared with the recipients', () => {
+    const link = 'https://docs.google.com/document/d/1AbCdEfGhIjK/edit'
+    const notShared = (server: FakeServer) =>
+      server.on('POST links/access', ({ body }) => ({
+        closed: body.links.includes(link) && body.recipients.includes('mia@partner.de') ? [{ link, name: 'Q3 Budget', people: ['mia@partner.de'] }] : [],
+      }))
+
+    it('says so while writing, asking for the links in what was written and everyone it goes to', async () => {
+      const { server } = open({ to: 'Anna <anna@example.com>', cc: 'mia@partner.de', text: `See [Q3 Budget](${link}).\n\n> https://docs.google.com/document/d/quoted/edit` }, {}, notShared)
+      await waitFor(() => expect(screen.getByText('“Q3 Budget” isn’t shared with mia@partner.de.')).toBeInTheDocument(), { timeout: 2000 })
+      expect(server.requests('POST links/access').at(-1)!.body).toEqual({ account: 'a1', links: [link], recipients: ['anna@example.com', 'mia@partner.de'] })
+      const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+      fireEvent.click(screen.getByRole('button', { name: 'Open it to share it' }))
+      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noreferrer')
+      type(field('Cc')!, '')
+      await waitFor(() => expect(screen.queryByText(/isn’t shared with/)).toBeNull(), { timeout: 2000 })
+    })
+
+    it('asks before sending, and sends anyway on ↵', async () => {
+      const { onSend } = open({ to: 'mia@partner.de', subject: 'Budget', text: `See [Q3 Budget](${link}).` }, {}, notShared)
+      await waitFor(() => expect(screen.getByText(/isn’t shared with/)).toBeInTheDocument(), { timeout: 2000 })
+      send()
+      expect(asked()).toHaveAccessibleName('Documents not shared')
+      expect(asked()).toHaveTextContent('“Q3 Budget” isn’t shared with mia@partner.de.')
+      expect(onSend).not.toHaveBeenCalled()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
+    it('asks nothing when no link is to a document, or there are no recipients yet', async () => {
+      const { server, onSend } = open({ to: 'mia@partner.de', subject: 'Hi', text: 'No links here.' }, {}, notShared)
+      await new Promise((r) => setTimeout(r, 1000))
+      expect(server.requests('POST links/access')).toEqual([])
+      send()
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     })
   })
 

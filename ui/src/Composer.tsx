@@ -1,5 +1,6 @@
-import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { AllowAccess } from './Access'
 import { AddressInput } from './AddressInput'
 import { Availability } from './Availability'
 import { Confirm } from './Confirm'
@@ -82,7 +83,7 @@ type Props = {
 type Queued = { then: 'send' | 'close' | 'window' } | { then: 'later'; at: Date }
 
 /** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
-type Asking = { about: 'attachment' | 'size' | 'subject'; then: 'send' | 'later' }
+type Asking = { about: 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later' }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
@@ -102,6 +103,8 @@ export function Composer(props: Props) {
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
+  // Files on their way to the account's Drive or OneDrive, to go as links: sending waits for them as for those arriving.
+  const [uploading, setUploading] = useState<Attachment[]>([])
   const [discarding, setDiscarding] = useState(false)
   // Share availability, while it shows; the links for one message it put in, closed if the message is discarded.
   const [sharing, setSharing] = useState(false)
@@ -175,13 +178,13 @@ export function Composer(props: Props) {
   }, [])
 
   useEffect(() => {
-    if (arriving.length || !queued) return
+    if (arriving.length || uploading.length || !queued) return
     setQueued(null)
     if (queued.then === 'send') send()
     else if (queued.then === 'later') sendLater(queued.at)
     else if (queued.then === 'window') popOut()
     else close()
-  }, [arriving, queued])
+  }, [arriving, uploading, queued])
 
   useEffect(() => {
     if (closeRequest) close()
@@ -487,6 +490,51 @@ export function Composer(props: Props) {
   // The account's PGP key as a file, .asc, for people whose apps don't read the Autocrypt header it comes with: attached
   // for them to keep, or taken off again.
   const fromAddress = (draft.from ?? own?.email ?? '').toLowerCase()
+
+  // Files too large to send go to the account's Drive or OneDrive, each with a link in the text in its place, as long as
+  // the account allows it (the `uploads` permission). `inside`: a link only the organisation's people may open.
+  const canShare = own?.kind === 'google' || own?.kind === 'microsoft'
+  const cloud = own?.kind === 'microsoft' ? 'OneDrive' : 'Drive'
+  const [unshared, setUnshared] = useState<{ error: string; access: boolean; files: Attachment[] } | null>(null)
+  const [inside, setInside] = useState(false)
+
+  /** The largest files first, until those left fit what the server takes. */
+  function overLimit() {
+    const going: Attachment[] = []
+    let left = total
+    for (const file of draft.attachments.filter((a) => !a.cid).sort((a, b) => b.size - a.size)) {
+      if (left <= limit) break
+      going.push(file)
+      left -= file.size
+    }
+    return going
+  }
+
+  /** Puts `files` in the account's Drive or OneDrive, one at a time, each link going in above the signature as it comes. */
+  async function shareAsLinks(files = overLimit()) {
+    setAsking(null)
+    setUnshared(null)
+    setUploading((u) => [...u, ...files])
+    for (const [i, file] of files.entries()) {
+      try {
+        const { link, scope } = await api<{ link: string; scope: 'anyone' | 'organization' }>('cloud/upload', { account: draft.accountId, filename: file.filename, contentType: file.contentType, content: file.content })
+        if (scope === 'organization') setInside(true)
+        setDraft((d) => {
+          const at = ownEnd(d.text)
+          const above = d.text.slice(0, at).trimEnd()
+          const line = `[${file.filename.replace(/[[\]\\]/g, '\\$&')}](${link}) (${size(file.size)})`
+          return { ...d, text: `${above}${above ? '\n\n' : ''}${line}${d.text.slice(at) || '\n'}`, attachments: d.attachments.filter((a) => a !== file) }
+        })
+      } catch (e) {
+        const error = e as Error & { access?: string }
+        setUnshared({ error: error.message, access: Boolean(error.access), files: files.slice(i) })
+        setQueued(null)
+        break
+      } finally {
+        setUploading((u) => u.filter((f) => f !== file))
+      }
+    }
+  }
   const keyHere = Boolean(own?.pgp?.addresses.includes(fromAddress))
   const attachedKey = draft.attachments.find((a) => a.contentType === 'application/pgp-keys')
   async function toggleKey() {
@@ -520,6 +568,26 @@ export function Composer(props: Props) {
     return () => ((stale = true), clearTimeout(asking))
   }, [lockedTo, draft.accountId, looked])
 
+  // Shared documents linked to in what was written that some recipients may not open, as the server says once the links
+  // and recipients stop changing (the `files` permission).
+  const [closed, setClosed] = useState<{ link: string; name: string | null; people: string[] }[]>([])
+  const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
+  const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',')
+  useEffect(() => {
+    if (!linked || !everyone) return setClosed([])
+    let stale = false
+    const asking = setTimeout(() => {
+      api<{ closed: typeof closed }>('links/access', { account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') })
+        .then((r) => !stale && setClosed(r.closed))
+        .catch(() => {})
+    }, 800)
+    return () => ((stale = true), clearTimeout(asking))
+  }, [linked, everyone, draft.accountId])
+  const closedText = (c: (typeof closed)[number]) => {
+    const people = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(c.people)
+    return c.name ? t('“{name}” isn’t shared with {people}.', { people, name: c.name }) : t('The document linked to isn’t shared with {people}.', { people })
+  }
+
   async function lookForKeys() {
     if (!unencryptable) return
     setLooked('looking')
@@ -550,8 +618,9 @@ export function Composer(props: Props) {
   /** Files more than the server takes, a file the text speaks of with none attached, then a missing subject: what to ask about before sending, if anything. */
   function concern(): Asking['about'] | undefined {
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
-    if (!waived.current.has('size') && tooLarge) return 'size'
+    if (!waived.current.has('size') && tooLarge && !uploading.length) return 'size'
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
+    if (!waived.current.has('documents') && closed.length) return 'documents'
     if (!waived.current.has('subject') && !draft.subject.trim()) return 'subject'
   }
 
@@ -594,12 +663,12 @@ export function Composer(props: Props) {
     if (!addressed()) return
     const about = concern()
     if (about) return setAsking({ about, then: 'send' })
-    if (arriving.length) return setQueued({ then: 'send' })
+    if (arriving.length || uploading.length) return setQueued({ then: 'send' })
     onSend(...going())
   }
 
   function sendLater(at: Date) {
-    if (arriving.length) return setQueued({ then: 'later', at })
+    if (arriving.length || uploading.length) return setQueued({ then: 'later', at })
     const [d, saved] = going()
     onSendLater(d, at, saved)
   }
@@ -1144,8 +1213,13 @@ export function Composer(props: Props) {
               </span>
             ))}
             {draft.attachments.map((a, i) => !a.cid && (
-              <span key={i} className="file" onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}>
-                <Paperclip size={14} /> {a.filename}
+              <span
+                key={i}
+                className={uploading.includes(a) ? 'file arriving' : 'file'}
+                title={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
+                onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}
+              >
+                {uploading.includes(a) ? <span className="spinner inline" /> : <Paperclip size={14} />} {a.filename}
                 <button
                   className="icon small"
                   aria-label={t('Remove {file}', { file: a.filename })}
@@ -1164,14 +1238,49 @@ export function Composer(props: Props) {
             {serverSaid
               ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { size: size(total), account: fromAddress, limit: size(limit) })
               : t('The attachments come to {size}; most mail servers take up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
-            {t('Remove some, or share them as a link.')}
+            {canShare ? t('Remove some, or share them as links to your {cloud}.', { cloud }) : t('Remove some, or share them as a link.')}
+            {canShare && !uploading.length && (
+              <button className="link" onClick={() => shareAsLinks()}>
+                {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
+              </button>
+            )}
           </div>
         )}
+        {unshared && (
+          <div className="note unencryptable">
+            {t('Couldn’t put it in your {cloud}: {error}', { cloud, error: unshared.error })}
+            {unshared.access && own ? (
+              <AllowAccess account={own} permission="uploads" onAllowed={() => shareAsLinks(unshared.files)} />
+            ) : (
+              <button className="link" onClick={() => shareAsLinks(unshared.files)}>
+                {t('Try again')}
+              </button>
+            )}
+          </div>
+        )}
+        {closed.length > 0 && (
+          <div className="note unencryptable closed-documents">
+            {closed.map((c) => (
+              <span key={c.link}>
+                {closedText(c)}{' '}
+                <button className="link" onClick={() => void window.open(c.link, '_blank', 'noreferrer')}>
+                  {t('Open it to share it')}
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        {inside && <div className="note unencryptable">{t('Your organisation allows no links for anyone, so only its people can open them.')}</div>}
         {fileMenu && (
           <ContextMenu
             x={fileMenu.x}
             y={fileMenu.y}
-            items={[{ id: 'file-remove', label: t('Remove attachment'), group: '', run: () => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== fileMenu.at) })) }]}
+            items={[
+              { id: 'file-remove', label: t('Remove attachment'), group: '', run: () => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== fileMenu.at) })) },
+              ...(canShare && !uploading.includes(draft.attachments[fileMenu.at])
+                ? [{ id: 'file-share', label: t('Share as a link to your {cloud}', { cloud }), group: '', run: () => void shareAsLinks([draft.attachments[fileMenu.at]]) }]
+                : []),
+            ]}
             onClose={() => setFileMenu(null)}
           />
         )}
@@ -1224,21 +1333,36 @@ export function Composer(props: Props) {
             key={asking.about}
             className="ask"
             role="alertdialog"
-            aria-label={asking.about === 'attachment' ? t('No attachment') : asking.about === 'size' ? t('Attachments too large') : t('No subject')}
+            aria-label={
+              asking.about === 'attachment' ? t('No attachment') : asking.about === 'size' ? t('Attachments too large') : asking.about === 'documents' ? t('Documents not shared') : t('No subject')
+            }
           >
-            {asking.about === 'subject' ? <TextCursorInput size={15} /> : <Paperclip size={15} />}
+            {asking.about === 'subject' ? <TextCursorInput size={15} /> : asking.about === 'documents' ? <Link2 size={15} /> : <Paperclip size={15} />}
             <span>
               {asking.about === 'attachment'
                 ? t('The message mentions an attachment, but nothing is attached.')
                 : asking.about === 'size'
                   ? t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(total), limit: size(limit) })
-                  : t('The message has no subject.')}
+                  : asking.about === 'documents'
+                    ? closed.map(closedText).join(' ')
+                    : t('The message has no subject.')}
             </span>
             <span className="ask-actions">
               <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
               {asking.about === 'size' ? (
-                <button className="ghost" onClick={removeLargest}>
-                  <X size={15} /> {t('Remove the largest')}
+                <>
+                  <button className="ghost" onClick={removeLargest}>
+                    <X size={15} /> {t('Remove the largest')}
+                  </button>
+                  {canShare && (
+                    <button className="ghost" onClick={() => shareAsLinks()}>
+                      <Link2 size={15} /> {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
+                    </button>
+                  )}
+                </>
+              ) : asking.about === 'documents' ? (
+                <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
+                  <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
                 </button>
               ) : asking.about === 'attachment' ? (
                 <button className="ghost" onClick={() => backTo('files')}>
@@ -1338,7 +1462,7 @@ export function Composer(props: Props) {
             />
           )}
           <span className="spacer" />
-          {(queued || status) && <span className="muted small">{queued ? t('Waiting for the attachments…') : status}</span>}
+          {(queued || status) && <span className="muted small">{queued ? (uploading.length ? t('Waiting for your {cloud}…', { cloud }) : t('Waiting for the attachments…')) : status}</span>}
           {inDrafts && !queued && !status && (
             <span className="draft-mark" role="img" aria-label={inDrafts === 'saving' ? t('Saving…') : t('Saved')} title={inDrafts === 'saving' ? t('Saving to Drafts…') : t('Saved to Drafts')}>
               {inDrafts === 'saving' ? <span className="spinner" /> : <Check size={13} />}

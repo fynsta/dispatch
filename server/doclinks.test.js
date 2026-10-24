@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { documentName, documentOf, shareId } from './doclinks.js'
+import { closedTo, documentName, documentOf, shareId } from './doclinks.js'
 import { FILES_SCOPE } from './graph.js'
 
 // Google grants the Drive scope to the accounts in `allowed`; Microsoft gives a token for Files.Read.All to those in it,
@@ -18,9 +18,9 @@ const fetch = vi.fn(async (url, init) => {
   return new Response(JSON.stringify(name ? { name } : { error: { code: 'itemNotFound' } }), { status: name ? 200 : 404 })
 })
 
-const google = { id: 'g', kind: 'google' }
-const other = { id: 'g2', kind: 'google' }
-const microsoft = { id: 'm', kind: 'microsoft' }
+const google = { id: 'g', kind: 'google', email: 'fynn@northwind.test' }
+const other = { id: 'g2', kind: 'google', email: 'fynn@gmail.com' }
+const microsoft = { id: 'm', kind: 'microsoft', email: 'fynn@northwind.test' }
 
 beforeEach(() => {
   allowed = new Set()
@@ -78,5 +78,71 @@ describe('documentName', () => {
     allowed.add('g')
     expect(await documentName('https://docs.google.com/document/d/2AbCdEfGhIjK/edit', [google])).toBeNull()
     expect(await documentName('https://example.com/', [google, microsoft])).toBeNull()
+  })
+})
+
+describe('closedTo', () => {
+  // Who may open each document, by Drive's file ID or Graph's item ID, as Drive's and Graph's permissions say.
+  let readers
+  beforeEach(() => {
+    readers = {}
+    vi.stubGlobal('fetch', async (url, init) => {
+      asked.push({ url: String(url), token: init.headers.authorization.replace('Bearer ', '') })
+      const u = new URL(url)
+      const drive = u.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)
+      if (drive) return readers[drive[1]] ? Response.json({ name: 'Q3 Budget', permissions: readers[drive[1]] }) : Response.json({ name: 'Q3 Budget' })
+      if (u.pathname.includes('/shares/')) return Response.json({ id: 'item', name: 'Pitch Deck.pptx', parentReference: { driveId: 'drive' } })
+      if (u.pathname === '/v1.0/drives/drive/items/item/permissions') return Response.json({ value: readers.item })
+      return new Response('{}', { status: 404 })
+    })
+  })
+
+  const doc = 'https://docs.google.com/document/d/1AbCdEfGhIjK/edit'
+  const deck = 'https://northwind-my.sharepoint.com/:p:/g/personal/fynn/EabC'
+
+  it('names the recipients a Drive document isn’t shared with', async () => {
+    allowed.add('g')
+    readers['1AbCdEfGhIjK'] = [
+      { type: 'user', emailAddress: 'Fynn@northwind.test' },
+      { type: 'user', emailAddress: 'lena@example.com' },
+      { type: 'domain', domain: 'uzh.ch' },
+    ]
+    expect(await closedTo([doc, doc, 'https://example.com/'], ['fynn@northwind.test', 'Lena@example.com', 'ben@uni-nord.ch', 'mia@partner.de'], [google])).toEqual([
+      { link: doc, name: 'Q3 Budget', people: ['mia@partner.de'] },
+    ])
+    expect(asked[0].url).toBe('https://www.googleapis.com/drive/v3/files/1AbCdEfGhIjK?fields=name,permissions(type,emailAddress,domain)&supportsAllDrives=true')
+  })
+
+  it('names nobody for a document anyone with the link may open, or one shared with a group', async () => {
+    allowed.add('g')
+    readers['1AbCdEfGhIjK'] = [{ type: 'anyone' }]
+    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
+    readers['1AbCdEfGhIjK'] = [{ type: 'group', emailAddress: 'team@northwind.test' }]
+    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
+  })
+
+  it('says nothing where the account may not see who may open it, or hasn’t allowed Dispatch to look', async () => {
+    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
+    expect(asked).toEqual([])
+    allowed.add('g')
+    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
+  })
+
+  it('reads OneDrive’s and SharePoint’s links and grants', async () => {
+    allowed.add('m')
+    readers.item = [
+      { roles: ['owner'], grantedToV2: { user: { email: 'fynn@northwind.test' } } },
+      { roles: ['read'], link: { scope: 'users' }, grantedToIdentitiesV2: [{ user: { email: 'lena@example.com' } }] },
+      { roles: ['read'], link: { scope: 'organization' } },
+    ]
+    expect(await closedTo([deck], ['lena@example.com', 'ben@northwind.test', 'mia@partner.de'], [google, microsoft])).toEqual([
+      { link: deck, name: 'Pitch Deck.pptx', people: ['mia@partner.de'] },
+    ])
+    expect(asked.map((a) => a.url)).toEqual([
+      `https://graph.microsoft.com/v1.0/shares/${shareId(deck)}/driveItem?$select=id,name,parentReference`,
+      'https://graph.microsoft.com/v1.0/drives/drive/items/item/permissions',
+    ])
+    readers.item.push({ roles: ['read'], link: { scope: 'anonymous' } })
+    expect(await closedTo([deck], ['mia@partner.de'], [microsoft])).toEqual([])
   })
 })

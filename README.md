@@ -37,7 +37,8 @@ In the [Google Cloud console](https://console.cloud.google.com), create a projec
   - `https://www.googleapis.com/auth/contacts.readonly` and `…/contacts.other.readonly`, contacts and their pictures;
   - `https://www.googleapis.com/auth/contacts`, Save to contacts, asked for when first used;
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `…/calendar.events`, calendars;
-  - `https://www.googleapis.com/auth/drive.metadata.readonly`, the names of Drive files pasted as links (restricted).
+  - `https://www.googleapis.com/auth/drive.metadata.readonly`, the names of Drive files pasted as links and who may open them (restricted);
+  - `https://www.googleapis.com/auth/drive.file`, files too large to send put in Drive and linked to.
 - *APIs & Services → Library*: enable the Gmail API (sending and settings), People API, Calendar API and Drive API.
 - *Clients*: create a *Desktop app* client and copy its ID and secret.
 - *Branding*: a homepage and privacy policy on a domain you own, the domain under *Authorized domains*. `site/` has
@@ -52,7 +53,8 @@ organisational directory and personal Microsoft accounts.
 
 - Redirect URI `http://localhost/oauth/callback` on the *Mobile and desktop applications* platform.
 - Delegated Microsoft Graph permissions, asked for at sign-in: `IMAP.AccessAsUser.All`, `Mail.Send`,
-  `MailboxSettings.ReadWrite`, `Mail.ReadBasic`, `Files.Read.All`, `offline_access`, `openid`, `email`, `profile`.
+  `MailboxSettings.ReadWrite`, `Mail.ReadBasic`, `Files.Read.All`, `Files.ReadWrite` (files too large to send, put in
+  OneDrive), `offline_access`, `openid`, `email`, `profile`.
 - Asked for later or allowed by an admin apart: `ProfilePhoto.Read.All` (pictures), `User.Read.All` (colleagues'
   titles), `Contacts.Read` and `Contacts.ReadWrite` (People, Save to contacts), `Calendars.ReadWrite`.
 
