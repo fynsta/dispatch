@@ -1,0 +1,141 @@
+# Groups, lists and shared mailboxes
+
+A design for writing to many people at once, for mail that reaches you through a group, and for mailboxes a team reads
+together. Nothing of it is built yet, beyond what *Today* lists.
+
+## Today
+
+- **Mailing lists** are read from their headers ([server/lists.js](server/lists.js)): "via" the list after the sender,
+  ⇧L replying to its List-Post, muting a list by its List-Id, ⌘U unsubscribing.
+- **Send-as addresses** ([server/identities.js](server/identities.js)): Gmail's "Send mail as", and addresses typed in
+  by hand for any account, a Microsoft shared mailbox among them. A reply goes from the address the mail came to
+  (`identityFor` in `ui/src/drafts.ts`).
+- **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
+  Groups in any of these are left out.
+
+## Three things, by who keeps the members
+
+| | Who keeps the members | What goes out | Examples |
+| --- | --- | --- | --- |
+| **Contact group** | you, in your contacts | one address per member, put in by Dispatch | a Google contact label, a group in iCloud's or another CardDAV address book |
+| **Group address** | the mail server | one address, which the server sends on | an Exchange distribution list, a Microsoft 365 group, a Google Group, a mailing list, an alias |
+| **Shared mailbox** | the organisation | mail from the mailbox's address | a team's `info@` that several people read and answer |
+
+Each wants something different of Dispatch: a contact group is a way of typing many addresses, a group address is one
+recipient worth knowing more about, and a shared mailbox is a mailbox.
+
+## Writing to a group
+
+**Suggestions.** The recipients field suggests groups beside people, each marked: *Board · 6 people* for a contact
+group, *Team · group* for a group address (with its member count where Dispatch can read it).
+
+- Picking a **contact group** puts in its members, each a name and address, as if typed one by one. The draft then
+  says exactly who it goes to, anyone can be taken out, and a draft kept in Drafts reads the same in any other app.
+  Members without an address are left out.
+- Picking a **group address** puts in the one address.
+
+**Many addresses in To or Cc.** When a contact group puts more than ten people in To or Cc, the composer's concern line
+says *11 people from Newsletter will see each other's addresses*, with *Move to Bcc* (also in ⌘K). It shows once per
+draft and goes once taken up or dismissed. Group addresses never raise it: their members' addresses stay on the server.
+
+**Where group addresses come from.** Mail you have exchanged with them, as today; LDAP groups with a `mail` attribute
+(`groupOfNames`, Active Directory's `group`); and for Microsoft accounts, the groups and distribution lists Graph's
+`/me/people` returns (`personType.class: Group`), with `People.Read`, which people may allow themselves: a new
+permission, *Suggest your organisation's groups*. Google has no list of a Workspace's groups without its Admin SDK, so
+Google Groups come only from mail.
+
+## Mail that came through a group
+
+- **In the list**, mail that came to a group address rather than to you says *to Team* after the sender, as *via* does
+  for lists. A group address is known when the message has a List-Id, or when its To or Cc holds none of your addresses
+  but one that suggestions mark as a group.
+- **⇧L** replies to the group address as it does to a list's List-Post. Reply all keeps the group address and leaves
+  out its members Dispatch knows are in it, so no one gets it twice.
+- **Replying from the group**: where you can send as the group (Gmail's send-as for a Google Group, an address typed
+  in), `identityFor` already picks it.
+- **Search, splits and filters**: `from:` and `to:` take a contact group's name in place of an address
+  (`from:Board` matches mail from any member), and a group address as any other address. Mute takes a group address as it takes a
+  List-Id.
+
+## Groups in People
+
+- People's head gets a third choice beside *All* and *Saved*: **Groups**, the contact groups of every account and
+  address book, and the group addresses you have mail with.
+- A **contact group** lists its members; ↵ writes to all of them. Where its source can be written (Google with *Save
+  people to your contacts*, CardDAV), members can be added and removed there, and ⌘K offers *New group*, saved where
+  Save to contacts saves, and on a person *Add Name to group…* (`named`, both).
+- The **person panel of a group address** says what it is (distribution list, Microsoft 365 group, Google Group,
+  mailing list), whether you are in it, its members and owners where they can be read, and your conversations with it,
+  which `personOf` finds already. Reading a Microsoft group's members needs `GroupMember.Read.All`, which only an admin
+  may allow, so it is a permission marked `admin`, as colleagues' pictures are.
+
+Sources of contact groups:
+
+- **Google**: contact labels, `contactGroups` in the People API, readable with the `contacts.readonly` scope accounts
+  already have; written with `contacts`.
+- **CardDAV**: vCard 4's `KIND:group` with `MEMBER`, and Apple's `X-ADDRESSBOOKSERVER-KIND:group` with
+  `X-ADDRESSBOOKSERVER-MEMBER`, as iCloud keeps them.
+- **LDAP**: `groupOfNames` and `group` entries, by their `member` DNs.
+- **Outlook contact lists** can't be read: Graph has no API for them. Address books says so beside Outlook's contacts.
+- **Apple Contacts** groups on the Mac aren't read today; a helper like `native/reminders.swift` could, later.
+
+## Shared mailboxes
+
+### Microsoft
+
+This is the case that matters most: at work and at universities, a team's address is a shared mailbox in Exchange.
+
+- **Adding one.** A Microsoft account's settings get *Add shared mailbox*: its address, typed. No API lists the shared
+  mailboxes a user may open (Outlook learns them from Exchange's Autodiscover over EWS, which Dispatch doesn't speak),
+  and Dispatch doesn't guess.
+- **It becomes an account** of its own in the sidebar and in All accounts, marked as shared and naming the account it
+  goes through. It has no sign-in of its own: IMAP logs in with XOAUTH2 with the shared address as the user and the
+  member's token, as Microsoft documents for shared mailboxes, and sending goes through Graph's
+  `users/{address}/sendMail`, which keeps the copy in the shared mailbox's Sent Items. That needs `Mail.Send.Shared`,
+  which people may allow themselves, so adding the first shared mailbox signs in again for it.
+- **Everything an account has works**: folders, search, Dispatch's filters, splits, signatures, send later, the person
+  panel. Its auto-reply and Outlook's rules are not offered at first: they need the mailbox's own settings permission.
+- **Notifications and the Dock's badge are off at first** for it, with the account's own switch: a team inbox pings
+  for everything everyone handles.
+- **What others see.** Read, Done, moves and deletes are the mailbox's, so colleagues see them. Snoozing moves mail out
+  of the shared Inbox for everyone; Dispatch offers *Snooze for me*, which leaves it there and brings it back to the
+  top of the list on this Mac only.
+- **Who answered.** Mail sent on behalf of the mailbox carries a `Sender:`; the conversation shows *by Name* after the
+  mailbox's name where it differs, so a team sees who replied. Send As leaves no trace, and Dispatch can't add one.
+- **Errors in words.** Without Full Access the login fails: *Your organisation hasn't given you access to info@…*.
+  Without Send As, sending tries again on behalf of the mailbox (From the mailbox, Sender you), and says so once; with
+  neither, *Your organisation hasn't let you send from info@…*.
+- **Removing the Microsoft account** removes its shared mailboxes with it, which removing it says.
+
+The send-as address typed in by hand stays, for sending from a shared mailbox without reading it.
+
+### Google
+
+Gmail's delegated accounts have no IMAP or API for the delegate, and Google Groups' collaborative inboxes none either,
+so neither can be opened in Dispatch. A Google Group's mail reaches its members' own inboxes (and *to Team*, above, shows
+it), and replying as the group is Gmail's send-as, which Dispatch already reads.
+
+### Other IMAP servers
+
+Dovecot, Fastmail and others share folders through IMAP's NAMESPACE (*Other users*, *Shared*). They show under the
+account below a **Shared** heading, and the rights the server gives (ACL's `MYRIGHTS`, RFC 4314) decide what is offered:
+a folder you may only read has no Done, move or delete. Whether ImapFlow's `list()` returns the other namespaces needs
+checking against Dovecot with a shared namespace set up in the test servers.
+
+## Order to build
+
+1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission.
+2. Microsoft shared mailboxes as accounts.
+3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
+   suggestions and members.
+4. The *Move to Bcc* concern.
+5. Shared IMAP namespaces.
+
+Each step updates the reference, the shortcut tables and the palette list, and MAP.md, as it lands.
+
+## Not offered
+
+Outlook contact lists (no API), Gmail delegation and collaborative inboxes (no API), changing who is in a distribution
+list or Microsoft 365 group (the admin's, in Exchange), and Google Groups' members (the Admin SDK). Assigning mail in a
+shared mailbox to someone would need what Outlook's categories or a Dispatch server could hold, and waits for a design
+of its own.
