@@ -170,7 +170,9 @@ export function useTriage({
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
     const gone = list.flatMap((t) => t.messages)
-    const ids = new Set(gone.map((m) => m.id))
+    // Done on Gmail in a label, Starred or Important takes the conversation out of the inbox only: it stays in that list.
+    const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
+    const ids = new Set(gone.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
     const next = nextAfter(new Set(list))
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
     setSelectedId(next?.latest.id ?? null)
@@ -203,6 +205,7 @@ export function useTriage({
         if (latestView.current === movedFrom) {
           setMessages((ms) => [...ms.filter((m) => !back.some((b) => b.id === m.id)), ...back].sort(newestFirst))
           if (back[0]) setSelectedId(back[0].id)
+          else if (staying[0]) setSelectedId(staying[0].latest.id)
           if (back.length < restored.length) latestLoad.current('merge')
         }
         notify(tn(list.length, 'Moved back', '{n} moved back'))
@@ -281,6 +284,13 @@ export function useTriage({
       tn(list.length, 'Marked read', '{n} marked read'),
     )
   }
+
+  /**
+   * A conversation that Done takes out of the inbox and leaves where it is shown: on Gmail, where a folder is a label, one in a
+   * label, Starred or Important. Snoozed mail is done by leaving Snoozed.
+   */
+  const leavesInboxOnly = (t: Thread) =>
+    accounts?.find((a) => a.id === t.accountId)?.kind === 'google' && !['inbox', 'snoozed'].includes(roleOf(t.accountId, t.folder) ?? '') && t.folder !== 'INBOX'
 
   /** A conversation in Drafts, whose messages are drafts. */
   const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'

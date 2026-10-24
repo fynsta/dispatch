@@ -8,7 +8,7 @@
     { "name": "Work", "color": "#4a86e8" }
   ],
   "messages": [
-    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nplease find the draft below. Let me know if anything needs to change before we sign.\n\nBest,\nTom", "minutesAgo": 1500, "seen": true, "thread": "1001", "labels": ["Clients"] },
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nplease find the draft below. Let me know if anything needs to change before we sign.\n\nBest,\nTom", "minutesAgo": 1500, "seen": true, "thread": "1001", "labels": ["Clients", "Work"] },
     { "from": "Lufthansa <booking@lufthansa.test>", "subject": "Your flight to Lisbon", "text": "Booking LH1166, Frankfurt to Lisbon, 14 November, 09:40. Total paid: 312.40 EUR.", "minutesAgo": 300, "thread": "1002", "labels": ["Travel"] },
     { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240, "thread": "1003", "labels": ["Work"] },
     { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday. I'll bring the brief.\n\nAnna", "minutesAgo": 90, "thread": "1004" },

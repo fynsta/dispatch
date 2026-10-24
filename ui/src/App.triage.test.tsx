@@ -292,6 +292,32 @@ describe('labels', () => {
     expect(subjects()).toEqual(['Flights to Lisbon'])
   })
 
+  it('keeps a conversation in its label’s list when E marks it done there, as it only leaves the inbox; Z puts it back in the inbox', async () => {
+    const server = labelled()
+    server.mail.push(
+      mail({ accountId: 'g1', folder: 'Work', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }),
+      mail({ accountId: 'g1', folder: 'Work', subject: 'Offsite', messageId: '<off@test>', threadId: 't3', from: ben, labels: ['Work'], date: day(7) }),
+    )
+    const foldersOf = (subject: string) => server.mail.filter((m) => m.subject === subject).map((m) => m.folder).sort()
+    await start(server)
+    const selected = () => document.querySelector('.row[data-selected] .subject')?.textContent
+    fireEvent.click([...document.querySelectorAll('nav.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === 'Work')!)
+    await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite']))
+    expect(selected()).toBe('Flights to Lisbon')
+    press('e')
+    await waitFor(() => expect(toast()).toHaveTextContent('Marked done'))
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    // Still under Work, and on to the next, as Done goes on elsewhere; only the inbox's copy has gone.
+    expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite'])
+    expect(selected()).toBe('Offsite')
+    expect(foldersOf('Flights to Lisbon')).toEqual(['Work', '[Gmail]/All Mail'])
+    press('z')
+    await waitFor(() => expect(toast()).toHaveTextContent('Moved back'))
+    expect(foldersOf('Flights to Lisbon')).toEqual(['INBOX', 'Work'])
+    expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite'])
+    expect(selected()).toBe('Flights to Lisbon')
+  })
+
   it('says where there are folders, not labels', async () => {
     await start()
     press('j')

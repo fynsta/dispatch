@@ -844,7 +844,17 @@ export class FakeServer {
     },
     'POST move': ({ body }) => {
       const to = typeof body.to === 'string' ? { role: body.to } : body.to
-      return { undo: this.move(body.items, (accountId) => to.path ?? this.foldersOf(accountId).find((f) => f.role === to.role)?.path) }
+      // Done on Gmail from a label, Starred or Important takes the inbox's copies out, as mail.move does, and leaves the label's.
+      const items = (body.items as Item[]).flatMap((i) => {
+        const gmail = this.accounts.find((a) => a.id === i.accountId)?.kind === 'google'
+        const role = this.foldersOf(i.accountId).find((f) => f.path === i.folder)?.role
+        if (!gmail || to.role !== 'archive' || to.path || role === 'inbox' || role === 'snoozed') return [i]
+        const copy = this.mail.find((m) => m.accountId === i.accountId && m.folder === 'INBOX' && m.messageId === i.messageId)
+        return copy ? [{ ...i, folder: 'INBOX', uid: copy.uid }] : []
+      })
+      // Gmail has no Archive folder: Done moves to All Mail.
+      const role = (accountId: string, r: string) => this.foldersOf(accountId).find((f) => f.role === r)?.path
+      return { undo: this.move(items, (accountId) => to.path ?? role(accountId, to.role) ?? (to.role === 'archive' ? role(accountId, 'all') : undefined)) }
     },
     'POST restore': ({ body }) => ({
       restored: (body.moves as Moved[]).flatMap((move) =>
