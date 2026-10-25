@@ -576,6 +576,15 @@ describe('summaries', () => {
     })
   })
 
+  it('date a message by its Date header when the server’s arrival date is none ImapFlow can read, rather than failing the page', async () => {
+    host.add('INBOX', [{ subject: 'Odd server', date: day(3), internalDate: '3rd of Oct, ten o’clock' }, { subject: 'Fine', date: day(4) }])
+    const { messages } = await mail.page(imapAccount(), 'INBOX')
+    expect(messages.map((m) => [m.subject, m.date])).toEqual([
+      ['Odd server', day(3).toISOString()],
+      ['Fine', day(4).toISOString()],
+    ])
+  })
+
   it('says whether the user has answered or forwarded a message', async () => {
     host.add('INBOX', { flags: ['\\Answered', '$Forwarded'] })
     const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages

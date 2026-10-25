@@ -795,7 +795,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       to: m.envelope?.to ?? [],
       subject: m.envelope?.subject ?? '',
       // Arrival time, as Gmail shows it: it agrees with the order pages are fetched in, which a sender's Date header need not.
-      date: new Date(m.internalDate ?? m.envelope?.date).toISOString(),
+      date: arrivedAt(m),
       // A message back from snoozing sorts by when it came back, as new mail would; it keeps its own date.
       woke: wokeAt.get(m.envelope?.messageId) ?? null,
       seen: m.flags?.has('\\Seen') ?? false,
@@ -817,6 +817,18 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       }),
     })),
   )
+}
+
+/**
+ * When a message arrived, as ISO text: the server's INTERNALDATE, which ImapFlow hands on as it came when it is no date it can read,
+ * else the Date header, else the start of 1970, so that one such message does not fail the whole fetch it is in.
+ */
+const arrivedAt = (m) => {
+  for (const when of [m.internalDate, m.envelope?.date]) {
+    const date = new Date(when ?? NaN)
+    if (!Number.isNaN(date.getTime())) return date.toISOString()
+  }
+  return new Date(0).toISOString()
 }
 
 const withList = (m) => {
