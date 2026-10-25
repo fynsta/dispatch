@@ -56,6 +56,7 @@ export function start(onEvent, { leave, send: sender } = {}) {
   elsewhere = leave ?? (() => false)
   deliver = sender ?? null
   outbox.onSettled(settled)
+  outbox.onCancelled(cancelled)
   setInterval(run, 20_000)
   run()
 }
@@ -145,6 +146,11 @@ function settled(accountId, folder, stand, uid) {
     ),
   )
   changed()
+}
+
+/** A move to Snoozed called off while it waited offline is no snooze: the messages are back where they were. */
+function cancelled(action) {
+  if (action.kind === 'move') forget(action.accountId, action.destination, action.messages)
 }
 
 /** Whether a message ({ accountId, folder, uid, messageId }) is snoozed for the user alone, which leaves it out of this Mac's list until it wakes. */

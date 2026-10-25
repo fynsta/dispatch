@@ -44,6 +44,7 @@ const ROLE_NAMES = { archive: phrase('Archive {which}'), trash: phrase('Delete {
 let emit = () => {}
 let stop = () => {}
 const settling = new Set() // what hears that a stand-in got its UID, as the snoozes waiting in schedule.js do
+const calledOff = new Set() // what hears that an action that waited was called off, as the snoozes and mutes made with it do
 const flushing = new Map() // account id → { current: the action being done, promise } of the run doing what waits
 // Stand-in UIDs the server has since given UIDs, by account, folder and stand-in, for undoing a move made offline after it went.
 const replaced = new Map()
@@ -58,6 +59,12 @@ const standIn = () => -randomInt(1, 2 ** 31)
 export function onSettled(listener) {
   settling.add(listener)
   return () => settling.delete(listener)
+}
+
+/** Calls `listener(action)` with what waited when it is called off, so that what was kept besides (a snooze, a mute) can go too; returns how to stop. */
+export function onCancelled(listener) {
+  calledOff.add(listener)
+  return () => calledOff.delete(listener)
 }
 
 /** Whether anything waits for the account. */
@@ -282,6 +289,7 @@ export function cancel(id) {
     }
   }
   log.info('outbox: called off', { account: accountId, kind: action.kind })
+  for (const listener of calledOff) listener(action)
   changed()
   emit({ type: 'mail', accountId })
   return back

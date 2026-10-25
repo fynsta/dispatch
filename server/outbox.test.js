@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../test/electron.js'
-import { removeAccount, saveAccount } from './accounts.js'
+import { jobs, removeAccount, saveAccount } from './accounts.js'
 import * as cache from './cache.js'
 
 const { mail } = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ const { mail } = vi.hoisted(() => ({
     discardDraft: vi.fn(),
     label: vi.fn(),
     folderFor: vi.fn(),
+    isShared: vi.fn(async () => false),
     // As mail.js's own does for the user's own folders: by the folder of that role, or for Done, All Mail.
     destinationFor: vi.fn(async (account, path, role) => (await mail.folderFor(account, role)) ?? (role === 'archive' ? await mail.folderFor(account, 'all') : undefined)),
     reconnect: vi.fn(),
@@ -33,8 +34,10 @@ const { mail } = vi.hoisted(() => ({
 vi.mock('./mail.js', async (original) => ({ ...(await original()), ...mail }))
 
 import { keepFolders, keptFolders } from './mail.js'
+import * as mute from './mute.js'
 import * as outbox from './outbox.js'
 import * as reach from './reach.js'
+import * as schedule from './schedule.js'
 
 let account
 let events
@@ -227,6 +230,34 @@ describe('while it cannot be reached', () => {
     outbox.cancel(outbox.list().waiting[0].id)
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(false)
     expect(outbox.list().waiting).toEqual([])
+  })
+
+  it('takes a snooze with it when its move is called off, so that nothing wakes that was never snoozed', async () => {
+    schedule.start(() => {})
+    mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role])
+    await goOffline()
+    const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null }
+    const [undo] = await schedule.snooze([thread], new Date(Date.now() + 3600_000).toISOString())
+    expect(jobs().filter((j) => j.kind === 'snooze')).toHaveLength(1)
+    expect(outbox.cancel(undo.queued)).not.toBeNull()
+    expect(inFolder('INBOX').map((m) => m.uid)).toContain(2)
+    expect(jobs().filter((j) => j.kind === 'snooze')).toEqual([])
+    expect(schedule.list().snoozed).toEqual([])
+  })
+
+  it('takes a mute with it when its move is called off, and keeps none that failed', async () => {
+    await goOffline()
+    const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null, subject: 'Invoice' }
+    const [undo] = await mute.mute([thread])
+    expect(mute.list()).toHaveLength(1)
+    outbox.cancel(undo.queued)
+    expect(mute.list()).toEqual([])
+    // A Done the server refuses is not a mute either.
+    outbox.list().waiting.forEach((a) => outbox.cancel(a.id))
+    reach.reset()
+    mail.move.mockRejectedValueOnce(new Error('NO [CANNOT] Not allowed'))
+    await expect(mute.mute([thread])).rejects.toThrow('Not allowed')
+    expect(mute.list()).toEqual([])
   })
 })
 

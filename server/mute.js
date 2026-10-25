@@ -8,6 +8,7 @@ import * as outbox from './outbox.js'
  * messages have and answer, by which what comes in for it later is known, and `threadId` is the host's thread ID where it has one.
  * A muted mailing list is kept as { id, accountId, list, subject, threadId: null, ids: [] }, `list` its List-Id and
  * `subject` its name: all its mail is known by that.
+ * `queued` lists the outbox actions (outbox.js) that mark it done while its server cannot be reached, which calling off ends the mute with.
  * Muting marks a conversation done, and what comes in for it later goes to Done too, read.
  */
 
@@ -35,20 +36,39 @@ export async function mute(threads, list) {
   for (const { items, ids = [], threadId = null, subject = '' } of threads) {
     const account = getAccount(items[0].accountId)
     const conversation = { threadId, ids: [...new Set([...ids, ...items.map((i) => i.messageId)].filter(Boolean))] }
-    saveMuted([...muted().filter((e) => e.accountId !== account.id || !matches(e, conversation)), { id: randomUUID(), accountId: account.id, subject, ...conversation }])
-    const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' })
-    if (moved) undo.push(moved)
+    const entry = { id: randomUUID(), accountId: account.id, subject, ...conversation }
+    const before = muted()
+    saveMuted([...before.filter((e) => e.accountId !== account.id || !matches(e, conversation)), entry])
+    // A move that fails is no Done, so what comes in for the conversation later is not to go to Done either.
+    const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' }).catch((error) => (saveMuted(before), Promise.reject(error)))
+    if (moved) (undo.push(moved), waiting(entry.id, moved))
   }
   return undo
 }
 
+/** Keeps that a muted entry's move waits offline, so that calling the move off calls the mute off too. */
+const waiting = (id, moved) => moved.queued && saveMuted(muted().map((e) => (e.id === id ? { ...e, queued: [...(e.queued ?? []), moved.queued] } : e)))
+
+// A Done called off while it waited offline, as the outbox's list lets the user, did not happen: nor did its mute.
+outbox.onCancelled((action) => {
+  if (action.kind === 'move' && muted().some((e) => e.queued?.includes(action.id))) saveMuted(muted().filter((e) => !e.queued?.includes(action.id)))
+})
+
 async function muteList(threads, { accountId, id, name }) {
   const account = getAccount(accountId)
-  saveMuted([...muted().filter((e) => e.accountId !== account.id || e.list !== id), { id: randomUUID(), accountId: account.id, list: id, subject: name ?? id, threadId: null, ids: [] }])
+  const entry = { id: randomUUID(), accountId: account.id, list: id, subject: name ?? id, threadId: null, ids: [] }
+  const before = muted()
+  saveMuted([...before.filter((e) => e.accountId !== account.id || e.list !== id), entry])
   const undo = []
-  for (const { items } of threads) {
-    const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' })
-    if (moved) undo.push(moved)
+  try {
+    for (const { items } of threads) {
+      const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' })
+      if (moved) (undo.push(moved), waiting(entry.id, moved))
+    }
+  } catch (error) {
+    // Where the first move fails nothing was done, and the list is not muted.
+    if (!undo.length) saveMuted(before)
+    throw error
   }
   // The rest of the list's mail in the inbox, which the server is asked for: offline, what comes in later is muted all the same.
   const taken = new Set(threads.flatMap((t) => t.items.map((i) => i.messageId)))
@@ -56,7 +76,7 @@ async function muteList(threads, { accountId, id, name }) {
   const more = rest.filter((m) => !taken.has(m.messageId)).map((m) => ({ accountId: account.id, folder: 'INBOX', uid: m.uid, messageId: m.messageId }))
   if (more.length) {
     const moved = await outbox.move(account, 'INBOX', more, { role: 'archive' })
-    if (moved) undo.push(moved)
+    if (moved) (undo.push(moved), waiting(entry.id, moved))
   }
   return undo
 }
