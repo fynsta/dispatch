@@ -73,6 +73,8 @@ export async function stop(id) {
   const syncer = syncers.get(id)
   syncers.delete(id)
   clearTimeout(syncer?.idle)
+  // What is under way fails at its next step, and has let go of the account's mail once this answers.
+  await syncer?.queue.catch(() => {})
   const client = await syncer?.client?.catch(() => null)
   await client?.logout().catch(() => {})
 }
@@ -110,7 +112,7 @@ export function soon(account, path) {
       log.recovered(`sync ${account.id} ${path}`)
       return changes
     } catch (error) {
-      log.failing(`sync ${account.id} ${path}`, 'sync: failed', { account: account.id, folder: path, error })
+      if (!error.stopped) log.failing(`sync ${account.id} ${path}`, 'sync: failed', { account: account.id, folder: path, error })
       // The next sync connects again; this one is closed, not left open, as the server counts it until it times out.
       const was = syncer.client
       syncer.client = null
@@ -190,6 +192,8 @@ async function tolerant(account, syncer, path, uids, fetch, keep) {
     const half = Math.ceil(uids.length / 2)
     return [...(await tolerant(account, syncer, path, uids.slice(0, half), fetch, keep)), ...(await tolerant(account, syncer, path, uids.slice(half), fetch, keep))]
   }
+  // An account stopped meanwhile, as when removed, keeps nothing more.
+  alive(account, syncer)
   // What goes wrong keeping it is this Mac's, not the server's: it fails the sync.
   await keep(got, uids)
   uids.forEach((uid) => suspect.delete(uid))
@@ -246,7 +250,13 @@ async function headersOf(account, syncer, path, uids, keep) {
   }
 }
 
+/** Throws, as a stop, once the account's syncing has been stopped: what a sync under way then does is dropped, not kept. */
+function alive(account, syncer) {
+  if (syncers.get(account.id) !== syncer) throw Object.assign(new Error('The sync was stopped.'), { stopped: true })
+}
+
 async function connection(account, syncer) {
+  alive(account, syncer)
   const open = await syncer.client?.catch(() => null)
   if (open?.usable) return open
   // With QRESYNC, opening a folder says what changed in it since the last sync.
@@ -290,15 +300,20 @@ async function sync(account, syncer, path) {
   if (await unchanged(account, syncer, client, path)) return 0
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
+  alive(account, syncer)
+  const live = () => alive(account, syncer)
   const uidvalidity = String(box.uidValidity)
   const modseq = box.highestModseq ? String(box.highestModseq) : null
   const status = statusOf(box)
   // Another UIDVALIDITY means the UIDs name other messages now.
   if (state && state.uidvalidity !== uidvalidity) {
     cache.dropFolder(account.id, path)
+    // The messages a fetch failed on were of the folder as it was: their UIDs are other messages' now.
+    for (const key of syncer.skipped) if (key.startsWith(`${path} `) && /^\d+$/.test(key.slice(path.length + 1))) syncer.skipped.delete(key)
+    syncer.suspect.delete(path)
     state = null
   }
-  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged))) || (await compared(account, client, path, state, box, modseq))
+  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live))) || (await compared(account, client, path, state, box, modseq, live))
   const { gone, flags } = found
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched) => {
@@ -309,6 +324,7 @@ async function sync(account, syncer, path) {
   for (const list of inTurn(syncer, path, wanted)) {
     for (let i = 0; i < list.length; ) await headersOf(account, syncer, path, list.slice(i, (i += i ? BATCH : FIRST)), keep)
   }
+  live()
   // A first sync fetched every message's flags with its headers.
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
@@ -355,11 +371,12 @@ async function open(client, path, state) {
  * What changed in a folder as QRESYNC told it, and the new mail above the UIDNEXT the last sync saw; null if the copy
  * would then not have as many messages as the folder, which compared() puts right.
  */
-async function resynced(account, client, path, state, box, vanished, flagged) {
+async function resynced(account, client, path, state, box, vanished, flagged, live) {
   const known = new Set(cache.uids(account.id, path))
   const gone = vanished.filter((uid) => known.has(uid))
   // `n:*` always names the newest message, even one below n.
   const newer = Number(box.uidNext) > state.uidnext ? await searched(client, { uid: `${state.uidnext}:*` }) : []
+  live()
   const missing = newer.filter((uid) => uid >= state.uidnext && !known.has(uid)).sort((a, b) => b - a)
   if (known.size - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
@@ -368,8 +385,9 @@ async function resynced(account, client, path, state, box, vanished, flagged) {
 }
 
 /** What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them. */
-async function compared(account, client, path, state, box, modseq) {
+async function compared(account, client, path, state, box, modseq, live) {
   const there = box.exists ? await searched(client, { all: true }) : []
+  live()
   const kept = cache.uids(account.id, path)
   const has = new Set(there)
   const gone = kept.filter((uid) => !has.has(uid))

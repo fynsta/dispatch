@@ -200,6 +200,34 @@ describe('a message the server fails on', () => {
     expect(host.called('fetchAll').filter((c) => c.args[1].envelope).map((c) => c.args[0])).toEqual(['21'])
   })
 
+  it('does not leave out a message of a folder made anew for the UID another message had before', async () => {
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `Old ${i + 1}`, date: recent(i), unreadable: i === 4 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(5)
+    // Made anew: another UIDVALIDITY, UIDs from 1 again, and nothing unreadable.
+    host.mailboxes.delete('INBOX')
+    host.addFolder({ path: 'INBOX', specialUse: '\\Inbox' })
+    host.box('INBOX').uidValidity = 2n
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `New ${i + 1}`, date: recent(10 + i) })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.page(account.id, 'INBOX', 0, 50).map((m) => m.subject).sort()).toEqual(['New 1', 'New 2', 'New 3', 'New 4', 'New 5', 'New 6'])
+  })
+
+  it('keeps nothing of an account removed while its folder syncs', async () => {
+    host.add('INBOX', Array.from({ length: 450 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i) })))
+    const put = cache.put
+    let removed = null
+    vi.spyOn(cache, 'put').mockImplementation((...args) => {
+      put(...args)
+      // As removing the account does, once the first headers are kept.
+      removed ??= sync.stop(account.id).then(() => cache.forget(account.id))
+    })
+    await sync.soon(account, 'INBOX')
+    await removed
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(cache.count(account.id, 'INBOX')).toBe(0)
+  })
+
   it('stops after a few hang-ups, keeping what came, and goes on from the messages it last failed on', async () => {
     // Two it fails on whatever is asked, among 400: more hang-ups than one sync allows.
     host.add('INBOX', Array.from({ length: 400 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), unreadable: i === 10 || i === 300 ? 'all' : null })))

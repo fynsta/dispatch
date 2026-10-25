@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { woken } from './accounts.js'
+import { listAccounts, woken } from './accounts.js'
 import { actionOf } from './actions.js'
 import { ago, clauses, day } from './query.js'
 
@@ -261,9 +261,11 @@ export function forSpotlight(since, skip, limit) {
          SELECT account, message_id, date, subject, sender, recipients, body, snippet,
            row_number() OVER (PARTITION BY account, message_id ORDER BY body IS NULL, date DESC) AS copy
          FROM messages WHERE date >= ? AND message_id IS NOT NULL AND uid > 0 AND draft = 0 AND NOT (${skipped})
+           AND account IN (SELECT value FROM json_each(?))
        ) WHERE copy = 1 ORDER BY date DESC LIMIT ?`,
     )
-    .all(since, ...skip.flatMap((f) => [f.account, f.path]), limit)
+    // Only of accounts Dispatch has: mail kept of one removed since is not Spotlight's to show.
+    .all(since, ...skip.flatMap((f) => [f.account, f.path]), JSON.stringify(listAccounts().map((a) => a.id)), limit)
     .map((row) => ({ accountId: row.account, messageId: row.message_id, date: row.date, subject: row.subject, from: JSON.parse(row.sender), to: JSON.parse(row.recipients), text: row.body ?? row.snippet }))
 }
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addWoken } from './accounts.js'
+import { addWoken, saveAccount } from './accounts.js'
 import * as cache from './cache.js'
 
 let dir
@@ -715,6 +715,15 @@ describe('a split inbox in the copy', () => {
     expect(toMe([0])).toEqual(['To me'])
     expect(toMe([-1])).not.toContain('To me')
     expect(toMe([-1])).toContain('To James')
+  })
+})
+
+describe('mail for Spotlight', () => {
+  it('leaves out mail kept of an account Dispatch no longer has', () => {
+    const kept = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
+    cache.put(kept.id, 'INBOX', [record({ uid: 1, subject: 'Mine' })])
+    cache.put('removed', 'INBOX', [record({ uid: 1, subject: 'Left behind' })])
+    expect(cache.forSpotlight('2026-01-01T00:00:00.000Z', [], 50).map((m) => m.subject)).toEqual(['Mine'])
   })
 })
 
