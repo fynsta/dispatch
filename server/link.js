@@ -68,7 +68,8 @@ export function safe(url) {
   if (parsed.protocol === 'https:') return true
   if (parsed.protocol !== 'http:') return false
   const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.ts.net')) return true
+  // 127.* only as an address: a name such as 127.evil.example.com is anyone's.
+  if (['localhost', '::1'].includes(host) || /^127\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.ts.net')) return true
   const [a, b] = host.split('.').map(Number)
   return a === 100 && b >= 64 && b < 128 && /^\d+\.\d+\.\d+\.\d+$/.test(host)
 }
@@ -85,7 +86,7 @@ export function publicProblem(url) {
   if (process.env.DISPATCH_LOCAL_BOOKING === '1' && /^(127\.0\.0\.1|localhost)$/.test(parsed.hostname)) return null
   if (parsed.protocol !== 'https:') return t('People book through it from anywhere, so it needs an https:// address.')
   const host = parsed.hostname.replace(/^\[|\]$/g, '')
-  if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.localhost')) return t('That address is this machine’s own, which nobody else reaches.')
+  if (['localhost', '::1'].includes(host) || /^127\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.localhost')) return t('That address is this machine’s own, which nobody else reaches.')
   if (host.endsWith('.ts.net')) return t('That is a Tailscale address, which only your own devices reach.')
   const [a, b] = host.split('.').map(Number)
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && ((a === 100 && b >= 64 && b < 128) || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b < 32)))

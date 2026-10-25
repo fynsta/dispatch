@@ -79,6 +79,13 @@ describe('where passwords may go', () => {
     expect(link.safe('ftp://example.com')).toBe(false)
   })
 
+  it('takes 127. only as an address, not as the start of a public name', () => {
+    expect(link.safe('http://127.0.0.1.nip.io:4517')).toBe(false)
+    expect(link.safe('http://127.evil.example.com')).toBe(false)
+    expect(link.publicProblem('https://127.evil.example.com')).toBe(null)
+    expect(link.publicProblem('https://127.0.0.2')).not.toBe(null)
+  })
+
   it('refuses to link to an address that would carry passwords in the clear, or a token the server refuses', async () => {
     await expect(link.link('http://dispatch.example.com', 'tok')).rejects.toThrow(/https/)
     await expect(link.link(url, 'wrong')).rejects.toThrow(/token/)
