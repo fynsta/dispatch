@@ -162,6 +162,22 @@ describe('Ask your mail', () => {
     expect(server.requests('POST ai/ask')).toHaveLength(1)
   })
 
+  it('says what it searched for again from what it read, and numbers what that found after the rest', async () => {
+    const { server, ask } = open()
+    const seat = mail({ subject: 'Seat confirmation', from: { name: 'Alaska', address: 's@example.com' } })
+    server.on('POST ai/ask', () =>
+      lines(
+        { queries: ['flight seat'], sources: [{ summary: lease, query: 'flight seat' }] },
+        { queries: ['flight seat'], followed: ['RKTVNI'], sources: [{ summary: lease, query: 'flight seat' }, { summary: seat, query: 'RKTVNI' }] },
+        { text: 'Seat 14A [2].' },
+      ),
+    )
+    ask('which seat do I have?')
+    expect(await screen.findByText(/Seat 14A/)).toBeInTheDocument()
+    expect(screen.getByText(/Searched for/)).toHaveTextContent('Searched for flight seat, then RKTVNI')
+    expect(screen.getByRole('button', { name: /Seat confirmation/ })).toHaveTextContent(/^2/)
+  })
+
   // Models answer in Markdown, which showed as it was written: "- **Alaska Airlines AS 612, LAX → SFO:** Fri Dec 4 [1]".
   it('shows the answer’s Markdown as what it formats, its [1]s still opening what they name', async () => {
     const { server, onOpen, ask } = open()

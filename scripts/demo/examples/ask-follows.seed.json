@@ -1,0 +1,39 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "replies": [
+      { "when": "answer DONE.*14A", "text": "DONE" },
+      { "when": "answer DONE", "text": "RKTVNI" },
+      { "when": "that between them find what answers.*<tried>", "text": "flight \"San Francisco\"" },
+      { "when": "searches to try", "text": "flight \"San Francisco\"\nseat" },
+      {
+        "when": "You answer questions about the mail",
+        "text": "Your seat is **14A** [2], on Alaska Airlines AS 612 from LAX to SFO on Fri Dec 4 [1]."
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Alaska Airlines Reservation <reservations@alaska.test.local>",
+      "subject": "Your flight is booked: RKTVNI to San Francisco",
+      "text": "Confirmation code RKTVNI\n\nAS 612 · Fri, Dec 4\nLos Angeles (LAX) 7:33 PM → San Francisco (SFO) 9:01 PM",
+      "seen": true,
+      "minutesAgo": 16000
+    },
+    {
+      "from": "Alaska Airlines <checkin@alaska.test.local>",
+      "subject": "Your seat assignment",
+      "text": "Booking RKTVNI\n\nYour seat is 14A, a window seat.",
+      "seen": true,
+      "minutesAgo": 9000
+    },
+    {
+      "from": "Lena Vogel <lena@northwind.test.local>",
+      "subject": "Offsite in Lisbon",
+      "text": "Hi Mila, the offsite is set for the week of 9 November.",
+      "seen": true,
+      "minutesAgo": 3000
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveReceipt, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
-import { answering, contextOf, eventsFound, found, querying, queriesIn, refining } from './ask.js'
+import { FOLLOWS, MORE, MORE_EVENTS, answering, contextOf, eventsFound, followUps, following, found, querying, queriesIn, refining } from './ask.js'
 import { understood } from './said.js'
 import * as cache from './cache.js'
 import * as addressBooks from './addressbooks.js'
@@ -2304,8 +2304,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({ suggestions: tasksIn(text) })
   })
 
-  // Ask your mail, ⌘J from the list: the searches the question became, the messages found ({ sources }), then the answer,
-  // naming them by number; see ask.js. Accounts left out of AI are not searched.
+  // Ask your mail, ⌘J from the list: the searches the question became, the messages found ({ sources }), again with the
+  // searches that followed from what those say ({ followed }), then the answer, naming them by number; see ask.js. Accounts
+  // left out of AI are not searched.
   app.post('/api/ai/ask', async (req, res) => {
     const question = String(req.body?.question ?? '')
     if (!question.trim()) return res.status(400).json({ error: t('Ask something.') })
@@ -2317,19 +2318,37 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const accounts = forAi()
     const me = accounts[0] ?? { email: '' }
     const search = (query) => searchMail(accounts, query)
+    const searchEvents = (query) => calendars.search(query)
+    const read = (list) => Promise.all(list.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))
     await streamed(res, 'ask', async (signal, say) => {
       const queries = await searchesFor(question, accounts, { many: true, signal })
       const hits = await found(queries, search)
       // The events the same searches find, after the mail, as the answer numbers them.
-      const events = calendarOn() ? eventsFound(queries, (query) => calendars.search(query)) : []
-      log.aiTrace('answering from', { messages: hits.length, events: events.length })
-      say({ queries, sources: [...hits.map((h) => ({ summary: h.summary, query: h.query })), ...events.map((e) => ({ event: e.event, query: e.query }))] })
+      const events = calendarOn() ? eventsFound(queries, searchEvents) : []
+      const followed = []
+      const listed = () => [...hits.map((h) => ({ summary: h.summary, query: h.query })), ...events.map((e) => ({ event: e.event, query: e.query }))]
+      say({ queries, sources: listed() })
       if (!hits.length && !events.length) return
-      const sources = [
-        ...(await Promise.all(hits.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))),
-        ...events.map((e) => ({ event: calendars.event(e.event.id) ?? e.event })),
-      ]
-      for await (const text of ai.ask({ ...answering(question, sources, me), feature: 'ask' }, signal)) say({ text })
+      const messages = await read(hits)
+      const sources = () => [...messages, ...events.map((e) => ({ event: calendars.event(e.event.id) ?? e.event }))]
+      // What they say may point to more, such as a booking's code: searches that follow, while they find something new.
+      const context = searchContext(accounts)
+      for (let round = 0; round < FOLLOWS; round++) {
+        const made = [...queries, ...followed]
+        const more = followUps(await ai.answer({ ...following(question, made, sources(), { context }), quick: true, maxTokens: 4000, feature: 'ask: follow' }, signal), made)
+        if (!more.length) break
+        followed.push(...more)
+        const newHits = await found(more, search, { before: hits, most: MORE })
+        const newEvents = calendarOn() ? eventsFound(more, searchEvents, { before: events, most: MORE_EVENTS }) : []
+        for (const query of more) log.aiTrace('followed', { query, messages: newHits.filter((h) => h.query === query).length, events: newEvents.filter((e) => e.query === query).length })
+        if (!newHits.length && !newEvents.length) break
+        hits.push(...newHits)
+        events.push(...newEvents)
+        messages.push(...(await read(newHits)))
+        say({ queries, followed, sources: listed() })
+      }
+      log.aiTrace('answering from', { messages: hits.length, events: events.length })
+      for await (const text of ai.ask({ ...answering(question, sources(), me), feature: 'ask' }, signal)) say({ text })
     })
   })
 

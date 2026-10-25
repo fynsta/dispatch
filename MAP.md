@@ -157,7 +157,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Write / rewrite with AI | `write.js`, `/api/ai/write` | `Ai.tsx` (`WriteBar`) |
 | Summaries, asking a conversation | `summary.js`, `/api/ai/summary` | `Ai.tsx` (`ConversationAsk`) |
 | Translating a message, ⌘K → Translate this message, into the language the user reads | `translate.js`, `/api/ai/translate` | `Ai.tsx` (`Translation`), `Reader.tsx` (`translated`), `i18n.ts` (`readingLanguage`, `languageName`) |
-| Asking all mail and the calendars, AI search: searches tried, then kept from what they found, told of the user's mail | `ask.js` (`contextOf`, `querying`, `refining`, `weeks`, `found`, `eventsFound`, `answering`), `index.js` (`searchesFor`, `searchContext`, `searchMail`, `forAi`), `/api/ai/ask`, `/api/ai/query` | `Ai.tsx` (`AskMail`, `Found`) |
+| Asking all mail and the calendars, AI search: searches tried, then kept from what they found, told of the user's mail; Ask searching again for what the mail it read points to | `ask.js` (`contextOf`, `querying`, `refining`, `weeks`, `found`, `eventsFound`, `following`, `followUps`, `answering`), `index.js` (`searchesFor`, `searchContext`, `searchMail`, `forAi`), `/api/ai/ask`, `/api/ai/query` | `Ai.tsx` (`AskMail`, `Found`, `Answer`) |
 
 ## Keys, palette, settings, look
 

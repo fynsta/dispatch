@@ -68,6 +68,7 @@ export default {
     'Aus deiner Frage werden Suchen in den E-Mails und Kalendern auf diesem Mac; nur was sie finden, geht ans Modell.',
   'Searching…': 'Suchen …',
   'Searched for {queries}': 'Gesucht nach {queries}',
+  'Searched for {queries}, then {followed}': 'Gesucht nach {queries}, dann nach {followed}',
   'Nothing in your mail matched.': 'Nichts in deinen E-Mails passte.',
   'Reading {n} message…': 'Liest {n} Nachricht …',
   'Reading {n} messages…': 'Liest {n} Nachrichten …',

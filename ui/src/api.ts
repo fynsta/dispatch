@@ -703,7 +703,7 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
 }
 
 /** A line of what the AI routes stream: text as the model writes it, or what else they say, such as Ask's sources. */
-export type StreamPart = { text?: string; error?: string; kept?: boolean; queries?: string[]; sources?: { summary: Summary; query: string }[] }
+export type StreamPart = { text?: string; error?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: { summary: Summary; query: string }[] }
 
 /**
  * What the server writes as it comes, a line of JSON each, as /api/ai/write and the other AI routes answer: `onText` gets

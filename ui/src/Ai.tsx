@@ -773,6 +773,15 @@ function reading(sources: Found[]) {
   return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
 }
 
+/** Searches, each as code, a dot between them. */
+const searchList = (queries: string[]) =>
+  queries.map((q, i) => (
+    <code key={q}>
+      {i ? ' · ' : ''}
+      {q}
+    </code>
+  ))
+
 /**
  * ⌘J from the list: a question to all the mail, answered from what its searches find, with the messages it read below,
  * numbered as the answer names them. ↑ and ↓ go through them and ↵ opens one, or a click on it or on its number.
@@ -782,6 +791,8 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
   const [queries, setQueries] = useState<string[] | null>(null)
+  // The searches made again for what the mail it read points to.
+  const [followed, setFollowed] = useState<string[]>([])
   const [sources, setSources] = useState<Found[]>([])
   const [picked, setPicked] = useState(-1)
   const [running, setRunning] = useState(false)
@@ -797,13 +808,14 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
     setAsked(said.trim())
     setAnswer('')
     setQueries(null)
+    setFollowed([])
     setSources([])
     setPicked(-1)
     setError(null)
     setRunning(true)
     try {
       await apiStream('ai/ask', { question: said.trim() }, stop.signal, (text, part) => {
-        if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []))
+        if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []), setFollowed(part.followed ?? []))
         if (text) setAnswer((a) => a + text)
       })
     } catch (e) {
@@ -842,14 +854,8 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           )}
           {queries && (
             <div className="palette-item muted small">
-              {tx('Searched for {queries}', {
-                queries: queries.map((q, i) => (
-                  <code key={q}>
-                    {i ? ' · ' : ''}
-                    {q}
-                  </code>
-                )),
-              })}
+              {/* One span, so the row's flex gap doesn't come between its words and searches. */}
+              <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
             </div>
           )}
           {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}

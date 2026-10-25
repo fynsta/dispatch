@@ -2605,18 +2605,48 @@ describe('AI', () => {
     expect(lines[0]).toEqual({ queries: ['from:landlord lease', 'Mietvertrag'], sources: [{ summary: lease, query: 'from:landlord lease' }] })
     expect(textIn(lines)).toBe('It ends on 31 March [1].')
     expect(mail.search.mock.calls.map(([a]) => a.id)).not.toContain(work.id)
-    // Searches to try, the searches kept from what those found, then the answer.
-    expect(stub.requests).toHaveLength(3)
+    // Searches to try, the searches kept from what those found, a look for more in what they found (where the searches
+    // it writes again were made already), then the answer.
+    expect(stub.requests).toHaveLength(4)
     expect(stub.requests[0].body.messages[1].content).toBe('<context>\nThe user: Me <me@example.com>\n</context>\n\n<ask>\nwhen does my lease end?\n</ask>\n\n<reading>\nDispatch, without AI, reads the words as: lease end\n</reading>')
     expect(stub.requests[1].body.messages[1].content).toContain('<search query="from:landlord lease" messages="1" events="0">\n- landlord@example.com · "Lease" · 2026-01-05\n</search>')
-    expect(stub.requests[2].body.messages[1].content).toContain('<message number="1" from="landlord@example.com"')
-    expect(stub.requests[2].body.messages[1].content).toContain('Your lease ends on 31 March.')
+    expect(stub.requests[2].body.messages[0].content).toContain('answer DONE')
+    expect(stub.requests[3].body.messages[1].content).toContain('<message number="1" from="landlord@example.com"')
+    expect(stub.requests[3].body.messages[1].content).toContain('Your lease ends on 31 March.')
 
     // Nothing found: no answer is asked for.
     stub.requests = []
     mail.search.mockResolvedValue([])
     expect(await streamOf('ai/ask', { question: 'where is my passport?' })).toEqual([{ queries: ['from:landlord lease', 'Mietvertrag'], sources: [] }])
     expect(stub.requests).toHaveLength(2)
+  })
+
+  it('searches again for what the mail it read points to, before it answers', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
+    // The booking names the flight; the seat is in mail that only gives the booking's code.
+    const booking = { id: `${me.id}:INBOX:7`, accountId: me.id, folder: 'INBOX', uid: 7, messageId: '<booking@x>', from: { address: 'booking@alaska.example' }, to: [], subject: 'Your flight to San Francisco', date: '2026-10-14T10:00:00Z', snippet: '' }
+    const seat = { id: `${me.id}:INBOX:8`, accountId: me.id, folder: 'INBOX', uid: 8, messageId: '<seat@x>', from: { address: 'seats@alaska.example' }, to: [], subject: 'Seat confirmation', date: '2026-10-20T10:00:00Z', snippet: '' }
+    mail.search.mockImplementation(async (a, path, query) => (/flight/.test(query) ? [booking] : /RKTVNI/.test(query) ? [seat, booking] : []))
+    const texts = { 7: 'Confirmation code RKTVNI. AS 612, LAX to SFO, Fri Dec 4.', 8: 'Your seat for RKTVNI is 14A.' }
+    mail.message.mockImplementation(async (a, path, uid) => mailFrom('x@alaska.example', texts[uid]))
+    stub.requests = []
+    const following = (body) => body.messages[0].content.includes('answer DONE')
+    stub.reply = (body) =>
+      body.model === 'big-2' ? 'Seat 14A [2] on AS 612 [1].' : following(body) ? (body.messages[1].content.includes('14A') ? 'DONE' : 'RKTVNI\nflight seat') : 'flight seat'
+    const lines = await streamOf('ai/ask', { question: 'Which seat do I have on my flight to SF?' })
+    // What the first searches found, then again with what the search that followed found.
+    expect(lines[0]).toEqual({ queries: ['flight seat'], sources: [{ summary: booking, query: 'flight seat' }] })
+    expect(lines[1]).toEqual({ queries: ['flight seat'], followed: ['RKTVNI'], sources: [{ summary: booking, query: 'flight seat' }, { summary: seat, query: 'RKTVNI' }] })
+    expect(textIn(lines)).toBe('Seat 14A [2] on AS 612 [1].')
+    // It read the booking, searched for its code, read the seat's mail and was done; the answer read both.
+    const asked = stub.requests.map((r) => r.body)
+    expect(asked.filter(following)).toHaveLength(2)
+    expect(asked.filter(following)[0].messages[1].content).toContain('Confirmation code RKTVNI')
+    expect(asked.filter(following)[0].messages[1].content).toContain('<searched>\nflight seat\n</searched>')
+    expect(asked.filter(following)[1].messages[1].content).toContain('<searched>\nflight seat\nRKTVNI\n</searched>')
+    expect(asked.at(-1).messages[1].content).toContain('<message number="2" from="seats@alaska.example"')
+    expect(asked.at(-1).messages[1].content).toContain('Your seat for RKTVNI is 14A.')
   })
 
   it('leaves a model that thinks first room to write its searches', async () => {
