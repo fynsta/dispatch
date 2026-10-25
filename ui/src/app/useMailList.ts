@@ -141,7 +141,8 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         setMessages((list) => {
           if (mode === 'replace') return page.messages
           if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
-          if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(byOrder)
+          // A message in two folders, as one sent to oneself is, shows once though each folder pages by itself.
+          if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
           const last = page.messages.at(-1)
           return [...page.messages, ...list.filter((m) => last && byOrder(last, m) < 0 && !page.messages.some((p) => p.id === m.id))]
         })

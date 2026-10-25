@@ -90,6 +90,23 @@ describe('search and the palette', () => {
     expect(JSON.parse(server.requests('GET messages').at(-1)!.params.get('cursor')!)).toEqual({ [older.accountId]: 'imap:{"INBOX":2}' })
   })
 
+  it('shows a message once that the servers find in two folders on different pages', async () => {
+    const server = await start()
+    // Sent to oneself: the copy in Sent is on a later page than the one in the inbox, as each folder pages by itself.
+    const note = mail({ subject: 'Note to self', messageId: '<note@test>', date: '2026-10-02T09:00:00.000Z' })
+    const copy = mail({ subject: 'Note to self', messageId: '<note@test>', folder: 'Sent', date: '2026-10-02T09:00:00.000Z' })
+    const other = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
+    server.on('GET messages', ({ params }) => {
+      if (params.get('cursor')) return { messages: [copy, other], cursor: null, errors: [], left: 0 }
+      return { messages: [note], cursor: { [note.accountId]: 'imap:{"INBOX":1,"Sent":9}' }, errors: [], left: 2 }
+    })
+    press('/')
+    await userEvent.type(searchField()!, 'note{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Note to self']))
+    press('j')
+    await waitFor(() => expect(subjects()).toEqual(['Note to self', 'Lunch in 2024']))
+  })
+
   it('says when nothing matches', async () => {
     await start()
     press('/')
