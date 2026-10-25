@@ -657,6 +657,37 @@ describe('moving around', () => {
     expect(document.querySelector('.listed')).toBeNull()
   })
 
+  const ticked = () => document.querySelectorAll('.listed .row[data-checked]').length
+
+  it('acts on what is ticked in the list beside the open conversation, not on it', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    const sale = [...document.querySelectorAll<HTMLElement>('.listed .row')].find((r) => r.textContent?.includes('Autumn sale'))!
+    fireEvent.click(sale.querySelector('button.pick')!)
+    expect(ticked()).toBe(1)
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(JSON.stringify(server.requests('POST move')[0].body)).toContain('sale@test')
+    expect(JSON.stringify(server.requests('POST move')[0].body)).not.toContain('numbers@test')
+  })
+
+  it('picks with X, ⇧J and ⌘A while a conversation is open beside the list', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    press('x')
+    expect(ticked()).toBe(1)
+    press('J', { shiftKey: true })
+    expect(ticked()).toBe(2)
+    press('a', { metaKey: true })
+    await waitFor(() => expect(ticked()).toBe(3))
+  })
+
   it('gives an open conversation the list’s place when the list’s edge is dragged past its narrowest', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(380)
     const server = inbox()

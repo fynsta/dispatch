@@ -103,7 +103,7 @@ import { Sash } from './Sash'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
 import { draggingMail, droppedMail, MAIL_ACCEPT } from './mailfiles'
-import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, shown, titled } from './keys'
+import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, shown, titled, type Place } from './keys'
 import { computer, mac, system } from './platform'
 import { hideSplash } from './splash'
 import type { Thread } from './threads'
@@ -344,6 +344,7 @@ export function App() {
     openConversation,
     current,
     movedUnder,
+    listBeside,
     load,
     latestLoad,
     loadMore,
@@ -411,6 +412,7 @@ export function App() {
   // The calendar or Tasks, in the place of the list and the reader.
   const elsewhere = calendarOpen || tasksOpen
   const besideList = listKept && paneFits && !elsewhere && !inContacts && !focusedWindow
+  listBeside.current = besideList
   /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
   const panelFits = (width: number) => panelRoom() - width >= READER_WIDTH
   const panelRoom = () => room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -1288,13 +1290,13 @@ export function App() {
         return true
       case 'select-next':
       case 'select-previous':
-        if (!openThread) extend(id === 'select-next' ? 1 : -1)
+        if (!openThread || besideList) extend(id === 'select-next' ? 1 : -1)
         return true
       case 'select':
-        if (!openThread) check(index)
+        if (!openThread || besideList) check(index)
         return true
       case 'select-all':
-        if (!openThread) pickAll()
+        if (!openThread || besideList) pickAll()
         return true
       case 'open':
         if (!openThread) open(index)
@@ -1371,7 +1373,7 @@ export function App() {
         return true
       case 'open-out':
       case 'fold-in':
-        if (openThread || (appearance.listing ?? 'row') !== 'messages' || !threads[index]) return false
+        if ((openThread && !besideList) || (appearance.listing ?? 'row') !== 'messages' || !threads[index]) return false
         openedOut.toggle(threads[index], id === 'open-out')
         return true
       // ⌘D, reading: a reply, already listening.
@@ -1455,7 +1457,9 @@ export function App() {
       sequence.current = null
       const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : 'list'
       const ctrl = asCommand(key)
-      const found = lookup(keymap, key, place) ?? (ctrl && lookup(keymap, ctrl, place))
+      // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) work too, after those of reading.
+      const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
+      const found = keyIn(place) ?? (place === 'reading' && besideList ? keyIn('list') : undefined)
       const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
       // With ⌘ or ⌃, the palette opens over anything, settings over anything but the composer, and the sidebar from a field too.
       if (found === 'palette' && (commanded(key) || !(composing || inField))) {

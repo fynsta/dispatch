@@ -34,6 +34,8 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   // stay picked. `gathering` while they come, and a new view or search leaves them, also as they come.
   const [everything, setEverything] = useState<Thread[] | null>(null)
   const [gathering, setGathering] = useState(false)
+  // Whether the list shows beside the conversation open, which `App` knows once it has measured the window.
+  const listBeside = useRef(false)
   const shownAt = useRef(0)
   const cursor = useRef<Cursor | null>(null)
   // A search's pages of what the servers find in older mail, which load once the copy's have, and how many each has left.
@@ -273,7 +275,8 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
 
   /** What an action applies to: the open conversation, or those picked with X (all of the view's, if picked), or else the selected one. */
   function targets(): Thread[] {
-    if (openThread) return [openThread]
+    // With the list beside the open conversation, what is picked in it is what acts, as without one.
+    if (openThread && !(listBeside.current && (all || checked.size))) return [openThread]
     if (all) return all
     const picked = threads.filter((t) => checked.has(t.id))
     return picked.length ? picked : current ? [current] : []
@@ -355,6 +358,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     openConversation,
     current,
     movedUnder,
+    listBeside,
     load,
     latestLoad,
     loadMore,
