@@ -44,6 +44,9 @@ describe('trimTextQuote', () => {
 
   it('hides Outlook’s original message', () => {
     expect(trimTextQuote('Approved.\n\n-----Original Message-----\nFrom: Anna\nThe budget.')).toBe('Approved.')
+    expect(trimTextQuote('Approved.\n\n________________________________\nFrom: Anna\nSent: Monday\nSubject: Budget\n\nThe budget.')).toBe('Approved.')
+    expect(trimTextQuote('Genehmigt.\n\n________________________________\nVon: Anna\nGesendet: Montag\n\nDas Budget.')).toBe('Genehmigt.')
+    expect(trimTextQuote('Sincerely\n__________\nAnna\nFrom: the team')).toBeNull()
   })
 
   it('keeps replies between the lines, all-quote mail, forwards and mail without quotes', () => {

@@ -49,7 +49,9 @@ export function trimQuote(html: string, subject = ''): string | null {
 export function trimTextQuote(text: string, subject = ''): string | null {
   if (FORWARD_SUBJECT.test(subject)) return null
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
-  let start = lines.findIndex((line) => /^-{3,}\s*(original message|ursprüngliche nachricht)\s*-{3,}$/i.test(line.trim()))
+  // Outlook's plain text draws a line of underscores above the header (From: or Von:) of the message it quotes.
+  const header = (i: number) => /^(?:from|von|de|da)\s*:/i.test(lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '')
+  let start = lines.findIndex((line, i) => /^-{3,}\s*(original message|ursprüngliche nachricht)\s*-{3,}$/i.test(line.trim()) || (/^_{10,}$/.test(line.trim()) && header(i)))
   if (start < 0) {
     start = lines.length
     while (start > 0 && (/^\s*>/.test(lines[start - 1]) || (!lines[start - 1].trim() && start < lines.length))) start--
