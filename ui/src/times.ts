@@ -1,4 +1,4 @@
-import { locale, t } from './i18n'
+import { language, locale, t } from './i18n'
 
 /** A time to snooze until or send at, with its name in the picker. */
 export type Choice = { label: string; at: Date }
@@ -14,7 +14,9 @@ const MONATE: Record<string, number> = { mär: 2, mai: 4, okt: 9, dez: 11 }
 const monthOf = (name: string) => (MONTHS.includes(name) ? MONTHS.indexOf(name) : MONATE[name])
 // Montag or Mo: German weekdays by their first two letters, Sunday first as in DAYS.
 const TAGE = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa']
-const WOCHENTAGE = 'sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|so|mo|di|mi|do|fr|sa'
+const LANGE_TAGE = 'sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag'
+// "So" and "Do" are English words too, so they are weekdays only where the app is German.
+const wochentage = () => `${LANGE_TAGE}|${TAGE.filter((tag) => language() === 'de' || (tag !== 'so' && tag !== 'do')).join('|')}`
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const UNITS: [RegExp, number][] = [
@@ -156,7 +158,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     got.day.setMonth(got.day.getMonth() + 1)
   })
   take(new RegExp(` (?:next |on )?(${WEEKDAY}) `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1].slice(0, 3))), MORNING)))
-  take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${WOCHENTAGE})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
+  take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${wochentage()})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
   take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
     const hour = Number(m[1])
     // 12 am is midnight and 12 pm noon; 13 pm is no time at all. 15 Uhr is the 24-hour clock's, and so is 05:00.
@@ -242,7 +244,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   }
 
   const words = text.trim().split(' ').filter(Boolean)
-  const best = timeIn(words, now)
+  const best = timeIn(words, now, Boolean(until))
   let rest = words
   let start: Date | null = null
   let end: Date | null = null
@@ -273,12 +275,14 @@ export function parseEvent(input: string, now = new Date()): EventLine {
  * The longest run of `words` that is a time (see `read`), with the words left without it: a word that joins the time to
  * the rest, as "at" in "lunch at 12", goes with the time. Null for words with no time in them.
  */
-function timeIn(words: string[], now: Date): { at: Date; timed: boolean; rest: string[] } | null {
+function timeIn(words: string[], now: Date, range = false): { at: Date; timed: boolean; rest: string[] } | null {
   let best: { from: number; to: number; at: Date; timed: boolean } | null = null
   for (let from = 0; from < words.length; from++) {
     for (let to = words.length; to > from; to--) {
       if (best && to - from <= best.to - best.from) break
       const run = words.slice(from, to)
+      // A number alone is an hour after "at" or "um", or as the start of a range; else a count, as in "3 pizzas" or "chapter 5".
+      if (run.length === 1 && /^\d{1,2}$/.test(run[0]) && !range && !['at', 'um'].includes(words[from - 1]?.toLowerCase())) continue
       const last = run.at(-1)!.toLowerCase()
       // A run doesn't end on a joining word, though "9 am" ends on a time.
       if (JOINS.has(run[0].toLowerCase()) || (JOINS.has(last) && !(last === 'am' && /^\d{1,2}(:\d{2})?$/.test(run.at(-2) ?? '')))) continue
@@ -325,7 +329,7 @@ function repeatIn(words: string[]): { repeat: string | null; rest: string[] } {
     const freq = FREQS.find(([p]) => p.test(unit))?.[1]
     const rule = (f: string) => `FREQ=${f}${count > 1 ? `;INTERVAL=${count}` : ''}`
     if (freq) return { repeat: rule(freq), rest: [...words.slice(0, i), ...words.slice(at + 1)] }
-    if (new RegExp(`^(${WEEKDAY})$`).test(unit) || new RegExp(`^(${WOCHENTAGE})$`).test(unit)) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
+    if (new RegExp(`^(${WEEKDAY}|${wochentage()})$`).test(unit)) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
   }
   return { repeat: null, rest: words }
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setLanguage } from './i18n'
 import { clock, describe as describeTime, parse, parseEvent, parseTask, sendChoices, snoozeChoices } from './times'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
@@ -417,6 +418,8 @@ describe('parseTask, repeating, in German', () => {
 })
 
 describe('quick entry, words that only look like times', () => {
+  afterEach(() => setLanguage('en'))
+
   it('takes a weekday only by a name it has, not by a word that starts like one', () => {
     expect(parseEvent('Wedding 3pm', now)).toMatchObject({ summary: 'Wedding', start: at(10, 21, 15) })
     expect(parseEvent('Sunrise hike 6am', now)).toMatchObject({ summary: 'Sunrise hike', start: at(10, 22, 6) })
@@ -427,5 +430,21 @@ describe('quick entry, words that only look like times', () => {
     expect(parseTask('Run thurs', now).due).toEqual(at(10, 22, 0))
     expect(parseTask('Run weds', now).due).toEqual(at(10, 28, 0))
     expect(parseTask('Run saturday', now).due).toEqual(at(10, 24, 0))
+  })
+
+  it('reads German weekday abbreviations in German, but "Do" and "So" in English are words', () => {
+    expect(parseTask('Do laundry friday', now)).toMatchObject({ title: 'Do laundry', due: at(10, 23, 0) })
+    expect(parseTask('So long friday', now)).toMatchObject({ title: 'So long', due: at(10, 23, 0) })
+    expect(parseTask('Fr 15 Uhr', now).due).toEqual(at(10, 23, 15))
+    setLanguage('de')
+    expect(parseTask('Wäsche Do', now)).toMatchObject({ title: 'Wäsche', due: at(10, 22, 0) })
+    expect(parseTask('Wäsche So', now)).toMatchObject({ title: 'Wäsche', due: at(10, 25, 0) })
+  })
+
+  it('takes a number in the title as an hour only where "at" or a range says so', () => {
+    expect(parseTask('Order 3 pizzas tomorrow', now)).toMatchObject({ title: 'Order 3 pizzas', due: at(10, 22, 0), timed: false })
+    expect(parseTask('Read chapter 5', now)).toMatchObject({ title: 'Read chapter 5', due: null })
+    expect(parseTask('Call Ben at 5', now)).toMatchObject({ title: 'Call Ben', due: at(10, 21, 17) })
+    expect(parseEvent('Meeting 10-11:30', now)).toMatchObject({ summary: 'Meeting', start: at(10, 22, 10), end: at(10, 22, 11, 30) })
   })
 })
