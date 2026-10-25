@@ -160,6 +160,27 @@ describe('parse', () => {
   })
 })
 
+describe('a month on, and the 29th of February', () => {
+  it('next month is the last day of it where it has no such day', () => {
+    const next = (from: Date) => snoozeChoices(from).find((c) => c.label === 'Next month')!.at.getTime()
+    expect(next(new Date(2026, 0, 31, 10))).toBe(at(2, 28, 8).getTime())
+    expect(next(new Date(2026, 7, 31, 10))).toBe(at(9, 30, 8).getTime())
+    expect(next(new Date(2028, 0, 30, 10))).toBe(at(2, 29, 8, 0, 2028).getTime())
+    expect(next(new Date(2026, 11, 31, 10))).toBe(at(1, 31, 8, 0, 2027).getTime())
+    expect(parse('next month', new Date(2026, 0, 31, 10))?.getTime()).toBe(at(2, 28, 8).getTime())
+    expect(parse('next month', now)?.getTime()).toBe(at(11, 21, 8).getTime())
+  })
+
+  it('a 29th of February without a year is the next one there is', () => {
+    expect(parse('feb 29', new Date(2028, 2, 5, 10))?.getTime()).toBe(at(2, 29, 8, 0, 2032).getTime())
+    expect(parse('29.2.', new Date(2026, 9, 21, 10))?.getTime()).toBe(at(2, 29, 8, 0, 2028).getTime())
+    expect(parse('29 feb', new Date(2027, 11, 5, 10))?.getTime()).toBe(at(2, 29, 8, 0, 2028).getTime())
+    expect(parse('feb 29 2028', now)?.getTime()).toBe(at(2, 29, 8, 0, 2028).getTime())
+    expect(parse('29.2.2027', now)).toBeNull()
+    expect(parse('31.2.', now)).toBeNull()
+  })
+})
+
 describe('describe', () => {
   const time = clock
 

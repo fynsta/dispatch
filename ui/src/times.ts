@@ -54,14 +54,22 @@ function on(base: Date, days: number, hour: number, minute = 0) {
   return date
 }
 
+/** The same time a month on, or on the last day of that month where it has no such day (31 January: 28 February). */
+function monthAfter(date: Date) {
+  const next = new Date(date)
+  next.setDate(1)
+  next.setMonth(next.getMonth() + 1)
+  next.setDate(Math.min(date.getDate(), new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()))
+  return next
+}
+
 const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
 
 /** Where a snoozed conversation can go: later today while the day lasts, tomorrow, the weekend in the week, next week and next month. */
 export function snoozeChoices(now = new Date()): Choice[] {
   const later = new Date(now)
   later.setHours(now.getHours() + 3, 0, 0, 0)
-  const nextMonth = on(now, 0, MORNING)
-  nextMonth.setMonth(nextMonth.getMonth() + 1)
+  const nextMonth = monthAfter(on(now, 0, MORNING))
   return [
     ...(later.getDate() === now.getDate() && later.getHours() <= 21 ? [{ label: t('Later today'), at: later }] : []),
     ...(now.getHours() < 16 ? [{ label: t('This evening'), at: on(now, 0, 18) }] : []),
@@ -129,11 +137,22 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     text = text.replace(match[0], ' ')
   }
   const date = (year: number, month: number, day: number, yearGiven: boolean) => {
-    const found = new Date(year, month, day, MORNING)
     // A day the month doesn't have, such as 31.2., would roll over into the next.
-    if (found.getMonth() !== month || found.getDate() !== day) return void (got.wrong = true)
-    // A date without a year that has passed this year means next year's, unless it is of the week gone by.
-    if (!yearGiven && on(found, past ? 8 : 1, 0) <= now) found.setFullYear(year + 1)
+    const make = (y: number) => {
+      const found = new Date(y, month, day, MORNING)
+      return found.getMonth() === month && found.getDate() === day ? found : null
+    }
+    let found = make(year)
+    if (!yearGiven) {
+      // A date without a year that has passed this year means next year's, unless it is of the week gone by; the 29th of
+      // February is the next leap year's, where this and next year have none.
+      found = null
+      for (let y = year; y <= year + 8 && !found; y++) {
+        const candidate = make(y)
+        if (candidate && (y > year || on(candidate, past ? 8 : 1, 0) > now)) found = candidate
+      }
+    }
+    if (!found) return void (got.wrong = true)
     got.day = found
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
@@ -154,8 +173,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(/ ((this )?weekend|(am |dieses |(am )?kommenden )?wochenende) /, () => (got.day = on(now, ahead(now, 6), MORNING)))
   // Before the weekdays, which would take Monat for a Monday.
   take(/ (next month|nächsten monat|nächster monat|kommenden monat) /, () => {
-    got.day = on(now, 0, MORNING)
-    got.day.setMonth(got.day.getMonth() + 1)
+    got.day = monthAfter(on(now, 0, MORNING))
   })
   take(new RegExp(` (?:next |on )?(${WEEKDAY}) `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1].slice(0, 3))), MORNING)))
   take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${wochentage()})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
