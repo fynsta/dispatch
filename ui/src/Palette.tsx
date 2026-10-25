@@ -64,7 +64,7 @@ export function Palette({
   onClose: () => void
 }) {
   const [text, setText] = useState(initial)
-  const [index, setIndex] = useState(0)
+  const [chosen, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -79,6 +79,8 @@ export function Palette({
   const picked = pickedFor(query)
   const found = rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked))
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
+  // The one chosen, kept in the list as it shrinks under it.
+  const index = Math.min(chosen, Math.max(0, matches.length - 1))
   const via = new Map(found.map((f) => [f.item.id, f.via]))
 
   useEffect(() => {
@@ -103,8 +105,8 @@ export function Palette({
   function onKeyDown(e: KeyboardEvent) {
     // Keys of an input method's composition are its own: ↵ takes the candidate, ↑ and ↓ choose one, Esc drops it.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
-    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, matches.length - 1))
-    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
+    if (e.key === 'ArrowDown') setIndex(Math.min(index + 1, matches.length - 1))
+    else if (e.key === 'ArrowUp') setIndex(Math.max(index - 1, 0))
     else if (e.key === 'Enter') run(matches[index])
     else if (e.key === 'Escape') onClose()
     else return

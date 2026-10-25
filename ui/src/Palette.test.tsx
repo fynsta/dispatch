@@ -23,6 +23,19 @@ function setup(props: { initial?: string; placeholder?: string } = {}) {
 describe('Palette', () => {
   afterEach(() => localStorage.clear())
 
+  it('runs the command that shows as picked when the commands shrink under the pick', () => {
+    const run = vi.fn()
+    const make = (ids: string[]): Command[] => ids.map((id) => ({ id, label: id, group: 'g', run: () => run(id) }))
+    const { rerender } = render(<Palette commands={make(['one', 'two', 'three'])} onClose={() => {}} />)
+    const field = screen.getByPlaceholderText('Type a command or folder…')
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    rerender(<Palette commands={make(['one'])} onClose={() => {}} />)
+    expect(document.querySelector('[data-selected]')?.textContent).toContain('one')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(run).toHaveBeenCalledWith('one')
+  })
+
   it('lists every command with its group and keys', () => {
     const { items } = setup()
     expect(items()).toEqual(['ComposeActionsC', 'Inboxa@example.com', 'Inboxb@example.com', 'Sentb@example.com'])
