@@ -63,6 +63,10 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('(see https://example.com/a)')).toBe('<p>(see <a href="https://example.com/a">https://example.com/a</a>)</p>')
   })
 
+  it('makes one link of a link whose words are an address', () => {
+    expect(markdownToHtml('[https://a.example](https://b.example)')).toBe('<p><a href="https://b.example">https://a.example</a></p>')
+  })
+
   it('keeps a signature as written', () => {
     expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
   })

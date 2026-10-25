@@ -29,7 +29,7 @@ export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])
 const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
 
 /** One line's or paragraph's worth of Markdown as HTML. */
-export function inline(text) {
+export function inline(text, inLink = false) {
   const kept = []
   const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`
   const marked = text.replace(TOKENS, (whole, ticks, code, escaped, alt, src, label, href, bare) => {
@@ -39,9 +39,11 @@ export function inline(text) {
       const url = address(src)
       return url ? keep(`<img src="${escape(url)}" alt="${escape(alt)}" style="max-width:100%">`) : keep(escape(whole))
     }
+    // A link's words are no link of their own, which would nest one <a> in another.
+    if (inLink && (label !== undefined || bare)) return keep(escape(whole))
     if (label !== undefined) {
       const url = address(href)
-      return url ? keep(`<a href="${escape(url)}">${inline(label)}</a>`) : keep(escape(whole))
+      return url ? keep(`<a href="${escape(url)}">${inline(label, true)}</a>`) : keep(escape(whole))
     }
     return keep(`<a href="${escape(bare)}">${escape(bare)}</a>`)
   })
