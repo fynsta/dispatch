@@ -83,6 +83,30 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('stops with Esc after the first key too, rather than making "Q Esc"', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Show original'))
+    press('q')
+    press('Escape')
+    expect(keysOf('Show original')).toEqual(['⌥⌘U'])
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('refuses a key that always does what it does as a sequence’s second key, as ↵, Tab and ⌘Q', () => {
+    const onSave = setup()
+    for (const [second, init, said_] of [
+      ['Enter', {}, '↵ always does what it does'],
+      ['Tab', {}, 'Tab always does what it does'],
+      ['q', { metaKey: true }, '⌘Q is the Mac’s'],
+    ] as const) {
+      fireEvent.click(button('Add a key to Show original'))
+      press('q')
+      press(second, init)
+      expect(said()).toBe(said_)
+    }
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
   it('removes a key, resets a shortcut, and resets them all', () => {
     const onSave = setup({ done: ['Y'], star: [] })
     fireEvent.click(button('Remove ⌘⌫ from Delete'))

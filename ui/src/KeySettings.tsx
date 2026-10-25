@@ -61,7 +61,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     e.preventDefault()
     e.stopPropagation()
     clearTimeout(wait.current)
-    if (e.key === 'Escape' && !recording.first) return setRecording(null)
+    if (e.key === 'Escape') return setRecording(null)
     const key = keyOf(e.nativeEvent)
     if (!key) return
     if (recording.first) return give(recording, `${recording.first} ${key}`)

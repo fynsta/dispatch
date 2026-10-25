@@ -188,10 +188,10 @@ export const FIXED: Record<Place, Record<string, string>> = {
 const ZOOM = ['⌘+', '⌘=', '⌘-', '⌘0']
 const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', ...ZOOM, '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])
 
-/** Why a key cannot be a shortcut, or undefined if it can. */
+/** Why a key cannot be a shortcut, or undefined if it can. In a sequence, any of its keys may be the one. */
 export function refused(key: string): string | undefined {
-  const first = key.split(' ')[0]
-  if (!RESERVED.has(first)) return
+  const first = key.split(' ').find((k) => RESERVED.has(k))
+  if (!first) return
   const vars = { key: shown(first) }
   if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') || ZOOM.includes(first)) return t('{key} always does what it does', vars)
   return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
