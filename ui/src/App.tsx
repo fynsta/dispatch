@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { AccountChanges } from './settings/AccountSettings'
 import { Accounts } from './settings/Accounts'
 import { applyAppearance } from './mail/appearance'
-import { phrase, setLanguage, t, useLanguage } from './i18n'
+import { setLanguage, t, useLanguage } from './i18n'
 import { bodyStore } from './mail/bodies'
 import {
   accountName,
@@ -88,6 +88,8 @@ import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
 import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
+import { settingsActions } from './app/settings'
+import { appNavigation } from './app/navigation'
 
 type ServerEvent =
   | { type: 'link-safety' }
@@ -118,13 +120,6 @@ type ServerEvent =
   | { type: 'link'; url: string }
   | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
   | { type: 'command'; id: string }
-/** What happens when Dispatch asked to become the mail app and isn't yet: the system asks, or has the user pick it. */
-const NOT_YET = {
-  mac: phrase('macOS asks whether mail links should open in Dispatch'),
-  windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
-  linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
-}
-
 /** What keys act on conversations with, which a held key doesn't repeat. */
 const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
 // How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
@@ -807,36 +802,6 @@ export function App() {
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
 
-  async function openAtLogin(on: boolean) {
-    try {
-      const { login } = await api<{ login: boolean }>('desktop/login', { on })
-      setDesktop((d) => ({ ...d, login }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
-  /** Settings → General and ⌘K: look for an update, or restart into the one downloaded. What comes of it arrives as an 'update' event. */
-  async function updateDispatch(action: 'check' | 'install') {
-    try {
-      const { updates } = await api<{ updates: Updates }>('desktop/updates', { action })
-      setDesktop((d) => ({ ...d, updates }))
-      if (updates.status === 'current') notify(t('Dispatch is up to date.'))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
-  async function makeDefaultMailApp() {
-    try {
-      const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
-      setDesktop((d) => ({ ...d, mailApp }))
-      notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t(NOT_YET[system]))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
   // Mail as files: printed, saved, and imported.
   const { quickLook, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput } = useMailFiles({
     notify,
@@ -863,34 +828,14 @@ export function App() {
     if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
   }, [touring])
 
-  const saveWriting = (changes: Pick<Settings, 'signatures' | 'snippets'>) => saveSettings(changes)
-
   /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
   function openSettings(section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) {
     setOverlay({ name: 'settings', section, start })
   }
 
-  function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
-    setSettings((s) => ({ ...s, ...changes }))
-    api('settings', changes)
-      .then(refreshIdentities)
-      .catch((e) => notify(e.message))
-  }
-
-  /** Saves an account's settings: what changed of the account, shown at once, and its signature. */
-  async function saveAccount(id: string, { account, signature }: AccountChanges) {
-    if (signature !== undefined) saveWriting({ signatures: { ...settings.signatures, [id]: signature } })
-    if (!Object.keys(account).length) return
-    setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
-    try {
-      await api(`accounts/${id}`, account, 'PATCH')
-      // The name mail goes with is the account's own identity's.
-      if (account.name !== undefined) refreshIdentities()
-    } catch (e) {
-      notify((e as Error).message)
-      refreshAccounts()
-    }
-  }
+  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = settingsActions({
+    setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
+  })
 
   // What is done with conversations, from the keys, the toolbar, the right-click menu and dragging.
   const {
@@ -1019,9 +964,6 @@ export function App() {
   const cramped = !panelFits(dayShown ? sizeOf('day') : sizeOf('person'))
   const squeezed = room.width - sizeOf('person') < 312
 
-  /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
-  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
-
   /**
    * The conversation of the message with this Message-ID, found among all mail, in `accountId` if it is known, over its
    * inbox, or with `split` that split of it, which leaving it goes back to.
@@ -1048,12 +990,6 @@ export function App() {
     setView(next)
   }
 
-  /** A label clicked in the list or the reader: its list, as the sidebar shows it. */
-  function showLabel(accountId: string, path: string) {
-    setReading(false)
-    show({ account: accountId, folder: path })
-  }
-
   function trust(address: string) {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
@@ -1061,86 +997,12 @@ export function App() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
-  /** A message's warning dismissed for good: for it alone, by its Message-ID, or for its sender's mail, by their address. */
-  function dismissWarning(how: { messageId: string } | { sender: string }) {
-    const changes =
-      'sender' in how
-        ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
-        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
-    setSettings((s) => ({ ...s, ...changes }))
-    api('settings', changes).catch((e) => notify(e.message))
-  }
-
-  /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
-  function goTo(role: string) {
-    if (role === 'calendar') return calendar.openCalendar()
-    if (role === 'tasks') return tasks.openTasks()
-    if (role === 'inbox') return show(view.account && !inContacts ? { account: view.account } : {})
-    const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
-    const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
-    // Starred of several accounts, where some have no folder for it, is all their starred mail together: Gmail's folder
-    // and the others' starred mail wherever it is.
-    if (role === 'starred' && !inFeeds && candidates.length > 1 && found.length < candidates.length) show({ role })
-    else if (found.length === 1) show(found[0])
-    // From All accounts, theirs together, where it has it.
-    else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
-    // The palette finds folders by the names it shows them by.
-    else if (found.length > 1) setOverlay({ name: 'palette', text: roleName(role) })
-    // Starred, where the host has no folder for it, is the account's starred mail wherever it is; Snoozed, before the first
-    // snooze makes it, is empty.
-    else if (!inFeeds && ['starred', 'snoozed'].includes(role)) show(candidates.length === 1 ? { account: candidates[0], role } : { role })
-    else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
-  }
-
-  function openSearch() {
-    setLeavingSearch(false)
-    setSearchText(search)
-  }
-
-  /** A message Ask your mail answered from: its conversation, found by the search that found it, so U goes back to that; an event, in the calendar. */
-  function openFound(found: Found) {
-    setOverlay(null)
-    if ('event' in found) return openEvent(found.event)
-    openFrom(found.summary, found.query)
-  }
-
-  /** An event a search found, open in the calendar on its day. */
-  const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
-
   /** A message's conversation, found by the search `query` from All accounts, or without it from its account's inbox, so U goes back to that. */
   function openFrom(summary: Summary, query: string) {
     const where = inboxFor(summary.accountId)
     pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
     setView(where)
     searchFor(query)
-  }
-
-  /** Search as you'd say it: `?` and words become one search in Dispatch's words, which the field then shows. */
-  async function searchAsSaid(text: string) {
-    setAsking(true)
-    try {
-      const { query } = await api<{ query: string }>('ai/query', { text })
-      leaveContacts()
-      searchFor(query)
-      // As after ↵ on a search typed: the keys go to what it found, and / changes it.
-      ;(document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur()
-    } catch (e) {
-      notify((e as Error).message)
-    } finally {
-      setAsking(false)
-    }
-  }
-
-  /**
-   * Ends the search, back to the list it searched. A conversation read from what it found stays open: with the list
-   * beside it, if that list has it too; otherwise the search ends as the conversation is left.
-   */
-  function closeSearch() {
-    setSearchText(null)
-    if (openThread && search && !besideList) return setLeavingSearch(true)
-    keepOpen.current = openThread && search ? openThread.latest : null
-    setLeavingSearch(false)
-    setSearch('')
   }
 
   function searchFor(text: string) {
@@ -1165,28 +1027,11 @@ export function App() {
     markDone,
   })
 
-  /** People lists people, not mail: a search from there looks through all mail, as one from the calendar or Tasks does. */
-  function leaveContacts() {
-    if (inContacts) setView({})
-  }
-
-  /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
-  function searchTyped(query: string) {
-    setLeavingSearch(false)
-    leaveContacts()
-    setSearch(query)
-    if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
-  }
-
-  const short = (a: Account) => shortName(a, accounts ?? [])
-
-  /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
-  function cycleInbox(delta: number) {
-    if (view.folder || view.role || search || inContacts || !accounts || accounts.length < 2) return
-    const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
-    const at = inboxes.findIndex((v) => v.account === view.account)
-    setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
-  }
+  const { inboxFor, showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox } = appNavigation({
+    together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
+    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
+    openThread, besideList, keepOpen, setSearch, setView, saveSettings,
+  })
 
   /** Runs a shortcut, by its ID in keys.ts; returns whether it was one here. One the palette has runs as it would. */
   function runShortcut(id: string): boolean {
