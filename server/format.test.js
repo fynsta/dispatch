@@ -104,6 +104,18 @@ describe('quoteOf', () => {
   })
 })
 
+describe('htmlToText of mail nested very deep', () => {
+  it('still gives its text, line by line', () => {
+    const deep = `${'<blockquote>'.repeat(5000)}<p>Hello &amp; welcome</p><p>Second&nbsp;line</p>${'</blockquote>'.repeat(5000)}`
+    expect(htmlToText(deep)).toBe('Hello & welcome\n\nSecond line')
+  })
+
+  it('does so for a reply that quotes it', async () => {
+    const quote = '<blockquote>'.repeat(5000) + 'hi' + '</blockquote>'.repeat(5000)
+    expect(htmlToText(messageHtml('Thanks', quote))).toContain('Thanks')
+  })
+})
+
 describe('htmlToText', () => {
   it('writes what the HTML says as text: links with their addresses, lists, quotes and images by name', () => {
     const html = messageHtml('Hi **Anna**, see [the plan](https://example.com) or https://example.com.\n\n- one\n- two\n\n![photo.png](cid:a@b)\n\n> quoted')

@@ -19,7 +19,18 @@ import { identities } from './identities.js'
 import { serversOnly, tokens } from './query.js'
 import * as reach from './reach.js'
 import * as sync from './sync.js'
+import * as log from './log.js'
 import { t } from './words.js'
+
+/** What a check of a message's safety finds, or `none` when the check itself fails: a message built to break it still opens. */
+function checked(what, check, none) {
+  try {
+    return check()
+  } catch (error) {
+    log.warn(`message: could not check ${what}`, { error })
+    return none
+  }
+}
 
 /*
  * Where messages come from: each mail account, through mail.js and the copy of its mail in cache.js, and the feeds,
@@ -107,12 +118,12 @@ function mailSource(account) {
       const invite = inviteOf(account, parsed)
       const called = calledOffAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
-      const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
+      const hints = checked('who sent it', () => hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) }), [])
       // What holds still where the user trusts its sender, as one they write to: that their provider couldn't confirm it
       // came from them, and what a message they forwarded claims.
       const sender = people(parsed.from)[0]?.address?.toLowerCase()
-      const whenTrusted = hints.length && sender ? hintsOf(parsed, { account, known: new Set([...writtenTo(), sender]), own: listAccounts().map((a) => a.email) }) : []
-      const deceptive = deceptiveLinks(parsed)
+      const whenTrusted = hints.length && sender ? checked('who sent it', () => hintsOf(parsed, { account, known: new Set([...writtenTo(), sender]), own: listAccounts().map((a) => a.email) }), []) : []
+      const deceptive = checked('its links', () => deceptiveLinks(parsed), [])
       const action = !hints.length && !deceptive.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const receipt = await receiptOf(parsed)
       const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 })
@@ -216,7 +227,7 @@ function fromCopy(account, path, uid, peek) {
   if (!peek && !m.seen) outbox.flag(account, path, [m.uid], '\\Seen', true).catch(() => {})
   const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name?.trim() || undefined, address }))
   // Its links still go where they go while its server can't be reached, so the reader still asks before opening them.
-  const deceptive = deceptiveLinks({ html: m.html, from: { value: [m.from] } })
+  const deceptive = checked('its links', () => deceptiveLinks({ html: m.html, from: { value: [m.from] } }), [])
   return {
     subject: m.subject,
     from: m.from,

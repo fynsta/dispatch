@@ -399,6 +399,22 @@ describe('links that say one address and go to another', () => {
   })
 })
 
+describe('a link wrapped thousands of times', () => {
+  it('is judged, not a reason the message cannot be read', () => {
+    let href = 'https://evil.example/x'
+    for (let i = 0; i < 12_000; i++) href = `https://a.safelinks.protection.outlook.com/?url=${href}`
+    const html = `<a href="${href}">www.paypal.com</a>`
+    const found = deceptiveLinks({ html, from: { value: [{ address: 'news@sender.example' }] } })
+    expect(found).toHaveLength(1)
+  })
+
+  it('still sees through the wrappers people really meet', () => {
+    const wrapped = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://evil.example/x')}&data=1`
+    const found = deceptiveLinks({ html: `<a href="${wrapped}">www.paypal.com</a>`, from: { value: [{ address: 'news@sender.example' }] } })
+    expect(found.map((f) => f.goes)).toEqual(['evil.example'])
+  })
+})
+
 describe('forwarded messages', () => {
   const family = { account: gmail, known: new Set(['gudrun@web.de']) }
   const forward = (lines, { subject = 'Fwd: Ihre Erstattung 2025 – Betrag freigegeben', html = false } = {}) =>

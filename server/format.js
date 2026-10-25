@@ -38,7 +38,34 @@ export function quoteOf(html) {
 }
 
 /** The plain-text part, from the HTML: links with their addresses, images by their names, quotes behind `>`. */
-export const htmlToText = (html) =>
+export function htmlToText(html) {
+  try {
+    return convertToText(html)
+  } catch (error) {
+    // Mail nested thousands of levels deep overflows the converter's stack: its text is read without regard to the nesting.
+    if (error instanceof RangeError) return flatText(html)
+    throw error
+  }
+}
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/** The text of HTML by dropping its tags, for HTML too deep for `convert`: blocks start new lines, nothing else is kept. */
+function flatText(html) {
+  return String(html ?? '')
+    .replace(/<\/?(?:br|p|div|tr|li|h[1-6]|blockquote|table|ul|ol)\b[^<>]*>/gi, '\n')
+    .replace(/<[^<>]*>/g, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, name) => {
+      if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? whole
+      const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1))
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+const convertToText = (html) =>
   convert(html, {
     wordwrap: false,
     selectors: [

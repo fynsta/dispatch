@@ -214,14 +214,20 @@ const TRACKERS = new Set(
 
 /** Where a link really goes, out of the wrappers mail providers put around every link: Microsoft's Safe Links and Google's redirect. */
 export function destinationOf(href) {
-  if (!URL.canParse(href)) return href
-  const url = new URL(href)
-  const inner = url.hostname.endsWith('safelinks.protection.outlook.com')
-    ? url.searchParams.get('url')
-    : /^(?:www\.)?google\.[a-z.]+$/.test(url.hostname) && url.pathname === '/url'
-      ? (url.searchParams.get('q') ?? url.searchParams.get('url'))
-      : null
-  return inner && URL.canParse(inner) ? destinationOf(inner) : href
+  // A few wrappers deep is as many as anyone makes; one nested thousands of times is no real link, and ends where it is.
+  let at = href
+  for (let depth = 0; depth < 8; depth++) {
+    if (!URL.canParse(at)) return at
+    const url = new URL(at)
+    const inner = url.hostname.endsWith('safelinks.protection.outlook.com')
+      ? url.searchParams.get('url')
+      : /^(?:www\.)?google\.[a-z.]+$/.test(url.hostname) && url.pathname === '/url'
+        ? (url.searchParams.get('q') ?? url.searchParams.get('url'))
+        : null
+    if (!inner || !URL.canParse(inner)) return at
+    at = inner
+  }
+  return at
 }
 
 /**
