@@ -1397,6 +1397,19 @@ describe('watch', () => {
     expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['New mail'])
   })
 
+  it('hands on mail again that it could not handle, with the next that arrives', async () => {
+    const account = imapAccount()
+    const onNew = vi.fn().mockRejectedValueOnce(new Error('Could not move it'))
+    mail.watch(account, onNew)
+    await settle()
+    host.add('INBOX', { subject: 'Lost' })
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(1))
+    await settle()
+    host.add('INBOX', { subject: 'Next' })
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(2))
+    expect(onNew.mock.calls[1][1].map((m) => m.subject)).toEqual(['Lost', 'Next'])
+  })
+
   it('says nothing when mail leaves', async () => {
     const account = imapAccount()
     const onNew = vi.fn()

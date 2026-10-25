@@ -1496,11 +1496,13 @@ export function watch(account, onNew, onChange) {
       const fetchNew = async (fetch, late) => {
         const found = await fetch()
         if (!found.length) return
-        watcher.known = Math.max(watcher.known ?? 0, ...found.map((m) => m.uid))
+        const top = found.reduce((most, m) => Math.max(most, m.uid), watcher.known ?? 0)
         const arrived = await summaries(account, 'INBOX', found, { full: true })
         log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: arrived.filter((m) => !m.seen).length, ...(late && { late }) })
         // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it, read or not.
         const stayed = await onNew(account, arrived, { uidvalidity: String(client.mailbox.uidValidity), ...(late && { late }) })
+        // Only once it is handled: what could not be is fetched again with the next that arrives, not forgotten.
+        watcher.known = top
         const kept = Array.isArray(stayed) ? arrived.filter((m) => stayed.some((s) => s.uid === m.uid)) : arrived
         await keepArrived(account, client, kept)
       }
