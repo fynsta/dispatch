@@ -11,6 +11,7 @@ describe('Settings search', () => {
       : { error: 'Not found' }), { status: String(url) === '/api/link-safety' ? 200 : 404 })))
     try {
       render(<AdvancedSettings settings={{ linkSafety: true }} accounts={[]} onSave={vi.fn()} />)
+      expect(screen.queryByText(/AGPL/)).toBeNull()
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Phishing list updated'))
     } finally { vi.unstubAllGlobals() }
   })

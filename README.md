@@ -17,7 +17,7 @@ Dispatch's original code is copyright Fynn Starke and contributors and licensed 
 Distributions must provide their corresponding source; modified hosted versions must offer it to network users.
 Dependencies and source datasets keep their own terms; see [NOTICE](NOTICE).
 When deploying a modified version, publish its complete corresponding source (including build instructions) and set
-`DISPATCH_SOURCE_URL` to that version's source archive or repository. The app and booking pages link to `/source`.
+`DISPATCH_SOURCE_URL` to that version's source archive or repository. About Dispatch and the booking pages link to `/source`.
 
 ## Sender and link data
 
@@ -34,8 +34,10 @@ entity IDs; it does not invent domains from names. Exact, sourced exceptions liv
 Identity exemptions expire after 180 days; release refreshed data before then. Generated data ships with the signed
 app/release; source hashes identify inputs and do not certify ownership. There is no unsigned remote identity update.
 
-Settings → Advanced → Check links against PhishTank opts into local URL matching. The public feed downloads at most
-twice daily and expires after 24 hours. Set `DISPATCH_PHISHTANK_KEY` on the backend for an operator's own application
+Settings → Advanced → Check links against PhishTank opts into local URL matching. The gzip export downloads at most
+twice daily and expires after 24 hours. Compressed JSON measured about 3 MB instead of 30 MB on 25 October 2026;
+the size varies with the list. CDN ETags avoid downloading an unchanged snapshot. Both transfer and decoded sizes
+are bounded. Set `DISPATCH_PHISHTANK_KEY` on the backend for an operator's own application
 key (hourly downloads, four-hour expiry). The key stays out of settings exports and UI responses. Check the provider's
 terms for the deployment; no key or feed is bundled. A failed/expired feed is shown as unavailable, never “safe”.
 Only the fixed download endpoint and its PhishTank CDN redirect are fetched, never destinations found in mail.

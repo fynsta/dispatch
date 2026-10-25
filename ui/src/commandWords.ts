@@ -50,6 +50,7 @@ const ALSO: Record<string, string> = {
   notifications: 'alerts sound badge dock vip banner mitteilungen benachrichtigungen',
   'shortcut-settings': 'keys rebind hotkeys bindings',
   shortcuts: 'keys hotkeys cheat sheet help',
+  about: 'license licence source code version copyright lizenz quellcode',
   tour: 'help tutorial intro guide rundgang window',
   'tour-ai': 'help tutorial intro guide rundgang ki summary write ask',
   'tour-triage': 'help tutorial intro guide rundgang pick select archive snooze mute undo bulk',

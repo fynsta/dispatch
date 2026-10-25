@@ -527,7 +527,6 @@ export function AdvancedSettings({
 
       <SettingsFile onImported={onImported} />
       <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />
-      <Hint>{t('Dispatch is free software under AGPL-3.0-or-later.')}{' '}<a href="/source" target="_blank" rel="noreferrer">{t('Source code')}</a></Hint>
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
       {accounts.map((account) => (

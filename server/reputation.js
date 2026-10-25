@@ -1,11 +1,14 @@
 import { app } from 'electron'
 import { readFileSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { gunzip } from 'node:zlib'
+import { promisify } from 'node:util'
 import { parseHTML } from 'linkedom'
 import { settings } from './accounts.js'
 import { destinationOf } from './phishing.js'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
+const TRANSFER_LIMIT = 10_000_000, unzip = promisify(gunzip)
 // Preserve paths, query strings and scheme; a bad page never condemns every URL on the host.
 export function urlKey(value) {
   try {
@@ -56,33 +59,45 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     const timeout = setTimeout(() => controller?.abort(), 60_000)
     pending = (async () => {
       try {
-        let url = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json`, response
+        let url = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`, response
         // PhishTank redirects downloads to its signed CDN. Follow only that fixed provider boundary, never arbitrary hosts.
         for (let hops = 0; hops < 3; hops++) {
-          response = await fetcher(url, { signal: controller.signal, redirect: 'manual', headers: { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache' } })
+          const headers = { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache' }
+          if (snapshot?.etag && new URL(url).hostname === 'cdn.phishtank.com') headers['If-None-Match'] = snapshot.etag
+          response = await fetcher(url, { signal: controller.signal, redirect: 'manual', headers })
           if (![301, 302, 303, 307, 308].includes(response.status)) break
           const next = new URL(response.headers.get('location') ?? '', url)
           await response.body?.cancel()
           if (next.protocol !== 'https:' || next.hostname !== 'cdn.phishtank.com' || next.port || next.username || next.password || !next.pathname.startsWith('/datadumps/')) throw new Error('feed-redirect')
           url = next.href
         }
+        if (response.status === 304 && snapshot) { error = !usable(); return state() }
         if (!response.ok || !response.body) throw new Error('feed-response')
         const chunks = [], reader = response.body.getReader()
+        const httpDecoded = response.headers.get('content-encoding') === 'gzip'
         let length = 0
         try {
           for (;;) {
             const { value, done } = await reader.read()
             if (done) break
             length += value.byteLength
-            if (length > LIMIT) throw new Error('feed-size')
+            if (length > (httpDecoded ? LIMIT : TRANSFER_LIMIT)) throw new Error('feed-size')
             chunks.push(Buffer.from(value))
           }
         } finally { await reader.cancel().catch(() => {}) }
-        const urls = parseFeed(Buffer.concat(chunks).toString('utf8'))
+        const compressed = Buffer.concat(chunks)
+        // The .gz file is normally an application/gzip response. fetch may already decode HTTP Content-Encoding.
+        const decoded = compressed[0] === 0x1f && compressed[1] === 0x8b
+          ? await unzip(compressed, { maxOutputLength: LIMIT })
+          : httpDecoded ? compressed : null
+        if (!decoded || decoded.length > LIMIT) throw new Error('feed-compression')
+        const urls = parseFeed(decoded.toString('utf8'))
         const dated = response.headers.get('last-modified') ?? response.headers.get('date')
         const updated = Date.parse(dated)
         if (!Number.isFinite(updated) || updated > now() + 300_000 || updated + ttl <= now()) throw new Error('feed-expired')
-        const next = { version: 1, updated, expires: updated + ttl, urls }
+        const etag = response.headers.get('etag')
+        const next = { version: 1, updated, expires: updated + ttl, urls,
+          ...(etag && /^[\x21-\x7e]{1,256}$/.test(etag) && { etag }) }
         if (!enabled || generation !== epoch) return state()
         if (file) {
           mkdirSync(dirname(file), { recursive: true })

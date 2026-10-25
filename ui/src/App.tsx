@@ -32,6 +32,7 @@ import type { AccountChanges } from './AccountSettings'
 import { SaveContactAccess } from './SaveContact'
 import { NewContactSheet } from './NewContact'
 import { Accounts } from './Accounts'
+import { About } from './About'
 import { applyAppearance } from './appearance'
 import { phrase, setLanguage, t, tn, useLanguage } from './i18n'
 import { bodyStore } from './bodies'
@@ -1411,6 +1412,9 @@ export function App() {
       case 'shortcuts':
         setOverlay({ name: 'shortcuts' })
         return true
+      case 'about':
+        setOverlay({ name: 'about' })
+        return true
       case 'day-panel':
         calendar.toggleDay(openThread?.id)
         return true
@@ -1833,6 +1837,7 @@ export function App() {
     },
     ...folderOps.commands(),
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
+    { id: 'about', label: t('About Dispatch'), group: t('Help'), run: () => setOverlay({ name: 'about' }) },
     ...TOURS.map(([tour, label]) => ({ id: tour === 'window' ? 'tour' : `tour-${tour}`, label: t(label), group: t('Help'), run: () => setTouring(tour) })),
     ...waitingCommands(),
     ...keptDrafts.map((d) => ({
@@ -2458,6 +2463,7 @@ export function App() {
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
+      {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.followed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && folderOps.deleteFolderDialog(overlay, () => setOverlay(null))}

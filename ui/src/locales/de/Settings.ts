@@ -1,6 +1,4 @@
 export default {
-  'Dispatch is free software under AGPL-3.0-or-later.': 'Dispatch ist freie Software unter AGPL-3.0-or-later.',
-  'Source code': 'Quellcode',
   'Check links against PhishTank': 'Links mit PhishTank abgleichen',
   'Downloads a public phishing list for local checks. Links from your mail are not sent to PhishTank. An unlisted link may still be unsafe.': 'Lädt eine öffentliche Phishing-Liste zum lokalen Abgleich. Links aus deinen E-Mails werden nicht an PhishTank gesendet. Ein nicht aufgeführter Link kann trotzdem unsicher sein.',
   'PhishTank terms': 'PhishTank-Nutzungsbedingungen',

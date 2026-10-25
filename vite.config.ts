@@ -20,5 +20,5 @@ export default defineConfig({
   plugins: [react(), buildInfo()],
   build: { outDir: '../dist/ui', emptyOutDir: true },
   // In development the UI runs here and the headless backend (npm run backend) on 4517.
-  server: { port: 5173, proxy: { '/api': 'http://127.0.0.1:4517' } },
+  server: { port: 5173, proxy: { '/api': 'http://127.0.0.1:4517', '/source': 'http://127.0.0.1:4517' } },
 })

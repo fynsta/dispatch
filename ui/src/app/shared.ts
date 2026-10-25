@@ -17,6 +17,7 @@ export type Overlay =
   | { name: 'delete-for-good'; threads: Thread[]; messages: number }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
+  | { name: 'about' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'autoreply'; accountIds: string[] }
   | { name: 'filters'; accountIds?: string[] }

@@ -435,8 +435,9 @@ expiry; its data is absent from the default build. Dispatch's own code is AGPL-3
 This does not change any source's terms or make free distribution automatically noncommercial.
 
 PhishTank is the first implemented reputation provider: an opt-in download, exact local URL matching, a bounded
-provider/CDN download path, atomic cache replacement, explicit update status and expiry. The public endpoint was
-downloaded once during implementation: 56,195 rows, all marked verified and online. No listed destination was fetched.
+provider/CDN download path, atomic cache replacement, explicit update status and expiry. Uncompressed and gzip JSON
+exports were checked during implementation: 56,195 rows, all marked verified and online. The gzip transfer measured
+2,973,006 bytes, expanding to 31,611,087 bytes; Dispatch now requests gzip and reuses unchanged CDN ETags. No listed destination was fetched.
 This verifies transport and input shape, not accuracy or deployment rights. No provider account/key was created.
 Sender trust, BIMI and message dismissals do not suppress current reputation matches. No-match is never shown as safe.
 

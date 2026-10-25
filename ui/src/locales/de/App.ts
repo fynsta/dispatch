@@ -1,4 +1,5 @@
 export default {
+  'About Dispatch': 'Über Dispatch',
   'This link is listed as phishing. Open the message to review its warning.': 'Dieser Link ist als Phishing aufgeführt. Öffne die Nachricht, um die Warnung zu prüfen.',
   'Remove from {group}': 'Aus {group} entfernen',
   'New group': 'Neue Gruppe',

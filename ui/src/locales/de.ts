@@ -1,5 +1,6 @@
 // German, one table per file it translates (de/App.ts for App.tsx and so on), keyed by the English shown.
 import Access from './de/Access'
+import About from './de/About'
 import AddressBooks from './de/AddressBooks'
 import Availability from './de/Availability'
 import BookingSettings from './de/BookingSettings'
@@ -68,6 +69,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Bounce: Bounce,
   Receipt: Receipt,
   Access: Access,
+  About: About,
   AccountSettings: AccountSettings,
   Accounts: Accounts,
   Ai: Ai,

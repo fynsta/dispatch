@@ -11,6 +11,7 @@
 // Microsoft accounts) open, and send from unless `send` is false, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.js'
 import { providers } from './apis.mjs'
@@ -59,7 +60,7 @@ const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vac
 globalThis.fetch = (input, init) => {
   // A public-list stand-in, so safety demos never need a provider account or live malicious URLs.
   if (seed.phishingUrls && new URL(input).hostname === 'data.phishtank.com') {
-    return Promise.resolve(new Response(JSON.stringify(seed.phishingUrls.map((url) => ({ url, verified: 'yes', online: 'yes' }))),
+    return Promise.resolve(new Response(gzipSync(JSON.stringify(seed.phishingUrls.map((url) => ({ url, verified: 'yes', online: 'yes' })))),
       { headers: { 'last-modified': new Date().toUTCString() } }))
   }
   return fake.fetch(input, init)

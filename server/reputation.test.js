@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { createReputation, parseFeed, urlKey } from './reputation.js'
 
 const stores = [], folders = []
 const now = Date.parse('2026-10-25T10:00:00Z')
 const row = (url, more = {}) => ({ url, online: 'yes', verified: 'yes', ...more })
-const response = (rows, date = now) => new Response(JSON.stringify(rows), { headers: { 'last-modified': new Date(date).toUTCString() } })
+const response = (rows, date = now) => new Response(gzipSync(JSON.stringify(rows)), { headers: { 'last-modified': new Date(date).toUTCString(), etag: '"test-feed"' } })
 const create = (options = {}) => {
   const file = join(mkdtempSync(join(tmpdir(), 'dispatch-links-')), 'feed.json')
   folders.push(file)
@@ -25,7 +26,7 @@ describe('local URL reputation', () => {
     store.start(true)
     await store.refresh()
     expect(fetcher).toHaveBeenCalledOnce()
-    expect(fetcher.mock.calls[0][0]).toBe('https://data.phishtank.com/data/online-valid.json')
+    expect(fetcher.mock.calls[0][0]).toBe('https://data.phishtank.com/data/online-valid.json.gz')
     expect(store.match({ html: '<a href="https://example.com/bad?private=one#top">Open</a><a href="https://example.com/good">Good</a>' })).toEqual([
       { href: 'https://example.com/bad?private=one#top', url: 'https://example.com/bad?private=one', source: 'PhishTank', checked: now, expires: now + 86400_000 },
     ])
@@ -78,5 +79,24 @@ describe('local URL reputation', () => {
     other.start(true); await other.refresh()
     expect(other.state()).toMatchObject({ current: false, error: true })
     expect(refused).toHaveBeenCalledOnce()
+  })
+  it('reuses an unchanged CDN snapshot without downloading it again', async () => {
+    let clock = now
+    const redirect = () => new Response(null, { status: 302, headers: { location: 'https://cdn.phishtank.com/datadumps/verified_online.json.gz' } })
+    const fetcher = vi.fn().mockImplementationOnce(async () => redirect()).mockResolvedValueOnce(response([row('https://e.com/bad')]))
+      .mockImplementationOnce(async () => redirect()).mockResolvedValueOnce(new Response(null, { status: 304 }))
+    const store = create({ fetcher, now: () => clock })
+    store.start(true); await store.refresh()
+    clock += 12 * 3600_000
+    await store.refresh()
+    expect(fetcher.mock.calls[3][1].headers['If-None-Match']).toBe('"test-feed"')
+    expect(store.match({ text: 'https://e.com/bad' })).toHaveLength(1)
+    expect(store.state()).toMatchObject({ error: false, checked: now })
+  })
+  it('rejects a corrupt compressed response', async () => {
+    const fetcher = vi.fn(async () => new Response('not a gzip file', { headers: { 'last-modified': new Date(now).toUTCString() } }))
+    const store = create({ fetcher })
+    store.start(true); await store.refresh()
+    expect(store.state()).toMatchObject({ current: false, error: true })
   })
 })

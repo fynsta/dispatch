@@ -1,5 +1,5 @@
 // Run with PROVIDERS=1: source assertions, Unicode, local reputation and receiver-validated BIMI.
-async ({ sleep, $, say, press, keydown, click, row }) => {
+async ({ sleep, $, say, press, keydown, click, row, typeIn }) => {
   const seen = []
   const until = async (test) => {
     for (let i = 0; !test() && i < 150; i++) await sleep(100)
@@ -49,9 +49,20 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await click($('#settings-advanced'))
   await until(() => $('.settings-body [role=status]')?.innerText.includes('Phishing list updated'))
   const privacy = $('.settings-body').innerText
-  if (!privacy.includes('AGPL-3.0-or-later') || !privacy.includes('not sent to PhishTank')) throw new Error('Missing license or privacy explanation')
+  if (privacy.includes('AGPL-3.0-or-later') || !privacy.includes('not sent to PhishTank')) throw new Error('The license is still in settings, or the privacy explanation is missing')
   seen.push({ settings: privacy.replace(/\s+/g, ' ').trim() })
-  await say('Local URL checks are optional; the code is AGPL with source available', 3600)
+  await say('Local URL checks stay in mail settings', 2800)
+  await press('Esc', () => keydown(document.body, 'Escape'))
+  await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
+  await until(() => $('.palette-input input'))
+  await typeIn($('.palette-input input'), 'About Dispatch')
+  await until(() => [...document.querySelectorAll('.palette-item')].some((item) => item.innerText.includes('About Dispatch')))
+  await click([...document.querySelectorAll('.palette-item')].find((item) => item.innerText.includes('About Dispatch')))
+  await until(() => $('[role=dialog][aria-label="About Dispatch"]'))
+  const about = $('[role=dialog][aria-label="About Dispatch"]')
+  if (!about.innerText.includes('AGPL-3.0-or-later') || !about.querySelector('a[href="/source"]')) throw new Error('Missing license or source link in About')
+  seen.push({ about: about.innerText.replace(/\s+/g, ' ').trim() })
+  await say('The license, version and source belong in About Dispatch', 3400)
   await say('')
   return seen
 }

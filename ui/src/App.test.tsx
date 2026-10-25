@@ -12,6 +12,16 @@ afterEach(() => {
 })
 
 describe('starting', () => {
+  it('keeps the license and source in About, accessible through the command palette', async () => {
+    await start(inbox())
+    command('About Dispatch')
+    const about = screen.getByRole('dialog', { name: 'About Dispatch' })
+    expect(about).toHaveTextContent('Dispatch 0.2.0')
+    expect(within(about).getByRole('link', { name: 'AGPL-3.0-or-later' })).toHaveAttribute('href', 'https://www.gnu.org/licenses/agpl-3.0.html')
+    expect(within(about).getByRole('link', { name: 'Source code' })).toHaveAttribute('href', '/source')
+    fireEvent.keyDown(about, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'About Dispatch' })).toBeNull()
+  })
   it('welcomes a first run without accounts', async () => {
     await start(new FakeServer({ accounts: [] }))
     expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
