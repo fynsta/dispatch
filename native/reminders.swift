@@ -115,7 +115,8 @@ func untilDate(_ text: String) -> Date? {
   if text.count == 8 {
     format.timeZone = .current
     format.dateFormat = "yyyyMMdd"
-    return format.date(from: text).map { $0.addingTimeInterval(86_399) }
+    // The day's last second by the clock, not 86 399 s on, which is an hour out on the days the clocks change.
+    return format.date(from: text).flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) }.map { $0.addingTimeInterval(-1) }
   }
   format.timeZone = text.hasSuffix("Z") ? TimeZone(identifier: "UTC") : .current
   format.dateFormat = text.hasSuffix("Z") ? "yyyyMMdd'T'HHmmss'Z'" : "yyyyMMdd'T'HHmmss"
