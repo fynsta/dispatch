@@ -341,6 +341,13 @@ describe('sending what is due', () => {
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
   })
 
+  it('says whom the server refused, of those it was sent to, and sends it no more', async () => {
+    smtp.send.mockResolvedValueOnce(Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }))
+    await begin([sendJob()])
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).', alert: true })
+  })
+
   it('names a message without a subject as such', async () => {
     await begin([sendJob({}, { subject: '' })])
     expect(events).toContainEqual({ type: 'notice', text: 'Sent A message without a subject' })

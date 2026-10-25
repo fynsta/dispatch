@@ -534,6 +534,15 @@ describe('send', () => {
     expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBeUndefined()
   })
 
+  it('sends to those the server takes, and says whom it refused', async () => {
+    // As Nodemailer resolves when the server takes some of the recipients and refuses the rest.
+    const refusal = Object.assign(new Error('Recipient command failed: 550 5.1.1 No such mailbox'), { code: 'EENVELOPE', response: '550 5.1.1 No such mailbox', responseCode: 550, recipient: 'bad@example.com' })
+    transport.sendMail.mockResolvedValueOnce({ accepted: ['anna@example.com'], rejected: ['bad@example.com'], rejectedErrors: [refusal] })
+    const result = await send(account(), draft({ to: 'anna@example.com, bad@example.com' }))
+    expect(result).toMatchObject({ refused: ['bad@example.com'], message: '550 5.1.1 No such mailbox' })
+    expect(saveToSent).toHaveBeenCalled()
+  })
+
   it('fails when the server refuses the message', async () => {
     transport.sendMail.mockRejectedValueOnce(new Error('550 Mailbox unavailable'))
     await expect(send(account(), draft())).rejects.toThrow('550 Mailbox unavailable')

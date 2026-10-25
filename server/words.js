@@ -198,6 +198,7 @@ export const GERMAN = {
     'Sie wurde vielleicht gesendet, vielleicht nicht: Die Verbindung brach dabei ab ({error}). Sieh in „Gesendet“ nach, bevor du sie noch einmal sendest.',
   '{name} was not sent ({error}). It is in Drafts.':'{name} wurde nicht gesendet ({error}). Sie ist in „Entwürfe“.',
   'Sent {name}, but its copy could not be saved to Sent ({error}).': '{name} gesendet, aber die Kopie konnte nicht in „Gesendet“ gesichert werden ({error}).',
+  'Sent {name}, but not to {addresses}: the server refused them ({error}).': '{name} gesendet, aber nicht an {addresses}: Der Server hat sie abgelehnt ({error}).',
   'Sent {name}': '{name} gesendet',
   '{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.':
     '{name} wurde vielleicht gesendet, vielleicht nicht: Dispatch wurde beim Senden beendet. Sie ist in „Entwürfe“; sieh in „Gesendet“ nach, bevor du sie noch einmal sendest.',
@@ -502,6 +503,7 @@ export const GERMAN = {
   'The server can’t be reached.': 'Der Server ist nicht erreichbar.',
   'Something went wrong.': 'Etwas ist schiefgegangen.',
   'Sent, but its copy could not be saved to Sent ({error}).': 'Gesendet, aber die Kopie konnte nicht in „Gesendet“ gesichert werden ({error}).',
+  'Sent, but not to {addresses}: the server refused them ({error}).': 'Gesendet, aber nicht an {addresses}: Der Server hat sie abgelehnt ({error}).',
   'That certificate isn’t in the Keychain any more.': 'Dieses Zertifikat ist nicht mehr im Schlüsselbund.',
   // kept.js
   'A kept draft needs an ID.': 'Ein aufbewahrter Entwurf braucht eine ID.',

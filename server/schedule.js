@@ -427,7 +427,8 @@ async function send(job) {
     if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
     if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
     if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-    if (unsaved) emit({ type: 'notice', text: t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) }), alert: true })
+    if (unsaved?.refused) emit({ type: 'notice', text: t('Sent {name}, but not to {addresses}: the server refused them ({error}).', { name, addresses: unsaved.refused.join(', '), error: reason(unsaved) }), alert: true })
+    else if (unsaved) emit({ type: 'notice', text: t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) }), alert: true })
     else emit({ type: 'notice', text: t('Sent {name}', { name }) })
     changed()
   } finally {

@@ -1227,6 +1227,15 @@ describe('sending', () => {
     expect(status).toBe(200)
   })
 
+  it('says whom the server refused, of those a message was sent to', async () => {
+    smtp.send.mockResolvedValue(Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
+    expect(body).toEqual({ messageId: '<chosen@example.com>', warning: 'Sent, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
+    expect(schedule.sendLater).not.toHaveBeenCalled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+  })
+
   it('keeps a message to send as soon as its server can be reached, and discards the draft', async () => {
     smtp.send.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND smtp.example.com'), { code: 'ENOTFOUND' }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }

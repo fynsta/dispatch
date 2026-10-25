@@ -1915,7 +1915,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         icalEvent: { method, content: ics },
         ...(from && { from }),
       })
-      if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
+      if (unsaved?.refused) log.warn('calendars: mailed guests, but the server refused some', { account: account.id, refused: unsaved.refused.length, error: unsaved })
+      else if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
       log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })
     }
   }
@@ -2545,7 +2546,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
       .then((path) => path && sync.soon(account, path))
       .catch(() => {})
-    return { messageId, ...(unsaved && { warning: t('Sent, but its copy could not be saved to Sent ({error}).', { error: unsaved.message }) }) }
+    // Sent to some, but refused for others, it says whom it did not reach, as it does a copy missing from Sent.
+    const warning = unsaved?.refused
+      ? t('Sent, but not to {addresses}: the server refused them ({error}).', { addresses: unsaved.refused.join(', '), error: unsaved.message })
+      : unsaved && t('Sent, but its copy could not be saved to Sent ({error}).', { error: unsaved.message })
+    return { messageId, ...(warning && { warning }) }
   }
 
   /**

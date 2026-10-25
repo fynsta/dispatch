@@ -216,7 +216,8 @@ function signingWith(account, address, method) {
 
 /**
  * Sends the message. Once it has gone, nothing makes this fail: if its copy could not be saved to Sent, it resolves to
- * that error, so the message is not taken for unsent and sent again.
+ * that error, so the message is not taken for unsent and sent again; if the server refused some of the recipients, to
+ * an error saying why, with them as `refused`.
  */
 export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
@@ -270,13 +271,16 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
     await sendGmail(account, raw, { inReplyTo })
     return log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
   }
-  await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
-  log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
-  if (!toSent) return
+  const { rejected = [], rejectedErrors = [] } = await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
+  log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length, refused: rejected.length })
+  // Nodemailer sends once the server takes any of the recipients; those it refused did not get it, which is said.
+  const refused = rejected.length ? Object.assign(new Error([...new Set(rejectedErrors.map((e) => e.response ?? e.message))].join('; ')), { refused: rejected }) : undefined
+  if (!toSent) return refused
   try {
     await saveToSent(account, raw)
   } catch (e) {
     log.warn('send: sent, but not saved to Sent', { account: account.id, error: e })
-    return e
+    return refused ?? e
   }
+  return refused
 }
