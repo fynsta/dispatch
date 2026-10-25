@@ -1248,7 +1248,8 @@ export function MailFrame({
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const off = useMemo(() => (remote ? null : imagesOff(html, shown)), [html, remote, shown])
-  const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)), [html, off, dark])
+  // The frame sends no referrer (frameStyle); the mail may not say otherwise, as the last such tag in a page wins.
+  const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
   const srcDoc = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
   // The documents the frame's size already follows.

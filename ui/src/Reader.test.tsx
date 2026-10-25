@@ -522,6 +522,19 @@ describe('HTML mail', () => {
     expect(frame().getAttribute('srcdoc')).toContain('<meta name="referrer" content="no-referrer">')
   })
 
+  it.each([
+    ['unsafe-url', '<meta name="referrer" content="unsafe-url"><p>Hi</p>'],
+    ['in capitals, and unquoted', '<META NAME=Referrer CONTENT=origin><p>Hi</p>'],
+    ['written the other way round', '<meta content="always" name="referrer"/><p>Hi</p>'],
+  ])('keeps mail from setting its own referrer: %s', async (_, body) => {
+    const { message, bodies } = html(body)
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    const doc = frame().getAttribute('srcdoc')!
+    expect(doc.match(/<meta[^>]*referrer[^>]*>/gi)).toEqual(['<meta name="referrer" content="no-referrer">'])
+    expect(doc).toContain('<p>Hi</p>')
+  })
+
   it('shows the images when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)
