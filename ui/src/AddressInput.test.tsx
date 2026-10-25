@@ -115,6 +115,15 @@ describe('AddressInput', () => {
     expect(options()).toEqual(['Anna Schmidtanna@example.com', 'Ben Andersben@example.com'])
   })
 
+  it('suggests a person whose address is inside the address of someone in the field', async () => {
+    serve([...people, { name: 'Johanna Weber', address: 'johanna@example.com', weight: 1 }])
+    vi.resetModules()
+    module = await import('./AddressInput')
+    const { input, options, user } = setup('Johanna Weber <johanna@example.com>, ')
+    await user.type(input, 'anna')
+    expect(options()).toContain('Anna Schmidtanna@example.com')
+  })
+
   it('picks the selected person with Enter, adding a comma for the next', async () => {
     const { input, chips, options, changes, user } = setup()
     await user.type(input, 'an{Enter}')
@@ -340,6 +349,12 @@ describe('AddressInput', () => {
       expect(changes.at(-1)).toBe('Ben Anders <ben@example.com>, Anna Schmidt <anna@example.com>, treasurer@example.org, ')
       await user.type(input, 'boa')
       expect(options()).toEqual([])
+    })
+
+    it('puts in a member whose address is inside the address of someone in the field', async () => {
+      const { input, changes, user } = setup('Johanna Weber <johanna@example.com>, ')
+      await user.type(input, 'boa{Enter}')
+      expect(changes.at(-1)).toBe('Johanna Weber <johanna@example.com>, Anna Schmidt <anna@example.com>, treasurer@example.org, Ben Anders <ben@example.com>, ')
     })
   })
 })

@@ -121,7 +121,7 @@ export function completions(text: string, people: Contact[] | null, most = 6): C
   if (person) {
     if (!people) return []
     const [, key, typed] = person
-    const found = typed ? suggest(people, typed, '') : [...people].sort((a, b) => b.weight - a.weight)
+    const found = typed ? suggest(people, typed, new Set()) : [...people].sort((a, b) => b.weight - a.weight)
     return found.slice(0, most).map((p) => ({ text: done(`${key.toLowerCase()}:${p.address}`), label: `${key.toLowerCase()}:${p.address}`, name: p.name || undefined }))
   }
   const lower = term.toLowerCase()

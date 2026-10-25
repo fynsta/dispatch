@@ -48,8 +48,14 @@ export function loadGroups() {
   return groups.list
 }
 
+/** The address in a recipient: after a name, what is in <…>, in lower case. */
+const addressIn = (chip: string) => (chip.match(/<([^>]*)>\s*$/)?.[1] ?? chip).trim().toLowerCase()
+
+/** Whether an address is among those already in: a whole address of them, not the end or the start of another's. */
+const isTaken = (taken: Set<string>, address: string) => taken.has(address.toLowerCase())
+
 /** People whose name has a word starting with `text`, or whose address does; names and addresses that start with it come first. */
-export function suggest(list: Contact[], text: string, taken: string) {
+export function suggest(list: Contact[], text: string, taken: Set<string>) {
   const term = text.trim().toLowerCase()
   if (!term) return []
   const rank = (c: Contact) => {
@@ -60,14 +66,14 @@ export function suggest(list: Contact[], text: string, taken: string) {
   }
   return list
     .map((c) => ({ c, rank: rank(c) }))
-    .filter(({ c, rank }) => rank >= 0 && !taken.includes(c.address))
+    .filter(({ c, rank }) => rank >= 0 && !isTaken(taken, c.address))
     .sort((a, b) => a.rank - b.rank || b.c.weight - a.c.weight)
     .slice(0, 6)
     .map(({ c }) => c)
 }
 
 /** Contact groups with a word of their name starting with `text`, those starting with it first, leaving out those whose members are all in already. */
-export function suggestGroups(list: ContactGroup[], text: string, taken: string) {
+export function suggestGroups(list: ContactGroup[], text: string, taken: Set<string>) {
   const term = text.trim().toLowerCase()
   if (!term) return []
   const rank = (g: ContactGroup) => {
@@ -77,7 +83,7 @@ export function suggestGroups(list: ContactGroup[], text: string, taken: string)
   }
   return list
     .map((g) => ({ g, rank: rank(g) }))
-    .filter(({ g, rank }) => rank >= 0 && g.members.some((m) => !taken.includes(m.address)))
+    .filter(({ g, rank }) => rank >= 0 && g.members.some((m) => !isTaken(taken, m.address)))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, 3)
     .map(({ g }) => g)
@@ -145,9 +151,9 @@ export function AddressInput({
       clearTimeout(timer)
     }
   }, [open, term])
-  const taken = value.slice(0, cut).toLowerCase()
+  const taken = new Set(chips.map(addressIn))
   const known = open ? suggest(people, typed, taken) : []
-  const others = open && found.term === term ? found.people.filter((p) => !taken.includes(p.address) && !known.some((k) => k.address === p.address)) : []
+  const others = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !known.some((k) => k.address === p.address)) : []
   // A group whose name starts with what was typed comes before the people; one with a later word of it, after them.
   const named = open ? suggestGroups(groupList, typed, taken) : []
   const first = named.filter((g) => g.name.toLowerCase().startsWith(term.toLowerCase()))
@@ -158,7 +164,7 @@ export function AddressInput({
   ].slice(0, 8)
 
   function pick(s: Suggestion) {
-    const added = s.kind === 'person' ? [s.person] : s.group.members.filter((m) => !taken.includes(m.address))
+    const added = s.kind === 'person' ? [s.person] : s.group.members.filter((m) => !isTaken(taken, m.address))
     onChange(listed([...chips, ...added.map(formatPerson)]))
     setOpen(false)
   }
