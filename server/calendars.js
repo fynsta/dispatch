@@ -846,9 +846,17 @@ export function occurrenceOf(calendarId, uid) {
 /** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
 export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
 
-/** A draft whose rule ends as its times are given (see untilFor), those of `event` where the draft gives none. */
-const ruled = (draft, event) =>
-  draft.repeat ? { ...draft, repeat: untilFor(draft.repeat, { allDay: draft.allDay ?? event.allDay, zone: draft.timeZone ?? event.timeZone }) } : draft
+/**
+ * A draft whose rule ends as its times are given (see untilFor), those of `event` where the draft gives none. A timed event
+ * that repeats is given a zone, this Mac's where it has none, or its occurrences would keep their UTC time through a change
+ * to summer time and move on the clock.
+ */
+function ruled(draft, event) {
+  if (!draft.repeat) return draft
+  const allDay = draft.allDay ?? event.allDay
+  const zone = draft.timeZone ?? event.timeZone ?? (allDay ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(draft.repeat, { allDay, zone }) }
+}
 
 /**
  * Changes an occurrence: of a repeating event's, `which` 'one' changes it alone, 'following' it and those after it, 'all'

@@ -263,6 +263,25 @@ describe('repeating', () => {
     expect(occurrences(ics).map((o) => o.start)).toEqual(['2026-10-21T16:00:00.000Z', '2026-10-28T17:00:00.000Z', '2026-11-04T17:00:00.000Z'])
   })
 
+  it('gives a new event that repeats this Mac’s zone when the draft names none, so that it keeps its time of day through the change to winter time', () => {
+    const { ics } = newEvent({ summary: 'Standup', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T08:30:00.000Z', repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261022T100000')
+    expect(occurrences(ics).map((o) => o.start)).toEqual(['2026-10-22T08:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-11-05T09:00:00.000Z'])
+  })
+
+  it('writes an event in UTC in a zone when it comes to repeat, but leaves one that has a zone of its own', () => {
+    const once = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' }, { uid: 'review@dispatch' }).ics
+    expect(once).toContain('DTSTART:20261022T080000Z')
+    const at = { uid: 'review@dispatch', key: '2026-10-22T08:00:00.000Z', was: { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' } }
+    const daily = changeEvent(once, at, { repeat: 'FREQ=WEEKLY;COUNT=2' }).ics
+    expect(daily).toContain('DTSTART;TZID=Europe/Berlin:20261022T100000')
+    expect(daily).toContain('DTEND;TZID=Europe/Berlin:20261022T110000')
+    expect(occurrences(daily).map((o) => o.start)).toEqual(['2026-10-22T08:00:00.000Z', '2026-10-29T09:00:00.000Z'])
+    const zoned = newEvent({ summary: 'Call', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', timeZone: 'America/New_York' }, { uid: 'call@dispatch' }).ics
+    const kept = changeEvent(zoned, { ...at, uid: 'call@dispatch' }, { repeat: 'FREQ=WEEKLY;COUNT=2' }).ics
+    expect(kept).toContain('DTSTART;TZID=America/New_York:20261022T040000')
+  })
+
   it('reads a rule from a draft in its usual order, and refuses what is not one', () => {
     expect(draftOf({ repeat: 'rrule:count=10;freq=weekly;byday=MO,WE' })).toEqual({ repeat: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10' })
     expect(draftOf({ repeat: null })).toEqual({ repeat: null })

@@ -565,7 +565,8 @@ describe('writing to an account’s calendar', () => {
     await calendars.change(dentist.id, { repeat: 'FREQ=MONTHLY;UNTIL=20991231' }, { which: 'following' })
     expect(done).toEqual([
       ['update', '/cal/home/standup.ics', first.start, expect.anything(), { summary: 'Later' }, 'following'],
-      ['create', expect.objectContaining({ repeat: expect.stringMatching(/^FREQ=WEEKLY;UNTIL=20991231T\d{6}Z$/) })],
+      // Without a zone given, a repeating event has this Mac's, so that it keeps its time of day when the clocks change.
+      ['create', expect.objectContaining({ timeZone: 'Europe/Berlin', repeat: expect.stringMatching(/^FREQ=WEEKLY;UNTIL=20991231T\d{6}Z$/) })],
       ['update', '/cal/home/Dentist.ics', dentist.start, expect.anything(), { repeat: expect.stringMatching(/^FREQ=MONTHLY;UNTIL=20991231T\d{6}Z$/) }, 'all'],
     ])
   })

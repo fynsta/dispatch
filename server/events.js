@@ -25,6 +25,7 @@ export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
 
 const line = (raw) => ({ ...contentLine(raw), raw })
 const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'
+const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const ms = (at) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 
 /** A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC. */
@@ -118,7 +119,9 @@ function apply(event, calendar, patch, { organizer } = {}) {
 export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } = {}) {
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
-  apply(event, calendar, { summary: '', location: '', description: '', ...draft }, { organizer })
+  // A time that repeats is given in a zone, this Mac's where the draft names none, so that it keeps its time on the clock.
+  const zone = draft.repeat && !draft.allDay && !draft.timeZone ? here() : draft.timeZone
+  apply(event, calendar, { summary: '', location: '', description: '', ...draft, ...(zone && { timeZone: zone }) }, { organizer })
   if (draft.repeat) repeatAs(calendar, event, draft.repeat)
   event.lines.splice(1, 0, line('SEQUENCE:0'))
   // A time zone goes before the events, as servers expect.
@@ -133,6 +136,19 @@ function partsOf(calendar, uid) {
   const master = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? null
   const changes = new Map(events.filter((e) => first(e, 'RECURRENCE-ID')).map((e) => [time(first(e, 'RECURRENCE-ID'), zones)?.at, e]))
   return { zones, master, changes, repeats: Boolean(master && (first(master, 'RRULE') || first(master, 'RDATE'))) }
+}
+
+/**
+ * A timed event's start and end written in `zone`, where they are in UTC or floating, so that a rule it comes to have repeats
+ * at the same time on the clock there; one that has a zone of its own keeps it.
+ */
+function zoned(calendar, event, zone) {
+  const start = first(event, 'DTSTART')
+  if (!knownZone(zone) || !start || start.params.VALUE === 'DATE' || start.params.TZID) return
+  const [from, to] = [time(start), time(first(event, 'DTEND'))]
+  if (!from) return
+  needZone(calendar, zone, Date.parse(from.at))
+  event.lines = event.lines.map((l) => (l.name === 'DTSTART' ? line(timeLine('DTSTART', from.at, { zone })) : l.name === 'DTEND' && to ? line(timeLine('DTEND', to.at, { zone })) : l))
 }
 
 /** An occurrence's time as its master's DTSTART gives times, for a RECURRENCE-ID or an EXDATE. */
@@ -211,6 +227,7 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     const { ics: moved, ...rest } = changeEvent(ics, { uid, key, was }, patch, { which, organizer })
     const [after] = components(moved).filter((c) => c.name === 'VCALENDAR')
     const { master: event } = partsOf(after, uid)
+    if (repeat) zoned(after, event, patch.timeZone ?? here())
     repeatAs(after, event, repeat)
     if (first(event, 'SEQUENCE')) event.lines = event.lines.map((l) => (l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
     return { ...rest, ics: write(after), moved: true }
