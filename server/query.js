@@ -274,7 +274,13 @@ export function matches(text, message, now = new Date(), own = []) {
   const mine = new Set(own.map((a) => a.toLowerCase()))
   const isMine = (key) => lists[key].flat().some((p) => p?.address && mine.has(p.address.toLowerCase()))
   const shows = `${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`
-  const words = (raw) => (folded(raw.replace(/^-/, '')).match(/[\p{L}\p{N}]+/gu) ?? []).every((w) => has(shows, w))
+  // A "phrase" is its words together and in order, as the copy finds it; each word on its own may be anywhere.
+  const shown = ` ${(folded(shows).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
+  const words = (raw) => {
+    const phrase = raw.replace(/^-/, '')
+    const list = folded(phrase).match(/[\p{L}\p{N}]+/gu) ?? []
+    return phrase.startsWith('"') && list.length ? shown.includes(` ${list.join(' ')} `) : list.every((w) => has(shows, w))
+  }
   const one = ({ key, value, raw }) => {
     if (!value) return words(raw)
     switch (key) {

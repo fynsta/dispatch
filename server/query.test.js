@@ -236,6 +236,11 @@ describe('matches', () => {
     expect(finds('cafe romer')).toBe(true)
     expect(finds('"new café"')).toBe(true)
     expect(finds('dinner')).toBe(false)
+    // A phrase's words together, in order, as the copy on this Mac finds them.
+    expect(finds('"café new"')).toBe(false)
+    expect(finds('"a new"')).toBe(true)
+    expect(finds('-"cafe near"')).toBe(false)
+    expect(finds('"lunch friday"')).toBe(false)
   })
 
   it('turns terms around with -, and takes either of those OR joins', () => {
