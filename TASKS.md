@@ -79,6 +79,9 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - `positions`: `(task, position)`, the order the user gave tasks with `⌥↑`, `⌥↓` or dragging, Dispatch's own for every
   list and kept apart from the tasks, which a sync makes again. A task never put in order has none and comes after,
   as made; the first reorder gives every task a place, so nothing else moves (`order`).
+- `typed`: `(task, due, remind)`, a repeating task's time as its rule gave it, a wall time, where that time is not one
+  that day (02:30 the night the clocks go forward) and the instant kept is an hour later, so the next comes back to
+  02:30 (`nextOf`). Kept apart from the tasks, and read only while the task's instant is still the one it gives.
 - `waiting`: what is to be done at an account's server that can't be reached, in order (see Sync).
 - An FTS table over title and notes.
 

@@ -89,6 +89,12 @@ const WAITING = `
 const POSITIONS = `
   CREATE TABLE IF NOT EXISTS positions (task TEXT PRIMARY KEY, position REAL NOT NULL);
 `
+// A repeating task's due time or reminder as its rule gave it, a wall time here (YYYY-MM-DDTHH:MM:SS), where that time
+// isn't one that day, as 02:30 the night the clocks go forward, and the instant kept is an hour later: so that the next
+// comes back to 02:30. Apart from the tasks a sync makes again, and only read while the instant is still the one it gives.
+const TYPED = `
+  CREATE TABLE IF NOT EXISTS typed (task TEXT PRIMARY KEY, due TEXT, remind TEXT);
+`
 // A Google task assigned to the account in Docs or Chat, which is deleted there too and has no steps: added to a database
 // made before them when opened.
 const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
@@ -119,8 +125,10 @@ export function open(dir = app.getPath('userData')) {
   db.exec(FILES)
   db.exec(WAITING)
   db.exec(POSITIONS)
+  db.exec(TYPED)
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
   db.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
+  db.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   // The first list on this Mac, unless there is another: one that was deleted stays so.
@@ -729,6 +737,8 @@ export async function change(id, given) {
   const changed = await changeFields(id, before, fields)
   if (!following) return changed
   const next = await create(before.list, following, { mail: task(id)?.mail ?? undefined })
+  const { typed } = following
+  if (typed.due || typed.remind) data().prepare('INSERT OR REPLACE INTO typed (task, due, remind) VALUES (?, ?, ?)').run(next.id, typed.due, typed.remind)
   for (const step of data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id)) await create(before.list, { title: step.title, parent: next.id })
   log.info('tasks: next made', { list: before.list })
   return { ...task(id), next: next.id }
@@ -1183,8 +1193,12 @@ export function morningDue(at, now = new Date()) {
 
 // --- Repeating
 
-/** A day or an instant, here on this Mac, as a wall time read as UTC, as recur.js works them out; and back. */
-function wallOf(due) {
+/**
+ * A day or an instant, here on this Mac, as a wall time read as UTC, as recur.js works them out; and back. An instant
+ * with the wall time it was `typed` as (see TYPED) is that wall time while it is still that instant.
+ */
+function wallOf(due, typed) {
+  if (typed && due.length > 10 && new Date(typed).toISOString() === new Date(due).toISOString()) return Date.parse(`${typed}Z`)
   const at = due.length > 10 ? new Date(due) : new Date(`${due}T00:00:00`)
   return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds())
 }
@@ -1193,6 +1207,8 @@ function fromWall(wall, timed) {
   const at = new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds())
   return timed ? at.toISOString() : at.toLocaleDateString('sv')
 }
+/** A wall time as it is kept in TYPED, where it isn't a time here that day; else undefined. */
+const typedOf = (wall) => (wallOf(fromWall(wall, true)) === wall ? undefined : new Date(wall).toISOString().slice(0, 19))
 
 /**
  * A rule that repeats on the day of the month it starts on, kept there when a month is too short for it: from the 31st,
@@ -1213,12 +1229,13 @@ function anchored(rule, wall) {
 /**
  * The next of a repeating task due `due`: { due, repeat }, its next day by the rule, on again until it is today or
  * later, so that one done late doesn't come back overdue, with the rule it then repeats by, as many fewer times to go as
- * it was moved on when it has a COUNT. Null when the rule has run out. Without a due day, from today.
+ * it was moved on when it has a COUNT. Null when the rule has run out. Without a due day, from today. A time that isn't
+ * one that day is due an hour later, as the clocks go, with `typed` the time the rule gave, which `typed` takes again.
  */
-export function nextRepeat(due, rule, now = new Date()) {
+export function nextRepeat(due, rule, now = new Date(), typed = undefined) {
   const today = now.toLocaleDateString('sv')
   const timed = Boolean(due && due.length > 10)
-  const start = wallOf(due ?? today)
+  const start = wallOf(due ?? today, typed)
   const kept = anchored(rule, start)
   const parsed = parseRule(kept)
   // An UNTIL at a time ends the rule at that time, in UTC as an instant and else as a wall time, for a task due at a time; one
@@ -1236,7 +1253,8 @@ export function nextRepeat(due, rule, now = new Date()) {
     if (n++ === 0) continue
     const next = fromWall(wall, timed)
     if ((timed ? new Date(next).toLocaleDateString('sv') : next) < today) continue
-    return { due: next, repeat: parsed.count == null ? kept : kept.replace(/COUNT=\d+/, `COUNT=${parsed.count - (n - 1)}`) }
+    const skipped = timed && typedOf(wall)
+    return { due: next, repeat: parsed.count == null ? kept : kept.replace(/COUNT=\d+/, `COUNT=${parsed.count - (n - 1)}`), ...(skipped && { typed: skipped }) }
   }
   return null
 }
@@ -1244,15 +1262,28 @@ export function nextRepeat(due, rule, now = new Date()) {
 /** The day a repeating task is due next (see nextRepeat), or null when its rule has run out. */
 export const nextDue = (due, rule, now = new Date()) => nextRepeat(due, rule, now)?.due ?? null
 
-/** The next of a repeating task: what it says, due next, its reminder moved on as far; null when its rule has run out. */
+/**
+ * The next of a repeating task: what it says, due next, its reminder moved on as far, and `typed`, their times as TYPED
+ * keeps them; null when its rule has run out.
+ */
 function nextOf(done, rule) {
-  const next = nextRepeat(done.due, rule)
+  const typed = data().prepare('SELECT due, remind FROM typed WHERE task = ?').get(done.id)
+  const next = nextRepeat(done.due, rule, new Date(), typed?.due)
   if (!next) return null
   const { due, repeat } = next
-  // Moved on as many days as it is due later, by the clock, so that one at 8:00 stays at 8:00 when the clocks change.
-  const dayOf = (at) => Date.parse(`${at.length > 10 ? new Date(at).toLocaleDateString('sv') : at}T00:00:00Z`)
-  const remind = done.remind && new Date(done.remind)
+  // Moved on as many days as it is due later, by the clock, so that one at 8:00 stays at 8:00 when the clocks change, and
+  // one at 02:30 comes back to it after the night they skip it.
+  const dayOf = (at, kept) => Math.floor(wallOf(at, kept) / DAY)
   // Without a due day, the reminder is the day it is made for, and moves to the day the next is due.
-  if (remind) remind.setDate(remind.getDate() + Math.round((dayOf(due) - dayOf(done.due ?? done.remind)) / DAY))
-  return { title: done.title, notes: done.notes, important: done.important, due, repeat, remind: remind ? remind.toISOString() : null }
+  const from = done.due ? dayOf(done.due, typed?.due) : done.remind && dayOf(done.remind, typed?.remind)
+  const remind = done.remind ? wallOf(done.remind, typed?.remind) + (dayOf(due, next.typed) - from) * DAY : null
+  return {
+    title: done.title,
+    notes: done.notes,
+    important: done.important,
+    due,
+    repeat,
+    remind: remind ? fromWall(remind, true) : null,
+    typed: { due: next.typed ?? null, remind: (remind && typedOf(remind)) ?? null },
+  }
 }

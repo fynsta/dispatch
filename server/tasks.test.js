@@ -348,6 +348,23 @@ describe('repeating tasks', () => {
     }
   })
 
+  it('comes back to a time the clocks skipped, the day after', async () => {
+    // 02:30 is not a time on the 28th of March 2027 in Berlin, so that one is due at 03:30; the one after is at 02:30 again.
+    const at = (day, time) => new Date(`${day}T${time}:00`).toISOString()
+    const ticked = async (id, day) => {
+      vi.useFakeTimers({ now: new Date(`${day}T12:00:00`), toFake: ['Date'] })
+      try {
+        return tasks.task((await tasks.change(id, { done: true })).next)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+    const night = await tasks.create('local', { title: 'Feed the baby', due: at('2027-03-27', '02:30'), remind: at('2027-03-27', '02:30'), repeat: 'FREQ=DAILY' })
+    const skipped = await ticked(night.id, '2027-03-27')
+    expect(skipped).toMatchObject({ due: at('2027-03-28', '03:30'), remind: at('2027-03-28', '03:30') })
+    expect(await ticked(skipped.id, '2027-03-28')).toMatchObject({ due: at('2027-03-29', '02:30'), remind: at('2027-03-29', '02:30') })
+  })
+
   it('keeps a month’s day where it can, and refuses what is not a way to repeat', async () => {
     expect(tasks.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
     expect(tasks.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
