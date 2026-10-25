@@ -93,9 +93,9 @@ export function start(onEvent) {
   probe()
 }
 
-/** For the UI: which accounts are offline, and what waits, oldest first, each said in a few words. */
+/** For the UI: which accounts are offline, and what waits, oldest first, each said in a few words; `wakes` can't be called off. */
 export function list() {
-  return { offline: reach.downList(), waiting: kept().map((a) => ({ id: a.id, accountId: a.accountId, at: a.at, what: describe(a) })) }
+  return { offline: reach.downList(), waiting: kept().map((a) => ({ id: a.id, accountId: a.accountId, at: a.at, what: describe(a), ...(a.wake && { wakes: true }) })) }
 }
 
 /** Sets or clears a flag of messages, now or once the server answers. */
@@ -156,9 +156,10 @@ export async function move(account, path, messages, to) {
 
 /**
  * Undoes a move: one still waiting is called off, and its messages are back as they were; one the server did goes back now,
- * or once the server answers. Returns, as mail.restore does, each message's UID back where it was.
+ * or once the server answers. Returns, as mail.restore does, each message's UID back where it was. A snoozed conversation
+ * waking (`wake`) waits for good: called off, it would stay in Snoozed with nothing left to wake it.
  */
-export async function restore(account, move) {
+export async function restore(account, move, { wake = false } = {}) {
   const waiting = move.queued && kept().find((a) => a.id === move.queued)
   if (waiting) return cancel(waiting.id)
   // A move made offline and done since: its stand-ins have UIDs now, or are found by their Message-IDs. One that waits
@@ -172,7 +173,7 @@ export async function restore(account, move) {
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const subjects = subjectsOf(account, resolved.from, back.map((m) => m.uid).filter(Boolean))
   cache.copy(account.id, resolved.from, resolved.to, back.filter((m) => m.uid).map((m) => ({ from: m.uid, to: m.stand })), { keep: keepThere })
-  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from) })
+  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }) })
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
@@ -259,7 +260,7 @@ function renameIn(list, moved, path, renamed) {
  */
 export function cancel(id) {
   const action = kept().find((a) => a.id === id)
-  if (!action || flushing.get(action.accountId)?.current === id) return null
+  if (!action || action.wake || flushing.get(action.accountId)?.current === id) return null
   update((list) => list.filter((a) => a.id !== id))
   const { accountId } = action
   let back = []

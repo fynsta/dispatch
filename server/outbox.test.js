@@ -207,6 +207,17 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Move “Done already” back')
   })
 
+  it('wakes a snoozed conversation offline for good: it can’t be called off, or it would stay in Snoozed with nothing to wake it', async () => {
+    cache.put(account.id, 'Snoozed', [record(71, 'Later')])
+    await goOffline()
+    await outbox.restore(account, { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 3, uid: 71, messageId: '<m71@example.com>' }] }, { wake: true })
+    const waking = outbox.list().waiting.at(-1)
+    expect(waking).toMatchObject({ what: 'Move “Later” back', wakes: true })
+    expect(outbox.cancel(waking.id)).toBeNull()
+    expect(inFolder('INBOX').map((m) => m.subject)).toContain('Later')
+    expect(outbox.list().waiting.at(-1).id).toBe(waking.id)
+  })
+
   it('takes a saved draft out of the copy', async () => {
     cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
     await goOffline()

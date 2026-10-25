@@ -885,6 +885,14 @@ describe('offline', () => {
     await waitFor(() => expect(server.requests('GET outbox')).toHaveLength(2))
   })
 
+  it('offers no calling off a snoozed conversation waking, which comes back once the server can be reached', async () => {
+    const server = offline()
+    server.outbox.waiting.push({ id: 'w2', accountId: 'a1', at: day(20), what: 'Move “Later” back', wakes: true })
+    await start(server)
+    fireEvent.click(await waitFor(sign))
+    expect(paletteItems()).toEqual(['Call off: Archive “Autumn sale”', 'Try again now'])
+  })
+
   it('tries again, and says which accounts still can’t be reached', async () => {
     const server = await start(offline())
     await waitFor(sign)

@@ -321,7 +321,7 @@ async function wake(job) {
   const account = getAccount(job.accountId)
   try {
     const newest = job.messages.at(-1)
-    const restored = await outbox.restore(account, job)
+    const restored = await outbox.restore(account, job, { wake: true })
     const back = restored.find((m) => m.was === newest?.was && m.uid) ?? restored.findLast((m) => m.uid)
     if (back) await outbox.flag(account, job.to, [back.uid], '\\Seen', false)
     // It comes back at the top, not at the place its date would put it.

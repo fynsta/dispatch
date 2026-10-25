@@ -30,7 +30,7 @@ export function outboxActions({
   // What waits for servers that can't be reached: what was done offline, to call off, and mail sent offline, to edit.
   const emailOf = (id: string) => accounts?.find((a) => a.id === id)?.email ?? id
   const waitingCommands = (): (Command & { accountId?: string })[] => [
-    ...outbox.waiting.map((w) => ({ id: `outbox:${w.id}`, label: t('Call off: {what}', { what: w.what }), group: t('Waiting for {account}', { account: emailOf(w.accountId) }), accountId: w.accountId, run: () => callOff(w.id) })),
+    ...outbox.waiting.filter((w) => !w.wakes).map((w) => ({ id: `outbox:${w.id}`, label: t('Call off: {what}', { what: w.what }), group: t('Waiting for {account}', { account: emailOf(w.accountId) }), accountId: w.accountId, run: () => callOff(w.id) })),
     ...scheduled.sends
       .filter((s) => s.soon)
       .map((s) => ({

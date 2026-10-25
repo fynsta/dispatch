@@ -648,7 +648,8 @@ export type Scheduled = {
   sends: { id: string; at: string; accountId: string; to: string; subject: string; error: string | null; soon?: boolean }[]
 }
 /** The accounts whose servers can't be reached, and what waits to be done to their mail once they can, oldest first. */
-export type Outbox = { offline: string[]; waiting: { id: string; accountId: string; at: string; what: string }[] }
+// `wakes`: a snoozed conversation coming back, which can't be called off.
+export type Outbox = { offline: string[]; waiting: { id: string; accountId: string; at: string; what: string; wakes?: boolean }[] }
 /** A sent message that comes back to the inbox at `at` unless someone answers it. */
 export type Reminder = { id: string; at: string; accountId: string; to: string; subject: string }
 /** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */

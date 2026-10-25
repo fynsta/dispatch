@@ -580,6 +580,8 @@ describe('waking', () => {
     expect(jobs()).toEqual([])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Move 2 messages back', 'Mark a message unread'])
     expect(dataFile('woken.json')).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<2@x>', at: NOW.toISOString() }])
+    // The move back can't be called off, which would leave it in Snoozed with nothing to wake it.
+    expect(outbox.list().waiting[0].wakes).toBe(true)
   })
 
   it('marks the newest message unread where it lands when its UID in Snoozed is unknown', async () => {
