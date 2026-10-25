@@ -89,6 +89,9 @@ const WAITING = `
 const POSITIONS = `
   CREATE TABLE IF NOT EXISTS positions (task TEXT PRIMARY KEY, position REAL NOT NULL);
 `
+// A Google task assigned to the account in Docs or Chat, which is deleted there too and has no steps: added to a database
+// made before them when opened.
+const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
 /** The most a task can be given in one file, in bytes; a source may take less. */
 export const LARGEST = 25_000_000
 export const LOCAL = 'local'
@@ -116,6 +119,7 @@ export function open(dir = app.getPath('userData')) {
   db.exec(FILES)
   db.exec(WAITING)
   db.exec(POSITIONS)
+  if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
   db.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
@@ -453,7 +457,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
     for (const remote of removed) drop(idOf(remote))
     const put = (t) => {
       const id = idOf(t.remote)
-      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat, assigned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id,
         list.id,
         t.remote,
@@ -466,6 +470,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
         t.created ?? new Date().toISOString(),
         t.remind ?? null,
         t.repeat ?? null,
+        t.assigned ? 1 : 0,
       )
       if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
       if (t.attachments) setFiles(id, t.attachments)
@@ -652,6 +657,7 @@ export async function create(listId, given, { mail } = {}) {
   if (!fields.title) throw new Error(t('Give the task a name.'))
   const parent = fields.parent && row(fields.parent)
   if (parent && parent.parent) throw new Error(t('A step can’t have steps of its own.'))
+  if (parent?.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t have steps.'))
   const { list, account, source } = writerFor(parent ? parent.list : listId)
   let id
   if (source) {
@@ -729,6 +735,8 @@ async function changeFields(id, before, fields) {
     const parent = row(fields.parent)
     if (parent.list !== before.list || parent.parent || parent.id === id) throw new Error(t('A task can only be a step of a task in its own list.'))
     if (data().prepare('SELECT 1 FROM tasks WHERE parent = ?').get(id)) throw new Error(t('A task with steps can’t be a step itself.'))
+    if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t be a step.'))
+    if (parent.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t have steps.'))
   }
   const { list, account, source } = writerFor(before.list)
   if (source) {
@@ -882,6 +890,8 @@ async function remake(before, fields) {
 /** Moves a task and its steps to another list: made there, then deleted here. */
 async function move(before, to) {
   if (before.parent) throw new Error(t('A step moves with its task.'))
+  // Made again elsewhere, it would be deleted where it was assigned.
+  if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat stays in its list.'))
   const { list: target, source: into } = writerFor(to)
   const files = data().prepare('SELECT id FROM files WHERE task = ?').all(before.id)
   if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
@@ -903,6 +913,8 @@ async function move(before, to) {
  */
 export async function remove(id) {
   const before = row(id)
+  // Google would delete it where it was assigned as well, which Undo can't give back.
+  if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id)
   // Its files go with it in what is returned, for `restore` to give back; one that can't be fetched is lost.
   const gone = []

@@ -79,6 +79,24 @@ describe('Google Tasks', () => {
     ])
   })
 
+  it('shows a task assigned in Docs or Chat, which changes but is neither deleted, moved, nor given steps from here', async () => {
+    // Google lists those only when asked to.
+    const google = fake.google.get('me')
+    google.tasks.get(google.lists[0].id).push({ id: 'assigned-1', title: 'Review the proposal', status: 'needsAction', assignmentInfo: { surfaceType: 'DOCUMENT' }, updated: new Date().toISOString() })
+    await tasks.refreshNow(account.id)
+    const assigned = named('Review the proposal')
+    expect(assigned).toMatchObject({ done: null, parent: null })
+    expect((await tasks.change(assigned.id, { title: 'Review the proposal today', done: true })).done).toEqual(expect.any(String))
+    expect(google.tasks.get(google.lists[0].id).find((t) => t.id === 'assigned-1')).toMatchObject({ title: 'Review the proposal today', status: 'completed' })
+    await expect(tasks.remove(assigned.id)).rejects.toThrow('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.')
+    await expect(tasks.change(assigned.id, { list: 'local' })).rejects.toThrow('A task assigned to you in Docs or Chat stays in its list.')
+    await expect(tasks.change(assigned.id, { parent: named('Slides for the offsite').id })).rejects.toThrow('can’t be a step')
+    await expect(tasks.create(listId, { title: 'Read it', parent: assigned.id })).rejects.toThrow('can’t have steps')
+    await expect(tasks.change(named('Back up the laptop').id, { parent: assigned.id })).rejects.toThrow('can’t have steps')
+    expect(google.tasks.get(google.lists[0].id).find((t) => t.id === 'assigned-1').deleted).toBeUndefined()
+    expect(named('Review the proposal today')).toBeTruthy()
+  })
+
   it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
     expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, date: null })
   })

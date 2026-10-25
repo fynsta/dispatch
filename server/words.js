@@ -613,6 +613,11 @@ export const GERMAN = {
   '{file} is too large for {list}, which takes files up to {size}.': '{file} ist zu groß für {list}, die Dateien bis {size} nimmt.',
   '{list} can’t be reached now. Its files change once it can.': '{list} ist gerade nicht erreichbar. Ihre Dateien ändern sich, sobald sie es ist.',
   'A step moves with its task.': 'Ein Schritt zieht mit seiner Aufgabe um.',
+  'A task assigned to you in Docs or Chat can’t have steps.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, kann keine Schritte haben.',
+  'A task assigned to you in Docs or Chat can’t be a step.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, kann kein Schritt sein.',
+  'A task assigned to you in Docs or Chat stays in its list.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, bleibt in ihrer Liste.',
+  'A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.':
+    'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, wird dort gelöscht, wo sie zugewiesen wurde. Hak sie stattdessen ab.',
   '{list} keeps no files, and this task has some.': '{list} führt keine Dateien, und diese Aufgabe hat welche.',
   'its list is gone': 'ihre Liste ist weg',
   '{name} cannot be changed from Dispatch': '{name} kann in Dispatch nicht geändert werden',

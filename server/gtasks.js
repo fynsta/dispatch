@@ -11,7 +11,10 @@ import { phrase, t } from './words.js'
  * A task Gmail's Add to Tasks made links to its thread in Gmail; Dispatch asks the Gmail API, which the mail scope
  * covers, for the Message-ID of the thread's last message, so the task opens its conversation in Dispatch.
  *
- * A task as tasks.js takes it: { remote, parent, title, notes, due, important, done, created, messageId, subject }.
+ * A task assigned to the account in Google Docs or Chat is listed too, and `assigned`: deleting it deletes it where it
+ * was assigned, and it can neither have steps nor be one, so tasks.js changes no more of it than its fields.
+ *
+ * A task as tasks.js takes it: { remote, parent, title, notes, due, important, done, created, messageId, subject, assigned }.
  */
 
 const API = 'https://tasks.googleapis.com/tasks/v1'
@@ -97,6 +100,7 @@ async function taskOf(account, t) {
     created: t.updated ?? new Date().toISOString(),
     messageId: mail ? await messageIdOf(account, mail.link) : null,
     subject: mail?.description ?? null,
+    assigned: Boolean(t.assignmentInfo),
   }
 }
 
@@ -107,7 +111,8 @@ async function taskOf(account, t) {
 export async function changes(account, list) {
   const now = Date.now()
   const path = `lists/${encodeURIComponent(list.remote)}/tasks`
-  const params = { maxResults: 100, showCompleted: true, showHidden: true }
+  // Those assigned to the account in Docs or Chat are left out unless asked for.
+  const params = { maxResults: 100, showCompleted: true, showHidden: true, showAssigned: true }
   const cursor = new Date(now - OVERLAP).toISOString()
   if (!list.cursor) return { cursor, all: await Promise.all((await every(account, path, params)).filter((t) => !t.deleted).map((t) => taskOf(account, t))) }
   const items = await every(account, path, { ...params, showDeleted: true, updatedMin: list.cursor })

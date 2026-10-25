@@ -19,7 +19,8 @@ export function fakeTasks({ now = () => new Date() } = {}) {
 
   /**
    * Adds a list to an account's Google Tasks: { title, tasks: [{ title, notes, due (YYYY-MM-DD), done, steps: [task], thread,
-   * subject }] }, `thread` a Gmail thread a task links to, as one made with Add to Tasks. Returns the list's ID.
+   * subject, assigned }] }, `thread` a Gmail thread a task links to, as one made with Add to Tasks; `assigned` where one
+   * assigned to the account came from ('DOCUMENT' or 'SPACE'), listed only when asked for. Returns the list's ID.
    */
   function addGoogle(email, { title, tasks = [] }) {
     const account = of(google, email)
@@ -36,6 +37,7 @@ export function fakeTasks({ now = () => new Date() } = {}) {
         ...(t.due && { due: `${t.due}T00:00:00.000Z` }),
         ...(parent && { parent }),
         ...(t.thread && { links: [{ type: 'email', description: t.subject ?? t.title, link: `https://mail.google.com/mail/#all/${t.thread}` }] }),
+        ...(t.assigned && { assignmentInfo: { surfaceType: t.assigned } }),
         updated: now().toISOString(),
       }
       account.tasks.get(list.id).push(task)
@@ -90,7 +92,8 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     if (!match[2] && method === 'GET') {
       const since = url.searchParams.get('updatedMin')
       const deleted = url.searchParams.get('showDeleted') === 'true'
-      return json({ items: list.filter((t) => (!since || t.updated >= since) && (deleted || !t.deleted)) })
+      const assigned = url.searchParams.get('showAssigned') === 'true'
+      return json({ items: list.filter((t) => (!since || t.updated >= since) && (deleted || !t.deleted) && (assigned || !t.assignmentInfo)) })
     }
     if (!match[2] && method === 'POST') {
       const made = { id: id('gt'), status: 'needsAction', ...read(init), ...(url.searchParams.get('parent') && { parent: url.searchParams.get('parent') }), updated: now().toISOString() }
