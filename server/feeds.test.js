@@ -542,6 +542,17 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.page('today').messages)).toEqual(['Post 3'])
   })
 
+  it('leaves out of Today what is dated after the day', () => {
+    const [three, two] = feeds.page('INBOX').messages
+    const now = new Date()
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1).toISOString(), two.uid)
+    db.prepare('UPDATE items SET date = ? WHERE uid = ?').run(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 20).toISOString(), three.uid)
+    db.close()
+    expect(subjects(feeds.page('today').messages)).toEqual(['Post 2'])
+    expect(feeds.unread(now).today).toBe(1)
+  })
+
   it('marks all a folder shows read, and says which items it marked', () => {
     const [three, two, one] = feeds.page('INBOX').messages
     feeds.setFlag([one.uid], 'seen', true)

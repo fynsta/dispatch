@@ -690,14 +690,15 @@ function ofFeeds(path) {
   return { sql: 'forgotten = 0 AND feed = ?', params: [path] }
 }
 
-/** Since when an item is today's: the start of this day, here. */
-function today(now = new Date()) {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+/** Since when an item is today's: the start of this day, here; or with `ahead`, of the day that many days on, until when it is. */
+function today(now = new Date(), ahead = 0) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead).toISOString()
 }
 
 /** What a folder shows, as SQL over `items`. */
 function inFolder(path) {
-  if (path === 'today') return { sql: 'forgotten = 0 AND date >= ?', params: [today()] }
+  // An item dated ahead (a feed's date may be a year off) has not come yet.
+  if (path === 'today') return { sql: 'forgotten = 0 AND date >= ? AND date < ?', params: [today(), today(new Date(), 1)] }
   if (path === 'starred') return { sql: 'forgotten = 0 AND starred = 1', params: [] }
   if (path === 'unread') return { sql: 'forgotten = 0 AND seen = 0', params: [] }
   return ofFeeds(path)
@@ -927,7 +928,7 @@ export function markRead(path) {
  */
 export function unread(now = new Date()) {
   const rows = data().prepare('SELECT feed, folder, count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE forgotten = 0 AND seen = 0 GROUP BY feed').all()
-  const counts = { INBOX: 0, today: data().prepare('SELECT count(*) AS n FROM items WHERE forgotten = 0 AND seen = 0 AND date >= ?').get(today(now)).n }
+  const counts = { INBOX: 0, today: data().prepare('SELECT count(*) AS n FROM items WHERE forgotten = 0 AND seen = 0 AND date >= ? AND date < ?').get(today(now), today(now, 1)).n }
   for (const r of rows) {
     counts.INBOX += r.n
     counts[r.feed] = r.n
