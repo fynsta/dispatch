@@ -180,7 +180,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
     const hour = Number(m[1])
     // 12 am is midnight and 12 pm noon; 13 pm is no time at all. 15 Uhr is the 24-hour clock's, and so is 05:00.
-    const later = afternoon && !m[3] && !m[1].startsWith('0') && hour >= 1 && hour <= 7
+    const later = afternoon && !m[3] && m[2] === undefined && !m[1].startsWith('0') && hour >= 1 && hour <= 7
     got.hour = later ? hour + 12 : !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
     got.minute = Number(m[2] ?? 0)
   })

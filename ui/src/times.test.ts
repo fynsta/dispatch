@@ -390,6 +390,12 @@ describe('quick entry, ahead of now', () => {
     expect(start('Flight tomorrow 05:30')).toBe(at(10, 25, 5, 30).getTime())
   })
 
+  it('reads a time typed with minutes as the clock’s, not the afternoon’s', () => {
+    expect(start('Standup tomorrow 7:30')).toBe(at(10, 25, 7, 30).getTime())
+    expect(start('Run tomorrow 6:00')).toBe(at(10, 25, 6).getTime())
+    expect(due('Frühstück morgen 7:30')).toBe(at(10, 25, 7, 30).getTime())
+  })
+
   it('ends a range on the first time after its start', () => {
     expect(parseEvent('Workshop tomorrow 9:00–5', saturday).end?.getTime()).toBe(at(10, 25, 17).getTime())
     expect(parseEvent('Planung morgen von 3 bis 5', saturday)).toMatchObject({ start: at(10, 25, 15), end: at(10, 25, 17) })
