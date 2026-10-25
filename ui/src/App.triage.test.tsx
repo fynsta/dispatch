@@ -379,6 +379,21 @@ describe('labels', () => {
     await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels. V moves conversations to a folder.'))
   })
 
+  it('does not toggle a star, read or undo again for a key held down', async () => {
+    const server = await start()
+    press('j')
+    for (const [key, init] of [['s', {}], ['U', { shiftKey: true }]] as const) {
+      press(key, init)
+      press(key, { ...init, repeat: true })
+      press(key, { ...init, repeat: true })
+    }
+    await waitFor(() => expect(server.requests('POST flag')).toHaveLength(2))
+    press('z')
+    press('z', { repeat: true })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(server.requests('POST flag')).toHaveLength(3)
+  })
+
   it('names the key that moves them as it is set, or none', async () => {
     const server = inbox()
     server.settings = { keys: { move: ['W'] } }

@@ -185,7 +185,7 @@ const GO_TO: Record<string, string> = {
   'go-trash': 'trash',
 }
 /** What keys act on conversations with, which a held key doesn't repeat. */
-const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe'])
+const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
 // How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
 const SETTLING = 600
 /** Each panel's standard size, and the least and most it can be dragged to, in pixels. */
