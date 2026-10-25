@@ -6,7 +6,7 @@ import { startAiStub } from '../test/ai-stub.js'
 import { saveAccount, settings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, contextOf, eventsFound, followUps, following, found, querying, queriesIn, refining, weeks } from './ask.js'
-import { keyOf, own, summarizing, transcript } from './summary.js'
+import { keyOf, own, summarizing, tasksIn, transcript } from './summary.js'
 import { languageName, translating } from './translate.js'
 import { writing } from './write.js'
 
@@ -252,6 +252,16 @@ describe('what summaries ask', () => {
     const b = { messageId: '<b@x>' }
     expect(keyOf([a, b])).toBe(keyOf([b, a]))
     expect(keyOf([a, b])).not.toBe(keyOf([a, b, { folder: 'INBOX', uid: 3 }]))
+  })
+
+  it('takes the tasks a model lists, with a due day only where it is one', () => {
+    const due = (value) => tasksIn(JSON.stringify([{ title: 'Pay', due: value }]))[0].due
+    expect(due('2028-02-29')).toBe('2028-02-29')
+    expect(due('2026-02-30')).toBeNull()
+    expect(due('2026-13-01')).toBeNull()
+    expect(due('2026-11-03T09:30')).toBe(new Date('2026-11-03T09:30').toISOString())
+    expect(due('2026-02-30T09:30')).toBeNull()
+    expect(due('2026-11-03T25:00')).toBeNull()
   })
 })
 

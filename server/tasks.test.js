@@ -38,6 +38,9 @@ describe('the list on this Mac', () => {
   it('refuses a task without a name, or a due day that is not one', async () => {
     await expect(tasks.create('local', { title: ' ' })).rejects.toThrow('Give the task a name.')
     await expect(tasks.create('local', { title: 'Call Anna', due: 'soon' })).rejects.toThrow('That is not a day or a time.')
+    await expect(tasks.create('local', { title: 'Call Anna', due: '2026-02-30' })).rejects.toThrow('That is not a day or a time.')
+    await expect(tasks.create('local', { title: 'Call Anna', due: '2026-13-01T10:00:00Z' })).rejects.toThrow('That is not a day or a time.')
+    expect((await tasks.create('local', { title: 'Call Anna', due: '2028-02-29' })).due).toBe('2028-02-29')
   })
 
   it('keeps the conversation a task was made from', async () => {

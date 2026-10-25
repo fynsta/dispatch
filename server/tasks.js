@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { listAccounts } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as gtasks from './gtasks.js'
-import { calendarOf, DAY, day, readTodo, repeatOf } from './ical.js'
+import { calendarOf, DAY, day, isDay, readTodo, repeatOf } from './ical.js'
 import * as log from './log.js'
 import * as mstodo from './mstodo.js'
 import { unreachable } from './reach.js'
@@ -615,6 +615,8 @@ const row = (id) => {
 /** A day (YYYY-MM-DD), an instant, or null; what is neither is refused. */
 function dueOf(due) {
   if (due == null || due === '') return null
+  const dated = typeof due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(due)
+  if (dated && !isDay(due.slice(0, 10))) throw new Error(t('That is not a day or a time.'))
   if (typeof due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(due)) return due
   if (typeof due === 'string' && !Number.isNaN(Date.parse(due))) return new Date(due).toISOString()
   throw new Error(t('That is not a day or a time.'))

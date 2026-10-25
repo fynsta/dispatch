@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as cache from './cache.js'
 import { htmlToText } from './format.js'
+import { isDay } from './ical.js'
 
 /*
  * Summaries, ⌘J while reading: what a conversation is about, where it stands and what is asked of the user, in three lines,
@@ -136,8 +137,8 @@ export function tasksIn(text) {
     .slice(0, 6)
     .map((t) => {
       const due = typeof t.due === 'string' ? t.due.trim() : ''
-      const day = /^\d{4}-\d{2}-\d{2}$/.test(due) && !Number.isNaN(Date.parse(due))
-      const time = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due) && !Number.isNaN(Date.parse(due))
+      const day = isDay(due)
+      const time = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(due) && isDay(due.slice(0, 10))
       return { title: t.title.trim().slice(0, 200), due: day ? due : time ? new Date(due).toISOString() : null }
     })
 }

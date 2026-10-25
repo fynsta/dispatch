@@ -198,6 +198,13 @@ export function duration(value) {
   return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
 }
 
+/** Whether a text is a day that exists, as YYYY-MM-DD: not 2026-02-30, which Date reads as 2 March. */
+export const isDay = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const at = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
+}
+
 /** A wall time read as UTC, as YYYY-MM-DD. */
 export const day = (wall) => new Date(wall).toISOString().slice(0, 10)
 
