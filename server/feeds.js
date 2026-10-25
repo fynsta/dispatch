@@ -381,7 +381,7 @@ export function deleteFolder(name) {
 
 /** A web page, or a feed: what was typed; where it says no scheme, with https:// and then http://, which some sites still are. */
 function addressesOf(address) {
-  const text = String(address ?? '').trim().replace(/^feed:(\/\/)?/i, 'https://')
+  const text = String(address ?? '').trim().replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')
   const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(text)
   let urls
   try {

@@ -74,6 +74,11 @@ describe('following feeds', () => {
     expect((await feeds.subscribe(`${base}/blog`)).title).toBe('Usual')
   })
 
+  it('follows a feed: address, which is the feed’s own address with feed: before it', async () => {
+    pages['/rss.xml'] = { body: rss(2) }
+    expect((await feeds.subscribe(`feed:${base}/rss.xml`)).url).toBe(`${base}/rss.xml`)
+  })
+
   it('says when there is no feed, or it is followed already', async () => {
     pages['/'] = { type: 'text/html', body: '<html></html>' }
     await expect(feeds.subscribe(`${base}/`)).rejects.toThrow('There is no feed at 127.0.0.1.')
