@@ -233,13 +233,21 @@ const ruleOfParts = (parts: Record<string, string>) => Object.entries(parts).map
 /** A rule without its end, COUNT or UNTIL: how often, as the editor picks it. */
 export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([k]) => k !== 'COUNT' && k !== 'UNTIL')))
 
-/** How a rule ends: after so many times, on a day (YYYY-MM-DD, here), or never. */
-export function endOf(rule: string): { count: number } | { until: string } | null {
+/** How a rule ends: after so many times, on a day (YYYY-MM-DD, on the clock in `zone`, the event's, else here), or never. */
+export function endOf(rule: string, zone?: string | null): { count: number } | { until: string } | null {
   const { COUNT, UNTIL } = ruleParts(rule)
   if (COUNT) return { count: Number(COUNT) }
   if (!UNTIL) return null
   const at = UNTIL.length > 8 ? new Date(Date.UTC(+UNTIL.slice(0, 4), +UNTIL.slice(4, 6) - 1, +UNTIL.slice(6, 8), +UNTIL.slice(9, 11), +UNTIL.slice(11, 13), +UNTIL.slice(13, 15))) : null
-  return { until: at && UNTIL.endsWith('Z') ? dayKey(at) : `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
+  if (at && UNTIL.endsWith('Z')) {
+    try {
+      return { until: wallOf(at, zone || hereZone()).date }
+    } catch {
+      // A zone this Mac does not know is read as its own.
+      return { until: dayKey(at) }
+    }
+  }
+  return { until: `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
 }
 
 /** A rule as plainly as it goes for an event starting `start`: what its start says already left out. */
@@ -292,7 +300,7 @@ export function repeatChoices(start: Date): [string, string][] {
 }
 
 /** How an event starting `start` repeats, in words: "Every week on Monday and Wednesday, 10 times". */
-export function ruleText(rule: string, start: Date) {
+export function ruleText(rule: string, start: Date, zone?: string | null) {
   const parts = ruleParts(plain(rule, start))
   const n = Number(parts.INTERVAL ?? 1)
   const days = (parts.BYDAY ?? '').split(',').filter(Boolean)
@@ -313,7 +321,7 @@ export function ruleText(rule: string, start: Date) {
               ? tn(n, 'Every month on day {day}', 'Every {n} months on day {day}', { day: parts.BYMONTHDAY })
               : tn(n, 'Every month', 'Every {n} months')
           : tn(n, 'Every year', 'Every {n} years'))
-  const end = endOf(rule)
+  const end = endOf(rule, zone)
   if (!end) return how
   if ('count' in end) return tn(end.count, '{repeat}, once', '{repeat}, {n} times', { repeat: how })
   return t('{repeat}, until {date}', { repeat: how, date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${end.until}T00:00:00`)) })

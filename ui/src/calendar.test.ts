@@ -94,6 +94,14 @@ describe('repeating', () => {
     expect(ruleText('FREQ=YEARLY;INTERVAL=2', thursday)).toBe('Every 2 years')
   })
 
+  it('reads the day a rule ends on by the clock of the event’s zone, not this Mac’s', () => {
+    // "Until 31 December" in Los Angeles is the end of that day there, 1 January in UTC and in Berlin.
+    expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z', 'America/Los_Angeles')).toEqual({ until: '2026-12-31' })
+    expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z')).toEqual({ until: '2027-01-01' })
+    expect(endOf('FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Not/AZone')).toEqual({ until: '2026-12-31' })
+    expect(ruleText('FREQ=WEEKLY;UNTIL=20270101T075959Z', new Date(2026, 9, 22), 'America/Los_Angeles')).toBe('Every week on Thursday, until Dec 31, 2026')
+  })
+
   it('reads how a rule ends, a time in UTC as its day here', () => {
     expect(endOf('FREQ=DAILY;COUNT=3')).toEqual({ count: 3 })
     expect(endOf('FREQ=DAILY;UNTIL=20261231')).toEqual({ until: '2026-12-31' })

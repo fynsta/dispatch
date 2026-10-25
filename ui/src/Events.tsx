@@ -280,7 +280,7 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
   const allDay = Boolean(source?.allDay)
   const start = source?.start ? new Date(msOf(source.start)) : nextHour
   const rule = event ? event.repeat : (draft?.repeat ?? null)
-  const ending = rule ? endOf(rule) : null
+  const ending = rule ? endOf(rule, event?.timeZone ?? draft?.timeZone) : null
   const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
   // An all-day event ends the day after its last, which the editor shows as its last day.
   const [from, to] = allDay

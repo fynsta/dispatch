@@ -630,7 +630,7 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
               {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
               {event.repeats && (
                 <span className="event-detail-repeats">
-                  <Repeat size={12} /> {event.repeat ? ruleText(event.repeat, at) : t('Repeats')}
+                  <Repeat size={12} /> {event.repeat ? ruleText(event.repeat, at, event.timeZone) : t('Repeats')}
                 </span>
               )}
             </p>
