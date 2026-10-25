@@ -276,7 +276,7 @@ async function booking(id, form, now) {
   const token = randomLetters(20)
   const cancelUrl = `${data.address}/book/cancel/${token}`
   const draft = {
-    summary: (s.title || '{name}').replace(/\{name\}/g, name).slice(0, 200),
+    summary: (s.title || '{name}').replace(/\{name\}/g, () => name).slice(0, 200),
     start,
     end,
     allDay: false,
@@ -323,7 +323,7 @@ export function cancelling(token, now = Date.now()) {
   if (!b) return null
   const s = settingsOf(data)
   const occurrence = b.uid ? deps.occurrence(b.calendar, b.uid) : null
-  return { name: s.name || '', title: (s.title || '{name}').replace(/\{name\}/g, b.name), start: b.start, end: b.end, zone: s.zone || 'UTC', gone: !occurrence || Date.parse(occurrence.start) !== Date.parse(b.start), link: b.link === data.personal?.id ? urlOf(data, b.link) : null }
+  return { name: s.name || '', title: (s.title || '{name}').replace(/\{name\}/g, () => b.name), start: b.start, end: b.end, zone: s.zone || 'UTC', gone: !occurrence || Date.parse(occurrence.start) !== Date.parse(b.start), link: b.link === data.personal?.id ? urlOf(data, b.link) : null }
 }
 
 /**

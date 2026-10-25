@@ -240,7 +240,7 @@ export function Composer(props: Props) {
 
   // {booking_link}, as a signature, snippet or template puts it in, is the user's booking link.
   useEffect(() => {
-    if (bookingLink && draft.text.includes('{booking_link}')) setDraft((d) => ({ ...d, text: d.text.replaceAll('{booking_link}', bookingLink) }))
+    if (bookingLink && draft.text.includes('{booking_link}')) setDraft((d) => ({ ...d, text: d.text.replaceAll('{booking_link}', () => bookingLink) }))
   }, [draft.text, bookingLink])
 
   useEffect(() => {

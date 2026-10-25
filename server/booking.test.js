@@ -291,6 +291,12 @@ describe('whether mail reaches a domain', () => {
 describe('cancelling', () => {
   const tokenOf = () => made.at(-1).draft.description.match(/cancel\/(\w+)/)[1]
 
+  it('writes a name as it is in the title, a dollar sign too', async () => {
+    await booking.book('fynn-abc234', form({ name: 'Bo $& Lee $$' }), NOW)
+    expect(made.at(-1).draft.summary).toBe('Bo $& Lee $$ and Fynn')
+    expect(booking.cancelling(tokenOf(), NOW).title).toBe('Bo $& Lee $$ and Fynn')
+  })
+
   it('leaves the guests whose invitation came back untold', async () => {
     await booking.book('fynn-abc234', form(), NOW)
     await booking.cancel(tokenOf(), NOW, { untold: ['anna@example.com'] })

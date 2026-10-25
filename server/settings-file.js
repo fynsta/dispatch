@@ -69,7 +69,7 @@ export function exportSettings({ opml = '' } = {}) {
     ...(opml && { feeds: opml }),
   }
   let text = JSON.stringify(file, null, 2)
-  for (const account of accounts) text = text.replaceAll(account.id, `[account:${account.email}]`)
+  for (const account of accounts) text = text.replaceAll(account.id, () => `[account:${account.email}]`)
   return text
 }
 
@@ -96,7 +96,7 @@ export function importSettings(text) {
   let json = JSON.stringify(file)
   for (const email of named) {
     const id = here.get(email.toLowerCase())
-    if (id) json = json.replaceAll(`[account:${email}]`, id)
+    if (id) json = json.replaceAll(`[account:${email}]`, () => id)
   }
   const { accounts: theirs = [], settings: brought = {}, templates: kept = [], filters = {}, calendars = {}, feeds } = JSON.parse(json)
 
