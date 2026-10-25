@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail, Refusal } from '../../test/fake-backend'
 import { AiSettings, AskMail, OFF } from './Ai'
 import type { AiState } from './api'
+import { setLanguage } from './i18n'
 
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')
@@ -30,9 +31,16 @@ function open(start: Partial<AiState> = {}, listed?: object) {
 afterEach(() => {
   vi.unstubAllGlobals()
   cleanup()
+  setLanguage('en')
 })
 
 describe('Settings → AI', () => {
+  it('is headed KI in German, as the section is named', () => {
+    setLanguage('de')
+    open()
+    expect(screen.getByRole('heading', { name: 'KI' })).toBeInTheDocument()
+  })
+
   it('is off until turned on, and says what it would send', () => {
     open()
     expect(screen.getByRole('switch', { name: /Enable AI features/ })).not.toBeChecked()

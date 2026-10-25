@@ -112,7 +112,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
 
   return (
     <div className="ai-settings">
-      <h2>AI</h2>
+      <h2>{t('AI')}</h2>
       <label className="ai-enable" data-on={state.on || undefined}>
         <span className="ai-enable-icon" aria-hidden="true">
           <Sparkles size={20} />

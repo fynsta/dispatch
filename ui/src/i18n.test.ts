@@ -60,6 +60,18 @@ describe('the German table', () => {
     expect([...marked.keys()].filter((text) => !(text in GERMAN)).map((text) => `${text}  (${marked.get(text)})`)).toEqual([])
   })
 
+  it('shows no heading, label or button written in English alone', () => {
+    // Text between tags that isn't marked, as <h2>AI</h2> once was; names that are the same in every language are let through.
+    const NAMES = new Set(['Dispatch', 'Whisper'])
+    const bare = Object.entries(SOURCES).flatMap(([file, source]) =>
+      [...source.matchAll(/<(h[1-4]|label|button|summary|legend|th|figcaption|p|span|li)(?:\s[^>]*)?>([^<>{}]*[A-Za-z]{2,}[^<>{}]*)<\/\1>/g)]
+        .map((m) => m[2].trim())
+        .filter((text) => !NAMES.has(text) && !/^[a-z0-9@:/._ -]+$/.test(text))
+        .map((text) => `${text}  (${file})`),
+    )
+    expect(bare).toEqual([])
+  })
+
   it('has nothing the app no longer shows', () => {
     expect(Object.keys(GERMAN).filter((text) => !marked.has(text))).toEqual([])
   })

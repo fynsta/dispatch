@@ -1,4 +1,5 @@
 export default {
+  AI: 'KI',
   Other: 'Andere',
   'It answers, with {n} model.': 'Er antwortet, mit {n} Modell.',
   'It answers, with {n} models.': 'Er antwortet, mit {n} Modellen.',
