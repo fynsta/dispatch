@@ -173,6 +173,14 @@ export function SettingsWindow({
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
+    // Among the results of a search, the keys go through those, and up from the first to the field.
+    const results = [...(tabs.current?.querySelectorAll<HTMLElement>('.settings-results button') ?? [])]
+    if (results.length || (e.target as Element).closest('.settings-results')) {
+      const at = results.indexOf(e.target as HTMLElement)
+      if (at + step < 0) tabs.current?.querySelector<HTMLElement>('[role="searchbox"]')?.focus()
+      else results[Math.min(at + step, results.length - 1)]?.focus()
+      return
+    }
     const here = sections.findIndex((s) => s.id === section)
     const next = sections[(here + step + sections.length) % sections.length].id
     onSection(next)

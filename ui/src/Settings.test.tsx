@@ -31,6 +31,23 @@ describe('Settings search', () => {
     expect(screen.getAllByRole('tab').length).toBeGreaterThan(5)
   })
 
+  it('goes down and up the results with ↓ and ↑, from the field and back to it, leaving the section alone', () => {
+    const onSection = vi.fn()
+    render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    const field = screen.getByRole('searchbox')
+    fireEvent.change(field, { target: { value: 'mail' } })
+    const results = [...document.querySelectorAll<HTMLElement>('.settings-results button')]
+    expect(results.length).toBeGreaterThan(2)
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(results[0])
+    fireEvent.keyDown(results[0], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(results[1])
+    fireEvent.keyDown(results[1], { key: 'ArrowUp' })
+    fireEvent.keyDown(results[0], { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(field)
+    expect(onSection).not.toHaveBeenCalled()
+  })
+
   it('opens the first result with ↵ and says when there is none', () => {
     const onSection = vi.fn()
     render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
