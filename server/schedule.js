@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { addWoken, getAccount, jobs, listAccounts, saveJobs } from './accounts.js'
+import { addWoken, getAccount, jobs, listAccounts, saveJobs, saveTaken, taken } from './accounts.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
@@ -247,11 +247,16 @@ export function unschedule(id) {
   return job.draft
 }
 
-/** Takes jobs handed over whole, as by a Mac linked to this server, and runs them as its own; one known already stays as it is. */
+/**
+ * Takes jobs handed over whole, as by a Mac linked to this server, and runs them as its own; one known already stays as it
+ * is, and so does one taken before and done since, as when the answer that it was taken was lost and the Mac hands it over again.
+ */
 export function take(handed) {
-  const known = new Set(jobs().map((j) => j.id))
+  const known = new Set([...jobs(), ...taken()].map((j) => j.id))
   const fresh = handed.filter((j) => j?.id && ['snooze', 'send', 'remind'].includes(j.kind) && !known.has(j.id))
   if (!fresh.length) return 0
+  const at = new Date().toISOString()
+  saveTaken([...taken(), ...fresh.map((j) => ({ id: j.id, at }))])
   update((list) => [...list, ...fresh])
   log.info('schedule: took jobs handed over', { jobs: fresh.length })
   changed()
@@ -264,6 +269,8 @@ export function give(id) {
   const job = jobs().find((j) => j.id === id)
   if (!job || job.sending || job.id === sendingNow) return null
   update((list) => list.filter((j) => j.id !== id))
+  // Back with the Mac, which may hand it over again.
+  saveTaken(taken().filter((entry) => entry.id !== id))
   changed()
   return job
 }

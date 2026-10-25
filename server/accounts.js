@@ -238,6 +238,14 @@ export const updateSettings = (changes) => write('settings.json', { ...settings(
 export const jobs = () => read('schedule.json', [])
 export const saveJobs = (list) => write('schedule.json', list)
 
+// The IDs of jobs a Mac handed over, with when, kept two days: one whose answer was lost is handed over again, and by then
+// may have been done and gone from the jobs.
+export const taken = () => read('taken.json', [])
+export function saveTaken(list) {
+  const since = new Date(Date.now() - 2 * 24 * 3600_000).toISOString()
+  write('taken.json', list.filter((entry) => entry.at > since))
+}
+
 // When snoozed messages came back: [{ accountId, folder, messageId, at }], kept two weeks.
 export const woken = () => read('woken.json', [])
 export function addWoken(entry) {

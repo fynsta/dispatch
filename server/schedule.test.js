@@ -665,6 +665,23 @@ describe('handed over', () => {
     expect(scheduledEvents().length).toBeGreaterThan(0)
   })
 
+  it('does not take a job again once it has been done, as when the answer that it was taken was lost', async () => {
+    await begin()
+    expect(schedule.take([sendJob({ id: 'a' })])).toBe(1)
+    await settle()
+    expect(jobs()).toEqual([])
+    expect(schedule.take([sendJob({ id: 'a' })])).toBe(0)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a job again that it gave back', async () => {
+    await begin()
+    schedule.take([sendJob({ id: 'a', at: iso(MINUTE) })])
+    expect(schedule.give('a')).toMatchObject({ id: 'a' })
+    expect(schedule.take([sendJob({ id: 'a', at: iso(MINUTE) })])).toBe(1)
+  })
+
   it('gives a job back whole, but not one being sent', async () => {
     await begin([snoozeJob(), sendJob({ id: 'busy', at: iso(MINUTE), sending: iso(0) })])
     expect(schedule.give('snooze-1')).toMatchObject({ kind: 'snooze', messages: [{ uid: 11 }, { uid: 12 }] })
