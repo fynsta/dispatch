@@ -32,8 +32,8 @@ export function addressesOf(account) {
 
 /** The name and address to send from: the identity with `address`, or with none the account's own. */
 export async function sender(account, address) {
-  if (!address || address.toLowerCase() === account.email) return { name: account.name, address: account.email }
-  const identity = (await identities(account)).find((i) => i.email === address.toLowerCase())
+  if (!address || address.toLowerCase() === account.email.toLowerCase()) return { name: account.name, address: account.email }
+  const identity = (await identities(account)).find((i) => i.email.toLowerCase() === address.toLowerCase())
   if (!identity) throw new Error(t('{address} is not an address {account} can send from.', { address, account: account.email }))
   return { name: identity.name, address: identity.email }
 }

@@ -436,6 +436,14 @@ describe('send', () => {
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
   })
 
+  it('sends from the account’s own address, however it was typed, when a draft opened again has it in lower case', async () => {
+    const a = account({ email: 'Me.Myself@Example.com' })
+    await send(a, draft({ from: 'me.myself@example.com' }))
+    const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
+    expect(envelope.from).toBe('Me.Myself@Example.com')
+    expect((await simpleParser(raw)).from.value[0].name).toBe('Me Myself')
+  })
+
   it('logs in with the address when there is no username', async () => {
     await send(account({ username: '' }), draft())
     expect(createTransport.mock.calls[0][0].auth).toEqual({ user: 'me@example.com', pass: 'pass' })
