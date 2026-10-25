@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { asCommand, clashes, DEFAULT_KEYMAP, keymapOf, keyOf, lookup, refused, shown, SHORTCUTS } from './keys'
+import { ariaKey, asCommand, clashes, DEFAULT_KEYMAP, keymapOf, keyOf, lookup, refused, shown, SHORTCUTS } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -96,6 +96,21 @@ describe('the keymap', () => {
     // Zoom, in the View menu.
     expect(refused('⌘0')).toBe('⌘0 always does what it does')
     expect(refused('⌘-')).toBe('⌘- always does what it does')
+  })
+})
+
+describe('a key for aria-keyshortcuts', () => {
+  it('is written as ARIA has it, with Control for ⌘ off the Mac', () => {
+    expect(ariaKey('⇧U')).toBe('Shift+U')
+    expect(ariaKey('⌘⌫')).toBe('Meta+Backspace')
+    expect(ariaKey('⌃⌥⇧⌘↑')).toBe('Control+Alt+Shift+Meta+ArrowUp')
+    expect(ariaKey('↵')).toBe('Enter')
+    expect(ariaKey('⌘K', false)).toBe('Control+K')
+    expect(ariaKey('⌃K', false)).toBe('Meta+K')
+  })
+
+  it('is none for a sequence, which it can’t say', () => {
+    expect(ariaKey('G I')).toBeUndefined()
   })
 })
 

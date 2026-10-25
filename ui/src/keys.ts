@@ -295,6 +295,21 @@ export function shown(text: string, on = system): string {
   )
 }
 
+const ARIA: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', Esc: 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' }
+
+/**
+ * A key as aria-keyshortcuts has it, "Shift+U" for ⇧U and "Meta+Backspace" for ⌘⌫ (Control+Backspace off the Mac, where
+ * Ctrl is ⌘). A sequence such as G I can't be said that way, so it gives undefined.
+ */
+export function ariaKey(key: string, onMac = mac): string | undefined {
+  const m = /^([⌃⌥⇧⌘]*)(.+)$/u.exec(key)
+  if (!m || key.includes(' ')) return
+  const [, mods, name] = m
+  const command = onMac ? 'Meta' : 'Control'
+  const control = onMac ? 'Control' : 'Meta'
+  return [mods.includes('⌃') && control, mods.includes('⌥') && 'Alt', mods.includes('⇧') && 'Shift', mods.includes('⌘') && command, ARIA[name] ?? name].filter(Boolean).join('+')
+}
+
 /** ⌃ in place of ⌘, as keyboards other than the Mac's have it: ⌃K for ⌘K, or undefined for a key without ⌃ alone. */
 export function asCommand(key: string): string | undefined {
   const m = /^⌃(⌥?⇧?)([^⌘].*)$/.exec(key)
