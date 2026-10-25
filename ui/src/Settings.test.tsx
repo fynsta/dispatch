@@ -158,6 +158,13 @@ describe('the settings file', () => {
   })
 })
 
+describe('Settings search of Views', () => {
+  it('finds Tasks in the calendar, in Views', () => {
+    expect(findSettings('tasks in the calendar')[0]).toMatchObject({ label: 'Tasks in the calendar', section: 'views' })
+    expect(findSettings('overdue').map((e) => e.label)).toContain('Tasks in the calendar')
+  })
+})
+
 describe('Mark mail read', () => {
   const general = (keymap: Keymap) =>
     render(

@@ -101,6 +101,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Saved searches'), section: 'searches', also: 'filters' },
   { label: phrase('Splits of the inbox'), section: 'searches', also: 'split inbox tabs' },
   { label: phrase('Calendar'), section: 'views', also: 'turn off' },
+  { label: phrase('Tasks in the calendar'), section: 'views', also: 'overdue due day reminders' },
   { label: phrase('People'), section: 'views', also: 'contacts' },
   { label: phrase('Blocked'), section: 'views', also: 'unblock' },
   { label: phrase('Address books'), section: 'address-books', also: 'carddav ldap contacts google outlook icloud' },
