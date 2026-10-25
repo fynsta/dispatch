@@ -87,4 +87,22 @@ describe('search against Dovecot', () => {
   it('says so for a folder there is not', async () => {
     await expect(search('in:receipts')).rejects.toThrow('has no folder “receipts”')
   })
+
+  it('pages through the folders together, newest first, each message once', async () => {
+    const day = (d) => new Date(`2025-03-${String(d).padStart(2, '0')}T09:00:00Z`)
+    // The inbox has the newest and the oldest, Done the ones between, each as they came; one sent to myself is in the
+    // inbox and Sent.
+    for (const d of [1, 2, 4, 8, 9]) await put('INBOX', { subject: `Pager ${d}`, id: `<pager-${d}@test.local>`, date: day(d) })
+    for (const d of [3, 5, 6, 7]) await put('Archive', { subject: `Pager ${d}`, date: day(d) })
+    await put('Sent', { subject: 'Pager 4', id: '<pager-4@test.local>', date: day(4) })
+    const pages = []
+    let at = null
+    do {
+      const page = await mail.searchPage(account, 'INBOX', 'pager', at, [], 2)
+      pages.push(page.messages.map((m) => m.subject.slice(6)))
+      at = page.next
+    } while (at && pages.length < 10)
+    expect(pages.flat()).toEqual(['9', '8', '7', '6', '5', '4', '3', '2', '1'])
+    expect(pages.every((page) => page.length <= 3)).toBe(true)
+  })
 })

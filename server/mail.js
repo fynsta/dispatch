@@ -648,27 +648,44 @@ export async function search(account, path, query, own = [], most = PAGE) {
 }
 
 /**
- * A page of what `search` finds: the newest of each folder, or with `at` ("imap:" and, by folder, the lowest UID shown)
- * those below it, `most` of each; the cursor of the next page, and how many come after this one.
+ * A page of what `search` finds, the newest `most` of all its folders together, or with `at` the next: "imap:" and, by
+ * folder, the UID it goes on below, null for from its newest; a folder done with is left out. Each folder gives its
+ * newest `most` below that, of which the page takes those as new as the page's oldest, from each folder's newest down
+ * to the first it leaves, which comes again on a later page. So the pages go back in time across the folders, as long
+ * as each folder's UIDs do, and a message in two of them, being as old in both, comes on one page. Also the cursor of
+ * the next page, and how many come after this one.
  */
 export async function searchPage(account, path, query, at = null, own = [], most = PAGE) {
   const google = account.kind === 'google'
   const { text } = scope(query)
   const below = at ? JSON.parse(String(at).slice('imap:'.length)) : null
-  const found = []
-  const next = {}
-  let left = 0
+  const pages = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
-    if (below && !below[folder]) continue
+    if (below && !(folder in below)) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
     const page = await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, new Date(), own), below?.[folder], most)
-    found.push(...page.messages)
-    if (page.left) (next[folder] = page.lowest), (left += page.left)
+    pages.push({ folder, ...page })
   }
+  const newest = (a, b) => b.date.localeCompare(a.date) || b.uid - a.uid
+  const all = pages.flatMap((p) => p.messages)
+  const taken = new Set(all.toSorted(newest).slice(0, most))
+  // A copy of one taken goes with it, so it doesn't come again on the next page.
+  const ids = new Set([...taken].map((m) => m.messageId).filter(Boolean))
+  for (const m of all) if (m.messageId && ids.has(m.messageId)) taken.add(m)
+  const shown = []
+  const next = {}
+  let left = 0
+  for (const { folder, messages, left: unfetched } of pages) {
+    const run = messages.toSorted((a, b) => b.uid - a.uid)
+    const upTo = run.findIndex((m) => !taken.has(m))
+    const these = upTo === -1 ? run : run.slice(0, upTo)
+    shown.push(...these)
+    const rest = unfetched + run.length - these.length
+    if (rest) (next[folder] = these.length ? these.at(-1).uid : (below?.[folder] ?? null)), (left += rest)
+  }
+  // A message in two of the folders shows once, from the first.
   const seen = new Set()
-  const messages = found
-    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
+  const messages = shown.filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId))).sort(newest)
   return { messages, next: left ? `imap:${JSON.stringify(next)}` : null, left }
 }
 
