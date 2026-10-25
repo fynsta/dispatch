@@ -140,7 +140,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await folder('Drafts')).toEqual([])
   })
 
-  it('sends, with Bcc only in the envelope, files a copy in Sent and discards the draft', async () => {
+  it('sends, with Bcc only in the envelope, files a copy in Sent that shows it and discards the draft', async () => {
     const subject = `Plans ${Date.now()}`
     const draft = { accountId: account.id, to: 'carla@example.com', cc: 'David Lee <david@example.com>', bcc: 'secret@example.com', subject, text: 'Plans attached.', attachments: [{ filename: 'plan.txt', contentType: 'text/plain', content: Buffer.from('Day 1: Lisbon').toString('base64'), size: 13 }] }
     const saved = await api('drafts', draft)
@@ -154,14 +154,14 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(sent.Attachments).toBe(1)
     expect(await deliveredRaw(sent.ID)).toContain('Plans attached.')
 
-    // Mailpit writes the envelope's Bcc into what it keeps; the copy in Sent is the message as it went out.
+    // Mailpit writes the envelope's Bcc into what it keeps (send.test.js has what went out); the copy in Sent shows it.
     const copy = (await folder('Sent')).find((m) => m.subject === subject)
     const lock = await client.getMailboxLock('Sent')
     try {
       await client.noop()
       const { source } = await client.fetchOne(String(copy.uid), { source: true }, { uid: true })
       expect(source.toString()).toMatch(/^To: carla@example\.com/im)
-      expect(source.toString()).not.toMatch(/^Bcc:/im)
+      expect(source.toString()).toMatch(/^Bcc: secret@example\.com/im)
     } finally {
       lock.release()
     }
