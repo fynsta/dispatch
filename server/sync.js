@@ -93,12 +93,14 @@ export async function everything(account) {
 
 /**
  * Syncs a folder of an account after whatever syncs before it; a folder already waiting is not queued twice.
- * Resolves to how many messages came, went or changed.
+ * Resolves to how many messages came, went or changed. With `heard`, the server has just said something changed in
+ * it, which STATUS may not show (flags, without CONDSTORE), so it is not skipped as unchanged.
  */
-export function soon(account, path) {
+export function soon(account, path, { heard = false } = {}) {
   if (!onChange) return Promise.resolve(0)
   let syncer = syncers.get(account.id)
-  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0 }))
+  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0, heard: new Set() }))
+  if (heard) syncer.heard.add(path)
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
   clearTimeout(syncer.idle)
@@ -297,7 +299,8 @@ async function unchanged(account, syncer, client, path) {
 async function sync(account, syncer, path) {
   syncer.hangUps = 0
   const client = await connection(account, syncer)
-  if (await unchanged(account, syncer, client, path)) return 0
+  // What the server said changed is looked at whatever STATUS says; what it says after this one starts is a sync of its own.
+  if (!syncer.heard.delete(path) && (await unchanged(account, syncer, client, path))) return 0
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
   alive(account, syncer)

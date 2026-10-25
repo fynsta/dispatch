@@ -73,6 +73,20 @@ describe('flags on a host without CONDSTORE', () => {
   })
 })
 
+describe('a change the server announces, on a host without CONDSTORE', () => {
+  it('syncs the folder though STATUS shows nothing, so a message read in another app shows read', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    // Nothing STATUS counts has changed, so asked as the timer asks, it is left alone.
+    await sync.soon(account, 'INBOX')
+    expect(seen(1)).toBe(false)
+    // Told of a change by the connection idling in it, it is looked at.
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(seen(1)).toBe(true)
+  })
+})
+
 describe('HTML', () => {
   it('keeps that of recent mail, so that it reads offline as online', async () => {
     const recent = new Date(Date.now() - DAY)
