@@ -606,6 +606,25 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed[1]).toEqual({ made: expect.objectContaining({ summary: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2;COUNT=6' }) }))
   })
 
+  it('sizes an event opened beside the calendar by its edge', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(340)
+    const server = withHome()
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2' }))
+    await start(server)
+    await openAgenda()
+    pick('Yoga')
+    const edge = await screen.findByRole('separator', { name: 'Resize the event' })
+    const width = () => document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--event-width')
+    expect(width()).toBe('340px')
+    fireEvent.pointerDown(edge, { button: 0, clientX: 600 })
+    fireEvent.pointerMove(edge, { clientX: 500 })
+    expect(width()).toBe('440px')
+    fireEvent.pointerUp(edge)
+    expect(width()).toBe('440px')
+    fireEvent.doubleClick(edge)
+    expect(width()).toBe('340px')
+  })
+
   it('changes a repeating event from one occurrence on, or deletes those, after asking', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))

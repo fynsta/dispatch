@@ -484,7 +484,7 @@ export type Notifications = {
   vips?: string[]
 }
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
-export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
+export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number; event?: number; tasks?: number }
 /**
  * The Dispatch server this Mac is linked to (see server/link.js): its address, whether it answered when last asked and
  * when, why not, how many accounts and jobs it holds, and how many jobs wait here to be handed to it.

@@ -1,6 +1,7 @@
 import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { api, taskFileUrl, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from './api'
+import { Sash } from './Sash'
 import { carriesFiles, read as readFile } from './Composer'
 import type { Command } from './Palette'
 import { ContextMenu } from './ContextMenu'
@@ -873,8 +874,10 @@ export const TasksView = forwardRef<
     onNewList: () => void
     /** What a right-click on a list's heading offers, as a folder's does in the sidebar. */
     listMenu: (list: TaskList) => Command[]
+    /** What sizes the list by its edge (see `sash` in App). */
+    sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu }, ref) {
+>(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu, sash }, ref) {
   const key = useKey()
   const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
@@ -1140,6 +1143,7 @@ export const TasksView = forwardRef<
               </div>
             )}
           </div>
+          {sash && <Sash label="tasks" sizes="before" {...sash} />}
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">

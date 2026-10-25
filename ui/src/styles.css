@@ -6226,7 +6226,7 @@ summary {
   --event: var(--accent);
   position: relative;
   flex: none;
-  width: 340px;
+  width: var(--event-width, 340px);
   overflow-y: auto;
   padding: var(--s4) var(--s5) var(--s8);
   border-left: 1px solid var(--line);
@@ -6510,6 +6510,10 @@ summary {
 
 /* In a narrow window, an event's details show over the right edge, as the person panel does. */
 @container (max-width: 927px) {
+  .calendar-body > .sash {
+    display: none;
+  }
+
   .event-detail {
     position: absolute;
     top: 0;
@@ -8488,7 +8492,7 @@ button.tag.label:hover {
 
 .tasks-list {
   flex: none;
-  width: min(420px, 48%);
+  width: var(--tasks-width, 420px);
   overflow: auto;
   padding: var(--s1) var(--s2) var(--s6);
   border-right: 1px solid var(--line);

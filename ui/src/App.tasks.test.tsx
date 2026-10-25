@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import type { Task } from './api'
 import { App } from './App'
@@ -73,6 +73,20 @@ describe('the Tasks view', () => {
     expect(picked()).toBe('Check the cost estimate')
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Check the cost estimate')
     expect(screen.getByRole('button', { name: /Q4 roadmap review/ })).toBeInTheDocument()
+  })
+
+  it('sizes the task list by its edge, and gives it back on a double-click', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(420)
+    await openTasks()
+    const edge = screen.getByRole('separator', { name: 'Resize the task list' })
+    const width = () => document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--tasks-width')
+    expect(width()).toBe('420px')
+    fireEvent.pointerDown(edge, { button: 0, clientX: 420 })
+    fireEvent.pointerMove(edge, { clientX: 500 })
+    fireEvent.pointerUp(edge)
+    expect(width()).toBe('500px')
+    fireEvent.doubleClick(edge)
+    expect(width()).toBe('420px')
   })
 
   it('shows what is upcoming, what has no day and each list with ⌘2, ⌘3 and ⌘4, and steps in their task', async () => {

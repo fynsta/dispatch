@@ -1,11 +1,12 @@
 import { AlignLeft, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
-import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { forwardRef, Fragment, useEffect, type ComponentProps,useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo, type Task } from './api'
 import { addDays, daysOf, isAllDay, layoutDay, meetingName, minuteOn, minutesOfDay, msOf, onDay, ruleText, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
 import { ContextMenu } from './ContextMenu'
+import { Sash } from './Sash'
 import { named } from './Palette'
 import { titled, useKey } from './keys'
 import { tasksOnDay } from './tasks'
@@ -862,8 +863,10 @@ export const CalendarView = forwardRef<
     onBookingLink?: () => void
     /** The tasks shown on their days, unless Settings leaves them out. */
     tasks?: CalendarTasks
+    /** What sizes the event opened beside the calendar by its edge (see `sash` in App). */
+    eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, onBookingLink, tasks }, ref) {
+>(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, onBookingLink, tasks, eventSash }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -1137,6 +1140,7 @@ export const CalendarView = forwardRef<
             </div>
           )}
           {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
+          {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
           {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} />}
         </div>
       )}

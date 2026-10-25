@@ -7,6 +7,8 @@ const NAMES: Record<string, string> = {
   list: phrase('Resize the list'),
   'person panel': phrase('Resize the person panel'),
   day: phrase('Resize the day'),
+  event: phrase('Resize the event'),
+  tasks: phrase('Resize the task list'),
 }
 
 type Props = {

@@ -195,7 +195,13 @@ const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> =
   listHeight: [320, 140, 900],
   person: [288, 240, 480],
   day: [288, 240, 480],
+  event: [340, 280, 560],
+  tasks: [420, 280, 640],
 }
+// The least the calendar keeps beside an event opened in it.
+const CALENDAR_WIDTH = 480
+// The least a task's detail keeps beside the list in Tasks.
+const TASK_DETAIL_WIDTH = 320
 // The narrowest a conversation gets with the person panel or the day beside it, and with the list on its left; the
 // lowest it gets under the list. With less room, the panel shows over it, and mail opens in the list's place.
 const READER_WIDTH = 640
@@ -1962,6 +1968,8 @@ export function App() {
           '--list-height': `${listHeight}px`,
           '--person-width': `${sizeOf('person')}px`,
           '--day-width': `${sizeOf('day')}px`,
+          '--event-width': `${sizeOf('event')}px`,
+          '--tasks-width': `${sizeOf('tasks')}px`,
         } as CSSProperties
       }
     >
@@ -2181,9 +2189,10 @@ export function App() {
               onManage={() => openSettings('calendars')}
               onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
               tasks={tasks.calendarTasks}
+              eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} />
+            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
