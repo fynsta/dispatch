@@ -1,0 +1,6 @@
+{
+  "account": { "kind": "google", "name": "Jan Weller", "email": "jan@test.local" },
+  "messages": [
+    { "from": "Anna <anna@test.local>", "subject": "A quieter inbox", "text": "See you on Tuesday.", "minutesAgo": 20 }
+  ]
+}

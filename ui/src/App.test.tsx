@@ -16,7 +16,7 @@ describe('starting', () => {
     await start(inbox())
     command('About Dispatch')
     const about = screen.getByRole('dialog', { name: 'About Dispatch' })
-    expect(about).toHaveTextContent('Dispatch 0.2.0')
+    expect(about).toHaveTextContent('Version 0.2.0')
     expect(within(about).getByRole('link', { name: 'AGPL-3.0-or-later' })).toHaveAttribute('href', 'https://www.gnu.org/licenses/agpl-3.0.html')
     expect(within(about).getByRole('link', { name: 'Source code' })).toHaveAttribute('href', '/source')
     fireEvent.keyDown(about, { key: 'Escape' })

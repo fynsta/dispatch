@@ -62,7 +62,7 @@ describe('the German table', () => {
 
   it('shows no heading, label or button written in English alone', () => {
     // Text between tags that isn't marked, as <h2>AI</h2> once was; names that are the same in every language are let through.
-    const NAMES = new Set(['Dispatch', 'Whisper'])
+    const NAMES = new Set(['Dispatch', 'Whisper', '© 2026 Fynn Starke'])
     const bare = Object.entries(SOURCES).flatMap(([file, source]) =>
       [...source.matchAll(/<(h[1-4]|label|button|summary|legend|th|figcaption|p|span|li)(?:\s[^>]*)?>([^<>{}]*[A-Za-z]{2,}[^<>{}]*)<\/\1>/g)]
         .map((m) => m[2].trim())

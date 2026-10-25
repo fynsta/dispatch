@@ -3543,6 +3543,92 @@ a.file:hover {
   right: 14px;
 }
 
+/* About: the app first, its source within reach, and the small print at the foot. */
+.sheet.about {
+  width: min(384px, 92vw);
+  padding: 0;
+  border-radius: 16px;
+}
+
+.about-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 28px 28px;
+  text-align: center;
+}
+
+.about-icon {
+  display: block;
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.sheet.about h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.sheet.about .about-version {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet.about .about-description {
+  margin: 18px 0 22px;
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.about-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about-source:hover {
+  color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.about-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--sidebar);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.about-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.about-footer a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
 /* Settings: its sections down the side, the one picked beside them, the window the same size whichever it is. */
 .sheet.settings {
   width: min(920px, 94vw);

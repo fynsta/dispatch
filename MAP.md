@@ -201,7 +201,8 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
 
 - Code license: `LICENSE` (AGPL-3.0-or-later), `NOTICE` (scope and separate data licenses), `package.json`.
   `/source` in `server/index.js` links to the corresponding source (`DISPATCH_SOURCE_URL` for modified deployments),
-  from `ui/src/About.tsx` (About Dispatch, the `about` menu/palette command) and all public `bookpage.js` pages;
+  from `ui/src/About.tsx` (About Dispatch, the `about` menu/palette command; `.about` in `styles.css`, the app's existing
+  `assets/icon.svg`; filmed by `scripts/demo/examples/about-dispatch.js`) and all public `bookpage.js` pages;
   `deploy/nginx.conf` passes that public offer through. Mail settings stay in `Settings.tsx`.
 
 - Website: `site/` (`index.html`, `reference.html` (the overview) with a page for each part in `reference/`, `privacy.html`, `terms.html`, `images/`), deployed by
