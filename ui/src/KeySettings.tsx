@@ -28,6 +28,8 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   const [said, setSaid] = useState('')
   const [filter, setFilter] = useState('')
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // The keys shortcuts took from others while Settings is open: whose they were, and who has them now, to give them back.
+  const lent = useRef<{ key: string; from: string; to: string }[]>([])
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => () => clearTimeout(wait.current), [])
@@ -41,6 +43,33 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   /** Names as the sentences that take a key from them join them: “Star’s or Snooze’s”. */
   const either = (ids: string[]) => ids.map(label).join(t('’s or '))
 
+  /** Takes `key` from the shortcuts it clashes with in `next`, as `id` takes it, and remembers whose it was. */
+  function take(next: Keymap, id: string, key: string) {
+    const others = clashes(next, id, key)
+    for (const other of others) {
+      const lost = next[other].filter((k) => k === key || k.startsWith(`${key} `) || key.startsWith(`${k} `))
+      next[other] = next[other].filter((k) => !lost.includes(k))
+      lent.current.push(...lost.map((k) => ({ key: k, from: other, to: id })))
+    }
+    return others
+  }
+
+  /** Gives back the keys `id` has let go of (`dropped`) to those it took them from, where nothing else has them now. */
+  function giveBack(next: Keymap, id: string, dropped: string[]) {
+    const back: string[] = []
+    lent.current = lent.current.filter((l) => {
+      if (l.to !== id || !dropped.includes(l.key)) return true
+      if (clashes(next, l.from, l.key).length || next[l.from].includes(l.key)) return false
+      next[l.from] = [...next[l.from], l.key]
+      back.push(l.from)
+      return false
+    })
+    return [...new Set(back)]
+  }
+
+  /** What is said of the shortcuts that got a key back. */
+  const gotBack = (ids: string[]) => (ids.length ? t('{others}’s key is back', { others: either(ids) }) : '')
+
   /** Gives `key` to the shortcut being recorded, in place of the key it replaces, and takes it from any it clashes with. */
   function give({ id, replacing }: Recording, key: string) {
     setRecording(null)
@@ -48,12 +77,13 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     if (why) return setSaid(why)
     const mine = keymap[id] ?? []
     if (mine.includes(key) && key !== replacing) return setSaid(t('{key} is already {name}’s', { key: spoken(key), name: label(id) }))
-    const others = clashes(keymap, id, key)
     const next: Keymap = { ...keymap }
-    for (const other of others) next[other] = next[other].filter((k) => k !== key && !k.startsWith(`${key} `) && !key.startsWith(`${k} `))
+    const others = take(next, id, key)
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]
+    // A key it let go of for this one goes back to whom it was taken from.
+    const back = replacing ? giveBack(next, id, [replacing]) : []
     onSave(changesOf(next))
-    setSaid(others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spoken(key), name: label(id), others: either(others) }) : '')
+    setSaid([others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spoken(key), name: label(id), others: either(others) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
   function onRecordKey(e: KeyboardEvent) {
@@ -74,17 +104,19 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   }
 
   function remove(id: string, key: string) {
-    onSave(changesOf({ ...keymap, [id]: keymap[id].filter((k) => k !== key) }))
-    setSaid(keymap[id].length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }))
+    const next: Keymap = { ...keymap, [id]: keymap[id].filter((k) => k !== key) }
+    const back = giveBack(next, id, [key])
+    onSave(changesOf(next))
+    setSaid([keymap[id].length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }), gotBack(back)].filter(Boolean).join(' '))
   }
 
   /** Gives a shortcut its own keys back, taking them from any other that has them since. */
   function reset(id: string) {
     const next: Keymap = { ...keymap, [id]: DEFAULT_KEYMAP[id] }
-    const taken = DEFAULT_KEYMAP[id].flatMap((key) => clashes(next, id, key).map((other) => [other, key] as const))
-    for (const [other, key] of taken) next[other] = next[other].filter((k) => k !== key && !k.startsWith(`${key} `) && !key.startsWith(`${k} `))
+    const taken = DEFAULT_KEYMAP[id].flatMap((key) => take(next, id, key))
+    const back = giveBack(next, id, keymap[id].filter((k) => !DEFAULT_KEYMAP[id].includes(k)))
     onSave(changesOf(next))
-    setSaid(taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken.map(([o]) => o))]) }) : '')
+    setSaid([taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken)]) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
   const words = filter.trim().toLowerCase()

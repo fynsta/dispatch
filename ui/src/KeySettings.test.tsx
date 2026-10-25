@@ -51,6 +51,51 @@ describe('Settings → Shortcuts', () => {
     expect(said()).toBe('S is Done (archive)’s now, no longer Star’s')
   })
 
+  it('gives a key back to the shortcut it was taken from when the one that took it lets it go', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(keysOf('Star')).toEqual([])
+    // Replaced by another key, Done lets go of S.
+    fireEvent.click(button('Change S for Done (archive)'))
+    press('y', { metaKey: true })
+    expect(keysOf('Star')).toEqual(['S'])
+    expect(said()).toBe('Star’s key is back')
+    expect(onSave).toHaveBeenLastCalledWith({ done: ['E', '⌘Y'] })
+  })
+
+  it('gives it back when the one that took it is reset or has it removed', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    fireEvent.click(button('Remove S from Done (archive)'))
+    expect(onSave).toHaveBeenLastCalledWith({})
+    expect(keysOf('Star')).toEqual(['S'])
+    // A key the user removed from Star themselves is not given back by someone else letting go of it.
+    fireEvent.click(button('Remove S from Star'))
+    fireEvent.click(button('Add a key to Done (archive)'))
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    fireEvent.click(button('Reset Done (archive)'))
+    expect(keysOf('Star')).toEqual([])
+  })
+
+  it('gives it back when the shortcut that took it is reset', () => {
+    setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(keysOf('Star')).toEqual([])
+    fireEvent.click(button('Reset Done (archive)'))
+    expect(keysOf('Done (archive)')).toEqual(['E'])
+    expect(keysOf('Star')).toEqual(['S'])
+  })
+
   it('makes a sequence of two keys pressed one after the other', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Show original'))
