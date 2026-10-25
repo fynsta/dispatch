@@ -90,7 +90,10 @@ export const blankDraft =(accountId: string, signature?: string): Draft => ({
 })
 
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
-const prefixed = (prefix: string, subject: string) => (subject.toLowerCase().startsWith(prefix.toLowerCase()) ? subject : `${prefix} ${subject}`)
+// What mail apps put before the subject of a reply or a forward, in English, German and a few others, which another is not put before.
+const PREFIXES = { 'Re:': 'Re|AW|Antw|Antwort|SV|R', 'Fwd:': 'Fwd|Fw|WG|TR' }
+const prefixed = (prefix: keyof typeof PREFIXES, subject: string) =>
+  new RegExp(`^\\s*(?:${PREFIXES[prefix]})\\s*(?:\\[\\d+\\])?\\s*:`, 'i').test(subject) ? subject : `${prefix} ${subject}`
 const when = (message: Message) => new Date(message.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** What is inside a message's <body>, without the <head> whose styles would reach beyond the quote. */

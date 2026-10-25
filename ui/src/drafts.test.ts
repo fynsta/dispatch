@@ -94,6 +94,15 @@ describe('replyDraft', () => {
     expect(replyDraft('forward', message({ subject: 'FWD: Lunch' }), account).subject).toBe('FWD: Lunch')
   })
 
+  it('does not put Re: before AW: or Antwort:, nor Fwd: before WG: or FW:, as German and other mail apps write them', () => {
+    for (const subject of ['AW: Lunch', 'Antwort: Lunch', 'SV: Lunch', 'Re[2]: Lunch', 'Re : Lunch']) expect(replyDraft('reply', message({ subject }), account).subject).toBe(subject)
+    for (const subject of ['WG: Lunch', 'FW: Lunch', 'TR: Lunch']) expect(replyDraft('forward', message({ subject }), account).subject).toBe(subject)
+    // A reply to a forward, and the other way round, still say so.
+    expect(replyDraft('reply', message({ subject: 'WG: Lunch' }), account).subject).toBe('Re: WG: Lunch')
+    expect(replyDraft('forward', message({ subject: 'AW: Lunch' }), account).subject).toBe('Fwd: AW: Lunch')
+    expect(replyDraft('reply', message({ subject: 'Reunion' }), account).subject).toBe('Re: Reunion')
+  })
+
   it('answers the Reply-To address over the sender', () => {
     const draft = replyDraft('reply', message({ replyTo: [{ name: 'List', address: 'list@example.com' }] }), account)
     expect(draft.to).toBe('List <list@example.com>')
