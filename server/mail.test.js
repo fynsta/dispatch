@@ -1434,6 +1434,20 @@ describe('watch', () => {
     expect(host.clients.size).toBe(1)
   })
 
+  it('waits longer for each time it signs in but cannot open the inbox', async () => {
+    vi.useFakeTimers()
+    host.failOpen = 2
+    mail.watch(imapAccount(), () => {})
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(watcherOf(host)).toHaveLength(2)
+    // The second failed too: the third comes after a minute, not half of one.
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(watcherOf(host)).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(watcherOf(host)).toHaveLength(3)
+  })
+
   it('passes on mail that came while its connection was down, as late, once it is back', async () => {
     vi.useFakeTimers()
     host.add('INBOX', { subject: 'Before' })

@@ -1487,7 +1487,6 @@ export function watch(account, onNew, onChange) {
       client = await connect(account, undefined, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
       if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
       watcher.client = client
-      watcher.failures = 0
       client.on('close', () => retry())
       client.on('expunge', () => onChange?.(account))
       client.on('flags', () => onChange?.(account))
@@ -1514,6 +1513,8 @@ export function watch(account, onNew, onChange) {
           .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })
       const inbox = await client.mailboxOpen('INBOX')
+      // Signed in is not yet watching: a host that lets it in and fails on the inbox goes on being tried after longer waits.
+      watcher.failures = 0
       // What came while the connection before this one was down is handled as new mail is, but `late`, for it to be told of
       // only if it is recent. Not in an inbox whose UIDs have changed since: they say nothing then.
       const { known: was, validity } = watcher
