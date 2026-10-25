@@ -248,6 +248,17 @@ describe('starting', () => {
     expect(await screen.findByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
   })
 
+  it('opens the settings for Language and for Notifications from ⌘K', async () => {
+    await start(inbox())
+    runCommand('Language')
+    expect(await screen.findByRole('heading', { name: 'General' })).toBeInTheDocument()
+    expect(screen.getByText('Deutsch')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'General' })).toBeNull())
+    runCommand('Notifications')
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+  })
+
   it('has you make a folder of your own before coloring one, as Inbox and the others take no color', async () => {
     const server = inbox()
     server.folders.a1 = FOLDERS.filter((f) => f.role)

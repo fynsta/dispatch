@@ -294,6 +294,8 @@ export default {
   'Hide person panel': 'Personenbereich ausblenden',
   'Show person panel': 'Personenbereich einblenden',
   Appearance: 'Erscheinungsbild',
+  Language: 'Sprache',
+  Notifications: 'Mitteilungen',
   'Open mail in place of the list': 'E-Mails anstelle der Liste öffnen',
   'Open mail to the right of the list': 'E-Mails rechts neben der Liste öffnen',
   'Open mail below the list': 'E-Mails unter der Liste öffnen',

@@ -79,6 +79,7 @@ describe('rank', () => {
     expect(names(items, 'dark')).toEqual(['Appearance', 'Search'])
     expect(names(items, 'theme')).toEqual(['Appearance', 'Search'])
     expect(names(items, 'look')).toEqual(['Search', 'Appearance'])
+    expect(names(items, 'dunkel')).toEqual(['Appearance', 'Search'])
   })
 
   it('puts a name that is what is typed before a longer one that starts with it', () => {

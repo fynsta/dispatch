@@ -1769,6 +1769,8 @@ export function App() {
     ...(shownPerson ? people.personCommands(shownPerson) : []),
     { id: 'settings', label: t('Settings'), group: t('Settings'), keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: t('Appearance'), group: t('Settings'), run: () => openSettings('appearance') },
+    { id: 'language', label: t('Language'), group: t('Settings'), run: () => openSettings('general') },
+    { id: 'notifications', label: t('Notifications'), group: t('Settings'), run: () => openSettings('notifications') },
     { id: 'saved-searches', label: t('Saved searches'), group: t('Settings'), run: () => openSettings('searches') },
     ...(
       [

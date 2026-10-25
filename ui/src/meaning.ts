@@ -52,7 +52,7 @@ export const WORDS: string[][] = [
   ['booking', 'availability', 'calendly', 'appointment', 'buchung', 'buchungslink', 'verfügbarkeit'],
   ['window', 'fenster'],
   ['sidebar', 'panel', 'navigation', 'seitenleiste'],
-  ['look', 'appearance', 'theme', 'dark', 'light', 'darstellung', 'aussehen', 'design'],
+  ['look', 'appearance', 'theme', 'dark', 'light', 'darstellung', 'aussehen', 'design', 'dunkel', 'hell', 'erscheinungsbild'],
   ['update', 'upgrade', 'version', 'aktualisierung'],
   ['attachment', 'attachments', 'files', 'anhang', 'anhänge', 'dateien'],
   ['label', 'labels', 'tag', 'tags', 'etikett', 'etiketten'],
