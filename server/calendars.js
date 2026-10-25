@@ -460,9 +460,10 @@ const timed = (query) => /(^|\s)-?(before|after|since|older_than|newer_than):/i.
 
 /**
  * The events of the shown calendars a search finds, in query.js's words (`matchesEvent`): of each, its next occurrence
- * the search finds, else its last one; those to come first, soonest first, then those past, latest first.
+ * the search finds, else its last one; those to come first, soonest first, then those past, latest first. Calendars of
+ * the sources (account IDs) in `except` are left out.
  */
-export function search(query, now = new Date()) {
+export function search(query, now = new Date(), { except = [] } = {}) {
   if (!query.trim()) return []
   const window = kept(now.getTime())
   const skip = new Set(calendarChoices().hidden)
@@ -472,7 +473,7 @@ export function search(query, now = new Date()) {
   const coming = []
   const past = []
   for (const resource of data().prepare('SELECT calendar, href, ics FROM resources').all()) {
-    if (skip.has(resource.calendar)) continue
+    if (skip.has(resource.calendar) || except.includes(sources[resource.calendar])) continue
     for (const event of eventsOf(resource)) {
       // Those outside the kept span, worked out a few years either side.
       const all =

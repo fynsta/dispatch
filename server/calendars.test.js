@@ -234,6 +234,11 @@ describe('searching events', () => {
     expect(summaries(calendars.search(`after:${day(soon + 4 * DAY)} before:${day(soon + 6 * DAY)}`))).toEqual(['Leaving party'])
   })
 
+  it('leaves out the calendars of the sources it is told to, as AI is not to read an account that is left out', () => {
+    expect(summaries(calendars.search('standup', new Date(), { except: ['some-account'] }))).toEqual(['Standup'])
+    expect(calendars.search('standup', new Date(), { except: [team.source] })).toEqual([])
+  })
+
   it('says an event found was called off', () => {
     expect(calendars.search('party')).toEqual([expect.objectContaining({ summary: 'Leaving party', status: 'cancelled' })])
   })

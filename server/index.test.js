@@ -2850,6 +2850,47 @@ describe('AI', () => {
     }
   })
 
+  it('searches no calendar of an account left out, nor names one to the model', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const work = account('me@work.org')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [work.id] }, 'PUT')
+    const searched = []
+    const search = vi.spyOn(calendars, 'search')
+    const list = vi.spyOn(calendars, 'list').mockReturnValue([
+      { id: 'c1', source: me.id, name: 'Private', hidden: false },
+      { id: 'c2', source: work.id, name: 'Board', hidden: false },
+    ])
+    mail.search.mockResolvedValue([])
+    stub.requests = []
+    stub.reply = () => 'meeting'
+    try {
+      await streamOf('ai/ask', { question: 'when is the board meeting?' })
+      await api('ai/query', { text: 'the board meeting' })
+      searched.push(...search.mock.calls)
+    } finally {
+      search.mockRestore()
+      list.mockRestore()
+    }
+    expect(searched.length).toBeGreaterThan(0)
+    for (const call of searched) expect(call[2]).toEqual({ except: [work.id] })
+    const told = JSON.stringify(stub.requests.map((r) => r.body.messages))
+    expect(told).toContain('Private')
+    expect(told).not.toContain('Board')
+  })
+
+  it('names no account left out to the model as the owner of a summary of something that is no account’s', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    account('me@work.org', { name: 'Work Person' })
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [me.id] }, 'PUT')
+    stub.requests = []
+    stub.reply = () => 'A post.'
+    const items = [{ accountId: 'feeds', folder: 'INBOX', uid: 1, messageId: '<1@feeds.dispatch.invalid>', from: { name: 'Blog' }, to: [], date: '2026-10-20T10:00:00Z', snippet: 'A post' }]
+    await streamOf('ai/summary', { items, subject: 'A post' })
+    await streamOf('ai/tasks', { items, subject: 'A post' })
+    expect(JSON.stringify(stub.requests.map((r) => r.body))).not.toContain('me@example.com')
+    expect(stub.requests.length).toBeGreaterThan(0)
+  })
+
   it('says why it cannot write, before or while it does', async () => {
     const me = account('me@example.com')
     await api('ai', { on: false }, 'PUT')

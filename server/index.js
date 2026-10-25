@@ -2296,7 +2296,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     } catch (error) {
       return refuse(res, error)
     }
-    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? listAccounts()[0] ?? { email: '' }
+    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? forAi()[0] ?? { email: '' }
     const key = keyOf(items)
     await streamed(res, 'summarize', async (signal, say) => {
       const kept = !question.trim() && cache.summaryOf(owner.id, key)
@@ -2337,7 +2337,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     } catch (error) {
       return refuse(res, error)
     }
-    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? listAccounts()[0] ?? { email: '' }
+    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? forAi()[0] ?? { email: '' }
     const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })))
     const text = await ai.answer({ ...suggestingTasks({ subject, messages }, owner), feature: 'suggest tasks', quick: true, maxTokens: 1000 })
     res.json({ suggestions: tasksIn(text) })
@@ -2357,7 +2357,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const accounts = forAi()
     const me = accounts[0] ?? { email: '' }
     const search = (query) => searchMail(accounts, query)
-    const searchEvents = (query) => calendars.search(query)
+    const searchEvents = (query) => calendars.search(query, new Date(), { except: ai.state().left })
     const read = (list) => Promise.all(list.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))
     await streamed(res, 'ask', async (signal, say) => {
       const queries = await searchesFor(question, accounts, { many: true, signal })
@@ -2431,7 +2431,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       me: accounts.map((a) => ({ name: a.name, email: a.email })),
       people: [...people.values()].sort((a, b) => b.count - a.count),
       folders,
-      calendars: calendarOn() ? calendars.list().filter((c) => !c.hidden).map((c) => c.name) : [],
+      calendars: calendarOn() ? calendars.list().filter((c) => !c.hidden && !ai.state().left.includes(c.source)).map((c) => c.name) : [],
       searches: (settings().searches ?? []).map((s) => ({ name: s.name, query: s.query })),
     })
   }
@@ -2448,7 +2448,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
     log.aiTrace(many ? 'asked' : 'searched', { question })
     if (!tries.length) return []
-    const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(accounts, query), events: calendarOn() ? calendars.search(query) : [] })))
+    const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(accounts, query), events: calendarOn() ? calendars.search(query, new Date(), { except: ai.state().left }) : [] })))
     for (const { query, mail, events } of tried) log.aiTrace('tried', { query, messages: mail.length, events: events.length })
     const kept = queriesIn(await ai.answer({ ...refining(question, tried, { many, context }), ...asked, feature: many ? 'ask: search again' : 'search again' }, signal), many)
     const searches = kept.length ? kept : tries.slice(0, many ? 3 : 1)
