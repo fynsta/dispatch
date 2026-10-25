@@ -54,8 +54,10 @@ export const isAddress = (entry: string) => /^[^\s@<>",]+@[^\s@<>",]+$/.test(ent
 
 /** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
 export function firstName(to: string) {
-  const first = to.split(',')[0].trim()
-  const name = first.match(/^"?([^"<]+?)"?\s*</)?.[1] ?? first.split('@')[0].split(/[._-]/)[0]
+  const first = recipients(to)[0] ?? ''
+  const named = first.match(/^"?([^"<]+?)"?\s*</)?.[1]
+  // "Weber, Jonas" is written surname first.
+  const name = named ? (named.split(',')[1] ?? named) : first.split('@')[0].split(/[._-]/)[0]
   const word = name.trim().split(/\s+/)[0] ?? ''
   return word && word[0].toUpperCase() + word.slice(1)
 }

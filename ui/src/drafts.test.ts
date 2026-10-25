@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
 import { markdownToHtml } from '../../server/markdown.js'
-import { blankDraft, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -191,6 +191,18 @@ describe('replyDraft', () => {
   it('starts without a signature when the account has none', () => {
     const m = message({ text: 'Hi' })
     expect(replyDraft('reply', m, account).text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Hi`)
+  })
+})
+
+describe('firstName', () => {
+  it('is the first word of the first recipient’s name, or else of their address', () => {
+    expect(firstName('Anna Schmidt <anna@example.com>, ben@example.com')).toBe('Anna')
+    expect(firstName('anna.schmidt@example.com')).toBe('Anna')
+  })
+
+  it('is the given name of one written "Surname, Given", as a reply puts it', () => {
+    expect(firstName('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
+    expect(firstName('Weber, Jonas <jonas@example.com>')).toBe('Jonas')
   })
 })
 
