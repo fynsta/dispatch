@@ -73,6 +73,11 @@ describe('formatting written as Markdown', () => {
     expect(plainAsMarkdown('2. Mai passt\n\n*wichtig*, see https://example.com/_a_.')).toBe('2\\. Mai passt\n\n\\*wichtig\\*, see https://example.com/_a_.')
   })
 
+  it('keeps an indented line from being a list, quote or heading, as one that is not indented', () => {
+    expect(plainAsMarkdown('  - item\n  # comment\n 1) one\n  > said')).toBe('  \\- item\n  \\# comment\n 1\\) one\n  \\> said')
+    for (const line of ['  - item', '  # comment', '  1) one']) expect(parseMarkdown(plainAsMarkdown(line)).firstChild!.type).toBe(p)
+  })
+
   it('writes images', () => {
     expect(md(doc.create(null, p.create(null, image.create({ src: 'cid:x@dispatch', alt: 'a [b]' }))))).toBe('![a b](cid:x@dispatch)')
   })

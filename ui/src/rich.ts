@@ -390,7 +390,9 @@ export function serialize(doc: Node): Written {
       const inLink = open.some((m) => m.type.name === 'link')
       const chars = piece.text
       const following = nextPiece?.text?.[0] ?? ''
-      const leading = markdown.length === lineStart ? lineSyntax(chars) : -1
+      // Spaces before it, which are a piece of their own, don't make a list, quote or heading of a line any less.
+      const before = markdown.slice(lineStart)
+      const leading = /^ *$/.test(before) ? Math.max(lineSyntax(before + chars) - before.length, -1) : -1
       write(chars, piece.pm, (at) => {
         const c = chars[at]
         const prev = at ? chars[at - 1] : markdown.slice(lineStart).slice(-1)
