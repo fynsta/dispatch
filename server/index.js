@@ -342,6 +342,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
         if (uidvalidity) rules.ran(account, uidvalidity, arrived)
         announce(account, messages, { late })
+        // Mail that all went to Done or a folder is no news, but a list that loaded while it was still in the inbox has it yet.
+        if (!messages.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
         // What stays in the inbox, which the watcher keeps in the copy.
         return messages
       }, changed)

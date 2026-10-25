@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startAiStub } from '../test/ai-stub.js'
 import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
-import { getSecret, listAccounts, saveAccount, saveAddressBooks, saveJobs, setSecret, settings } from './accounts.js'
+import { getSecret, listAccounts, saveAccount, saveAddressBooks, saveJobs, saveMuted, setSecret, settings } from './accounts.js'
 import * as booking from './booking.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => {
       discardDraft: fn(async () => {}),
       saveDraft: fn(async () => ({ folder: 'Drafts', uid: 1 })),
       listHeaders: fn(async () => ''),
+      refresh: fn(async () => {}),
       setFlag: fn(async () => {}),
       move: fn(async () => null),
       restore: fn(async () => []),
@@ -1668,6 +1669,20 @@ describe('events', () => {
     expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
     await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('2'))
+    stream.close()
+  })
+
+  it('tells the window when muted mail has gone to Done, though none stays in the inbox, for the list may show it already', async () => {
+    const one = account('one@example.com')
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    saveMuted([{ id: 'm1', accountId: one.id, threadId: null, ids: ['<first@example.com>'], subject: 'Offsite' }])
+    const stream = await events()
+    const reply = { id: `${one.id}:INBOX:5`, uid: 5, messageId: '<reply@example.com>', parents: ['<first@example.com>'] }
+    expect(await onNew(watched, [reply])).toEqual([])
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
+    expect(mail.move).toHaveBeenCalledWith(watched, 'INBOX', [{ uid: 5, messageId: '<reply@example.com>' }], { role: 'archive' })
+    expect(caller.onNewMail).not.toHaveBeenCalled()
     stream.close()
   })
 
