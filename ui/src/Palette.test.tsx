@@ -134,6 +134,16 @@ describe('Palette', () => {
     expect(log).toEqual(['close', 'run inbox-a'])
   })
 
+  it('leaves the keys of an input method’s composition to it, as ↵ taking a candidate', () => {
+    const { log } = setup()
+    const field = screen.getByPlaceholderText('Type a command or folder…')
+    // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
+    for (const key of ['Enter', 'Escape', 'ArrowDown']) fireEvent.keyDown(field, { key, isComposing: true, keyCode: 229 })
+    expect(log).toEqual([])
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 13 })
+    expect(log).toEqual(['close', 'run compose'])
+  })
+
   it('does nothing on Enter when nothing matches', async () => {
     const { log, user } = setup()
     await user.keyboard('zzz{Enter}')

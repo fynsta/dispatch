@@ -101,6 +101,8 @@ export function Palette({
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    // Keys of an input method's composition are its own: ↵ takes the candidate, ↑ and ↓ choose one, Esc drops it.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, matches.length - 1))
     else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
     else if (e.key === 'Enter') run(matches[index])
