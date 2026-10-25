@@ -1653,6 +1653,14 @@ export function App() {
           { id: 'delete', label: t('Delete'), group: t('Actions'), keys: k('delete'), run: () => remove(targets(), tn(targets().length, 'Deleted', '{n} deleted')) },
         ]
       : []),
+    // Answering what is shown: the conversation read, or the one under the cursor.
+    ...(mailOnly && current
+      ? [
+          { id: 'reply', label: t('Reply'), group: t('Actions'), keys: k('reply'), run: () => reply('reply', false, answering()) },
+          { id: 'reply-all', label: t('Reply all'), group: t('Actions'), keys: k('reply-all'), run: () => reply('all', false, answering()) },
+          { id: 'forward', label: t('Forward'), group: t('Actions'), keys: k('forward'), run: () => reply('forward', false, answering()) },
+        ]
+      : []),
     ...(mailOnly
       ? [
           { id: 'move', label: t('Move to folder'), group: t('Actions'), keys: k('move'), run: () => chooseFolder(targets()) },

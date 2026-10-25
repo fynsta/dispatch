@@ -927,6 +927,17 @@ describe('printing', () => {
     expect(keyOf('Refresh')).toHaveTextContent('⌘R')
   })
 
+  it('offers Reply, Reply all and Forward in the palette with their keys, and Reply opens the composer', async () => {
+    await reading({})
+    press('k', { metaKey: true })
+    const keyOf = (name: string) => palette().getByText(name).closest('.palette-item')!.querySelector('kbd')
+    expect(keyOf('Reply')).toHaveTextContent('R')
+    expect(keyOf('Reply all')).toHaveTextContent('A')
+    expect(keyOf('Forward')).toHaveTextContent('F')
+    fireEvent.click(palette().getByText('Reply'))
+    await waitFor(() => expect(document.querySelector('.composer')).not.toBeNull())
+  })
+
   it('offers neither in a browser', async () => {
     const server = await reading({})
     press('p', { metaKey: true })
