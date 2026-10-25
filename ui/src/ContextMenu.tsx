@@ -32,7 +32,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
   }
   const left = Math.min(x, window.innerWidth - 260)
-  const top = Math.min(y, window.innerHeight - items.length * 32 - 24)
+  const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - 24))
   // On the page itself, so no ancestor's transform or animation moves it away from the pointer.
   return createPortal(
     <div
