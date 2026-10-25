@@ -2277,6 +2277,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         const holders = id ? cache.accountsWith(String(id)) : []
         if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
       }
+      // Without a quote in the draft, as with plain-text mail and no signature to tell it by, the reply is given the mail
+      // it answers (or the forward the mail it passes on) from the copy on this Mac, in an account that may be read.
+      const id = draft.inReplyTo || draft.forwarding
+      if (id && !draft.quote && !draft.original) {
+        const holder = cache.accountsWith(String(id)).find((a) => !left.has(a))
+        const found = holder && cache.withMessageId(holder, String(id))
+        if (found) draft.original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
+      }
     } catch (error) {
       return refuse(res, error)
     }

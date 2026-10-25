@@ -2850,6 +2850,29 @@ describe('AI', () => {
     }
   })
 
+  it('gives a reply the mail it answers from the copy on this Mac, where the draft carries no quote of it', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const work = account('me@work.org')
+    await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-original-'))
+    cache.open(dir)
+    const kept = (uid, messageId) => ({ uid, messageId, parents: [], threadId: null, from: { name: 'Anna', address: 'anna@example.com' }, to: [], cc: [], bcc: [], subject: 'Lunch', date: '2026-10-01T10:00:00Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '' })
+    try {
+      cache.put(me.id, 'INBOX', [kept(7, '<lunch@x>')])
+      cache.put(work.id, 'INBOX', [kept(8, '<secret@x>')])
+      mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Can we meet on Thursday?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch?'))
+      stub.requests = []
+      expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<lunch@x>' })).status).toBe(200)
+      const prompt = stub.requests[0].body.messages[1].content
+      expect(prompt).toContain('<mail>\nCan we meet on Thursday?\n</mail>')
+      expect(prompt).toContain('Write a reply to the last message in <mail>.')
+      // Mail only an account left out holds is refused above, never looked up here.
+      expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<secret@x>' })).status).toBe(409)
+    } finally {
+      cache.close()
+    }
+  })
+
   it('searches no calendar of an account left out, nor names one to the model', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
