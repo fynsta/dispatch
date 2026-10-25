@@ -77,7 +77,55 @@ export function trackersIn(html: string): Tracker[] {
     const by = trackerOf(src)
     if (by) found.set(src, { url: src, by })
   }
+  // What the patterns above cannot read, as a browser's parser does: a > inside an attribute, a srcset, an image button, a
+  // poster, an SVG image, a source of a picture, image-set() and addresses written with entities.
+  if (html.includes('//')) {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    for (const { url, img } of loadsOf(doc)) {
+      if (found.has(url)) continue
+      const by = trackerOf(url, img)
+      if (by) found.set(url, { url, by })
+    }
+    for (const element of doc.querySelectorAll('style, [style]')) {
+      for (const url of cssUrls(element.localName === 'style' ? (element.textContent ?? '') : (element.getAttribute('style') ?? ''))) {
+        const by = !found.has(url) && trackerOf(url)
+        if (by) found.set(url, { url, by })
+      }
+    }
+  }
   return [...found.values()]
+}
+
+// The attributes whose address a page asks the web for: `href` only on an SVG image.
+const LOADING = ['src', 'poster', 'background', 'data']
+const IMAGE_SET = /image-set\(([^()]*)\)/gi
+const QUOTED = /"([^"]*)"|'([^']*)'/g
+
+/** The addresses in CSS that it asks the web for: url() and the strings of image-set(). */
+function cssUrls(css: string) {
+  const urls: string[] = []
+  for (const match of css.matchAll(URL_OF)) urls.push((match[1] ?? match[2] ?? match[3] ?? '').trim())
+  for (const set of css.matchAll(IMAGE_SET)) for (const quoted of set[1].matchAll(QUOTED)) urls.push((quoted[1] ?? quoted[2]).trim())
+  return urls.filter((url) => REMOTE.test(url))
+}
+
+/** Every address from the web a parsed page would load, with the image it is of, and how to take it out. */
+function loadsOf(doc: Document) {
+  const loads: { url: string; img?: HTMLImageElement; remove: () => void }[] = []
+  for (const element of doc.querySelectorAll('*')) {
+    const img = element instanceof HTMLImageElement ? element : undefined
+    const remove = (attribute: string) => () => (img ? element.remove() : element.removeAttribute(attribute))
+    for (const attribute of [...LOADING, ...(element.localName === 'image' ? ['href', 'xlink:href'] : [])]) {
+      const url = element.getAttribute(attribute)?.trim() ?? ''
+      if (REMOTE.test(url)) loads.push({ url, img, remove: remove(attribute) })
+    }
+    // A srcset lists addresses with sizes; one of them a tracker takes the whole set.
+    for (const candidate of (element.getAttribute('srcset') ?? '').split(',')) {
+      const url = candidate.trim().split(/\s+/)[0] ?? ''
+      if (REMOTE.test(url)) loads.push({ url, img, remove: remove('srcset') })
+    }
+  }
+  return loads
 }
 
 /** Who counts an image as mail opened: a company known to, or the site of an image too small or hidden to be seen. */
@@ -113,10 +161,31 @@ export function withoutTrackers(html: string, trackers: Tracker[]) {
   if (!trackers.length) return html
   const urls = new Set(trackers.map((tracker) => tracker.url))
   const tracking = (...match: (string | undefined)[]) => urls.has(unentity(match[1] ?? match[2] ?? match[3] ?? ''))
-  return html
+  const out = html
     .replace(IMG, (tag) => (urls.has(imageOf(tag)?.getAttribute('src') ?? '') ? '' : tag))
     .replace(BACKGROUND, (whole, ...match) => (tracking(whole, ...match) ? '' : whole))
     .replace(URL_OF, (whole, ...match) => (tracking(whole, ...match) ? 'none' : whole))
+  // What is left of them, as the browser's parser reads the page: taken out of it, and the page written again only then.
+  if (!out.includes('//')) return out
+  const doc = new DOMParser().parseFromString(out, 'text/html')
+  let changed = false
+  for (const load of loadsOf(doc)) {
+    if (!urls.has(load.url)) continue
+    load.remove()
+    changed = true
+  }
+  const cleaned = (css: string) => {
+    const without = css
+      .replace(IMAGE_SET, (whole, set: string) => ([...set.matchAll(QUOTED)].some((quoted) => urls.has((quoted[1] ?? quoted[2]).trim())) ? 'none' : whole))
+      .replace(URL_OF, (whole, ...match) => (urls.has((match[0] ?? match[1] ?? match[2] ?? '').trim()) ? 'none' : whole))
+    if (without !== css) changed = true
+    return without
+  }
+  for (const element of doc.querySelectorAll('style, [style]')) {
+    if (element.localName === 'style') element.textContent = cleaned(element.textContent ?? '')
+    else element.setAttribute('style', cleaned(element.getAttribute('style') ?? ''))
+  }
+  return changed ? doc.documentElement.outerHTML : out
 }
 
 /**

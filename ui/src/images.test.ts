@@ -109,6 +109,40 @@ describe('imagesOff', () => {
   })
 })
 
+describe('trackers written the way a regular expression does not read', () => {
+  const PIX = 'https://t.mailer.example/track/open.gif?id=1'
+  // What the page would still ask the web for, once it is parsed as a browser does.
+  const loads = (html: string) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const text = [...doc.querySelectorAll('style')].map((s) => s.textContent).join(' ') + [...doc.querySelectorAll('[style]')].map((s) => s.getAttribute('style')).join(' ')
+    const attributes = [...doc.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.value))
+    return [...attributes, text].some((value) => value.includes('t.mailer.example'))
+  }
+  const without = (html: string) => withoutTrackers(html, trackersIn(html))
+
+  it.each([
+    ['a > inside an attribute', `<img alt=">" src="${PIX}" width="1" height="1">`],
+    ['a > in a title', `<img title='a>b' src="${PIX}" width="1" height="1">`],
+    ['only a srcset', `<img srcset="${PIX} 1x, https://t.mailer.example/b.gif 2x" width="1" height="1">`],
+    ['an image button', `<input type="image" src="${PIX}">`],
+    ['a video poster', `<video poster="${PIX}"></video>`],
+    ['an SVG image', `<svg><image href="${PIX}"></image></svg>`],
+    ['a picture', `<picture><source srcset="${PIX}"><img width="1" height="1"></picture>`],
+    ['a body background', `<body background="${PIX}"><p>x</p></body>`],
+    ['image-set', `<style>p { background: image-set("${PIX}" 1x) }</style><p>x</p>`],
+    ['an address written with entities', '<div style="background:url(&#104;ttps://t.mailer.example/track/open.gif?id=1)">x</div>'],
+  ])('are found and taken out: %s', (_name, html) => {
+    expect(loads(html)).toBe(true)
+    expect(trackersBy(trackersIn(html))).toEqual(['mailer.example'])
+    expect(loads(without(html))).toBe(false)
+  })
+
+  it('leaves ordinary mail as it was written', () => {
+    const html = '<!doctype html><html><body><p>Hi</p><img src="https://cdn.shop.example/logo.png" width="120"><a href="https://shop.example/">Shop</a></body></html>'
+    expect(without(html)).toBe(html)
+  })
+})
+
 describe('mail built to make the scan slow', () => {
   const took = (work: () => unknown) => {
     const start = performance.now()
