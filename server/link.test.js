@@ -35,7 +35,7 @@ beforeAll(async () => {
     return job ? res.json({ job }) : res.status(404).json({ error: 'Gone.' })
   })
   app.post('/api/link/forget', (req, res) => (held.forgot.push(req.body), res.json({})))
-  app.get('/api/events', (req, res) => res.set('content-type', 'text/event-stream').flushHeaders())
+  app.get('/api/events', (req, res) => (held.eventsTo ? res.redirect(307, held.eventsTo) : res.set('content-type', 'text/event-stream').flushHeaders()))
   server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   url = `http://127.0.0.1:${server.address().port}`
@@ -111,6 +111,24 @@ describe('a server that sends the request on elsewhere', () => {
     } finally {
       elsewhere.close()
       moved.close()
+    }
+  })
+
+  it('is not followed with the token by the stream of its news either', async () => {
+    const seen = []
+    const other = express()
+    other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.set('content-type', 'text/event-stream').flushHeaders()))
+    const elsewhere = other.listen(0, '127.0.0.1')
+    await once(elsewhere, 'listening')
+    // The server sends its news stream on elsewhere.
+    held.eventsTo = `http://127.0.0.1:${elsewhere.address().port}/steal`
+    try {
+      await link.link(url, 'tok')
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(seen).toEqual([])
+    } finally {
+      held.eventsTo = null
+      elsewhere.close()
     }
   })
 })

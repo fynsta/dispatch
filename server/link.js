@@ -418,7 +418,8 @@ function listen() {
   let wait = 5_000
   const connect = async () => {
     try {
-      const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, signal: controller.signal })
+      // Not sent on to another place either, as in `call`: the token goes to the server linked to alone.
+      const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, redirect: 'manual', signal: controller.signal })
       if (!res.ok) throw new Error(t('The server answered {status}.', { status: res.status }))
       wait = 5_000
       let rest = ''
