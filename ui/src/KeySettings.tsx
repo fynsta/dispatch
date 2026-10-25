@@ -122,7 +122,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
               {rows.map(({ id }) => {
                 const name = label(id)
                 const here = recording?.id === id ? recording : null
-                const waiting = (replacing?: string) => (here && here.replacing === replacing ? { 'data-recording': true, onKeyDown: onRecordKey, onBlur: () => setRecording(null) } : {})
+                const waiting = (replacing?: string) => (here && here.replacing === replacing ? { 'data-recording': true, onKeyDown: onRecordKey, onBlur: () => (clearTimeout(wait.current), setRecording(null)) } : {})
                 return (
                   <div key={id} className="key-row">
                     <span>{name}</span>

@@ -83,6 +83,17 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it('saves nothing when a click elsewhere comes between the first key and the wait for a second', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Show original'))
+    vi.useFakeTimers()
+    press('q')
+    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(keysOf('Show original')).toEqual(['⌥⌘U'])
+  })
+
   it('stops with Esc after the first key too, rather than making "Q Esc"', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Show original'))
