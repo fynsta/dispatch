@@ -211,16 +211,22 @@ function criterion({ key, value }, now, own = []) {
     case 'after':
     case 'since': {
       const date = day(value)
-      return date && (key === 'before' ? { before: date } : { since: date })
+      return date && (key === 'before' ? { before: calendarDay(date) } : { since: calendarDay(date) })
     }
     case 'older_than':
     case 'newer_than': {
       const date = ago(value, now)
-      return date && (key === 'older_than' ? { before: date } : { since: date })
+      return date && (key === 'older_than' ? { before: calendarDay(date) } : { since: calendarDay(date) })
     }
   }
   return null
 }
+
+/**
+ * A local day as the date IMAP names it: ImapFlow writes a Date's day in UTC, so local midnight east of Greenwich would
+ * ask for the day before; midnight UTC of the same calendar day asks for this one.
+ */
+const calendarDay = (date) => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
 
 /** Every one of `list`. ImapFlow has no AND: each next one goes in a one-armed OR, which passes it through as it is. */
 function all(list) {

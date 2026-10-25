@@ -116,11 +116,13 @@ describe('criteria', () => {
     expect(criteria('with:anna')).toEqual({ or: [{ from: 'anna' }, { to: 'anna' }, { cc: 'anna' }] })
   })
 
-  it('reads dates and ages', () => {
-    expect(criteria('before:2026-10-01')).toEqual({ before: new Date(2026, 9, 1) })
-    expect(criteria('after:1.10.2026')).toEqual({ since: new Date(2026, 9, 1) })
-    expect(criteria('older_than:2w', NOW)).toEqual({ before: new Date('2026-10-07T10:00:00Z') })
-    expect(criteria('newer_than:3d', NOW)).toEqual({ since: new Date('2026-10-18T10:00:00Z') })
+  // ImapFlow writes a Date's day in UTC, so each day is given as midnight UTC: local midnight (Europe/Berlin in tests)
+  // would be asked for as the day before.
+  it('reads dates and ages, as the days IMAP names', () => {
+    expect(criteria('before:2026-10-01')).toEqual({ before: new Date('2026-10-01T00:00:00Z') })
+    expect(criteria('after:1.10.2026')).toEqual({ since: new Date('2026-10-01T00:00:00Z') })
+    expect(criteria('older_than:2w', NOW)).toEqual({ before: new Date('2026-10-07T00:00:00Z') })
+    expect(criteria('newer_than:3d', NOW)).toEqual({ since: new Date('2026-10-18T00:00:00Z') })
   })
 
   it('turns a term round with a leading minus', () => {
