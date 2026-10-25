@@ -1371,6 +1371,11 @@ export function Composer(props: Props) {
             </button>
           </div>
         )}
+        {draft.encrypt && !canSign && (
+          <div className="note unencryptable">
+            {t('It won’t be encrypted: there is no certificate or key for {address}, so what it quotes goes out readable.', { address: fromAddress })}
+          </div>
+        )}
         {protecting && (
           <div className="protected">
             <FileLock size={15} />

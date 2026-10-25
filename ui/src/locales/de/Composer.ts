@@ -86,6 +86,7 @@ export default {
   'Remind me if nobody answers by': 'Erinnern, wenn niemand antwortet bis',
   'Kept on this Mac, not in Drafts: {error}': 'Auf diesem Mac, nicht in „Entwürfe“: {error}',
   'It can’t be encrypted. {problem}': 'Sie kann nicht verschlüsselt werden. {problem}',
+  'It won’t be encrypted: there is no certificate or key for {address}, so what it quotes goes out readable.': 'Sie wird nicht verschlüsselt: Für {address} gibt es kein Zertifikat und keinen Schlüssel, deshalb geht auch das Zitat lesbar hinaus.',
   'Send it unencrypted': 'Unverschlüsselt senden',
   'Encrypt it, so only its recipients can read it': 'Verschlüsseln, damit nur die Empfänger sie lesen können',
   Encrypted: 'Verschlüsselt',

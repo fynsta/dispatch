@@ -375,6 +375,15 @@ describe('encrypting', () => {
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: true }), expect.any(Promise))
   })
 
+  it('says a reply to encrypted mail won’t be, where the account has no certificate for the address it goes from', () => {
+    const note = /^It won’t be encrypted: there is no certificate or key for team@example.com/
+    open({ to: 'hr@example.org', subject: 'Re: Salaries', from: 'team@example.com', encrypt: true, text: 'Thanks!\n\n> The secret numbers' }, { accounts: [signer] })
+    expect(screen.getByText(note)).toBeInTheDocument()
+    cleanup()
+    open({ to: 'hr@example.org', subject: 'Re: Salaries', from: 'team@example.com', encrypt: true }, { accounts: [{ ...signer, smime: { addresses: ['me@example.com', 'team@example.com'], sign: true } }] })
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+  })
+
   it('names the recipients it can’t be encrypted to, and doesn’t send until they go or it goes unencrypted', async () => {
     const { server, onSend } = open({ to: 'Anna <anna@example.com>, ben@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
     const problem = 'Dispatch has no certificate for ben@example.com: it keeps the one signed mail from them comes with.'
