@@ -362,7 +362,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (!messages.length) return
     broadcast({ type: 'mail', accountId: account.id })
     calendarNews(account.id)
-    const notified = toNotify(settings(), account, late ? messages.filter((m) => Date.now() - Date.parse(m.date) < LATE_NEWS) : messages, writtenTo, identities.addressesOf(account))
+    // Mail that arrived read, as when read on another device, is no news.
+    const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
+    const notified = toNotify(settings(), account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
       onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound })
       notifiedMail.add(account.id, notified.messages)

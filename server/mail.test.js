@@ -1360,7 +1360,7 @@ describe('watch', () => {
     expect(host.connections).toHaveLength(1)
   })
 
-  it('passes on the unread messages that arrive, in order', async () => {
+  it('passes on the messages that arrive, read ones too, which muting and filters are for as well, in order', async () => {
     const account = imapAccount()
     host.add('INBOX', { subject: 'Before' })
     const onNew = vi.fn()
@@ -1369,7 +1369,7 @@ describe('watch', () => {
     host.add('INBOX', [{ subject: 'First' }, { subject: 'Read elsewhere', flags: ['\\Seen'] }])
     host.add('INBOX', { subject: 'Second' })
     // What arrived by the time the first is fetched comes with it.
-    await vi.waitFor(() => expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['First', 'Second']))
+    await vi.waitFor(() => expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['First', 'Read elsewhere', 'Second']))
     expect(onNew.mock.calls.every(([a]) => a.id === account.id)).toBe(true)
     expect(onNew.mock.calls[0][1][0]).toMatchObject({ folder: 'INBOX', uid: 2, seen: false })
   })
@@ -1388,12 +1388,11 @@ describe('watch', () => {
     expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['New mail'])
   })
 
-  it('says nothing when only read mail arrives or mail leaves', async () => {
+  it('says nothing when mail leaves', async () => {
     const account = imapAccount()
     const onNew = vi.fn()
     mail.watch(account, onNew)
     await settle()
-    host.add('INBOX', { flags: ['\\Seen'] })
     watcherOf(host)[0].emit('exists', { path: 'INBOX', count: 0, prevCount: 1 })
     await settle()
     await settle()
@@ -1423,11 +1422,11 @@ describe('watch', () => {
     host.add('INBOX', [{ subject: 'While down' }, { subject: 'Read meanwhile', flags: ['\\Seen'] }])
     await vi.advanceTimersByTimeAsync(30_000)
     await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(1))
-    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down'], true]])
+    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down', 'Read meanwhile'], true]])
     // Heard once: what comes next is announced as it is.
     host.add('INBOX', { subject: 'Next' })
     await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(2))
-    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down'], true], [['Next'], undefined]])
+    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down', 'Read meanwhile'], true], [['Next'], undefined]])
   })
 
   it('does not look for mail that came while it was down in an inbox whose UIDs have changed', async () => {

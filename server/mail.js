@@ -1444,7 +1444,8 @@ export async function contacts(account) {
 const watchers = new Map() // account id → { client, timer, failures }
 
 /**
- * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there, and the inbox's
+ * Keeps a second connection idling in the inbox and passes `onNew` the messages that arrive there, read or not (mail read
+ * elsewhere is muted and filtered as any), and the inbox's
  * UIDVALIDITY, which answers with those that stay in the inbox; they are kept in the copy with their text and HTML.
  * Those that came while the connection was down, once it is made again, come the same way, with `late` set;
  * `onChange` hears of every change the server announces there: mail that arrives or goes, and flags.
@@ -1485,11 +1486,10 @@ export function watch(account, onNew, onChange) {
         if (!found.length) return
         watcher.known = Math.max(watcher.known ?? 0, ...found.map((m) => m.uid))
         const arrived = await summaries(account, 'INBOX', found, { full: true })
-        const fresh = arrived.filter((m) => !m.seen)
-        log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: fresh.length, ...(late && { late }) })
-        // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it; read mail stays.
-        const stayed = fresh.length ? await onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity), ...(late && { late }) }) : []
-        const kept = Array.isArray(stayed) ? arrived.filter((m) => m.seen || stayed.some((s) => s.uid === m.uid)) : arrived
+        log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: arrived.filter((m) => !m.seen).length, ...(late && { late }) })
+        // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it, read or not.
+        const stayed = await onNew(account, arrived, { uidvalidity: String(client.mailbox.uidValidity), ...(late && { late }) })
+        const kept = Array.isArray(stayed) ? arrived.filter((m) => stayed.some((s) => s.uid === m.uid)) : arrived
         await keepArrived(account, client, kept)
       }
       client.on('exists', ({ count, prevCount }) => {

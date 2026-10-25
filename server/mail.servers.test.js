@@ -256,7 +256,7 @@ describe('mail against Dovecot', () => {
     }
   })
 
-  it('hears of new mail as it arrives, unread only', async () => {
+  it('hears of new mail as it arrives, read or not', async () => {
     const other = testAccount()
     const seed = await seeder(other)
     const heard = []
@@ -267,12 +267,12 @@ describe('mail against Dovecot', () => {
       await seed.append('INBOX', raw({ to: other.email, subject: 'Already read' }), ['\\Seen'])
       await seed.append('INBOX', raw({ to: other.email, subject: 'Are you free tomorrow?' }))
       // At once: the watcher idles from the moment it opens the inbox, and the server announces mail during IDLE.
-      await eventually(() => heard.length > 0, 3000)
-      expect(heard).toEqual(['Are you free tomorrow?'])
+      await eventually(() => heard.length > 1, 3000)
+      expect(heard).toEqual(['Already read', 'Are you free tomorrow?'])
       // And again straight after, once it has fetched that.
       await seed.append('INBOX', raw({ to: other.email, subject: 'One more thing' }))
-      await eventually(() => heard.length > 1, 3000)
-      expect(heard).toEqual(['Are you free tomorrow?', 'One more thing'])
+      await eventually(() => heard.length > 2, 3000)
+      expect(heard).toEqual(['Already read', 'Are you free tomorrow?', 'One more thing'])
     } finally {
       await seed.logout()
       await mail.forget(other.id)

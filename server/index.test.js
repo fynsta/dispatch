@@ -1660,6 +1660,19 @@ describe('events', () => {
     stream.close()
   })
 
+  it('does not tell of mail that arrived read, though it is announced to the window and the schedule', async () => {
+    const one = account('one@example.com')
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const stream = await events()
+    const messages = [{ id: `${one.id}:INBOX:5`, seen: true, parents: [] }, { id: `${one.id}:INBOX:6`, seen: false, parents: [] }]
+    onNew(watched, messages)
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[1], preview: '', vip: false }], { sound: true })
+    expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
+    stream.close()
+  })
+
   it('tells the caller of new mail only as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)
