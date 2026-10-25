@@ -410,6 +410,27 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
   })
 })
 
+describe('titles with angle brackets', () => {
+  const rss = (title) => `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><item><title>${title}</title><guid>1</guid></item></channel></rss>`
+  const first = (body) => readFeed(body, 'https://example.com/feed').items[0].title
+
+  it('keeps what is no tag: generics and comparisons, in CDATA or escaped', () => {
+    expect(first(rss('<![CDATA[Understanding Vec<T> in Rust]]>'))).toBe('Understanding Vec<T> in Rust')
+    expect(first(rss('Why 5 &lt; 6 and 7 &gt; 3'))).toBe('Why 5 < 6 and 7 > 3')
+    expect(first(rss('Vec&lt;T&gt; and List&lt;String&gt;'))).toBe('Vec<T> and List<String>')
+  })
+
+  it('still takes real markup out of a title', () => {
+    expect(first(rss('&lt;b&gt;Bold&lt;/b&gt; move'))).toBe('Bold move')
+    expect(first(rss('<![CDATA[<em>Hi</em> there<br>friend]]>'))).toBe('Hi there friend')
+  })
+
+  it('keeps them in a JSON Feed’s plain title too', () => {
+    const feed = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', title: 'x', items: [{ id: '1', title: 'Using List<String> in Java', content_text: 'a' }] })
+    expect(readFeed(feed, 'https://example.com/feed.json').items[0].title).toBe('Using List<String> in Java')
+  })
+})
+
 describe('finding feeds', () => {
   it('finds the feeds a page names in its head, made absolute', () => {
     const html = `<html><head>

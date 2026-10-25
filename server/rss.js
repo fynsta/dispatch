@@ -411,7 +411,10 @@ const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 const attribute = (text) => escape(text).replace(/"/g, '&quot;')
 
 /** A title, which some feeds give as HTML, as one line of text. */
-const clean = (text) => (text ? textFromHtml(String(text)).replace(/\s+/g, ' ').trim() : '')
+const clean = (text) => (text ? textFromHtml(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
+// A < that starts no HTML tag, comment or closing tag is a character of the title, as in Vec<T> or 5 < 6.
+const TAGS = 'a|abbr|b|big|blockquote|br|cite|code|del|div|dfn|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|th|thead|tr|tt|u|ul|var|wbr'
+const NOT_A_TAG = new RegExp(`<(?!/?(?:${TAGS})(?=[\\s/>])|!--|!\\[CDATA\\[)`, 'gi')
 
 /** The text of an element, whether the parser made a string of it or an object with attributes. */
 function textOf(value) {
