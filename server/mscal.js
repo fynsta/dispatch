@@ -242,14 +242,17 @@ export function recurrenceOf(rule, startDate, zone) {
   const interval = Number(parts.INTERVAL ?? 1)
   const byDay = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)
   const daysOfWeek = byDay.length ? byDay.map(([, , d]) => WEEKDAYS[CODES.indexOf(d)]) : [WEEKDAYS[weekdayOf(startDate)]]
-  const index = INDEXES[byDay[0]?.[1] ?? parts.BYSETPOS ?? '']
+  // The last day of the month, which Graph has no day number for, is the last of any day of the week.
+  const lastDay = !byDay.length && parts.BYMONTHDAY === '-1'
+  const index = lastDay ? 'last' : INDEXES[byDay[0]?.[1] ?? parts.BYSETPOS ?? '']
+  if (lastDay) daysOfWeek.splice(0, daysOfWeek.length, ...WEEKDAYS)
   const dayOfMonth = Number(parts.BYMONTHDAY ?? startDate.slice(8, 10))
   const month = Number(parts.BYMONTH ?? startDate.slice(5, 7))
   const pattern = {
     DAILY: byDay.length ? { type: 'weekly', interval, daysOfWeek } : { type: 'daily', interval },
     WEEKLY: { type: 'weekly', interval, daysOfWeek, firstDayOfWeek: WEEKDAYS[Math.max(0, CODES.indexOf(parts.WKST ?? 'MO'))] },
-    MONTHLY: index && byDay.length ? { type: 'relativeMonthly', interval, daysOfWeek, index } : { type: 'absoluteMonthly', interval, dayOfMonth },
-    YEARLY: index && byDay.length ? { type: 'relativeYearly', interval, daysOfWeek, index, month } : { type: 'absoluteYearly', interval, dayOfMonth, month },
+    MONTHLY: index && (byDay.length || lastDay) ? { type: 'relativeMonthly', interval, daysOfWeek, index } : { type: 'absoluteMonthly', interval, dayOfMonth },
+    YEARLY: index && (byDay.length || lastDay) ? { type: 'relativeYearly', interval, daysOfWeek, index, month } : { type: 'absoluteYearly', interval, dayOfMonth, month },
   }[parts.FREQ]
   const timeZone = knownZone(zone) ? { recurrenceTimeZone: zone } : {}
   if (parts.COUNT) return { pattern, range: { type: 'numbered', startDate, numberOfOccurrences: Number(parts.COUNT), ...timeZone } }

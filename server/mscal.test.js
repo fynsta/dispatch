@@ -301,6 +301,13 @@ describe('writing to Microsoft calendars', () => {
       pattern: { type: 'relativeMonthly', interval: 1, daysOfWeek: ['friday'], index: 'last' },
       range: { type: 'numbered', startDate: '2026-11-27', numberOfOccurrences: 6, recurrenceTimeZone: 'UTC' },
     })
+    // The last day of the month is the last of any day of the week: Graph has no day number below 1.
+    expect(mscal.recurrenceOf('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', 'UTC').pattern).toEqual({
+      type: 'relativeMonthly',
+      interval: 1,
+      daysOfWeek: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'],
+      index: 'last',
+    })
     expect(mscal.recurrenceOf('FREQ=YEARLY;INTERVAL=2', '2026-03-14', 'UTC').pattern).toEqual({ type: 'absoluteYearly', interval: 2, dayOfMonth: 14, month: 3 })
     expect(mscal.ruleFrom({ pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday'] }, range: { type: 'noEnd', startDate: '2026-11-02' } })).toBe('FREQ=WEEKLY;INTERVAL=2')
     expect(mscal.ruleFrom({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'friday'] }, range: { type: 'numbered', startDate: '2026-11-02', numberOfOccurrences: 8 } })).toBe('FREQ=WEEKLY;BYDAY=MO,FR;COUNT=8')
