@@ -296,7 +296,7 @@ export function Composer(props: Props) {
     setWriteError(null)
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
-      const original = quote || !(inReplyTo || draft.forwarding) ? '' : quotedBelow(before)
+      const original = quote || !(inReplyTo || draft.forwarding || draft.forward) ? '' : quotedBelow(before)
       const asked = { accountId, from, to, cc, subject, quote, ...(original && { original }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
         if (!text) return
@@ -434,7 +434,7 @@ export function Composer(props: Props) {
    * were, and in a new message, a quote.
    */
   const isEmpty = (d: Draft) => {
-    const answering = Boolean(initial.inReplyTo || initial.forwarding)
+    const answering = Boolean(initial.inReplyTo || initial.forwarding || initial.forward)
     const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || (answering && d[field] === initial[field])
     const signature = signatureBlock(signatureOf(signatures, d.accountId, d.from))
     const text = signature ? d.text.replace(signature, '') : d.text
@@ -823,7 +823,7 @@ export function Composer(props: Props) {
     if (!onSaveTemplate || !name.trim()) return
     setNaming(null)
     body.current?.focus()
-    const { quote, inReplyTo, references, forwarding, saved, remind, ...rest } = draft
+    const { quote, inReplyTo, references, forwarding, forward, saved, remind, ...rest } = draft
     try {
       await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
       setStatus(t('Saved as the template ;{name}', { name: name.trim().replace(/^;+/, '').replace(/\s+/g, '-') }))

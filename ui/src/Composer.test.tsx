@@ -4,9 +4,9 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../test/recipients'
 import { account, FakeServer, Refusal } from '../../test/fake-backend'
-import type { Attachment, Draft } from './api'
+import type { Attachment, Draft, Message } from './api'
 import { Composer } from './Composer'
-import { signatureBlock } from './drafts'
+import { replyDraft, signatureBlock } from './drafts'
 import type { RichText } from './Editor'
 import { parse } from './times'
 
@@ -1838,6 +1838,18 @@ describe('write with AI', () => {
     await waitFor(() => expect(body().value).toContain('Yes.'))
     // What it wrote goes above the signature, the quote stays below.
     expect(body().value).toBe('Yes.\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?')
+  })
+
+  it('gives the model the plain-text mail a forward passes on, though that mail has no Message-ID', async () => {
+    const mail = { subject: 'Lunch', from: { name: 'Anna', address: 'anna@example.com' }, replyTo: [], to: [], cc: [], date: '2026-10-20T10:00:00.000Z', references: [], html: null, text: 'Can we meet on Thursday?', attachments: [], unsubscribe: false }
+    const { server } = open(replyDraft('forward', mail as Message, me, 'Fynn'), { ai: true, signatures: { a1: 'Fynn' } })
+    server.on('POST ai/write', () => new Response('{"text":"See below."}\n'))
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
+    const asked = server.requests('POST ai/write')[0].body as { original?: string; replying: boolean }
+    expect(asked.original).toContain('Can we meet on Thursday?')
+    expect(asked.replying).toBe(false)
   })
 
   it('says so when the model wrote nothing, keeping the line open and the text as it was', async () => {

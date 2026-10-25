@@ -160,6 +160,7 @@ export function replyDraft(
       subject: prefixed('Fwd:', message.subject),
       ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...forwardedHeader(message)], originalOf(message, part), false),
       ...(message.messageId && { forwarding: message.messageId }),
+      forward: true,
     }
   }
   const mine = new Set([account.email, from, ...addresses].filter((a): a is string => !!a).map((a) => a.toLowerCase()))
@@ -212,6 +213,7 @@ export function forwardAllDraft(messages: Message[], account: Account, signature
     subject: prefixed('Fwd:', newest.subject),
     ...withOriginal(draft.text, intro, original, false),
     ...(newest.messageId && { forwarding: newest.messageId }),
+    forward: true,
   }
 }
 

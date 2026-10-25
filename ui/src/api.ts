@@ -318,6 +318,8 @@ export type Draft = {
   references?: string[]
   /** The Message-ID of the message a forward passes on, which is marked forwarded once it has gone. */
   forwarding?: string
+  /** Set where it passes a message on, which `forwarding` doesn't say of mail without a Message-ID. */
+  forward?: boolean
   attachments: Attachment[]
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved?: Saved
