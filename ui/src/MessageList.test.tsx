@@ -322,6 +322,34 @@ describe('MessageList', () => {
     }
   })
 
+  // The list scrolls inside the window, in `main`: a head start measured from the window's edge never reached past
+  // main's, so the next page only loaded once its spinner showed.
+  it('loads the next page while the end is still screens below the part of the list in sight', () => {
+    const options: (IntersectionObserverInit | undefined)[] = []
+    const original = globalThis.IntersectionObserver
+    globalThis.IntersectionObserver = class {
+      constructor(_: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+        options.push(init)
+      }
+      observe() {}
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    const main = document.body.appendChild(document.createElement('main'))
+    // As `overflow: auto` in styles.css, which jsdom doesn't spread to overflowY as Chromium does.
+    main.style.overflowY = 'auto'
+    try {
+      render(
+        <MessageList threads={threadsOf([message()])} index={0} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onDone={vi.fn()} onStar={vi.fn()} onDelete={vi.fn()} />,
+        { container: main },
+      )
+      expect(options.at(-1)?.root).toBe(main)
+      expect(options.at(-1)?.rootMargin).toBe('0px 0px 300% 0px')
+    } finally {
+      globalThis.IntersectionObserver = original
+      main.remove()
+    }
+  })
+
   it('has no spinner at the end when everything is loaded', () => {
     const { view } = setup(threadsOf([message()]))
     expect(view.container.querySelector('.end .spinner')).toBeNull()

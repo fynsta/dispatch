@@ -93,10 +93,12 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
 
-  // Scrolling near the end loads the next older page.
+  // The next older page loads while the end is still three screens down, so scrolling never waits for it. Measured from
+  // what the list scrolls in, `main`: a margin on the window would stop at main's edge.
   useEffect(() => {
     if (!end.current || !hasMore) return
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && onMore(), { rootMargin: '400px' })
+    const root = scrollerOf(end.current)
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && onMore(), { root, rootMargin: '0px 0px 300% 0px' })
     observer.observe(end.current)
     return () => observer.disconnect()
   }, [hasMore, onMore])
@@ -290,6 +292,12 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
 }
 
 /** Who is in a conversation, each once, by first name where there are several messages, the user as me. */
+/** The nearest element around `element` that scrolls, or null for the window. */
+function scrollerOf(element: Element): Element | null {
+  for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
+  return null
+}
+
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
   const names: string[] = []
   for (const m of thread.messages) {
