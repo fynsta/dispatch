@@ -102,7 +102,7 @@ type Typing = { start: number; end: number; name: string }
 type Offer = { snippet: Snippet } | { template: TemplateInfo }
 const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
 
-const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
+const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined, newer: undefined })
 
 export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
@@ -151,9 +151,9 @@ export function Composer(props: Props) {
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
   const saved = useRef(initial.saved)
   // What it opens with is in Drafts only if it was saved there: a message sent before its first save and taken back,
-  // one kept on this Mac or taken off the schedule, or a link's or a template's goes there, changed or not. A forward
-  // nobody has touched stays out until it is.
-  const lastSaved = useRef(initial.saved || attaching ? contentOf(initial) : '')
+  // one kept on this Mac or taken off the schedule, or a link's or a template's goes there, changed or not; so does one
+  // with text newer than its copy in Drafts. A forward nobody has touched stays out until it is.
+  const lastSaved = useRef((initial.saved && !initial.newer) || attaching ? contentOf(initial) : '')
   const saving = useRef(Promise.resolve())
   const done = useRef(false)
   const latest = useRef(draft)
@@ -459,10 +459,13 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
+  /** Whether Drafts has older text of `d` than it is, or may have a save under way that does: told to whoever takes it up again. */
+  const newerThanSaved = (d: Draft) => ((saved.current || inDrafts === 'saving') && contentOf(d) !== lastSaved.current) || undefined
+
   // As in Drafts, its password isn't kept.
   const keep = (d: Draft, open = true) => {
     keptHere.current = true
-    return api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current }, open }).catch(() => {})
+    return api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current, newer: newerThanSaved(d) }, open }).catch(() => {})
   }
   const unkeep = () => {
     keptHere.current = false
@@ -738,7 +741,7 @@ export function Composer(props: Props) {
   function going(): [Draft, Promise<Saved | undefined>] {
     done.current = true
     if (kept) keep(draft)
-    const d = named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current })
+    const d = named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current, newer: newerThanSaved(draft) })
     return [d, saving.current.then(() => saved.current)]
   }
 

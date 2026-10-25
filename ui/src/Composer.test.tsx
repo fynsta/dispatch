@@ -275,7 +275,8 @@ describe('sending', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(onSend).toHaveBeenCalledTimes(1)
     const [draft, saved] = onSend.mock.calls[0]
-    expect(draft).toEqual({ ...blank, to: 'anna@example.com', subject: 'Plans for Friday' })
+    // The save under way has the older subject: what comes back from Undo is newer than its copy.
+    expect(draft).toEqual({ ...blank, to: 'anna@example.com', subject: 'Plans for Friday', newer: true })
     finish()
     await expect(saved).resolves.toEqual({ accountId: 'a1', folder: 'Drafts', uid: 9 })
     expect(server.requests('POST drafts')).toHaveLength(1)
@@ -577,6 +578,37 @@ describe('kept on this Mac', () => {
     fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
     expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
     expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual([text])
+  })
+
+  it('saves what was typed after the last save when Undo brings the draft back and it is closed as it was', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { onSend } = open({ kept: 'k1', to: 'anna@example.com', subject: 'Plan' })
+    type(body(), 'Thanks.')
+    await act(() => vi.advanceTimersByTimeAsync(2500))
+    type(body(), 'Thanks. One more thing.')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const [back, saving] = onSend.mock.calls[0]
+    cleanup()
+    const reopened = open({ ...(await saving.then((saved: unknown) => ({ ...back, saved }))) })
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await stored(reopened.onClose)
+    expect(reopened.server.requests('POST drafts').at(-1)?.body.text).toBe('Thanks. One more thing.')
+  })
+
+  it('saves what was typed after the last save when the draft kept on this Mac is reopened and closed as it was', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ kept: 'k1', to: 'anna@example.com', subject: 'Plan' })
+    type(body(), 'Thanks.')
+    await act(() => vi.advanceTimersByTimeAsync(2500))
+    type(body(), 'Thanks. Written while Drafts was away.')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    const draft = server.kept.get('k1')!.draft
+    cleanup()
+    const reopened = open(draft)
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await stored(reopened.onClose)
+    expect(reopened.server.requests('POST drafts').at(-1)?.body.text).toBe('Thanks. Written while Drafts was away.')
   })
 
   it('lets the copy go once Drafts has the draft as it was last written', async () => {

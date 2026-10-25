@@ -321,6 +321,8 @@ export type Draft = {
   attachments: Attachment[]
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved?: Saved
+  /** Set where what is written is newer than the copy in `saved`, as when a message sent is taken back or a draft kept here is opened. */
+  newer?: boolean
   /** The ID it is kept by on this Mac while it is written, and until it is sent or in Drafts (see server/kept.js). */
   kept?: string
   /** When the message comes back to the inbox if nobody has answered it by then. */
