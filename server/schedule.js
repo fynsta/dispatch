@@ -167,6 +167,7 @@ export function unsnoozeHere(id) {
 
 /** Messages that left `folder`, moved by hand or by undoing their snooze, are no longer snoozed. */
 export function forget(accountId, folder, items) {
+  if (!Array.isArray(items) || !items.length) return
   const gone = matches(items)
   const before = jobs()
   const after = before.flatMap((j) => {
@@ -259,7 +260,14 @@ export function unschedule(id) {
  */
 export function take(handed) {
   const known = new Set([...jobs(), ...taken()].map((j) => j.id))
-  const fresh = handed.filter((j) => j?.id && ['snooze', 'send', 'remind'].includes(j.kind) && !known.has(j.id))
+  // What lacks what running it reads would fail every time it is tried, and keep what is due after it from running.
+  const runnable = (j) =>
+    typeof j?.id === 'string' &&
+    Number.isFinite(Date.parse(j.at)) &&
+    ((j.kind === 'send' && typeof j.draft?.accountId === 'string') ||
+      (j.kind === 'snooze' && typeof j.accountId === 'string' && Array.isArray(j.messages)) ||
+      (j.kind === 'remind' && typeof j.accountId === 'string' && typeof j.messageId === 'string'))
+  const fresh = (Array.isArray(handed) ? handed : []).filter((j) => runnable(j) && !known.has(j.id))
   if (!fresh.length) return 0
   const at = new Date().toISOString()
   saveTaken([...taken(), ...fresh.map((j) => ({ id: j.id, at }))])

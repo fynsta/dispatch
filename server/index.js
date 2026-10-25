@@ -1544,8 +1544,18 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
     const { account, secret } = req.body
-    // A shared mailbox opens through the account in `via` and has no secret of its own.
-    if (!account?.email || !account.kind || (account.via ? secret !== undefined : typeof secret !== 'string')) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
+    // A shared mailbox opens through the account in `via`, which is here already, and has no secret of its own. What the
+    // server reads of every account at start (its IMAP and SMTP hosts) must be there: one without would stop it starting.
+    const host = (s) => typeof s?.host === 'string' && s.host !== '' && Number.isInteger(s.port)
+    const fits =
+      /^[\w-]{1,100}$/.test(req.params.id) &&
+      typeof account?.email === 'string' &&
+      account.email !== '' &&
+      typeof account.kind === 'string' &&
+      host(account.imap) &&
+      host(account.smtp) &&
+      (account.via ? typeof account.via === 'string' && listAccounts().some((a) => a.id === account.via) && secret === undefined : typeof secret === 'string')
+    if (!fits) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
     const known = listAccounts().find((a) => a.id === req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
     const saved = saveAccount({ ...account, id: req.params.id })
@@ -2774,7 +2784,7 @@ const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, label, 
   }
 }
 
-const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
+const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap?.host}:${account.imap?.port}`, smtp: `${account.smtp?.host}:${account.smtp?.port}` })
 
 /** Conversations, { items, ids, threadId } each, with the messages the list had not loaded, from the folder of their first item. */
 const withRest = (threads) => Promise.all(threads.map(async (t) => ({ ...t, items: [...t.items, ...(await restOf([t], () => [t.items[0].folder]))] })))

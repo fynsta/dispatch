@@ -658,6 +658,14 @@ describe('handed over', () => {
     expect(jobs().map((j) => j.id)).toEqual(['theirs'])
   })
 
+  it('leaves out jobs that lack what running them reads, which would stop what is due after them', async () => {
+    await begin()
+    const due = { at: '2026-10-21T10:00:00Z', accountId: account.id }
+    expect(schedule.take([{ id: 'no-messages', kind: 'snooze', ...due }, { id: 'no-draft', kind: 'send', at: due.at }, { id: 'no-time', kind: 'remind', accountId: account.id, messageId: '<1@x>', at: 'never' }, { id: 'no-id' }])).toBe(0)
+    expect(jobs()).toEqual([])
+    expect(() => schedule.forget(account.id, 'Snoozed', undefined)).not.toThrow()
+  })
+
   it('takes jobs whole, each once, and runs them', async () => {
     await begin()
     expect(schedule.take([sendJob({ id: 'a' }), { id: 'b', kind: 'nonsense' }, null])).toBe(1)

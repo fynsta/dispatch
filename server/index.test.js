@@ -2224,6 +2224,38 @@ describe('a server of its own without the UI', () => {
     await hand('DELETE', '/accounts/parent')
   })
 
+  it('refuses what a linked Mac hands over that would break the server, and saves none of it', async () => {
+    const account = { kind: 'password', name: 'X', email: 'x@example.com', username: 'x@example.com', ...hosts }
+    const { imap: _, ...noImap } = account
+    const { smtp: __, ...noSmtp } = account
+    for (const [id, body] of [
+      ['x1', { account: noImap, secret: 'pw' }],
+      ['x2', { account: noSmtp, secret: 'pw' }],
+      ['x3', { account: { ...account, imap: { host: 'a' } }, secret: 'pw' }],
+      ['..%2F..%2Fevil', { account, secret: 'pw' }],
+      ['x4', { account: { ...account, via: 'nobody' } }],
+    ]) {
+      const res = await hand('PUT', `/accounts/${id}`, body)
+      expect([id, res.status]).toEqual([id, 400])
+    }
+    expect(listAccounts()).toEqual([])
+  })
+
+  it('says booking links need an address people reach it by, rather than making ones to null/', async () => {
+    expect((await hand('PUT', '/booking', { settings: { name: 'Fynn', lengths: [30] }, personal: { id: 'fynn-abc234', open: true }, address: null })).status).toBe(200)
+    const res = await hand('POST', '/booking/links', { length: 30 })
+    expect(res.status).toBe(409)
+    await hand('PUT', '/booking', { settings: null })
+  })
+
+  it('starts with an account in accounts.json that has no servers', async () => {
+    const broken = saveAccount({ kind: 'password', name: 'Broken', email: 'broken@example.com', username: 'broken@example.com' })
+    const started = await startServer({ port: 0, token: 'second-token', booking: true, anyHost: true })
+    expect((await fetch(`${new URL(started.url).origin}/api/link`, { headers: { 'x-dispatch-token': 'second-token' } })).status).toBe(200)
+    await started.close()
+    await hand('DELETE', `/accounts/${broken.id}`)
+  })
+
   it('behind a proxy it was told to trust, keeps to the limits by who the proxy says asks', async () => {
     booking.resetLimits()
     let last

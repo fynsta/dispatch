@@ -66,7 +66,7 @@ const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b
 export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host)
 
 /** How log lines name an account: by ID and server, not by address. */
-const about = (account) => ({ account: account.id, host: account.imap.host })
+const about = (account) => ({ account: account.id, host: account.imap?.host })
 
 /**
  * Why the server would not send a message, in words, from what it answered, rather than ImapFlow's "Command failed"; the
