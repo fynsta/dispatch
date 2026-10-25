@@ -443,7 +443,10 @@ async function meetingNotes(account, id, notes, was) {
  */
 export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
   const { href, was, repeats } = resource
-  if (repeats && which === 'following' && (await following(account, calendar, resource, draft))) return
+  if (repeats && which === 'following') {
+    const made = await following(account, calendar, resource, draft)
+    if (made) return { made }
+  }
   const body = bodyOf(draft, account)
   // Notes as they were stay as Outlook has them, in HTML with a meeting's join block, rather than as their text.
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
@@ -480,8 +483,8 @@ export async function update(account, calendar, resource, draft, { which = 'all'
 
 /**
  * Changes an occurrence of a series and those after it, as Outlook does: the series ends the day before, and a new one
- * repeats from it on as the rest did, changed as `draft` says. False when it is the series' first, where changing all of
- * them is the same.
+ * repeats from it on as the rest did, changed as `draft` says. Returns the new series ({ href }), or false when it is the
+ * series' first, where changing all of them is the same.
  */
 async function following(account, calendar, resource, draft) {
   const { key, was } = resource
@@ -509,7 +512,7 @@ async function following(account, calendar, resource, draft) {
     if (made?.id) await graph(account, `me/events/${encodeURIComponent(made.id)}`, { method: 'DELETE' }).catch(() => {})
     throw error
   }
-  return true
+  return { href: made.id }
 }
 
 /** Deletes an occurrence, or its series, or with `which` 'following' it and those after it; Graph tells the guests. */

@@ -256,7 +256,10 @@ function movedExdate(line, { allDay, zone, begins, by, wallShift, days, wasAllDa
  */
 export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
   const { href, key, was, repeats } = resource
-  if (repeats && which === 'following' && (await following(account, calendar, resource, draft))) return
+  if (repeats && which === 'following') {
+    const made = await following(account, calendar, resource, draft)
+    if (made) return { made }
+  }
   const one = repeats && which === 'one'
   // How it repeats is the event's, not an occurrence's.
   const { repeat: _, ...alone } = draft
@@ -313,8 +316,8 @@ function carried(event) {
 
 /**
  * Changes the occurrence `key` of a repeating event and those after it, as Google itself does: the event's rule ends before
- * it, and a new event repeats from it on as the rest did, changed as `draft` says. False when it is the event's first,
- * where changing all of them is the same.
+ * it, and a new event repeats from it on as the rest did, changed as `draft` says. Returns the new event ({ href }), or
+ * false when it is the event's first, where changing all of them is the same.
  */
 async function following(account, calendar, { href, key, was, ics }, draft) {
   const read = calendarOf(ics)
@@ -338,7 +341,7 @@ async function following(account, calendar, { href, key, was, ics }, draft) {
     if (made?.id) await google(account, `${eventsOf(calendar)}/${encodeURIComponent(made.id)}`, TELL, { method: 'DELETE' }).catch(() => {})
     throw error
   }
-  return true
+  return { href: made.id }
 }
 
 /**

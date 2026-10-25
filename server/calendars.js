@@ -812,11 +812,20 @@ export async function create(calendarId, draft) {
   const result = await writer.create(account, calendar, ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft))
   log.info('calendars: event made', { calendar: calendarId })
   await refresh(calendarId)
-  const made = data()
-    .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
-    .get(calendarId, result?.href ?? '', result?.uid ?? '')
+  const made = madeIn(calendarId, result)
   if (kept?.ours.length && made) keepReminders(calendarId, made.uid, kept.ours)
   return { mail: result?.mail ?? [], uid: made?.uid ?? null }
+}
+
+/** The event a source made, `{ href }` or `{ uid }`, as the calendar has it once fetched: { uid }, or null if it isn't there. */
+function madeIn(calendarId, made) {
+  const found = data()
+    .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
+    .get(calendarId, made?.href ?? '', made?.uid ?? '')
+  if (found || !made?.href) return found ?? null
+  // A Microsoft series is the resources of its occurrences, each of which names it.
+  const occurrence = data().prepare('SELECT href FROM resources WHERE calendar = ? AND instr(ics, ?) > 0 LIMIT 1').get(calendarId, `${mscal.SERIES}:${made.href}`)
+  return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href)) ?? null
 }
 
 /**
@@ -869,10 +878,17 @@ export async function change(id, patch, { which = 'all' } = {}) {
   if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
   const { calendar, account, kind, writer } = writerFor(resource.calendar)
   const kept = Array.isArray(patch.reminders) ? keptBy(kind, patch.reminders) : null
-  if (kept) keepReminders(calendar.id, resource.uid, kept.ours)
+  // The reminders Dispatch keeps are for the event the change leaves them with: the new one, for an occurrence and those after it.
+  const ours = kept ? kept.ours : ownReminders(calendar.id, resource.uid)
+  if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
   const result = await writer.update(account, calendar, resource, ruled(kept ? { ...patch, reminders: kept.theirs } : patch, read), { which: resource.repeats ? which : 'all' })
   log.info('calendars: event changed', { calendar: calendar.id, which })
   await refresh(calendar.id)
+  if (which === 'following') {
+    const made = result?.made && madeIn(calendar.id, result.made)
+    if (made) keepReminders(calendar.id, made.uid, ours)
+    else if (kept) keepReminders(calendar.id, resource.uid, kept.ours)
+  }
   return { mail: result?.mail ?? [] }
 }
 
@@ -955,8 +971,10 @@ async function davUpdate(account, calendar, resource, patch, { which }) {
   if (split) {
     await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
     await caldav.put(account, caldav.hrefFor(calendar.remote, split.made.uid), split.made.ics)
-    if (!organizes(split.ics, resource.uid, account.email)) return { mail: [] }
+    const made = { uid: split.made.uid }
+    if (!organizes(split.ics, resource.uid, account.email)) return { mail: [], made }
     return {
+      made,
       mail: [
         ...(await invitations(account, calendar, split.ics, resource.uid, { guests: guestsOf(split.ics, resource.uid, account.email) })),
         ...(await invitations(account, calendar, split.made.ics, split.made.uid, { guests: guestsOf(split.made.ics, split.made.uid, account.email) })),

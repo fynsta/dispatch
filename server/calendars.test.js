@@ -525,7 +525,14 @@ describe('writing to an account’s calendar', () => {
         done.push(['create', draft])
         stored[`/cal/home/${draft.summary}.ics`] = ics([[`UID:${draft.summary}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`]], [])
       },
-      update: async (owner, calendar, resource, patch, { which }) => done.push(['update', resource.href, resource.key, resource.was, patch, which]),
+      update: async (owner, calendar, resource, patch, { which }) => {
+        done.push(['update', resource.href, resource.key, resource.was, patch, which])
+        // From an occurrence on, a new event takes over, as the sources make one.
+        if (which === 'following' && patch.summary === 'Split') {
+          stored['/cal/home/split.ics'] = ics([['UID:split', `DTSTART:${stamp(Date.parse(resource.key))}`, `DTEND:${stamp(Date.parse(resource.key) + HOUR)}`, 'SUMMARY:Split']], [])
+          return { made: { href: '/cal/home/split.ics' } }
+        }
+      },
       remove: async (owner, calendar, resource, { which }) => (done.push(['remove', resource.href, which]), delete stored[resource.href]),
       respond: async (owner, calendar, resource, answer) => done.push(['respond', resource.uid, answer]),
     })
@@ -569,6 +576,14 @@ describe('writing to an account’s calendar', () => {
       ['create', expect.objectContaining({ timeZone: 'Europe/Berlin', repeat: expect.stringMatching(/^FREQ=WEEKLY;UNTIL=20991231T\d{6}Z$/) })],
       ['update', '/cal/home/Dentist.ics', dentist.start, expect.anything(), { repeat: expect.stringMatching(/^FREQ=MONTHLY;UNTIL=20991231T\d{6}Z$/) }, 'all'],
     ])
+  })
+
+  it('gives the reminders Dispatch keeps itself to the event that takes over from an occurrence on, and leaves the old one its own', async () => {
+    const [home] = calendars.writable()
+    saveCalendarChoices({ reminders: { [home.id]: { standup: [60] } } })
+    const [, , second] = calendars.between(soon, soon + 48 * HOUR)
+    await calendars.change(second.id, { summary: 'Split' }, { which: 'following' })
+    expect(calendarChoices().reminders[home.id]).toEqual({ standup: [60], split: [60] })
   })
 
   it('answers an invitation in the calendar, found by its UID as an invitation in mail names it', async () => {
