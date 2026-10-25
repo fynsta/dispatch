@@ -1,7 +1,7 @@
 import { Check, Minus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { t } from './i18n'
-import { titled } from './keys'
+import { titled, useKey } from './keys'
 
 /** A button in the toolbar: an icon, named with its key in the tooltip; `label` comes in the language shown. */
 export function Action({
@@ -29,13 +29,14 @@ export function Action({
 /** The box that picks every conversation in the list, or with some picked clears them, as Gmail's does. */
 export function PickAll({ picked, total, onPick, onClear }: { picked: number; total: number; onPick: () => void; onClear: () => void }) {
   const all = total > 0 && picked === total
+  const key = useKey()
   return (
     <button
       className="pick-all"
       role="checkbox"
       aria-checked={all ? true : picked ? 'mixed' : false}
       aria-label={t('Select all')}
-      title={picked ? titled(t('Clear'), 'Esc') : titled(t('Select all'), '⌘A')}
+      title={picked ? titled(t('Clear'), 'Esc') : titled(t('Select all'), key('select-all'))}
       disabled={!total}
       onClick={picked ? onClear : onPick}
     >

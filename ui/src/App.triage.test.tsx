@@ -376,6 +376,15 @@ describe('labels', () => {
     await start()
     press('j')
     press('l')
-    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels'))
+    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels. V moves conversations to a folder.'))
+  })
+
+  it('names the key that moves them as it is set, or none', async () => {
+    const server = inbox()
+    server.settings = { keys: { move: ['W'] } }
+    await start(server)
+    press('j')
+    press('l')
+    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels. W moves conversations to a folder.'))
   })
 })

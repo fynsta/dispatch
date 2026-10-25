@@ -1095,7 +1095,7 @@ export function Composer(props: Props) {
             <span>{draft.subject || t('New message')}</span>
             <span className="composer-head-actions">
               {onPopOut && (
-                <button className="icon" onClick={popOut} title={`${t('Open in its own window')}  ⌘⇧O`} aria-label={t('Open in its own window')}>
+                <button className="icon" onClick={popOut} title={`${t('Open in its own window')}  ${shown('⌘⇧O')}`} aria-label={t('Open in its own window')}>
                   <SquareArrowOutUpRight size={15} />
                 </button>
               )}
@@ -1484,7 +1484,7 @@ export function Composer(props: Props) {
           <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⌘⇧↵" onClick={later} />
           {draft.remind ? (
             <span className="reminder">
-              <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Back in the inbox then, if nobody answers')}  ⌘⇧H`}>
+              <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Back in the inbox then, if nobody answers')}  ${shown('⌘⇧H')}`}>
                 <BellRing size={15} /> {describe(new Date(draft.remind))}
               </button>
               <button className="icon small" aria-label={t('No reminder')} title={t('No reminder')} onClick={() => setDraft(({ remind, ...d }) => d)}>

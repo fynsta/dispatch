@@ -1,6 +1,26 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fitting } from './Toolbar'
+import { Keys, keymapOf } from './keys'
+import { fitting, PickAll } from './Toolbar'
+
+describe('the box that picks every conversation', () => {
+  it('shows the key Select all has, as it is set', () => {
+    const { rerender } = render(<PickAll picked={0} total={3} onPick={() => {}} onClear={() => {}} />)
+    expect(screen.getByRole('checkbox')).toHaveAttribute('title', 'Select all  ⌘A')
+    rerender(
+      <Keys.Provider value={keymapOf({ 'select-all': ['⌘B'] })}>
+        <PickAll picked={0} total={3} onPick={() => {}} onClear={() => {}} />
+      </Keys.Provider>,
+    )
+    expect(screen.getByRole('checkbox')).toHaveAttribute('title', 'Select all  ⌘B')
+    rerender(
+      <Keys.Provider value={keymapOf({ 'select-all': [] })}>
+        <PickAll picked={0} total={3} onPick={() => {}} onClear={() => {}} />
+      </Keys.Provider>,
+    )
+    expect(screen.getByRole('checkbox')).toHaveAttribute('title', 'Select all')
+  })
+})
 
 /** A toolbar 36px a button, each group a button less as `data-crowded` leaves it out, the search field what is left. */
 function Top({ buttons }: { buttons: number }) {

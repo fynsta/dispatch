@@ -19,6 +19,7 @@ import {
 import type { Bodies } from '../bodies'
 import { folderName, GMAIL_OWN, mayIn } from '../folders'
 import { t, tn } from '../i18n'
+import { shown } from '../keys'
 import { fileName } from '../mailfiles'
 import { named, type Command } from '../Palette'
 import { hostOf } from '../Reader'
@@ -597,7 +598,10 @@ export function useTriage({
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
     const [accountId] = accountIds
-    if (!isGmail(accountId)) return notify(t('Only Gmail has labels. V moves conversations to a folder.'))
+    if (!isGmail(accountId)) {
+      const move = k('move')
+      return notify(move ? t('Only Gmail has labels. {key} moves conversations to a folder.', { key: shown(move) }) : t('Only Gmail has labels.'))
+    }
     const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
     const commands = labelFolders(accountId, known).map((f) => {
       const on = list.filter((t) => labelled(t).includes(f.path)).length
