@@ -142,7 +142,9 @@ function untilOf(until, start) {
   const read = wallTime({ name: 'UNTIL', params: {}, value: until })
   if (!read) return () => false
   if (read.allDay) return (wall) => startOfDay(wall) > read.wall
-  if (until.endsWith('Z')) return (wall) => start.instant(wall) > read.wall
+  // A series of days with an UNTIL in UTC, which the standard gives only as a day, has no day after the UTC day it names,
+  // though that day's start here may come before the UNTIL in a zone ahead of UTC.
+  if (until.endsWith('Z')) return (wall) => start.instant(wall) > read.wall || (start.allDay && wall > startOfDay(read.wall))
   return (wall) => wall > read.wall
 }
 

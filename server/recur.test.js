@@ -125,6 +125,12 @@ describe('occurrencesOf', () => {
     expect(found.map((o) => o.start)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21'])
   })
 
+  it('ends a series of days at an UNTIL in UTC on the day it names, in a zone ahead of UTC too', () => {
+    // The end of the 22nd in UTC is already the 23rd in Berlin, where the 23rd starts before it.
+    const found = window(['UID:x', 'DTSTART;VALUE=DATE:20261020', 'RRULE:FREQ=DAILY;UNTIL=20261022T235959Z'], '2026-10-01', '2026-11-01')
+    expect(found.map((o) => o.start)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22'])
+  })
+
   it('adds what RDATE lists and takes away what EXDATE does, also by its day alone', () => {
     const found = window(
       ['UID:x', 'DTSTART;TZID=Europe/Berlin:20261019T100000', 'RRULE:FREQ=DAILY;COUNT=4', 'RDATE;TZID=Europe/Berlin:20261025T150000', 'EXDATE;VALUE=DATE:20261021'],
