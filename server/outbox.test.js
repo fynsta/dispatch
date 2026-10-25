@@ -321,6 +321,27 @@ describe('once the server answers again', () => {
     expect(notices().at(-1)).toBe('me@example.com is back, but would not do all you did offline: Mark “Lunch on Friday” read (Message is gone).')
   })
 
+  it('keeps what the server only could not do just now, to try again, rather than drop it', async () => {
+    await goOffline()
+    await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
+    mail.reconnect.mockResolvedValue()
+    const busy = Object.assign(new Error('Command failed'), { responseText: '[ALERT] Too many simultaneous connections. (Failure)' })
+    mail.setFlag.mockRejectedValueOnce(busy)
+    await expect(outbox.flush(account.id)).rejects.toThrow('Command failed')
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read', 'Mark “Invoice” read'])
+    expect(notices().at(-1)).not.toMatch(/would not do/)
+    // Asked again, it goes through; one the server keeps refusing is dropped after a while all the same.
+    await expect(outbox.flush(account.id)).resolves.toBe(2)
+    expect(outbox.list().waiting).toEqual([])
+    await goOffline()
+    mail.reconnect.mockResolvedValue()
+    mail.setFlag.mockRejectedValue(busy)
+    for (let i = 0; i < 30 && outbox.waits(account.id); i++) await outbox.flush(account.id).catch(() => {})
+    expect(outbox.waits(account.id)).toBe(false)
+    expect(notices().at(-1)).toMatch(/would not do all you did offline/)
+    mail.setFlag.mockReset()
+  })
+
   it('stops where the connection fails again, to go on next time', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
@@ -510,5 +531,16 @@ describe('reach', () => {
     expect(reach.unreachable(Object.assign(new Error('Connection not available'), { code: 'NoConnection' }))).toBe(true)
     expect(reach.unreachable(Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }))).toBe(false)
     expect(reach.unreachable(new Error('NO [READ-ONLY]'))).toBe(false)
+  })
+
+  it('tells a server that is busy just now from one that refuses', () => {
+    const said = (responseText) => Object.assign(new Error('Command failed'), { responseText })
+    expect(reach.passing(said('[ALERT] Too many simultaneous connections. (Failure)'))).toBe(true)
+    expect(reach.passing(said('[UNAVAILABLE] Temporary System Problem'))).toBe(true)
+    expect(reach.passing(said('Please try again later'))).toBe(true)
+    expect(reach.passing(Object.assign(new Error('x'), { serverResponseCode: 'INUSE' }))).toBe(true)
+    expect(reach.passing(said('[READ-ONLY] Mailbox is read-only'))).toBe(false)
+    expect(reach.passing(new Error('Message is gone'))).toBe(false)
+    expect(reach.passing(offline())).toBe(false)
   })
 })

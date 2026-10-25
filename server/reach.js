@@ -21,6 +21,16 @@ export function unreachable(error) {
   return /^(Connection not available|Socket closed unexpectedly|Unexpected close|fetch failed)/i.test(error.message ?? '')
 }
 
+/**
+ * Whether `error` says the server could not do it just now, though it answered: too many connections open, a passing
+ * problem. Asked again a little later it would do it, unlike what it refuses.
+ */
+export function passing(error) {
+  if (!error || unreachable(error)) return false
+  if (['UNAVAILABLE', 'INUSE', 'SERVERBUG', 'LIMIT'].includes(String(error.serverResponseCode).toUpperCase())) return true
+  return /too many simultaneous connections|temporar|try again later|\[(?:UNAVAILABLE|INUSE|SERVERBUG)\]/i.test(String(error.responseText ?? ''))
+}
+
 const down = new Set() // account ids
 const listeners = new Set()
 

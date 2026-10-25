@@ -33,6 +33,8 @@ import { phrase, t, tn } from './words.js'
  */
 
 const PROBE = 30_000 // how often an offline account, or one with something waiting, is tried again
+const TRIES = 10 // how many times in all a server that could not do an action just now is asked before it counts as a refusal
+const tried = new Map() // action id → how many times the server could not do it just now
 const FLAG_NAMES = {
   '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],
   '\\Flagged': [phrase('Star {which}'), phrase('Unstar {which}')],
@@ -345,6 +347,12 @@ export function flush(accountId) {
             reach.wentDown(accountId)
             throw error
           }
+          // A server that could not do it just now is asked again with the next probe, a few times before it counts as a refusal.
+          if (reach.passing(error) && (tried.set(action.id, (tried.get(action.id) ?? 0) + 1), tried.get(action.id) < TRIES)) {
+            log.warn('outbox: the server could not do it just now', { account: accountId, kind: action.kind, tried: tried.get(action.id), error })
+            throw error
+          }
+          tried.delete(action.id)
           log.warn('outbox: the server refused', { account: accountId, kind: action.kind, error })
           refused.push(`${describe(action)} (${error.message})`)
           if (action.kind === 'make') missing.push(action.path)
