@@ -92,6 +92,13 @@ describe('freeTimes', () => {
     const spring = freeTimes(night, { now: Date.parse('2026-03-28T12:00:00Z'), length: 60 })
     expect(spring.map((t) => wall(t.start, 'Europe/Zurich'))).toEqual(['01:00', '01:30', '03:00'])
   })
+
+  it('keeps hours that open or close at a midnight the clocks skip', () => {
+    // Havana goes forward at midnight, on Sunday 8 March: 00:00 is 01:00, so hours from 00:00 or to 24:00 still have their day.
+    const midnight = { zone: 'America/Havana', notice: 0, ahead: 3, hours: { 0: [['00:00', '03:00']], 6: [['20:00', '24:00']] } }
+    const times = freeTimes(midnight, { now: Date.parse('2026-03-07T12:00:00Z'), length: 60, step: 60 })
+    expect(times.map((t) => wall(t.start, 'America/Havana'))).toEqual(['20:00', '21:00', '22:00', '23:00', '01:00', '02:00'])
+  })
 })
 
 describe('isFree', () => {

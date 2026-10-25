@@ -53,13 +53,14 @@ const isWall = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
 
 /** The instant a wall time on a day has in `zone`; null when that wall time doesn't happen there, as when the clocks go forward. */
-export function instantAt(day, wall, zone) {
+export function instantAt(day, wall, zone, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`
   const asUtc = wallMs(wanted)
   // The zone's offset at the time is how far its wall time is from UTC's; twice, as the offset may change between.
   let guess = asUtc
   for (let i = 0; i < 2; i++) guess = asUtc - (wallMs(wallIn(guess, zone)) - guess)
-  return wallIn(guess, zone) === wanted ? guess : null
+  // With `forward`, a wall time that doesn't happen is when the clocks have gone past it, as hours opening at midnight do.
+  return wallIn(guess, zone) === wanted || forward ? guess : null
 }
 
 /** The day ('YYYY-MM-DD') an instant falls on in `zone`. */
@@ -111,9 +112,8 @@ export function freeTimes(given, { busy = [], booked = [], now = Date.now(), len
     if (off(day) || busyDays.has(day)) continue
     if (s.perDay && (perDay.get(day) ?? 0) >= s.perDay) continue
     for (const [from, to] of s.hours[weekday(day)]) {
-      const opens = instantAt(day, from, zone)
-      const closes = to === '24:00' ? instantAt(nextDay(day), '00:00', zone) : instantAt(day, to, zone)
-      if (opens == null || closes == null) continue
+      const opens = instantAt(day, from, zone, { forward: true })
+      const closes = to === '24:00' ? instantAt(nextDay(day), '00:00', zone, { forward: true }) : instantAt(day, to, zone, { forward: true })
       for (let start = opens; start + length * MINUTE <= closes; start += step) {
         const end = start + length * MINUTE
         if (start < earliest) continue
