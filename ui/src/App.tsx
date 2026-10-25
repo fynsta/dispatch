@@ -1,45 +1,15 @@
 import {
-  AppWindow,
-  ArrowLeft,
-  Bell,
-  BellOff,
   CalendarPlus,
-  Check,
-  CircleCheck,
   CirclePlus,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Command as CommandIcon,
-  FolderInput,
-  Forward,
-  Mail,
-  MailOpen,
-  PanelLeftOpen,
-  PanelRight,
-  Reply,
-  ReplyAll,
-  Search,
-  ShieldAlert,
   SquarePen,
-  Star,
-  Tag,
-  Trash2,
   UserPlus,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { AccountChanges } from './settings/AccountSettings'
-import { SaveContactAccess } from './people/SaveContact'
-import { NewContactSheet } from './people/NewContact'
 import { Accounts } from './settings/Accounts'
-import { About } from './settings/About'
 import { applyAppearance } from './mail/appearance'
-import { phrase, setLanguage, t, tn, useLanguage } from './i18n'
+import { phrase, setLanguage, t, useLanguage } from './i18n'
 import { bodyStore } from './mail/bodies'
-import { CalendarSettings, SubscribeCalendar } from './calendar/Calendars'
-import { AddressBookSettings } from './people/AddressBooks'
-import { Availability } from './calendar/Availability'
-import { CalendarView } from './calendar/CalendarView'
 import {
   accountName,
   api,
@@ -67,76 +37,45 @@ import {
   type Summary,
   focusedWindow,
 } from './api'
-import { Composer, carriesFiles } from './compose/Composer'
-import { DayPanel } from './calendar/DayPanel'
-import { SearchField } from './mail/SearchField'
-import { SearchSettings } from './settings/SearchSettings'
-import { splitsIn, splittable, unreadIn, withRecent } from './mail/searches'
-import { SplitBanner, SplitSheet, SplitTabs } from './mail/Splits'
-import { Contacts } from './people/Contacts'
+import { carriesFiles } from './compose/Composer'
+import { unreadIn, withRecent } from './mail/searches'
+import { SplitBanner, SplitTabs } from './mail/Splits'
 import { emptyKindOf } from './components/EmptyArt'
-import { FeedSettings } from './settings/Feeds'
-import { AiSettings, AskMail, OFF, type Found } from './settings/Ai'
+import type { Found } from './settings/Ai'
 import { folderName, inOrder, roleName } from './mail/folders'
 import { askGroupAddressesAgain } from './people/groups'
 import { parseLink, resolveLink } from './links'
-import { IdentitySettings } from './settings/Identities'
-import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './settings/Mailbox'
 import { msOf, type Occurrence } from './calendar/calendar'
 import { FoundEvents } from './calendar/FoundEvents'
 import { focusBack } from './focusBack'
 import { MessageList } from './mail/MessageList'
-import { Confirm } from './components/Confirm'
-import { named, Palette, type Command } from './components/Palette'
-import { PersonPanel } from './people/PersonPanel'
-import { Reader, type ReaderControl } from './mail/Reader'
-import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './settings/Settings'
-import { ServerSettings } from './settings/ServerSettings'
-import { BookingSettings } from './calendar/BookingSettings'
-import { ShortcutSettings } from './settings/KeySettings'
-import { Shortcuts } from './components/Shortcuts'
-import { ContextMenu } from './components/ContextMenu'
-import { Sidebar, TOGETHER, type View } from './mail/Sidebar'
-import { Sash } from './components/Sash'
-import { Source } from './mail/Source'
-import { Subscribe } from './mail/Subscribe'
-import { draggingMail, droppedMail, MAIL_ACCEPT } from './mail/mailfiles'
-import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, shown, titled, type Place } from './keys'
-import { mac, system } from './platform'
+import { named, type Command } from './components/Palette'
+import type { ReaderControl } from './mail/Reader'
+import type { Section } from './settings/Settings'
+import { TOGETHER, type View } from './mail/Sidebar'
+import { draggingMail, droppedMail } from './mail/mailfiles'
+import { asCommand, commanded, keymapOf, keyOf, lookup, shown, type Place } from './keys'
+import { system } from './platform'
 import { hideSplash } from './splash'
 import type { Thread } from './mail/threads'
-import { Action, fitting, PickAll } from './mail/Toolbar'
-import { Tooltip } from './components/Tooltip'
-import { Tour, type TourName } from './components/Tour'
-import { When } from './components/When'
-import { WritingSettings } from './settings/Writing'
-import { TaskListSettings } from './tasks/TaskLists'
-import { TaskStrip, TasksView } from './tasks/TasksView'
-import { dueCount, taskMark } from './tasks/tasks'
+import type { TourName } from './components/Tour'
+import { taskMark } from './tasks/tasks'
 import { feedActions } from './app/feeds'
-import { ClearTrash, folderActions } from './app/folders'
+import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { appCommands } from './app/commands'
 import { labelsOn, sizeKey, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
 import { shortcut } from './app/shortcuts'
 import {
-  CALENDAR_WIDTH,
   clamp,
-  DAY_HIDE,
-  LIST_HEIGHT_HIDE,
-  LIST_HIDE,
-  PERSON_HIDE,
   READER_BELOW_LIST,
   READER_BESIDE_LIST,
   READER_WIDTH,
-  SIDEBAR_HIDE,
   SIDEBAR_RAIL,
-  SIDEBAR_SNAP,
   SIZES,
-  TASK_DETAIL_WIDTH,
 } from './app/sizes'
 import { useOpenedOut } from './app/useOpenedOut'
-import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour, type Live } from './app/tours'
+import type { Live } from './app/tours'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
@@ -144,9 +83,11 @@ import { useMailFiles } from './app/useMailFiles'
 import { useMailList, listKey } from './app/useMailList'
 import { usePeople } from './app/usePeople'
 import { useSearches } from './app/useSearches'
-import { mailOf, useTasks } from './app/useTasks'
+import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
+import { appOverlays } from './app/overlays'
+import { appLayout } from './app/layout'
 
 type ServerEvent =
   | { type: 'link-safety' }
@@ -1539,726 +1480,32 @@ export function App() {
   }
   // A shortcut's first key, as the hints and the tours show it.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
-  return (
-    <Keys.Provider value={keymap}>
-    <div
-      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
-      {...dropping}
-      style={
-        {
-          '--sidebar-width': `${sizeOf('sidebar')}px`,
-          '--list-width': `${listWidth}px`,
-          '--list-height': `${listHeight}px`,
-          '--person-width': `${sizeOf('person')}px`,
-          '--day-width': `${sizeOf('day')}px`,
-          '--event-width': `${sizeOf('event')}px`,
-          '--tasks-width': `${sizeOf('tasks')}px`,
-        } as CSSProperties
-      }
-    >
-      {!sidebar.hidden && (
-        <>
-        <Sidebar
-          accounts={accounts}
-          folders={folders}
-          unread={unread}
-          offline={outbox.offline}
-          waiting={waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))}
-          onOffline={showWaiting}
-          feeds={settings.feeds === true}
-          feedFolders={folders[FEEDS]}
-          feedUnread={feedUnread}
-          drafts={draftCounts}
-          view={splitsShown === 'sidebar' ? view : inboxView}
-          together={together}
-          addLine={!together && !sidebar.addDismissed}
-          onDismissAdd={() => saveSidebar({ addDismissed: true })}
-          collapsed={sidebar.collapsed ?? []}
-          folderOrder={sidebar.folders ?? {}}
-          onView={show}
-          onCollapse={collapse}
-          onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
-          onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
-          onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
-          folderMenu={folderOps.folderMenu}
-          newWindow={
-            desktop.windows
-              ? (to) => {
-                  const link = linkOf(to)
-                  return link ? () => newWindow(link) : undefined
-                }
-              : undefined
-          }
-          onAdd={() => openSettings('accounts', { name: 'email' })}
-          onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onManageFeeds={() => openSettings('feeds')}
-          onMoveFeed={feedOps.moveFeed}
-          calendar={calendarOn}
-          people={peopleOn}
-          calendarOpen={calendarOpen}
-          onCalendar={calendar.openCalendar}
-          tasks={tasksOn}
-          tasksOpen={tasksOpen}
-          tasksDue={dueCount(taskData?.tasks ?? [])}
-          onTasks={tasks.openTasks}
-          onManageCalendars={() => openSettings('calendars')}
-          onHide={toggleSidebar}
-          settingsOpen={overlay?.name === 'settings'}
-          onSettingsWindow={() => openSettings('general')}
-          rail={rail}
-          conversations={{ fits: takesThreads, onDrop: dropThreads }}
-          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
-          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
-        />
-        <Sash
-          label="sidebar"
-          sizes="before"
-          {...sash('sidebar')}
-          snap={[
-            { below: SIDEBAR_HIDE, to: 0 },
-            { below: SIDEBAR_SNAP, to: SIDEBAR_RAIL },
-          ]}
-          onDone={(size) => (size === 0 ? (setDragged({}), saveSidebar({ hidden: true })) : sash('sidebar').onDone(size))}
-        />
-        </>
-      )}
-      <div className="content">
-        <header ref={fitting} className="top">
-          {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
-          {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
-          {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
-          {elsewhere ? null : openThread ? (
-            <div className="actions">
-              {!lone && (
-                <>
-                  <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
-                  <span className="divider" />
-                </>
-              )}
-              {/* What's done most comes first; after the divider, what's done now and then. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={isDoneless(openThread)} onClick={() => markDone([openThread])} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!mayMove([openThread])} onClick={() => remove([openThread], t('Deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!mayMove([openThread]) && !snoozesHere([openThread])} onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!mayMark([openThread], 'starred')} onClick={() => star([openThread])} />
-              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread)} />}
-              <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} disabled={!mayMark([openThread], 'seen')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
-              {mailOnly && (
-                <span className="group occasional">
-                  <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!mayMove([openThread])} onClick={() => chooseFolder([openThread])} />
-                  {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} onClick={() => chooseLabels([openThread])} />}
-                  <Action
-                    icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
-                    label={isMuted(openThread) ? t('Unmute') : t('Mute')}
-                    keys={k('mute')}
-                    disabled={!mayMove([openThread]) || isShared([openThread])}
-                    onClick={() => toggleMute([openThread])}
-                  />
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!mayMove([openThread])} onClick={() => spam([openThread])} />
-                </span>
-              )}
-              {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
-              {mailOnly && (
-                <span className="group optional">
-                  <span className="divider" />
-                  <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply', false, answering())} />
-                  <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all', false, answering())} />
-                  <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward', false, answering())} />
-                </span>
-              )}
-            </div>
-          ) : inContacts ? null : (
-            <div className="actions">
-              <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
-              {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
-              {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
-              <span className="divider" />
-              {/* In Drafts, Sent, Done, Spam or Trash, or with only such mail picked, there is nothing to mark done. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current || !mayMove(listed)} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current || (!mayMove(listed) && !snoozesHere(listed))} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current || !mayMark(listed, 'starred')} onClick={() => star(listed)} />
-              <Action
-                icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
-                label={marksRead ? t('Mark read') : t('Mark unread')}
-                keys={k('read')}
-                disabled={!current || !mayMark(listed, 'seen')}
-                onClick={() => toggleRead(listed)}
-              />
-              {mailOnly && (
-                <span className="group occasional">
-                  <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current || !mayMove(listed)} onClick={() => chooseFolder(listed)} />
-                  {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current || !mayMove(listed)} onClick={() => spam(listed)} />
-                </span>
-              )}
-            </div>
-          )}
-          <span className="spacer" />
-          {openThread && !elsewhere && (
-            <div className="actions dispensable">
-              {!lone && (
-                <>
-                  <span className="position">
-                    {t('{n} of {total}', { n: index + 1, total: threads.length + unloaded })}
-                  </span>
-                  <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-                  <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
-                </>
-              )}
-              {personThread && <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={people.togglePerson} />}
-            </div>
-          )}
-          {lone ? null : searchText !== null ? (
-            <SearchField
-              text={searchText}
-              onText={setSearchText}
-              asking={asking}
-              placeholder={t('Search, as in Gmail: from:, is:unread… or ? and words')}
-              searches={searches}
-              recent={settings.recentSearches ?? []}
-              shown={shownSaved}
-              savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
-              saveKey={k('save-search')}
-              onSubmit={(text = searchText) => {
-                // Without AI, the words are read on this Mac.
-                const said = text.trim().match(/^\?\s*(.+)/)?.[1]
-                if (said) return void searchAsSaid(said)
-                searchTyped(text.trim())
-                ;(document.activeElement as HTMLElement)?.blur()
-              }}
-              onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
-              onSave={saveSearch}
-              onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
-              onClose={closeSearch}
-            />
-          ) : (
-            <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
-          )}
-          {desktop.windows && !focusedWindow && (elsewhere || inContacts || openThread) && linkHere() && (
-            <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
-          )}
-          <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
-          <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
-            {fresh.icon}
-            <span className="dispensable">{fresh.label}</span>
-          </button>
-        </header>
+  const overlays = appOverlays({
+    touring, setTouring, openSettings, kb, settings, calendarOn, tasksOn, tourLive, peopleOn, pane, saveSettings,
+    folderOps, desktop, makeDefaultMailApp, overlay, commands, setOverlay, feedOps, tasks, confirmed, move, people,
+    calendar, bookable, accounts, booking, notify, accountsOf, reply, folders, inboxView, makeSplit, searches,
+    openFound, openAtLogin, updateDispatch, appearance, saveAccount, refreshAccounts, templates, saveWriting,
+    setTemplates, setSettings, identities, saveIdentities, refreshFolders, refreshUnread, inFeeds, load, whereOf,
+    saveSearches, filterIn, splitsShown, bodies, refreshTemplates, filesOver, importFolder, importInput,
+    importFiles, composing, saveTemplate, closed, send, isFeed, isDoneless, sendAndDone, sendLater, closeComposer,
+    openWindow, bccRequest, setExposed, toast, setToast, undoLast, rowMenu, closeRowMenu,
+  })
 
-        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
-        <div className="panes">
-        {besideList && <main className="listed">{messageList}</main>}
-        {besideList && (
-          <Sash
-            label="list"
-            down={pane === 'below'}
-            sizes="before"
-            {...(pane === 'below' ? sash('listHeight', room.height - READER_BELOW_LIST) : sash('list', room.width - READER_BESIDE_LIST))}
-            snap={openThread ? [{ below: pane === 'below' ? LIST_HEIGHT_HIDE : LIST_HIDE, to: 0 }] : undefined}
-            onDone={(size) =>
-              size === 0
-                ? (setDragged({}), saveSettings({ appearance: { ...settings.appearance, readingPane: 'off' } }))
-                : sash(pane === 'below' ? 'listHeight' : 'list').onDone(size)
-            }
-          />
-        )}
-        <main>
-          {calendarOpen ? (
-            <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} actions={calendar.dialogs.actions}
-              pending={calendar.dialogs.pending}
-              onSettled={calendar.dialogs.settle}
-              onManage={() => openSettings('calendars')}
-              onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
-              tasks={tasks.calendarTasks}
-              eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
-            />
-          ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
-          ) : openThread ? (
-            <Reader
-              key={openThread.id}
-              startAt={startAt?.thread === openThread.id ? startAt.message : undefined}
-              thread={openThread}
-              conversation={shownConversation}
-              sending={(m) => outgoingOf(m)?.state}
-              account={accounts.find((a) => a.id === openThread.accountId)}
-              aliases={identities[openThread.accountId]?.map((i) => i.email)}
-              bodies={bodies}
-              safetyVersion={safetyVersion}
-              imagesFrom={settings.imagesFrom ?? []}
-              dismissed={settings.dismissedWarnings ?? []}
-              trustedSenders={settings.trustedSenders ?? []}
-              onDismiss={dismissWarning}
-              muted={isMuted(openThread)}
-              labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
-              onLabel={(path) => showLabel(openThread.accountId, path)}
-              ai={settings.ai?.ready === true && !isFeed(openThread)}
-              translate={settings.ai?.ready === true}
-              voice={settings.voice}
-              control={reader}
-              // Fetched without being marked read, a message is marked read as it shows, later or not at all as Settings → General say.
-              onLoaded={(summary, message) => {
-                people.copied(summary, message.cc)
-                calendar.inviteRead(openThread.id, message.invite)
-                if (!summary.seen) readOnOpen(summary)
-              }}
-              onTrust={trust}
-              onReply={(kind, to) => reply(kind, false, to)}
-              onDraft={(m, now) => editDraft(m, now, false, openThread)}
-              onDiscard={(m) => discardDrafts([m])}
-              onQuickLook={desktop.quickLook ? quickLook : undefined}
-              onSaveAll={saveAttachments}
-              onFocused={people.focus}
-              onPerson={people.clicked}
-              onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && people.openPersonMenu(p, at)}
-              onShowInvite={calendarOn ? calendar.showInvite : undefined}
-              onRemoveInvite={calendarOn ? removeInvite : undefined}
-              calendarVersion={calendar.calendarVersion}
-              onUnsubscribe={() => unsubscribe([openThread])}
-              onOpenLink={openPage}
-              onOpenAs={desktop.open && mac ? openPage : undefined}
-              opensBehind={settings.feedsBehind === true}
-              onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
-              onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
-              onSuggested={
-                tasksOn && settings.ai?.ready && !isFeed(openThread)
-                  ? {
-                      make: async (s) => void (await tasks.actions.make({ title: s.title, due: s.due }, mailOf(openThread))),
-                      edit: (s) => tasks.actions.create({ text: s.title, due: s.due, mail: mailOf(openThread) }),
-                    }
-                  : undefined
-              }
-              strip={(() => {
-                const task = tasks.taskOf(openThread)
-                return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={tasks.actions} onOpen={() => tasks.showTask(task.id)} />
-              })()}
-            />
-          ) : inContacts ? (
-            <Contacts
-              contacts={people.contacts}
-              filter={people.contactFilter}
-              shown={people.contactsShown}
-              onShow={people.showContacts}
-              onManage={() => openSettings('address-books')}
-              index={people.contactAt}
-              field={people.contactField}
-              onFilter={people.filterContacts}
-              onSelect={people.pickContact}
-              onOpen={(c) => people.searchWith(`with:${c.address}`)}
-              onWriteGroup={people.writeToGroup}
-              onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address, inGroup: c.inGroup }, at)}
-            />
-          ) : besideList ? (
-            <div className="empty">
-              <span>{kb('open')} {t('Open the selected conversation here')}</span>
-            </div>
-          ) : arrived && !lone ? (
-            messageList
-          ) : (
-            <div className="empty" />
-          )}
-        </main>
-        </div>
-        {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
-          <Sash
-            label="person panel"
-            sizes="after"
-            {...sash('person', panelMax)}
-            snap={inContacts ? undefined : [{ below: PERSON_HIDE, to: 0 }]}
-            onDone={(size) => (size === 0 ? (setDragged({}), people.setPersonOver(false), people.savePerson({ hidden: true })) : sash('person').onDone(size))}
-          />
-        )}
-        {personVisible && shownPerson && (
-          <PersonPanel
-            person={shownPerson}
-            people={people.peopleHere}
-            info={people.personInfo}
-            rows={people.personRows}
-            accounts={accounts}
-            isOwn={isMe}
-            selected={people.personRow}
-            over={people.personOver}
-            always={inContacts}
-            onPerson={(p) => people.pick(p.address!)}
-            onWrite={() => people.writeToPerson()}
-            onSearch={people.searchWith}
-            onAllowed={people.askAgain}
-            onMenu={(at) => people.openPersonMenu(shownPerson, at)}
-            onOpen={people.openPersonRow}
-            onCopy={people.copyAddress}
-            onQuickLook={desktop.quickLook ? people.quickLookPersonFile : undefined}
-          />
-        )}
-        {dayShown && !elsewhere && (!cramped || !measured) && (
-          <Sash
-            label="day"
-            sizes="after"
-            {...sash('day', panelMax)}
-            snap={[{ below: DAY_HIDE, to: 0 }]}
-            onDone={(size) => (size === 0 ? (setDragged({}), setDayShown(null)) : sash('day').onDone(size))}
-          />
-        )}
-        {dayShown && !elsewhere && (
-          <DayPanel
-            day={dayShown}
-            proposed={calendar.invitedIn(openThread?.id)}
-            calendars={calendar.calendars}
-            accounts={accounts}
-            version={calendar.calendarVersion}
-            actions={calendar.dialogs.actions}
-            pending={calendar.dialogs.pending}
-            onSettled={calendar.dialogs.settle}
-            onDay={setDayShown}
-            onClose={() => setDayShown(null)}
-            tasks={tasks.calendarTasks}
-          />
-        )}
-        </div>
-
-        {calendarOpen ? (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            {hint(t('Back, ahead'), 'calendar-back', 'calendar-ahead')}
-            {hint(t('Today'), 'calendar-today')}
-            {hint(t('Events'), 'calendar-next', 'calendar-previous')}
-            {hint(t('Day, week, month, agenda'), 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda')}
-            {hint(t('New event'), 'calendar-new')}
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        ) : tasksOpen ? (
-          <footer className="hints">
-            {hint(t('Done'), 'task-done')}
-            {hint(t('Another day'), 'task-due')}
-            {hint(t('Another list'), 'task-list')}
-            {hint(t('Delete'), 'task-delete')}
-            {hint(t('Actions'), 'task-menu')}
-            <span>
-              <kbd>↵</kbd> {t('Edit')}
-            </span>
-            <span>
-              <kbd>Tab</kbd> {t('Make a step')}
-            </span>
-            {hint(t('Its conversation'), 'task-mail')}
-            {hint(t('New task'), 'task-new')}
-            {hint(t('Today, upcoming, anytime, lists'), 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists')}
-          </footer>
-        ) : inContacts && !openThread ? (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            <span><kbd>C</kbd> {t('New contact')}</span>
-            <span><kbd>↵</kbd> {t('All mail')}</span>
-            <span><kbd>.</kbd> {t('Actions')}</span>
-            <span><kbd>/</kbd> {t('Find')}</span>
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        ) : (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            {hint(t('Compose'), 'compose')}
-            {hint(t('Done'), 'done')}
-            {mailOnly && hint(t('Snooze'), 'snooze')}
-            {hint(t('Select'), 'select')}
-            {hint(t('Undo'), 'undo')}
-            {hint(t('Search'), 'search')}
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        )}
-      </div>
-
-      {touring && (
-        <Tour
-          key={touring}
-          steps={(() => {
-            // A step's button that opens Settings or a sheet ends the tour, which would wait behind it.
-            const leaving = (go: () => void) => () => (setTouring(null), go())
-            const setUpAi = leaving(() => openSettings('ai'))
-            switch (touring) {
-              case 'ai':
-                return aiTour({ kb, aiReady: settings.ai?.ready === true, setUp: setUpAi })
-              case 'triage':
-                return triageTour({ kb })
-              case 'writing':
-                return writingTour({ kb })
-              // Setting up what a tour needs to show, a calendar or an address book, keeps the tour, which waits for it.
-              case 'planning':
-                return planningTour({ kb, calendar: calendarOn, tasks: tasksOn, live: tourLive, addCalendar: () => openSettings('calendars'), reminders: leaving(() => openSettings('tasks')) })
-              case 'search':
-                return searchTour({ kb, aiReady: settings.ai?.ready === true, live: tourLive, setUpAi, searches: leaving(() => openSettings('searches')) })
-              case 'people':
-                return peopleTour({ kb, people: peopleOn, live: tourLive, addressBooks: () => openSettings('address-books') })
-              case 'yours':
-                return yoursTour({
-                  kb,
-                  beside: pane !== 'off',
-                  toggleBeside: () => saveSettings({ appearance: { ...settings.appearance, readingPane: pane === 'off' ? 'right' : 'off' } }),
-                  newFolder: () => folderOps.newFolder(),
-                  settings: (section) => leaving(() => openSettings(section))(),
-                })
-              default:
-                return windowTour({ kb, makeDefault: desktop.mailApp === 'other' ? makeDefaultMailApp : undefined })
-            }
-          })()}
-          onClose={() => setTouring(null)}
-        />
-      )}
-      {overlay?.name === 'palette' && (
-        // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
-        <Palette
-          key={overlay.placeholder ?? ''}
-          commands={overlay.commands ?? commands}
-          initial={overlay.text}
-          placeholder={overlay.placeholder}
-          typed={overlay.typed}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
-      {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.followed} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'delete-folder' && folderOps.deleteFolderDialog(overlay, () => setOverlay(null))}
-      {overlay?.name === 'delete-task-list' && tasks.deleteListDialog(overlay.list, () => setOverlay(null))}
-      {overlay?.name === 'delete-for-good' && (
-        <Confirm
-          title={tn(overlay.messages, 'Delete {n} message for good?', 'Delete {n} messages for good?')}
-          detail={tn(overlay.messages, 'It is in Trash already, so it goes for good. This can’t be undone.', 'They are in Trash already, so they go for good. This can’t be undone.')}
-          confirm={t('Delete for good')}
-          cancel={t('Keep')}
-          danger
-          onConfirm={() => (confirmed(overlay.threads), move(overlay.threads, 'trash', tn(overlay.messages, 'Deleted {n} message for good', 'Deleted {n} messages for good')))}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'confirm-bulk' && (
-        <Confirm
-          title={overlay.title}
-          detail=""
-          confirm={overlay.confirm}
-          cancel={t('Cancel')}
-          onConfirm={overlay.run}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'clear-trash' && <ClearTrash trashes={overlay.trashes} onConfirm={() => folderOps.confirmClearTrash(overlay.trashes)} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'save-contact' && (
-        <SaveContactAccess
-          account={overlay.account}
-          name={overlay.person.name || overlay.person.address!}
-          error={overlay.error}
-          onAllowed={() => (setOverlay(null), people.saveToContacts(overlay.person, overlay.account, overlay.organization))}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'new-contact' && (
-        <NewContactSheet places={people.contactPlaces()} start={overlay.start} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={() => setOverlay(null)} />
-      )}
-      {calendar.dialogs.element}
-      {tasks.dialogs.element}
-      {overlay?.name === 'booking-link' && bookable && (
-        <Availability
-          copying
-          to={[]}
-          accountId={accounts[0]?.id ?? ''}
-          ownLink={bookable.personal.open ? bookable.url : null}
-          onCopyOwn={() => (setOverlay(null), booking.copyBookingLink())}
-          onInsert={(text) => {
-            setOverlay(null)
-            navigator.clipboard
-              .writeText(text)
-              .then(() => notify(t('Copied a booking link')))
-              .catch((e) => notify(e.message))
-          }}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => openSettings('calendars')} />}
-      {overlay?.name === 'autoreply' && (
-        <AutoReplySheet
-          accounts={accountsOf(overlay.accountIds)}
-          all={accounts}
-          onSaved={(reply, count) =>
-            notify(
-              count > 1
-                ? reply.enabled
-                  ? t('Auto-reply on for {n} accounts', { n: count })
-                  : t('Auto-reply off for {n} accounts', { n: count })
-                : reply.enabled
-                  ? t('Auto-reply on')
-                  : t('Auto-reply off'),
-            )
-          }
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'filters' && (
-        <FiltersSheet
-          accounts={overlay.accountIds ? accountsOf(overlay.accountIds) : accounts}
-          folders={folders}
-          onNew={(a) => setOverlay({ name: 'new-filter', accountIds: [a.id] })}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'split' && <SplitSheet inbox={inboxView} query={overlay.query} onSplit={makeSplit} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'new-filter' && (
-        <NewFilterSheet
-          accounts={accountsOf(overlay.accountIds)}
-          all={accounts}
-          folders={folders}
-          searches={searches}
-          query={overlay.query}
-          onSaved={(count) => notify(count > 1 ? t('Filter added to {n} accounts', { n: count }) : t('Filter added'))}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
-      {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
-          {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
-          )}
-          {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
-          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
-          {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
-          {overlay.section === 'accounts' && (
-            <Accounts
-              accounts={accounts}
-              start={overlay.start}
-              signatures={settings.signatures ?? {}}
-              onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
-              onSave={saveAccount}
-              onChanged={refreshAccounts}
-            />
-          )}
-          {overlay.section === 'calendars' && (
-            <CalendarSettings accounts={accounts} onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })} onChanged={() => (calendar.refreshCalendars(), refreshAccounts())} />
-          )}
-          {overlay.section === 'address-books' && <AddressBookSettings accounts={accounts} onChanged={people.addressBooksChanged} />}
-          {overlay.section === 'tasks' && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
-          {overlay.section === 'writing' && (
-            <WritingSettings
-              accounts={accounts}
-              settings={settings}
-              templates={templates}
-              onSave={saveWriting}
-              onSpellcheck={(spellcheck) => saveSettings({ spellcheck })}
-              onTemplates={setTemplates}
-              onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
-            />
-          )}
-          {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
-          {overlay.section === 'views' && (
-            <ViewSettings
-              settings={settings}
-              onSave={saveSettings}
-              onManageCalendars={() => openSettings('calendars')}
-              onManageAddressBooks={() => openSettings('address-books')}
-              onUnblock={(address) => people.unblockPerson(address)}
-            />
-          )}
-          {overlay.section === 'feeds' && (
-            <FeedSettings
-              on={settings.feeds === true}
-              onTurn={feedOps.turnFeeds}
-              behind={settings.feedsBehind === true}
-              browser={desktop.browser ?? null}
-              order={settings.feedOrder ?? 'newest'}
-              onOrder={(feedOrder) => saveSettings({ feedOrder })}
-              click={settings.feedClick ?? 'read'}
-              onClick={(feedClick) => saveSettings({ feedClick })}
-              // Only macOS opens a page without bringing the browser forward.
-              onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
-              onSubscribe={() => setOverlay({ name: 'subscribe' })}
-              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
-            />
-          )}
-          {overlay.section === 'searches' && (
-            <SearchSettings
-              searches={searches}
-              whereOf={whereOf}
-              onSave={saveSearches}
-              onFilter={(s) => filterIn(s)}
-              splitsShown={splitsShown}
-              onSplitsShown={(shown) => saveSettings({ splitsShown: shown })}
-            />
-          )}
-          {overlay.section === 'advanced' && (
-            <AdvancedSettings
-              settings={settings}
-              accounts={accounts}
-              onSave={saveSettings}
-              // Signed and encrypted mail reads otherwise with a certificate, or without.
-              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
-              onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
-            />
-          )}
-          {overlay.section === 'booking' && <BookingSettings onCopy={booking.copyBookingLink} />}
-          {overlay.section === 'server' && <ServerSettings />}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
-        </SettingsWindow>
-      )}
-      {filesOver && (
-        <div className="files-over" aria-hidden>
-          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to write a message with them')}
-        </div>
-      )}
-      <input
-        ref={importInput}
-        type="file"
-        multiple
-        hidden
-        accept={MAIL_ACCEPT}
-        aria-label={t('Mail to import')}
-        onChange={(e) => {
-          importFiles([...(e.target.files ?? [])])
-          e.target.value = ''
-        }}
-      />
-      {composing && (
-        <Composer
-          key={composing.draft.kept}
-          draft={composing.draft}
-          attaching={composing.attaching}
-          error={composing.error}
-          accounts={accounts}
-          identities={identities}
-          signatures={settings.signatures ?? {}}
-          snippets={settings.snippets ?? []}
-          ai={settings.ai?.ready === true}
-          voice={settings.voice}
-          listen={composing.listen}
-          onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
-          onVoiceSettings={() => openSettings('writing')}
-          spellcheck={settings.spellcheck !== false}
-          templates={templates}
-          onSaveTemplate={saveTemplate}
-          onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}
-          onSendAndDone={composing.thread && !isFeed(composing.thread) && !isDoneless(composing.thread) ? (draft, saved) => sendAndDone(draft, saved, composing.thread!) : undefined}
-          onSendLater={(draft, at, saved) => (closed(), sendLater(draft, at, undefined, saved))}
-          onClose={closeComposer}
-          onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}
-          bookingLink={bookable?.personal.open ? bookable.url : null}
-          shareRequest={booking.shareRequest}
-          bccRequest={bccRequest}
-          onExposed={setExposed}
-        />
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          {toast.text}
-          {toast.undo && (
-            <button onClick={() => (setToast(null), undoLast())}>
-              {t('Undo')} {kb('undo')}
-            </button>
-          )}
-        </div>
-      )}
-      {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={closeRowMenu} />}
-      {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
-      <Tooltip />
-    </div>
-    </Keys.Provider>
-  )
+  return appLayout({
+    keymap, sizeOf, dropping, listWidth, listHeight, sidebar, accounts, folders, unread, outbox, waitingCommands,
+    showWaiting, settings, feedUnread, draftCounts, splitsShown, view, inboxView, together, saveSidebar, show,
+    collapse, openSettings, folderOps, desktop, linkOf, newWindow, setOverlay, feedOps, calendarOn, peopleOn,
+    calendarOpen, calendar, tasksOn, tasksOpen, taskData, tasks, toggleSidebar, overlay, rail, takesThreads,
+    dropThreads, searches, splitUnread, sash, setDragged, k, search, title, subtitle, elsewhere, openThread, lone,
+    setReading, mailOnly, isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead,
+    chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spamLabel, spam, reply, answering,
+    inContacts, picked, all, threads, pickAll, setChecked, gathering, current, viewRole, listed, marksRead,
+    labelling, index, unloaded, step, hasMore, personThread, personVisible, people, searchText, setSearchText,
+    asking, shownSaved, inFeeds, searchAsSaid, searchTyped, openSaved, saveSearch, splitOff, closeSearch,
+    openSearch, linkHere, openHereInWindow, fresh, measureRoom, besideList, pane, measured, cramped, squeezed,
+    messageList, room, saveSettings, calendarView, bookable, tasksView, startAt, shownConversation, outgoingOf,
+    identities, bodies, safetyVersion, dismissWarning, shownLabels, openConversation, showLabel, isFeed, reader,
+    readOnOpen, trust, editDraft, discardDrafts, quickLook, saveAttachments, isMe, removeInvite, unsubscribe,
+    openPage, openMail, kb, arrived, shownPerson, panelMax, dayShown, setDayShown, hint, overlays,
+  })
 }
