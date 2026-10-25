@@ -359,13 +359,16 @@ async function followUp(job) {
 /**
  * Whether a message whose sending failed may have reached the server all the same: the connection broke, or timed out, once
  * it was up, perhaps after the server had the whole message but before it said so. Nodemailer calls such a break 'CONN'
- * whatever was being said; what never connected, or what the server answered, is told apart from it.
+ * whatever was being said; what never connected, or what the server answered, is told apart from it. fetch, which sends
+ * through Gmail's and Microsoft's APIs, says only 'fetch failed', with what happened as its cause: a socket that closed,
+ * or no answer in time, once the request was on its way.
  */
 export function mayHaveGone(error) {
   if (!error || error.responseCode) return false
   if (error.errors?.length) return error.errors.some(mayHaveGone)
+  if (error.cause && error.cause !== error) return mayHaveGone(error.cause)
   const code = error.originalCode ?? error.code
-  if (['ECONNRESET', 'EPIPE', 'ECONNABORTED'].includes(code)) return true
+  if (['ECONNRESET', 'EPIPE', 'ECONNABORTED', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) return true
   if (code === 'ETIMEDOUT' || error.code === 'ETIMEDOUT') return error.timeoutType === 'SOCKET_TIMEOUT'
   return error.code === 'ECONNECTION' && !/^Cannot connect/.test(error.message ?? '')
 }
@@ -464,8 +467,9 @@ async function sendHeld(job) {
       }
       remove()
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
+      // Sending at once says itself that it may have gone, with why as its cause.
       const text = gone
-        ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason(e) })
+        ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason(e.cause ?? e) })
         : t('{name} was not sent ({error}). It is in Drafts.', { name, error: reason(e) })
       emit({ type: 'notice', text, alert: true })
     } catch (drafts) {

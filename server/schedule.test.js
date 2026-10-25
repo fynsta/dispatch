@@ -486,6 +486,19 @@ describe('sending what is due', () => {
     })
   })
 
+  it('puts one sent through Gmail’s or Microsoft’s API in Drafts, rather than send it again, when the connection broke before their answer', async () => {
+    // fetch's own error, as a peer that took the whole request and closed before answering gives it.
+    const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
+    smtp.send.mockRejectedValueOnce(broke)
+    await begin([sendJob({ soon: true })])
+    await vi.advanceTimersByTimeAsync(MINUTE + 1000)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(mail.saveDraft).toHaveBeenCalled()
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('“Hi” may or may not have been sent') }))
+  })
+
   it('keeps one that may have gone marked, when Drafts cannot be reached either, so that it is never sent again', async () => {
     const timedOut = Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT', command: 'CONN' })
     smtp.send.mockRejectedValueOnce(timedOut)
@@ -519,6 +532,14 @@ describe('sending what is due', () => {
     expect(schedule.mayHaveGone(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET', originalCode: 'ECONNREFUSED' }))).toBe(false)
     expect(schedule.mayHaveGone(Object.assign(new Error('Message failed: 554 rejected'), { code: 'EMESSAGE', responseCode: 554, command: 'DATA' }))).toBe(false)
     expect(schedule.mayHaveGone(new Error('Connection refused'))).toBe(false)
+    // fetch's, for Gmail's and Microsoft's APIs, with what happened as its cause.
+    const fetchFailed = (code) => new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) })
+    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_SOCKET'))).toBe(true)
+    expect(schedule.mayHaveGone(fetchFailed('ECONNRESET'))).toBe(true)
+    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_HEADERS_TIMEOUT'))).toBe(true)
+    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_CONNECT_TIMEOUT'))).toBe(false)
+    expect(schedule.mayHaveGone(fetchFailed('ENOTFOUND'))).toBe(false)
+    expect(schedule.mayHaveGone(fetchFailed('ECONNREFUSED'))).toBe(false)
   })
 
   it('does everything that is due in one go', async () => {
@@ -722,6 +743,23 @@ describe('held for Undo', () => {
     expect(mail.saveDraft).toHaveBeenCalledTimes(1)
     expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Mailbox full). It is in Drafts.', alert: true })
     expect(jobs()).toEqual([])
+  })
+
+  it('says one may have gone, with nobody waiting, when the connection broke while it went', async () => {
+    await holding()
+    schedule.hold('h1', draft(), iso(1000))
+    schedule.release('h1')
+    // As sending at once throws it, with fetch's error as its cause.
+    const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
+    deliver.mockRejectedValueOnce(new Error('It may or may not have been sent: the connection broke while it was (fetch failed). Look in Sent before sending it again.', { cause: broke }))
+    await vi.advanceTimersByTimeAsync(1000)
+    await settle()
+    expect(mail.saveDraft).toHaveBeenCalledTimes(1)
+    expect(events).toContainEqual({
+      type: 'notice',
+      text: '“Hi” may or may not have been sent: the connection broke while it was (fetch failed). It is in Drafts; look in Sent before sending it again.',
+      alert: true,
+    })
   })
 
   it('stays on this Mac, though another runs what is scheduled', async () => {

@@ -194,7 +194,9 @@ export const GERMAN = {
   'No reply yet to {name}; it is back in your inbox.': 'Noch keine Antwort auf {name}; sie ist wieder in deinem Posteingang.',
   '{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.':
     '{name} wurde vielleicht gesendet, vielleicht nicht: Die Verbindung brach dabei ab ({error}). Sie ist in „Entwürfe“; sieh in „Gesendet“ nach, bevor du sie noch einmal sendest.',
-  '{name} was not sent ({error}). It is in Drafts.': '{name} wurde nicht gesendet ({error}). Sie ist in „Entwürfe“.',
+  'It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.':
+    'Sie wurde vielleicht gesendet, vielleicht nicht: Die Verbindung brach dabei ab ({error}). Sieh in „Gesendet“ nach, bevor du sie noch einmal sendest.',
+  '{name} was not sent ({error}). It is in Drafts.':'{name} wurde nicht gesendet ({error}). Sie ist in „Entwürfe“.',
   'Sent {name}, but its copy could not be saved to Sent ({error}).': '{name} gesendet, aber die Kopie konnte nicht in „Gesendet“ gesichert werden ({error}).',
   'Sent {name}': '{name} gesendet',
   '{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.':

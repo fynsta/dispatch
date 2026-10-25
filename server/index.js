@@ -2524,6 +2524,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     try {
       unsaved = await smtp.send(account, { ...draft, messageId })
     } catch (error) {
+      // One the server may have had all the same, as when the connection broke while it went, is not sent again.
+      if (schedule.mayHaveGone(error)) throw new Error(t('It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.', { error: error.message }), { cause: error })
       if (reach.unreachable(error)) return later()
       throw error
     }

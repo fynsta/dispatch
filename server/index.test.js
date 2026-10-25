@@ -95,7 +95,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('./mail.js', () => mocks.mail)
 vi.mock('./send.js', () => mocks.smtp)
-vi.mock('./schedule.js', () => mocks.schedule)
+// Which failed sends may have gone stays as it is.
+vi.mock('./schedule.js', async (importOriginal) => ({ mayHaveGone: (await importOriginal()).mayHaveGone, ...mocks.schedule }))
 vi.mock('./oauth.js', () => mocks.oauth)
 // Only looking an address up is mocked; what a refused sign-in is called stays as it is.
 vi.mock('./discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
@@ -1233,6 +1234,17 @@ describe('sending', () => {
     expect(body).toEqual({ queued: true })
     expect(schedule.sendLater).toHaveBeenCalledWith({ accountId: one.id, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' }, expect.any(String), { soon: true })
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+  })
+
+  it('keeps the draft, rather than send it again once the server answers, when the connection broke while it went', async () => {
+    // fetch's own error, as Gmail's or Microsoft's API gives it when it took the whole message and closed before answering.
+    smtp.send.mockRejectedValue(new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    const { status, body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi' })
+    expect(status).toBe(500)
+    expect(body).toEqual({ error: 'It may or may not have been sent: the connection broke while it was (fetch failed). Look in Sent before sending it again.' })
+    expect(schedule.sendLater).not.toHaveBeenCalled()
+    expect(mail.discardDraft).not.toHaveBeenCalled()
   })
 
   it('says what waits for servers that cannot be reached', async () => {
