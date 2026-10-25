@@ -245,10 +245,27 @@ describe('writing to Microsoft calendars', () => {
   it('sends the notes only when they changed, so Outlook keeps its own as they were', async () => {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:lunch@outlook\r\nDESCRIPTION:Bring the plans\\, please.\\nJoin: https://teams.example/1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
     const resource = { href: 'lunch', repeats: false, ics }
+    stored.lunch = { ...lunch, body: { contentType: 'html', content: '<html><body><p>Bring the plans, please.</p><p>Join: https://teams.example/1</p></body></html>' } }
     await mscal.update(account, calendar, resource, { summary: 'Lunch', description: 'Bring the plans, please.\nJoin: https://teams.example/1' })
     expect(written[0].body).toEqual({ subject: 'Lunch' })
     await mscal.update(account, calendar, resource, { description: 'Bring the plans.' })
     expect(written[1].body).toEqual({ body: { contentType: 'text', content: 'Bring the plans.' } })
+  })
+
+  it('keeps a Teams meeting’s block to join it when its notes change, without its text again', async () => {
+    const line = '<div style="width:100%"><span style="white-space:nowrap;color:#5F5F5F;opacity:.36;">________________________________________________________________________________</span></div>'
+    const block = `${line}<div class="me-email-text" lang="en-US"><div><span class="me-email-text">Microsoft Teams meeting</span></div><div><a class="me-email-headline" href="https://teams.microsoft.com/l/meetup-join/19%3ameeting">Join the meeting now</a></div><div>Meeting ID: 123 456 789</div></div>${line}`
+    stored.lunch = { ...lunch, isOnlineMeeting: true, body: { contentType: 'html', content: `<html><head><meta charset="utf-8"></head><body><div class="elementToProof">Bring the plans.<br></div><br>${block}</body></html>` } }
+    // As Graph gives the notes as text.
+    const shown = `${'_'.repeat(80)}\nMicrosoft Teams meeting\nJoin the meeting now<https://teams.microsoft.com/l/meetup-join/19%3ameeting>\nMeeting ID: 123 456 789\n${'_'.repeat(80)}`
+    const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:lunch@outlook\r\nDESCRIPTION:Bring the plans.\\n\\n${shown.replace(/\n/g, '\\n')}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
+    const resource = { href: 'lunch', repeats: false, ics }
+    await mscal.update(account, calendar, resource, { description: `Bring the plans & the budget.\n\n${shown}` })
+    expect(asked.at(-1)).toMatchObject({ path: '/me/events/lunch', prefer: expect.stringContaining('outlook.body-content-type="html"') })
+    expect(written[0].body).toEqual({ body: { contentType: 'html', content: `<html><body><div>Bring the plans &amp; the budget.</div>${block}</body></html>` } })
+    // Taken out of the notes, the block stays all the same, or the meeting would stop working.
+    await mscal.update(account, calendar, resource, { description: 'Bring the plans.\nAnd the budget.' })
+    expect(written[1].body.body.content).toBe(`<html><body><div>Bring the plans.<br>And the budget.</div>${block}</body></html>`)
   })
 
   it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {

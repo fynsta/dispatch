@@ -58,13 +58,16 @@ export async function checkAccess(account) {
   return GRAPH
 }
 
-/** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text. */
-async function graph(account, url, { method = 'GET', body } = {}) {
+/**
+ * Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text,
+ * or with `html` as Outlook keeps them.
+ */
+async function graph(account, url, { method = 'GET', body, html = false } = {}) {
   const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${pathFor(account, url)}`, {
     method,
     headers: {
       authorization: `Bearer ${await token(account)}`,
-      prefer: 'outlook.timezone="UTC", outlook.body-content-type="text", odata.maxpagesize=200',
+      prefer: `outlook.timezone="UTC", outlook.body-content-type="${html ? 'html' : 'text'}", odata.maxpagesize=200`,
       ...(body && { 'content-type': 'application/json' }),
     },
     body: body && JSON.stringify(body),
@@ -391,6 +394,43 @@ export async function create(account, calendar, draft) {
 /** The day an instant or a day (YYYY-MM-DD) is on, on the clock in `zone`. */
 const dayIn = (at, zone) => (at.length === 10 ? at : dateOf(wallIn(Date.parse(at), knownZone(zone) ? zone : here())))
 
+const VOID = new Set(['br', 'hr', 'img', 'meta', 'link', 'input', 'col', 'wbr', 'area', 'base', 'source'])
+
+/**
+ * The block Teams puts in an online meeting's notes in HTML, to join it, which Outlook must be given back as it was or the
+ * meeting stops working: from the outermost element it begins, at its line or its join link, to the end. Null if there is none.
+ */
+function meetingBlock(html) {
+  const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html
+  const at = Math.min(...[/_{10,}/.exec(body)?.index, body.search(/meetup-join/i)].filter((i) => i >= 0))
+  if (!Number.isFinite(at)) return null
+  // The elements it is in, outermost first; those that hold nothing to read before it begin with it.
+  const open = []
+  for (const tag of body.matchAll(/<(\/?)([a-z][\w:-]*)[^>]*>/gi)) {
+    if (tag.index > at) break
+    if (tag[1]) open.pop()
+    else if (tag.index + tag[0].length > at || !(VOID.has(tag[2].toLowerCase()) || tag[0].endsWith('/>'))) open.push(tag.index)
+  }
+  const start = open.find((i) => !htmlToText(body.slice(i, at).replace(/<[^>]*$/, '')).trim())
+  return start === undefined ? null : body.slice(start)
+}
+
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * New notes for an online meeting `id`, as HTML that keeps its join block (meetingBlock), less the text of the block
+ * where they end with it as they were shown (`was`). Null when it has no block.
+ */
+async function meetingNotes(account, id, notes, was) {
+  const event = await graph(account, `me/events/${encodeURIComponent(id)}?$select=body,isOnlineMeeting`, { html: true })
+  const block = event.isOnlineMeeting && event.body?.contentType?.toLowerCase() === 'html' && meetingBlock(event.body.content ?? '')
+  if (!block) return null
+  const shown = was?.match(/^_{10,}[\s\S]*/m)?.[0].trim()
+  const own = shown && notes.endsWith(shown) ? notes.slice(0, -shown.length).trim() : notes
+  const text = own ? `<div>${escapeHtml(own).replace(/\n/g, '<br>')}</div>` : ''
+  return { contentType: 'html', content: `<html><body>${text}${block}</body></html>` }
+}
+
 /**
  * Changes an occurrence (a resource of its own here); or with `which` 'all' its series, moved by as much as this one is
  * from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
@@ -402,6 +442,9 @@ export async function update(account, calendar, resource, draft, { which = 'all'
   // Notes as they were stay as Outlook has them, in HTML with a meeting's join block, rather than as their text.
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
   if (body.body && event && body.body.content === text(event, 'DESCRIPTION')) delete body.body
+  // Changed, an online meeting's keep the block to join it.
+  const target = !repeats || which === 'one' ? href : seriesOf(resource)
+  if (body.body) body.body = (await meetingNotes(account, target, body.body.content, event ? text(event, 'DESCRIPTION') : '')) ?? body.body
   // How it repeats is the series', not an occurrence's; an event made to repeat does from its own day.
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? here())
