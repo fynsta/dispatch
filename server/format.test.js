@@ -100,6 +100,10 @@ describe('htmlToText', () => {
     expect(htmlToText(html)).toBe('Hi Anna, see the plan <https://example.com> or https://example.com.\n\n- one\n- two\n\n[photo.png]\n\n> quoted')
   })
 
+  it('keeps the space of the line that starts a signature', () => {
+    expect(htmlToText(messageHtml('Hi **Anna**\n\n-- \nFynn'))).toBe('Hi Anna\n\n-- \nFynn')
+  })
+
   it('leaves out styles a quoted message carries', () => {
     expect(htmlToText(messageHtml('Thanks', '<p>Anna wrote:</p><blockquote><style>p { color: red }</style><p>Hello</p></blockquote>'))).toBe(
       'Thanks\n\nAnna wrote:\n\n> Hello',

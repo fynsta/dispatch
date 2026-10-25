@@ -52,7 +52,8 @@ export const htmlToText = (html) =>
     formatters: {
       image: (element, walk, builder) => builder.addInline(element.attribs.alt ? `[${element.attribs.alt}]` : '[image]'),
     },
-  })
+    // The line that starts a signature is `-- ` with its space, which the conversion trims.
+  }).replace(/^--$/gm, '-- ')
 
 /**
  * HTML as the composer's Markdown, for what comes from elsewhere, such as Gmail's signatures: bold, italics, links and web
