@@ -23,6 +23,12 @@ describe('from the Mac app', () => {
     expect(body()).toHaveValue('Hi Anna,\n\n-- \nMe')
   })
 
+  it('writes the body of a mail link as it is, plain text with nothing in it formatting', async () => {
+    await start()
+    emit({ type: 'mailto', url: `mailto:anna@example.com?body=${encodeURIComponent('Take *two*\n1. Lunch\n# Not a heading')}` })
+    await waitFor(() => expect(body().value).toBe('Take \\*two\\*\n1\\. Lunch\n\\# Not a heading'))
+  })
+
   it('writes to a mail link that came before the accounts had loaded', async () => {
     const server = inbox()
     server.install()
@@ -105,6 +111,16 @@ describe('from the Mac app', () => {
     emit({ type: 'link', url: 'dispatch://open?folder=sent' })
     await toasted('Send or close this message first.')
     expect(field('Subject')).toHaveValue('Plans')
+  })
+
+  it('sends a reply typed into a notification as it was typed, plain text with nothing in it formatting', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: numbers.uid, messageId: numbers.messageId }, text: 'Make it *two*' })
+    await toasted('Sending…')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body.text).toMatch(/^Make it \\\*two\\\*\n\nOn /)
   })
 
   it('sends a reply typed into a notification after the usual delay, which Z takes back', async () => {

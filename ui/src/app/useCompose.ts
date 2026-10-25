@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
 import { groupOf, loadGroupAddresses } from '../groups'
 import { computer } from '../platform'
+import { plainAsMarkdown } from '../rich'
 import type { Thread } from '../threads'
 import { oldestFirst, timeOf, type Shared, type Undo } from './shared'
 
@@ -264,7 +265,9 @@ export function useCompose({
   }
 
   /** Written in a window of its own while a message is being written here, where the Mac app has them. */
-  function writeLink(accountId: string, from: string | undefined, { body, ...fields }: MailLink) {
+  function writeLink(accountId: string, from: string | undefined, { body: plain, ...fields }: MailLink) {
+    // A link's body is plain text: nothing in it formats.
+    const body = plain && plainAsMarkdown(plain)
     if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6000)
     const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
     if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
@@ -280,7 +283,7 @@ export function useCompose({
       const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
       // From the address it was sent to, with that address's signature, as R would.
       const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {})
-      send({ ...draft, text: text.trim() + draft.text })
+      send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })
     } catch (e) {
       notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)
     }
