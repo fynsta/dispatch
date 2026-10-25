@@ -388,3 +388,10 @@ export function zoneBlock(zone, around) {
 
 /** A wall time as YYYYMMDDTHHMMSS, its digits read as UTC, in ms. */
 export const wallMs = (wall) => Date.UTC(+wall.slice(0, 4), +wall.slice(4, 6) - 1, +wall.slice(6, 8), +wall.slice(9, 11), +wall.slice(11, 13), +wall.slice(13, 15))
+
+/** The instant a wall time (ms, read as UTC) is in the IANA zone `zone`. */
+export function instantOf(wall, zone) {
+  let at = wall
+  for (let i = 0; i < 2; i++) at = wall - (wallMs(wallIn(at, zone)) - at)
+  return at
+}

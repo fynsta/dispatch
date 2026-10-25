@@ -285,6 +285,14 @@ describe('writing to Google calendars', () => {
     expect(written[3].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=TH', 'EXDATE;VALUE=DATE:20261105'])
   })
 
+  it('moves a series a day on across the night the clocks go back without moving its time of day', async () => {
+    events['me@gmail.com'] = [{ ...standup, id: 'run', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=SA', 'EXDATE:20261017T080000Z'], start: { dateTime: '2026-10-03T10:00:00+02:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-03T11:00:00+02:00', timeZone: 'Europe/Berlin' } }]
+    const resource = { href: 'run', key: '2026-10-24T08:00:00.000Z', was: { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }, repeats: true }
+    // Saturday 24 October at 10:00 is dragged to Sunday 25 October at 10:00, an hour later in UTC.
+    await gcal.update(account, calendar, resource, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-04T08:00:00.000Z', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-04T09:00:00.000Z' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=SU', 'EXDATE:20261018T080000Z'] })
+  })
+
   it('repeats a series by the rule given as it moves to another day, or not at all', async () => {
     const key = iso(soon + 7 * 24 * HOUR)
     const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }

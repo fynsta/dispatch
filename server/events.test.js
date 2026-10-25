@@ -101,6 +101,27 @@ describe('changing an event', () => {
     expect(occurrences(twice)[1].summary).toBe('Twice')
   })
 
+  it('moves every occurrence a day on across the night the clocks go back without moving their time of day', () => {
+    // Saturdays at 10:00 from 3 Oct; Sat 24 Oct 10:00 (08:00Z) is dragged to Sun 25 Oct 10:00 (09:00Z, after the change).
+    const saturdays = crlf([
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//t//t//EN',
+      'BEGIN:VEVENT', 'UID:run@example.com', 'SEQUENCE:0', 'SUMMARY:Run',
+      'DTSTART;TZID=Europe/Berlin:20261003T100000', 'DTEND;TZID=Europe/Berlin:20261003T110000',
+      'RRULE:FREQ=WEEKLY;BYDAY=SA', 'EXDATE;TZID=Europe/Berlin:20261010T100000', 'EXDATE:20261017T080000Z',
+      'END:VEVENT', 'END:VCALENDAR',
+    ])
+    const was = { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }
+    const { ics } = changeEvent(saturdays, { uid: 'run@example.com', key: was.start, was }, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261004T100000')
+    expect(ics).toContain('EXDATE;TZID=Europe/Berlin:20261011T100000')
+    // The skipped time in UTC is the same wall time a day on, summer time still.
+    expect(ics).toContain('EXDATE:20261018T080000Z')
+    expect(occurrences(ics).map((o) => o.start)).toEqual([
+      '2026-10-04T08:00:00.000Z', '2026-10-25T09:00:00.000Z', '2026-11-01T09:00:00.000Z', '2026-11-08T09:00:00.000Z',
+      '2026-11-15T09:00:00.000Z', '2026-11-22T09:00:00.000Z', '2026-11-29T09:00:00.000Z',
+    ])
+  })
+
   it('moves every occurrence by as much as one is moved, keeping the time of day across the change to winter time', () => {
     const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics
     const { ics } = changeEvent(changed, { ...second, key: '2026-11-05T09:00:00.000Z', was: { start: '2026-11-05T09:00:00.000Z', end: '2026-11-05T09:30:00.000Z' } }, { start: '2026-11-06T10:00:00.000Z', end: '2026-11-06T11:00:00.000Z' }, { which: 'all' })

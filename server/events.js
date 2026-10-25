@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.js'
-import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
+import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
 import { t } from './words.js'
 
@@ -145,12 +145,13 @@ function likeStart(name, master, at) {
 }
 
 /** A time line moved by `by` ms (whole days for a day), written as it was: in its zone, in UTC, or as a day. */
-function shifted(l, zones, by) {
+function shifted(l, zones, by, { wall = by, zone } = {}) {
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
     if (read.allDay) return day(read.wall + Math.round(by / DAY) * DAY).replace(/-/g, '')
-    const instant = read.instant(read.wall) + by
+    // Moved on the clock of the event's zone, `wall` ms, so a change of summer time between doesn't move it.
+    const instant = value.endsWith('Z') ? (zone ? instantOf(wallMs(wallIn(read.wall, zone)) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = l.params.TZID?.replace(/^\//, '')
     if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, Intl.DateTimeFormat().resolvedOptions().timeZone)
     return knownZone(tzid) ? wallIn(instant, tzid) : stamp(new Date(instant))
@@ -231,15 +232,19 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     const allDay = Boolean(patch.allDay)
     const start = time(first(master, 'DTSTART'), zones)
     if (start && start.allDay === allDay) {
-      const begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(ms(start.at) + by).toISOString()
+      // A time moves by as much on the clock of the zone it is given in, not by as many hours as lie between, which a
+      // change of summer time in between would make one more or less.
+      const zone = [patch.timeZone, first(master, 'DTSTART').params.TZID?.replace(/^\//, '')].find((z) => !allDay && knownZone(z))
+      const wall = zone ? wallMs(wallIn(ms(patch.start), zone)) - wallMs(wallIn(ms(was.start), zone)) : by
+      const begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(zone ? instantOf(wallMs(wallIn(ms(start.at), zone)) + wall, zone) : ms(start.at) + by).toISOString()
       const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
       const before = first(master, 'DTSTART')
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
       rerule(master, before, zones)
-      master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by) : l))
+      master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by, { wall, zone }) : l))
       const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
       for (const change of changes.values()) {
-        change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by) : l))
+        change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by, { wall, zone }) : l))
         apply(change, calendar, said, { organizer })
       }
       return { ics: write(calendar), moved }

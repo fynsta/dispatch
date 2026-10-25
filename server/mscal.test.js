@@ -380,6 +380,15 @@ describe('writing to Microsoft calendars', () => {
     expect(written[2].body.recurrence.pattern).toEqual({ type: 'relativeMonthly', interval: 1, daysOfWeek: ['monday'], index: 'first' })
   })
 
+  it('moves a series a day on across the night the clocks go back without moving its time of day', async () => {
+    // Saturdays at 10:00 in Berlin from 3 October, which Graph gives in UTC.
+    stored['run-series'] = { id: 'run-series', start: { dateTime: '2026-10-03T08:00:00.0000000', timeZone: 'UTC' }, end: { dateTime: '2026-10-03T09:00:00.0000000', timeZone: 'UTC' }, recurrence: { pattern: { type: 'weekly', interval: 1, daysOfWeek: ['saturday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-10-03', recurrenceTimeZone: 'W. Europe Standard Time' } } }
+    const resource = { href: 'run-1', repeats: true, was: { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:run\r\nX-DISPATCH-SERIES:run-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' }
+    // Saturday 24 October at 10:00 is dragged to Sunday 25 October at 10:00, an hour later in UTC.
+    await mscal.update(account, calendar, resource, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-04T10:00:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-04T11:00:00', timeZone: 'Europe/Berlin' } })
+  })
+
   it('names an occurrence’s series, and keeps its reminder, or none', async () => {
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
     await calendars.refreshNow()

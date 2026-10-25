@@ -3,7 +3,7 @@ import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from './graph.js'
 import { NO_ALARM } from './events.js'
 import { addressesOf } from './identities.js'
 import { htmlToText } from './format.js'
-import { calendarOf, fold, knownZone, stamp, text, wallIn } from './ical.js'
+import { calendarOf, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from './oauth.js'
 import { movedRule, parseRule } from './recur.js'
 import { phrase, t } from './words.js'
@@ -458,7 +458,12 @@ export async function update(account, calendar, resource, draft, { which = 'all'
   if (draft.start && was) {
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
-    const begins = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`) + by
+    const from = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`)
+    // A time moves by as much on the clock of its zone, not by as many hours as lie between, which a change of summer time
+    // in between would make one more or less.
+    const zone = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)
+    const wall = zone ? wallMs(wallIn(Date.parse(draft.start), zone)) - wallMs(wallIn(Date.parse(was.start), zone)) : by
+    const begins = zone ? instantOf(wallMs(wallIn(from, zone)) + wall, zone) : from + by
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
     // The series starts on the day its first occurrence now does, on the clock its start is given in, and the days its

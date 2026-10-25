@@ -1,5 +1,5 @@
 import { needsAccess } from './apis.js'
-import { block, calendarOf, components, DAY, first, fold, knownZone, stamp, wallIn, wallMs } from './ical.js'
+import { block, calendarOf, components, DAY, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule } from './events.js'
 import { addressesOf } from './identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
@@ -213,13 +213,6 @@ export async function create(account, calendar, draft) {
   return { href: made.id }
 }
 
-/** The instant a wall time (ms, read as UTC) is in the IANA zone `zone`. */
-function instantOf(wall, zone) {
-  let at = wall
-  for (let i = 0; i < 2; i++) at = wall - (wallMs(wallIn(at, zone)) - at)
-  return at
-}
-
 const wallText = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
 
 /**
@@ -280,8 +273,12 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const from = master.start?.dateTime ?? master.start?.date
-    const begins = new Date(Date.parse(from) + by)
     const zone = master.start?.timeZone ?? draft.timeZone
+    // A time moves by as much on the clock of its zone, not by as many hours as lie between, which a change of summer time
+    // in between would make one more or less.
+    const clock = !draft.allDay && knownZone(zone)
+    const wall = clock ? wallMs(wallIn(Date.parse(draft.start), zone)) - wallMs(wallIn(Date.parse(was.start), zone)) : by
+    const begins = new Date(clock ? instantOf(wallMs(wallIn(Date.parse(from), zone)) + wall, zone) : Date.parse(from) + by)
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
     body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, 86_400_000)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
     // The days its rule picks move by as many days as its start, on the start's own clock.
