@@ -233,6 +233,16 @@ describe('what summaries ask', () => {
     expect(own('Yes, 1pm works.\n\nOn Mon, 20 Oct 2026, Fynn wrote:\n> Lunch?\n> Fynn')).toBe('Yes, 1pm works.')
     expect(own('Passt.\n\nAm 20.10.2026 um 10:00 schrieb Fynn <me@example.com>:\n> Mittag?')).toBe('Passt.')
     expect(own('Thanks\n> quoted\nBest')).toBe('Thanks\nBest')
+    expect(own('Ja.\n\n________________________________\nVon: Fynn\nGesendet: Montag\nBetreff: Mittag\n\nMittag?')).toBe('Ja.')
+  })
+
+  it('keeps what a forward passes on, and a divider that quotes nothing', () => {
+    const forward = 'FYI\n\n---------- Forwarded message ---------\nFrom: Anna <anna@example.com>\nDate: Mon, 5 Oct 2026\nSubject: Contract\n\nPlease sign by Friday.'
+    expect(own(forward)).toContain('Please sign by Friday.')
+    expect(own('Anfang der weitergeleiteten Nachricht:\n\nVon: Anna\nDatum: Montag\n\nBitte unterschreiben.')).toContain('Bitte unterschreiben.')
+    expect(own('Agenda\n\n__________\n\nItem 1: budget.')).toBe('Agenda\n\n__________\n\nItem 1: budget.')
+    // A reply written above a forward still drops what the forward quotes in turn, as far as it is known to.
+    expect(own('Done.\n\nOn Mon, Anna wrote:\n> hi\n\n---------- Forwarded message ---------\nFrom: x')).toBe('Done.')
   })
 
   it('asks for three lines, the last what is asked of the user', () => {
@@ -267,6 +277,14 @@ describe('what summaries ask', () => {
     expect(due('2026-11-03T09:30')).toBe(new Date('2026-11-03T09:30').toISOString())
     expect(due('2026-02-30T09:30')).toBeNull()
     expect(due('2026-11-03T25:00')).toBeNull()
+  })
+
+  it('finds the list among the words a model puts around it', () => {
+    const list = '[{"title":"Send the contract","due":null}]'
+    expect(tasksIn(`${list}\n\n(see [1])`)).toHaveLength(1)
+    expect(tasksIn(`Here is [the list]:\n\`\`\`json\n${list}\n\`\`\``)).toHaveLength(1)
+    expect(tasksIn('Nothing to do [].')).toEqual([])
+    expect(tasksIn('no list [1] here')).toEqual([])
   })
 })
 

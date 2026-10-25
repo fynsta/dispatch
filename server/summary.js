@@ -26,11 +26,16 @@ export async function textOf(source, { accountId, folder, uid }, limit = MESSAGE
 }
 
 // Where a reply's quote of the message before starts, in English, German, Outlook's and Apple Mail's words.
-const QUOTE_START = /^(On .{4,200}wrote:|Am .{4,200}schrieb .{1,200}:|-{2,} ?Original Message ?-{2,}|-{2,} ?Ursprüngliche Nachricht ?-{2,}|_{10,}|From: .+\n(Sent|Date): .+)\s*$/im
+// Outlook's rule above a quoted header is a quote's start; a line of underscores alone, a divider in the message, is not.
+const QUOTE_START = /^(On .{4,200}wrote:|Am .{4,200}schrieb .{1,200}:|-{2,} ?Original Message ?-{2,}|-{2,} ?Ursprüngliche Nachricht ?-{2,}|_{10,}(?=[ \t]*\r?\n\s*(?:From|Von):)|(?:From|Von): .+\n(?:Sent|Date|Gesendet|Datum): .+)\s*$/im
+// What a forward says above the message it passes on, whose header is not a quote's.
+const FORWARDED = /^[ \t>-]*(?:forwarded message|begin forwarded message|weitergeleitete nachricht|anfang der weitergeleiteten nachricht)\b/im
 
 /** The text a message adds, without the quote of earlier ones and its lines that start with >; at most `limit` of it. */
 export function own(text, limit = MESSAGE_LIMIT) {
-  const at = text.search(QUOTE_START)
+  // A forwarded message is what is being sent: only what is written above it can quote.
+  const forwarded = text.search(FORWARDED)
+  const at = (forwarded < 0 ? text : text.slice(0, forwarded)).search(QUOTE_START)
   const kept = (at > 0 ? text.slice(0, at) : text)
     .split('\n')
     .filter((line) => !line.startsWith('>'))
@@ -122,16 +127,27 @@ export function suggestingTasks({ subject = '', messages }, me, now = new Date()
   return { system, prompt }
 }
 
+/** The JSON array in a model's answer, which may have words, a code fence or a [1] around it; null for none. */
+function arrayIn(text) {
+  const ends = [...text.matchAll(/\]/g)].map((m) => m.index).reverse()
+  for (const start of text.matchAll(/\[(?=\s*[{\]])/g)) {
+    for (const end of ends) {
+      if (end < start.index) break
+      try {
+        const list = JSON.parse(text.slice(start.index, end + 1))
+        if (Array.isArray(list)) return list
+      } catch {
+        // A longer or shorter stretch may be the array.
+      }
+    }
+  }
+  return null
+}
+
 /** The tasks a model's answer lists, as { title, due }, checked; those it gives wrongly are left out. */
 export function tasksIn(text) {
-  const json = String(text).match(/\[[\s\S]*\]/)?.[0]
-  let list
-  try {
-    list = JSON.parse(json ?? '[]')
-  } catch {
-    return []
-  }
-  if (!Array.isArray(list)) return []
+  const list = arrayIn(String(text))
+  if (!list) return []
   return list
     .filter((t) => t && typeof t.title === 'string' && t.title.trim())
     .slice(0, 6)
