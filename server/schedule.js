@@ -449,7 +449,7 @@ async function send(job) {
  */
 async function sendHeld(job) {
   const { draft } = job
-  const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
+  const name = nameOf(draft)
   const asking = waiting.get(job.id)
   waiting.delete(job.id)
   const sending = new Date().toISOString()
@@ -461,7 +461,7 @@ async function sendHeld(job) {
     remove()
     log.info('schedule: sent what was held for Undo', { job: job.id, account: draft.accountId, queued: Boolean(result?.queued) })
     if (asking) asking.resolve(result)
-    else if (!result?.queued) emit({ type: 'notice', text: result?.warning ? `Sent ${name}. ${result.warning}` : `Sent ${name}` })
+    else if (!result?.queued) emit({ type: 'notice', text: result?.warning ? t('Sent {name}. {warning}', { name, warning: result.warning }) : t('Sent {name}', { name }) })
   } catch (e) {
     if (asking) {
       remove()

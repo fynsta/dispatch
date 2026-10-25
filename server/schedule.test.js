@@ -701,9 +701,9 @@ describe('handed over', () => {
 describe('held for Undo', () => {
   const draft = () => ({ accountId: account.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
   let deliver
-  async function holding(list = [], leave = undefined) {
+  async function holding(list = [], leave = undefined, answer = async () => ({ messageId: '<sent@x>' })) {
     saveJobs(list)
-    deliver = vi.fn(async () => ({ messageId: '<sent@x>' }))
+    deliver = vi.fn(answer)
     schedule.start((event) => events.push(event), { leave, send: deliver })
     await settle()
   }
@@ -748,6 +748,20 @@ describe('held for Undo', () => {
     expect(mail.saveDraft).not.toHaveBeenCalled()
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
     expect(jobs()).toEqual([])
+  })
+
+  it('says in the language Dispatch shows that what a quit cut off was sent', async () => {
+    setLanguage('de')
+    await holding(
+      [
+        { id: 'h1', kind: 'send', at: iso(-1000), draft: draft(), held: true },
+        { id: 'h2', kind: 'send', at: iso(-1000), draft: { ...draft(), subject: '' }, held: true },
+      ],
+      undefined,
+      async (sent) => (sent.subject ? { warning: 'Die Kopie fehlt.' } : { messageId: '<sent@x>' }),
+    )
+    expect(events).toContainEqual({ type: 'notice', text: '„Hi“ gesendet. Die Kopie fehlt.' })
+    expect(events).toContainEqual({ type: 'notice', text: 'Eine E-Mail ohne Betreff gesendet' })
   })
 
   it('tells the app that waits why it was not sent, and with nobody waiting puts it in Drafts', async () => {
