@@ -717,3 +717,27 @@ describe('a split inbox in the copy', () => {
     expect(toMe([-1])).toContain('To James')
   })
 })
+
+describe('search of non-ASCII text', () => {
+  beforeEach(() =>
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, subject: 'Re: Über uns', from: { name: 'Jörg Müller', address: 'joerg@example.de' }, labels: ['Ärzte'], files: [{ name: 'Übersicht.pdf', size: 1, type: 'application/pdf' }] }),
+      record({ uid: 2, subject: 'Lunch', from: { name: 'Bob', address: 'bob@example.com' } }),
+    ]),
+  )
+  const found = (query) => cache.search('a', [{ path: 'INBOX' }], query).map((m) => m.uid).sort()
+
+  it('finds by an operator whatever the case or accents of letters beyond ASCII', () => {
+    for (const query of ['subject:über', 'subject:UBER', 'from:jörg', 'from:MÜLLER', 'from:muller', 'label:ärzte', 'filename:übersicht']) expect(found(query), query).toEqual([1])
+  })
+
+  it('finds a word typed in decomposed form, as macOS pastes names', () => {
+    expect(found('Müller')).toEqual([1])
+    expect(found('from:Müller')).toEqual([1])
+  })
+
+  it('finds nothing for a query of punctuation alone', () => {
+    expect(found('+++')).toEqual([])
+    expect(found('-+++')).toEqual([1, 2])
+  })
+})

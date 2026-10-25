@@ -206,6 +206,12 @@ describe('matches', () => {
   }
   const finds = (query) => matches(query, message, now)
 
+  it('finds a bare word as the start of a longer one, as the copy does, and not inside it', () => {
+    expect(finds('lun')).toBe(true)
+    expect(finds('unch')).toBe(false)
+    expect(finds('+++')).toBe(false)
+  })
+
   it('reads me in from:, to:, cc:, bcc: and with: as the account’s own addresses, and literally without them', () => {
     const own = ['me@example.com', 'fynn@alias.example']
     const to = (address) => ({ ...message, to: [{ name: '', address }], cc: [] })
