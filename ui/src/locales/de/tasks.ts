@@ -29,6 +29,7 @@ export default {
   'last': 'letzten',
   'day': 'Tag',
   'weekday': 'Werktag',
+  '{how}, once': '{how}, einmal',
   '{how}, {n} times': '{how}, {n}-mal',
   '{how}, until {day}': '{how}, bis {day}',
   'Task: {title}': 'Aufgabe: {title}',

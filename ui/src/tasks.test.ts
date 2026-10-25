@@ -155,6 +155,7 @@ describe('repeatText', () => {
     ['FREQ=WEEKLY;BYDAY=TU', 'Every Tuesday', 'Jeden Dienstag'],
     ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH', 'Every 2 weeks on Mon, Thu', 'Alle 2 Wochen am Mo, Do'],
     ['FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=20', 'Every weekday, 20 times', 'Jeden Werktag, 20-mal'],
+    ['FREQ=DAILY;COUNT=1', 'Every day, once', 'Jeden Tag, einmal'],
     ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
     ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
     ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],

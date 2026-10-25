@@ -1,6 +1,6 @@
 import { hueOf, shortName, type Account, type Task, type TaskList } from './api'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from './calendar'
-import { language, locale, phrase, t } from './i18n'
+import { language, locale, phrase, t, tn } from './i18n'
 import { computer } from './platform'
 import { clock, type TaskLine } from './times'
 
@@ -249,7 +249,7 @@ export function repeatText(rule: string, now = new Date()) {
     }
   }
 
-  if (parts.COUNT && /^\d+$/.test(parts.COUNT)) how = t('{how}, {n} times', { how, n: Number(parts.COUNT) })
+  if (parts.COUNT && /^\d+$/.test(parts.COUNT)) how = tn(Number(parts.COUNT), '{how}, once', '{how}, {n} times', { how })
   const until = parts.UNTIL?.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/)
   if (until) {
     const [, y, mo, d, h = '0', mi = '0', s = '0', utc] = until
