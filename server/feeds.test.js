@@ -637,6 +637,18 @@ describe('icons', () => {
     expect(feeds.icon((await feeds.subscribe(`${base}/b.xml`)).id)?.type).toBe('image/x-icon')
   })
 
+  it('does not fetch an icon inside the user’s network that a feed on another site names, nor follow one there', async () => {
+    const elsewhere = `http://0.0.0.0:${server.address().port}`
+    pages['/touch.png'] = { type: 'image/png', body: PNG }
+    pages['/feed.xml'] = { body: rss(1) }
+    pages['/'] = { type: 'text/html', body: `<head><link rel="icon" href="${elsewhere}/touch.png"></head>` }
+    expect((await feeds.subscribe(`${base}/feed.xml`)).icon).toBeNull()
+    pages['/hop.png'] = { status: 302, headers: { location: `${elsewhere}/touch.png` }, body: '' }
+    pages['/'] = { type: 'text/html', body: `<head><link rel="icon" href="/hop.png"></head>` }
+    expect((await feeds.subscribe(`${base}/feed.xml`).catch(() => ({ icon: null }))).icon).toBeNull()
+    expect(asked.map((a) => a.path)).not.toContain('/touch.png')
+  })
+
   it('keeps nothing that is not an image it knows, such as SVG, which could run scripts', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/'] = { type: 'text/html', body: '<head><link rel="icon" href="/icon.svg"></head>' }

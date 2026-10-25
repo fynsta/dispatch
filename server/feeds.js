@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
+import { reachesInternet } from './public-only.js'
 import { ago, clauses, day } from './query.js'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import { t } from './words.js'
@@ -298,7 +299,7 @@ async function findIcon(id, named) {
     const page = feed.site_url ? await get(feed.site_url).catch(() => null) : null
     const candidates = [...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]
     for (const url of new Set(candidates)) {
-      const image = await getImage(url).catch(() => null)
+      const image = await getImage(url, hostOf(site)).catch(() => null)
       if (!image) continue
       data().prepare('UPDATE feeds SET icon = ?, icon_type = ?, icon_checked = ? WHERE id = ?').run(image.data, image.type, new Date().toISOString(), id)
       return
@@ -489,8 +490,20 @@ const IMAGES = [
 ]
 
 /** An image small enough for an icon, as { type, data }, or null for anything else. */
-async function getImage(url) {
-  const res = await fetch(url, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT) })
+async function getImage(url, own) {
+  // A site names its icon, so it may name one inside the user's own network only when the feed itself is there.
+  const allowed = async (address) => hostOf(address) === own || (await reachesInternet(address))
+  let address = url
+  let res
+  for (let hops = 0; ; hops++) {
+    if (!(await allowed(address))) return null
+    res = await fetch(address, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
+    const location = res.headers.get('location')
+    if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
+    await res.body?.cancel()
+    if (hops === 5) return null
+    address = new URL(location, address).href
+  }
   if (!res.ok) return null
   const data = await capped(res, ICON_LARGEST)
   const type = IMAGES.find((image) => image.is(data))?.type

@@ -79,7 +79,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Mute, and muting a mailing list (an entry with its List-Id) | `mute.js`, `mail.js` (`inList`) | `app/useTriage.ts` (`toggleMute`, `toggleMuteList`), `App.tsx` (`listCommands`) |
 | Mailing lists: List-Id and List-Post read, "via" a list after the sender, ⇧L replying to it | `lists.js` (`listOf`, `listIdOf`), `mail.js` (`summaries`' `list`), `sources.js` (`message`'s `list`) | `drafts.ts` (`replyDraft`'s `list`), `Reader.tsx` (`lists`), `app/useCompose.ts` (`reply`), `app/useTriage.ts` (`mailingListOf`) |
 | Block a sender | `block.js` | `app/usePeople.tsx` (`personCommands`) |
-| Unsubscribe from lists (⌘U) | `unsubscribe.js` | `app/useTriage.ts` (`unsubscribe`), `Reader.tsx` (the link beside the sender) |
+| Unsubscribe from lists (⌘U) | `unsubscribe.js`, `public-only.js` (addresses in the user's own network are refused; feeds' icons too) | `app/useTriage.ts` (`unsubscribe`), `Reader.tsx` (the link beside the sender) |
 | Filters and auto-reply (Gmail, Microsoft, Sieve, own) | `mailbox.js`, `sieve.js`, `rules.js` (Dispatch's own) | `Mailbox.tsx` |
 | Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `app/outbox.ts` (`callOff`, `tryAgain`) |
 | Unread counts, Dock badge, and the number of drafts beside Drafts | `/api/unread` (`unreadCounts`; `draftCount` in `mail.js`) | `App.tsx` (`refreshUnread`, `draftCounts`), `Sidebar.tsx` (`drafts`), `main.js` |
