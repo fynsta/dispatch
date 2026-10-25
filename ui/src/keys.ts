@@ -193,7 +193,7 @@ export function refused(key: string): string | undefined {
   const first = key.split(' ').find((k) => RESERVED.has(k))
   if (!first) return
   const vars = { key: shown(first) }
-  if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') || ZOOM.includes(first)) return t('{key} always does what it does', vars)
+  if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first === 'Tab' || first === '⇧Tab' || ZOOM.includes(first)) return t('{key} always does what it does', vars)
   return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
 }
 
