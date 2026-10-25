@@ -1077,6 +1077,15 @@ describe('drafts', () => {
     expect(body.quote).toBe(quote)
   })
 
+  it('opens a draft with the reminder and the choice of signing it was saved with', async () => {
+    const { compose } = await vi.importActual('./send.js')
+    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false }
+    mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
+    expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body).toMatchObject({ remind: draft.remind, sign: false })
+    mail.message.mockResolvedValue(await simpleParser(await compose(one, { ...draft, remind: undefined, sign: undefined }, { forDrafts: true })))
+    expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body).not.toHaveProperty('sign')
+  })
+
   it('opens a draft written from another identity as from that one', async () => {
     mail.message.mockResolvedValue(await simpleParser('From: Team <Team@example.com>\r\nTo: a@example.com\r\nSubject: Hi\r\n\r\nHello\r\n'))
     expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.from).toBe('team@example.com')

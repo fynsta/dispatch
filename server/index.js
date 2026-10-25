@@ -1073,6 +1073,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       ...(parsed.headers?.get('x-forwarded-message-id') && { forwarding: String(parsed.headers.get('x-forwarded-message-id')) }),
       // A read receipt asked for, as it was written.
       ...(parsed.headers?.get('disposition-notification-to') && { receipt: true }),
+      // Being reminded if nobody answers, and signed or not, as it was chosen.
+      ...(isTime(String(parsed.headers?.get('x-dispatch-remind') ?? '')) && { remind: String(parsed.headers.get('x-dispatch-remind')) }),
+      ...(parsed.headers?.get('x-dispatch-sign') && { sign: parsed.headers.get('x-dispatch-sign') === 'yes' }),
       // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
       attachments: parsed.attachments
         .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))

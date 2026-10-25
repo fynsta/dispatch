@@ -151,6 +151,9 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
       ...(draft.forwarding && { 'X-Forwarded-Message-Id': draft.forwarding }),
       // A read receipt asked for, to the address it is from (RFC 8098); see receipts.js.
       ...(draft.receipt && { 'Disposition-Notification-To': from.address }),
+      // What only the composer knows, kept in Drafts for it to open again as it was, and not in mail that goes out.
+      ...(forDrafts && draft.remind && { 'X-Dispatch-Remind': draft.remind }),
+      ...(forDrafts && typeof draft.sign === 'boolean' && { 'X-Dispatch-Sign': draft.sign ? 'yes' : 'no' }),
     },
     // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
     ...((signer || lock) && { textEncoding: 'quoted-printable' }),

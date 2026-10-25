@@ -294,6 +294,15 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
+  it('keeps in Drafts, and nowhere else, the reminder and the choice of signing the composer opens it with again', async () => {
+    const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false }
+    const saved = (await simpleParser(await compose(account(), draft(choices), { forDrafts: true }))).headers
+    expect([saved.get('x-dispatch-remind'), saved.get('x-dispatch-sign')]).toEqual(['2026-11-02T09:00:00.000Z', 'no'])
+    const sent = (await simpleParser(await compose(account(), draft(choices)))).headers
+    expect([sent.has('x-dispatch-remind'), sent.has('x-dispatch-sign')]).toEqual([false, false])
+    expect((await simpleParser(await compose(account(), draft(), { forDrafts: true }))).headers.has('x-dispatch-sign')).toBe(false)
+  })
+
   it('says which message a forward passes on, as Apple Mail does, and nothing of the kind otherwise', async () => {
     expect((await simpleParser(await compose(account(), draft({ forwarding: '<2@x>' })))).headers.get('x-forwarded-message-id')).toBe('<2@x>')
     expect((await simpleParser(await compose(account(), draft()))).headers.has('x-forwarded-message-id')).toBe(false)
