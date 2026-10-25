@@ -119,8 +119,8 @@ export function useCompose({
     const list = openConversation ?? thread.messages
     const target = (to && !to.message.draft && to.message) || list.findLast((m) => !m.draft) || thread.latest
     // A reply begun already to the same message is written on, as in Gmail, rather than another beside it; one quoting
-    // text chosen is a new one.
-    const answers = (m: Summary) => !to || target === list.findLast((m) => !m.draft) || (!!target.messageId && m.parents.includes(target.messageId))
+    // text chosen is a new one. A draft answers the message it follows in its References, not the older ones before it.
+    const answers = (m: Summary) => !to || target === list.findLast((m) => !m.draft) || (!!target.messageId && m.parents.at(-1) === target.messageId)
     const begun = kind !== 'forward' && !to?.part && list.findLast((m) => m.draft && answers(m))
     if (begun) return editDraft(begun, false, listen, thread)
     try {

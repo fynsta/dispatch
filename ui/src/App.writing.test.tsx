@@ -348,6 +348,19 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${reply.uid}`)
   })
 
+  it('starts a reply to the older message P went to, though a reply to the newest is begun, whose References name it too', async () => {
+    const { server } = withReply()
+    await start(server)
+    await openLunch()
+    await screen.findByRole('button', { name: 'Delete draft' })
+    for (let i = 0; i < 5; i++) press('p')
+    await screen.findByRole('button', { name: /^Reply to Anna Schmidt/ })
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    expect(server.requests('GET draft')).toHaveLength(0)
+    expect(body().value).toMatch(/wrote:\n> Text of Lunch on Friday\?$/)
+  })
+
   it('deletes drafts in Drafts for good, not to Trash, and Z saves them there again', async () => {
     const { server } = withReply()
     await start(server)
