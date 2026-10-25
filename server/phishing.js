@@ -384,6 +384,8 @@ export function readResults(value) {
   return { authserv, results }
 }
 
+const ADDRESS_IN_NAME = /(?<![^\s<>"'(),;:@])[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi
+
 /**
  * Whom a sender's name claims to be, when its address is somewhere else: an address or a domain in it ("ceo@company.com"),
  * or a brand and nothing more ("PayPal Support"). A name that says it came through someone else ("Anna via the list") claims nothing.
@@ -391,11 +393,12 @@ export function readResults(value) {
 export function claimedSender(name, domain) {
   if (!name || /\b(?:via|on behalf of|im auftrag von)\b/i.test(name)) return null
   const at = home(domain)
-  for (const [address] of name.matchAll(/[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi)) {
+  // Each match starts where a run of its characters does, not at every one of them, so a long name costs no more than its length.
+  for (const [address] of name.matchAll(ADDRESS_IN_NAME)) {
     if (home(domainOf(address)) !== at) return address.toLowerCase()
   }
-  const rest = name.replace(/[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi, ' ')
-  for (const [named] of rest.matchAll(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi)) {
+  const rest = name.replace(ADDRESS_IN_NAME, ' ')
+  for (const [named] of rest.matchAll(/(?<![\w.])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b/gi)) {
     const where = getDomain(named)
     if (where && home(where) !== at) return named.toLowerCase()
   }

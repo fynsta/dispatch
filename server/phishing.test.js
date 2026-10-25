@@ -240,6 +240,23 @@ describe('the sender’s name', () => {
   })
 })
 
+describe('a very long sender name', () => {
+  it.each([
+    ['one long word', 'a'.repeat(200_000)],
+    ['dots', 'a.'.repeat(100_000)],
+    ['many at signs', 'a@'.repeat(100_000)],
+    ['hyphens', '-'.repeat(200_000)],
+  ])('is read in time that follows its length: %s', (_name, name) => {
+    const start = performance.now()
+    claimedSender(name, 'sender.example')
+    expect(performance.now() - start).toBeLessThan(1500)
+  })
+
+  it('still finds an address in the middle of a long name', () => {
+    expect(claimedSender(`${'x '.repeat(5000)}ceo@company.com`, 'sender.example')).toBe('ceo@company.com')
+  })
+})
+
 describe('lookalike domains', () => {
   const written = new Set(['anna@company.com', 'ben@hu-berlin.de'])
 
