@@ -294,10 +294,13 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const timed = { allDay: Boolean(draft.allDay), zone: !draft.allDay && knownZone(zone) ? zone : null, begins: begins.getTime() }
     const wallShift = timed.zone ? wallMs(wallIn(begins.getTime(), zone)) - wallMs(wallIn(Date.parse(from), zone)) : by
     const exdates = (master.recurrence ?? []).some((r) => /^EXDATE[;:]/i.test(r))
-    if (master.recurrence && (before !== after || (exdates && by !== 0)))
-      body.recurrence = master.recurrence.map((r) =>
+    if (master.recurrence && (before !== after || (exdates && by !== 0))) {
+      const moved = master.recurrence.map((r) =>
         /^RRULE:/i.test(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule) => `RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
       )
+      // A rule given with the move is the one it repeats by, keeping the dates it leaves out where they moved to.
+      body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...moved.filter((l) => !/^RRULE:/i.test(l))] : []
+    }
   }
   const id = one ? instanceId(href, key) : href
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })

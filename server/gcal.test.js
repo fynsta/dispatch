@@ -265,6 +265,16 @@ describe('writing to Google calendars', () => {
     expect(written[3].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=TH', 'EXDATE;VALUE=DATE:20261105'])
   })
 
+  it('repeats a series by the rule given as it moves to another day, or not at all', async () => {
+    const key = iso(soon + 7 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }
+    const later = { start: iso(soon + 8 * 24 * HOUR), end: iso(soon + 8 * 24 * HOUR + HOUR / 4), allDay: false }
+    await gcal.update(account, calendar, resource, { ...later, repeat: 'FREQ=DAILY;COUNT=8' }, { which: 'all' })
+    expect(written[0].body.recurrence).toEqual(['RRULE:FREQ=DAILY;COUNT=8'])
+    await gcal.update(account, calendar, resource, { ...later, repeat: null }, { which: 'all' })
+    expect(written[1].body.recurrence).toEqual([])
+  })
+
   it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {
     await gcal.remove(account, calendar, { href: 'lunch', key: iso(soon + 3 * HOUR), repeats: false }, { which: 'one' })
     expect(written[0]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/lunch', params: { sendUpdates: 'all' } })
