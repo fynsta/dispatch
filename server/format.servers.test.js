@@ -35,7 +35,7 @@ describe('formatted mail against Dovecot and Mailpit', () => {
     expect(message.HTML).toContain('<ul><li>bread</li><li><a href="https://example.com/menu">the menu</a></li></ul>')
     expect(message.HTML).toContain('<img src="cid:table@dispatch" alt="table.png"')
     expect(message.HTML).toContain('<blockquote type="cite"><p>Lunch at <b>noon</b>, <i>not</i> one?</p></blockquote>')
-    expect(message.Text.replace(/\r\n/g, '\n').trim()).toBe('Yes, noon works:\n\n- bread\n- the menu <https://example.com/menu>\n\n[table.png]\n\n--\nMe\n\nAnna wrote:\n\n> Lunch at noon, not one?')
+    expect(message.Text.replace(/\r\n/g, '\n').trim()).toBe('Yes, noon works:\n\n- bread\n- the menu <https://example.com/menu>\n\n[table.png]\n\n-- \nMe\n\nAnna wrote:\n\n> Lunch at noon, not one?')
     expect(message.Inline).toMatchObject([{ ContentID: 'table@dispatch', ContentType: 'image/png' }])
     expect(message.Attachments).toEqual([])
 
