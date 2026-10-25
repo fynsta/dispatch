@@ -38,6 +38,21 @@ describe('the text of a calendar', () => {
   })
 })
 
+describe('a wall time the clocks make twice or never', () => {
+  const at = (wall) => time({ name: 'DTSTART', params: { TZID: 'Europe/Berlin' }, value: wall }).at
+
+  it('is the first time it happens when the clocks are put back, and the time after the gap when put forward', () => {
+    // 25 October 2026, 02:30, is 00:30 UTC in summer time and 01:30 UTC in winter time.
+    expect(at('20261025T023000')).toBe('2026-10-25T00:30:00.000Z')
+    expect(at('20261025T033000')).toBe('2026-10-25T02:30:00.000Z')
+    expect(at('20261025T013000')).toBe('2026-10-24T23:30:00.000Z')
+    // 29 March 2026, 02:30, does not happen.
+    expect(at('20260329T023000')).toBe('2026-03-29T01:30:00.000Z')
+    expect(at('20260329T033000')).toBe('2026-03-29T01:30:00.000Z')
+    expect(at('20260329T013000')).toBe('2026-03-29T00:30:00.000Z')
+  })
+})
+
 describe('time', () => {
   it('reads UTC, all-day and floating times', () => {
     expect(time(line('20261022T080000Z'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })

@@ -253,7 +253,12 @@ function namedOffset(zone, wall) {
     const parts = Object.fromEntries(format.formatToParts(new Date(instant)).map((p) => [p.type, Number(p.value)]))
     return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - instant
   }
-  // The offset at the wall time read as UTC is near enough to find the instant, and the offset there is the right one.
+  // A wall time that happens twice, as the hour clocks are put back, is its first time (RFC 5545, 3.3.5): of the offsets
+  // a day either side, the largest that holds at the instant it gives.
+  const holding = [offsetAt(wall - DAY), offsetAt(wall + DAY)].filter((o) => offsetAt(wall - o) === o)
+  if (holding.length) return Math.max(...holding)
+  // One that does not happen, as the clocks are put forward: the offset at the wall time read as UTC is near enough to
+  // find the instant, and the offset there is the right one.
   return offsetAt(wall - offsetAt(wall))
 }
 
