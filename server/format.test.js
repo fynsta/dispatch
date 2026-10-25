@@ -57,6 +57,12 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('> one\n> > two')).toMatch(/^<blockquote style="[^"]+"><p>one<\/p>\n<blockquote style="[^"]+"><p>two<\/p><\/blockquote><\/blockquote>$/)
   })
 
+  it('links a bare address with its own parentheses whole, but not one that closes the sentence’s', () => {
+    const wiki = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
+    expect(markdownToHtml(`see ${wiki} now`)).toBe(`<p>see <a href="${wiki}">${wiki}</a> now</p>`)
+    expect(markdownToHtml('(see https://example.com/a)')).toBe('<p>(see <a href="https://example.com/a">https://example.com/a</a>)</p>')
+  })
+
   it('keeps a signature as written', () => {
     expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
   })

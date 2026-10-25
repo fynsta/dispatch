@@ -7,7 +7,7 @@
  * with, and a draft read back is as it was left.
  */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { inline as inlineHtml } from '../../server/markdown.js'
+import { BARE_ADDRESS, inline as inlineHtml } from '../../server/markdown.js'
 
 /** A change to the Markdown: `from`–`to` becomes `insert`, then `select` is selected, in the Markdown that results. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
@@ -222,7 +222,7 @@ const RANK = ['link', 'strong', 'em', 'strike']
 const ranked = (marks: readonly Mark[]) => marks.filter((m) => m.type.name !== 'code').sort((a, b) => RANK.indexOf(a.type.name) - RANK.indexOf(b.type.name))
 // Between two of these a _ never formats, as in snake_case; beside another _ it can, as in __init__.
 const WORD = /[\p{L}\p{N}]/u
-const BARE = /^https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]']$/
+const BARE = new RegExp(`^${BARE_ADDRESS}$`)
 
 type Piece = { node: Node; pm: number; marks: Mark[]; text?: string; code: boolean }
 type Style = { em: string; strong: string }
@@ -446,7 +446,7 @@ function endOf(pieces: Piece[], i: number, mark: Mark) {
 export function plainAsMarkdown(text: string) {
   const runs = (line: string) =>
     line
-      .split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/)
+      .split(new RegExp(`(${BARE_ADDRESS})`))
       .flatMap((run, i) => (!run ? [] : i % 2 ? [schema.text(run, [schema.marks.link.create({ href: run })])] : [schema.text(run)]))
   const lines = text.replace(/\r\n?/g, '\n').split('\n').map((line) => paragraph.create(null, runs(line)))
   return serialize(schema.node('doc', null, lines)).markdown

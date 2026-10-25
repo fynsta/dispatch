@@ -19,8 +19,14 @@ function address(url) {
   return url.includes('@') && !url.includes('/') ? `mailto:${url}` : `https://${url}`
 }
 
+/**
+ * A bare web address, as a source for a RegExp: it ends before punctuation and a closing parenthesis that opens nothing in
+ * it, as in (see https://example.com), but keeps the parentheses of one that has them, as Wikipedia's.
+ */
+export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])*(?:\([^\s<>"()]*\)|[^\s<>".,;:!?()\]'])`
+
 // Code, escaped characters, images, links and bare web addresses, which emphasis is never looked for inside.
-const TOKENS = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\\([\\`*_[\]()#+\-.!>~])|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/g
+const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
 
 /** One line's or paragraph's worth of Markdown as HTML. */
 export function inline(text) {

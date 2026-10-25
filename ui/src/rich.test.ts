@@ -78,6 +78,12 @@ describe('formatting written as Markdown', () => {
     for (const line of ['  - item', '  # comment', '  1) one']) expect(parseMarkdown(plainAsMarkdown(line)).firstChild!.type).toBe(p)
   })
 
+  it('keeps the parentheses of an address that has them', () => {
+    const address = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
+    expect(plainAsMarkdown(`see ${address} now (or ${address})`)).toBe(`see ${address} now (or ${address})`)
+    expect(md(doc.create(null, p.create(null, t(address, link.create({ href: address })))))).toBe(address)
+  })
+
   it('writes images', () => {
     expect(md(doc.create(null, p.create(null, image.create({ src: 'cid:x@dispatch', alt: 'a [b]' }))))).toBe('![a b](cid:x@dispatch)')
   })
