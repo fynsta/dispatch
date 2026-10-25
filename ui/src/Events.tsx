@@ -810,7 +810,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           !event.writable
             ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
             : !event.mine
-              ? notify(t('Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.', { organizer: organizerOf(event), event: named(event) }))
+              ? notify(shown(t('Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.', { organizer: organizerOf(event), event: named(event) })))
               : setDialog({ name: 'editor', event, draft: null }),
         )
         .catch(failed(t('The event could not be opened'))),
@@ -866,7 +866,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       opened(o.id)
         .then((event) => {
           const { calendar, ...draft } = copyOf(event)
-          if (!calendar) return (notify(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')), false)
+          if (!calendar) return (notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))), false)
           return make(calendar, { ...draft, allDay: false, start: start.toISOString(), end: end.toISOString() }).then(() => true)
         })
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
@@ -875,7 +875,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         .then((event) =>
           writableOf(calendars).length
             ? setDialog({ name: 'editor', event: null, draft: { ...copyOf(event), ...(event.repeat && { repeat: event.repeat }) } })
-            : notify(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')),
+            : notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))),
         )
         .catch(failed(t('The event could not be opened'))),
   }

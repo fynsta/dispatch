@@ -201,7 +201,7 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
                 return (
                   keys.ways.length > 0 && (
                     <div key={label} className="shortcut">
-                      <span>{t(label)}</span>
+                      <span>{shown(t(label))}</span>
                       {typed ? <code>{t(ids as string)}</code> : <Caps {...keys} />}
                     </div>
                   )

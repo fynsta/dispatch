@@ -686,7 +686,7 @@ export function App() {
       if (viewRole === 'drafts') load()
     } else if (event.type === 'update') {
       setDesktop((d) => ({ ...d, updates: event.update }))
-      if (event.update.status === 'ready') notify(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' }), false, 8000)
+      if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
       else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
       else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
     } else if (event.type === 'mail') {

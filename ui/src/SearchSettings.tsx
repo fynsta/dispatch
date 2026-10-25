@@ -2,6 +2,7 @@ import { Bell, BellOff, Filter, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SavedSearch, Settings } from './api'
 import { phrase, t, tx } from './i18n'
+import { shown, useKey } from './keys'
 import { system } from './platform'
 import { savedOf, splittable, viewOf } from './searches'
 import { Choice, Switch } from './Settings'
@@ -43,6 +44,7 @@ const cleaned = (list: SavedSearch[]) =>
 export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
   const [list, setList] = useState(searches)
   const [dragging, setDragging] = useState<string | null>(null)
+  const hint = useKey()
   const latest = useRef(list)
   latest.current = list
 
@@ -85,7 +87,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       <button
         className="icon grip"
         draggable
-        title={t('Drag, or ⌥↑ and ⌥↓, to change the order')}
+        title={shown(t('Drag, or ⌥↑ and ⌥↓, to change the order'))}
         aria-label={t('Move {name}', { name: s.name || s.query })}
         onDragStart={(e) => (e.dataTransfer.setData('text/plain', s.id), (e.dataTransfer.effectAllowed = 'move'), setDragging(s.id))}
         onDragEnd={() => setDragging(null)}
@@ -136,8 +138,8 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       <h2>{t('Saved searches')}</h2>
       <p className="muted small">
         {tx('Save a search with {key} while searching. Saved searches show below the field as you type, and in {palette}.', {
-          key: <kbd key="key">⌘S</kbd>,
-          palette: <kbd key="palette">⌘K</kbd>,
+          key: <kbd key="key">{hint('save-search') ?? '–'}</kbd>,
+          palette: <kbd key="palette">{hint('palette') ?? '–'}</kbd>,
         })}
       </p>
       {splits.length > 0 && (
