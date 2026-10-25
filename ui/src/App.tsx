@@ -1671,7 +1671,7 @@ export function App() {
       : []),
     ...(openThread && desktop.pdf
       ? [
-          { id: 'save-pdf', label: t('Save as PDF'), group: t('Actions'), run: () => print('pdf') },
+          { id: 'save-pdf', label: t('Save as PDF'), group: t('Actions'), keys: k('save-pdf'), run: () => print('pdf') },
           ...(openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => print('pdf', true) }] : []),
         ]
       : []),

@@ -139,9 +139,8 @@ describe('search and the palette', () => {
     expect(screen.getByPlaceholderText('Type a command or folder…')).toBeInTheDocument()
     press('k', { metaKey: true })
     expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
+    // On a Mac, as the tests run, Ctrl+K is the text field's own.
     press('k', { ctrlKey: true })
-    expect(screen.getByPlaceholderText('Type a command or folder…')).toBeInTheDocument()
-    press('Escape')
     expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
   })
 

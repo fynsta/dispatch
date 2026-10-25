@@ -873,8 +873,9 @@ describe('folders', () => {
 })
 
 describe('printing', () => {
-  async function reading(desktop: { print?: boolean; pdf?: boolean }) {
+  async function reading(desktop: { print?: boolean; pdf?: boolean }, settings: object = {}) {
     const server = inbox()
+    server.settings = settings
     server.desktop = { quickLook: false, mailApp: null, ...desktop }
     server.bodies.set('<numbers@test>', { text: 'The numbers are in.', attachments: [{ index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
     await start(server)
@@ -910,6 +911,12 @@ describe('printing', () => {
     fireEvent.click(palette().getByText('Save as PDF'))
     await waitFor(() => expect(clicked).toEqual([{ download: 'Quarterly numbers.pdf', href: 'blob:pdf' }]))
     expect((server.requests('POST pdf')[0].body as { html: string }).html).toContain('The numbers are in.')
+  })
+
+  it('shows the key Save as PDF is given in the palette', async () => {
+    await reading({ print: true, pdf: true }, { keys: { 'save-pdf': ['⌥P'] } })
+    press('k', { metaKey: true })
+    expect(palette().getByText('Save as PDF').closest('.palette-item')!.querySelector('kbd')).toHaveTextContent('⌥P')
   })
 
   it('offers neither in a browser', async () => {
