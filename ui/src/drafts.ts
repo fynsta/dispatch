@@ -16,7 +16,8 @@ export function swapSignature(text: string, before?: string, after?: string) {
   const old = signatureBlock(before)
   // Nothing written yet takes the new one, though the one before had none.
   if (!text.trim()) return signatureBlock(after)
-  if (!old) return text
+  // A reply or forward with nothing written above what it quotes takes the new one there, as it would have had it.
+  if (!old) return text.startsWith('\n\n') ? signatureBlock(after) + text : text
   // The new one goes in as it is: a replacement string would read a $ in it.
   return text.includes(old) ? text.replace(old, () => signatureBlock(after)) : text
 }
@@ -39,7 +40,8 @@ export function identityFor(message: Message, account: Account, identities: Iden
 function afterAddress(part: string): string[] {
   let quoted = false
   for (let i = 0; i < part.length; i++) {
-    if (part[i] === '"') quoted = !quoted
+    if (part[i] === '\\' && quoted) i++
+    else if (part[i] === '"') quoted = !quoted
     else if (part[i] === '>' && !quoted && /^\s+[^\s(]/.test(part.slice(i + 1))) return [part.slice(0, i + 1), ...afterAddress(part.slice(i + 1).trim())]
   }
   return [part]
@@ -50,7 +52,7 @@ function afterAddress(part: string): string[] {
  * name before its <address>, as in Weber, Jonas <jonas@example.com>.
  */
 export function recipients(line: string) {
-  const parts = (line.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+  const parts = (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
   const found: string[] = []
   for (const part of parts) {
     const last = found.at(-1)
@@ -66,13 +68,18 @@ export const addressesIn = (line: string) => recipients(line).map((r) => (r.matc
 /** An address alone, or a name and its <address>. */
 export const isAddress = (entry: string) => /^[^\s@<>",]+@[^\s@<>",]+$/.test(entry.match(/<([^>]*)>\s*$/)?.[1].trim() ?? entry)
 
+const TITLE = /^(?:dr|prof|mag|dipl|ing|med|herr|frau|mr|mrs|ms|mx|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
+
 /** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
 export function firstName(to: string) {
   const first = recipients(to)[0] ?? ''
   const named = first.match(/^"?([^"<]+?)"?\s*</)?.[1]
   // "Weber, Jonas" is written surname first.
   const name = named ? (named.split(',')[1] ?? named) : first.split('@')[0].split(/[._-]/)[0]
-  const word = name.trim().split(/\s+/)[0] ?? ''
+  // Titles before a name are no first name: "Dr. Anna Müller" is Anna.
+  const words = name.trim().split(/\s+/)
+  while (words.length > 1 && TITLE.test(words[0])) words.shift()
+  const word = words[0] ?? ''
   return word && word[0].toUpperCase() + word.slice(1)
 }
 

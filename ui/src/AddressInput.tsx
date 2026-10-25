@@ -12,7 +12,8 @@ function chipsEnd(line: string) {
   let angled = false
   for (let i = 0; i < line.length; i++) {
     const c = line[i]
-    if (c === '"' && !angled) quoted = !quoted
+    if (c === '\\' && quoted) i++
+    else if (c === '"' && !angled) quoted = !quoted
     else if (c === '<' && !quoted) angled = true
     else if (c === '>' && !quoted) angled = false
     else if (!quoted && !angled && /[,;\n]/.test(c)) end = i + 1

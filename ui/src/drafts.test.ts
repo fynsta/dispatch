@@ -55,6 +55,8 @@ describe('signatures', () => {
   it('leaves the text alone when the old signature is gone or there was none', () => {
     expect(swapSignature('Hello\n\n-- \nEdited', 'Old', 'New')).toBe('Hello\n\n-- \nEdited')
     expect(swapSignature('Hello', undefined, 'New')).toBe('Hello')
+    // A reply with nothing written yet takes the new one above the quote, as one begun from that address would have.
+    expect(swapSignature('\n\nOn Monday, Anna wrote:\n> Hi', undefined, 'New')).toBe(`${signatureBlock('New')}\n\nOn Monday, Anna wrote:\n> Hi`)
   })
 
   it('starts a blank draft with the signature', () => {
@@ -229,6 +231,9 @@ describe('firstName', () => {
   it('is the given name of one written "Surname, Given", as a reply puts it', () => {
     expect(firstName('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
     expect(firstName('Weber, Jonas <jonas@example.com>')).toBe('Jonas')
+    expect(firstName('"Dr. Anna Müller" <anna@example.com>')).toBe('Anna')
+    expect(firstName('"Prof. Dr. Weber, Jonas" <jonas@example.com>')).toBe('Jonas')
+    expect(firstName('Dr. <dr@example.com>')).toBe('Dr.')
   })
 })
 
@@ -299,6 +304,7 @@ describe('recipients', () => {
     expect(recipients('anna@example.com, Ben <ben@example.com>,  ')).toEqual(['anna@example.com', 'Ben <ben@example.com>'])
     expect(recipients('"Weber, Jonas" <jonas@example.com>, Weber, Jonas <jonas@example.com>')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
     expect(recipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
+    expect(recipients('"A \\"B, C\\" D" <abcd@example.com>, ben@example.com')).toEqual(['"A \\"B, C\\" D" <abcd@example.com>', 'ben@example.com'])
     expect(recipients('')).toEqual([])
   })
 
