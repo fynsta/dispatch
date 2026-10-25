@@ -263,12 +263,28 @@ export function deceptiveLinks(parsed) {
     if (!said) continue
     const parts = parse(said)
     if (!parts.isIcann || !parts.domain) continue
+    // A file's name, README.md or report.zip, as the link's own address ends with it, is no site.
+    if (namesFile(text, href, parts.publicSuffix)) continue
     const says = home(domainToASCII(said) || said)
     const goes = home(new URL(destinationOf(href)).hostname)
     if (says === goes || says === sender || TRACKERS.has(goes)) continue
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
   }
   return found
+}
+
+// Top-level domains that are also the ends of file names, so that a link reading "README.md" is mostly no site.
+const FILE_ENDS = new Set(['zip', 'mov', 'md', 'py', 'sh', 'ps', 'pm'])
+
+/** Whether a link's text, a name ending in one of those, is the name of the file its address ends with. */
+function namesFile(text, href, suffix) {
+  if (!FILE_ENDS.has(suffix)) return false
+  try {
+    const path = decodeURIComponent(new URL(href).pathname).toLowerCase()
+    return path.endsWith(`/${text.toLowerCase()}`)
+  } catch {
+    return false
+  }
 }
 
 // What mail apps write above a message they forward, in the languages here and its neighbours'.
@@ -420,7 +436,8 @@ export function claimedSender(name, domain) {
   }
   const rest = name.replace(ADDRESS_IN_NAME, ' ')
   for (const [named] of rest.matchAll(/(?<![\w.])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b/gi)) {
-    const where = getDomain(named)
+    // A word with a dot is a site only where its end is a top-level domain: "Node.js Weekly" and "max.mustermann" are no one's.
+    const where = named.length <= 253 && parse(named).isIcann ? getDomain(named) : null
     if (where && home(where) !== at) return named.toLowerCase()
   }
   const label = getDomainWithoutSuffix(domain) ?? ''

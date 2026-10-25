@@ -193,6 +193,11 @@ describe('the sender’s name', () => {
     expect(claimedSender(name, 'random.ru')).toBe(null)
   })
 
+  // A word with a dot is a site only where it ends in a top-level domain.
+  it.each(['Node.js Weekly', 'Next.js Team', 'max.mustermann', 'john.doe'])('takes %s for no site', (name) => {
+    expect(claimedSender(name, 'random.ru')).toBe(null)
+  })
+
   it('names the brand as the sender spelled it', () => {
     expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe(null)
     expect(claimedSender('DHL Kundenservice', 'dhl-paket.example')).toBe('DHL')
@@ -390,6 +395,9 @@ describe('links that say one address and go to another', () => {
     ['the same site', '<a href="https://mail.example.org/x">www.example.org</a>'],
     ['a newsletter’s click counter', '<a href="https://example.us1.list-manage.com/track/click?u=1">www.partner.com</a>'],
     ['a file name', '<a href="https://files.example.net/1">invoice.pdf</a>'],
+    // .md, .zip and .py are top-level domains too; the link's own address ends with the file.
+    ['a file name that is a top-level domain', '<a href="https://github.com/x/y/blob/main/README.md">README.md</a>'],
+    ['a zip it downloads', '<a href="https://files.example.net/d/Report.zip">report.zip</a>'],
   ])('says nothing of %s', async (_, html) => {
     expect(deceptiveLinks(await mail(html))).toEqual([])
   })
