@@ -644,6 +644,12 @@ export function described(accountId, path, uids) {
   })
 }
 
+/** The IDs of the accounts whose copy of mail holds a message with `messageId`. */
+export function accountsWith(messageId) {
+  if (!db || !messageId) return []
+  return db.prepare('SELECT DISTINCT account FROM messages WHERE message_id = ?').all(messageId).map((r) => r.account)
+}
+
 /** The newest copy of the message with `messageId` in an account, as the list shows it; null where there is none. */
 export function withMessageId(accountId, messageId) {
   if (!db || !messageId) return null

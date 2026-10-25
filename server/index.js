@@ -2271,6 +2271,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     try {
       account = getAccount(String(draft.accountId))
       ai.allow(account.id)
+      // What a reply or forward quotes is the mail it answers: of an account left out, it is not sent from another.
+      const left = new Set(ai.state().left)
+      for (const id of [draft.inReplyTo, draft.forwarding]) {
+        const holders = id ? cache.accountsWith(String(id)) : []
+        if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
+      }
     } catch (error) {
       return refuse(res, error)
     }

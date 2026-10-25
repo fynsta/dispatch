@@ -2826,6 +2826,30 @@ describe('AI', () => {
     expect((await api('ai/query', { text: 'starred newsletters' })).body).toEqual({ query: 'is:starred is:bulk', by: 'words' })
   })
 
+  it('does not write with the mail of an account left out, whichever account the reply is sent from', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const work = account('me@work.org')
+    await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-write-'))
+    cache.open(dir)
+    const kept = (uid, messageId) => ({ uid, messageId, parents: [], threadId: null, from: { name: 'Boss', address: 'boss@work.org' }, to: [], cc: [], bcc: [], subject: 'Budget', date: '2026-10-01T10:00:00Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '' })
+    try {
+      cache.put(work.id, 'INBOX', [kept(1, '<only-work@x>'), kept(2, '<both@x>')])
+      cache.put(me.id, 'INBOX', [kept(3, '<both@x>')])
+      stub.requests = []
+      // Replying to, or forwarding, mail that is in an account left out, from another account, sends none of it.
+      for (const field of ['inReplyTo', 'forwarding']) {
+        expect(await write({ accountId: me.id, instruction: 'hi', quote: '<p>The budget is 5 million</p>', [field]: '<only-work@x>' })).toEqual({ status: 409, lines: { error: 'me@work.org is left out of AI in Settings → AI.' } })
+      }
+      expect(stub.requests).toEqual([])
+      // Mail an allowed account holds too is the allowed account's.
+      expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<both@x>' })).status).toBe(200)
+      expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<unknown@x>' })).status).toBe(200)
+    } finally {
+      cache.close()
+    }
+  })
+
   it('says why it cannot write, before or while it does', async () => {
     const me = account('me@example.com')
     await api('ai', { on: false }, 'PUT')
