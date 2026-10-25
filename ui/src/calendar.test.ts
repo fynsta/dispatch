@@ -57,6 +57,9 @@ describe('months', () => {
     expect(daysOf('month', new Date(2026, 7, 10), 1)).toHaveLength(42)
     expect(dayKey(step('month', new Date(2027, 0, 31), 1))).toBe('2027-02-28')
     expect(dayKey(step('month', day, -1))).toBe('2026-09-22')
+    // Stepping on from a short month goes back to the day the user began on: 31 January, 28 February, 31 March.
+    expect(dayKey(step('month', new Date(2027, 1, 28), 1, 31))).toBe('2027-03-31')
+    expect(dayKey(step('month', new Date(2027, 2, 31), -1, 31))).toBe('2027-02-28')
     expect(titleOf('month', october)).toBe('October 2026')
   })
 })

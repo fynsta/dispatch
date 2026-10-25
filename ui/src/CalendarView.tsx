@@ -874,7 +874,14 @@ export const CalendarView = forwardRef<
       return 'week'
     }
   })
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
+  const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
+  // The day of the month the view was put on, which stepping through months comes back to after a short one.
+  const began = useRef(anchor.getDate())
+  const setAnchor = (to: Date) => {
+    began.current = to.getDate()
+    setAnchorOnly(to)
+  }
+  const stepBy = (by: number) => setAnchorOnly((a) => step(mode, a, by, began.current))
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [menu, setMenu] = useState<{
@@ -939,10 +946,10 @@ export const CalendarView = forwardRef<
     act(id) {
       switch (id) {
         case 'calendar-back':
-          setAnchor((a) => step(mode, a, -1))
+          stepBy(-1)
           return true
         case 'calendar-ahead':
-          setAnchor((a) => step(mode, a, 1))
+          stepBy(1)
           return true
         case 'calendar-today':
           setAnchor(startOfDay(new Date()))
@@ -1008,13 +1015,13 @@ export const CalendarView = forwardRef<
       <div className="calendar-head">
         <h1>{titleOf(mode, days)}</h1>
         <div className="calendar-nav">
-          <button className="icon" title={titled(t('Back'), key('calendar-back'))} aria-label={t('Back')} onClick={() => setAnchor((a) => step(mode, a, -1))}>
+          <button className="icon" title={titled(t('Back'), key('calendar-back'))} aria-label={t('Back')} onClick={() => stepBy(-1)}>
             <ChevronLeft size={16} />
           </button>
           <button className="ghost" title={titled(t('Today'), key('calendar-today'))} onClick={() => setAnchor(startOfDay(new Date()))}>
             {t('Today')}
           </button>
-          <button className="icon" title={titled(t('Ahead'), key('calendar-ahead'))} aria-label={t('Ahead')} onClick={() => setAnchor((a) => step(mode, a, 1))}>
+          <button className="icon" title={titled(t('Ahead'), key('calendar-ahead'))} aria-label={t('Ahead')} onClick={() => stepBy(1)}>
             <ChevronRight size={16} />
           </button>
         </div>

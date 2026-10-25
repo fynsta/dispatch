@@ -61,9 +61,12 @@ export function daysOf(mode: Mode, anchor: Date, first = firstDayOfWeek()): Date
   return Array.from({ length: count }, (_, i) => addDays(start, i))
 }
 
-/** Where `anchor` goes when the view moves a period back (-1) or ahead (1): a month on keeps its day, or the month's last. */
-export function step(mode: Mode, anchor: Date, by: number) {
-  if (mode === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, Math.min(anchor.getDate(), new Date(anchor.getFullYear(), anchor.getMonth() + by + 1, 0).getDate()))
+/**
+ * Where `anchor` goes when the view moves a period back (-1) or ahead (1): a month on keeps its day, or the month's last.
+ * `day` is the day the user began on, which a month too short for it only borrows (31 January, 28 February, 31 March).
+ */
+export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
+  if (mode === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, Math.min(day, new Date(anchor.getFullYear(), anchor.getMonth() + by + 1, 0).getDate()))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
 }
 
