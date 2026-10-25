@@ -162,6 +162,23 @@ describe('Ask your mail', () => {
     expect(server.requests('POST ai/ask')).toHaveLength(1)
   })
 
+  // Models answer in Markdown, which showed as it was written: "- **Alaska Airlines AS 612, LAX → SFO:** Fri Dec 4 [1]".
+  it('shows the answer’s Markdown as what it formats, its [1]s still opening what they name', async () => {
+    const { server, onOpen, ask } = open()
+    const answer = 'You have two flights:\n\n- **Alaska AS 612:** Fri Dec 4 [1].\n- **United UA 415:** Thu Dec 3 [2], on `FPTX3M`.\n\nSafe travels.'
+    server.on('POST ai/ask', () => lines({ queries: ['flight'], sources: [{ summary: lease, query: 'flight' }, { summary: deposit, query: 'flight' }] }, { text: answer }))
+    ask('when is my flight to SF?')
+    const items = await screen.findAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual(['Alaska AS 612: Fri Dec 4 1.', 'United UA 415: Thu Dec 3 2, on FPTX3M.'])
+    expect(items[0].querySelector('strong')).toHaveTextContent('Alaska AS 612:')
+    expect(items[1].querySelector('code')).toHaveTextContent('FPTX3M')
+    expect(screen.getByText('You have two flights:').tagName).toBe('P')
+    expect(screen.getByText('Safe travels.').tagName).toBe('P')
+    expect(document.querySelector('.ask-answer')!.textContent).not.toMatch(/\*\*|^- /m)
+    fireEvent.click(screen.getByRole('button', { name: '2' }))
+    expect(onOpen).toHaveBeenCalledWith({ summary: deposit, query: 'flight' })
+  })
+
   it('says when nothing matched, and why it could not ask', async () => {
     const { server, ask } = open()
     server.on('POST ai/ask', () => lines({ queries: ['passport'], sources: [] }))

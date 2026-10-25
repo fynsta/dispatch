@@ -1,5 +1,5 @@
 import { CalendarDays, Check, ChevronDown, CircleCheck, Languages, Play, Sparkles } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary, type VoiceState } from './api'
 import { msOf, type Occurrence } from './calendar'
 import { DictationStrip, useSpokenLine } from './Dictation'
@@ -501,20 +501,67 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
   )
 }
 
-/** Text with the [1]s an answer names messages by as buttons that open them. */
+/** A line of an answer, its **bold** and `code` as they format, and the [1]s it names messages by as buttons that open them. */
 function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
   return (
     <>
-      {text.split(/(\[\d+\])/).map((piece, i) => {
+      {/* Bold still being written, its closing ** yet to come, is bold already. */}
+      {text.split(/(\[\d+\]|\*\*[^*\n]+(?:\*\*|$)|`[^`\n]+`)/).map((piece, i) => {
         const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
-        return n >= 1 && n <= count ? (
-          <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open message {n}', { n })}>
-            {n}
-          </button>
-        ) : (
-          piece
-        )
+        if (n >= 1 && n <= count)
+          return (
+            <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open message {n}', { n })}>
+              {n}
+            </button>
+          )
+        if (/^\*\*.+/.test(piece)) return <strong key={i}>{piece.slice(2).replace(/\*\*$/, '')}</strong>
+        if (/^`.+`$/.test(piece)) return <code key={i}>{piece.slice(1, -1)}</code>
+        return piece
       })}
+    </>
+  )
+}
+
+/** An answer as the Markdown models write it: paragraphs, lists, a heading as a bold line, each line `Cited`. */
+function Answer({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
+  const blocks: { list?: 'ul' | 'ol'; lines: string[] }[] = []
+  for (const line of text.split('\n')) {
+    const item = line.match(/^\s*(?:([-*•+])|\d+[.)])\s+(.*)$/)
+    const list = item ? (item[1] ? 'ul' : 'ol') : undefined
+    const last = blocks.at(-1)
+    const plain = line.replace(/^#+\s+(.*)$/, '**$1**')
+    if (!line.trim()) blocks.push({ lines: [] })
+    else if (list) last?.list === list ? last.lines.push(item![2]) : blocks.push({ list, lines: [item![2]] })
+    else if (last && !last.list && last.lines.length) last.lines.push(plain)
+    else blocks.push({ lines: [plain] })
+  }
+  return (
+    <>
+      {blocks
+        .filter((b) => b.lines.length)
+        .map((b, i) => {
+          const List = b.list
+          if (List)
+            return (
+              <List key={i}>
+                {b.lines.map((line, j) => (
+                  <li key={j}>
+                    <Cited text={line} count={count} onCite={onCite} />
+                  </li>
+                ))}
+              </List>
+            )
+          return (
+            <p key={i}>
+              {b.lines.map((line, j) => (
+                <Fragment key={j}>
+                  {j > 0 && <br />}
+                  <Cited text={line} count={count} onCite={onCite} />
+                </Fragment>
+              ))}
+            </p>
+          )
+        })}
     </>
   )
 }
@@ -808,7 +855,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
           {(answer || (running && sources.length > 0)) && (
             <div className="ask-answer" aria-busy={running || undefined}>
-              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">{reading(sources)}</span>}
+              {answer ? <Answer text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <p className="muted">{reading(sources)}</p>}
             </div>
           )}
           {error && (

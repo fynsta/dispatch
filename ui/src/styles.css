@@ -5151,7 +5151,8 @@ summary {
   color: var(--fg);
 }
 
-.palette-item > .spinner {
+/* Before what it waits for, where a row's first span would stretch it across the row. */
+.palette-item > span.spinner {
   flex: none;
 }
 
@@ -7518,11 +7519,30 @@ button.tag.label:hover {
 
 .ask-answer {
   margin: var(--s1) var(--s3) var(--s3);
-  white-space: pre-wrap;
   line-height: 1.6;
 }
 
-.ask-answer[aria-busy]::after {
+.ask-answer > p,
+.ask-answer > ul,
+.ask-answer > ol {
+  margin: 0 0 var(--s2);
+}
+
+.ask-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.ask-answer > ul,
+.ask-answer > ol {
+  padding-left: 1.4em;
+}
+
+.ask-answer li + li {
+  margin-top: var(--s1);
+}
+
+.ask-answer[aria-busy] > p:last-child::after,
+.ask-answer[aria-busy] > :is(ul, ol):last-child > li:last-child::after {
   content: '▍';
   color: var(--accent);
   animation: pulse 1s ease-in-out infinite;
