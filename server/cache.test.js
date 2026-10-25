@@ -496,6 +496,28 @@ describe('search in the copy', () => {
     expect([...first.messages, ...second.messages].every((m) => m.folder === 'INBOX')).toBe(true)
   })
 
+  const pages = (places) => {
+    const first = cache.searchPage('a', places, 'report')
+    const last = first.messages.at(-1)
+    const second = cache.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId } })
+    return { first, second, all: [...first.messages, ...second.messages] }
+  }
+
+  it('pages on past a message in another folder with the same time and UID as the last one shown', () => {
+    cache.put('a', 'INBOX', Array.from({ length: 200 }, (_, i) => record({ uid: i + 2, subject: 'Report' })))
+    cache.put('a', 'Archive', [record({ uid: 2, subject: 'Report', messageId: '<archived@example.com>' })])
+    const { first, all } = pages([{ path: 'INBOX' }, { path: 'Archive' }])
+    expect(first.left).toBe(1)
+    expect(all).toHaveLength(201)
+  })
+
+  it('pages on past messages without a Message-ID', () => {
+    cache.put('a', 'INBOX', Array.from({ length: 201 }, (_, i) => record({ uid: i + 1, subject: 'Report', messageId: null })))
+    const { first, all } = pages([{ path: 'INBOX' }])
+    expect(first.left).toBe(1)
+    expect(all).toHaveLength(201)
+  })
+
   it('finds everything with no terms, newest first', () => {
     expect(cache.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
   })

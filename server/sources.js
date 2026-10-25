@@ -243,7 +243,7 @@ async function find(account, path, q, deep, at, most) {
   const last = messages.at(-1)
   return {
     messages,
-    next: left ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, id: last.messageId })}` : null,
+    next: left ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}` : null,
     left,
     ...(!at && { deeper: everywhere || tokens(q).some((t) => !t.key) }),
   }
