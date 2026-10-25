@@ -383,6 +383,12 @@ describe('search in the copy', () => {
     cache.put('b', 'INBOX', [record({ subject: 'Budget elsewhere' })])
   })
 
+  it('leaves a message without a Message-ID in when a query rules out some Message-IDs, as -has:task does', () => {
+    cache.put('a', 'INBOX', [record({ subject: 'No ID', messageId: null, date: '2026-10-13T09:00:00.000Z' })])
+    expect(search('-rfc822msgid:m1@example.com in:inbox', [{ path: 'INBOX' }])).toContain('No ID')
+    expect(search('rfc822msgid:m1@example.com in:inbox', [{ path: 'INBOX' }])).not.toContain('No ID')
+  })
+
   it('needs every word, each also as the start of a longer one', () => {
     expect(search('budget')).toEqual(['Budget for Q2', 'Budget for Q3', 'Re: Budget for Q3'])
     expect(search('budget q2')).toEqual(['Budget for Q2'])

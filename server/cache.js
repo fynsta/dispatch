@@ -903,9 +903,10 @@ function term({ key, value, raw }, now, own = []) {
       return { sql: "EXISTS (SELECT 1 FROM json_each(messages.files) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '\\')", params: [like(value)] }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
-    // Gmail's own: the message with that Message-ID, with or without its angle brackets.
+    // Gmail's own: the message with that Message-ID, with or without its angle brackets. IS, so that a message without
+    // one is not it, rather than neither it nor not it.
     case 'rfc822msgid':
-      return { sql: 'message_id = ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
+      return { sql: 'message_id IS ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1', bulk: 'bulk = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null
