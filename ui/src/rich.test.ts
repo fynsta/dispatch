@@ -84,6 +84,13 @@ describe('formatting written as Markdown', () => {
     expect(md(doc.create(null, p.create(null, t(address, link.create({ href: address })))))).toBe(address)
   })
 
+  it('fences code that holds backticks with more of them than it holds in a row', () => {
+    for (const text of ['a``b', 'a`b``c', '`*é``-']) {
+      const d = doc.create(null, p.create(null, t(text, code.create())))
+      expect(parseMarkdown(md(d)).eq(d)).toBe(true)
+    }
+  })
+
   it('writes images', () => {
     expect(md(doc.create(null, p.create(null, image.create({ src: 'cid:x@dispatch', alt: 'a [b]' }))))).toBe('![a b](cid:x@dispatch)')
   })

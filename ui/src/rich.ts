@@ -380,7 +380,7 @@ export function serialize(doc: Node): Written {
         return
       }
       if (piece.code) {
-        const ticks = piece.text.includes('`') ? '``' : '`'
+        const ticks = '`'.repeat(Math.max(0, ...(piece.text.match(/`+/g) ?? []).map((run) => run.length)) + 1)
         const pad = piece.text.startsWith('`') || piece.text.endsWith('`') ? ' ' : ''
         markdown += ticks + pad
         write(piece.text, piece.pm, () => false)
