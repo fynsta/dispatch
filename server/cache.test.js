@@ -772,3 +772,17 @@ describe('search of non-ASCII text', () => {
     expect(found('-+++')).toEqual([1, 2])
   })
 })
+
+describe('correspondence', () => {
+  it('keeps the names of those written to whole, a comma in one too, and their addresses lowercase', () => {
+    cache.put('a', 'Sent', [
+      record({ uid: 1, from: { name: 'Me', address: 'me@example.com' }, to: [{ name: 'Müller, Hans', address: 'Hans@Example.com' }, { name: 'Anna', address: 'anna@example.com' }], cc: [{ name: '', address: 'bo@example.com' }] }),
+    ])
+    const [message] = cache.correspondence('a')
+    expect(message.to).toEqual([
+      { name: 'Müller, Hans', address: 'hans@example.com' },
+      { name: 'Anna', address: 'anna@example.com' },
+      { name: '', address: 'bo@example.com' },
+    ])
+  })
+})

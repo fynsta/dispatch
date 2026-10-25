@@ -275,6 +275,17 @@ export function uids(accountId, path) {
   return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ?').all(accountId, path).map((r) => r.uid)
 }
 
+/** People as `people` wrote them, "Name <address>" joined by commas, a name with a comma in it ("Müller, Hans") whole. */
+function recipientsOf(text) {
+  return text
+    .replace(/^[\s,]+|[\s,]+$/g, '')
+    .split(/(?<=>)\s*,\s*/)
+    .flatMap((entry) => {
+      const found = entry.match(/^([^<>]*)<([^<>\s]+@[^<>\s]+)>$/)
+      return found ? [{ name: found[1].trim(), address: found[2].toLowerCase() }] : []
+    })
+}
+
 const people = (list = []) => list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).join(', ')
 
 /**
@@ -691,7 +702,7 @@ export function correspondence(accountId, skip = []) {
     .map((row) => ({
       from: JSON.parse(row.sender),
       // As people() wrote them: "Name <address>", joined by commas.
-      to: [...`${row.to_text}, ${row.cc_text}`.matchAll(/([^<>,]*)<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name.trim(), address: address.toLowerCase() })),
+      to: recipientsOf(`${row.to_text}, ${row.cc_text}`),
       date: row.date,
     }))
 }
