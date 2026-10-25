@@ -68,6 +68,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['forward-all'], phrase('Forward the whole conversation')],
       [['dictate-reply'], phrase('Reply by voice')],
       ['⌘↵', phrase('Send')],
+      ['⌘⌥↵', phrase('Send, and mark the conversation Done')],
       ['⌘⇧↵', phrase('Send later')],
       ['⌘⇧H', phrase('Remind me if nobody answers')],
       ['⌘⇧R', phrase('Ask for a read receipt / don’t')],
@@ -81,6 +82,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
     phrase('Write'),
     [
       ['⌘B / ⌘I', phrase('Bold / italic')],
+      ['⌘⇧X / ⌘E', phrase('Strikethrough / code')],
       ['⌘K', phrase('Link, in a message')],
       ['⌘⇧8 / ⌘⇧7', phrase('Bullets / numbers')],
       ['⌘⇧9', phrase('Quote')],
@@ -88,6 +90,9 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [';', phrase('Snippet or template')],
       ['⌘F / ⌘⌥F', phrase('Find / find and replace')],
       ['⌘G / ⌘⇧G', phrase('Next / previous match')],
+      ['⌘J', phrase('Write with AI, once on; just after dictating, tidy up')],
+      ['⌘D / ⌘⇧D', phrase('Dictate: tap to start and stop, or hold; ⇧ for the other language')],
+      ['⌫', phrase('In To, Cc or Bcc with nothing typed, remove the last recipient')],
     ],
   ],
   [

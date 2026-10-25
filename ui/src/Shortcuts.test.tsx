@@ -26,6 +26,16 @@ describe('Shortcuts', () => {
     expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
   })
 
+  it('lists the composer’s keys as the reference does', () => {
+    render(<Shortcuts onClose={() => {}} />)
+    const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent
+    expect(keys('Send, and mark the conversation Done')).toBe('⌘⌥↵')
+    expect(keys('Strikethrough / code')).toBe('⌘⇧X / ⌘E')
+    expect(keys('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
+    expect(keys('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⌘⇧D')
+    expect(keys('In To, Cc or Bcc with nothing typed, remove the last recipient')).toBe('⌫')
+  })
+
   it('lists every shortcut that has a key', () => {
     const listed = new Set(GROUPS.flatMap(([, lines]) => lines.flatMap(([ids]) => (typeof ids === 'string' ? [] : ids))))
     // The split inbox's line shows its first three tabs' keys for all of them.
