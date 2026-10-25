@@ -1,5 +1,6 @@
 import { getSecret } from './accounts.js'
-import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, textOf, xml } from './dav.js'
+import { getDomain } from 'tldts'
+import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, textOf, xml } from './dav.js'
 import { t } from './words.js'
 
 /*
@@ -22,32 +23,43 @@ const KNOWN = [
 /** Whether an account's calendars come from here: a password account that has a calendar server. */
 export const of = (account) => account?.kind === 'password' && Boolean(account.calendar?.url)
 
-/** A request to the server, signed in as the account; see dav.js. */
-const request = (account, url, options) =>
-  davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event' }, url, options)
+/**
+ * A request to the server, signed in as the account; see dav.js. The password goes only to the site of the account's
+ * calendars, or while looking for them, of the server `site` names.
+ */
+const request = (account, url, { site, ...options } = {}) =>
+  davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
 
-/** The addresses to try for an account's calendar server: the one given, then its host's, then the usual places. */
+/**
+ * The addresses to try for an account's calendar server: the one given, then its host's, then the usual places. The
+ * password goes to each, so the website of the address's domain is one only where the mail server is that domain's too: a
+ * domain whose mail is kept elsewhere (Fastmail, say) may have a website anywhere.
+ */
 export function candidates(account, given) {
   if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
   const domain = account.email.split('@')[1]
-  const hosts = [account.imap?.host, domain].filter(Boolean)
+  const mailHost = account.imap?.host
+  const hosts = [mailHost, domain].filter(Boolean)
   const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
-  return [...new Set([...(known ? [known.url] : []), `https://${domain}/.well-known/caldav`, ...(account.imap?.host ? [`https://${account.imap.host}/.well-known/caldav`] : [])])]
+  const ownDomain = !mailHost || getDomain(mailHost) === getDomain(domain)
+  return [...new Set([...(known ? [known.url] : []), ...(ownDomain ? [`https://${domain}/.well-known/caldav`] : []), ...(mailHost ? [`https://${mailHost}/.well-known/caldav`] : [])])]
 }
 
 /** The home of an account's calendars on the server at `url`: from its principal, which the server names. */
 async function homeAt(account, url) {
   const ask = (props) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>${props}</d:prop></d:propfind>`)
-  const first = await request(account, url, { depth: 0, body: ask('<d:current-user-principal/><c:calendar-home-set/>') })
+  // What the server names stays on its site, which the password is not sent beyond.
+  const within = (address) => (sameSite(url, address) ? address : Promise.reject(new Error(t('{host} names a calendar server on another site, so Dispatch did not go there.', { host: hostOf(url) }))))
+  const first = await request(account, url, { site: url, depth: 0, body: ask('<d:current-user-principal/><c:calendar-home-set/>') })
   const [here] = responses(first.text)
   const home = hrefOf(here?.props['calendar-home-set'])
-  if (home) return absolute(home, first.url)
+  if (home) return within(absolute(home, first.url))
   const principal = hrefOf(here?.props['current-user-principal'])
   if (!principal) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
-  const second = await request(account, absolute(principal, first.url), { depth: 0, body: ask('<c:calendar-home-set/>') })
+  const second = await request(account, absolute(principal, first.url), { site: url, depth: 0, body: ask('<c:calendar-home-set/>') })
   const found = hrefOf(responses(second.text)[0]?.props['calendar-home-set'])
   if (!found) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
-  return absolute(found, second.url)
+  return within(absolute(found, second.url))
 }
 
 /**

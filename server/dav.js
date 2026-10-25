@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser'
+import { getDomain } from 'tldts'
 import { t } from './words.js'
 
 /*
@@ -26,11 +27,33 @@ export const hostOf = (url) => {
 }
 
 /**
+ * Whether `url` is where a sign-in for `base` may go: the same origin, or another host of the same site (caldav.icloud.com
+ * names p12-caldav.icloud.com), but then over https alone, and never to an address given by number.
+ */
+export function sameSite(base, url) {
+  let a
+  let b
+  try {
+    a = new URL(base)
+    b = new URL(url)
+  } catch {
+    return false
+  }
+  if (a.origin === b.origin) return true
+  if (a.protocol !== 'https:' || b.protocol !== 'https:') return false
+  const site = getDomain(a.hostname)
+  return Boolean(site) && site === getDomain(b.hostname)
+}
+
+/**
  * A request to the server, signed in as `user` with `password`; its text, the address it came from and its headers. Its
  * errors name what the server keeps (`what`: 'calendars', 'contacts'), whose password it is (`whose`) and what is changed
  * (`thing`: 'The event').
  */
-export async function request({ user, password, what, whose = 'the', thing = 'It' }, url, { method = 'PROPFIND', depth, body, headers } = {}) {
+export async function request({ user, password, what, whose = 'the', thing = 'It', site }, url, { method = 'PROPFIND', depth, body, headers } = {}) {
+  // The password goes only where the server it was given for is: a server may name other places (a calendar home, a
+  // collection), and those go on only within its own site.
+  if (site && !sameSite(site, url)) throw new Error(t('{host} is not on the same site as the server this sign-in is for, so Dispatch did not send the password there.', { host: hostOf(url) }))
   const res = await fetch(url, {
     method,
     headers: {

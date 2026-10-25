@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { getDomain } from 'tldts'
 import { getAccount, getSecret } from './accounts.js'
-import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, textOf, writable, xml } from './dav.js'
+import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, textOf, writable, xml } from './dav.js'
 import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.js'
 import { t } from './words.js'
 
@@ -31,31 +32,39 @@ function signIn(book) {
   return { user: book.username, password: getSecret(book.id), what: 'contacts' }
 }
 
-const request = (book, url, options) => davRequest(signIn(book), url, options)
+// The password goes only to the site of the book's address, or while looking for it, of the server `site` names (see dav.js).
+const request = (book, url, { site, ...options } = {}) => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
 
-/** The addresses to try for a server: the one given, else where the host of `email` (or `host`, the mail server's) keeps contacts. */
+/**
+ * The addresses to try for a server: the one given, else where the host of `email` (or `host`, the mail server's) keeps
+ * contacts. The password goes to each, so the website of the address's domain is one only where the mail server is that
+ * domain's too.
+ */
 export function candidates(email, given, host) {
   if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
   const domain = String(email ?? '').split('@')[1]
   if (!domain) return []
   const hosts = [host, domain].filter(Boolean)
   const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
-  return [...new Set([...(known ? [known.url] : []), `https://${domain}/.well-known/carddav`, ...(host ? [`https://${host}/.well-known/carddav`] : [])])]
+  const ownDomain = !host || getDomain(host) === getDomain(domain)
+  return [...new Set([...(known ? [known.url] : []), ...(ownDomain ? [`https://${domain}/.well-known/carddav`] : []), ...(host ? [`https://${host}/.well-known/carddav`] : [])])]
 }
 
 /** The home of the address books on the server at `url`: from its principal, which the server names. */
 async function homeAt(book, url) {
   const ask = (props) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="${CARDDAV}"><d:prop>${props}</d:prop></d:propfind>`)
-  const first = await request(book, url, { depth: 0, body: ask('<d:current-user-principal/><c:addressbook-home-set/>') })
+  // What the server names stays on its site, which the password is not sent beyond.
+  const within = (address) => (sameSite(url, address) ? address : Promise.reject(new Error(t('{host} names a contacts server on another site, so Dispatch did not go there.', { host: hostOf(url) }))))
+  const first = await request(book, url, { site: url, depth: 0, body: ask('<d:current-user-principal/><c:addressbook-home-set/>') })
   const [here] = responses(first.text, 'contacts')
   const home = hrefOf(here?.props['addressbook-home-set'])
-  if (home) return absolute(home, first.url)
+  if (home) return within(absolute(home, first.url))
   const principal = hrefOf(here?.props['current-user-principal'])
   if (!principal) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
-  const second = await request(book, absolute(principal, first.url), { depth: 0, body: ask('<c:addressbook-home-set/>') })
+  const second = await request(book, absolute(principal, first.url), { site: url, depth: 0, body: ask('<c:addressbook-home-set/>') })
   const found = hrefOf(responses(second.text, 'contacts')[0]?.props['addressbook-home-set'])
   if (!found) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
-  return absolute(found, second.url)
+  return within(absolute(found, second.url))
 }
 
 /**

@@ -27,6 +27,29 @@ afterEach(() => {
   resetData()
 })
 
+describe('where the password goes', () => {
+  const home = (href) => multistatus(found('/', `<c:calendar-home-set><d:href>${href}</d:href></c:calendar-home-set>`))
+  const seen = () => answers.mock.calls.map(([url, init]) => ({ url, signedIn: Boolean(init.headers.authorization) }))
+
+  it('stays with the site of the server, though that server names another', async () => {
+    answers.mockResolvedValueOnce(home('http://other.example.net/home/'))
+    await expect(caldav.find(account, 'https://dav.example.com/')).rejects.toThrow('names a calendar server on another site')
+    expect(seen()).toEqual([{ url: 'https://dav.example.com/', signedIn: true }])
+  })
+
+  it('may follow a server to another host of its own site', async () => {
+    answers.mockResolvedValueOnce(home('https://p12-dav.example.com/home/')).mockResolvedValueOnce(multistatus(found('/home/work/', '<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Work</d:displayname>')))
+    expect(await caldav.find(account, 'https://dav.example.com/')).toBe('https://p12-dav.example.com/home/')
+  })
+
+  it('does not go to the website of an address’s domain whose mail is kept elsewhere', () => {
+    const hosted = { ...account, email: 'me@mydomain.org', imap: { host: 'imap.mailhost.net' } }
+    expect(caldav.candidates(hosted)).toEqual(['https://imap.mailhost.net/.well-known/caldav'])
+    const own = { ...account, email: 'me@mydomain.org', imap: { host: 'mail.mydomain.org' } }
+    expect(caldav.candidates(own)).toEqual(['https://mydomain.org/.well-known/caldav', 'https://mail.mydomain.org/.well-known/caldav'])
+  })
+})
+
 describe('changes by sync-collection', () => {
   it('keeps its token when an event that changed could not be fetched', async () => {
     answers
