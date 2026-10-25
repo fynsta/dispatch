@@ -70,6 +70,17 @@ describe('reading files of mail', () => {
     expect(m.raw).toBe(own.replace(/\n/g, '\r\n'))
   })
 
+  it('reads an .eml file that starts with blank lines or a byte order mark', async () => {
+    expect((await read(`\r\n\n${message('Blank')}`)).map((m) => m.messageId)).toEqual(['<Blank@example.com>'])
+    expect((await read(`\xef\xbb\xbf${message('Bom')}`)).map((m) => m.messageId)).toEqual(['<Bom@example.com>'])
+  })
+
+  it('reads an mbox file whose "From " lines have no date, as some writers leave it off', async () => {
+    const file = `From MAILER-DAEMON\n${message('One')}\nFrom ana@example.com\n${message('Two', 'From here, not a new one')}\n`
+    expect((await read(file)).map((m) => m.messageId)).toEqual(['<One@example.com>', '<Two@example.com>'])
+    expect((await read(`From someone\n${message('Only')}`)).map((m) => m.messageId)).toEqual(['<Only@example.com>'])
+  })
+
   it('reads nothing from an empty file, and refuses one that is not mail', async () => {
     expect(await read('')).toEqual([])
     expect(await read('\n\n')).toEqual([])

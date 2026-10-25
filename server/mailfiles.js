@@ -97,7 +97,8 @@ export async function* messagesIn(chunks) {
     return
   }
   if (!all.toString('latin1').trim()) return
-  // A message starts with a header, a name and a colon.
+  // A message starts with a header, a name and a colon; a byte order mark and blank lines before it, as some apps write, are not part of it.
+  all = all.subarray(all.toString('latin1').match(/^(?:\xef\xbb\xbf)?(?:[ \t]*\r?\n)*/)[0].length)
   if (!/^[\x21-\x39\x3b-\x7e]+:/.test(all.toString('latin1', 0, 200))) throw Object.assign(new Error(t('This isn’t a file of mail: Dispatch imports .eml, .emlx, mbox, .pst and .olm files.')), { status: 400 })
   yield described(crlf(all))
 }
@@ -117,7 +118,8 @@ async function* mbox(head, rest) {
   }
   const line = (bytes) => {
     const text = bytes.toString('latin1')
-    if (blank && /^From \S*.*\b\d{4}\b/.test(text)) {
+    // Some writers leave the date off: a line of just "From MAILER-DAEMON" or "From someone@example.com", or whatever the file starts with.
+    if (blank && (/^From \S*.*\b\d{4}\b/.test(text) || (!lines && /^From /.test(text)) || /^From (?:MAILER-DAEMON|\S+@\S+)\s*$/.test(text))) {
       finish()
       lines = []
       fromLine = text
