@@ -2211,6 +2211,19 @@ describe('a server of its own without the UI', () => {
     expect((await fetch(`${bare}/book`)).headers.get('x-dispatch')).toBe('booking')
   })
 
+  const hand = (method, path, body) => fetch(`${bare}/api/link${path}`, { method, headers: { 'x-dispatch-token': 'bare-token', 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  const hosts = { imap: { host: '127.0.0.1', port: 1, secure: true }, smtp: { host: '127.0.0.1', port: 1, secure: true } }
+
+  it('takes a shared mailbox from a linked Mac, without a secret of its own, beside the account it opens through', async () => {
+    const parent = { kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', ...hosts }
+    expect((await hand('PUT', '/accounts/parent', { account: parent, secret: 'refresh' })).status).toBe(200)
+    expect((await hand('PUT', '/accounts/shared', { account: { ...parent, name: 'Team', email: 'info@contoso.example', via: 'parent' } })).status).toBe(200)
+    expect(listAccounts().find((a) => a.id === 'shared')).toMatchObject({ via: 'parent' })
+    expect(() => getSecret('shared')).toThrow()
+    await hand('DELETE', '/accounts/shared')
+    await hand('DELETE', '/accounts/parent')
+  })
+
   it('behind a proxy it was told to trust, keeps to the limits by who the proxy says asks', async () => {
     booking.resetLimits()
     let last

@@ -1544,11 +1544,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
     const { account, secret } = req.body
-    if (!account?.email || !account.kind || typeof secret !== 'string') return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
+    // A shared mailbox opens through the account in `via` and has no secret of its own.
+    if (!account?.email || !account.kind || (account.via ? secret !== undefined : typeof secret !== 'string')) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
     const known = listAccounts().find((a) => a.id === req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
     const saved = saveAccount({ ...account, id: req.params.id })
-    setSecret(saved.id, secret)
+    if (!account.via) setSecret(saved.id, secret)
     // Signed in anew, its connections start again with what it was given.
     await mail.forget(saved.id)
     await sync.stop(saved.id)

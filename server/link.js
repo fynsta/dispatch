@@ -361,6 +361,7 @@ function tick() {
 async function handOver() {
   const was = handedOver()
   const now = { accounts: { ...was.accounts } }
+  let failure = null
   const save = () => saveHandedOver({ ...was, ...now })
   try {
     const accounts = listAccounts()
@@ -368,11 +369,28 @@ async function handOver() {
       const clients = oauthClients()
       if (hash(clients) !== was.oauth) (await call('PUT', '/api/link/oauth', { clients }), (now.oauth = hash(clients)))
     }
-    for (const account of accounts) {
-      const secret = getSecret(account.id)
+    // The account a shared mailbox opens through goes first: the server finds it by `via`, and the shared mailbox has no
+    // secret of its own. An account the server refuses, or whose secret can't be read, doesn't keep the rest from going.
+    for (const account of [...accounts.filter((a) => !a.via), ...accounts.filter((a) => a.via)]) {
+      let secret
+      try {
+        secret = account.via ? undefined : getSecret(account.id)
+      } catch (error) {
+        failure ??= error
+        log.warn('link: no secret to hand over for an account', { account: account.id, error })
+        continue
+      }
       const sum = hash([account, secret])
       if (was.accounts?.[account.id] === sum) continue
-      await call('PUT', `/api/link/accounts/${encodeURIComponent(account.id)}`, { account, secret })
+      try {
+        await call('PUT', `/api/link/accounts/${encodeURIComponent(account.id)}`, { account, ...(secret !== undefined && { secret }) })
+      } catch (error) {
+        // Only a server that answered is gone on from; one that can't be reached would fail every call after this one too.
+        if (!error.status) throw error
+        failure ??= error
+        log.warn('link: the Dispatch server refused an account', { account: account.id, error })
+        continue
+      }
       now.accounts[account.id] = sum
       log.info('link: handed an account to the Dispatch server', { account: account.id })
     }
@@ -402,6 +420,8 @@ async function handOver() {
     log.info('link: handed jobs to the Dispatch server', { jobs: handing.length })
   }
   await fetchJobs()
+  // What could not be handed over is told once the rest has been.
+  if (failure) throw failure
 }
 
 async function fetchJobs() {

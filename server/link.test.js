@@ -11,6 +11,7 @@ let server
 let url
 const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
 let down = false
+const refuse = new Set() // account IDs the server refuses
 let pages = true // whether its booking pages answer
 
 beforeAll(async () => {
@@ -19,7 +20,7 @@ beforeAll(async () => {
   app.get('/book', (req, res) => (pages ? res.set('x-dispatch', 'booking').send('') : res.status(404).end()))
   app.use((req, res, next) => (down ? res.status(503).json({ error: 'Down for a moment.' }) : req.get('x-dispatch-token') === 'tok' ? next() : res.status(401).end()))
   app.get('/api/link', (req, res) => res.json({ dispatch: true }))
-  app.put('/api/link/accounts/:id', (req, res) => ((held.accounts[req.params.id] = req.body), res.json({})))
+  app.put('/api/link/accounts/:id', (req, res) => (refuse.has(req.params.id) ? res.status(400).json({ error: 'Refused.' }) : ((held.accounts[req.params.id] = req.body), res.json({}))))
   app.delete('/api/link/accounts/:id', (req, res) => (delete held.accounts[req.params.id], res.json({})))
   app.put('/api/link/oauth', (req, res) => ((held.oauth = req.body.clients), res.json({})))
   app.put('/api/link/muted', (req, res) => ((held.muted = req.body.muted), res.json({})))
@@ -177,6 +178,35 @@ describe('linked', () => {
     removeAccount(account.id)
     await handedOver()
     expect(held.accounts).toEqual({})
+  })
+
+  it('hands over a shared mailbox without a secret of its own, after the account it opens through', async () => {
+    const parent = saveAccount({ kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', imap: { host: 'outlook.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 587 } })
+    setSecret(parent.id, 'refresh')
+    const shared = saveAccount({ kind: 'microsoft', via: parent.id, name: 'Team', email: 'info@contoso.example', username: 'info@contoso.example', imap: parent.imap, smtp: parent.smtp })
+    const other = saveAccount({ kind: 'password', name: 'Other', email: 'other@example.com', username: 'other@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(other.id, 'pw')
+    saveJobs([send()])
+    const status = await link.link(url, 'tok')
+    expect(Object.keys(held.accounts).sort()).toEqual([account.id, parent.id, shared.id, other.id].sort())
+    expect(held.accounts[shared.id].account.via).toBe(parent.id)
+    expect(held.accounts[shared.id].secret).toBeUndefined()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1'])
+    expect(status).toMatchObject({ reachable: true, error: null })
+  })
+
+  it('goes on with the rest when the server refuses one account, and says so', async () => {
+    const bad = saveAccount({ kind: 'password', name: 'Bad', email: 'bad@example.com', username: 'bad@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(bad.id, 'pw')
+    const good = saveAccount({ kind: 'password', name: 'Good', email: 'good@example.com', username: 'good@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(good.id, 'pw')
+    saveJobs([send()])
+    refuse.add(bad.id)
+    const status = await link.link(url, 'tok')
+    refuse.clear()
+    expect(held.accounts[good.id]).toBeDefined()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1'])
+    expect(status).toMatchObject({ reachable: false, error: 'Refused.' })
   })
 
   it('keeps jobs here while the server can’t be reached, and says why', async () => {
