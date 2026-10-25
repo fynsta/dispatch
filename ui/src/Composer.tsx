@@ -308,6 +308,11 @@ export function Composer(props: Props) {
       if (failed) setWriteError((e as Error).message)
     }
     setRunning(false)
+    // Nothing worth keeping came back: the text is as it was, and the line says so.
+    if (!stop.signal.aborted && !failed && !written.trim()) {
+      if (written) setDraft((d) => ({ ...d, text: before }))
+      return setWriteError(t('The model wrote nothing. Try again.'))
+    }
     if (written) unwrite.current = { before, after: placed(written) }
     // What failed keeps the line open, saying why; what came before it stays in the text.
     if (stop.signal.aborted || failed || !written) return

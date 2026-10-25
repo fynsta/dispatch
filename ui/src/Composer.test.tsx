@@ -1840,6 +1840,16 @@ describe('write with AI', () => {
     expect(body().value).toBe('Yes.\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?')
   })
 
+  it('says so when the model wrote nothing, keeping the line open and the text as it was', async () => {
+    const { server } = open({ text: 'Hello Anna.' }, { ai: true })
+    server.on('POST ai/write', () => new Response('{"text":"  "}\n'))
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(bar()!.textContent).toContain('wrote nothing'), { timeout: 1500 })
+    expect(body().value).toBe('Hello Anna.')
+    expect(bar()).not.toBeNull()
+  })
+
   it('stops on Esc, keeping what came, and stays in the composer', async () => {
     const { server, onClose } = open({}, { ai: true })
     const answer = streaming()

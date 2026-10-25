@@ -27,6 +27,7 @@ export default {
   'Type ; for a snippet or template.': 'Tippe ; für einen Textbaustein oder eine Vorlage.',
   'Type ; for a snippet.': 'Tippe ; für einen Textbaustein.',
   '⌘J writes it with AI.': '⌘J schreibt sie mit KI.',
+  'The model wrote nothing. Try again.': 'Das Modell hat nichts geschrieben. Versuch es noch einmal.',
   'Hide the quoted message': 'Zitierte Nachricht ausblenden',
   'Quoted message': 'Zitierte Nachricht',
   'Leave out the quoted message': 'Zitierte Nachricht weglassen',
