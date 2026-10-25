@@ -93,10 +93,12 @@ describe('the keymap', () => {
   })
 
   it('takes ⌃ for ⌘, as keyboards other than the Mac’s have it', () => {
-    expect(asCommand('⌃K')).toBe('⌘K')
-    expect(asCommand('⌃⇧P')).toBe('⇧⌘P')
-    expect(asCommand('⌃⌘S')).toBeUndefined()
-    expect(asCommand('K')).toBeUndefined()
+    expect(asCommand('⌃K', false)).toBe('⌘K')
+    expect(asCommand('⌃⇧P', false)).toBe('⇧⌘P')
+    expect(asCommand('⌃⌘S', false)).toBeUndefined()
+    expect(asCommand('K', false)).toBeUndefined()
+    // On a Mac ⌃K is the text field's kill-line, ⌃N and ⌃P its lines: not the palette, a window or print.
+    expect(asCommand('⌃K', true)).toBeUndefined()
   })
 
   it('refuses the keys that always do what they do, and the Mac’s', () => {

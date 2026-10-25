@@ -312,9 +312,13 @@ export function ariaKey(key: string, onMac = mac): string | undefined {
   return [mods.includes('⌃') && control, mods.includes('⌥') && 'Alt', mods.includes('⇧') && 'Shift', mods.includes('⌘') && command, ARIA[name] ?? name].filter(Boolean).join('+')
 }
 
-/** ⌃ in place of ⌘, as keyboards other than the Mac's have it: ⌃K for ⌘K, or undefined for a key without ⌃ alone. */
-export function asCommand(key: string): string | undefined {
-  const m = /^⌃(⌥?⇧?)([^⌘].*)$/.exec(key)
+/**
+ * ⌃ in place of ⌘, as keyboards other than the Mac's have it: ⌃K for ⌘K, or undefined for a key without ⌃ alone. Never on
+ * a Mac, where ⌃ has the text fields' own keys (⌃K kills a line, ⌃N and ⌃P go down and up).
+ */
+export function asCommand(key: string, onMac = mac): string | undefined {
+  if (onMac) return
+  const m =/^⌃(⌥?⇧?)([^⌘].*)$/.exec(key)
   return m && !key.includes(' ') ? `${m[1]}⌘${m[2]}` : undefined
 }
 

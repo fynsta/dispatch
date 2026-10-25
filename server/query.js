@@ -279,7 +279,9 @@ export function matches(text, message, now = new Date(), own = []) {
   const words = (raw) => {
     const phrase = raw.replace(/^-/, '')
     const list = folded(phrase).match(/[\p{L}\p{N}]+/gu) ?? []
-    return phrase.startsWith('"') && list.length ? shown.includes(` ${list.join(' ')} `) : list.every((w) => has(shows, w))
+    if (!list.length) return false
+    // As the copy finds a bare word: as the start of a longer one, not inside it.
+    return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w) => shown.includes(` ${w}`))
   }
   const one = ({ key, value, raw }) => {
     if (!value) return words(raw)

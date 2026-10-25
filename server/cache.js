@@ -123,6 +123,7 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'mail.db')
   db = new DatabaseSync(file)
+  db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   let version = db.prepare('PRAGMA user_version').get().user_version
@@ -500,7 +501,7 @@ export function withAddress(accountId, address, skip = []) {
   const rows = db
     .prepare(
       `SELECT * FROM messages WHERE account = ? AND rowid IN (SELECT rowid FROM text WHERE text MATCH ?)
-         AND (from_text LIKE ? ESCAPE '\\' OR to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\')
+         AND (fold(from_text) LIKE ? ESCAPE '\\' OR fold(to_text) LIKE ? ESCAPE '\\' OR fold(cc_text) LIKE ? ESCAPE '\\')
          AND folder NOT IN (${skip.map(() => '?').join(', ')})
        ORDER BY date DESC, uid DESC`,
     )
@@ -852,13 +853,17 @@ function matching(text, now, own = []) {
   return { sql: groups.map((g) => g.sql).join(' AND ') || '1', params: groups.flatMap((g) => g.params) }
 }
 
-const like = (value) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-const contains = (column, value) => ({ sql: `${column} LIKE ? ESCAPE '\\'`, params: [like(value)] })
+/** Text as search compares it: without case and accents, whatever form of Unicode it came in; SQL's LIKE and lower() fold only ASCII. */
+export const folded = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const like = (value) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+const contains = (column, value) => ({ sql: `fold(${column}) LIKE ? ESCAPE '\\'`, params: [like(value)] })
 
 /** Words, or a phrase, as FTS5 reads them: each quoted, so that nothing in them is FTS syntax; with `prefix` each may go on. */
 function words(text, prefix) {
-  const list = text.replace(/^"|"$/g, '').match(/[\p{L}\p{N}]+/gu) ?? []
-  if (!list.length) return { sql: '1', params: [] }
+  // The index folds accents of a letter and its combining mark alike, but the words are cut at the mark: one form only.
+  const list = text.normalize('NFC').replace(/^"|"$/g, '').match(/[\p{L}\p{N}]+/gu) ?? []
+  // Nothing to look for, as in a query of punctuation, finds nothing.
+  if (!list.length) return { sql: '0', params: [] }
   const match = prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`
   return { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] }
 }
@@ -869,7 +874,7 @@ function words(text, prefix) {
  */
 function whom(columns, value, own) {
   const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
-  return { sql: `(${columns.flatMap((column) => values.map(() => `${column} LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => values.map(like)) }
+  return { sql: `(${columns.flatMap((column) => values.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => values.map(like)) }
 }
 
 /** One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words); `own` the account's addresses, which `me` means. */
@@ -895,12 +900,12 @@ function term({ key, value, raw }, now, own = []) {
     // Gmail's labels, by their folders' paths, whatever their case; as in Gmail, a - may stand for a / or a space.
     case 'label':
       return {
-        sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE lower(value) = ? OR replace(replace(lower(value), '/', '-'), ' ', '-') = ?)",
-        params: [value.toLowerCase(), value.toLowerCase().replace(/[\s/]/g, '-')],
+        sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE fold(value) = ? OR replace(replace(fold(value), '/', '-'), ' ', '-') = ?)",
+        params: [folded(value), folded(value).replace(/[\s/]/g, '-')],
       }
     // An attachment by its name, or part of it, as filename:pdf finds PDFs.
     case 'filename':
-      return { sql: "EXISTS (SELECT 1 FROM json_each(messages.files) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '\\')", params: [like(value)] }
+      return { sql: "EXISTS (SELECT 1 FROM json_each(messages.files) WHERE fold(json_extract(value, '$.name')) LIKE ? ESCAPE '\\')", params: [like(value)] }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
     // Gmail's own: the message with that Message-ID, with or without its angle brackets. IS, so that a message without
