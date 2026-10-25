@@ -3,6 +3,8 @@ export default {
   'Read items go after a month unless starred.': 'Gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
   'Fetch now': 'Jetzt laden',
   'Unsubscribe and forget its items': 'Abbestellen und Beiträge vergessen',
+  'Unsubscribe and forget their items': 'Abbestellen und Beiträge vergessen',
+  'Unsubscribe from {n} feeds?': '{n} Feeds abbestellen?',
   Unsubscribe: 'Abbestellen',
   'Unsubscribe from {feed}': '{feed} abbestellen',
   'Following the feeds in the file…': 'Feeds aus der Datei werden abonniert …',

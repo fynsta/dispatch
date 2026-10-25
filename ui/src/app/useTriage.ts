@@ -119,7 +119,7 @@ export function useTriage({
   open: (i: number) => void
   /** T: a task from a conversation, where Tasks are on. */
   taskFrom?: (thread: Thread) => void
-  unfollow: (ids: string[]) => Promise<void>
+  unfollow: (ids: string[]) => void
 }) {
   // The list an action was just confirmed for, which it then acts on without asking again.
   const asked = useRef<Thread[] | null>(null)
@@ -511,9 +511,10 @@ export function useTriage({
 
   /** ⌘U: unsubscribes from the lists the conversations came through, the best way each sender offers, and marks them done. */
   async function unsubscribe(list: Thread[]) {
-    if (!list.length || asksFirst(list, tn(list.length, 'Unsubscribe from {n} conversation?', 'Unsubscribe from {n} conversations?', { n: many(list) }), t('Unsubscribe'), () => unsubscribe(list))) return
-    // A feed's items unsubscribe from the feed.
+    if (!list.length) return
+    // A feed's items unsubscribe from the feed, which asks first itself.
     if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
+    if (asksFirst(list, tn(list.length, 'Unsubscribe from {n} conversation?', 'Unsubscribe from {n} conversations?', { n: many(list) }), t('Unsubscribe'), () => unsubscribe(list))) return
     notify(t('Unsubscribing…'), false, 15_000)
     const results = await Promise.all(
       list.map(async (thread): Promise<Unsubscribed> => {

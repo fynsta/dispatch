@@ -69,7 +69,7 @@ export function feedActions({
         ? { id: 'menu:articles', label: t('Show whole articles'), group: '', run: () => setArticles(item, true) }
         : { id: 'menu:articles', label: t('Show only what the feed sends'), group: '', run: () => setArticles(item, false) },
       ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => copyFeedAddress(item.url!) }] : []),
-      { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow(item) },
+      { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow([item.path]) },
     ]
   }
 
@@ -252,12 +252,21 @@ export function feedActions({
       .catch((e) => notify(e.message))
   }
 
-  /** Unsubscribing forgets everything a feed brought, so it asks once more, in the palette. */
-  function confirmUnfollow(feed: Folder) {
+  /** Unsubscribing forgets everything a feed brought, so it asks once more, in the palette, however it was asked for. */
+  function confirmUnfollow(ids: string[]) {
+    if (!ids.length) return
+    const name = folders[FEEDS]?.find((f) => f.path === ids[0])?.name ?? t('the feed')
     setOverlay({
       name: 'palette',
-      commands: [{ id: 'unsubscribe', label: t('Unsubscribe and forget its items'), group: feed.name, run: () => unfollow([feed.path]) }],
-      placeholder: t('Unsubscribe from {feed}?', { feed: feed.name }),
+      commands: [
+        {
+          id: 'unsubscribe',
+          label: ids.length > 1 ? t('Unsubscribe and forget their items') : t('Unsubscribe and forget its items'),
+          group: ids.length > 1 ? '' : name,
+          run: () => unfollow(ids),
+        },
+      ],
+      placeholder: ids.length > 1 ? t('Unsubscribe from {n} feeds?', { n: ids.length }) : t('Unsubscribe from {feed}?', { feed: name }),
     })
   }
 
@@ -297,5 +306,5 @@ export function feedActions({
     refreshUnread()
   }
 
-  return { feedMenu, markAllRead, commands, newFeedFolder, moveFeed, followed, unfollow, turnFeeds }
+  return { feedMenu, markAllRead, commands, newFeedFolder, moveFeed, followed, confirmUnfollow, turnFeeds }
 }

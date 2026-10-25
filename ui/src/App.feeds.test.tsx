@@ -315,16 +315,30 @@ describe('feeds', () => {
     expect(frame.getAttribute('srcdoc')).not.toContain('Content-Security-Policy')
   })
 
-  it('unsubscribes from the feed shown, from the palette', async () => {
+  it('unsubscribes from the feed shown, from the palette, after asking', async () => {
     const server = await start(withFeed())
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'unsubscribe from a blog{Enter}')
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
+    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
     await toasted('Unsubscribed from A Blog')
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
     await waitFor(() => expect(title()).toBe('Inbox'))
     expect(feedItems()).toEqual([])
+  })
+
+  it('unsubscribes from an item’s feed with ⌘U, after asking', async () => {
+    const server = await start(withFeed())
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('u', { metaKey: true })
+    expect(palette().getByPlaceholderText('Unsubscribe from A Blog?')).toBeInTheDocument()
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
+    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
+    await toasted('Unsubscribed from A Blog')
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })
 
   it('shows a feed’s site’s icon, and the feeds’ own where it has none', async () => {

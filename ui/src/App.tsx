@@ -1060,7 +1060,7 @@ export function App() {
     canOpen: desktop,
     open,
     taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
-    unfollow: (ids) => feedOps.unfollow(ids),
+    unfollow: (ids) => feedOps.confirmUnfollow(ids),
   })
 
   /** ⌘K, reading a conversation that came through a mailing list: replying to it, and muting it. */
@@ -1776,7 +1776,7 @@ export function App() {
     settings.ai?.on
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
       : { id: 'ai-on', label: t('Turn on AI'), group: t('Settings'), run: () => openSettings('ai') },
-    ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => feedOps.unfollow([feedOfView.path]) }] : []),
+    ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => feedOps.confirmUnfollow([feedOfView.path]) }] : []),
     { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
     {
       id: 'sidebar-rail',
