@@ -298,7 +298,10 @@ function onsetIn(part, year) {
       date = last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7) + (nth + 1) * 7
     }
   }
-  return Date.UTC(year, month, date, h, mi, s)
+  const onset = Date.UTC(year, month, date, h, mi, s)
+  // A rule that has ended (its UNTIL is in UTC) gives no onset after it: zones list their old rules beside the current ones.
+  const until = rule.UNTIL && wallTime({ name: 'UNTIL', params: {}, value: rule.UNTIL })
+  return until && onset - offsetOf(text(part, 'TZOFFSETFROM')) > until.instant(until.wall) ? null : onset
 }
 
 /** Lines longer than 75 octets go on over the next ones, each starting with a space. */

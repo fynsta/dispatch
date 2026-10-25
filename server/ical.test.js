@@ -55,6 +55,26 @@ describe('time', () => {
     expect(time(line('20261024T100000', { TZID: 'Tokyo Standard Time' }), outlook).at).toBe('2026-10-24T01:00:00.000Z')
   })
 
+  it('reads a zone that lists its old rules too only by the rules in force, which end at their UNTIL', () => {
+    // Eastern time as older calendars give it: the rules until 2006 (April to October), and those from 2007 (March to November).
+    const eastern = components(crlf([
+      'BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'TZID:Eastern Standard Time',
+      'BEGIN:STANDARD', 'DTSTART:19671029T020000', 'RRULE:FREQ=YEARLY;UNTIL=20061029T060000Z;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'END:STANDARD',
+      'BEGIN:DAYLIGHT', 'DTSTART:19870405T020000', 'RRULE:FREQ=YEARLY;UNTIL=20060402T070000Z;BYMONTH=4;BYDAY=1SU', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'END:DAYLIGHT',
+      'BEGIN:STANDARD', 'DTSTART:20071104T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'END:STANDARD',
+      'BEGIN:DAYLIGHT', 'DTSTART:20070311T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'END:DAYLIGHT',
+      'END:VTIMEZONE', 'END:VCALENDAR',
+    ]))[0].children
+    const at = (wall) => time(line(wall, { TZID: 'Eastern Standard Time' }), eastern).at
+    // The last Sunday of October is no longer when summer time ends: it is still summer time on the 30th.
+    expect(at('20261030T120000')).toBe('2026-10-30T16:00:00.000Z')
+    expect(at('20261102T120000')).toBe('2026-11-02T17:00:00.000Z')
+    expect(at('20260320T120000')).toBe('2026-03-20T16:00:00.000Z')
+    // Before the new rules, the old ones.
+    expect(at('20050405T120000')).toBe('2005-04-05T16:00:00.000Z')
+    expect(at('20051030T120000')).toBe('2005-10-30T17:00:00.000Z')
+  })
+
   it('is null for what is not a time', () => {
     expect(time(undefined)).toBeNull()
     expect(time(line('tomorrow'))).toBeNull()
