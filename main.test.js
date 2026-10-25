@@ -960,6 +960,12 @@ describe('Quick Look', () => {
     expect(fake.windows[0].previewFile.mock.calls[0][1]).toBe('attachment')
   })
 
+  it('cuts a name the file system would refuse', async () => {
+    await launch()
+    fake.options.desktop.quickLook(`${'long '.repeat(80)}.pdf`, Buffer.from('x'))
+    expect(fake.windows[0].previewFile.mock.calls[0][1]).toMatch(/\.pdf$/)
+  })
+
   it('removes the files when Dispatch quits', async () => {
     const { existsSync } = await import('node:fs')
     await launch()

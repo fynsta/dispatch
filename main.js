@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { settings } from './server/accounts.js'
 import { startServer } from './server/index.js'
+import { safeName } from './server/save-files.js'
 import { createUpdates } from './server/updates.js'
 import { language, setLanguage, t } from './server/words.js'
 
@@ -613,7 +614,7 @@ function quickLook(filename, content) {
   previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
   // A folder per file keeps its name, which Quick Look shows and reads its kind from.
   const folder = mkdtempSync(join(previews, 'file-'))
-  const path = join(folder, basename(filename).replace(/^\.+/, '') || 'attachment')
+  const path = join(folder, safeName(basename(filename)))
   writeFileSync(path, content)
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
 }

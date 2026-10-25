@@ -14,10 +14,34 @@ describe('safeName', () => {
     expect(safeName('bad\u0000name\n.txt')).toBe('badname.txt')
   })
 
+  it('cuts a name the file system would refuse, keeping its extension', () => {
+    const long = safeName(`${'long name '.repeat(40)}.pdf`)
+    expect(Buffer.byteLength(long)).toBeLessThanOrEqual(200)
+    expect(long.endsWith('.pdf')).toBe(true)
+    expect(Buffer.byteLength(safeName(`${'ä'.repeat(300)}.txt`))).toBeLessThanOrEqual(200)
+  })
+
+  it('leaves out what Windows does not take: its devices’ names, a trailing dot, and the characters it forbids', () => {
+    expect(safeName('NUL.txt')).toBe('_NUL.txt')
+    expect(safeName('invoice.pdf.exe.')).toBe('invoice.pdf.exe')
+    expect(safeName('what?.pdf')).toBe('what .pdf')
+  })
+
   it('names a file without one', () => {
     expect(safeName(undefined)).toBe('attachment')
     expect(safeName('...', 'attachment-2')).toBe('attachment-2')
   })
+})
+
+it('saves the other files of a message too when one has a very long name', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dispatch-save-'))
+  const saved = await saveFiles(dir, [
+    { filename: 'first.txt', content: Buffer.from('1') },
+    { filename: `${'long '.repeat(80)}.pdf`, content: Buffer.from('2') },
+    { filename: 'last.txt', content: Buffer.from('3') },
+  ])
+  expect(saved).toHaveLength(3)
+  expect(readdirSync(dir)).toHaveLength(3)
 })
 
 describe('numbered', () => {

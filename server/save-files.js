@@ -7,13 +7,23 @@ import { extname, join } from 'node:path'
  * numbers copies, "report 2.pdf", then "report 3.pdf".
  */
 
-/** A name a file can have in the Finder: no folders, no slashes or colons, not hidden, and never empty. */
+// File systems take 255 bytes of a name; room is left for the number a copy gets.
+const LONGEST = 200
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i
+
+/** A name a file can have in the Finder: no folders, no slashes or colons, not hidden, not too long, and never empty. */
 export function safeName(name, fallback = 'attachment') {
-  const cleaned = String(name ?? '')
+  let cleaned = String(name ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/[/\\:]/g, ' ')
+    .replace(/[/\\:*?"<>|]/g, ' ')
     .replace(/^[\s.]+/, '')
-    .trim()
+    .replace(/[\s.]+$/, '')
+  // Too long, it is cut in the middle, where the extension still ends it.
+  const ext = extname(cleaned).length <= 16 ? extname(cleaned) : ''
+  while (Buffer.byteLength(cleaned) > LONGEST) cleaned = `${[...cleaned.slice(0, cleaned.length - ext.length)].slice(0, -1).join('')}${ext}`
+  cleaned = cleaned.trim()
+  // Windows keeps these names for its devices.
+  if (RESERVED.test(cleaned)) cleaned = `_${cleaned}`
   return cleaned || fallback
 }
 
