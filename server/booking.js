@@ -65,10 +65,13 @@ export function start(given) {
   deps = { ...deps, ...given }
 }
 
-/** What booking.json holds, without bookings whose meeting is over. */
+/**
+ * What booking.json holds, without bookings whose meeting was over two days ago: one over earlier today still counts against
+ * the day's limit, though it takes no time and has no cancel link any more (see `standing`).
+ */
 function load(now = Date.now()) {
   const data = { settings: null, personal: null, address: null, links: [], bookings: [], ...bookingData() }
-  data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now)
+  data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now - 2 * DAY)
   return data
 }
 const save = (data) => saveBookingData(data)
@@ -156,10 +159,22 @@ export function about(id, now = Date.now()) {
 function busyFor(data, now, calendar = data.settings?.bookedIn) {
   const s = settingsOf(data)
   const [from, to] = [now - DAY, now + (s.ahead + 2) * DAY]
-  const own = data.bookings.map((b) => ({ start: b.start, end: b.end }))
+  const own = standing(data).map((b) => ({ start: b.start, end: b.end }))
   return [...deps.busy(from, to, deps.counting(s.busy ?? {})), ...(calendar ? deps.busy(from, to, [calendar]) : []), ...own]
 }
-const booked = (data) => data.bookings.map((b) => b.start)
+
+/**
+ * The bookings that still stand: those whose event is in the calendar at the time booked. One the user deleted or moved
+ * there gives its time back; one whose event can't be told (it came back without its UID) is taken to stand.
+ */
+const standing = (data) =>
+  data.bookings.filter((b) => {
+    if (!b.uid) return true
+    const occurrence = deps.occurrence(b.calendar, b.uid)
+    return Boolean(occurrence) && Date.parse(occurrence.start) === Date.parse(b.start)
+  })
+// Those of a day count against its limit though their meetings are over.
+const booked = (data) => standing(data).map((b) => b.start)
 
 /** The free times of an open link for a meeting of `length` minutes: [{ start, end }]; none for a link that isn't open. */
 export function times(id, length, now = Date.now()) {
@@ -321,7 +336,7 @@ async function booking(id, form, now) {
 /** A booking by its cancel token: { name, start, end, zone, gone } where `gone` says it was deleted or moved meanwhile; null for none. */
 export function cancelling(token, now = Date.now()) {
   const data = load(now)
-  const b = data.bookings.find((x) => x.token === token)
+  const b = data.bookings.find((x) => x.token === token && Date.parse(x.end) > now)
   if (!b) return null
   const s = settingsOf(data)
   const occurrence = b.uid ? deps.occurrence(b.calendar, b.uid) : null

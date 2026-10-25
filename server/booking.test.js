@@ -254,6 +254,26 @@ describe('booking', () => {
     await expect(booking.book('fynn-abc234', form({ start: '2026-10-23T09:00:00Z' }), NOW + 3600_000)).rejects.toMatchObject({ refused: 'taken' })
   })
 
+  it('counts a booking against the day’s limit after its meeting is over, though its cancel link is no more', async () => {
+    booking.configure({ settings: { ...SETTINGS, perDay: 1 }, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com' })
+    await booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)
+    const over = Date.parse('2026-10-22T09:00:00Z')
+    await expect(booking.book('fynn-abc234', form({ start: '2026-10-22T13:00:00.000Z' }), over)).rejects.toMatchObject({ refused: 'taken' })
+    expect(booking.times('fynn-abc234', 60, over).map((t) => t.start.slice(0, 10))).not.toContain('2026-10-22')
+    const token = /cancel\/(\w+)/.exec(made[0].draft.description)[1]
+    expect(booking.cancelling(token, over)).toBeNull()
+  })
+
+  it('offers the time again of a booking whose event the user deleted or moved in the calendar', async () => {
+    await booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)
+    expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).not.toContain(THURSDAY_9)
+    events.set('uid-0', { start: '2026-10-23T07:00:00.000Z' })
+    expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).toContain(THURSDAY_9)
+    events.delete('uid-0')
+    expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).toContain(THURSDAY_9)
+    await expect(booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)).resolves.toMatchObject({ start: THURSDAY_9 })
+  })
+
   it('keeps requests from one address and from all within the limits', () => {
     for (let i = 0; i < 60; i++) expect(booking.allowed('1.2.3.4', NOW)).toBe(true)
     expect(booking.allowed('1.2.3.4', NOW)).toBe(false)
