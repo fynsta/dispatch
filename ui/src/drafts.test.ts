@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
 import { markdownToHtml } from '../../server/markdown.js'
-import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -37,6 +37,14 @@ describe('signatures', () => {
     const text = `Hello${signatureBlock('Old')}`
     expect(swapSignature(text, 'Old', 'New')).toBe(`Hello${signatureBlock('New')}`)
     expect(swapSignature(text, 'Old', '')).toBe('Hello')
+  })
+
+  it('puts a signature in as it is, a $ in it too', () => {
+    expect(swapSignature(`Hi${signatureBlock('Me')}`, 'Me', 'Foo $$ Consulting, $& $1')).toBe(`Hi${signatureBlock('Foo $$ Consulting, $& $1')}`)
+  })
+
+  it('puts a first name in for {first_name} as it is, a $ in it too', () => {
+    expect(withFirstName('Hi {first_name}, {first_name}!', 'Ma$$ Smith <m@example.com>')).toBe('Hi Ma$$, Ma$$!')
   })
 
   it('gives a message with nothing written the new signature, though the old account had none', () => {

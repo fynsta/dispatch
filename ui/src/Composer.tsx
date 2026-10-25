@@ -10,7 +10,7 @@ import { api, apiStream, type Account, type Attachment, type ContactGroup, type 
 import { Dictated, DictationStrip, useDictation } from './Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
-import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { isAddress, recipients, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { mentionsAttachment, ownText } from './forgotten'
@@ -771,7 +771,7 @@ export function Composer(props: Props) {
   function insert(offer: Offer) {
     if (!typing) return
     if ('template' in offer) return applyTemplate(offer.template.id, typing)
-    const text = offer.snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
+    const text = withFirstName(offer.snippet.text, draft.to)
     setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
     caret.current = [typing.start + text.length, typing.start + text.length]
     setTyping(null)
@@ -790,7 +790,7 @@ export function Composer(props: Props) {
       return setError((e as Error).message)
     }
     const to = latest.current.to || template.to
-    const text = to ? template.text.replace(/\{first_name\}/g, firstName(to)) : template.text
+    const text = to ? withFirstName(template.text, to) : template.text
     if (template.cc || template.bcc) setCopies(true)
     setDraft((d) => ({
       ...d,
@@ -1623,7 +1623,7 @@ const EXPOSED = 10
 const addressIn = (entry: string) => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
-const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: d.text.replace(/\{first_name\}/g, firstName(d.to)) } : d)
+const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: withFirstName(d.text, d.to) } : d)
 
 /** Whether what is dragged is files, from Finder or the like, rather than text or something of Dispatch's own. */
 export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))

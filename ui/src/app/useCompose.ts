@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, 
 import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../bodies'
 import { read, type Attaching, type Stored } from '../Composer'
-import { addressesIn, blankDraft, firstName, forwardAllDraft, identityFor, replyAs, signatureOf, type ReplyKind } from '../drafts'
+import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
 import { groupOf, loadGroupAddresses } from '../groups'
@@ -256,7 +256,7 @@ export function useCompose({
       if (!accountId) return
       const from = accountId === kept ? keptFrom : undefined
       const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
-      const text = fields.to ? fields.text.replace(/\{first_name\}/g, firstName(fields.to)) : fields.text
+      const text = fields.to ? withFirstName(fields.text, fields.to) : fields.text
       const started = { ...draft, ...fields, text: text + draft.text }
       if (composing) openWindow(started)
       else showDraft({ draft: started })

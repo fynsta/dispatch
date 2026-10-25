@@ -17,7 +17,8 @@ export function swapSignature(text: string, before?: string, after?: string) {
   // Nothing written yet takes the new one, though the one before had none.
   if (!text.trim()) return signatureBlock(after)
   if (!old) return text
-  return text.includes(old) ? text.replace(old, signatureBlock(after)) : text
+  // The new one goes in as it is: a replacement string would read a $ in it.
+  return text.includes(old) ? text.replace(old, () => signatureBlock(after)) : text
 }
 
 /** The signature of the identity a draft goes from, or, without one of its own, its account's. */
@@ -65,7 +66,10 @@ export function firstName(to: string) {
   return word && word[0].toUpperCase() + word.slice(1)
 }
 
-export const blankDraft = (accountId: string, signature?: string): Draft => ({
+/** `text` with each {first_name} in it the first name of the first recipient in `to`, as it is. */
+export const withFirstName = (text: string, to: string) => text.replace(/\{first_name\}/g, () => firstName(to))
+
+export const blankDraft =(accountId: string, signature?: string): Draft => ({
   accountId,
   to: '',
   cc: '',
