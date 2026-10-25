@@ -35,6 +35,8 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 
 ## Mail
 
+Source research and the proposed identity model for phishing detection: [PHISHING-SOURCES.md](PHISHING-SOURCES.md).
+
 | Feature | Server | UI |
 | --- | --- | --- |
 | Accounts, adding, discovering servers, app-password notes, sign-in errors in words | `accounts.js` (store, keychain secrets, settings), `discover.js` (`passwordNote`, `loginError`) | `Accounts.tsx` (`PasswordStep`; `APP_PASSWORDS`, the steps and shape of iCloud’s), `AccountSettings.tsx` |
