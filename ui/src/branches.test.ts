@@ -41,4 +41,15 @@ describe('branches', () => {
     expect(snippets(tipsOf(all))).toEqual(['agreed', 'deposit'])
     expect(snippets(tipsOf([plans, venue, book]))).toEqual(['book'])
   })
+
+  // Mail that names a later message as its parent, or whose Message-ID another has, makes a loop of answers.
+  it('keeps every message in the tree and a tip when what they answer loops', () => {
+    const a = mail({ messageId: '<a>', parents: ['<b>'], snippet: 'a' })
+    const b = mail({ messageId: '<b>', parents: ['<a>'], snippet: 'b' })
+    const c = mail({ messageId: '<c>', parents: ['<b>'], snippet: 'c' })
+    expect(snippets(asTree([a, b, c]).map((n) => n.message)).sort()).toEqual(['a', 'b', 'c'])
+    expect(tipsOf([a, b, c]).length).toBeGreaterThan(0)
+    const twin = mail({ messageId: '<plans>', parents: ['<plans>'], snippet: 'twin' })
+    expect(asTree([plans, twin])).toHaveLength(2)
+  })
 })

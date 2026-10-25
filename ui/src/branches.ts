@@ -12,7 +12,12 @@ export function answeredBy(list: Summary[]) {
   const answers = new Map<string, Summary>()
   for (const m of list) {
     const parent = m.parents.findLast((id) => id !== m.messageId && byMessageId.has(id))
-    if (parent) answers.set(m.id, byMessageId.get(parent)!)
+    if (!parent) continue
+    // Mail that names a later message as its parent, or whose Message-ID another has, would answer itself through the
+    // others and be in no tree: the link that closes such a loop is left out.
+    let up: Summary | undefined = byMessageId.get(parent)
+    for (let steps = 0; up && up.id !== m.id && steps <= list.length; steps++) up = answers.get(up.id)
+    if (!up) answers.set(m.id, byMessageId.get(parent)!)
   }
   return answers
 }
