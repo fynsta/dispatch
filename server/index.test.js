@@ -1149,19 +1149,26 @@ describe('drafts', () => {
 
   it('deletes drafts for good, not to Trash, and Undo saves them to Drafts again as they were', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    // A draft from another app may have 8-bit text in a charset of its own, which must come back byte for byte.
+    const original = Buffer.from('Subject: Hi\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\r\nGr\xfc\xdfe\r\n', 'latin1')
+    mail.sources.mockImplementation(async function* () {
+      yield { source: original }
+    })
     const { body } = await api('drafts/delete', { items: [saved] })
-    expect(mail.source).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Drafts', 12)
+    expect(mail.sources).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Drafts', [12])
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
     expect(mail.move).not.toHaveBeenCalled()
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 30 })
     expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [{ accountId: one.id, folder: 'Drafts', uid: 30 }] })
-    expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Subject: Hi\r\n\r\nHello\r\n', null)
+    expect(mail.saveDraft.mock.calls.at(-1)[1].equals(original)).toBe(true)
     // Once.
     expect((await api('drafts/undelete', { undo: body.undo })).status).toBe(404)
   })
 
   it('deletes a draft it can’t read first without an Undo', async () => {
-    mail.source.mockRejectedValueOnce(new Error('offline'))
+    mail.sources.mockImplementationOnce(async function* () {
+      throw new Error('offline')
+    })
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
     expect(body).toEqual({ undo: null })
     expect(mail.discardDraft).toHaveBeenCalled()

@@ -1148,7 +1148,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const held = []
     for (const item of req.body.items ?? []) {
       const account = getAccount(item.accountId)
-      const raw = await mail.source(account, item.folder, item.uid).catch(() => null)
+      // As bytes: a draft of another app may be 8-bit text in a charset of its own, which text would change.
+      let raw = null
+      try {
+        for await (const m of mail.sources(account, item.folder, [Number(item.uid)])) raw = m.source
+      } catch {}
       await outbox.discard(account, item)
       if (raw) held.push({ accountId: account.id, raw })
     }
