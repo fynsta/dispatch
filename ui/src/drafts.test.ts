@@ -293,6 +293,11 @@ describe('recipients', () => {
     expect(recipients('')).toEqual([])
   })
 
+  it('splits after an <address> that more follows, so none is taken for part of another’s name', () => {
+    expect(recipients('Jonas <jonas@example.com> Anna <anna@example.com>')).toEqual(['Jonas <jonas@example.com>', 'Anna <anna@example.com>'])
+    expect(recipients('"A > B" <ab@example.com> <c@example.com>, Dr (work) <d@example.com>')).toEqual(['"A > B" <ab@example.com>', '<c@example.com>', 'Dr (work) <d@example.com>'])
+  })
+
   it('splits at semicolons too, as Outlook writes a list of addresses', () => {
     expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
     expect(recipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <jonas@example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])

@@ -35,12 +35,22 @@ export function identityFor(message: Message, account: Account, identities: Iden
   return found && found.email !== account.email.toLowerCase() ? found.email : undefined
 }
 
+/** A recipient cut after its <address> where more follows with no comma, as in Jonas <j@example.com> Anna <a@example.com>: one each. */
+function afterAddress(part: string): string[] {
+  let quoted = false
+  for (let i = 0; i < part.length; i++) {
+    if (part[i] === '"') quoted = !quoted
+    else if (part[i] === '>' && !quoted && /^\s+[^\s(]/.test(part.slice(i + 1))) return [part.slice(0, i + 1), ...afterAddress(part.slice(i + 1).trim())]
+  }
+  return [part]
+}
+
 /**
  * The recipients in a To, Cc or Bcc line, as typed: split at commas and semicolons, but not those in quotes, nor one in a
  * name before its <address>, as in Weber, Jonas <jonas@example.com>.
  */
 export function recipients(line: string) {
-  const parts = line.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
+  const parts = (line.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
   const found: string[] = []
   for (const part of parts) {
     const last = found.at(-1)
