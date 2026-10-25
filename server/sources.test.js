@@ -3,13 +3,14 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { FakeHost } from '../test/fake-imap.js'
 import { saveAccount, setSecret } from './accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
-import { restOf, sourceOf } from './sources.js'
+import { filesOf, restOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 
 vi.mock('imapflow', () => import('../test/fake-imap.js'))
@@ -207,5 +208,13 @@ describe('a split by what only the server can tell', () => {
     const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
     expect(await subjects([0])).toEqual(['Large'])
     expect(await subjects([-1])).toEqual(['Small'])
+  })
+})
+
+describe('the files of a message that names none', () => {
+  it('calls an attached message by its subject, as an .eml file, and the rest by their place', async () => {
+    const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Files', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See attached.', '--b', 'Content-Type: message/rfc822', '', 'From: Inner <inner@example.org>', 'Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?= aus Köln', 'Content-Type: text/plain', '', 'Inner body', '--b', 'Content-Type: application/octet-stream', 'Content-Transfer-Encoding: base64', '', 'AAAA', '--b--', ''].join('\r\n')
+    const parsed = await simpleParser(Buffer.from(raw))
+    expect(filesOf(parsed, null, null, null).map((f) => f.filename)).toEqual(['Grüße aus Köln.eml', 'attachment-2'])
   })
 })

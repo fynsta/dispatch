@@ -996,10 +996,10 @@ describe('a message', () => {
     expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('%PDF-1.4')
   })
 
-  it('names an attachment without a name “attachment”', async () => {
+  it('names an attachment without a name as the reader lists it', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1&token=${token}`)
-    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?attachment"?$/)
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?attachment-2"?$/)
     expect([...Buffer.from(await response.arrayBuffer())]).toEqual([0, 1, 2])
   })
 

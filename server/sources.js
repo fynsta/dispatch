@@ -1,3 +1,4 @@
+import libmime from 'libmime'
 import { answers, getAccount, listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
@@ -437,7 +438,18 @@ export function filesOf(parsed, invite, bounce, receipt) {
   return parsed.attachments
     .map((a, index) => ({ ...a, index }))
     .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a) && !(receipt && isReceiptPart(a)))
-    .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : `attachment-${a.index + 1}`) }))
+    .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : attachmentName(a, a.index)) }))
+}
+
+/** A file's name where its message gives none: an attached message is named after its subject, as an .eml file; the rest by their place. */
+export function attachmentName(a, index) {
+  if (a.filename) return a.filename
+  if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
+    const head = a.content.toString('utf8').split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ')
+    const subject = head.match(/^subject:[ \t]*(.*)$/im)?.[1]
+    return fileName(subject && libmime.decodeWords(subject), 'eml')
+  }
+  return `attachment-${index + 1}`
 }
 
 /** The files of a parsed message of `account` as the reader lists them, for saving them all: `filesOf` with the invitation, bounce and receipt it finds. */

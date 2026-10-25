@@ -55,7 +55,7 @@ import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
 import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from './shortcuts.js'
-import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, listedFiles, ownAddresses, restOf, sourceOf } from './sources.js'
+import { all as allSources, attachmentName, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, listedFiles, ownAddresses, restOf, sourceOf } from './sources.js'
 import { askedBy, receiptFor } from './receipts.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as spotlight from './spotlight.js'
@@ -1326,7 +1326,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
     if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
-    res.attachment(attachment.filename ?? 'attachment').type(attachment.contentType).send(attachment.content)
+    res.attachment(attachmentName(attachment, Number(index))).type(attachment.contentType).send(attachment.content)
   })
 
   // Unsubscribes from the list a message came through; see unsubscribe.js for how.
@@ -2167,7 +2167,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const { account, folder, uid, index } = req.body
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
     if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
-    await desktop.quickLook(attachment.filename ?? `attachment-${Number(index) + 1}`, attachment.content)
+    await desktop.quickLook(attachmentName(attachment, Number(index)), attachment.content)
     res.json({})
   })
 
