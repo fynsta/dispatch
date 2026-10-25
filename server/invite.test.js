@@ -104,6 +104,15 @@ describe('replyTo', () => {
     expect(readInvite(reply)).toMatchObject({ method: 'REPLY', start: '2026-10-22T08:00:00.000Z' })
   })
 
+  it('answers an invitation to just one occurrence of a repeating event, naming the occurrence', () => {
+    // A single occurrence moved comes without the repeating event, only the one it changes.
+    const moved = GOOGLE.replace('UID:abc123@google.com', 'UID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261022T090000')
+    expect(readInvite(moved)).toMatchObject({ method: 'REQUEST', summary: 'Q3 budget review' })
+    const reply = replyTo(moved, { name: 'Me', address: 'me@example.com' }, 'accepted', NOW)
+    expect(reply).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261022T090000\r\n')
+    expect(reply).toContain('ATTENDEE;PARTSTAT=ACCEPTED;CN="Me":mailto:me@example.com')
+  })
+
   it('folds lines longer than 75 octets', () => {
     const long = GOOGLE.replace('SUMMARY:Q3 budget review', `SUMMARY:${'Überlänge '.repeat(12)}`)
     const reply = replyTo(long, { name: '', address: 'me@example.com' }, 'declined', NOW)

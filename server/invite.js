@@ -26,9 +26,11 @@ export function readInvite(ics) {
  */
 export function replyTo(ics, me, answer, now = new Date()) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
-  const event = calendar?.children.filter((c) => c.name === 'VEVENT').find((e) => !first(e, 'RECURRENCE-ID'))
+  // The repeating event, or else the one occurrence of it an invitation changes alone, which the answer names.
+  const events = calendar?.children.filter((c) => c.name === 'VEVENT') ?? []
+  const event = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
   if (!event || !ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
-  const kept = event.lines.filter((l) => ['UID', 'SEQUENCE', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER'].includes(l.name))
+  const kept = event.lines.filter((l) => ['UID', 'RECURRENCE-ID', 'SEQUENCE', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER'].includes(l.name))
   const used = new Set(kept.map((l) => l.params.TZID).filter(Boolean))
   const zones = calendar.children.filter((z) => z.name === 'VTIMEZONE' && used.has(text(z, 'TZID')))
   const lines = [
