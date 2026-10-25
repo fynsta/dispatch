@@ -149,6 +149,14 @@ describe('layoutDay', () => {
     const placed = layoutDay([occurrence(at('2026-10-21T22:00'), at('2026-10-22T02:00')), occurrence('2026-10-22', '2026-10-23')], day)
     expect(placed.map((p) => [p.top, p.height])).toEqual([[0, 120]])
   })
+
+  it('places events by the clock on the days it changes', () => {
+    // Berlin's day of the change to winter time has 25 hours, that to summer time 23.
+    for (const date of ['2026-10-25', '2026-03-29']) {
+      const [placed] = layoutDay([occurrence(at(`${date}T10:00`), at(`${date}T11:00`))], new Date(date + 'T00:00'))
+      expect([placed.top, placed.height]).toEqual([600, 60])
+    }
+  })
 })
 
 describe('whenOf', () => {

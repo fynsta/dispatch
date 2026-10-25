@@ -1,7 +1,7 @@
 import { AlignLeft, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo, type Task } from './api'
-import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, ruleText, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, isAllDay, layoutDay, meetingName, minuteOn, minutesOfDay, msOf, onDay, ruleText, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
@@ -265,9 +265,8 @@ export function DayColumn({
   // What is dragged over, or else the time of a new event in the editor, or just made, until it shows.
   const pendingSpan = (() => {
     if (!pending) return null
-    const midnight = startOfDay(day).getTime()
-    const [from, to] = [(msOf(pending.start) - midnight) / 60_000, (msOf(pending.end) - midnight) / 60_000]
-    return to > 0 && from < 24 * 60 ? [Math.max(0, from), Math.min(24 * 60, to)] : null
+    const [from, to] = [minuteOn(day, msOf(pending.start)), minuteOn(day, msOf(pending.end))]
+    return to > 0 && from < 24 * 60 ? [from, to] : null
   })()
   const makingSpan = making?.moved ? [Math.min(making.from, making.to), Math.max(making.from, making.to)] : pendingSpan
 

@@ -85,8 +85,7 @@ export type Placed = { occurrence: Occurrence; top: number; height: number; colu
  * side by side where they overlap, each group of overlapping events sharing the width between them.
  */
 export function layoutDay(occurrences: Occurrence[], day: Date, shortest = 15): Placed[] {
-  const midnight = startOfDay(day).getTime()
-  const minutes = (ms: number) => Math.min(24 * 60, Math.max(0, (ms - midnight) / 60_000))
+  const minutes = (ms: number) => minuteOn(day, ms)
   const timed = occurrences
     .filter((o) => onDay(o, day) && !isAllDay(o, day))
     .map((o) => {
@@ -149,6 +148,16 @@ export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDay
 export const upcoming = (occurrences: Occurrence[], now = Date.now()) => occurrences.filter((o) => !o.allDay && msOf(o.end) > now)
 
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
+
+/**
+ * Where an instant falls on a day's grid of hours, in minutes, cut at the day's edges. By the clock rather than the time
+ * since midnight, so 10:00 is on the ten o'clock line on the days the clocks change too.
+ */
+export function minuteOn(day: Date, ms: number) {
+  if (ms <= startOfDay(day).getTime()) return 0
+  if (ms >= addDays(day, 1).getTime()) return 24 * 60
+  return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
+}
 export const DAY_MS = DAY
 
 /** The zone this Mac is in. */
