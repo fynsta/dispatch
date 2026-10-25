@@ -277,9 +277,17 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const allPicked = threads.length > 0 && threads.every((t) => checked.has(t.id))
   const more = (hasMore || Boolean(search)) && threads.length > 0 && view.account !== CONTACTS
   const all = allPicked ? everything : null
+  // Everything picked stays picked as further pages load, whose conversations show as picked too; one the user let go of
+  // lets go of everything.
+  const covered = useRef(new Set<string>())
   useEffect(() => {
-    if (!allPicked) setEverything(null)
-  }, [allPicked])
+    if (!everything) return
+    if (!threads.length) return setEverything(null)
+    const unpicked = threads.filter((t) => !checked.has(t.id))
+    if (!unpicked.length) covered.current = new Set(threads.map((t) => t.id))
+    else if (unpicked.every((t) => !covered.current.has(t.id))) setChecked(new Set(threads.map((t) => t.id)))
+    else setEverything(null)
+  }, [everything, checked, threads])
 
   /** ⌘A: every conversation the view or search has, loaded or not; those loaded at once, the rest as they come. */
   async function pickAll() {
@@ -292,6 +300,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         `every?${query({ account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })}`,
       )
       if (at !== shownAt.current) return
+      covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(found.messages))
       found.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
       if (found.more) notify(t('Selected the newest {n} of each account', { n: (10000).toLocaleString() }))

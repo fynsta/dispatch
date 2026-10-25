@@ -15,6 +15,7 @@ export type Overlay =
   | { name: 'delete-task-list'; list: TaskList }
   | { name: 'clear-trash'; trashes: Trash[] }
   | { name: 'delete-for-good'; threads: Thread[]; messages: number }
+  | { name: 'confirm-bulk'; title: string; confirm: string; run: () => void }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'about' }

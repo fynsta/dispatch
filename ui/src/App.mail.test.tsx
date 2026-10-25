@@ -306,8 +306,49 @@ describe('picking several', () => {
     await waitFor(() => expect(picked()).toBe(48))
     expect(rows().length).toBeLessThan(48)
     press('U', { shiftKey: true })
+    // Everything is picked, so it asks first, with how many; nothing is sent before the answer.
+    const dialog = await screen.findByRole('alertdialog', { name: 'Mark 48 conversations read?' })
+    expect(server.requests('POST flag')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Mark read/ }))
+    await waitFor(() => expect(server.requests('POST flag')).toHaveLength(1))
     expect(server.requests('POST flag')[0].body).toMatchObject({ flag: 'seen', value: true })
     expect(server.requests('POST flag')[0].body.items).toHaveLength(unread)
+  })
+
+  it('keeps everything picked with ⌘A as further pages load, and asks first only for that', async () => {
+    const server = await start(longInbox())
+    press('a', { metaKey: true })
+    await waitFor(() => expect(picked()).toBe(48))
+    const loaded = rows().length
+    const total = server.in('INBOX').length
+    for (let i = 0; i < loaded; i++) press('j')
+    await waitFor(() => expect(rows().length).toBeGreaterThan(loaded))
+    await waitFor(() => expect(picked()).toBe(48))
+    press('e')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Mark 48 conversations done?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Mark done/ }))
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body.items).toHaveLength(total)
+  })
+
+  it('asks what it would do to everything picked with ⌘A in the question, for Delete too', async () => {
+    const server = await start(longInbox())
+    press('a', { metaKey: true })
+    await waitFor(() => expect(picked()).toBe(48))
+    press('#')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 48 conversations?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Delete/ }))
+    await waitFor(() => expect(server.requests('POST move')[0].body.to).toBe('trash'))
+  })
+
+  it('asks nothing for conversations picked one by one', async () => {
+    const server = await start()
+    press('x')
+    press('j')
+    press('x')
+    press('#')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(server.requests('POST move')).toHaveLength(1)
   })
 
   it('picks all a search finds with the bar’s box, and lets go of them as one is unpicked', async () => {

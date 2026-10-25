@@ -987,6 +987,7 @@ export function App() {
 
   // What is done with conversations, from the keys, the toolbar, the right-click menu and dragging.
   const {
+    confirmed,
     remove,
     discardDrafts,
     move,
@@ -1042,6 +1043,7 @@ export function App() {
     load,
     hold,
     threads,
+    bulk: all,
     index,
     checked,
     setChecked,
@@ -1901,7 +1903,7 @@ export function App() {
       <SplitTabs
         splits={splits}
         current={splitShown?.id}
-        unread={(split) => unreadIn(splitUnread, inboxView, split)}
+        unread={(split) => unreadIn(splitUnread, inboxView, split, unread)}
         keyOf={(n) => k(`split-${n}`) && shown(k(`split-${n}`)!)}
         onPick={showSplit}
         onAdd={() => splitOff()}
@@ -2054,8 +2056,8 @@ export function App() {
           onSettingsWindow={() => openSettings('general')}
           rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
-          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id) })) : undefined}
-          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox) : undefined)}
+          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
+          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
         />
         <Sash
           label="sidebar"
@@ -2475,7 +2477,17 @@ export function App() {
           confirm={t('Delete for good')}
           cancel={t('Keep')}
           danger
-          onConfirm={() => move(overlay.threads, 'trash', tn(overlay.messages, 'Deleted {n} message for good', 'Deleted {n} messages for good'))}
+          onConfirm={() => (confirmed(overlay.threads), move(overlay.threads, 'trash', tn(overlay.messages, 'Deleted {n} message for good', 'Deleted {n} messages for good')))}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'confirm-bulk' && (
+        <Confirm
+          title={overlay.title}
+          detail=""
+          confirm={overlay.confirm}
+          cancel={t('Cancel')}
+          onConfirm={overlay.run}
           onClose={() => setOverlay(null)}
         />
       )}

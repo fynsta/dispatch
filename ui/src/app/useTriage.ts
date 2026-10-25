@@ -18,7 +18,7 @@ import {
 } from '../api'
 import type { Bodies } from '../bodies'
 import { folderName, GMAIL_OWN, mayIn } from '../folders'
-import { t, tn } from '../i18n'
+import { locale, t, tn } from '../i18n'
 import { shown } from '../keys'
 import { fileName } from '../mailfiles'
 import { named, type Command } from '../Palette'
@@ -62,6 +62,7 @@ export function useTriage({
   load,
   hold,
   threads,
+  bulk,
   index,
   checked,
   setChecked,
@@ -97,6 +98,8 @@ export function useTriage({
   /** Keeps what is done to messages as the list loads, until the server has done it. */
   hold: Hold
   threads: Thread[]
+  /** Every conversation of the view or search, picked with ⌘A: what an action on it asks about first. */
+  bulk: Thread[] | null
   index: number
   checked: Set<string>
   setChecked: Dispatch<SetStateAction<Set<string>>>
@@ -118,6 +121,35 @@ export function useTriage({
   taskFrom?: (thread: Thread) => void
   unfollow: (ids: string[]) => Promise<void>
 }) {
+  // The list an action was just confirmed for, which it then acts on without asking again.
+  const asked = useRef<Thread[] | null>(null)
+  /** Whether `list` is everything ⌘A picked, which is asked about first: `run` does it once confirmed. */
+  function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
+    if (!bulk || list !== bulk) return false
+    if (asked.current === list) {
+      asked.current = null
+      return false
+    }
+    setOverlay({ name: 'confirm-bulk', title, confirm, run: () => ((asked.current = list), run()) })
+    return true
+  }
+  /** How many conversations, as the question says it. */
+  const many = (list: Thread[]) => list.length.toLocaleString(locale())
+  /** What is asked, and the button that answers it, before moving everything ⌘A picked to `to`. */
+  function moveQuestion(list: Thread[], to: Destination): [string, string] {
+    const n = many(list)
+    const count = list.length
+    if (typeof to === 'object' && 'until' in to) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: timeOf(to.until) }), t('Snooze')]
+    if (typeof to === 'object' && 'mute' in to) return [tn(count, 'Mute {n} conversation?', 'Mute {n} conversations?', { n }), t('Mute')]
+    if (typeof to === 'object') {
+      const folder = folderOf({ accountId: list[0].accountId, folder: to.path })
+      return [tn(count, 'Move {n} conversation to {folder}?', 'Move {n} conversations to {folder}?', { n, folder: folder ? folderName(folder) : to.path }), t('Move')]
+    }
+    if (to === 'trash') return [tn(count, 'Delete {n} conversation?', 'Delete {n} conversations?', { n }), t('Delete')]
+    if (to === 'spam') return [tn(count, 'Mark {n} conversation as spam?', 'Mark {n} conversations as spam?', { n }), t('Mark as spam')]
+    if (to === 'inbox') return [tn(count, 'Move {n} conversation to Inbox?', 'Move {n} conversations to Inbox?', { n }), t('Move')]
+    return [tn(count, 'Mark {n} conversation done?', 'Mark {n} conversations done?', { n }), t('Mark done')]
+  }
   /** The conversation that takes the place of those leaving the list, in the list and in the reader: the next below, or else above. */
   function nextAfter(leaving: Set<Thread>) {
     const at = index
@@ -130,7 +162,7 @@ export function useTriage({
    */
   function remove(list: Thread[], done: string) {
     if (!list.length) return
-    if (list.every(isDrafts)) return discardDrafts(list.flatMap((t) => t.messages))
+    if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash'), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
     const inTrash = list.filter((t) => roleOf(t.accountId, t.folder) === 'trash')
     if (!inTrash.length) return move(list, 'trash', done)
     setOverlay({ name: 'delete-for-good', threads: list, messages: inTrash.reduce((n, t) => n + t.messages.length, 0) })
@@ -194,6 +226,7 @@ export function useTriage({
     if (!list.length) return
     // Snoozed for the user alone, mail in a folder shared to be read moves nowhere.
     if (!mayMove(list) && !(typeof to === 'object' && 'until' in to && snoozesHere(list))) return readOnly(list)
+    if (asksFirst(list, ...moveQuestion(list, to), () => move(list, to, done, undoneBy))) return
     const gone = list.flatMap((t) => t.messages)
     // Done on Gmail in a label, Starred or Important takes the conversation out of the inbox only: it stays in that list.
     const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
@@ -285,16 +318,20 @@ export function useTriage({
 
   function star(list: Thread[]) {
     if (!list.length) return
-    // Starring stars each conversation's newest message; unstarring clears every star in them.
     const on = list.some((t) => !t.starred)
+    const n = many(list)
+    if (asksFirst(list, on ? tn(list.length, 'Star {n} conversation?', 'Star {n} conversations?', { n }) : tn(list.length, 'Unstar {n} conversation?', 'Unstar {n} conversations?', { n }), on ? t('Star') : t('Unstar'), () => star(list))) return
+    // Starring stars each conversation's newest message; unstarring clears every star in them.
     const affected = on ? list.filter((t) => !t.starred).map((t) => t.latest) : list.flatMap((t) => t.messages.filter((m) => m.starred))
     flag(affected, 'starred', on, on ? tn(list.length, 'Starred', '{n} starred') : tn(list.length, 'Unstarred', '{n} unstarred'))
   }
 
   function toggleRead(list: Thread[]) {
     if (!list.length) return
-    // Marking unread marks a conversation's newest message, and leaves the reader, as reading it would mark it read again.
     const on = list.some((t) => !t.seen)
+    const n = many(list)
+    if (asksFirst(list, on ? tn(list.length, 'Mark {n} conversation read?', 'Mark {n} conversations read?', { n }) : tn(list.length, 'Mark {n} conversation unread?', 'Mark {n} conversations unread?', { n }), on ? t('Mark read') : t('Mark unread'), () => toggleRead(list))) return
+    // Marking unread marks a conversation's newest message, and leaves the reader, as reading it would mark it read again.
     const affected = on ? list.flatMap((t) => t.messages.filter((m) => !m.seen)) : list.map((t) => t.latest)
     if (!on) setReading(false)
     setChecked(new Set())
@@ -311,6 +348,7 @@ export function useTriage({
     if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
     // Mail in Done is done already, sent mail is done as it goes, and mail in Spam or Trash is on its way out.
     if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
+    if (asksFirst(list, ...moveQuestion(list, 'archive'), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'), undoneBy)
     setChecked(new Set())
@@ -369,6 +407,7 @@ export function useTriage({
     if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
     if (isShared(list)) return notify(t('Mail others share with you can’t be muted.'))
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
+    if (asksFirst(list, tn(list.length, 'Unmute {n} conversation?', 'Unmute {n} conversations?', { n: many(list) }), t('Unmute'), () => toggleMute(list))) return
     setChecked(new Set())
     api('unmute', { threads: list.map(conversationOf) })
       .then(() => notify(tn(list.length, 'Unmuted', '{n} unmuted')))
@@ -454,6 +493,7 @@ export function useTriage({
         ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeOf(at) })
         : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
+      if (asksFirst(list, ...moveQuestion(list, { until: at }), () => pick(at))) return
       setChecked(new Set())
       api('snooze', { threads: list.map(conversationOf), at: at.toISOString() })
         .then(() => notify(done))
@@ -471,7 +511,7 @@ export function useTriage({
 
   /** ⌘U: unsubscribes from the lists the conversations came through, the best way each sender offers, and marks them done. */
   async function unsubscribe(list: Thread[]) {
-    if (!list.length) return
+    if (!list.length || asksFirst(list, tn(list.length, 'Unsubscribe from {n} conversation?', 'Unsubscribe from {n} conversations?', { n: many(list) }), t('Unsubscribe'), () => unsubscribe(list))) return
     // A feed's items unsubscribe from the feed.
     if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
     notify(t('Unsubscribing…'), false, 15_000)
@@ -660,6 +700,11 @@ export function useTriage({
    * Resolves to the conversations as they are now.
    */
   async function relabel(list: Thread[], change: { add: string[]; remove: string[] }, { undoable = true } = {}): Promise<Thread[]> {
+    const labels = (change.add.length ? change.add : change.remove).join(', ')
+    const [title, confirm] = change.add.length
+      ? [tn(list.length, 'Label {n} conversation {labels}?', 'Label {n} conversations {labels}?', { n: many(list), labels }), t('Label')]
+      : [tn(list.length, 'Take {labels} off {n} conversation?', 'Take {labels} off {n} conversations?', { n: many(list), labels }), t('Take off')]
+    if (asksFirst(list, title, confirm, () => void relabel(list, change, { undoable }))) return list
     const accountId = list[0].accountId
     const before = new Map(list.map((t) => [t, labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)]))
     const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))
@@ -773,6 +818,8 @@ export function useTriage({
   }
 
   return {
+    /** The next action on `list`, everything ⌘A picked, goes ahead without asking: it was asked about already. */
+    confirmed: (list: Thread[]) => void (asked.current = list),
     remove,
     discardDrafts,
     move,
