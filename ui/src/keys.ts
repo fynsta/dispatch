@@ -273,6 +273,8 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
     if (!onMac) command = false
   } else if (alt && letter) key = letter[1]
   else if ((alt || e.metaKey || e.ctrlKey) && digit) key = digit[1]
+  // A letter of another script, such as Cyrillic, is the Latin letter its key has.
+  else if (letter && /^\p{L}$/u.test(e.key)) key = letter[1]
   else if (e.key.length === 1) {
     key = e.key
     shift = false

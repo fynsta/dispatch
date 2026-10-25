@@ -39,6 +39,16 @@ describe('a key pressed', () => {
     expect(down('ø', { altKey: true, code: 'KeyO' })).toBe('⌥O')
   })
 
+  it('is the letter of the key on a layout whose letters are not Latin, as ⌘K on a Russian one', () => {
+    expect(down('к', { code: 'KeyK' })).toBe('K')
+    expect(down('К', { code: 'KeyK', shiftKey: true })).toBe('⇧K')
+    const command = keyOf({ key: 'к', code: 'KeyK', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)
+    expect(command).toBe('⌘K')
+    expect(lookup(DEFAULT_KEYMAP, command!, 'list')).toBe('palette')
+    // A Latin letter is what it says, on Dvorak as anywhere.
+    expect(down('j', { code: 'KeyC' })).toBe('J')
+  })
+
   it('is a digit with ⌘, and nothing for a modifier alone', () => {
     expect(down('1', { metaKey: true, code: 'Digit1' })).toBe('⌘1')
     expect(down('Shift', { shiftKey: true })).toBeNull()
