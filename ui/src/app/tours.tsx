@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { t, tx } from '../i18n'
 import { shown } from '../keys'
-import { computer, mac } from '../platform'
+import { mac } from '../platform'
 import type { TourStep } from '../Tour'
 
 /** A shortcut's key, as a tour's text shows it. */
@@ -53,7 +53,7 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
       // The toolbar's buttons are found by their names, in the language shown.
       target: `header button[aria-label="${t('Done')}"]`,
       title: t('Done with it'),
-      text: keyed(tx('{done} takes a conversation out of the inbox into Done. Nothing is deleted, and {undo} undoes it.', { done: kb('done'), undo: kb('undo') })),
+      text: keyed(tx('{done} moves a conversation to Done, and {undo} undoes it.', { done: kb('done'), undo: kb('undo') })),
       optional: true,
     },
     { target: `header button[aria-label="${t('Compose')}"]`, title: t('Write'), text: keyed(tx('{key} starts a new message, from anywhere.', { key: kb('compose') })) },
@@ -83,7 +83,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
     {
       target: '.list',
       title: t('Ask your mail'),
-      text: keyed(tx('In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.', { key: kb('ai') })),
+      text: keyed(tx('In the list, {key} asks all your mail a question, like “when does my lease end?”.', { key: kb('ai') })),
       optional: true,
     },
     {
@@ -105,7 +105,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
       : {
           target: '.reader h1',
           title: t('Sum it up'),
-          text: keyed(computer(tx('With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.', { key: kb('ai') }))),
+          text: keyed(tx('With AI, {key} sums it up and answers questions about it. Set it up to try it.', { key: kb('ai') })),
           optional: true,
           action: setUpAi,
         },
@@ -114,7 +114,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
           {
             target: '.ai-panel',
             title: t('Ask about it'),
-            text: <>{t('Ask about the conversation below the summary. Suggest tasks finds what it asks of you.')}</>,
+            text: <>{t('Ask about it below the summary. Suggest tasks finds what is asked of you.')}</>,
             optional: true,
           },
         ]
@@ -122,7 +122,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
     {
       target: `header button[aria-label="${t('Compose')}"]`,
       title: t('Write with AI'),
-      text: keyed(tx('In a message, {key} writes from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. You read it before it goes.', { key: kb('ai') })),
+      text: keyed(tx('In a message, {key} writes from a line, or rewrites what you wrote: shorter, friendlier, in German.', { key: kb('ai') })),
     },
     {
       target: `header .search, header button[aria-label="${t('Search')}"]`,
@@ -177,14 +177,14 @@ export function triageTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: '.list .row[data-selected]',
       title: t('Pick a few'),
-      text: keyed(tx('{select} picks a conversation, and {next} and {previous} pick the next and the one before too. Pick two now.', { select: kb('select'), next: kb('select-next'), previous: kb('select-previous') })),
+      text: keyed(tx('{select} picks a conversation; {next} and {previous} pick the next or the one before. Pick two now.', { select: kb('select'), next: kb('select-next'), previous: kb('select-previous') })),
       optional: true,
       watch: () => () => checked() >= 2,
     },
     {
       target: `header button[aria-label="${t('Done')}"]`,
       title: t('All at once'),
-      text: keyed(tx('{done}, {delete}, {star}, {read} and {move} act on everything picked. Press {done} now: both go to Done.', { done: kb('done'), delete: kb('delete'), star: kb('star'), read: kb('read'), move: kb('move') })),
+      text: keyed(tx('{done}, {delete}, {star}, {read} and {move} act on everything picked. Press {done} now.', { done: kb('done'), delete: kb('delete'), star: kb('star'), read: kb('read'), move: kb('move') })),
       optional: true,
       watch: () => {
         before = rows().length
@@ -193,26 +193,26 @@ export function triageTour({ kb }: { kb: Kb }): TourStep[] {
     },
     {
       title: t('Take it back'),
-      text: keyed(tx('Nothing is deleted, and {key} takes back the last Done, Delete, move or star. Press it now to bring them back.', { key: kb('undo') })),
+      text: keyed(tx('{key} takes back the last Done, Delete, move or star. Press it now.', { key: kb('undo') })),
       watch: () => () => rows().length >= before,
     },
     {
       target: '.list .row[data-selected]',
       title: t('Not now'),
-      text: keyed(tx('{key} snoozes a conversation until later today, tomorrow, next week or a time you type, like “fri 3pm”. Press it now, then pick a time or press {esc}.', { key: kb('snooze'), esc: key('Esc') })),
+      text: keyed(tx('{key} snoozes a conversation until tomorrow, or a time you type, like “fri 3pm”. Press it now, then pick a time or {esc}.', { key: kb('snooze'), esc: key('Esc') })),
       optional: true,
       watch: openedAndClosed('.scrim.high .palette'),
     },
     {
       target: '.list .row[data-selected]',
       title: t('Quiet a thread'),
-      text: keyed(tx('{key} mutes a conversation: it goes to Done, and whatever comes for it later goes there too, read.', { key: kb('mute') })),
+      text: keyed(tx('{key} mutes a conversation: it, and whatever comes for it later, goes to Done.', { key: kb('mute') })),
       optional: true,
     },
     {
       target: `header button[aria-label="${t('Select all')}"]`,
       title: t('The whole list'),
-      text: keyed(tx('{key}, or this box, picks every conversation in the list. Press it now, and {esc} lets go again.', { key: kb('select-all'), esc: key('Esc') })),
+      text: keyed(tx('{key}, or this box, picks the whole list. Press it now; {esc} lets go.', { key: kb('select-all'), esc: key('Esc') })),
       optional: true,
       watch: () => () => rows().length > 0 && checked() === rows().length,
     },
@@ -235,7 +235,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer('.composer-text'),
       title: t('Write as it shows'),
-      text: keyed(tx('Bold shows bold and a list as a list, with no marks to see. Type a word, select it and press {bold}.', { bold: key('⌘B') })),
+      text: keyed(tx('Bold shows as bold, with no marks. Type a word, select it and press {bold}.', { bold: key('⌘B') })),
       optional: true,
       over: true,
       watch: () => () => Boolean(document.querySelector(inComposer('.composer-text strong'))),
@@ -243,7 +243,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer('.composer-text'),
       title: t('Your signature'),
-      text: <>{t('Your signature is already below what you write, and changes with the From line. Settings → Writing sets it, and snippets: ; and a snippet’s name puts it in.')}</>,
+      text: <>{t('Your signature is already below, and follows the From line. Settings → Writing sets it.')}</>,
       optional: true,
       over: true,
     },
@@ -264,21 +264,21 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Remind')}"]`),
       title: t('Remind me'),
-      text: keyed(tx('{key} brings the message back to the top of your inbox if nobody has answered it by a time you pick.', { key: key('⌘⇧H') })),
+      text: keyed(tx('{key} brings the message back to your inbox if nobody answers by a time you pick.', { key: key('⌘⇧H') })),
       optional: true,
       over: true,
     },
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Attach')}"]`),
       title: t('Files'),
-      text: <>{t('Attach files here, or drop them on the message. If it says “see attached” and nothing is, Dispatch asks before it sends.')}</>,
+      text: <>{t('Attach files here, or drop them on the message. Say “see attached” without one, and Dispatch asks.')}</>,
       optional: true,
       over: true,
     },
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Template')}"]`),
       title: t('Templates'),
-      text: <>{t('Save what you wrote as a template, and start another message from it by typing ; and its name.')}</>,
+      text: <>{t('Save what you wrote as a template, then type ; and its name to start from it.')}</>,
       optional: true,
       over: true,
     },
@@ -313,7 +313,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: sidebarItem(t('Calendar')),
             title: t('Your calendar'),
-            text: keyed(tx('{key}, or Calendar here, shows your calendars in place of the list. Open it now.', { key: kb('calendar') })),
+            text: keyed(tx('{key}, or Calendar here, opens your calendars. Open it now.', { key: kb('calendar') })),
             optional: true,
             watch: () => () => Boolean(document.querySelector('.calendar')),
           },
@@ -321,7 +321,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: `.calendar-head button[aria-label="${t('Manage calendars')}"]`,
             title: t('Add a calendar'),
-            text: <>{t('There is no calendar to make events in yet. Add your account’s, from Google, Microsoft or its CalDAV server, and come back here.')}</>,
+            text: <>{t('There is no calendar to make events in yet. Add your account’s, then come back here.')}</>,
             optional: true,
             watch: () => () => live.calendars() > 0,
             action: { label: t('Add a calendar'), run: addCalendar },
@@ -329,7 +329,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: '.calendar-head .segmented',
             title: t('Day, week, month, agenda'),
-            text: keyed(tx('{day}, {week}, {month} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.', { day: kb('calendar-day'), week: kb('calendar-week'), month: kb('calendar-month'), agenda: kb('calendar-agenda'), back: kb('calendar-back'), ahead: kb('calendar-ahead'), today: kb('calendar-today') })),
+            text: keyed(tx('{day}, {week}, {month} and {agenda} switch the view; {back}, {ahead} and {today} move through it. Switch the view now.', { day: kb('calendar-day'), week: kb('calendar-week'), month: kb('calendar-month'), agenda: kb('calendar-agenda'), back: kb('calendar-back'), ahead: kb('calendar-ahead'), today: kb('calendar-today') })),
             optional: true,
             watch: () => {
               const was = view()
@@ -339,7 +339,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: `.calendar-head button[aria-label="${t('New event')}"]`,
             title: t('An event from a line'),
-            text: keyed(tx('{key}, from anywhere, makes an event from one line, read as you type. Press it now.', { key: kb('new-event') })),
+            text: keyed(tx('{key}, from anywhere, makes an event from one line. Press it now.', { key: kb('new-event') })),
             optional: true,
             watch: () => () => Boolean(document.querySelector('.quick-event')),
           },
@@ -358,21 +358,21 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: sidebarItem(t('Tasks')),
             title: t('Your tasks'),
-            text: keyed(tx('{key}, or Tasks here, shows what is due today, what comes later, and every list. Open it now.', { key: kb('tasks') })),
+            text: keyed(tx('{key}, or Tasks here, shows what is due and every list. Open it now.', { key: kb('tasks') })),
             optional: true,
             watch: () => () => Boolean(document.querySelector('.tasks-view')),
           },
           {
             target: '.tasks-head',
             title: t('A task from a line'),
-            text: keyed(tx('{key}, from anywhere, makes a task from one line, and {task} on a conversation makes one from it. Press {key} now.', { key: kb('new-task'), task: kb('task') })),
+            text: keyed(tx('{key}, from anywhere, makes a task from one line; {task} makes one from a conversation. Press {key} now.', { key: kb('new-task'), task: kb('task') })),
             optional: true,
             watch: () => () => Boolean(document.querySelector('.quick-task')),
           },
           {
             target: '.quick-task',
             title: t('Say what and when'),
-            text: keyed(tx('Type it, like “Send Anna the contract friday 10:00 !”: due on Friday at ten, and important. Then press {enter}.', { enter: key('↵') })),
+            text: keyed(tx('Type it, like “Send Anna the contract friday 10:00 !”, where ! makes it important. Then press {enter}.', { enter: key('↵') })),
             optional: true,
             over: true,
             watch: () => () => !document.querySelector('.quick-task'),
@@ -381,7 +381,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
       : []),
     {
       title: t('The day beside your mail'),
-      text: keyed(tx('Back in your mail, with {inbox}, {key} shows today at the right, with its events and tasks. Go back and press {key}.', { inbox: kb('inbox'), key: kb('day-panel') })),
+      text: keyed(tx('In your mail, {key} shows today’s events and tasks beside it. Go back with {inbox} and press {key}.', { inbox: kb('inbox'), key: kb('day-panel') })),
       optional: true,
       watch: () => () => Boolean(document.querySelector('.day-panel')),
     },
@@ -390,7 +390,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           {
             target: '.day-panel',
             title: t('Apple’s Reminders'),
-            text: <>{t('Your lists in Apple’s Reminders can show here and in Tasks too, beside your accounts’.')}</>,
+            text: <>{t('Your lists in Apple’s Reminders can show here and in Tasks too.')}</>,
             action: { label: t('Show your Reminders'), run: reminders },
           },
         ]
@@ -408,14 +408,14 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
     {
       target: `header .search, header button[aria-label="${t('Search')}"]`,
       title: t('Search everything'),
-      text: keyed(tx('{key} searches every folder of every account, but Spam and Trash. Press it now.', { key: kb('search') })),
+      text: keyed(tx('{key} searches all your accounts, but Spam and Trash. Press it now.', { key: kb('search') })),
       optional: true,
       watch: () => () => Boolean(document.activeElement?.closest('header .search')),
     },
     {
       target: 'header .search',
       title: t('Gmail’s words'),
-      text: keyed(tx('from:, to:, subject:, has:attachment and is:unread work as in Gmail, in every account. Type from: and the first letters of someone who writes to you, and {tab} takes the address suggested.', { tab: key('Tab') })),
+      text: keyed(tx('from:, to:, subject:, has:attachment and is:unread work as in Gmail. Type from: and a few letters of a name; {tab} takes the address.', { tab: key('Tab') })),
       optional: true,
       watch: () => () => /\bfrom:\S*@/.test(field()?.value ?? ''),
     },
@@ -430,7 +430,7 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
     {
       target: '.panes',
       title: t('Keep a search'),
-      text: keyed(tx('This is what it found. {key} keeps the search by a name, below the field and in {palette}. Save it now.', { key: kb('save-search'), palette: kb('palette') })),
+      text: keyed(tx('{key} keeps this search by a name, below the field. Save it now.', { key: kb('save-search') })),
       optional: true,
       watch: () => {
         const saved = live.searches()
@@ -449,7 +449,7 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
     {
       target: 'nav.splits, header .search',
       title: t('Split the inbox'),
-      text: keyed(tx('A saved search can split the inbox into a tab of its own, like Team for from:@northwind.com. {inbox} is Inbox, and the keys after it the tabs.', { inbox: kb('split-1') })),
+      text: keyed(tx('A saved search can be a tab of its own in the inbox, like Team for from:@northwind.com. {inbox} and the keys after it switch tabs.', { inbox: kb('split-1') })),
       action: { label: t('Saved searches'), run: searches },
     },
   ]
@@ -471,13 +471,13 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
     {
       target: 'aside.person',
       title: t('Who they are'),
-      text: keyed(tx('Beside the conversation: the person you’d answer, how much mail you have with each other, and the files you sent. {key} shows or hides it.', { key: kb('person-panel') })),
+      text: keyed(tx('Beside the conversation: who you’d answer, your mail with them and the files you sent. {key} shows or hides it.', { key: kb('person-panel') })),
       optional: true,
     },
     {
       target: 'aside.person .profile',
       title: t('What to do with them'),
-      text: keyed(tx('A click on their picture, or {key}, shows what you can do with them: write to them, find all your mail, save them to your contacts, or block them. Try it now.', { key: kb('person-menu') })),
+      text: keyed(tx('Click their picture, or press {key}, to write to them, find your mail with them, save or block them. Try it now.', { key: kb('person-menu') })),
       optional: true,
       watch: () => () => Boolean(document.querySelector('.context-menu')),
     },
@@ -486,7 +486,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
           {
             target: sidebarItem(t('People')),
             title: t('People'),
-            text: keyed(tx('{key}, or People here, lists everyone you have written to, in every account. Open it now.', { key: kb('contacts') })),
+            text: keyed(tx('{key}, or People here, lists everyone you’ve written to. Open it now.', { key: kb('contacts') })),
             optional: true,
             watch: () => () => Boolean(document.querySelector('.contacts')),
           },
@@ -494,7 +494,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
           {
             target: '.contacts-head',
             title: t('No one here yet'),
-            text: <>{t('People fills up as you write to people. Add an address book, iCloud’s, Fastmail’s or your company’s, to have your contacts here now.')}</>,
+            text: <>{t('People fills up as you write to people. Add an address book to have your contacts here now.')}</>,
             optional: true,
             ready: () => live.contacts() !== null,
             watch: () => () => (live.contacts() ?? 0) > 0,
@@ -504,7 +504,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
           {
             target: '.contacts .list',
             title: t('Find someone'),
-            text: keyed(tx('{key} finds someone by name, address or organisation. Press it and type a name now.', { key: kb('search') })),
+            text: keyed(tx('{key} finds someone by name, address or organisation. Try it now.', { key: kb('search') })),
             optional: true,
             watch: () => () => live.contactFilter().trim() !== '',
           },
@@ -526,7 +526,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
     {
       target: '.panes',
       title: t('Mail beside the list'),
-      text: <>{t('A conversation opens in place of the list, to its right, or below it, with the list beside it. Try another now.')}</>,
+      text: <>{t('A conversation opens in place of the list, to its right, or below it. Try another now.')}</>,
       action: { label: beside ? t('In place of the list') : t('To the right of the list'), run: toggleBeside },
       watch: () => {
         const was = Boolean(document.querySelector('.beside.split'))
@@ -536,7 +536,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
     {
       target: '.sash',
       title: t('Sizes'),
-      text: <>{t('Drag this edge to make the panel wider or narrower; a double-click gives it its standard size again. Drag it now.')}</>,
+      text: <>{t('Drag this edge to resize the panel; double-click it to reset. Drag it now.')}</>,
       optional: true,
       watch: () => {
         const was = sash()
@@ -547,7 +547,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
     {
       target: 'nav section',
       title: t('A folder of your own'),
-      text: keyed(tx('Folders of your own can have a color, unlike Inbox or Sent. Make one now: {key} → New folder, or a right-click on your account.', { key: kb('palette') })),
+      text: keyed(tx('Folders of your own can have a color. Make one now: {key} → New folder, or right-click your account.', { key: kb('palette') })),
       optional: true,
       watch: () => () => Boolean(document.querySelector('nav .item.own')),
       action: { label: t('New folder'), run: newFolder },
@@ -555,7 +555,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
     {
       target: 'nav .item.own',
       title: t('Folder colors'),
-      text: keyed(tx('Right-click your folder, pick Color… and a color, or {key} → Folder color. Color it now.', { key: kb('palette') })),
+      text: keyed(tx('Right-click your folder → Color…, or {key} → Folder color. Color it now.', { key: kb('palette') })),
       optional: true,
       // Goes on once a folder has its color, not as its menu opens.
       watch: () => {
@@ -566,12 +566,12 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
     {
       target: sidebarItem(t('Settings')),
       title: t('Your own keys'),
-      text: <>{t('Settings → Shortcuts lists every shortcut: click a key and press another, or add a second.')}</>,
+      text: <>{t('In Settings → Shortcuts, click a key to change it, or add a second.')}</>,
       action: { label: t('Shortcuts'), run: () => settings('shortcuts') },
     },
     {
       title: t('How it looks'),
-      text: <>{t('Light or dark, the text’s size, and one-line rows or roomy ones with pictures: Settings → Appearance.')}</>,
+      text: <>{t('Light or dark, text size and rows: Settings → Appearance.')}</>,
       action: { label: t('Appearance'), run: () => settings('appearance') },
     },
   ]

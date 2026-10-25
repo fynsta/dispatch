@@ -105,13 +105,12 @@ describe('FiltersSheet', () => {
     foreign,
   })
 
-  it('says who keeps each account’s filters, and changes one in place', async () => {
+  it('changes a filter in place', async () => {
     answers['GET filters'] = filters([{ id: 'r1', when: { from: 'shop.com' }, then: { read: true } }])
     answers['PUT filters/r1'] = ({ rule }: { rule: Omit<Filters['rules'][0], 'id'> }) => filters([{ id: 'r1', ...rule }])
     render(<FiltersSheet accounts={[imap]} folders={{ p: folders }} onNew={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
-    expect(await screen.findByText(/Dispatch runs them/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Change filter: Mail from shop.com → mark read' }))
+    await user.click(await screen.findByRole('button', { name: 'Change filter: Mail from shop.com → mark read' }))
     expect(within(screen.getByLabelText('Move it to')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Leave it where it is', 'Receipts'])
     fireEvent.change(screen.getByLabelText('Move it to'), { target: { value: 'Receipts' } })
     await user.click(screen.getByRole('button', { name: 'Save filter' }))

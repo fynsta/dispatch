@@ -41,7 +41,7 @@ async ({ sleep, $, say, press, keydown, click, row, reminders }) => {
   await say('A reminder opens as any task does')
   await click(taskRow('Water the plants'))
   await sleep(1400)
-  seen.push(`its page: ${[...document.querySelectorAll('.task-field')].map((b) => b.textContent).join(' | ')} — ${$('.task-source')?.textContent} — steps: ${Boolean([...document.querySelectorAll('.task-section h3')].find((h) => h.textContent === 'Steps'))}`)
+  seen.push(`its page: ${[...document.querySelectorAll('.task-field')].map((b) => b.textContent).join(' | ')} — steps: ${Boolean([...document.querySelectorAll('.task-section h3')].find((h) => h.textContent === 'Steps'))}`)
   await say('Kept in Reminders, so your iPhone has it too', 2000)
 
   await say('Ticked off, a repeating one comes back next week')

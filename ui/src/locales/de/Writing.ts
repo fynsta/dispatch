@@ -1,8 +1,6 @@
 export default {
   Writing: 'Schreiben',
   'Check spelling as you type': 'Rechtschreibung beim Tippen prüfen',
-  'Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are macOS’s.':
-    'Unterstreicht falsch geschriebene Wörter. Rechtsklick zeigt Vorschläge oder lernt das Wort. Die Sprachen regelt macOS.',
   Signatures: 'Signaturen',
   'Added below new messages, replies and forwards from the account.': 'Wird unter neue Nachrichten, Antworten und Weiterleitungen von diesem Konto gesetzt.',
   'No signature': 'Keine Signatur',
@@ -24,8 +22,4 @@ export default {
   'Remove template': 'Vorlage entfernen',
   'To {to}': 'An {to}',
   '(no subject)': '(kein Betreff)',
-  'Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are Windows’.':
-    'Unterstreicht falsch geschriebene Wörter. Rechtsklick zeigt Vorschläge oder lernt das Wort. Die Sprachen regelt Windows.',
-  'Underlines misspelled words. Right-click one for suggestions or to learn it.':
-    'Unterstreicht falsch geschriebene Wörter. Rechtsklick zeigt Vorschläge oder lernt das Wort.',
 } satisfies Record<string, string>

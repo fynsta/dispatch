@@ -136,7 +136,6 @@ describe('lists on Windows and Linux', () => {
       const tasks = await import('./tasks')
       const i18n = await import('./i18n')
       expect(tasks.listName(local, [])).toBe('On this computer')
-      expect(tasks.whereKept(local, [])).toBe('Kept on this computer, in Dispatch alone.')
       i18n.setLanguage('de')
       expect(tasks.listName(local, [])).toBe('Auf diesem Computer')
       i18n.setLanguage('en')

@@ -3,7 +3,6 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { api, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from './api'
 import { t, tn } from './i18n'
 import { shown } from './keys'
-import { computer } from './platform'
 import { Choice, Hint, Switch } from './Settings'
 
 /** A feed's site's icon, or the feeds' own where it has none. */
@@ -52,9 +51,7 @@ export function FeedSettings({
     <div className="feeds">
       <h2>{t('Feeds')}</h2>
       <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
-      <Hint>
-        {computer(t('RSS, Atom and JSON feeds, below the accounts. Fetched every quarter of an hour, or less often where a site asks, kept on this Mac; read items go after a month unless starred.'))}
-      </Hint>
+      <Hint>{t('Read items go after a month unless starred.')}</Hint>
       {on && (
         <>
           <Choice

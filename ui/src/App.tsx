@@ -446,7 +446,7 @@ export function App() {
     sendingOnBehalf.current = new Map(accounts.map((a) => [a.id, a.sendsOnBehalf]))
     for (const a of accounts)
       if (was?.has(a.id) && a.sendsOnBehalf && !was.get(a.id))
-        notify(t('Exchange doesn’t let you send as {mailbox}, so your message went on its behalf: it shows your name too, and its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
+        notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
   }, [accounts])
 
   const refreshAccounts = useCallback(async () => {

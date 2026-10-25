@@ -30,8 +30,7 @@ export default {
   'Read {name} of {address} again': '{name} von {address} erneut lesen',
   'Close  Esc': 'Schließen  Esc',
   'Address books': 'Adressbücher',
-  'Google and Outlook contacts come with their accounts. CardDAV servers (iCloud, Fastmail, Nextcloud) join People and address suggestions; a company’s LDAP directory is searched as you type a name.':
-    'Google- und Outlook-Kontakte kommen mit ihren Konten. CardDAV-Server (iCloud, Fastmail, Nextcloud) erscheinen in Personen und bei Adressvorschlägen; ein LDAP-Verzeichnis wird beim Tippen eines Namens durchsucht.',
+  'Google and Outlook contacts come with their accounts.': 'Google- und Outlook-Kontakte kommen mit ihren Konten.',
   'None yet.': 'Noch keine.',
   'Your accounts': 'Deine Konten',
   'Not read yet': 'Noch nicht gelesen',

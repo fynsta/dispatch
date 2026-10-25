@@ -7,12 +7,6 @@ import { system } from './platform'
 import { DictationSettings } from './Dictation'
 import { Hint, Switch } from './Settings'
 
-/** Whose languages spelling is checked in. */
-const SPELLING = {
-  mac: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are macOS’s.'),
-  windows: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are Windows’.'),
-  linux: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it.'),
-}
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
@@ -62,7 +56,6 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       <h2>{t('Writing')}</h2>
 
       <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
-      <Hint>{t(SPELLING[system])}</Hint>
 
       {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
 

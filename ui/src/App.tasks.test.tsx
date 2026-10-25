@@ -363,9 +363,8 @@ describe('managing task lists', () => {
     expect(screen.getByRole('switch', { name: 'Show Home' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: /^Close/ }))
     fireEvent.click(await screen.findByText('Water the plants'))
-    await screen.findByText('In Home, in Apple’s Reminders, where your iPhone and your other Macs see it too.')
+    await screen.findByText('Reminders · Home keeps no files.')
     expect(screen.queryByRole('heading', { name: 'Steps' })).toBeNull()
-    expect(screen.getByText('Reminders · Home keeps no files.')).toBeInTheDocument()
   })
 
   it('opens Privacy & Security where macOS refused Reminders', async () => {

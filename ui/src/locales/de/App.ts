@@ -13,7 +13,7 @@ export default {
   'Removed {name} from {group}': '{name} aus {group} entfernt',
   'Remove {name} from {group}': '{name} aus {group} entfernen',
   'Add {name} to group…': '{name} zu Gruppe hinzufügen …',
-  'Exchange doesn’t let you send as {mailbox}, so your message went on its behalf: it shows your name too, and its copy is in your own Sent.': 'Exchange lässt dich nicht als {mailbox} senden, darum ging deine Nachricht in seinem Auftrag: Sie zeigt auch deinen Namen, und ihre Kopie liegt in deinen eigenen Gesendeten.',
+  'Sent on behalf of {mailbox}; its copy is in your own Sent.': 'Im Auftrag von {mailbox} gesendet; die Kopie liegt in deinen eigenen Gesendeten.',
   'Mail others share with you can’t be muted.': 'Mail, die andere mit dir teilen, kann nicht stummgeschaltet werden.',
   'Pick mail of one kind to snooze: yours, or what others read too.': 'Wähle zum Zurückstellen Mail einer Art: deine, oder solche, die auch andere lesen.',
   'Snoozed for you until {time}': 'Für dich zurückgestellt bis {time}',
@@ -323,20 +323,17 @@ export default {
   'Keyboard shortcuts': 'Tastaturkurzbefehle',
   Help: 'Hilfe',
   'Set up AI': 'KI einrichten',
-  'In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.':
-    'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“. Die Antwort nennt ihre Quellen.',
+  'In the list, {key} asks all your mail a question, like “when does my lease end?”.': 'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“.',
   'Click any mail': 'Klick auf eine E-Mail',
   'Click any mail to read it.': 'Klick auf eine beliebige E-Mail, um sie zu lesen.',
   'Sum it up': 'Zusammenfassen',
   'Press {key}: what it is about, where it stands, and what is asked of you.': 'Drück {key}: worum es geht, wo es steht und worum du gebeten wirst.',
   'Ask about it': 'Frag danach',
-  'Ask about the conversation below the summary. Suggest tasks finds what it asks of you.':
-    'Frag unter der Zusammenfassung zur Unterhaltung. Aufgaben vorschlagen findet, worum sie dich bittet.',
-  'With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.':
-    'Mit KI fasst {key} sie zusammen und nimmt Fragen dazu an. Sie nutzt deinen eigenen Schlüssel oder ein Modell auf diesem Mac, und gesendet wird nur, wonach du fragst. Richte sie ein, um es auszuprobieren.',
+  'Ask about it below the summary. Suggest tasks finds what is asked of you.': 'Frag unter der Zusammenfassung dazu. Aufgaben vorschlagen findet, worum du gebeten wirst.',
+  'With AI, {key} sums it up and answers questions about it. Set it up to try it.': 'Mit KI fasst {key} sie zusammen und beantwortet Fragen dazu. Richte sie ein, um es auszuprobieren.',
   'Write with AI': 'Mit KI schreiben',
-  'In a message, {key} writes from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. You read it before it goes.':
-    'In einer Nachricht schreibt {key} aus einer Zeile, was drinstehen soll, oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch. Du liest es, bevor es rausgeht.',
+  'In a message, {key} writes from a line, or rewrites what you wrote: shorter, friendlier, in German.':
+    'In einer Nachricht schreibt {key} aus einer Zeile oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch.',
   'Search as you’d say it': 'Suchen, wie du es sagen würdest',
   'Search with {key}, then type ? and what you want: “? invoices from last spring with a PDF”.': 'Such mit {key}, dann tipp ? und was du willst: „? Rechnungen vom letzten Frühling mit PDF“.',
   'Settings → AI': 'Einstellungen → KI',
@@ -359,8 +356,7 @@ export default {
   'Back to the list': 'Zurück zur Liste',
   'Press {key} to go back to the list.': 'Drücke {key}, um zur Liste zurückzukehren.',
   'Done with it': 'Erledigt',
-  '{done} takes a conversation out of the inbox into Done. Nothing is deleted, and {undo} undoes it.':
-    '{done} bewegt eine Konversation aus dem Posteingang nach „Erledigt“. Nichts wird gelöscht, und {undo} widerruft es.',
+  '{done} moves a conversation to Done, and {undo} undoes it.': '{done} bewegt eine Konversation nach „Erledigt“, und {undo} widerruft es.',
   Write: 'Schreiben',
   '{key} starts a new message, from anywhere.': '{key} beginnt von überall aus eine neue E-Mail.',
   Commands: 'Befehle',
@@ -570,30 +566,27 @@ export default {
   'Get a booking link': 'Buchungslink holen',
   'Copied a booking link': 'Buchungslink kopiert',
   'Pick a few': 'Mehrere auswählen',
-  '{select} picks a conversation, and {next} and {previous} pick the next and the one before too. Pick two now.':
-    '{select} wählt eine Konversation aus, {next} und {previous} auch die nächste und die davor. Wähl jetzt zwei aus.',
+  '{select} picks a conversation; {next} and {previous} pick the next or the one before. Pick two now.':
+    '{select} wählt eine Konversation aus; {next} und {previous} auch die nächste oder die davor. Wähl jetzt zwei aus.',
   'All at once': 'Alle auf einmal',
   'Quiet a thread': 'Eine Konversation stummschalten',
-  '{key} mutes a conversation: it goes to Done, and whatever comes for it later goes there too, read.':
-    '{key} schaltet eine Konversation stumm: Sie kommt nach „Erledigt“, und was später dazu kommt, landet gelesen auch dort.',
+  '{key} mutes a conversation: it, and whatever comes for it later, goes to Done.': '{key} schaltet eine Konversation stumm: Sie und was später dazu kommt landen in „Erledigt“.',
   'Take it back': 'Zurücknehmen',
   'The whole list': 'Die ganze Liste',
   'Write as it shows': 'Schreiben, wie es aussieht',
   '{key} sends it, and {undo} takes it back for a few seconds after.': '{key} sendet sie, und {undo} nimmt das einige Sekunden lang zurück.',
   '{key} sends it at a time you pick, such as tomorrow morning or “mon 9am”.': '{key} sendet sie zu einer Zeit, die du wählst, etwa morgen früh oder „mo 9 Uhr“.',
   'Remind me': 'Erinnere mich',
-  '{key} brings the message back to the top of your inbox if nobody has answered it by a time you pick.':
-    '{key} holt die E-Mail oben in deinen Posteingang zurück, wenn bis zu einer Zeit, die du wählst, niemand geantwortet hat.',
-  'Attach files here, or drop them on the message. If it says “see attached” and nothing is, Dispatch asks before it sends.':
-    'Häng hier Dateien an oder zieh sie auf die E-Mail. Steht „siehe Anhang“ darin, aber nichts ist angehängt, fragt Dispatch vor dem Senden.',
+  '{key} brings the message back to your inbox if nobody answers by a time you pick.': '{key} holt die E-Mail in deinen Posteingang zurück, wenn bis zu einer Zeit, die du wählst, niemand antwortet.',
+  'Attach files here, or drop them on the message. Say “see attached” without one, and Dispatch asks.':
+    'Häng hier Dateien an oder zieh sie auf die E-Mail. Steht „siehe Anhang“ darin, aber nichts ist angehängt, fragt Dispatch.',
   'A window of its own': 'Ein eigenes Fenster',
   'Your signature': 'Deine Signatur',
   'Your calendar': 'Dein Kalender',
-  '{key}, or Calendar here, shows your calendars in place of the list. Open it now.': '{key} oder Kalender hier zeigt deine Kalender anstelle der Liste. Öffne ihn jetzt.',
+  '{key}, or Calendar here, opens your calendars. Open it now.': '{key} oder Kalender hier öffnet deine Kalender. Öffne ihn jetzt.',
   'An event from a line': 'Ein Termin aus einer Zeile',
   'Your tasks': 'Deine Aufgaben',
-  '{key}, or Tasks here, shows what is due today, what comes later, and every list. Open it now.':
-    '{key} oder Aufgaben hier zeigt, was heute fällig ist, was später kommt, und jede Liste. Öffne sie jetzt.',
+  '{key}, or Tasks here, shows what is due and every list. Open it now.': '{key} oder Aufgaben hier zeigt, was fällig ist, und jede Liste. Öffne sie jetzt.',
   'A task from a line': 'Eine Aufgabe aus einer Zeile',
   'The day beside your mail': 'Der Tag neben deinen E-Mails',
   'Search everything': 'Alles durchsuchen',
@@ -603,41 +596,32 @@ export default {
   'With AI, ? and what you want finds it: “? the flight to Lisbon in May”.': 'Mit KI findet ? und was du willst es: „? der Flug nach Lissabon im Mai“.',
   'Keep a search': 'Eine Suche sichern',
   'Split the inbox': 'Den Posteingang teilen',
-  'A saved search can split the inbox into a tab of its own, like Team for from:@northwind.com. {inbox} is Inbox, and the keys after it the tabs.':
-    'Eine gesicherte Suche kann den Posteingang um einen eigenen Bereich teilen, etwa Team für from:@northwind.com. {inbox} ist der Posteingang, die Tasten danach die Bereiche.',
+  'A saved search can be a tab of its own in the inbox, like Team for from:@northwind.com. {inbox} and the keys after it switch tabs.':
+    'Eine gesicherte Suche kann ein eigener Bereich im Posteingang sein, etwa Team für from:@northwind.com. {inbox} und die Tasten danach wechseln die Bereiche.',
   'Who they are': 'Wer sie sind',
-  'Beside the conversation: the person you’d answer, how much mail you have with each other, and the files you sent. {key} shows or hides it.':
-    'Neben der Konversation: die Person, der du antworten würdest, wie viele E-Mails ihr miteinander habt und die Dateien, die ihr euch geschickt habt. {key} zeigt oder verbirgt sie.',
+  'Beside the conversation: who you’d answer, your mail with them and the files you sent. {key} shows or hides it.':
+    'Neben der Konversation: wem du antworten würdest, eure E-Mails und die Dateien, die ihr euch geschickt habt. {key} zeigt oder verbirgt sie.',
   'What to do with them': 'Was du mit ihnen tun kannst',
-  '{key}, or People here, lists everyone you have written to, in every account. Open it now.':
-    '{key} oder Personen hier listet alle, denen du geschrieben hast, in jedem Konto. Öffne es jetzt.',
+  '{key}, or People here, lists everyone you’ve written to. Open it now.': '{key} oder Personen hier listet alle, denen du geschrieben hast. Öffne es jetzt.',
   'Mail beside the list': 'E-Mails neben der Liste',
   Sizes: 'Größen',
   'Your own keys': 'Deine eigenen Tasten',
-  'Settings → Shortcuts lists every shortcut: click a key and press another, or add a second.':
-    'Einstellungen → Kurzbefehle listet jeden Kurzbefehl: Klick auf eine Taste und drück eine andere, oder füg eine zweite hinzu.',
+  'In Settings → Shortcuts, click a key to change it, or add a second.': 'In Einstellungen → Kurzbefehle klickst du auf eine Taste, um sie zu ändern, oder fügst eine zweite hinzu.',
   'Folder colors': 'Ordnerfarben',
   'How it looks': 'Wie es aussieht',
-  'Light or dark, the text’s size, and one-line rows or roomy ones with pictures: Settings → Appearance.':
-    'Hell oder dunkel, die Schriftgröße und einzeilige Zeilen oder geräumige mit Bildern: Einstellungen → Erscheinungsbild.',
-  '{done}, {delete}, {star}, {read} and {move} act on everything picked. Press {done} now: both go to Done.':
-    '{done}, {delete}, {star}, {read} und {move} wirken auf alles Ausgewählte. Drück jetzt {done}: Beide kommen nach „Erledigt“.',
-  'Nothing is deleted, and {key} takes back the last Done, Delete, move or star. Press it now to bring them back.':
-    'Nichts wird gelöscht, und {key} nimmt das letzte Erledigt, Löschen, Verschieben oder Markieren zurück. Drück es jetzt, um sie zurückzuholen.',
-  '{key} snoozes a conversation until later today, tomorrow, next week or a time you type, like “fri 3pm”. Press it now, then pick a time or press {esc}.':
-    '{key} stellt eine Konversation zurück bis später, morgen, nächste Woche oder eine Zeit, die du tippst, etwa „fr 15 Uhr“. Drück es jetzt, dann wähl eine Zeit oder drück {esc}.',
-  '{key}, or this box, picks every conversation in the list. Press it now, and {esc} lets go again.':
-    '{key} oder dieses Kästchen wählt jede Konversation der Liste aus. Drück es jetzt, und {esc} hebt die Auswahl wieder auf.',
+  'Light or dark, text size and rows: Settings → Appearance.': 'Hell oder dunkel, Schriftgröße und Zeilen: Einstellungen → Erscheinungsbild.',
+  '{done}, {delete}, {star}, {read} and {move} act on everything picked. Press {done} now.': '{done}, {delete}, {star}, {read} und {move} wirken auf alles Ausgewählte. Drück jetzt {done}.',
+  '{key} takes back the last Done, Delete, move or star. Press it now.': '{key} nimmt das letzte Erledigt, Löschen, Verschieben oder Markieren zurück. Drück es jetzt.',
+  '{key} snoozes a conversation until tomorrow, or a time you type, like “fri 3pm”. Press it now, then pick a time or {esc}.':
+    '{key} stellt eine Konversation zurück bis morgen oder eine Zeit, die du tippst, etwa „fr 15 Uhr“. Drück es jetzt, dann wähl eine Zeit oder {esc}.',
+  '{key}, or this box, picks the whole list. Press it now; {esc} lets go.': '{key} oder dieses Kästchen wählt die ganze Liste aus. Drück es jetzt; {esc} hebt die Auswahl auf.',
   'Write a message':
     'Eine E-Mail schreiben',
   '{key}, from anywhere, or Compose here starts a new message. Start one now.':
     '{key} von überall aus oder „Neue E-Mail“ hier beginnt eine neue E-Mail. Beginn jetzt eine.',
-  'Bold shows bold and a list as a list, with no marks to see. Type a word, select it and press {bold}.':
-    'Fett erscheint fett und eine Liste als Liste, ohne sichtbare Zeichen. Tipp ein Wort, wähl es aus und drück {bold}.',
-  'Your signature is already below what you write, and changes with the From line. Settings → Writing sets it, and snippets: ; and a snippet’s name puts it in.':
-    'Deine Signatur steht schon unter dem, was du schreibst, und wechselt mit der Von-Zeile. Einstellungen → Schreiben legt sie fest, und Textbausteine: ; und der Name eines Bausteins fügt ihn ein.',
-  'Save what you wrote as a template, and start another message from it by typing ; and its name.':
-    'Sichere, was du geschrieben hast, als Vorlage und beginne eine neue E-Mail damit, indem du ; und ihren Namen tippst.',
+  'Bold shows as bold, with no marks. Type a word, select it and press {bold}.': 'Fett erscheint fett, ohne Zeichen. Tipp ein Wort, wähl es aus und drück {bold}.',
+  'Your signature is already below, and follows the From line. Settings → Writing sets it.': 'Deine Signatur steht schon darunter und folgt der Von-Zeile. Einstellungen → Schreiben legt sie fest.',
+  'Save what you wrote as a template, then type ; and its name to start from it.': 'Sichere, was du geschrieben hast, als Vorlage; ; und ihr Name beginnen eine E-Mail damit.',
   '{key} moves the message to a window of its own, to read your mail beside it.':
     '{key} verschiebt die E-Mail in ein eigenes Fenster, damit du daneben deine E-Mails lesen kannst.',
   'Let it go':
@@ -646,49 +630,40 @@ export default {
     'Verwirf diese, oder drück {esc}, um sie zu schließen und in den Entwürfen zu behalten.',
   'Add a calendar':
     'Kalender hinzufügen',
-  'There is no calendar to make events in yet. Add your account’s, from Google, Microsoft or its CalDAV server, and come back here.':
-    'Es gibt noch keinen Kalender für Termine. Füg den deines Kontos hinzu, von Google, Microsoft oder seinem CalDAV-Server, und komm hierher zurück.',
-  '{day}, {week}, {month} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.':
-    '{day}, {week}, {month} und {agenda} wechseln die Ansicht, {back} und {ahead} gehen zurück und vor, und {today} kommt zu heute zurück. Wechsle jetzt die Ansicht.',
-  '{key}, from anywhere, makes an event from one line, read as you type. Press it now.':
-    '{key} macht von überall aus einen Termin aus einer Zeile, gelesen, während du tippst. Drück es jetzt.',
+  'There is no calendar to make events in yet. Add your account’s, then come back here.': 'Es gibt noch keinen Kalender für Termine. Füg den deines Kontos hinzu und komm hierher zurück.',
+  '{day}, {week}, {month} and {agenda} switch the view; {back}, {ahead} and {today} move through it. Switch the view now.':
+    '{day}, {week}, {month} und {agenda} wechseln die Ansicht; {back}, {ahead} und {today} blättern darin. Wechsle jetzt die Ansicht.',
+  '{key}, from anywhere, makes an event from one line. Press it now.': '{key} macht von überall aus einen Termin aus einer Zeile. Drück es jetzt.',
   'Say when':
     'Sag, wann',
   'Type what and when, like “Lunch with Anna fri 12:30 at Café Rosa”, and press {enter}.':
     'Tipp, was und wann, etwa „Mittagessen mit Anna fr 12:30 im Café Rosa“, und drück {enter}.',
-  '{key}, from anywhere, makes a task from one line, and {task} on a conversation makes one from it. Press {key} now.':
-    '{key} macht von überall aus eine Aufgabe aus einer Zeile, und {task} auf einer Konversation macht eine daraus. Drück jetzt {key}.',
+  '{key}, from anywhere, makes a task from one line; {task} makes one from a conversation. Press {key} now.':
+    '{key} macht von überall aus eine Aufgabe aus einer Zeile; {task} macht eine aus einer Konversation. Drück jetzt {key}.',
   'Say what and when':
     'Sag, was und wann',
-  'Type it, like “Send Anna the contract friday 10:00 !”: due on Friday at ten, and important. Then press {enter}.':
-    'Tipp sie, etwa „Anna den Vertrag schicken freitag 10:00 !“: Freitag um zehn fällig, und wichtig. Dann drück {enter}.',
-  'Back in your mail, with {inbox}, {key} shows today at the right, with its events and tasks. Go back and press {key}.':
-    'Zurück in deinen E-Mails, mit {inbox}, zeigt {key} rechts den heutigen Tag mit seinen Terminen und Aufgaben. Geh zurück und drück {key}.',
-  'Your lists in Apple’s Reminders can show here and in Tasks too, beside your accounts’.':
-    'Deine Listen aus Apples Erinnerungen können hier und in Aufgaben auch erscheinen, neben denen deiner Konten.',
-  '{key} searches every folder of every account, but Spam and Trash. Press it now.':
-    '{key} durchsucht jeden Ordner jedes Kontos außer Spam und Papierkorb. Drück es jetzt.',
-  'from:, to:, subject:, has:attachment and is:unread work as in Gmail, in every account. Type from: and the first letters of someone who writes to you, and {tab} takes the address suggested.':
-    'from:, to:, subject:, has:attachment und is:unread funktionieren wie in Gmail, in jedem Konto. Tipp from: und die ersten Buchstaben von jemandem, der dir schreibt, und {tab} übernimmt die vorgeschlagene Adresse.',
+  'Type it, like “Send Anna the contract friday 10:00 !”, where ! makes it important. Then press {enter}.':
+    'Tipp sie, etwa „Anna den Vertrag schicken freitag 10:00 !“, wobei ! sie wichtig macht. Dann drück {enter}.',
+  'In your mail, {key} shows today’s events and tasks beside it. Go back with {inbox} and press {key}.':
+    'In deinen E-Mails zeigt {key} daneben die heutigen Termine und Aufgaben. Geh mit {inbox} zurück und drück {key}.',
+  'Your lists in Apple’s Reminders can show here and in Tasks too.': 'Deine Listen aus Apples Erinnerungen können hier und in Aufgaben auch erscheinen.',
+  '{key} searches all your accounts, but Spam and Trash. Press it now.': '{key} durchsucht alle deine Konten außer Spam und Papierkorb. Drück es jetzt.',
+  'from:, to:, subject:, has:attachment and is:unread work as in Gmail. Type from: and a few letters of a name; {tab} takes the address.':
+    'from:, to:, subject:, has:attachment und is:unread funktionieren wie in Gmail. Tipp from: und ein paar Buchstaben eines Namens; {tab} übernimmt die Adresse.',
   'Press {enter} to search.':
     'Drück {enter}, um zu suchen.',
-  'This is what it found. {key} keeps the search by a name, below the field and in {palette}. Save it now.':
-    'Das hat sie gefunden. {key} sichert die Suche unter einem Namen, unter dem Feld und in {palette}. Sichere sie jetzt.',
-  'A click on their picture, or {key}, shows what you can do with them: write to them, find all your mail, save them to your contacts, or block them. Try it now.':
-    'Ein Klick auf ihr Bild oder {key} zeigt, was du mit ihnen tun kannst: ihnen schreiben, alle eure E-Mails finden, sie in deinen Kontakten sichern oder sie blockieren. Probier es aus.',
+  '{key} keeps this search by a name, below the field. Save it now.': '{key} sichert diese Suche unter einem Namen, unter dem Feld. Sichere sie jetzt.',
+  'Click their picture, or press {key}, to write to them, find your mail with them, save or block them. Try it now.':
+    'Klick auf ihr Bild oder drück {key}, um ihnen zu schreiben, eure E-Mails zu finden, sie zu sichern oder zu blockieren. Probier es aus.',
   'No one here yet':
     'Noch niemand hier',
-  'People fills up as you write to people. Add an address book, iCloud’s, Fastmail’s or your company’s, to have your contacts here now.':
-    'Personen füllt sich, während du Leuten schreibst. Füg ein Adressbuch hinzu, von iCloud, Fastmail oder deiner Firma, um deine Kontakte gleich hier zu haben.',
-  '{key} finds someone by name, address or organisation. Press it and type a name now.':
-    '{key} findet jemanden nach Name, Adresse oder Organisation. Drück es und tipp jetzt einen Namen.',
-  'A conversation opens in place of the list, to its right, or below it, with the list beside it. Try another now.':
-    'Eine Konversation öffnet sich anstelle der Liste, rechts davon oder darunter, mit der Liste daneben. Probier jetzt eine andere Art.',
-  'Drag this edge to make the panel wider or narrower; a double-click gives it its standard size again. Drag it now.':
-    'Zieh diesen Rand, um den Bereich breiter oder schmaler zu machen; ein Doppelklick gibt ihm wieder seine Standardgröße. Zieh ihn jetzt.',
-  'Right-click your folder, pick Color… and a color, or {key} → Folder color. Color it now.':
-    'Klick mit rechts auf deinen Ordner, wähl Farbe … und eine Farbe, oder {key} → Ordnerfarbe. Färb ihn jetzt.',
+  'People fills up as you write to people. Add an address book to have your contacts here now.':
+    'Personen füllt sich, während du Leuten schreibst. Füg ein Adressbuch hinzu, um deine Kontakte gleich hier zu haben.',
+  '{key} finds someone by name, address or organisation. Try it now.': '{key} findet jemanden nach Name, Adresse oder Organisation. Probier es jetzt.',
+  'A conversation opens in place of the list, to its right, or below it. Try another now.': 'Eine Konversation öffnet sich anstelle der Liste, rechts davon oder darunter. Probier jetzt eine andere Art.',
+  'Drag this edge to resize the panel; double-click it to reset. Drag it now.': 'Zieh diesen Rand, um die Größe zu ändern; ein Doppelklick setzt sie zurück. Zieh ihn jetzt.',
+  'Right-click your folder → Color…, or {key} → Folder color. Color it now.': 'Rechtsklick auf deinen Ordner → Farbe …, oder {key} → Ordnerfarbe. Färb ihn jetzt.',
   'A folder of your own': 'Ein eigener Ordner',
-  'Folders of your own can have a color, unlike Inbox or Sent. Make one now: {key} → New folder, or a right-click on your account.':
-    'Eigene Ordner können eine Farbe haben, anders als Posteingang oder Gesendet. Leg jetzt einen an: {key} → Neuer Ordner, oder ein Rechtsklick auf dein Konto.',
+  'Folders of your own can have a color. Make one now: {key} → New folder, or right-click your account.':
+    'Eigene Ordner können eine Farbe haben. Leg jetzt einen an: {key} → Neuer Ordner, oder Rechtsklick auf dein Konto.',
 }

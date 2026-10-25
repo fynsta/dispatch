@@ -139,7 +139,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
         {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1 && without[0].via
-              ? t('Microsoft doesn’t let apps set a shared mailbox’s auto-reply. Outlook on the web does, with the mailbox opened there.')
+              ? t('A shared mailbox’s auto-reply is set in Outlook on the web.')
               : without.length === 1 && accounts.length === 1
               ? t('This mail server doesn’t let apps set an auto-reply. Its website may have one.')
               : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
@@ -150,16 +150,9 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   const audiences = (['all', 'contacts', 'organisation'] as Audience[]).filter((a) => usable.every((u) => u.state.audiences.includes(a)))
   const schedule = usable.every((u) => u.state.schedule)
   const subject = usable.some((u) => u.state.where !== 'microsoft')
-  const keepers = [...new Set(usable.map((u) => u.state.where))]
   return (
     <Sheet title={title} onClose={onClose}>
-      <p className="muted small">
-        {keepers.length > 1
-          ? t('Each account’s mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.')
-          : keepers[0] === 'sieve'
-            ? t('Your mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.')
-            : t('{app} sends it, even with Dispatch closed. Each sender gets it once in a few days.', { app: KEEPER[keepers[0]] })}
-      </p>
+      <p className="muted small">{t('Each sender gets it once in a few days.')}</p>
       {without.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       <form onSubmit={save}>
@@ -230,13 +223,6 @@ export function describeFilter({ when, then }: Pick<Filter, 'when' | 'then'>, fo
     then.star && t('star'),
   ].filter(Boolean)
   return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
-}
-
-const WHERE = {
-  google: phrase('Gmail keeps them and sorts new mail with them, whether Dispatch is open or not.'),
-  microsoft: phrase('Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.'),
-  sieve: phrase('Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.'),
-  dispatch: phrase('Your mail server keeps no filters, so Dispatch runs them on new mail, and at start on what came while it was closed.'),
 }
 
 const WHEN_FIELDS = [
@@ -362,7 +348,6 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
         <Problems problems={[{ ...loaded, account }]} onAllowed={reload} />
       ) : (
         <>
-          <p className="muted small">{t(WHERE[loaded.value.where])}</p>
           {!loaded.value.rules.length && !loaded.value.foreign.length && !editing && <p className="muted small">{t('No filters yet.')}</p>}
           <ul className="filters">
             {loaded.value.rules.map((r) => (
@@ -460,7 +445,6 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
-  const keepers = [...new Set(ready.map((r) => r.can.where))]
   // What of the search the filter can't be for: terms no filter has, and fields these hosts' filters don't.
   const fromSearch = start ? whenOf(start) : null
   const left = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
@@ -485,7 +469,6 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <p className="muted small">{keepers.length === 1 ? t(WHERE[keepers[0]]) : t('Each account’s mail server keeps it where it can, else Dispatch runs it.')}</p>
       {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}

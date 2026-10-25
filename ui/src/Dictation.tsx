@@ -359,12 +359,12 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       <>
         <span className="said">
           {voice?.engines.whisper
-            ? tx('How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; works offline, nothing leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.', {
+            ? tx('How should Dispatch hear you? {whisper} works offline, {size}; {provider} uses your key.', {
                 whisper: <b key="whisper">Whisper</b>,
                 size: megabytes(turbo),
                 provider: <b key="provider">{t('A speech provider')}</b>,
               })
-            : t('Dictation goes through a speech provider such as Groq or Mistral, with your key, only while you dictate.')}
+            : t('Dictation needs a speech provider, such as Groq, and your key.')}
         </span>
         {downloading}
         {progress === null && voice?.engines.whisper && (
@@ -615,7 +615,6 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                     ))}
                 </div>
               ))}
-              <Hint>{t('Downloaded from whisper.cpp’s own listing on Hugging Face, once, and checked before it is kept.')}</Hint>
             </div>
           )}
 

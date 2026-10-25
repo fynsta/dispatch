@@ -1,5 +1,5 @@
 export default {
-  'Its messages go on its behalf, as Exchange doesn’t let you send as it: they show your name too, and their copies are in your own Sent.': 'Seine Nachrichten gehen in seinem Auftrag, da Exchange dich nicht als es senden lässt: Sie zeigen auch deinen Namen, und ihre Kopien liegen in deinen eigenen Gesendeten.',
+  'Its messages go on its behalf, and their copies to your own Sent.': 'Seine Nachrichten gehen in seinem Auftrag, ihre Kopien in deine eigenen Gesendeten.',
   'Remove {address} from Dispatch?': '{address} aus Dispatch entfernen?',
   Keep: 'Behalten',
   'Name in Dispatch': 'Name in Dispatch',
@@ -27,6 +27,5 @@ export default {
   'A mailbox your team shares, such as info@, opened through this account. Its notifications start off.': 'Ein Postfach, das dein Team teilt, wie info@, geöffnet über diesen Account. Seine Mitteilungen sind anfangs aus.',
   'Shared mailbox, through {address}': 'Geteiltes Postfach, über {address}',
   'Its mail stays on the server. Its shared mailboxes go with it.': 'Die E-Mails bleiben auf dem Server. Seine geteilten Postfächer werden mit entfernt.',
-  'Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks. Outlook on the web does, with the mailbox opened there.':
-    'Microsoft lässt Apps die automatische Antwort, die Outlook-Regeln und die Aufgaben eines geteilten Postfachs nicht ändern. Outlook im Web kann es, wenn das Postfach dort geöffnet ist.',
+  'Its auto-reply, Outlook rules and tasks are set in Outlook on the web.': 'Seine automatische Antwort, Outlook-Regeln und Aufgaben richtest du in Outlook im Web ein.',
 } satisfies Record<string, string>

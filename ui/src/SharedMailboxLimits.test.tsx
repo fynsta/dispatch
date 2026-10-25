@@ -33,14 +33,14 @@ describe('a shared mailbox', () => {
 
   it('says where its auto-reply is set', async () => {
     render(<AutoReplySheet accounts={[info]} onSaved={() => {}} onClose={() => {}} />)
-    expect(await screen.findByText(/Microsoft doesn’t let apps set a shared mailbox’s auto-reply/)).toBeInTheDocument()
+    expect(await screen.findByText('A shared mailbox’s auto-reply is set in Outlook on the web.')).toBeInTheDocument()
   })
 
   it('offers its filters but no auto-reply in its settings, and says why', () => {
     render(<AccountSettings account={info} accounts={[work, info]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
     expect(screen.getByRole('button', { name: 'Filters…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Auto-reply…' })).toBeNull()
-    expect(screen.getByText(/Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks/)).toBeInTheDocument()
+    expect(screen.getByText('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')).toBeInTheDocument()
   })
 
   it('says when its messages go on its behalf, and not before', () => {
@@ -48,7 +48,7 @@ describe('a shared mailbox', () => {
     expect(screen.queryByText(/go on its behalf/)).toBeNull()
     const behalf = { ...info, sendsOnBehalf: '2026-10-24T10:00:00Z' }
     rerender(<AccountSettings account={behalf} accounts={[work, behalf]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
-    expect(screen.getByText(/Its messages go on its behalf, as Exchange doesn’t let you send as it/)).toBeInTheDocument()
+    expect(screen.getByText('Its messages go on its behalf, and their copies to your own Sent.')).toBeInTheDocument()
   })
 
   it('leaves its account’s auto-reply as it was', () => {

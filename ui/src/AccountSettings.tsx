@@ -209,11 +209,11 @@ export function AccountSettings({
           {/* What Microsoft lets no app but its own change in a shared mailbox, and where it can be changed. */}
           {account.via && (
             <p className="muted small hint">
-              {t('Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks. Outlook on the web does, with the mailbox opened there.')}
+              {t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}
             </p>
           )}
           {account.via && account.sendsOnBehalf && (
-            <p className="muted small hint">{t('Its messages go on its behalf, as Exchange doesn’t let you send as it: they show your name too, and their copies are in your own Sent.')}</p>
+            <p className="muted small hint">{t('Its messages go on its behalf, and their copies to your own Sent.')}</p>
           )}
         </>
       )}

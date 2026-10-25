@@ -378,7 +378,6 @@ export function GeneralSettings({
         options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
         onChange={(language) => onSave({ language })}
       />
-      <Hint>{t(LANGUAGE_FOLLOWS[system])}</Hint>
 
       {mailApp && (
         <div className="stacked">
@@ -394,10 +393,7 @@ export function GeneralSettings({
       )}
 
       {login !== null && (
-        <>
-          <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
-          <Hint>{t(LOGIN_ITEMS[system])}</Hint>
-        </>
+        <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
       )}
 
       {spotlight && (
@@ -410,7 +406,7 @@ export function GeneralSettings({
       {updates && (
         <>
           <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
-          <Hint>{t('Downloads new versions in the background and installs them when you quit. Never restarts by itself.')}</Hint>
+          <Hint>{t('Installs when you quit.')}</Hint>
           <div className="stacked">
             <span>{t('Version {version}', { version: updates.version })}</span>
             <p className="setting-status">{updateStatus(updates)}</p>
@@ -516,9 +512,7 @@ export function AdvancedSettings({
         options={KEEP_MAIL.map(([days, text]) => [days, t(text)])}
         onChange={(keepMail) => onSave({ keepMail })}
       />
-      <Hint>
-        {t('Search and offline reading use what is kept. Older mail keeps only its first lines, and search asks the server for it. Longer takes more room and sync time; shorter lets go of older mail at once.')}
-      </Hint>
+      <Hint>{t('Older mail is searched on the server.')}</Hint>
 
       <SettingsFile onImported={onImported} />
 
@@ -582,11 +576,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
         </span>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Settings file')} onChange={importFile} />
       </div>
-      <Hint>
-        {computer(
-          t('To take to another Mac: saved searches and splits, snippets, templates, signatures, shortcuts, filters, feeds and how Dispatch looks and behaves. No passwords or keys, so add the accounts there first, then import.'),
-        )}
-      </Hint>
+      <Hint>{t('Without passwords: add the accounts first, then import.')}</Hint>
       {busy && (
         <p className="muted small">
           <span className="spinner inline" /> {t('Importing the settings…')}
@@ -627,25 +617,7 @@ export function updateStatus(updates: Updates): string {
 /** Where Dispatch's icon shows unread mail. */
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
 
-// What each system does itself: where it lists what opens at login, how it shows notifications, and the language and
-// the light or dark it follows.
-const LOGIN_ITEMS = {
-  mac: phrase('So mail and notifications are there from the start. macOS lists it under Login Items too.'),
-  windows: phrase('So mail and notifications are there from the start. Windows lists it under Startup apps too.'),
-  linux: phrase('So mail and notifications are there from the start. It is in your desktop’s autostart too.'),
-}
-const NOTIFICATIONS = {
-  mac: phrase(
-    'While Dispatch is in the background, with Done, Snooze, Delete and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.',
-  ),
-  windows: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb: Settings → System → Notifications.'),
-  linux: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.'),
-}
-const LANGUAGE_FOLLOWS = {
-  mac: phrase('System follows the language macOS shows in, where Dispatch has it; English otherwise.'),
-  windows: phrase('System follows the language Windows shows in, where Dispatch has it; English otherwise.'),
-  linux: phrase('System follows the language your desktop shows in, where Dispatch has it; English otherwise.'),
-}
+// The light or dark each system follows.
 const FOLLOWS = {
   mac: phrase('System follows macOS as it changes between light and dark.'),
   windows: phrase('System follows Windows as it changes between light and dark.'),
@@ -666,7 +638,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
     <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
       <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
-      <Hint>{t(NOTIFICATIONS[system])}</Hint>
+      <Hint>{t('Muted conversations and feeds never notify.')}</Hint>
 
       {on && (
         <>
@@ -813,9 +785,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(density) => set({ density })}
       />
-      <Hint>
-        {t('Comfortable rows show the sender’s picture over the subject and the start of the message; compact rows are one line, about twice as many.')}
-      </Hint>
 
       <PictureChoice
         label={t('Open mail')}
@@ -827,11 +796,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(readingPane) => set({ readingPane })}
       />
-      <Hint>
-        {t(
-          'To the right or below, the list stays beside the conversation; drag the edge to resize. Where both don’t fit, mail replaces the list.',
-        )}
-      </Hint>
+      <Hint>{t('Where both don’t fit, mail replaces the list.')}</Hint>
 
       <PictureChoice
         label={t('Messages in a conversation')}
@@ -843,9 +808,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(conversation) => set({ conversation })}
       />
-      <Hint>
-        {t('Where someone answers an earlier message: by time, a line above it says which; as a tree, it sits under that message; in lanes, by time, each branch keeps to a lane of its own.')}
-      </Hint>
 
       <PictureChoice
         label={t('Conversations in the list')}
@@ -856,16 +818,10 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(listing) => set({ listing })}
       />
-      <Hint>
-        {t('A row each shows the newest of every branch with something unread. With their messages, the conversation selected opens out to list them below it, as in Outlook; → and ← open and fold the others.')}
-      </Hint>
+      <Hint>{t('With their messages, → and ← open and fold a conversation.')}</Hint>
 
       <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
-      <Hint>
-        {single
-          ? t('With several accounts, their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own.')
-          : t('Their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.')}
-      </Hint>
+      <Hint>{t('All accounts’ folders together.')}</Hint>
     </div>
   )
 }
@@ -894,7 +850,7 @@ export function ViewSettings({
       <h2>{t('Views')}</h2>
       <Switch label={t('Calendar')} checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
       <Hint>
-        {t('Your calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched and their shortcuts do nothing.')}{' '}
+        {t('In the sidebar, the palette and beside the mail.')}{' '}
         {settings.calendar !== false && (
           <button className="link" onClick={onManageCalendars}>
             {t('Manage calendars')}
@@ -902,7 +858,7 @@ export function ViewSettings({
         )}
       </Hint>
       <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>{computer(t('Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.'))}</Hint>
+      <Hint>{t('In the sidebar, the palette and beside the mail.')}</Hint>
       {settings.tasks !== false && settings.calendar !== false && (
         <>
           <Switch label={t('Tasks in the calendar')} checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
@@ -911,7 +867,7 @@ export function ViewSettings({
       )}
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
       <Hint>
-        {t('Everyone you’ve written to and your contacts, in the sidebar and palette. The person panel stays either way.')}{' '}
+        {t('Everyone you’ve written to and your contacts.')}{' '}
         <button className="link" onClick={onManageAddressBooks}>
           {t('Address books')}
         </button>
@@ -929,7 +885,7 @@ export function ViewSettings({
               </li>
             ))}
           </ul>
-          <Hint>{t('Their mail goes to Trash, by a filter in each account, which Filters list too.')}</Hint>
+          <Hint>{t('Their mail goes to Trash.')}</Hint>
         </div>
       )}
     </div>

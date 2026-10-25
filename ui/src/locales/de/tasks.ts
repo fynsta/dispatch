@@ -31,12 +31,7 @@ export default {
   'weekday': 'Werktag',
   '{how}, {n} times': '{how}, {n}-mal',
   '{how}, until {day}': '{how}, bis {day}',
-  'Kept on this Mac, in Dispatch alone.': 'Auf diesem Mac, nur in Dispatch.',
-  'In {list} of {account}, in Google Tasks, where Gmail and your phone see it too.': 'In {list} von {account}, in Google Tasks, wo Gmail und dein Telefon sie auch sehen.',
-  'In {list} of {account}, in Microsoft To Do, where Outlook and your phone see it too.': 'In {list} von {account}, in Microsoft To Do, wo Outlook und dein Telefon sie auch sehen.',
-  'In {list} of {account}, on its server, where its other apps see it too.': 'In {list} von {account}, auf seinem Server, wo seine anderen Apps sie auch sehen.',
   'Task: {title}': 'Aufgabe: {title}',
   'Task: {title}, due {when}': 'Aufgabe: {title}, fällig {when}',
-  'In {list}, in Apple’s Reminders, where your iPhone and your other Macs see it too.': 'In {list}, in Apples Erinnerungen, wo dein iPhone und deine anderen Macs sie auch sehen.',
   'Reminders': 'Erinnerungen',
 } satisfies Record<string, string>

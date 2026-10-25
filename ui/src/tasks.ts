@@ -51,17 +51,6 @@ export function dueText(due: string, now = new Date(), { full = false, inSentenc
 /** A day or time as a task keeps it: a day as YYYY-MM-DD, a time as an instant. */
 export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? null : line.timed ? line.due.toISOString() : dayKey(line.due))
 
-/** Where a list keeps its tasks, as a sentence about a task says it. */
-export function whereKept(list: TaskList | undefined, accounts: Account[]) {
-  const account = accounts.find((a) => a.id === list?.source)
-  if (!list || list.kind === 'local') return computer(t('Kept on this Mac, in Dispatch alone.'))
-  const vars = { list: list.name, account: account?.email ?? '' }
-  if (list.kind === 'google') return t('In {list} of {account}, in Google Tasks, where Gmail and your phone see it too.', vars)
-  if (list.kind === 'microsoft') return t('In {list} of {account}, in Microsoft To Do, where Outlook and your phone see it too.', vars)
-  if (list.kind === 'reminders') return t('In {list}, in Apple’s Reminders, where your iPhone and your other Macs see it too.', vars)
-  return t('In {list} of {account}, on its server, where its other apps see it too.', vars)
-}
-
 /**
  * A list as the views name it: its account's short name and its own, Reminders and its own, or one on this Mac by its
  * name, the first "On this Mac" until it is given another.

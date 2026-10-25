@@ -15,14 +15,12 @@ export default {
   '12 months': '12 Monate',
   '2 years': '2 Jahre',
   All: 'Alle',
-  'Search and offline reading use what is kept. Older mail keeps only its first lines, and search asks the server for it. Longer takes more room and sync time; shorter lets go of older mail at once.':
-    'Suche und Lesen ohne Netz nutzen, was behalten wird. Ältere E-Mails behalten nur ihre ersten Zeilen, und die Suche fragt den Server. Länger braucht mehr Platz und Abgleichzeit; kürzer gibt Älteres sofort frei.',
+  'Older mail is searched on the server.': 'Ältere E-Mails werden auf dem Server durchsucht.',
   'Settings file': 'Einstellungsdatei',
   Import: 'Importieren',
   Export: 'Exportieren',
   'Dispatch settings.json': 'Dispatch-Einstellungen.json',
-  'To take to another Mac: saved searches and splits, snippets, templates, signatures, shortcuts, filters, feeds and how Dispatch looks and behaves. No passwords or keys, so add the accounts there first, then import.':
-    'Zum Mitnehmen auf einen anderen Mac: gesicherte Suchen und Bereiche des Posteingangs, Textbausteine, Vorlagen, Signaturen, Kurzbefehle, Filter, Feeds und wie Dispatch aussieht und sich verhält. Ohne Passwörter oder Schlüssel: Füge dort zuerst die Konten hinzu und importiere dann.',
+  'Without passwords: add the accounts first, then import.': 'Ohne Passwörter: Füge zuerst die Konten hinzu und importiere dann.',
   'Importing the settings…': 'Einstellungen werden importiert …',
   'Imported {n} setting.': '{n} Einstellung importiert.',
   'Imported {n} settings.': '{n} Einstellungen importiert.',
@@ -38,7 +36,6 @@ export default {
   'Close  Esc': 'Schließen  Esc',
   Language: 'Sprache',
   System: 'System',
-  'System follows the language macOS shows in, where Dispatch has it; English otherwise.': 'System folgt der Sprache von macOS, sofern Dispatch sie kennt, sonst Englisch.',
   'Mail links': 'E-Mail-Links',
   'Dispatch opens mailto: links on this Mac.': 'Dispatch öffnet mailto:-Links auf diesem Mac.',
   'Make Dispatch the default mail app': 'Dispatch als Standard-E-Mail-App festlegen',
@@ -50,14 +47,12 @@ export default {
   'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   'Check for updates': 'Nach Updates suchen',
   'Update Dispatch automatically': 'Dispatch automatisch aktualisieren',
-  'Downloads new versions in the background and installs them when you quit. Never restarts by itself.':
-    'Lädt neue Versionen im Hintergrund und installiert sie beim Beenden. Startet nie von selbst neu.',
+  'Installs when you quit.': 'Installiert beim Beenden.',
   'Version {version}': 'Version {version}',
   'Looking for a new version…': 'Suche nach einer neuen Version …',
   'Downloading {version}… {percent}%': '{version} wird geladen … {percent} %',
   '{version} is downloaded and installs when you quit.': '{version} ist geladen und wird beim Beenden installiert.',
   'Restart to update': 'Zum Aktualisieren neu starten',
-  'So mail and notifications are there from the start. macOS lists it under Login Items too.': 'So sind E-Mails und Mitteilungen von Anfang an da. macOS führt es auch unter „Anmeldeobjekte“.',
   Dock: 'Dock',
   'Number unread': 'Anzahl ungelesen',
   'A dot': 'Einen Punkt',
@@ -79,8 +74,7 @@ export default {
   '{n} seconds': '{n} Sekunden',
   'How long {key} can take a message back after you send it, also a reply from a notification.': 'Wie lange {key} eine E-Mail nach dem Senden zurückholen kann, auch eine Antwort aus einer Mitteilung.',
   'Notify of new mail': 'Bei neuen E-Mails benachrichtigen',
-  'While Dispatch is in the background, with Done, Snooze, Delete and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.':
-    'Solange Dispatch im Hintergrund ist, mit „Erledigt“, „Zurückstellen“, „Löschen“ und „Antworten“. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Vorschauen und Fokus: Systemeinstellungen → Mitteilungen → Dispatch.',
+  'Muted conversations and feeds never notify.': 'Stummgeschaltete Unterhaltungen und Feeds melden sich nie.',
   'Mail from': 'E-Mails von',
   Everyone: 'Allen',
   'People you’ve written to': 'Personen, denen du geschrieben hast',
@@ -110,46 +104,26 @@ export default {
   'Rows in the list': 'Zeilen in der Liste',
   Comfortable: 'Großzügig',
   Compact: 'Kompakt',
-  'Comfortable rows show the sender’s picture over the subject and the start of the message; compact rows are one line, about twice as many.':
-    'Großzügige Zeilen zeigen das Bild des Absenders über Betreff und Anfang der E-Mail; kompakte Zeilen sind eine Zeile, etwa doppelt so viele.',
   'Open mail': 'E-Mails öffnen',
   'In place of the list': 'Anstelle der Liste',
   'To the right of the list': 'Rechts neben der Liste',
   'Below the list': 'Unter der Liste',
-  'To the right or below, the list stays beside the conversation; drag the edge to resize. Where both don’t fit, mail replaces the list.':
-    'Rechts oder unten bleibt die Liste neben der Unterhaltung; zieh die Kante, um die Größe anzupassen. Wo beides nicht passt, ersetzt die E-Mail die Liste.',
+  'Where both don’t fit, mail replaces the list.': 'Wo beides nicht passt, ersetzt die E-Mail die Liste.',
   'All accounts in the sidebar': 'Alle Konten in der Seitenleiste',
-  'With several accounts, their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own.':
-    'Bei mehreren Konten Posteingänge, Entwürfe, Gesendetes, Zurückgestelltes, Erledigtes, Spam und Papierkörbe zusammen, über denen der einzelnen Konten.',
-  'Their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.':
-    'Posteingänge, Entwürfe, Gesendetes, Zurückgestelltes, Erledigtes, Spam und Papierkörbe zusammen, über denen der einzelnen Konten. Aus öffnet Dispatch den Posteingang des ersten Kontos.',
+  'All accounts’ folders together.': 'Die Ordner aller Konten zusammen.',
   Calendar: 'Kalender',
-  'Your calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched and their shortcuts do nothing.':
-    'Deine Kalender und die, denen du folgst, in Seitenleiste und Befehlspalette, und der Tag neben den E-Mails. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts.',
+  'In the sidebar, the palette and beside the mail.': 'In Seitenleiste, Befehlspalette und neben den E-Mails.',
   'Manage calendars': 'Kalender verwalten',
   People: 'Personen',
-  'Everyone you’ve written to and your contacts, in the sidebar and palette. The person panel stays either way.':
-    'Alle, denen du geschrieben hast, und deine Kontakte, in Seitenleiste und Befehlspalette. Die Personenleiste bleibt so oder so.',
+  'Everyone you’ve written to and your contacts.': 'Alle, denen du geschrieben hast, und deine Kontakte.',
   'Address books': 'Adressbücher',
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
-  'Their mail goes to Trash, by a filter in each account, which Filters list too.': 'Ihre E-Mails landen im Papierkorb, durch einen Filter in jedem Konto, der auch unter „Filter“ steht.',
+  'Their mail goes to Trash.': 'Ihre E-Mails landen im Papierkorb.',
   'No keyring is running, so anyone who can read your files can use your passwords and keys. Install GNOME Keyring or KWallet, then restart Dispatch.':
     'Es läuft kein Schlüsselbund, deshalb kann jeder, der deine Dateien lesen kann, deine Passwörter und Schlüssel nutzen. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',
   Taskbar: 'Taskleiste',
   Launcher: 'Starter',
-  'So mail and notifications are there from the start. Windows lists it under Startup apps too.':
-    'So sind E-Mails und Mitteilungen von Anfang an da. Windows führt es auch unter „Autostart-Apps“.',
-  'So mail and notifications are there from the start. It is in your desktop’s autostart too.':
-    'So sind E-Mails und Mitteilungen von Anfang an da. Es steht auch im Autostart deiner Arbeitsumgebung.',
-  'While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb: Settings → System → Notifications.':
-    'Solange Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Töne und „Nicht stören“: Einstellungen → System → Benachrichtigungen.',
-  'While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.':
-    'Während Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Wie sie erscheinen, regelt deine Arbeitsumgebung.',
-  'System follows the language Windows shows in, where Dispatch has it; English otherwise.':
-    'System folgt der Sprache von Windows, sofern Dispatch sie kennt, sonst Englisch.',
-  'System follows the language your desktop shows in, where Dispatch has it; English otherwise.':
-    'System folgt der Sprache deiner Arbeitsumgebung, sofern Dispatch sie kennt, sonst Englisch.',
   'System follows Windows as it changes between light and dark.': 'System folgt Windows, wenn es zwischen hell und dunkel wechselt.',
   'System follows your desktop as it changes between light and dark.':
     'System folgt deiner Arbeitsumgebung, wenn sie zwischen hell und dunkel wechselt.',
@@ -160,8 +134,6 @@ export default {
   'Each morning at {time}': 'Jeden Morgen um {time}',
   'One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.':
     'Eine Mitteilung, was an dem Tag fällig und überfällig ist. Aufgaben mit Erinnerung oder Uhrzeit erinnern dann, mit „Erledigt“ und „Morgen“.',
-  'Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.':
-    'Deine Aufgaben auf diesem Mac und in deinen Konten, in Seitenleiste, Befehlspalette und bei ihren E-Mails. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts; Aufgaben auf diesem Mac bleiben.',
   'Tasks in the calendar': 'Aufgaben im Kalender',
   'Each task on its day, above the hours, in the calendar and beside the mail; today also shows overdue ones.':
     'Jede Aufgabe an ihrem Tag, über den Stunden, im Kalender und neben den E-Mails; heute auch die überfälligen.',
@@ -179,8 +151,7 @@ export default {
   'By time': 'Nach Zeit',
   'As a tree': 'Als Baum',
   'In lanes': 'In Bahnen',
-  'Where someone answers an earlier message: by time, a line above it says which; as a tree, it sits under that message; in lanes, by time, each branch keeps to a lane of its own.': 'Wenn jemand auf eine frühere Nachricht antwortet: nach Zeit sagt eine Zeile darüber, auf welche; als Baum steht sie unter dieser Nachricht; in Bahnen, nach Zeit, bleibt jeder Zweig in einer eigenen Bahn.',
   'A row each': 'Eine Zeile je',
   'With their messages': 'Mit ihren Nachrichten',
-  'A row each shows the newest of every branch with something unread. With their messages, the conversation selected opens out to list them below it, as in Outlook; → and ← open and fold the others.': 'Eine Zeile je zeigt die neueste Nachricht jedes Zweigs mit Ungelesenem. Mit ihren Nachrichten klappt die ausgewählte Konversation auf und listet sie darunter, wie in Outlook; → und ← klappen die anderen auf und zu.',
+  'With their messages, → and ← open and fold a conversation.': 'Mit ihren Nachrichten klappen → und ← eine Konversation auf und zu.',
 } satisfies Record<string, string>

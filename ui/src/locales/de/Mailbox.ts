@@ -14,12 +14,7 @@ export default {
   'Asking the mail servers…': 'Mailserver werden gefragt …',
   'This mail server doesn’t let apps set an auto-reply. Its website may have one.': 'Dieser Mailserver lässt Apps keine automatische Antwort einrichten. Vielleicht geht es auf seiner Website.',
   '{accounts}: the mail server doesn’t let apps set an auto-reply.': '{accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',
-  'Each account’s mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.':
-    'Der Mailserver jedes Kontos sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
-  'Your mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.':
-    'Dein Mailserver sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
-  '{app} sends it, even with Dispatch closed. Each sender gets it once in a few days.':
-    '{app} sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
+  'Each sender gets it once in a few days.': 'Jeder Absender bekommt sie einmal in ein paar Tagen.',
   'Not for {accounts}: the mail server doesn’t let apps set an auto-reply.': 'Nicht für {accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',
   'Send an auto-reply': 'Automatische Antwort senden',
   Subject: 'Betreff',
@@ -42,12 +37,6 @@ export default {
   'mark read': 'als gelesen markieren',
   star: 'markieren',
   'Mail {which} → {does}': 'E-Mails {which} → {does}',
-  'Gmail keeps them and sorts new mail with them, whether Dispatch is open or not.': 'Gmail bewahrt sie auf und sortiert damit neue E-Mails, ob Dispatch offen ist oder nicht.',
-  'Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.':
-    'Outlook bewahrt sie als Posteingangsregeln auf und sortiert damit neue E-Mails, ob Dispatch offen ist oder nicht.',
-  'Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.': 'Dein Mailserver bewahrt sie auf und sortiert damit neue E-Mails, ob Dispatch offen ist oder nicht.',
-  'Your mail server keeps no filters, so Dispatch runs them on new mail, and at start on what came while it was closed.':
-    'Dein Mailserver bewahrt keine Filter auf, also wendet Dispatch sie auf neue E-Mails an und beim Start auf das, was kam, während es geschlossen war.',
   'anna@example.com or example.com': 'anna@beispiel.de oder beispiel.de',
   'To or Cc': 'An oder Kopie',
   'team@example.com': 'team@beispiel.de',
@@ -76,7 +65,6 @@ export default {
   Filters: 'Filter',
   'Loading the filters…': 'Filter werden geladen …',
   Close: 'Schließen',
-  'Each account’s mail server keeps it where it can, else Dispatch runs it.': 'Der Mailserver jedes Kontos bewahrt ihn auf, wo er kann, sonst wendet Dispatch ihn an.',
   'It offers what every one of these accounts can do.': 'Angeboten wird, was jedes dieser Konten kann.',
   'Add to {n} accounts': 'Zu {n} Konten hinzufügen',
   'from {who} only': 'nur von {who}',
@@ -85,6 +73,5 @@ export default {
   'From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.':
     'Aus der Suche „{query}“. Ein Filter kann nicht nach {terms} gehen, also lässt er das weg.',
   'From the search “{query}”.': 'Aus der Suche „{query}“.',
-  'Microsoft doesn’t let apps set a shared mailbox’s auto-reply. Outlook on the web does, with the mailbox opened there.':
-    'Microsoft lässt Apps keine automatische Antwort für ein geteiltes Postfach einrichten. Outlook im Web kann es, wenn das Postfach dort geöffnet ist.',
+  'A shared mailbox’s auto-reply is set in Outlook on the web.': 'Die automatische Antwort eines geteilten Postfachs richtest du in Outlook im Web ein.',
 } satisfies Record<string, string>

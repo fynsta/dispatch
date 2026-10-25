@@ -13,11 +13,9 @@ export default {
   'Open Settings': 'Einstellungen öffnen',
   Stop: 'Stopp',
   Downloaded: 'Geladen',
-  'How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; works offline, nothing leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.':
-    'Wie soll Dispatch dich hören? {whisper}: ein Modell von {size}, einmal geladen; funktioniert offline, nichts verlässt diesen Computer. {provider}, etwa Groq oder Mistral: deine Stimme geht mit deinem Schlüssel dorthin, nur solange du diktierst.',
+  'How should Dispatch hear you? {whisper} works offline, {size}; {provider} uses your key.': 'Wie soll Dispatch dich hören? {whisper} funktioniert offline, {size}; {provider} nutzt deinen Schlüssel.',
   'A speech provider': 'Ein Sprachdienst',
-  'Dictation goes through a speech provider such as Groq or Mistral, with your key, only while you dictate.':
-    'Diktieren läuft über einen Sprachdienst wie Groq oder Mistral, mit deinem Schlüssel, nur solange du diktierst.',
+  'Dictation needs a speech provider, such as Groq, and your key.': 'Diktieren braucht einen Sprachdienst wie Groq und deinen Schlüssel.',
   'Download Whisper': 'Whisper laden',
   'Use a speech provider': 'Einen Sprachdienst nutzen',
   'Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.':
@@ -49,8 +47,6 @@ export default {
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',
   'Fast, {size}': 'Schnell, {size}',
-  'Downloaded from whisper.cpp’s own listing on Hugging Face, once, and checked before it is kept.':
-    'Einmal aus der eigenen Liste von whisper.cpp auf Hugging Face geladen und geprüft, bevor es behalten wird.',
   'Speech provider': 'Sprachdienst',
   'The key in Settings → AI': 'Der Schlüssel aus Einstellungen → KI',
   'Made at {link}.': 'Erstellt auf {link}.',

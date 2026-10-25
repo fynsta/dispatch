@@ -76,10 +76,10 @@ const keepsAll = (kind: string | undefined, reminders: number[]) => {
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
 // What the calendar asks before changing a repeating event, by what it is to do; how it repeats is never one's alone.
 const ASKS = {
-  delete: [phrase('Delete {event}?'), phrase('It repeats. Delete this event alone, this and the ones after it, or every one of them?')],
-  move: [phrase('Move {event}?'), phrase('It repeats. Move this event alone, this and the ones after it, or every one of them?')],
-  change: [phrase('Change {event}?'), phrase('It repeats. Change this event alone, this and the ones after it, or every one of them?')],
-  repeat: [phrase('Change how {event} repeats?'), phrase('Change it from this event on, or for every one of them?')],
+  delete: phrase('Delete {event}?'),
+  move: phrase('Move {event}?'),
+  change: phrase('Change {event}?'),
+  repeat: phrase('Change how {event} repeats?'),
 }
 
 /** The calendars events can be made in: an account's that it may write to, those shown first. */
@@ -708,7 +708,7 @@ export function Which({
     <div className="scrim high" onMouseDown={onClose}>
       <div className="sheet confirm which" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2>{title}</h2>
-        <p className="muted">{question}</p>
+        {question && <p className="muted">{question}</p>}
         <div className="confirm-actions">
           <button className="ghost" onClick={onClose}>
             {t('Cancel')} <kbd>Esc</kbd>
@@ -761,8 +761,8 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       ? new Promise((resolve) =>
           setDialog({
             name: 'which',
-            title: t(ASKS[ask][0], { event: named(o) }),
-            question: t(ASKS[ask][1]),
+            title: t(ASKS[ask], { event: named(o) }),
+            question: ask === 'repeat' ? '' : t('It repeats.'),
             ...(ask === 'repeat' && { offered: ['following', 'all'] as Which[] }),
             onPick: (w) => resolve(act(w)),
             onCancel: () => resolve(false),

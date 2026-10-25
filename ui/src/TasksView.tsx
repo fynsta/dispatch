@@ -8,7 +8,7 @@ import { addDays, dayKey, startOfDay } from './calendar'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown, titled, useKey } from './keys'
 import { size } from './Reader'
-import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, reordered, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, withOrder, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, reordered, repeatText, stepsOf, TASK_MODES, tasksOnDay, withOrder, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
 /*
@@ -790,8 +790,7 @@ function TaskPage({
 
       <footer className="task-foot">
         <p className="task-source">
-          {whereKept(list, accounts)}
-          {list?.waiting ? <span className="muted"> {t('What you change in it waits until its server can be reached.')}</span> : list?.error && <span className="danger"> {list.error}</span>}
+          {list?.waiting ? <span className="muted">{t('What you change in it waits until its server can be reached.')}</span> : list?.error && <span className="danger">{list.error}</span>}
         </p>
         <button className="ghost small danger" title={titled(t('Delete the task'), key('task-delete'))} onClick={() => actions.remove(task)}>
           <Trash2 size={13} /> {t('Delete')} {key('task-delete') && <kbd>{key('task-delete')}</kbd>}

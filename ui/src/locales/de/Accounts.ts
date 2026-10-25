@@ -20,12 +20,12 @@ export default {
   'App-specific password': 'App-spezifisches Passwort',
   'App password': 'App-Passwort',
   'iCloud needs an app-specific password, not your Apple Account password': 'iCloud braucht ein app-spezifisches Passwort, nicht das Passwort deines Apple Accounts',
-  'Apple lets only its own apps use your Apple Account password. Other mail apps need an app-specific password.':
-    'Apple lässt nur eigene Apps das Passwort deines Apple Accounts nutzen. Andere Mail-Apps brauchen ein app-spezifisches Passwort.',
   'Sign in at account.apple.com, with your Apple Account.': 'Melde dich auf account.apple.com mit deinem Apple Account an.',
   'Open Sign-In and Security, then App-Specific Passwords.': 'Öffne „Anmeldung und Sicherheit“, dann „App-spezifische Passwörter“.',
   'Make one named Dispatch, and paste it here.': 'Erstelle eines namens Dispatch und füge es hier ein.',
   '{service} needs an app password, not your usual one': '{service} braucht ein App-Passwort, nicht dein übliches',
+  'Apple lets only its own apps use your Apple Account password. Other mail apps need an app-specific password.':
+    'Apple lässt nur eigene Apps das Passwort deines Apple Accounts nutzen. Andere Mail-Apps brauchen ein app-spezifisches Passwort.',
   '{service} doesn’t accept its website password in mail apps. Make an app password for Dispatch.':
     '{service} nimmt das Passwort der Website in Mail-Apps nicht an. Erstelle ein App-Passwort für Dispatch.',
   'This host': 'Dieser Anbieter',

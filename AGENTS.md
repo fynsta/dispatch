@@ -20,6 +20,20 @@ emptied draft not being saved), how often something is fetched, what happens in 
 API, protocol or format carries it, how a save or a card looks, that a button does what it says, that something asks
 first. A feature that is obvious once seen gets its key or command in the tables and lists, not a sentence.
 
+## Text in the app
+
+The same holds for hints, notices and tour steps in the app: one short sentence, or none, that tells the user
+something they need and wouldn't guess. Leave out:
+
+- where something is kept or who else sees it ("…where Gmail and your phone see it too", "…on this Mac alone");
+- what happens in the background: how often something is fetched, that it is downloaded once or checked, that it runs
+  while Dispatch is closed;
+- what a switch's "Off" does, or what its options already show;
+- why a provider doesn't allow something: say where it can be done instead ("Set in Outlook on the web"). Keep the
+  why where people stumble without it, such as Apple letting no other app use the Apple Account password;
+- a question that repeats the buttons below it;
+- a path into system settings, unless the user has to go there.
+
 ## Commands
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
