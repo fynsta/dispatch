@@ -42,6 +42,11 @@ describe('branches', () => {
     expect(snippets(tipsOf([plans, venue, book]))).toEqual(['book'])
   })
 
+  it('keeps the message a draft answers as the tip of its branch', () => {
+    const draft = mail({ messageId: '<d>', parents: ['<plans>', '<venue>'], snippet: 'draft', draft: true })
+    expect(snippets(tipsOf([plans, venue, draft]))).toEqual(['venue'])
+  })
+
   // Mail that names a later message as its parent, or whose Message-ID another has, makes a loop of answers.
   it('keeps every message in the tree and a tip when what they answer loops', () => {
     const a = mail({ messageId: '<a>', parents: ['<b>'], snippet: 'a' })

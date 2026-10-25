@@ -67,6 +67,8 @@ export function lanesOf(list: Summary[]) {
 
 /** The newest message of each branch, `list` oldest first: those nothing there answers, newest first. */
 export function tipsOf(list: Summary[]) {
-  const answered = new Set([...answeredBy(list).values()].map((m) => m.id))
-  return list.filter((m) => !answered.has(m.id) && !m.draft).reverse()
+  // A draft answers a message without ending its branch: that message is still the newest of it.
+  const sent = list.filter((m) => !m.draft)
+  const answered = new Set([...answeredBy(sent).values()].map((m) => m.id))
+  return sent.filter((m) => !answered.has(m.id)).reverse()
 }
