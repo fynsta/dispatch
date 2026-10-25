@@ -38,11 +38,11 @@ beforeEach(() => {
 afterEach(() => resetData())
 
 describe('blocking someone', () => {
-  it('makes a filter sending their mail to Trash in every account, and unblocking takes them away', async () => {
+  it('makes a filter sending their mail to Trash, read, in every account, and unblocking takes them away', async () => {
     hosts.rules[work.id] = [{ id: 'f0', when: { from: 'boss@work.example' }, then: { star: true } }]
     expect(await block(' Spam@Pushy.example ')).toEqual({ blocked: true, failed: [] })
-    expect(hosts.rules[work.id].at(-1)).toEqual({ id: 'f2', when: { sender: 'spam@pushy.example' }, then: { trash: true } })
-    expect(hosts.rules[home.id]).toEqual([{ id: 'f1', when: { sender: 'spam@pushy.example' }, then: { trash: true } }])
+    expect(hosts.rules[work.id].at(-1)).toEqual({ id: 'f2', when: { sender: 'spam@pushy.example' }, then: { trash: true, read: true } })
+    expect(hosts.rules[home.id]).toEqual([{ id: 'f1', when: { sender: 'spam@pushy.example' }, then: { trash: true, read: true } }])
     expect(settings().blocked).toEqual({ 'spam@pushy.example': [{ accountId: work.id, id: 'f2' }, { accountId: home.id, id: 'f1' }] })
 
     expect(await unblock('spam@pushy.example')).toEqual({ failed: [] })

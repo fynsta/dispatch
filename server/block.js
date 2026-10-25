@@ -3,7 +3,7 @@ import * as log from './log.js'
 import { deleteFilter, filters, saveFilter } from './mailbox.js'
 import { t } from './words.js'
 
-// Blocking someone: a filter in every account that sends their mail to Trash, made where the account keeps its filters
+// Blocking someone: a filter in every account that sends their mail to Trash, read, made where the account keeps its filters
 // (Gmail, Outlook, Sieve, or Dispatch for other hosts), so it works with Dispatch closed wherever the host runs it.
 // The filters made are kept by address in settings.blocked, { [address]: [{ accountId, id }] }, to take away on unblocking.
 
@@ -29,7 +29,7 @@ export async function block(address) {
         made.push(kept)
         continue
       }
-      const after = await saveFilter(account, { when: { sender: address }, then: { trash: true } })
+      const after = await saveFilter(account, { when: { sender: address }, then: { trash: true, read: true } })
       // The host answers with all its filters; the one made is the block among those that are new, never one the user had.
       const rule = after.rules.filter((r) => !before.has(r.id)).find(isBlock(address))
       if (rule) made.push({ accountId: account.id, id: rule.id })
