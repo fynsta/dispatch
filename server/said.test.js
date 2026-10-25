@@ -209,7 +209,7 @@ describe('reading what was said', () => {
     ['flights in may with a pdf', 'flight after:2026-05-01 before:2026-06-01 has:attachment'],
     ['in the inbox from @northwind.com', 'in:inbox from:@northwind.com'],
     ['find all unread mails from Ben in the inbox please', 'is:unread from:Ben in:inbox'],
-    ['zeig mir alle ungelesenen Nachrichten von Ben aus dem Posteingang', 'is:unread from:Ben aus in:inbox'],
+    ['zeig mir alle ungelesenen Nachrichten von Ben aus dem Posteingang', 'is:unread from:Ben in:inbox'],
     ['Anna lunch Friday', 'Anna lunch after:2026-10-16 before:2026-10-17'],
     // An OR and a minus mean what they do in any search, before words and terms this reading doesn't know.
     ['invoice OR rechnung OR faktura', 'invoice OR rechnung OR faktura'],
@@ -224,6 +224,25 @@ describe('reading what was said', () => {
     // A date after von, vom or from is the day, not a sender.
     ['Rechnung vom 3.10.2026', 'Rechnung after:2026-10-03 before:2026-10-04'],
     ['von 2026-10-01', 'after:2026-10-01 before:2026-10-02'],
+    // A day without its year is the last one that fell on it.
+    ['Mails vom 3.3.', 'after:2026-03-03 before:2026-03-04'],
+    ['mails am 12.10.', 'after:2026-10-12 before:2026-10-13'],
+    ['Rechnung vom 30.11.', 'Rechnung after:2025-11-30 before:2025-12-01'],
+    // A month of a year said apart is that month, not the year and a month of this one.
+    ['mails last year in march', 'after:2025-03-01 before:2025-04-01'],
+    ['Mails letztes Jahr im März', 'after:2025-03-01 before:2025-04-01'],
+    // Not, nicht, ohne and except turn who around.
+    ['not from anna', '-from:anna'],
+    ['nicht von Anna', '-from:Anna'],
+    ['mails except from Ben', '-from:Ben'],
+    ['unread mails not to Ben', 'is:unread -to:Ben'],
+    // German's "aus" is no word to search for, and "letztem" is "last".
+    ['Mails von Anna aus 2024', 'from:Anna after:2024-01-01 before:2025-01-01'],
+    ['Mails aus dem Archiv', 'in:archive'],
+    ['Mails seit letztem Montag', 'after:2026-10-19'],
+    // To someone after from someone is still to them.
+    ['from anna to bob', 'from:anna to:bob'],
+    ['mails from Anna to Ben', 'from:Anna to:Ben'],
   ])('%s → %s', (said, query) => {
     expect(read(said)).toBe(query)
   })

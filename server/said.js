@@ -25,7 +25,7 @@ const FILLER = set(
     'hat hatte haben bekommen erhalten gekriegt bekam welche welcher was wann wo wer bitte zum zur zu im am um auf in uber',
     'wegen bezuglich betreffend termin termine terminen veranstaltung veranstaltungen besprechung besprechungen gibt es ist',
     'sind war waren noch schon nur auch kann an gesendet geschickt verschickt geschrieben by this not last latest recent newest new',
-    'anything everything nothing organized organised organizes hosted organisiert happening planned geplant',
+    'aus anything everything nothing organized organised organizes hosted organisiert happening planned geplant',
   ].join(' '),
 )
 const ARTICLES = set('the a an any dem der den die einem einer einen ein eine')
@@ -53,8 +53,8 @@ const MONTHS = [
   'december dec dezember dez',
 ].map(set)
 const WEEKDAYS = ['sunday sonntag', 'monday montag', 'tuesday dienstag', 'wednesday mittwoch', 'thursday donnerstag', 'friday freitag', 'saturday samstag sonnabend'].map(set)
-const LAST = set('last letzte letzten letzter letztes vergangene vergangenen vergangener vergangenes previous vorige vorigen voriger voriges')
-const NEXT = set('next nachste nachsten nachster nachstes naechste naechsten coming upcoming kommende kommenden kommender kommendes bevorstehende anstehende')
+const LAST = set('last letzte letzten letzter letztes letztem vergangene vergangenen vergangener vergangenes vergangenem previous vorige vorigen voriger voriges vorigem')
+const NEXT = set('next nachste nachsten nachster nachstes nachstem naechste naechsten coming upcoming kommende kommenden kommender kommendes bevorstehende anstehende')
 // What is still to come, said alone: from today on.
 const COMING = set('coming upcoming kommende kommenden bevorstehende anstehende')
 const THIS = set('this diese dieser diesen diesem dieses current')
@@ -99,6 +99,9 @@ const SUBJECT = set('subject betreff titled called named')
 const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.flatMap((m) => [...m]), ...WEEKDAYS.flatMap((d) => [...d]), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
 // The terms of query.js; anything else before a colon is a word.
 const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid label filename larger smaller size list deliveredto category')
+
+// The words that say whose mail it is, and the term each is.
+const ROLES = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }
 
 const pad = (n) => String(n).padStart(2, '0')
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -208,7 +211,15 @@ export function understood(text, now = new Date()) {
         return { newer: `${k}${unit}`, next: unitAt + 1 }
       }
       if (unit && which === 'past') return { newer: `1${unit}`, next: unitAt + 1 }
-      if (unit) return { ...calendarUnit(unit, which === 'last' ? -1 : which === 'next' ? 1 : 0), next: unitAt + 1 }
+      if (unit) {
+        const found = calendarUnit(unit, which === 'last' ? -1 : which === 'next' ? 1 : 0)
+        // A month of that year, said after it: last year in March.
+        let at = unitAt + 1
+        if (['in', 'im'].includes(word(at))) at++
+        const named = unit === 'y' ? month(at, true) : -1
+        if (named >= 0) return { from: monthStart(found.from.getFullYear(), named), to: monthStart(found.from.getFullYear(), named + 1), next: at + 1 }
+        return { ...found, next: unitAt + 1 }
+      }
       const d = weekday(i + 1)
       if (d >= 0) {
         // Last Friday is before today; this Friday today or after it, next Friday after it.
@@ -244,6 +255,10 @@ export function understood(text, now = new Date()) {
     // 2026-10-01, 1.10.2026
     const exact = items[i].orig && dayOf(items[i].orig)
     if (exact) return { from: exact, to: plus(exact, 1), next: i + 1 }
+    // 3.10., as German writes a day of this year: the last one that fell on it.
+    // Only where a time is meant (vom, am, seit), as 12.50 alone is an amount.
+    const short = plainly && items[i].orig?.match(/^(\d{1,2})\.(\d{1,2})$/)
+    if (short && +short[2] >= 1 && +short[2] <= 12 && new Date(2000, +short[2] - 1, +short[1]).getMonth() === +short[2] - 1) return dayIn(+short[2] - 1, +short[1], i + 1)
     return null
 
     function dayIn(m, on, next) {
@@ -338,6 +353,15 @@ export function understood(text, now = new Date()) {
       continue
     }
 
+    // Not from Anna, nicht von Anna, except to Ben: who, turned around.
+    if (['not', 'nicht', 'except', 'ohne', 'without'].includes(w) && ROLES[word(i + 1)] && ROLES[word(i + 1)] !== 'with') {
+      const who = someone(i + 2)
+      if (who && !who.me && (ROLES[word(i + 1)] !== 'to' || /^[\p{Lu}@"]|@|\./u.test(items[i + 2].phrase ?? items[i + 2].orig))) {
+        take(who.next, `-${ROLES[word(i + 1)]}:${who.value}`)
+        continue
+      }
+    }
+
     // Attachments, with and without them.
     if (['with', 'mit'].includes(w) || WITHOUT.has(w)) {
       const at = ARTICLES.has(word(i + 1)) ? i + 2 : i + 1
@@ -424,12 +448,14 @@ export function understood(text, now = new Date()) {
     }
     // People: from, to, with, between, cc.
     const by = w === 'sent' || w === 'written' || w === 'geschickt' ? (['by', 'von'].includes(word(i + 1)) ? i + 1 : -1) : i
-    const role = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }[word(by)]
+    const role = ROLES[word(by)]
     if (role) {
       const who = someone(by + 1)
       // "an" and "to" before a word in small letters are no one (how to pay), but for mail sent to someone.
       const named = who && (who.me || /^[\p{Lu}@"]|@|\./u.test(items[by + 1].phrase ?? items[by + 1].orig))
-      const toWhom = !['an', 'to'].includes(word(by)) || named || TOWARDS.has(word(by - 1)) || TOWARDS.has(items[by - 1]?.word)
+      // Or right after who it is from: from anna to bob.
+      const afterFrom = used.has(by - 1) && /^(from|with|cc):/.test(terms.at(-1) ?? '')
+      const toWhom = !['an', 'to'].includes(word(by)) || named || afterFrom || TOWARDS.has(word(by - 1)) || TOWARDS.has(items[by - 1]?.word)
       if (who && toWhom) {
         if (who.me) take(who.next, ...(role === 'from' ? ['in:sent'] : []))
         else take(who.next, `${role}:${who.value}`)
