@@ -169,6 +169,12 @@ describe('layoutDay', () => {
       expect([placed.top, placed.height]).toEqual([600, 60])
     }
   })
+
+  it('draws an event in the hour the clocks show twice as long as it lasts', () => {
+    // 02:30 summer time to 02:30 winter time, on the clock the same minute, is an hour.
+    const [placed] = layoutDay([occurrence('2026-10-25T00:30:00.000Z', '2026-10-25T01:30:00.000Z')], new Date('2026-10-25T00:00'))
+    expect([placed.top, placed.height]).toEqual([150, 60])
+  })
 })
 
 describe('whenOf', () => {
@@ -187,5 +193,12 @@ describe('wall times in a zone', () => {
     expect(instantIn('2026-10-25', '12:00', 'Europe/Berlin').toISOString()).toBe('2026-10-25T11:00:00.000Z')
     expect(instantIn('2026-10-24', '12:00', 'Europe/Berlin').toISOString()).toBe('2026-10-24T10:00:00.000Z')
     expect(instantIn('2026-11-03', '09:15', 'Asia/Kolkata').toISOString()).toBe('2026-11-03T03:45:00.000Z')
+  })
+
+  it('takes the first time of a wall time the clocks show twice, in a zone ahead of UTC and one behind it alike', () => {
+    expect(instantIn('2026-10-25', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-10-25T00:30:00.000Z')
+    expect(instantIn('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe('2026-11-01T05:30:00.000Z')
+    // One the clocks skip is the hour on, as before.
+    expect(instantIn('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-03-29T01:30:00.000Z')
   })
 })

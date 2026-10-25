@@ -23,6 +23,8 @@ describe('instantAt', () => {
     expect(new Date(instantAt('2026-10-21', '09:00', 'Europe/Zurich')).toISOString()).toBe('2026-10-21T07:00:00.000Z')
     expect(new Date(instantAt('2026-10-26', '09:00', 'Europe/Zurich')).toISOString()).toBe('2026-10-26T08:00:00.000Z')
     expect(instantAt('2026-03-29', '02:30', 'Europe/Zurich')).toBeNull()
+    // A wall time the clocks show twice is its first time, as in iCalendar.
+    expect(new Date(instantAt('2026-10-25', '02:30', 'Europe/Zurich')).toISOString()).toBe('2026-10-25T00:30:00.000Z')
     expect(new Date(instantAt('2026-11-02', '09:00', 'America/New_York')).toISOString()).toBe('2026-11-02T14:00:00.000Z')
   })
 })

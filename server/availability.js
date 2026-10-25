@@ -1,4 +1,4 @@
-import { wallIn, wallMs } from './ical.js'
+import { instantOf, wallIn, wallMs } from './ical.js'
 
 /*
  * When someone may book time: the free times a booking link offers (see AVAILABILITY.md and booking.js), worked out from
@@ -56,9 +56,8 @@ const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
 export function instantAt(day, wall, zone, { forward = false } = {}) {
   const wanted = `${day.replace(/-/g, '')}T${wall.replace(':', '')}00`
   const asUtc = wallMs(wanted)
-  // The zone's offset at the time is how far its wall time is from UTC's; twice, as the offset may change between.
-  let guess = asUtc
-  for (let i = 0; i < 2; i++) guess = asUtc - (wallMs(wallIn(guess, zone)) - guess)
+  // The first time a wall time has, where the clocks show it twice (as iCalendar reads one); where they skip it, the hour on.
+  const guess = instantOf(asUtc, zone)
   // With `forward`, a wall time that doesn't happen is when the clocks have gone past it, as hours opening at midnight do.
   return wallIn(guess, zone) === wanted || forward ? guess : null
 }

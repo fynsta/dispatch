@@ -266,7 +266,7 @@ export function time(line, zones = []) {
 const formats = new Map()
 
 /** How far ahead of UTC a wall time `wall` (its digits read as UTC) is in an IANA zone, in ms; undefined for a zone it does not know. */
-function namedOffset(zone, wall) {
+export function namedOffset(zone, wall) {
   if (!formats.has(zone)) {
     try {
       formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }))
@@ -444,8 +444,13 @@ function yearlyRule(part, next) {
 /** A wall time as YYYYMMDDTHHMMSS, its digits read as UTC, in ms. */
 export const wallMs = (wall) => Date.UTC(+wall.slice(0, 4), +wall.slice(4, 6) - 1, +wall.slice(6, 8), +wall.slice(9, 11), +wall.slice(11, 13), +wall.slice(13, 15))
 
-/** The instant a wall time (ms, read as UTC) is in the IANA zone `zone`. */
+/**
+ * The instant a wall time (ms, read as UTC) is in the IANA zone `zone`: its first, where the clocks show it twice, and the
+ * hour on where they skip it (see namedOffset), as the times read from a calendar are.
+ */
 export function instantOf(wall, zone) {
+  const offset = namedOffset(zone, wall)
+  if (offset != null) return wall - offset
   let at = wall
   for (let i = 0; i < 2; i++) at = wall - (wallMs(wallIn(at, zone)) - at)
   return at

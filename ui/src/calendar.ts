@@ -93,7 +93,10 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = 15): 
     .filter((o) => onDay(o, day) && !isAllDay(o, day))
     .map((o) => {
       const top = minutes(msOf(o.start))
-      return { occurrence: o, top, bottom: Math.max(minutes(msOf(o.end)), top + shortest) }
+      // By the clock, an event in the hour that is shown twice ends at or before where it starts: it is as long as it lasts.
+      const [from, to] = [msOf(o.start), msOf(o.end)]
+      const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
+      return { occurrence: o, top, bottom: Math.max(end, top + shortest) }
     })
     .sort((a, b) => a.top - b.top || b.bottom - a.bottom)
   const placed: Placed[] = []
@@ -181,11 +184,15 @@ export function instantIn(date: string, time: string, zone = hereZone()) {
   const [y, mo, d] = date.split('-').map(Number)
   const [h, mi] = time.split(':').map(Number)
   const wall = Date.UTC(y, mo - 1, d, h, mi)
-  // The offset at the wall time read as UTC is near enough to find the instant, and the offset there is the right one.
   const offset = (instant: number) => {
     const w = wallOf(new Date(instant), zone)
     return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
   }
+  // A wall time the clocks show twice is its first time, as iCalendar reads one (server/ical.js, namedOffset): of the offsets
+  // a day either side, the largest that holds at the instant it gives.
+  const holding = [offset(wall - DAY), offset(wall + DAY)].filter((o) => offset(wall - o) === o)
+  if (holding.length) return new Date(wall - Math.max(...holding))
+  // One they skip is the hour on: the offset at the wall time read as UTC is near enough to find the instant.
   return new Date(wall - offset(wall - offset(wall)))
 }
 
