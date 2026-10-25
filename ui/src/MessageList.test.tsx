@@ -67,6 +67,13 @@ afterEach(() => {
 })
 
 describe('MessageList', () => {
+  it('says to assistive technology whether a conversation is starred, on a button named Star', () => {
+    const { rows } = setup(threadsOf([message({ subject: 'Other' }), message({ starred: true })]))
+    const [starred, plain] = rows().map((row) => within(row).getByRole('button', { name: 'Star', hidden: true }))
+    expect(starred).toHaveAttribute('aria-pressed', 'true')
+    expect(plain).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('shows a message by its sender’s full name, its subject and snippet', () => {
     const { rows } = setup(threadsOf([message({ subject: 'Lunch?', snippet: 'Are you free?' })]))
     const row = within(rows()[0])

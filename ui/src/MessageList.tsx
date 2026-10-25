@@ -261,7 +261,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
                   <Trash2 size={15} />
                 </button>
-                <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
+                <button title={titled(t('Star'), key('star'))} aria-label={t('Star')} aria-pressed={thread.starred} onClick={() => onStar(thread)}>
                   <Star size={14} className={thread.starred ? 'star' : undefined} />
                 </button>
               </span>
