@@ -1397,6 +1397,19 @@ describe('watch', () => {
     expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['New mail'])
   })
 
+  it('leaves out the rows of flags changed while it fetches, which have no message in them', async () => {
+    const account = imapAccount()
+    const onNew = vi.fn()
+    mail.watch(account, onNew)
+    await settle()
+    // A message moved back to the inbox is marked unread at once: the server's answer holds that FETCH as a row of its own.
+    host.flagRows = true
+    host.add('INBOX', { subject: 'Woken' })
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalled())
+    const arrived = onNew.mock.calls.flatMap(([, messages]) => messages)
+    expect(arrived.map((m) => m.subject)).toEqual(['Woken'])
+  })
+
   it('hands on mail again that it could not handle, with the next that arrives', async () => {
     const account = imapAccount()
     const onNew = vi.fn().mockRejectedValueOnce(new Error('Could not move it'))

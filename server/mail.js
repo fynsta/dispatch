@@ -788,7 +788,7 @@ export function arrivedSince(account, uidvalidity, uid) {
     if (now.uidvalidity !== uidvalidity || !status.messages || now.uidNext <= uid + 1) return { ...now, messages: [] }
     const fetched = await client.fetchAll(`${uid + 1}:*`, SUMMARY, { uid: true })
     // `n:*` always names the newest message, even one below n.
-    return { ...now, messages: await summaries(account, 'INBOX', fetched.filter((m) => m.uid > uid), { full: true }) }
+    return { ...now, messages: await summaries(account, 'INBOX', fetched.filter((m) => m.uid > uid && m.envelope), { full: true }) }
   })
 }
 
@@ -1519,7 +1519,8 @@ export function watch(account, onNew, onChange) {
       // The highest UID heard of, which a connection made after this one went down starts from. New mail is fetched by UID
       // above it: by the time it is fetched, mail that left before it may have changed its sequence numbers.
       const fetchNew = async (fetch, late) => {
-        const found = await fetch()
+        // ImapFlow's answer also holds rows the server sent unasked, as a flag changed meanwhile: a UID and flags, no message.
+        const found = (await fetch()).filter((m) => m.envelope)
         if (!found.length) return
         const top = found.reduce((most, m) => Math.max(most, m.uid), watcher.known ?? 0)
         const arrived = await summaries(account, 'INBOX', found, { full: true })

@@ -128,6 +128,8 @@ export class FakeHost {
     this.refuseExpunge = false
     this.failConnect = 0
     this.failOpen = 0
+    // Whether a fetch's answer also has the rows of flag changes the server sent unasked (see fetchAll).
+    this.flagRows = false
     // What the host answers every login with, refusing it, if set, as Gmail does past its connections an account may have.
     this.refuseLogin = null
     this.down = false
@@ -346,7 +348,10 @@ export class FakeImapFlow extends EventEmitter {
     this.record('fetchAll', range, query, options)
     const found = this.resolve(range, options.uid)
     this.hangUpOn(found, query)
-    return found.map((one) => this.fetched(one, query))
+    const rows = found.map((one) => this.fetched(one, query))
+    // As ImapFlow does, a FETCH the server sent unasked, of a flag changed meanwhile, is a row of the answer too: just a UID and flags.
+    if (this.host.flagRows) rows.push(...found.map(({ m, seq }) => ({ seq, uid: m.uid, flags: new Set(m.flags) })))
+    return rows
   }
 
   /** Hangs up, as Gmail does ("BYE System Error"), when `query` asks for what a message it can't read has (see store). */
