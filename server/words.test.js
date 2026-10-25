@@ -77,6 +77,8 @@ describe('words', () => {
     'mail.js: Connection not available',
     // Caught where it is thrown.
     'smime.js: not signed data',
+    // A sync of an account taken away ends with it, caught in the syncer, and never shown.
+    'sync.js: The sync was stopped.',
     // The page people book through asks for its times; bookpage.js speaks to them, in their browser's language.
     'index.js: This link is closed.',
   ])
