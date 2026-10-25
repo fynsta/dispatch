@@ -264,6 +264,17 @@ describe('has:task', () => {
     expect(matches(withTasks('has:task', []), { messageId: '<q4@acme.de>' })).toBe(false)
   })
 
+  it('keeps them out beside an OR as one term', () => {
+    const anna = { address: 'anna@example.com' }
+    for (const query of ['-has:task OR from:anna', 'from:anna OR -has:task']) {
+      expect(matches(withTasks(query, ids), { messageId: '<q4@acme.de>', from: anna })).toBe(true)
+      expect(matches(withTasks(query, ids), { messageId: '<lunch@ben.de>', from: anna })).toBe(true)
+      expect(matches(withTasks(query, ids), { messageId: '<q4@acme.de>', from: { address: 'ben@example.com' } })).toBe(false)
+      expect(matches(withTasks(query, ids), { messageId: '<other@ben.de>', from: { address: 'ben@example.com' } })).toBe(true)
+    }
+    expect(scope(withTasks('-has:task OR from:anna in:sent', ids)).places).toEqual(['sent'])
+  })
+
   it('leaves alone a query without it, and words that only start so', () => {
     expect(withTasks('has:attachment has:tasklist', ids)).toBe('has:attachment has:tasklist')
   })

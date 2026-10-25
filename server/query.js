@@ -79,10 +79,18 @@ export function scope(text) {
  * With no such mail, has:task finds nothing.
  */
 export function withTasks(text, ids) {
-  return text.replace(/(^|\s)(-?)has:tasks?(?=\s|$)/gi, (all, space, minus) => {
-    const terms = (ids.length ? ids : ['none@dispatch.invalid']).map((id) => `${minus}rfc822msgid:${id.replace(/^<|>$/g, '')}`)
-    return space + terms.join(minus ? ' ' : ' OR ')
+  const isTask = (t) => t.key === 'has' && /^tasks?$/i.test(t.value)
+  if (!tokens(text).some(isTask)) return text
+  const terms = (ids.length ? ids : ['none@dispatch.invalid']).map((id) => `rfc822msgid:${id.replace(/^<|>$/g, '')}`)
+  const groups = clauses(text).flatMap((group) => {
+    const others = group.filter((t) => !isTask(t)).map((t) => t.raw)
+    const any = group.some((t) => isTask(t) && !t.negated) ? terms : []
+    if (!group.some((t) => isTask(t) && t.negated)) return [[...others, ...any]]
+    // None of them is a term for each, all of which must hold: beside others that OR joins, each goes with them.
+    return terms.map((term) => [...others, ...any, `-${term}`])
   })
+  const places = tokens(text).filter((t) => t.key === 'in').map((t) => t.raw)
+  return [...groups.map((group) => group.join(' OR ')), ...places].join(' ')
 }
 
 /**
