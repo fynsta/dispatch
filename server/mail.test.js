@@ -1614,3 +1614,10 @@ describe('the images HTML shows from its own parts', () => {
     expect(mail.imageParts(related(...many), all)).toHaveLength(5)
   })
 })
+
+describe('Show original', () => {
+  it('reads 8-bit mail in an older charset as text, not as replacement characters', () => {
+    expect(mail.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'utf8'))).toBe('Subject: Grüße\r\n\r\nschön')
+    expect(mail.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
+  })
+})
