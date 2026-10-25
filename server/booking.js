@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { bookingData, saveBookingData } from './accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
+import { fold } from './fold.js'
 import * as log from './log.js'
 import { language, t } from './words.js'
 
@@ -32,10 +33,7 @@ export const randomLetters = (n) => Array.from({ length: n }, () => LETTERS[rand
 
 /** A new booking link: the start of a name, or 'o' for one message's, and six random letters. */
 export function linkId(name) {
-  const word = String(name ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const word = fold(name)
     .match(/[a-z]+/)?.[0]
     ?.slice(0, 16)
   return `${word || 'book'}-${randomLetters(6)}`

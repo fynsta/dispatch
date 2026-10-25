@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { SavedSearch } from './api'
 import { completions, recentOf, savedOf, savedShown, splitsIn, suggested, unreadIn, viewOf, wantsPeople, whenOf, withRecent } from './searches'
 
 const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
@@ -22,6 +23,12 @@ describe('saved searches', () => {
     expect(suggested([lunch, work], '')).toEqual([lunch, work])
     expect(suggested([lunch, work], 'BEN')).toEqual([work])
     expect(suggested([lunch, work], 'lun', 's1')).toEqual([])
+  })
+
+  it('folds what is typed and what is saved alike: ß as ss, accents off', () => {
+    const big: SavedSearch = { ...lunch, id: 's9', name: 'Größe Straße', query: 'from:jürgen' }
+    expect(suggested([big, work], 'strasse')).toEqual([big])
+    expect(suggested([big, work], 'JURGEN')).toEqual([big])
   })
 
   it('makes what a filter is for from a search, leaving out what no filter has', () => {

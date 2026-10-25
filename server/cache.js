@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { listAccounts, woken } from './accounts.js'
 import { actionOf } from './actions.js'
+import { fold as folded, variants } from './fold.js'
 import { ago, clauses, day } from './query.js'
 
 /*
@@ -16,7 +17,23 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 12
+const VERSION = 13
+// The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
+// looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
+const TEXT_INDEX = `
+  CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+  CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), fold(new.body));
+  END;
+  CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), fold(old.body));
+    DELETE FROM refs WHERE message = old.rowid;
+    DELETE FROM images WHERE message = old.rowid;
+  END;
+  CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), fold(old.body));
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), fold(new.body));
+  END;`
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -45,6 +62,10 @@ const MIGRATIONS = {
   10: "ALTER TABLE messages ADD COLUMN forwarded INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
   // Whom to answer, for a reply written while the server can't be reached; null for mail kept before, which is answered as before.
   11: 'ALTER TABLE messages ADD COLUMN reply_to TEXT',
+  // The index holds folded text, ß as ss and the like: made again from the messages kept.
+  12: `DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed; DROP TABLE text;
+      ${TEXT_INDEX}
+      INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), fold(body) FROM messages`,
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -98,19 +119,7 @@ const SCHEMA = `
   CREATE TABLE refs (message INTEGER NOT NULL, account TEXT NOT NULL, ref TEXT NOT NULL);
   CREATE INDEX refs_by_ref ON refs (account, ref);
   CREATE INDEX refs_by_message ON refs (message);
-  CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
-  CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
-    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
-  END;
-  CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
-    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-    DELETE FROM refs WHERE message = old.rowid;
-    DELETE FROM images WHERE message = old.rowid;
-  END;
-  CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
-    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
-  END;
+  ${TEXT_INDEX}
 `
 // The most a search answers with, per account.
 const FOUND = 200
@@ -507,7 +516,7 @@ export function putFiles(accountId, path, files) {
  * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known.
  */
 export function withAddress(accountId, address, skip = []) {
-  const list = address.match(/[\p{L}\p{N}]+/gu)
+  const list = folded(address).match(/[\p{L}\p{N}]+/gu)
   if (!db || !list) return []
   // The index finds the address's words in the people a message names; the address itself, in angle brackets, is then exact.
   const exact = like(`<${address}>`)
@@ -872,18 +881,23 @@ function matching(text, now, own = []) {
   return { sql: groups.map((g) => g.sql).join(' AND ') || '1', params: groups.flatMap((g) => g.params) }
 }
 
-/** Text as search compares it: without case and accents, whatever form of Unicode it came in; SQL's LIKE and lower() fold only ASCII. */
-export const folded = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+// Text is compared as fold.js folds it; SQL's LIKE and lower() fold only ASCII.
 const like = (value) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-const contains = (column, value) => ({ sql: `fold(${column}) LIKE ? ESCAPE '\\'`, params: [like(value)] })
+/** SQL for `expression` (folded text) holding `value`, or what ae, oe and ue stand for in it. */
+const likeAny = (expression, value) => {
+  const found = variants(value).map((v) => like(v))
+  return { sql: `(${found.map(() => `${expression} LIKE ? ESCAPE '\\'`).join(' OR ')})`, params: found }
+}
+const contains = (column, value) => likeAny(`fold(${column})`, value)
 
 /** Words, or a phrase, as FTS5 reads them: each quoted, so that nothing in them is FTS syntax; with `prefix` each may go on. */
 function words(text, prefix) {
-  // The index folds accents of a letter and its combining mark alike, but the words are cut at the mark: one form only.
-  const list = text.normalize('NFC').replace(/^"|"$/g, '').match(/[\p{L}\p{N}]+/gu) ?? []
+  // The index holds folded text, so what is looked for is folded as it was, and again as typed with ae, oe and ue for ä, ö and ü.
+  const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
   // Nothing to look for, as in a query of punctuation, finds nothing.
-  if (!list.length) return { sql: '0', params: [] }
-  const match = prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`
+  if (!lists[0].length) return { sql: '0', params: [] }
+  const found = lists.map((list) => (prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`))
+  const match = found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
   return { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] }
 }
 
@@ -893,7 +907,8 @@ function words(text, prefix) {
  */
 function whom(columns, value, own) {
   const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
-  return { sql: `(${columns.flatMap((column) => values.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => values.map(like)) }
+  const likes = values.flatMap((v) => variants(v).map(like))
+  return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
 }
 
 /** One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words); `own` the account's addresses, which `me` means. */
@@ -923,8 +938,10 @@ function term({ key, value, raw }, now, own = []) {
         params: [folded(value), folded(value).replace(/[\s/]/g, '-')],
       }
     // An attachment by its name, or part of it, as filename:pdf finds PDFs.
-    case 'filename':
-      return { sql: "EXISTS (SELECT 1 FROM json_each(messages.files) WHERE fold(json_extract(value, '$.name')) LIKE ? ESCAPE '\\')", params: [like(value)] }
+    case 'filename': {
+      const name = likeAny("fold(json_extract(value, '$.name'))", value)
+      return { sql: `EXISTS (SELECT 1 FROM json_each(messages.files) WHERE ${name.sql})`, params: name.params }
+    }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
     // Gmail's own: the message with that Message-ID, with or without its angle brackets. IS, so that a message without

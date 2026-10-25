@@ -14,9 +14,9 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `images`: the images the HTML of recent messages shows from the message's own parts, by Content-ID, decoded, one row each; they go with their message (a trigger), are carried with it when it moves, and leave with its account.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
-- `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
+- `text`: an FTS5 index of subject, people and plain text, folded by `fold.js` as it goes in (accents and case off, ß as ss, ø as o) and as what is looked for is, kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC, version 6 the pages mail points to, version 7 the images of recent mail); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC, version 6 the pages mail points to, version 7 the images of recent mail, version 12 the folded index, made again from the messages kept); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 

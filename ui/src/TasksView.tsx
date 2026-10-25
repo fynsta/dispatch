@@ -1,6 +1,7 @@
 import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { api, taskFileUrl, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from './api'
+import { has } from '../../server/fold.js'
 import { Sash } from './Sash'
 import { carriesFiles, read as readFile } from './Composer'
 import type { Command } from './Palette'
@@ -408,7 +409,7 @@ function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string
       { label: t('This weekend'), due: dayKey(weekend) },
       { label: t('Next week'), due: dayKey(monday) },
       { label: t('No day'), due: null },
-    ].filter((c) => !text.trim() || c.label.toLowerCase().includes(text.trim().toLowerCase())),
+    ].filter((c) => !text.trim() || has(c.label, text.trim())),
   ]
   useEffect(() => setIndex(0), [text])
 
@@ -468,7 +469,7 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
       ...(now.getHours() < 18 ? [{ label: t('This evening'), remind: at(now, 18).toISOString() }] : []),
       { label: t('Tomorrow morning'), remind: at(addDays(now, 1), 9).toISOString() },
       { label: t('No reminder'), remind: null },
-    ].filter((c) => !text.trim() || c.label.toLowerCase().includes(text.trim().toLowerCase())),
+    ].filter((c) => !text.trim() || has(c.label, text.trim())),
   ]
   useEffect(() => setIndex(0), [text])
 
@@ -523,7 +524,7 @@ function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: 
     ...[
       ...[...kept, ...presets].map((repeat) => ({ label: repeatText(repeat), repeat })),
       { label: t('Doesn’t repeat'), repeat: null },
-    ].filter((c) => !text.trim() || (c.label.toLowerCase().includes(text.trim().toLowerCase()) && c.repeat !== typed)),
+    ].filter((c) => !text.trim() || (has(c.label, text.trim()) && c.repeat !== typed)),
   ]
   useEffect(() => setIndex(0), [text])
 

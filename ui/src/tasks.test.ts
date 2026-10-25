@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Task, TaskList } from './api'
 import { setLanguage } from './i18n'
-import { dueCount, dueText, groupsOf, late, listFor, listName, reordered, repeatText, tasksByMail, tasksOnDay, withOrder } from './tasks'
+import { dueCount, dueText, groupsOf, late, listFor, listName, matches, reordered, repeatText, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from './times'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
@@ -25,6 +25,15 @@ const tasks = [
   task('Backup', { done: new Date(2026, 9, 22, 9).toISOString() }),
   task('Old', { done: '2026-10-01T09:00:00.000Z' }),
 ]
+
+describe('finding a task', () => {
+  it('takes every word, as search folds them: ß as ss, accents off', () => {
+    const t = task('Straße prüfen', { notes: 'Ærø Fähre' })
+    expect(matches(t, 'STRASSE pruefen')).toBe(true)
+    expect(matches(t, 'prufen aero')).toBe(true)
+    expect(matches(t, 'strasse bus')).toBe(false)
+  })
+})
 
 describe('groupsOf', () => {
   it('shows today what is overdue, then what is due today, timed first, with those done today folded', () => {

@@ -30,6 +30,14 @@ describe('matches', () => {
     expect(matches({ when: { attachment: true } }, message(2))).toBe(false)
   })
 
+  it('matches as search does: ß as ss, accents off, ae and ue for ä and ü', () => {
+    const big = message(3, { from: { name: 'Jürgen Müller', address: 'jm@example.de' }, subject: 'Die Straße' })
+    expect(matches({ when: { subject: 'strasse' } }, big)).toBe(true)
+    expect(matches({ when: { from: 'MUELLER' } }, big)).toBe(true)
+    expect(matches({ when: { from: 'jurgen' } }, big)).toBe(true)
+    expect(matches({ when: { subject: 'strase' } }, big)).toBe(false)
+  })
+
   it('matches a sender’s whole address only, in any case', () => {
     const from = (address) => message(2, { from: { name: 'Anne', address } })
     expect(matches({ when: { sender: 'anne@company.com' } }, from('Anne@Company.com'))).toBe(true)

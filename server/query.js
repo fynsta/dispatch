@@ -10,6 +10,8 @@
  * too, which `withTasks` turns into the Message-IDs of that mail before anything else reads the query.
  */
 
+import { fold as folded, has as hasText, variants } from './fold.js'
+
 const DAY = 24 * 3600_000
 const UNITS = { d: DAY, w: 7 * DAY, m: 30 * DAY, y: 365 * DAY }
 // What `in:` may name, as the role of the folder it means.
@@ -263,7 +265,6 @@ export function forGmail(text) {
     .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
 }
 
-const folded = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const named = (people) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
 
 /**
@@ -273,7 +274,7 @@ const named = (people) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p
  * of `own`, the account's addresses. For mail as it arrives, before it is kept.
  */
 export function matches(text, message, now = new Date(), own = []) {
-  const has = (haystack, needle) => folded(haystack).includes(folded(needle).replace(/^"|"$/g, ''))
+  const has = (haystack, needle) => hasText(haystack, needle.replace(/^"|"$/g, ''))
   const lists = { from: [message.from], to: [message.to, message.cc, message.bcc], cc: [message.cc], bcc: [message.bcc], with: [message.from, message.to, message.cc] }
   const people = { from: named(message.from), to: named(lists.to.flat().filter(Boolean)), cc: named(message.cc), bcc: named(message.bcc) }
   // `me`, as in to:me, is one of the account's own addresses, by the whole address.
@@ -284,10 +285,13 @@ export function matches(text, message, now = new Date(), own = []) {
   const shown = ` ${(folded(shows).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
   const words = (raw) => {
     const phrase = raw.replace(/^-/, '')
-    const list = folded(phrase).match(/[\p{L}\p{N}]+/gu) ?? []
-    if (!list.length) return false
-    // As the copy finds a bare word: as the start of a longer one, not inside it.
-    return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w) => shown.includes(` ${w}`))
+    // As the copy finds it: as typed, and as typed with ae, oe and ue for ä, ö and ü.
+    return variants(phrase).some((variant) => {
+      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
+      if (!list.length) return false
+      // As the copy finds a bare word: as the start of a longer one, not inside it.
+      return phrase.startsWith('"') ? shown.includes(` ${list.join(' ')} `) : list.every((w) => shown.includes(` ${w}`))
+    })
   }
   const one = ({ key, value, raw }) => {
     if (!value) return words(raw)
@@ -351,12 +355,14 @@ export function matchesEvent(text, event, now = new Date()) {
   const attendees = named(event.attendees ?? [])
   const all = folded([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
   const known = [...new Set(all.match(/[\p{L}\p{N}]+/gu) ?? [])]
-  const has = (haystack, needle) => folded(haystack).includes(folded(needle).replace(/^"|"$/g, ''))
+  const has = (haystack, needle) => hasText(haystack, needle.replace(/^"|"$/g, ''))
   const words = (raw) => {
     const phrase = raw.replace(/^-/, '')
-    const list = folded(phrase).match(/[\p{L}\p{N}]+/gu) ?? []
-    if (phrase.startsWith('"')) return (all.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ').includes(list.join(' '))
-    return list.every((w) => known.some((k) => k.startsWith(w)))
+    return variants(phrase).some((variant) => {
+      const list = variant.match(/[\p{L}\p{N}]+/gu) ?? []
+      if (phrase.startsWith('"')) return (all.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ').includes(list.join(' '))
+      return list.every((w) => known.some((k) => k.startsWith(w)))
+    })
   }
   const start = new Date(event.allDay || event.start.length === 10 ? `${event.start.slice(0, 10)}T00:00:00` : event.start)
   const one = ({ key, value, raw }) => {

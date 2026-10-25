@@ -308,6 +308,38 @@ describe('the copy of mail', () => {
     expect([...cache.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
   })
 
+  it('makes the index again for a copy whose index kept text as written, so ß is found by ss', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Die Straße', body: 'Größe' }), record({ uid: 2, subject: 'Other' })])
+    cache.close()
+    // Version 12 indexed text as written.
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec(`DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed; DROP TABLE text;
+      CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+      CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
+        INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
+      END;
+      CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
+        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+        DELETE FROM refs WHERE message = old.rowid;
+        DELETE FROM images WHERE message = old.rowid;
+      END;
+      CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
+        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+        INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
+      END;
+      INSERT INTO text (rowid, subject, people, body) SELECT rowid, subject, people, body FROM messages;
+      PRAGMA user_version = 12`)
+    db.close()
+    cache.open(dir)
+    expect(search('strasse')).toEqual(['Die Straße'])
+    expect(search('grosse')).toEqual(['Die Straße'])
+    // And it goes on being kept in step as messages change and go.
+    cache.put('a', 'INBOX', [record({ uid: 3, subject: 'Maß' })])
+    expect(search('mass')).toEqual(['Maß'])
+    cache.remove('a', 'INBOX', [3])
+    expect(search('mass')).toEqual([])
+  })
+
   it('starts again when the copy was made by another version', () => {
     cache.put('a', 'INBOX', [record({ uid: 1 })])
     cache.close()
@@ -522,6 +554,26 @@ describe('search in the copy', () => {
     const { first, all } = pages([{ path: 'INBOX' }])
     expect(first.left).toBe(1)
     expect(all).toHaveLength(201)
+  })
+
+  it('folds letters as it folds accents: ß is ss, ø is o, ae and ue stand for ä and ü', () => {
+    cache.put('a', 'INBOX', [
+      record({ subject: 'Die Größe der Straße', from: { name: 'Jürgen Müller', address: 'jm@example.de' }, body: 'Łódź und Ærø, ﬁnanzen', date: '2026-10-14T09:00:00.000Z' }),
+      record({ uid: 901, subject: 'Fjord', from: { name: 'Søren Mueller', address: 'sm@example.dk' }, attachment: true, date: '2026-10-15T09:00:00.000Z' }),
+    ])
+    cache.putFiles('a', 'INBOX', new Map([[901, [{ name: 'Übersicht.pdf', size: 1, type: 'application/pdf' }]]]))
+    expect(search('grosse')).toEqual(['Die Größe der Straße'])
+    expect(search('"der STRASSE"')).toEqual(['Die Größe der Straße'])
+    expect(search('subject:strasse')).toEqual(['Die Größe der Straße'])
+    expect(search('größe')).toEqual(['Die Größe der Straße'])
+    expect(search('lodz aero')).toEqual(['Die Größe der Straße'])
+    expect(search('finanzen')).toEqual(['Die Größe der Straße'])
+    expect(search('from:soren')).toEqual(['Fjord'])
+    expect(search('from:søren')).toEqual(['Fjord'])
+    // Typed as German is spelled without umlauts, it finds the letters with them and the words that spell them out.
+    expect(search('from:juergen')).toEqual(['Die Größe der Straße'])
+    expect(search('mueller')).toEqual(['Die Größe der Straße', 'Fjord'])
+    expect(search('filename:uebersicht')).toEqual(['Fjord'])
   })
 
   it('finds everything with no terms, newest first', () => {

@@ -1,3 +1,4 @@
+import { fold } from '../../server/fold.js'
 import type { VoiceLanguage } from './api'
 
 /**
@@ -128,12 +129,7 @@ const COMMON = new Set([...GERMAN, ...ENGLISH, ...'hi hey dear thanks thank yes 
  * Kathrin and Catherine, Schmidt and Smith come out the same. The first sound, then the consonants, each once.
  */
 export function soundOf(word: string): string {
-  let w = word
-    .toLowerCase()
-    .replace(/ß/g, 'ss')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z]/g, '')
+  let w = fold(word).replace(/[^a-z]/g, '')
   for (const [from, to] of [
     [/^kn/, 'n'],
     [/^wr/, 'r'],

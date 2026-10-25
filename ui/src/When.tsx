@@ -1,5 +1,6 @@
 import { Clock } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
+import { has } from '../../server/fold.js'
 import { t } from './i18n'
 import { describe, parse, type Choice } from './times'
 
@@ -11,7 +12,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
   const typed = term ? parse(term) : null
   const listed: (Choice & { typed?: boolean })[] = [
     ...(typed ? [{ label: describe(typed), at: typed, typed: true }] : []),
-    ...choices.filter((c) => c.label.toLowerCase().includes(term)),
+    ...choices.filter((c) => has(c.label, term)),
   ]
 
   useEffect(() => {

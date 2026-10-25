@@ -547,6 +547,15 @@ describe('turning Calendar and People off', () => {
   })
 })
 
+describe('finding a contact by what is written differently', () => {
+  it('folds ß and ss, ø and o, and ae and ä alike', () => {
+    const named = (name: string, address: string) => ({ ...people[0], name, address, organization: null, domain: null })
+    const list = [named('Jürgen Müller', 'jm@x.de'), named('Søren Strauß', 'ss@x.dk')]
+    expect(filterContacts(list, 'mueller').map((c) => c.address)).toEqual(['jm@x.de'])
+    expect(filterContacts(list, 'soren strauss').map((c) => c.address)).toEqual(['ss@x.dk'])
+  })
+})
+
 describe('finding a contact', () => {
   it('takes every word, in any of the name, address and organisation', () => {
     expect(filterContacts(people, 'anna acme').map((c) => c.address)).toEqual(['anna@acme.example'])

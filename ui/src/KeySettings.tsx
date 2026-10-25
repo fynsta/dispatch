@@ -1,5 +1,6 @@
 import { Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { has } from '../../server/fold.js'
 import { t, tx } from './i18n'
 import { byId, clashes, commanded, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, SHORTCUTS, type Keymap } from './keys'
 import { mac } from './platform'
@@ -87,7 +88,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   }
 
   const words = filter.trim().toLowerCase()
-  const shown = (id: string) => !words || label(id).toLowerCase().includes(words) || keymap[id].some((k) => spoken(k).toLowerCase() === words || k.toLowerCase() === words)
+  const shown = (id: string) => !words || has(label(id), words) || keymap[id].some((k) => spoken(k).toLowerCase() === words || k.toLowerCase() === words)
   const changed = Object.keys(changesOf(keymap)).length > 0
 
   return (

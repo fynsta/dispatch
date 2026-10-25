@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { fold, variants } from '../../server/fold.js'
 import { api, formatPerson, type Contact, type ContactGroup, type DirectoryPerson, type GroupAddress } from './api'
 import { isAddress, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from './groups'
@@ -56,13 +57,19 @@ const isTaken = (taken: Set<string>, address: string) => taken.has(address.toLow
 
 /** People whose name has a word starting with `text`, or whose address does; names and addresses that start with it come first. */
 export function suggest(list: Contact[], text: string, taken: Set<string>) {
-  const term = text.trim().toLowerCase()
-  if (!term) return []
+  const terms = variants(text.trim())
+  if (!terms[0]) return []
+  // As typed, and as typed with ae, oe and ue for ä, ö and ü; the better of the two.
   const rank = (c: Contact) => {
-    const name = c.name.toLowerCase()
-    if (name.startsWith(term) || c.address.startsWith(term)) return 0
-    if (name.split(/[\s.,'-]+/).some((word) => word.startsWith(term))) return 1
-    return term.length > 2 && c.address.includes(term) ? 2 : -1
+    const name = fold(c.name)
+    const address = fold(c.address)
+    const by = (term: string) => {
+      if (name.startsWith(term) || address.startsWith(term)) return 0
+      if (name.split(/[\s.,'-]+/).some((word) => word.startsWith(term))) return 1
+      return term.length > 2 && address.includes(term) ? 2 : -1
+    }
+    const found = terms.map(by).filter((r) => r >= 0)
+    return found.length ? Math.min(...found) : -1
   }
   return list
     .map((c) => ({ c, rank: rank(c) }))
@@ -74,12 +81,13 @@ export function suggest(list: Contact[], text: string, taken: Set<string>) {
 
 /** Contact groups with a word of their name starting with `text`, those starting with it first, leaving out those whose members are all in already. */
 export function suggestGroups(list: ContactGroup[], text: string, taken: Set<string>) {
-  const term = text.trim().toLowerCase()
-  if (!term) return []
+  const terms = variants(text.trim())
+  if (!terms[0]) return []
   const rank = (g: ContactGroup) => {
-    const name = g.name.toLowerCase()
-    if (name.startsWith(term)) return 0
-    return name.split(/[\s.,'-]+/).some((word) => word.startsWith(term)) ? 1 : -1
+    const name = fold(g.name)
+    const by = (term: string) => (name.startsWith(term) ? 0 : name.split(/[\s.,'-]+/).some((word) => word.startsWith(term)) ? 1 : -1)
+    const found = terms.map(by).filter((r) => r >= 0)
+    return found.length ? Math.min(...found) : -1
   }
   return list
     .map((g) => ({ g, rank: rank(g) }))
@@ -158,7 +166,7 @@ export function AddressInput({
   const others = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !known.some((k) => k.address === p.address)) : []
   // A group whose name starts with what was typed comes before the people; one with a later word of it, after them.
   const named = open ? suggestGroups(groupList, typed, taken) : []
-  const first = named.filter((g) => g.name.toLowerCase().startsWith(term.toLowerCase()))
+  const first = named.filter((g) => variants(term).some((v) => fold(g.name).startsWith(v)))
   const matches: Suggestion[] = [
     ...first.map((group) => ({ kind: 'group' as const, group })),
     ...[...known, ...others].map((person) => ({ kind: 'person' as const, person })),

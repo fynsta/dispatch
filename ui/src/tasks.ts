@@ -1,4 +1,5 @@
 import { hueOf, shortName, type Account, type Task, type TaskList } from './api'
+import { has } from '../../server/fold.js'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from './calendar'
 import { language, locale, phrase, t, tn } from './i18n'
 import { computer } from './platform'
@@ -132,9 +133,9 @@ export function withOrder(tasks: Task[], ids: string[]) {
 
 /** Whether a task matches what is typed to find it: every word in its title or notes. */
 export function matches(task: Task, text: string) {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const said = `${task.title} ${task.notes}`.toLowerCase()
-  return words.every((w) => said.includes(w))
+  const words = text.split(/\s+/).filter(Boolean)
+  const said = `${task.title} ${task.notes}`
+  return words.every((w) => has(said, w))
 }
 
 /**

@@ -1,4 +1,5 @@
 import { suggest } from './AddressInput'
+import { has } from '../../server/fold.js'
 import { CONTACTS, FEEDS, type Contact, type FilterWhen, type SavedSearch } from './api'
 import { phrase } from './i18n'
 import type { View } from './Sidebar'
@@ -41,8 +42,8 @@ export function savedOf(searches: SavedSearch[], name: string, query: string, vi
 
 /** The saved searches under the search field: those whose name or words have what is typed, all of them while nothing is. */
 export function suggested(searches: SavedSearch[], typed: string, shown?: string, most = 8): SavedSearch[] {
-  const text = typed.trim().toLowerCase()
-  return searches.filter((s) => s.id !== shown && (!text || s.name.toLowerCase().includes(text) || s.query.toLowerCase().includes(text))).slice(0, most)
+  const text = typed.trim()
+  return searches.filter((s) => s.id !== shown && (!text || has(s.name, text) || has(s.query, text))).slice(0, most)
 }
 
 /** A search's terms, as the server reads them: words, "phrases" and key:value, a term with spaces in quotes. */
@@ -133,8 +134,8 @@ export const wantsPeople = (text: string) => PEOPLE.test(text.match(/-?([^\s"]*)
 
 /** The searches typed lately, newest first, without the one shown or those saved, and those with what is typed. */
 export function recentOf(recent: string[], typed: string, searches: SavedSearch[], most = 5): string[] {
-  const text = typed.trim().toLowerCase()
-  return recent.filter((q) => q.toLowerCase() !== text && (!text || q.toLowerCase().includes(text)) && !searches.some((s) => s.query === q)).slice(0, most)
+  const text = typed.trim()
+  return recent.filter((q) => q.toLowerCase() !== text.toLowerCase() && (!text || has(q, text)) && !searches.some((s) => s.query === q)).slice(0, most)
 }
 
 /** `recent` with `query` the newest, once. */

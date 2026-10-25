@@ -1,4 +1,5 @@
 import { localRules, rulesRun, saveRulesRun } from './accounts.js'
+import { has as hasText } from './fold.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 
@@ -8,7 +9,7 @@ import * as mail from './mail.js'
  * the user puts back in the inbox later is left there.
  */
 
-const has = (text, part) => String(text ?? '').toLowerCase().includes(part.toLowerCase())
+const has = (text, part) => hasText(text, part)
 const person = (p) => `${p?.name ?? ''} <${p?.address ?? ''}>`
 
 /** Whether a message, as the list shows it, is one the filter is for. */

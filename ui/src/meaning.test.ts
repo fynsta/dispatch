@@ -77,5 +77,6 @@ describe('rank', () => {
 
   it('compares in lower case without accents', () => {
     expect(plain('Löschen Straße')).toBe('loschen strasse')
+    expect(plain('Ærø Łódź')).toBe('aero lodz')
   })
 })

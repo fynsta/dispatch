@@ -83,6 +83,21 @@ describe('AddressInput', () => {
     expect(options()).toEqual(['Annabel Leeannabel@example.org', 'Anna Schmidtanna@example.com', 'hannah@example.net'])
   })
 
+  it('folds as search does: ß and ss, ø and o, and ae, oe, ue for ä, ö, ü', () => {
+    const list = [
+      { name: 'Jürgen Müller', address: 'jm@example.de', weight: 1 },
+      { name: 'Søren Strauß', address: 'ss@example.dk', weight: 1 },
+      { name: 'Miller Smith', address: 'ms@example.com', weight: 1 },
+    ] as Contact[]
+    const found = (text: string) => module.suggest(list, text, new Set()).map((c) => c.address)
+    expect(found('mueller')).toEqual(['jm@example.de'])
+    expect(found('JURGEN')).toEqual(['jm@example.de'])
+    expect(found('soren')).toEqual(['ss@example.dk'])
+    expect(found('strauss')).toEqual(['ss@example.dk'])
+    expect(found('Strauß')).toEqual(['ss@example.dk'])
+    expect(module.suggestGroups([{ id: 'g', name: 'Größe Gruppe', members: [{ name: '', address: 'x@y.z' }] }] as ContactGroup[], 'grosse', new Set())).toHaveLength(1)
+  })
+
   it('suggests whom the company directories have after the people known, once typing pauses', async () => {
     const colleague = (name: string, address: string): DirectoryPerson => ({ name, addresses: [address], organization: 'Example GmbH', department: null, title: null })
     serve(people, [colleague('Anna Schmidt', 'anna@example.com'), colleague('Anneliese Brandt', 'a.brandt@example.com')])

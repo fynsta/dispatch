@@ -11,6 +11,8 @@
  * A name that starts with all that is typed comes first.
  */
 
+import { fold } from '../../server/fold.js'
+
 /** Words that mean the same to someone looking for a command, in English and German. A word typed finds the others. */
 export const WORDS: string[][] = [
   ['export', 'save', 'download', 'backup', 'exportieren', 'sichern', 'speichern', 'herunterladen', 'export'],
@@ -64,8 +66,8 @@ export const WORDS: string[][] = [
   ['default', 'standard', 'mailto'],
 ]
 
-/** Lower case, without accents, as words are compared: "Löschen" is "loschen". */
-export const plain = (s: string) => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '')
+/** Lower case, without accents, as words are compared: "Löschen" is "loschen", "Straße" "strasse" (see server/fold.js). */
+export const plain = (s: string) => fold(s)
 
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 

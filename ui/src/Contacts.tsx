@@ -1,5 +1,6 @@
 import { Ellipsis, Search, Settings2, Users, X } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { has } from '../../server/fold.js'
 import { displayName, type ContactGroup, type Correspondent } from './api'
 import { t, tn } from './i18n'
 import { shortDate } from './MessageList'
@@ -8,11 +9,11 @@ import { Empty } from './EmptyArt'
 
 /** The contacts whose name, address or organisation has every word of `filter`, in the order they came. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = filter.split(/\s+/).filter(Boolean)
   if (!words.length) return contacts
   return contacts.filter((c) => {
-    const text = [c.name, c.address, c.organization, c.domain].filter(Boolean).join(' ').toLowerCase()
-    return words.every((w) => text.includes(w))
+    const text = [c.name, c.address, c.organization, c.domain].filter(Boolean).join(' ')
+    return words.every((w) => has(text, w))
   })
 }
 
@@ -29,12 +30,12 @@ const nobody = { organization: null, title: null, domain: null, saved: true, cou
  * group whose name has every word shows whole; another shows only its members who match, and not at all with none.
  */
 export function groupRows(groups: ContactGroup[], contacts: Correspondent[], filter: string): ContactRow[] {
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = filter.split(/\s+/).filter(Boolean)
   const known = new Map(contacts.map((c) => [c.address, c]))
   const rows: ContactRow[] = []
   for (const group of groups) {
     const members = group.members.map((m): ContactRow => ({ ...(known.get(m.address) ?? { ...nobody, address: m.address, name: m.name }), inGroup: group.id }))
-    const whole = words.every((w) => group.name.toLowerCase().includes(w))
+    const whole = words.every((w) => has(group.name, w))
     const shown = whole ? members : filterContacts(members, filter)
     // A group of no one yet shows by its name, to put people in.
     if (shown.length || (whole && !members.length)) rows.push({ ...nobody, address: '', name: group.name, group }, ...shown)

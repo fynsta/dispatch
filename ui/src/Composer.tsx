@@ -1,5 +1,6 @@
 import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { fold } from '../../server/fold.js'
 import { AllowAccess } from './Access'
 import { AddressInput, loadGroups } from './AddressInput'
 import { Availability } from './Availability'
@@ -756,7 +757,7 @@ export function Composer(props: Props) {
   }
 
   // Snippets and templates: `;` and the start of a name, at the start of a word, offers those with that name.
-  const startsWith = (name: string) => typing && name.toLowerCase().startsWith(typing.name.toLowerCase())
+  const startsWith = (name: string) => typing && fold(name).startsWith(fold(typing.name))
   const offered: Offer[] = typing
     ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
     : []

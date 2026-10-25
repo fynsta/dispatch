@@ -208,6 +208,12 @@ describe('matches', () => {
   }
   const finds = (query) => matches(query, message, now)
 
+  it('folds letters as the copy does: ß as ss, ae and ue for ä and ü', () => {
+    const big = { ...message, subject: 'Die Größe der Straße', from: { name: 'Jürgen Müller', address: 'jm@example.de' } }
+    for (const query of ['grosse', '"der strasse"', 'subject:STRASSE', 'from:jurgen', 'from:juergen', 'mueller', 'from:müller']) expect(matches(query, big, now), query).toBe(true)
+    expect(matches('from:miller', big, now)).toBe(false)
+  })
+
   it('finds a bare word as the start of a longer one, as the copy does, and not inside it', () => {
     expect(finds('lun')).toBe(true)
     expect(finds('unch')).toBe(false)
@@ -326,9 +332,9 @@ describe('matchesEvent', () => {
     ['review moon', ['review']],
     ['quarterly', ['review']],
     ['meet.example.com', ['review']],
-    ['joerg', []],
+    ['joerg', ['cafe']],
     ['jorg', ['cafe']],
-    ['grossenwahn', []],
+    ['grossenwahn', ['cafe']],
     ['größenwahn', ['cafe']],
     ['groß', ['cafe']],
     ['kaffee', ['cafe']],

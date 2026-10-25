@@ -1,7 +1,9 @@
 /*
- * Find and replace in the composer's text, as it shows: where what is looked for is, and the edit that replaces it. Case is ignored
- * unless asked for; letters with accents are only themselves, so "e" finds no "é".
+ * Find and replace in the composer's text, as it shows, and find in the conversation read: where what is looked for is, and the
+ * edit that replaces it. Case is ignored unless asked for, and so are accents and the like ("strasse" finds Straße, "e" finds
+ * "é"; see server/fold.js); asked to match case, a letter is only itself.
  */
+import { foldMap } from '../../server/fold.js'
 import type { Edit } from './rich'
 
 export type Match = [start: number, end: number]
@@ -9,12 +11,16 @@ export type Match = [start: number, end: number]
 /** Every place `query` is in `text`, from the start, none overlapping another. */
 export function matchesIn(text: string, query: string, matchCase = false): Match[] {
   if (!query) return []
-  const haystack = matchCase ? text : text.toLowerCase()
-  const needle = matchCase ? query : query.toLowerCase()
-  // Lowercasing keeps lengths for all but a few letters, such as İ; where it doesn't, it is matched as typed.
-  if (haystack.length !== text.length || needle.length !== query.length) return matchesIn(text, query, true)
   const found: Match[] = []
-  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) found.push([at, at + needle.length])
+  if (matchCase) {
+    for (let at = text.indexOf(query); at >= 0; at = text.indexOf(query, at + query.length)) found.push([at, at + query.length])
+    return found
+  }
+  // Folding changes lengths (ß is ss), so what is found in the folded text is placed in the text as written.
+  const { text: haystack, from } = foldMap(text)
+  const needle = foldMap(query).text
+  if (!needle) return []
+  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) found.push(from(at, at + needle.length))
   return found
 }
 

@@ -66,6 +66,7 @@ describe('links', () => {
   it('makes names of random letters that can’t be mistaken', () => {
     expect(booking.linkId('Fynn Starke')).toMatch(/^fynn-[2-9a-hjkmnp-z]{6}$/)
     expect(booking.linkId('Ölçer')).toMatch(/^olcer-/)
+    expect(booking.linkId('Größe Ørsted')).toMatch(/^grosse-/)
     expect(booking.linkId('')).toMatch(/^book-/)
     expect(booking.randomLetters(20)).toMatch(/^[2-9a-hjkmnp-z]{20}$/)
   })

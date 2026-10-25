@@ -23,6 +23,20 @@ describe('matchesIn', () => {
   it('keeps places right where lowercasing would move them', () => {
     expect(matchesIn('İstanbul, Paris', 'Paris')).toEqual([[10, 15]])
   })
+
+  it('ignores accents and what letters are written as, unless asked to match case, and places what it finds as written', () => {
+    expect(matchesIn('Die Straße, die Strasse', 'strasse')).toEqual([
+      [4, 10],
+      [16, 23],
+    ])
+    expect(matchesIn('Café und Cafe\u0301', 'cafe')).toEqual([
+      [0, 4],
+      [9, 14],
+    ])
+    expect(matchesIn('Straße, Strasse', 'Strasse', true)).toEqual([[8, 15]])
+    expect(matchesIn('Ærø Łódź', 'lodz')).toEqual([[4, 8]])
+    expect(matchesIn('eﬃcient', 'ffi')).toEqual([[1, 2]])
+  })
 })
 
 describe('nearest', () => {
