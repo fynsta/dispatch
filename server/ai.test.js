@@ -47,6 +47,11 @@ describe('Settings → AI', () => {
     expect(dataFile('secrets.json')).not.toHaveProperty(['ai:anthropic'])
   })
 
+  it('knows no provider by the name of something every object has', () => {
+    expect(() => ai.change({ provider: 'constructor' })).toThrow('doesn’t know that provider')
+    expect(() => ai.change({ provider: '__proto__' })).toThrow('doesn’t know that provider')
+  })
+
   it('keeps a key for each provider, and gives another provider its own default model', () => {
     ai.change({ on: true, provider: 'anthropic', key: 'sk-ant-1111' })
     expect(ai.change({ provider: 'openai' })).toMatchObject({ provider: 'openai', model: null, key: null, ready: false })

@@ -120,6 +120,23 @@ describe('a settings file', () => {
     expect(() => importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 2 }))).toThrow('newer Dispatch')
   })
 
+  it('leaves out what a hand-made file has of the wrong kind, rather than stopping half way', () => {
+    const result = importSettings(
+      JSON.stringify({
+        kind: 'dispatch-settings',
+        version: 1,
+        settings: null,
+        templates: [{ subject: 'no name' }, null, template('kept')],
+        filters: [],
+        calendars: { subscriptions: 'x', names: [], hidden: 'abc' },
+        accounts: [null, 5],
+      }),
+    )
+    expect(result).toMatchObject({ settings: 0, templates: 1 })
+    expect(templates().map((t) => t.name)).toEqual(['kept'])
+    expect(calendarChoices().hidden).toEqual([])
+  })
+
   it('takes only the settings that travel, whatever else a file says', () => {
     importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { server: { url: 'https://evil.example' }, spotlight: true, listOrder: 'oldest' } }))
     expect(settings()).toEqual({ listOrder: 'oldest' })

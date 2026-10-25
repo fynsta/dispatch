@@ -40,14 +40,18 @@ export function program() {
 
 const running = (given) => /^https?:\/\//.test(given ?? '')
 
+/** A model by its name, which a request gives: none for a name that isn't one of MODELS' own, such as "constructor". */
+const modelOf = (name) => (Object.hasOwn(MODELS, name) ? MODELS[name] : undefined)
+
 /** Where a model is kept. */
 export const pathOf = (name) => join(folder(), MODELS[name].file)
 
 /** Whether a model is here, whole. */
 export function has(name) {
   if (running(program())) return true
-  const path = MODELS[name] && pathOf(name)
-  return Boolean(path && existsSync(path) && statSync(path).size === MODELS[name].size)
+  const model = modelOf(name)
+  const path = model && pathOf(name)
+  return Boolean(path && existsSync(path) && statSync(path).size === model.size)
 }
 
 /** Each model, with whether it is here. */
@@ -55,8 +59,9 @@ export const models = () => Object.fromEntries(Object.entries(MODELS).map(([name
 
 /** Removes a model, as Settings does. */
 export function remove(name) {
+  if (!modelOf(name)) return
   stop()
-  if (MODELS[name]) rmSync(pathOf(name), { force: true })
+  rmSync(pathOf(name), { force: true })
 }
 
 /**
@@ -64,7 +69,7 @@ export function remove(name) {
  * SHA-256 is the one expected. `source` stands in for Hugging Face in tests.
  */
 export async function download(name, onProgress, signal, source = process.env.DISPATCH_MODELS ?? SOURCE) {
-  const model = MODELS[name]
+  const model = modelOf(name)
   if (!model) throw new Error(t('Dispatch doesn’t know that model.'))
   if (has(name)) return
   mkdirSync(folder(), { recursive: true })

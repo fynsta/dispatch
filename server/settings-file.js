@@ -98,7 +98,16 @@ export function importSettings(text) {
     const id = here.get(email.toLowerCase())
     if (id) json = json.replaceAll(`[account:${email}]`, () => id)
   }
-  const { accounts: theirs = [], settings: brought = {}, templates: kept = [], filters = {}, calendars = {}, feeds } = JSON.parse(json)
+  const given = JSON.parse(json)
+  // A file written or mended by hand may hold the wrong kind of thing anywhere: what is not of the kind is left out, before anything is taken.
+  const objectOf = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+  const listOf = (value) => (Array.isArray(value) ? value : [])
+  const theirs = listOf(given.accounts).filter((a) => a && typeof a === 'object')
+  const brought = objectOf(given.settings)
+  const kept = listOf(given.templates).filter((x) => x && typeof x === 'object' && typeof x.name === 'string')
+  const filters = objectOf(given.filters)
+  const calendars = objectOf(given.calendars)
+  const { feeds } = given
 
   const changes = Object.fromEntries(Object.entries(brought).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
   updateSettings(changes)
@@ -119,10 +128,10 @@ export function importSettings(text) {
   const now = calendarChoices()
   const urls = new Set(now.subscriptions.map((s) => s.url))
   saveCalendarChoices({
-    subscriptions: [...now.subscriptions, ...(choices.subscriptions ?? []).filter((s) => !urls.has(s.url))],
-    names: { ...now.names, ...choices.names },
-    colors: { ...now.colors, ...choices.colors },
-    hidden: [...new Set([...now.hidden, ...(choices.hidden ?? [])])],
+    subscriptions: [...now.subscriptions, ...listOf(choices.subscriptions).filter((s) => s && typeof s.url === 'string' && !urls.has(s.url))],
+    names: { ...now.names, ...objectOf(choices.names) },
+    colors: { ...now.colors, ...objectOf(choices.colors) },
+    hidden: [...new Set([...now.hidden, ...listOf(choices.hidden)])],
   })
 
   return { settings: Object.keys(changes).length, templates: fresh.length, missing, opml: typeof feeds === 'string' ? feeds : '' }

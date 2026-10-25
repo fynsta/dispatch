@@ -148,6 +148,14 @@ describe('Settings → Writing → Dictation', () => {
     expect(() => voice.listen({ language: 'en' }, () => {})).toThrow('Pick how Dispatch hears you first.')
   })
 
+  it('knows no speech provider, language or model by the name of something every object has', () => {
+    expect(() => voice.change({ provider: 'constructor' })).toThrow('doesn’t know that speech provider')
+    expect(voice.change({ languages: ['constructor', 'de'] }).languages).toEqual(['de'])
+    expect(whisper.has('constructor')).toBe(false)
+    expect(() => whisper.remove('constructor')).not.toThrow()
+    expect(() => whisper.remove('__proto__')).not.toThrow()
+  })
+
   it('uses Apple’s recognition on a Mac with the helper, unless something else is picked', () => {
     process.env.DISPATCH_SPEECH_HELPER = '/somewhere/dispatch-speech'
     expect(voice.state()).toMatchObject({ engine: 'apple', needs: null })

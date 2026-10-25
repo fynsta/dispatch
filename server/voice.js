@@ -25,7 +25,8 @@ import { t } from './words.js'
  * design.
  */
 
-const LOCALES = { en: 'en-US', de: 'de-DE' }
+// Null-prototyped: a language comes from a request, and "constructor" is none.
+const LOCALES = Object.assign(Object.create(null), { en: 'en-US', de: 'de-DE' })
 const month = () => new Date().toISOString().slice(0, 7)
 const config = () => settings().voice ?? {}
 
@@ -142,7 +143,7 @@ export function change({ key, ...changes }) {
   if (changes.tidy === 'ask' || changes.tidy === 'always') next.tidy = changes.tidy
   if (Array.isArray(changes.languages)) next.languages = [...new Set(changes.languages.filter((l) => LOCALES[l]))].slice(0, 2)
   if (changes.provider !== undefined && changes.provider !== next.provider) {
-    if (!speech.PROVIDERS[changes.provider]) throw new Error(t('Dispatch doesn’t know that speech provider.'))
+    if (!Object.hasOwn(speech.PROVIDERS, changes.provider)) throw new Error(t('Dispatch doesn’t know that speech provider.'))
     next.provider = changes.provider
     next.providerModel = null
   }

@@ -112,7 +112,7 @@ export function change({ key, ...changes }) {
   const next = { ...before }
   if (typeof changes.on === 'boolean') next.on = changes.on
   if (changes.provider !== undefined && changes.provider !== before.provider) {
-    if (!PROVIDERS[changes.provider]) throw new Error(t('Dispatch doesn’t know that provider.'))
+    if (!Object.hasOwn(PROVIDERS, changes.provider)) throw new Error(t('Dispatch doesn’t know that provider.'))
     next.provider = changes.provider
     next.model = PROVIDERS[changes.provider].model ?? null
     next.quick = PROVIDERS[changes.provider].quick ?? null
