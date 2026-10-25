@@ -211,6 +211,19 @@ describe('reading what was said', () => {
     ['find all unread mails from Ben in the inbox please', 'is:unread from:Ben in:inbox'],
     ['zeig mir alle ungelesenen Nachrichten von Ben aus dem Posteingang', 'is:unread from:Ben aus in:inbox'],
     ['Anna lunch Friday', 'Anna lunch after:2026-10-16 before:2026-10-17'],
+    // An OR and a minus mean what they do in any search, before words and terms this reading doesn't know.
+    ['invoice OR rechnung OR faktura', 'invoice OR rechnung OR faktura'],
+    ['from:anna OR from:ben', 'from:anna OR from:ben'],
+    ['OR invoice OR OR', 'invoice'],
+    ['invoice -draft -label:work', 'invoice -draft -label:work'],
+    // A month's name is a person's first name before a surname.
+    ['mails from Jan Müller', 'from:"Jan Müller"'],
+    ['from April Smith last week', 'from:"April Smith" after:2026-10-12 before:2026-10-19'],
+    ['von Mai Müller', 'from:"Mai Müller"'],
+    ['mails from May', 'after:2026-05-01 before:2026-06-01'],
+    // A date after von, vom or from is the day, not a sender.
+    ['Rechnung vom 3.10.2026', 'Rechnung after:2026-10-03 before:2026-10-04'],
+    ['von 2026-10-01', 'after:2026-10-01 before:2026-10-02'],
   ])('%s → %s', (said, query) => {
     expect(read(said)).toBe(query)
   })
@@ -239,6 +252,12 @@ describe('what a model writes, in Dispatch’s words', () => {
     ['on:2026-10-01', 'after:2026-10-01 before:2026-10-02'],
     ['on:someday', 'on:someday'],
     ['from:anna is:unread', 'from:anna is:unread'],
+    // Every alternative keeps its OR, and phrases are not cut at their spaces.
+    ['invoice OR rechnung OR faktura', 'invoice OR rechnung OR faktura'],
+    ['from:a OR from:b OR from:c', 'from:a OR from:b OR from:c'],
+    ['filename:pdf OR filename:doc', 'has:attachment OR has:attachment'],
+    ['"a b" "a c" a', '"a b" "a c" a'],
+    ['-from:news invoice invoice', '-from:news invoice'],
   ])('%s → %s', (written, query) => {
     expect(tidied(written)).toBe(query)
   })

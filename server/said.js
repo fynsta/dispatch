@@ -98,7 +98,7 @@ const SUBJECT = set('subject betreff titled called named')
 // Words that end a name: anything this reading knows.
 const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.flatMap((m) => [...m]), ...WEEKDAYS.flatMap((d) => [...d]), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
 // The terms of query.js; anything else before a colon is a word.
-const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid')
+const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid label filename larger smaller size list deliveredto category')
 
 const pad = (n) => String(n).padStart(2, '0')
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -116,7 +116,8 @@ const quoted = (value) => (/\s/.test(value) ? `"${value}"` : value)
 export function understood(text, now = new Date()) {
   const items = []
   for (const token of tokens(text.replace(/^\s*\?/, ''))) {
-    if (token.key && token.value && OPERATORS.has(token.key)) items.push({ term: token.raw })
+    // An OR between words, and a minus before one, mean what they do in any search.
+    if (token.raw === 'OR' || (token.key && token.value && OPERATORS.has(token.key)) || (!token.key && /^-[\p{L}\p{N}]/u.test(token.raw))) items.push({ term: token.raw })
     else if (!token.key && token.raw.replace(/^-/, '').startsWith('"')) items.push({ phrase: token.raw })
     else
       for (const piece of token.raw.split(/\s+/)) {
@@ -151,6 +152,8 @@ export function understood(text, now = new Date()) {
     return w && /^\d{1,2}$/.test(w) && +w >= 1 && +w <= 31 ? +w : null
   }
   const yearAt = (i) => (/^(19|20)\d\d$/.test(word(i) ?? '') ? +word(i) : null)
+  /** A month's name that is a person's first name here: April, May, Jan, August, Mai, followed by a capitalised name. */
+  const namedMonth = (i) => MONTHS.some((m) => m.has(word(i))) && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test(items[i + 1].orig) && !KNOWN.has(items[i + 1].word) && yearAt(i + 1) == null
 
   /**
    * A time said from `i`: { from, to } (to the day after its end), or { newer } or { older } as query.js's 3d, 2w;
@@ -160,7 +163,9 @@ export function understood(text, now = new Date()) {
     let w = word(i)
     if (w == null) return null
     // On, in, during, the …
-    if (['in', 'im', 'on', 'am', 'during', 'wahrend', 'from'].includes(w)) {
+    if (['in', 'im', 'on', 'am', 'during', 'wahrend', 'from', 'von', 'vom'].includes(w)) {
+      // From May Smith, von Jan Müller: someone, whom the people below read.
+      if (['from', 'von', 'vom'].includes(w) && namedMonth(i + 1)) return null
       const after = when(ARTICLES.has(word(i + 1)) ? i + 2 : i + 1, true)
       return after ?? null
     }
@@ -227,7 +232,7 @@ export function understood(text, now = new Date()) {
     // 1. Oktober, 1 October 2025, October 1st, März, March 2025.
     const date = dayNumber(i)
     if (date && month(i + 1, true) >= 0) return dayIn(month(i + 1, true), date, i + 2)
-    const m = month(i, plainly || yearAt(i + 1) != null || dayNumber(i + 1) != null)
+    const m = !plainly && namedMonth(i) ? -1 : month(i, plainly || yearAt(i + 1) != null || dayNumber(i + 1) != null)
     if (m >= 0) {
       const on = dayNumber(i + 1)
       if (on) return dayIn(m, on, i + 2)
@@ -286,7 +291,8 @@ export function understood(text, now = new Date()) {
     if (ME.has(w)) return { me: true, next: i + 1 }
     const orig = items[i].orig.replace(/['’]s$/i, '')
     if (/@|^[\w-]+(\.[\w-]+)+$/.test(orig) && !/^\d/.test(orig)) return { value: orig.toLowerCase(), next: i + 1 }
-    if (KNOWN.has(w) || /^\d+$/.test(w)) return null
+    // A month's name followed by a surname is a person; a date, 3.10.2026, is none.
+    if ((KNOWN.has(w) && !namedMonth(i)) || /^\d+$/.test(w) || dayOf(orig)) return null
     const names = [orig]
     let next = i + 1
     while (word(next) != null && /^\p{Lu}\p{L}*$/u.test(items[next].orig.replace(/['’]s$/i, '')) && !KNOWN.has(word(next))) {
@@ -451,7 +457,11 @@ export function understood(text, now = new Date()) {
     if (FILLER.has(w)) continue
     terms.push(stem(item.orig))
   }
-  const query = [...new Set(terms)].join(' ')
+  // Each term once, and the ORs that join two terms, none at an end or doubled where what they joined was left out.
+  const joined = terms.filter((t, i) => t === 'OR' || terms.indexOf(t) === i)
+  while (joined[0] === 'OR') joined.shift()
+  while (joined.at(-1) === 'OR') joined.pop()
+  const query = joined.filter((t, i) => t !== 'OR' || joined[i - 1] !== 'OR').join(' ')
   return { query: query || text.replace(/^\s*\?/, '').trim(), read: terms.some((t) => /^-?[a-z_]+:/.test(t)) }
 }
 
@@ -472,7 +482,7 @@ function stem(word) {
  * of mail sent to many are is:bulk, is:important is starred, older: and newer: are before: and after:, and on: is that day.
  */
 export function tidied(query) {
-  return query
+  const replaced = query
     .replace(/(^|\s)(-?)filename:("[^"]*"|\S+)/gi, '$1$2has:attachment')
     .replace(/(^|\s)(-?)has:(pdf|document|spreadsheet|presentation|drive|youtube|files?|attachments?|image|images|photos?)\b/gi, '$1$2has:attachment')
     .replace(/(^|\s)(-?)category:(promotions|updates|forums|social)\b/gi, '$1$2is:bulk')
@@ -483,8 +493,9 @@ export function tidied(query) {
       const at = dayOf(value)
       return at ? `${space}after:${iso(at)} before:${iso(plus(at, 1))}` : all
     })
-    .split(/\s+/)
-    .filter((term, i, all) => term && all.indexOf(term) === i)
-    .join(' ')
+  return withoutRepeats(tokens(replaced).map((t) => t.raw))
 }
+
+/** Terms joined by spaces, each once, but for those an OR joins, which are alternatives, and the ORs themselves. */
+const withoutRepeats = (terms) => terms.filter((term, i) => term === 'OR' || terms.indexOf(term) === i || terms[i - 1] === 'OR' || terms[i + 1] === 'OR').join(' ')
 

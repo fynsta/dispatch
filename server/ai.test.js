@@ -308,6 +308,12 @@ describe('what Ask your mail asks', () => {
     expect(querying('find my lease', { many: true, now: new Date('2026-10-22T12:00:00Z') }).system).toContain('(2026-10-22)')
   })
 
+  it('keeps the ORs and minuses of what the model answered', () => {
+    expect(queriesIn('invoice OR rechnung OR faktura')).toEqual(['invoice OR rechnung OR faktura'])
+    expect(queriesIn('-from:newsletter invoice\n- "lease end"')).toEqual(['-from:newsletter invoice', '"lease end"'])
+    expect(queriesIn('"lease end" "lease start"')).toEqual(['"lease end" "lease start"'])
+  })
+
   it('reads Gmail’s words a model writes as Dispatch’s', () => {
     expect(queriesIn('filename:pdf from:anna\ncategory:promotions\nhas:pdf from:anna')).toEqual(['has:attachment from:anna', 'is:bulk'])
   })

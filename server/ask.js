@@ -114,7 +114,7 @@ export function refining(question, tried, { many = false, now = new Date(), cont
 export function queriesIn(text, many = true) {
   const lines = text
     .split('\n')
-    .map((line) => line.trim().replace(/^(`{1,3}|[-*•]|\d+[.)])\s*/, '').replace(/`+$/, '').trim())
+    .map((line) => line.trim().replace(/^(?:`{1,3}\s*|(?:[-*•]|\d+[.)])\s+)/, '').replace(/`+$/, '').trim())
     .filter((line) => line && !/^`+\w*$/.test(line))
     .map(tidied)
   return [...new Set(lines)].slice(0, many ? 3 : 1)
