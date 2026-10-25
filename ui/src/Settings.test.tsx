@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from './api'
 import { setLanguage } from './i18n'
-import { AdvancedSettings, findSettings, SettingsWindow } from './Settings'
+import { Keys, keymapOf, type Keymap } from './keys'
+import { AdvancedSettings, findSettings, GeneralSettings, SettingsWindow } from './Settings'
 
 describe('Settings search', () => {
   it('shows the current local phishing feed status through the authenticated API route', async () => {
@@ -154,5 +155,24 @@ describe('the settings file', () => {
     pick('nonsense')
     expect(await screen.findByText('This isn’t a settings file Dispatch exported.')).toBeInTheDocument()
     expect(onImported).not.toHaveBeenCalled()
+  })
+})
+
+describe('Mark mail read', () => {
+  const general = (keymap: Keymap) =>
+    render(
+      <Keys.Provider value={keymap}>
+        <GeneralSettings settings={{} as Settings} mailApp={null} login={null} updates={null} onMakeDefault={() => {}} onLogin={() => {}} onUpdates={() => {}} onSave={() => {}} />
+      </Keys.Provider>,
+    )
+
+  it('names the key Mark read / unread has now', () => {
+    general(keymapOf({ read: ['⇧⌘R'] }))
+    expect(screen.getByText('Only with ⇧⌘R')).toBeInTheDocument()
+  })
+
+  it('says the palette when it has no key', () => {
+    general(keymapOf({ read: [] }))
+    expect(screen.getByText('Only from ⌘K')).toBeInTheDocument()
   })
 })

@@ -7,7 +7,7 @@ import { PgpSettings } from './PgpKey'
 import { Connection, LineSwitch } from './Connections'
 import { Avatar } from './Reader'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
-import { shown } from './keys'
+import { shown, useKey } from './keys'
 import { rank } from './meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, system } from './platform'
@@ -373,6 +373,8 @@ export function GeneralSettings({
   onUpdates: (action: 'check' | 'install') => void
   onSave: (changes: Partial<Settings>) => void
 }) {
+  // The key Mark read / unread has now, which Settings → Shortcuts may have changed.
+  const readKey = useKey()('read')
   return (
     <div className="general">
       <h2>{t('General')}</h2>
@@ -452,7 +454,7 @@ export function GeneralSettings({
         options={[
           ['open', t('When it opens')],
           ['later', t('After 3 seconds')],
-          ['never', shown(t('Only with ⇧U'))],
+          ['never', readKey ? t('Only with {key}', { key: readKey }) : shown(t('Only from ⌘K'))],
         ]}
         onChange={(markRead) => onSave({ markRead })}
       />
