@@ -2095,6 +2095,13 @@ describe('booking pages', () => {
     expect(home.headers.get('content-security-policy')).toContain("default-src 'none'")
   })
 
+  it('take a booking sent as anything but a form for a form with nothing in it, not for a failure', async () => {
+    setUp()
+    const res = await fetch(`${pages}/book/fynn-abc234`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Eve"}' })
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('Fynn Starke')
+  })
+
   it('show free times only, never what fills the rest, and ask for no token, which reaches nothing else', async () => {
     setUp()
     await fetch(`${pages}/api/calendars`, { method: 'POST', headers: { 'x-dispatch-token': 'other-token', 'content-type': 'application/json' }, body: JSON.stringify({ url: `http://127.0.0.1:${site.address().port}/work.ics` }) })

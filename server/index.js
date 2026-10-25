@@ -535,7 +535,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     }
     app.get('/book/:link', (req, res) => showLink(req, res))
     app.post('/book/:link', form, async (req, res) => {
-      const given = { ...req.body, guests: [].concat(req.body.guests ?? []).filter(Boolean) }
+      // Only a form is read: any other kind of body leaves none, which is a form with nothing in it.
+      const body = req.body ?? {}
+      const given = { ...body, guests: [].concat(body.guests ?? []).filter(Boolean) }
       // Asked first, as a link for one message closes once booked.
       const about = booking.about(req.params.link)
       try {
