@@ -438,7 +438,11 @@ export function splitRule(master, zones, key) {
   const start = time(first(master, 'DTSTART'), zones)
   if (!rrule || !start || key <= start.at) return null
   const { COUNT, UNTIL: _, ...rest } = partsOfRule(rrule.value)
-  const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : stamp(new Date(ms(key) - 1000))
+  // A timed one ends with the day before, on the clock of its zone, as the editor's "last day" says it (not a second before
+  // the occurrence, which that day's name would make the occurrence's own day).
+  const zone = zoneOf(master) ?? here()
+  const before = day(wallMs(wallIn(ms(key), zone)) - DAY).replace(/-/g, '')
+  const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/)[1]
   return {
     before: ruleText({ ...rest, UNTIL: until }),
     after: COUNT ? ruleText({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,

@@ -378,7 +378,8 @@ describe('repeating', () => {
   it('changes an occurrence and those after it as an event of their own, which the event ends before', () => {
     const changed = changeEvent(weekly, { ...second, key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }, { summary: 'Last' }, { which: 'one' }).ics
     const split = splitEvent(changed, third, { summary: 'Standup, later', start: '2026-11-05T10:00:00.000Z', end: '2026-11-05T10:30:00.000Z' }, { organizer: me, newUid: 'later@dispatch' })
-    expect(split.ics).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261105T085959Z')
+    // It ends with the day before, on the clock of its zone, so that the editor's last day is the day before too.
+    expect(split.ics).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261104T225959Z')
     expect(split.ics).toContain('SEQUENCE:3')
     expect(starts(split.ics)).toEqual([
       ['2026-10-22T08:00:00.000Z', 'Standup'],
