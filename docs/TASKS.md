@@ -3,7 +3,7 @@
 A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
 on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
 they came from. All five phases are built (see Phases): the list on this Mac, CalDAV's, Google Tasks, Microsoft To Do and Apple's Reminders on a Mac, tasks on their days in the calendar, reminders, links, repeating tasks and tasks the AI suggests from a conversation. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
-provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
+provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](../ui/src/times.ts),
 and permissions asked for when they are first wanted, as Save to contacts asks.
 
 ## What a task is here
@@ -42,7 +42,7 @@ deleted here, for every source; To Do makes a task a checklist item the same way
 |---|---|---|---|
 | Google | Tasks API v1, a new `gtasks.js` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
 | Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.js` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
-| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](server/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
+| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
 | Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.js` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
 | On this Mac | none: Dispatch's own | none | none |
 
@@ -85,11 +85,11 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - `waiting`: what is to be done at an account's server that can't be reached, in order (see Sync).
 - An FTS table over title and notes.
 
-**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](server/calendars.js) shows it): at
+**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendars.js) shows it): at
 start, every five minutes, and at once after a change made here. A change goes to the source first and the list is
 fetched again, so the copy is always what the source made of it. While the server can't be reached (`unreachable` in
-[reach.js](server/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
-[outbox.js](server/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
+[reach.js](../server/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
+[outbox.js](../server/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
 the task to make, change or delete, a task made meanwhile with an ID of its own (`w…`) until the server gives it one
 (`renamed`). Anything changed after waits behind it, and the account's lists are not fetched meanwhile, which would take
 the changes back. Each round, and Fetch again, does what waits in order (`flush`): what the server refuses is dropped and
@@ -105,7 +105,7 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
   a list of tasks on the left, the one picked on the right with its notes, its subtasks and the conversation it came
   from. Its head, as the calendar's, switches between **Today** (overdue and today, from every list), **Upcoming** (by
   day), **Anytime** (no day) and **Lists** (each account's lists, then *On this Mac*) with `⌘1` to `⌘4`. Done tasks fold
-  away at the foot. A mockup of all this is [design/tasks.html](design/tasks.html).
+  away at the foot. A mockup of all this is [design/tasks.html](../design/tasks.html).
 - **Keys, the mail's where they mean the same.** `J`/`K` move, `↵` or `O` opens a task to edit it inline, `E` marks it
   done (and again, not done), `H` gives it another day with a picker of its own, `V` moves it to another list, `!` makes
   it important, `#` deletes it, `Z` undoes, `⇧O` opens the conversation it came from. `C` makes a new one; `Tab` on a
@@ -212,7 +212,7 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
    (`DISPATCH_REMINDERS_HELPER`), never the user's own Reminders; demo driver `reminders.js`.
 
 Each phase adds what it brings to the README, `site/reference.html` (a Tasks section, the shortcut tables, the
-palette list) and [MAP.md](MAP.md).
+palette list) and [MAP.md](../MAP.md).
 
 ## Open questions
 

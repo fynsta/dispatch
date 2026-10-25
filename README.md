@@ -5,10 +5,10 @@ every shortcut and every command, is in the [reference](https://dispatch.fynnsta
 
 This README is for working on it. Electron (`main.js`) runs a local server (`server/`: [ImapFlow](https://github.com/postalsys/imapflow),
 [Nodemailer](https://nodemailer.com), [mailparser](https://github.com/nodemailer/mailparser)) behind a React UI (`ui/`).
-[MAP.md](MAP.md) says which files hold each feature, [AGENTS.md](AGENTS.md) how to work here, and the other `*.md`
-files are designs: [CACHE.md](CACHE.md) the copy of mail on the Mac, [AI.md](AI.md), [CALENDAR.md](CALENDAR.md),
-[TASKS.md](TASKS.md), [VOICE.md](VOICE.md), [PERSON.md](PERSON.md), [AVAILABILITY.md](AVAILABILITY.md),
-[SERVER-SIGN-IN.md](SERVER-SIGN-IN.md), and [PLANS.md](PLANS.md) for what is next.
+[MAP.md](MAP.md) says which files hold each feature, [AGENTS.md](AGENTS.md) how to work here, and the files in `docs/`
+are designs: [CACHE.md](docs/CACHE.md) the copy of mail on the Mac, [AI.md](docs/AI.md), [CALENDAR.md](docs/CALENDAR.md),
+[TASKS.md](docs/TASKS.md), [VOICE.md](docs/VOICE.md), [PERSON.md](docs/PERSON.md), [AVAILABILITY.md](docs/AVAILABILITY.md),
+[SERVER-SIGN-IN.md](docs/SERVER-SIGN-IN.md), and [PLANS.md](docs/PLANS.md) for what is next.
 
 ## License
 
@@ -55,7 +55,7 @@ No corporate-parent chain or shared hosting suffix grants an exemption. This is 
 of authorized mail senders. Free distribution alone does not resolve the noncommercial restriction.
 
 OpenPhish/URLhaus require separate access/terms work; Google Web Risk requires an operator's paid account and a privacy
-choice. None is silently queried. [PHISHING-SOURCES.md](PHISHING-SOURCES.md) records the source-by-source decisions.
+choice. None is silently queried. [PHISHING-SOURCES.md](docs/PHISHING-SOURCES.md) records the source-by-source decisions.
 
 ## Set up
 

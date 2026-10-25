@@ -5,7 +5,7 @@ someone picks a time and the event is made, with them as a guest and the invitat
 and 2 are built; where the build went another way than planned, *As built* below says so.
 
 It is there only with a Dispatch server of your own (see the README's *On a server of your own* and
-[server/link.js](server/link.js)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
+[server/link.js](../server/link.js)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
 anywhere, which a Mac can't. Without a server that people can reach, nothing of it shows: no command, no setting, no
 link.
 
@@ -215,7 +215,7 @@ on the Mac. Unlinking deletes the file there and keeps the settings here.
    hours and title; questions the booker answers, such as their organisation.
 
 Each phase adds what it brings to the README, `site/reference.html` (a Booking section, the composer's table, the
-palette list), `site/privacy.html` and [MAP.md](MAP.md).
+palette list), `site/privacy.html` and [MAP.md](../MAP.md).
 
 ## As built
 

@@ -4,7 +4,7 @@ A design for setting up Dispatch on another Mac by signing in with your Dispatch
 again: its address, its token and a second step, and the accounts, their passwords and sign-ins, and the settings that
 belong to you rather than to one Mac come down from the server. Nothing of it is built yet.
 
-Today linking goes one way (see the README's *On a server of your own* and [server/link.js](server/link.js)): a Mac hands
+Today linking goes one way (see the README's *On a server of your own* and [server/link.js](../server/link.js)): a Mac hands
 the server its accounts with their secrets, the filters, muted conversations, calendar choices and Settings → Booking,
 and the server keeps them to run jobs and booking pages. No route hands an account back, and `settings.json` never goes
 to the server. This design turns the server into where your accounts and settings live, with every Mac signed in to it a

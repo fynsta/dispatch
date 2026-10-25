@@ -8,7 +8,7 @@ Work for later, with what is already known about it.
 
 **Why:** Dispatch asks for `https://mail.google.com/`, a restricted scope. Until Google has verified that access, everyone who signs in sees "Google hasn't verified this app" and has to click through *Advanced → Go to Dispatch (unsafe)*, and the project may sign in at most 100 accounts over its lifetime.
 
-**Where things stand (21 October 2026):** Google Cloud project `example-project`, app *Dispatch*, user type External, published. Branding is verified: the stamp logo (`assets/logo-120.png`), [dispatch.fynnstarke.com](https://dispatch.fynnstarke.com/) as homepage, its privacy policy (with Google's Limited Use statement) and terms, and `fynnstarke.com` verified in Search Console. What's missing is the data access verification.
+**Where things stand (21 October 2026):** The Google Cloud project for the app *Dispatch*: user type External, published. Branding is verified: the stamp logo (`assets/logo-120.png`), [dispatch.fynnstarke.com](https://dispatch.fynnstarke.com/) as homepage, its privacy policy (with Google's Limited Use statement) and terms, and `fynnstarke.com` verified in Search Console. What's missing is the data access verification.
 
 **Steps,** in Google Auth Platform → *Verification Center* → data access:
 
@@ -92,7 +92,7 @@ a booking, several kinds of meeting on one link, and questions the booker answer
 
 ## Dispatch on the phone
 
-**When:** some day, when Dispatch is wanted away from the Mac. Mockups: [design/phone.html](design/phone.html).
+**When:** some day, when Dispatch is wanted away from the Mac. Mockups: [design/phone.html](../design/phone.html).
 
 **Why:** mail comes along everywhere already, through the accounts' own servers, but Dispatch doesn't: splits, snooze,
 Done, the summaries and dictation stay at the desk, and the phone's own mail app shows the inbox none of them have touched.

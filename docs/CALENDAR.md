@@ -1,10 +1,10 @@
 # Calendar
 
-A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](server/events.js) writes iCalendar for CalDAV; [gcal.js](server/gcal.js) and [mscal.js](server/mscal.js) write through their APIs. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
+A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](../server/events.js) writes iCalendar for CalDAV; [gcal.js](../server/gcal.js) and [mscal.js](../server/mscal.js) write through their APIs. It builds on what is already here: [invite.js](../server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](../server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](../server/oauth.js) already gets tokens for further scopes; and [pictures.js](../server/pictures.js) shows how to do without a scope Microsoft refuses.
 
 ## Where events come from
 
-Each source of calendars is a small provider module with one shape, as [sources.js](server/sources.js) has for mail and feeds:
+Each source of calendars is a small provider module with one shape, as [sources.js](../server/sources.js) has for mail and feeds:
 
 ```
 { calendars(), changes(calendarId, cursor) → { upserts, deletes, cursor },
@@ -15,7 +15,7 @@ Each source of calendars is a small provider module with one shape, as [sources.
 |---|---|---|---|
 | Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for at sign-in with all the others, on one consent page; an account added before offers to sign in again |
 | Microsoft | Graph `calendarView/delta` | delta link | `Calendars.ReadWrite`, kept apart from mail as `ProfilePhoto.Read.All` is, so mail never waits on it: a token of its own, from a sign-in that asks for it once calendars are wanted |
-| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](server/discover.js) |
+| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](../server/discover.js) |
 | Subscriptions (`webcal://`, `.ics` addresses) | HTTP GET with ETag, as feeds are | The whole file | None |
 
 What that means for the order of work:
@@ -53,7 +53,7 @@ A copy, as the mail cache is: the servers have the events, so it can be built ag
 - **Calendar view.** In the sidebar, `G then C`, or ⌘K → Calendar, while it is on: Settings → Calendar and People turns it off, which takes it, the day beside the mail (`D`) and its commands away and stops fetching calendars. It takes the place of the list and the reader: a week (the default), a day, a month, or an agenda. `⌘1`, `⌘2`, `⌘4` and `⌘3` switch between them, `←` and `→` go a period back and ahead, `T` to today. In the agenda, `J` and `K` go from event to event, `↵` opens one, `#` deletes it, and `Y`, `M` and `N` answer an invitation.
 - **Day panel.** `D`, shows the day in a narrow column at the right, beside the mail, where the person panel otherwise is. Reading an invitation, it shows that day, with the event drawn over what is already there.
 - **Invitations.** The card says what the event clashes with. Once the account's calendar is connected, Yes, Maybe and No answer through the provider, which also marks the event in the user's own calendar, as an answer by mail does not. Without a calendar, they answer by mail as today.
-- **New event.** `B` anywhere, or `C` in the calendar, takes one line, such as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa", read by [times.ts](ui/src/times.ts) and shown as it is read, as [When.tsx](ui/src/When.tsx) does; "every week" makes it repeat. `↵` makes it. `Tab` opens the whole editor: the calendar, the time zone, how it repeats and until when, guests through [AddressInput](ui/src/AddressInput.tsx), and a Meet or Teams link where the provider offers one.
+- **New event.** `B` anywhere, or `C` in the calendar, takes one line, such as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa", read by [times.ts](../ui/src/times.ts) and shown as it is read, as [When.tsx](../ui/src/When.tsx) does; "every week" makes it repeat. `↵` makes it. `Tab` opens the whole editor: the calendar, the time zone, how it repeats and until when, guests through [AddressInput](../ui/src/AddressInput.tsx), and a Meet or Teams link where the provider offers one.
 - **Guests.** Google (`sendUpdates=all`) and Graph invite them themselves. A CalDAV server that schedules (RFC 6638) does too; otherwise Dispatch sends an iMIP REQUEST the way the account sends mail, from a `requestFor()` beside `replyTo()`.
 - **Moving events.** Dragging moves an event or changes how long it is, and in the month to another day; a repeating one asks whether to change this one, this one and those after it, or all of them. A change to how it repeats is never one occurrence's alone.
 - **Reminders.** A notification comes before each event, when the event asks for one or else ten minutes before, with Join when it has a Zoom, Meet or Teams link. It goes the way mail's notifications do.
