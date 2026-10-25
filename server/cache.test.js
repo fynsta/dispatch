@@ -718,6 +718,28 @@ describe('a split inbox in the copy', () => {
   })
 })
 
+describe('pages of a search', () => {
+  it('go on past a message that came twice to one folder, as from a list and directly', () => {
+    const date = (day) => `2026-10-0${day}T10:00:00.000Z`
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, subject: 'report c', date: date(1) }),
+      record({ uid: 2, subject: 'report d', date: date(2) }),
+      record({ uid: 3, subject: 'report b', date: date(3), messageId: '<twice@example.com>' }),
+      record({ uid: 4, subject: 'report b', date: date(4), messageId: '<twice@example.com>' }),
+    ])
+    const uids = []
+    let after = null
+    for (let i = 0; i < 5; i++) {
+      const page = cache.searchPage('a', [{ path: 'INBOX' }], 'report', { after, most: 2 })
+      uids.push(...page.messages.map((m) => m.uid))
+      if (!page.left) break
+      const last = page.messages.at(-1)
+      after = { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId }
+    }
+    expect(uids).toEqual([4, 2, 1])
+  })
+})
+
 describe('search of non-ASCII text', () => {
   beforeEach(() =>
     cache.put('a', 'INBOX', [

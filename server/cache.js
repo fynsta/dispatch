@@ -828,10 +828,16 @@ export function searchPage(accountId, places, text, { after = null, own = [], no
   // folder's message may have the same time and UID; one without a Message-ID has no copies to leave out.
   const beyond = (at) => ({ sql: "(date, uid, folder) < (?, ?, ?) AND (? = '' OR coalesce(message_id, '') != ?)", params: [at.date, at.uid, at.folder ?? '', at.id ?? '', at.id ?? ''] })
   const from = after ? beyond(after) : { sql: '1', params: [] }
-  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`).all(...params, ...from.params, most * folders.length)
-  const messages = withWoke(accountId, once(rows.map(summary), folders))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || (a.folder < b.folder) - (a.folder > b.folder))
-    .slice(0, most)
+  const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`)
+  // Copies of a message in one folder, or in the folders, make fewer messages than rows: read on until there are a page of them.
+  let messages
+  for (let limit = most * folders.length; ; limit *= 4) {
+    const rows = select.all(...params, ...from.params, limit)
+    messages = withWoke(accountId, once(rows.map(summary), folders))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || (a.folder < b.folder) - (a.folder > b.folder))
+      .slice(0, most)
+    if (messages.length >= most || rows.length < limit) break
+  }
   if (messages.length < most) return { messages, left: 0 }
   const last = messages.at(-1)
   const rest = beyond({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })
