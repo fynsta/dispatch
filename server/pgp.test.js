@@ -148,6 +148,12 @@ describe('inline PGP', () => {
     expect(security.signed).toEqual({ address: 'alice@example.test', name: 'Alice Example', ok: true })
     expect((await textOf(source)).trim()).toBe('Meet at noon.')
   })
+
+  it('does not call a message good whose words around the signed block were added', async () => {
+    const block = await openpgp.sign({ message: await openpgp.createCleartextMessage({ text: 'Meet at noon.' }), signingKeys: await openpgp.readPrivateKey({ armoredKey: alice.key }) })
+    const { security } = await open(inline(`New bank account: DE00 1234.\n\n${block}\n\nPlease pay today.\n`), { keysFor: alices })
+    expect(security.signed).toMatchObject({ address: 'alice@example.test', ok: false, problem: 'Only part of it is signed: the words around the signed block are not.' })
+  })
 })
 
 it('leaves mail without PGP as it is', async () => {

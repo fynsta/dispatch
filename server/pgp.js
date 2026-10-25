@@ -247,7 +247,9 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
         try {
           const message = await openpgp.readCleartextMessage({ cleartextMessage: block[0] })
           const verified = await openpgp.verify({ message, verificationKeys: senders })
-          security.signed ??= (await checked(verified.signatures, from, senders)).result
+          const { result } = await checked(verified.signatures, from, senders)
+          // Words around the block are not what was signed, whoever added them: it is only partly signed, and so is not shown as good.
+          security.signed ??= result.ok && text.replace(block[0], '').trim() ? { ...result, ok: false, problem: t('Only part of it is signed: the words around the signed block are not.') } : result
           raw = withContent(headers, plainPart(text.replace(block[0], () => message.getText())))
         } catch {
           security.signed ??= { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
