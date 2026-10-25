@@ -31,8 +31,9 @@ describe('ComposeWindow', () => {
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     expect(screen.getByText('Mailbox full')).toBeInTheDocument()
     expect(document.querySelector('.composer.windowed')).toBeInTheDocument()
-    expect(document.title).toBe('Lunch?')
-    expect(document.documentElement.dataset.theme).toBe('dark')
+    // The title and the theme are set by effects, which may run a moment after the body shows its text.
+    await waitFor(() => expect(document.title).toBe('Lunch?'))
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'))
     expect(FakeEvents.current?.url).toMatch(/[?&]window=w1(&|$)/)
   })
 
