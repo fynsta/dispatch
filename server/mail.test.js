@@ -1359,12 +1359,24 @@ describe('watch', () => {
     await settle()
     host.add('INBOX', [{ subject: 'First' }, { subject: 'Read elsewhere', flags: ['\\Seen'] }])
     host.add('INBOX', { subject: 'Second' })
-    await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(2))
-    expect(onNew.mock.calls.map(([a, messages]) => [a.id, messages.map((m) => m.subject)])).toEqual([
-      [account.id, ['First']],
-      [account.id, ['Second']],
-    ])
+    // What arrived by the time the first is fetched comes with it.
+    await vi.waitFor(() => expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['First', 'Second']))
+    expect(onNew.mock.calls.every(([a]) => a.id === account.id)).toBe(true)
     expect(onNew.mock.calls[0][1][0]).toMatchObject({ folder: 'INBOX', uid: 2, seen: false })
+  })
+
+  it('passes on mail that arrives though an earlier message leaves before it is fetched', async () => {
+    const account = imapAccount()
+    host.add('INBOX', [{ subject: 'Old one' }, { subject: 'Old two' }])
+    const onNew = vi.fn()
+    mail.watch(account, onNew)
+    await settle()
+    // EXISTS 3 is heard, then EXPUNGE 1 before the new mail is fetched: it is message 2 now, though still UID 3.
+    host.add('INBOX', { subject: 'New mail' })
+    host.messages('INBOX').shift()
+    watcherOf(host)[0].mailbox.exists--
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalled())
+    expect(onNew.mock.calls.flatMap(([, messages]) => messages.map((m) => m.subject))).toEqual(['New mail'])
   })
 
   it('says nothing when only read mail arrives or mail leaves', async () => {

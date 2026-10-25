@@ -1473,14 +1473,20 @@ export function watch(account, onNew, onChange) {
       client.on('close', () => retry())
       client.on('expunge', () => onChange?.(account))
       client.on('flags', () => onChange?.(account))
+      // The highest UID heard of. New mail is fetched by UID above it: by the time it is fetched, mail that left before it
+      // may have changed its sequence numbers.
+      let known = null
       client.on('exists', ({ count, prevCount }) => {
         onChange?.(account)
         if (count <= prevCount) return
         queue = queue
           .then(async () => {
-            const arrived = await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY), { full: true })
+            const found = known === null ? await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY) : (await client.fetchAll(`${known + 1}:*`, SUMMARY, { uid: true })).filter((m) => m.uid > known)
+            if (!found.length) return
+            known = Math.max(known ?? 0, ...found.map((m) => m.uid))
+            const arrived = await summaries(account, 'INBOX', found, { full: true })
             const fresh = arrived.filter((m) => !m.seen)
-            log.info('watcher: new mail', { ...about(account), arrived: count - prevCount, unread: fresh.length })
+            log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: fresh.length })
             // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it; read mail stays.
             const stayed = fresh.length ? await onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity) }) : []
             const kept = Array.isArray(stayed) ? arrived.filter((m) => m.seen || stayed.some((s) => s.uid === m.uid)) : arrived
@@ -1488,7 +1494,8 @@ export function watch(account, onNew, onChange) {
           })
           .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })
-      await client.mailboxOpen('INBOX')
+      const inbox = await client.mailboxOpen('INBOX')
+      if (inbox?.uidNext) known = Number(inbox.uidNext) - 1
       log.info('watcher: watching the inbox', about(account))
     } catch (error) {
       // A connection made that could not open the inbox is closed, not left for the server to count against the account.
