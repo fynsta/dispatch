@@ -212,6 +212,25 @@ describe('Microsoft To Do', () => {
     expect(named('Check the cost estimate').mail).toMatchObject({ messageId: '<q4@acme.de>', subject: 'Q4 roadmap review' })
   })
 
+  it('misses no task added while a list is first fetched', async () => {
+    const errands = fake.addMicrosoft('me', { name: 'Errands', tasks: [{ title: 'Post the parcel' }] })
+    const fetching = globalThis.fetch
+    let added = false
+    vi.stubGlobal('fetch', async (input, init) => {
+      const answer = await fetching(input, init)
+      // The phone adds one as soon as Graph has answered for the list the first time.
+      if (!added && String(input).includes(`/lists/${errands}/tasks`)) {
+        added = true
+        await fetching(`https://graph.microsoft.com/v1.0/me/todo/lists/${errands}/tasks`, { method: 'POST', body: JSON.stringify({ title: 'Buy stamps' }) })
+      }
+      return answer
+    })
+    await tasks.refreshNow(account.id)
+    await tasks.refreshNow(account.id)
+    expect(named('Post the parcel')).toBeTruthy()
+    expect(named('Buy stamps')).toBeTruthy()
+  })
+
   it('makes a task from mail with the mail linked in To Do, so another Mac finds it', async () => {
     const mail = { messageId: '<renewal@acme.de>', accountId: account.id, subject: 'Contract renewal', from: 'Anna', date: null }
     const made = await tasks.create(listId, { title: 'Send Anna the contract', important: true }, { mail })

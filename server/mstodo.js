@@ -145,8 +145,9 @@ export async function changes(account, list) {
       if (![400, 404, 410].includes(error.status) && !/syncState|resync/i.test(error.code ?? '')) throw error
     }
   }
-  const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
+  // The delta link first, so that what changes while the tasks are listed comes again from it, rather than not at all.
   const { delta } = await every(account, `${tasksOf(list)}/delta`)
+  const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
   const all = []
   for (const t of items) all.push(await withFiles(account, list, taskOf(t)))
   return { cursor: delta, all }
