@@ -138,7 +138,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   }
 
   async function unreadCounts() {
-    const { searches, notifications } = settings()
+    const { notifications } = settings()
+    const searches = await withSplitMail(settings().searches)
     const counts = await perAccount('unread', listAccounts(), async (account) => {
       const unread = await mail.unread(account)
       // Once the inbox is all in the copy, each split of it counts its own (splits.js), '' the inbox's own list, and
@@ -192,6 +193,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // has:task in a search, as the Message-IDs of the mail open tasks came from; with Tasks off, it finds nothing.
   // has:task as the mail tasks were made from, and a contact group's name in from:, to:, cc:, bcc: or with: as its members.
   const withTaskMail = async (q) => withGroups(withTasks(q, tasksOn() ? tasks.mailWithTasks() : []), await contactGroups().catch(() => []))
+  // The saved searches with their splits' queries so expanded, which the copy's lists and counts need as search does.
+  const withSplitMail = (searches = []) => Promise.all(searches.map(async (s) => (s.split && s.query ? { ...s, query: await withTaskMail(s.query) } : s)))
   const remindersShown = () => settings().reminders === true && appleReminders.available()
   // Changes made while a list's server can't be reached wait, and are told of, as mail's do in the outbox.
   tasks.onNotice((text, alert) => {
@@ -935,7 +938,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   async function viewOf({ account, folder, role, split, q }) {
     // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
-    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, split, source.account ? identities.addressesOf(source.account) : []) : null)
+    const searches = inbox ? await withSplitMail(settings().searches) : []
+    const splitOf = (source) => (inbox ? inboxOf(searches, source.id, split, source.account ? identities.addressesOf(source.account) : []) : null)
     // With an account and `role`, that account's folder with the role.
     const byRole = role && !folder && account !== FEEDS
     const accounts = !account ? listAccounts() : byRole ? [getAccount(account)] : []

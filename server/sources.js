@@ -81,7 +81,7 @@ function mailSource(account) {
     async page(path, at, split, oldest = false, size = PAGE) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
-      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split, oldest, size)
+      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, await onServer(account, split), oldest, size)
       if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
       return mail.page(account, path, at, oldest, size)
     },
@@ -233,6 +233,25 @@ function fromCopy(account, path, uid, peek) {
     offline: true,
   }
 }
+
+/**
+ * The splits of an inbox, `split` as splits.js has them, with each query the copy can't answer (larger:, category:,
+ * is:important…) as the Message-IDs of the mail the server finds for it in the inbox, which the copy does: left as
+ * they were, those words would find nothing in it. The newest of it only (SPLIT_MOST).
+ */
+async function onServer(account, split) {
+  const labels = account.kind === 'google'
+  if (!split?.queries.some((q) => serversOnly(q, { labels }))) return split
+  const queries = await Promise.all(
+    split.queries.map(async (q) => {
+      if (!serversOnly(q, { labels })) return q
+      const found = await mail.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
+      return found.filter((m) => m.messageId).map((m) => `rfc822msgid:${m.messageId.replace(/^<|>$/g, '')}`).join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
+    }),
+  )
+  return { ...split, queries }
+}
+const SPLIT_MOST = 500
 
 /**
  * A page of a folder's copy, from the newest (or `oldest`) on or after the cursor `at`, "cache:date uid", the cursor of

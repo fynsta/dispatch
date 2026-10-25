@@ -733,6 +733,16 @@ describe('folders and messages', () => {
     expect(mail.page.mock.calls.map(([a]) => a.id)).toEqual([one.id, two.id])
   })
 
+  it('lists a split by has:task as search finds it, by the mail tasks were made from', async () => {
+    const one = account('one@example.com')
+    tasks.close()
+    await api('tasks', { list: 'local', title: 'Reply', mail: { messageId: '<q4@acme.de>', accountId: one.id, subject: 'Q4', from: 'Anna', date: '2026-10-20T14:42:00.000Z' } })
+    await api('settings', { searches: [{ id: 's1', name: 'Tasks', query: 'has:task', split: true }] })
+    mail.search.mockResolvedValue([])
+    await api('messages?split=s1')
+    expect(mail.search.mock.calls.map(([a, path, q]) => [a.id, path, q])).toEqual([[one.id, 'INBOX', 'rfc822msgid:q4@acme.de in:inbox']])
+  })
+
   it('lists an account’s error and still shows the others’ mail', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')

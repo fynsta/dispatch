@@ -178,3 +178,23 @@ describe('the rest of a conversation the list has not loaded', () => {
     expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
   })
 })
+
+describe('a split by what only the server can tell', () => {
+  const inbox = async () => {
+    host.add('INBOX', [
+      { subject: 'Small', messageId: '<small@example.com>', body: 'Hi' },
+      { subject: 'Large', messageId: '<large@example.com>', body: 'x'.repeat(4000) },
+    ])
+    kept(1, { subject: 'Small', messageId: '<small@example.com>' })
+    kept(2, { subject: 'Large', messageId: '<large@example.com>' })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+  }
+  const split = (homes) => ({ queries: ['larger:2K'], homes, own: [] })
+
+  it('lists the mail the server finds for it, and leaves it out of the inbox’s own list', async () => {
+    await inbox()
+    const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
+    expect(await subjects([0])).toEqual(['Large'])
+    expect(await subjects([-1])).toEqual(['Small'])
+  })
+})
