@@ -1445,12 +1445,13 @@ const watchers = new Map() // account id → { client, timer, failures }
 
 /**
  * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there, and the inbox's
- * UIDVALIDITY, which answers with those that stay in the inbox; they are kept in the copy with their text and HTML;
+ * UIDVALIDITY, which answers with those that stay in the inbox; they are kept in the copy with their text and HTML.
+ * Those that came while the connection was down, once it is made again, come the same way, with `late` set;
  * `onChange` hears of every change the server announces there: mail that arrives or goes, and flags.
  */
 export function watch(account, onNew, onChange) {
   if (watchers.has(account.id)) return
-  const watcher = { client: null, timer: null, failures: 0 }
+  const watcher = { client: null, timer: null, failures: 0, known: null, validity: null }
   watchers.set(account.id, watcher)
   // A connection that fails again waits longer before the next try, up to ten minutes.
   const retry = (error) => {
@@ -1477,29 +1478,38 @@ export function watch(account, onNew, onChange) {
       client.on('close', () => retry())
       client.on('expunge', () => onChange?.(account))
       client.on('flags', () => onChange?.(account))
-      // The highest UID heard of. New mail is fetched by UID above it: by the time it is fetched, mail that left before it
-      // may have changed its sequence numbers.
-      let known = null
+      // The highest UID heard of, which a connection made after this one went down starts from. New mail is fetched by UID
+      // above it: by the time it is fetched, mail that left before it may have changed its sequence numbers.
+      const fetchNew = async (fetch, late) => {
+        const found = await fetch()
+        if (!found.length) return
+        watcher.known = Math.max(watcher.known ?? 0, ...found.map((m) => m.uid))
+        const arrived = await summaries(account, 'INBOX', found, { full: true })
+        const fresh = arrived.filter((m) => !m.seen)
+        log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: fresh.length, ...(late && { late }) })
+        // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it; read mail stays.
+        const stayed = fresh.length ? await onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity), ...(late && { late }) }) : []
+        const kept = Array.isArray(stayed) ? arrived.filter((m) => m.seen || stayed.some((s) => s.uid === m.uid)) : arrived
+        await keepArrived(account, client, kept)
+      }
       client.on('exists', ({ count, prevCount }) => {
         onChange?.(account)
         if (count <= prevCount) return
         queue = queue
-          .then(async () => {
-            const found = known === null ? await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY) : (await client.fetchAll(`${known + 1}:*`, SUMMARY, { uid: true })).filter((m) => m.uid > known)
-            if (!found.length) return
-            known = Math.max(known ?? 0, ...found.map((m) => m.uid))
-            const arrived = await summaries(account, 'INBOX', found, { full: true })
-            const fresh = arrived.filter((m) => !m.seen)
-            log.info('watcher: new mail', { ...about(account), arrived: found.length, unread: fresh.length })
-            // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it; read mail stays.
-            const stayed = fresh.length ? await onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity) }) : []
-            const kept = Array.isArray(stayed) ? arrived.filter((m) => m.seen || stayed.some((s) => s.uid === m.uid)) : arrived
-            await keepArrived(account, client, kept)
-          })
+          .then(() => fetchNew(async () => (watcher.known === null ? await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY) : (await client.fetchAll(`${watcher.known + 1}:*`, SUMMARY, { uid: true })).filter((m) => m.uid > watcher.known))))
           .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })
       const inbox = await client.mailboxOpen('INBOX')
-      if (inbox?.uidNext) known = Number(inbox.uidNext) - 1
+      // What came while the connection before this one was down is handled as new mail is, but `late`, for it to be told of
+      // only if it is recent. Not in an inbox whose UIDs have changed since: they say nothing then.
+      const { known: was, validity } = watcher
+      watcher.validity = String(inbox?.uidValidity)
+      if (inbox?.uidNext) watcher.known = Number(inbox.uidNext) - 1
+      if (was != null && validity === watcher.validity && watcher.known > was) {
+        queue = queue
+          .then(() => fetchNew(async () => (await client.fetchAll(`${was + 1}:*`, SUMMARY, { uid: true })).filter((m) => m.uid > was), true))
+          .catch((error) => log.warn('watcher: could not handle mail that came while it was down', { ...about(account), error }))
+      }
       log.info('watcher: watching the inbox', about(account))
     } catch (error) {
       // A connection made that could not open the inbox is closed, not left for the server to count against the account.

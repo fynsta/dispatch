@@ -1647,6 +1647,19 @@ describe('events', () => {
     stream.close()
   })
 
+  it('tells of mail that came while the connection was down only if it is recent, not after a night asleep', async () => {
+    const one = account('one@example.com')
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const stream = await events()
+    const then = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString()
+    const messages = [{ id: `${one.id}:INBOX:5`, date: then(3), parents: [] }, { id: `${one.id}:INBOX:6`, date: then(600), parents: [] }]
+    onNew(watched, messages, { late: true })
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true })
+    stream.close()
+  })
+
   it('tells the caller of new mail only as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)

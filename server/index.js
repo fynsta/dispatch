@@ -326,20 +326,20 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       showWhatIsAllowed(account)
       const changed = (account) => sync.soon(account, 'INBOX')
-      mail.watch(account, async (account, arrived, { uidvalidity } = {}) => {
+      mail.watch(account, async (account, arrived, { uidvalidity, late } = {}) => {
         // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
         // filters count as having run on it, so that unlinking doesn't run them again on what was put back in the inbox.
         if (link.linked()) {
           if (uidvalidity) rules.ran(account, uidvalidity, arrived)
           const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
-          announce(account, staying)
+          announce(account, staying, { late })
           return staying
         }
         const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
         // Filters Dispatch runs itself, for hosts that keep none, before anything notifies.
         const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
         if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-        announce(account, messages)
+        announce(account, messages, { late })
         // What stays in the inbox, which the watcher keeps in the copy.
         return messages
       }, changed)
@@ -356,12 +356,13 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     })
 
   // New mail in an inbox, once muted and filtered mail has left it: the window hears of it, and notifications tell it.
-  function announce(account, messages) {
+  // Mail that came while the connection was down (`late`) is told of only if it is recent: after a night asleep, it is not news.
+  function announce(account, messages, { late = false } = {}) {
     unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     if (!messages.length) return
     broadcast({ type: 'mail', accountId: account.id })
     calendarNews(account.id)
-    const notified = toNotify(settings(), account, messages, writtenTo, identities.addressesOf(account))
+    const notified = toNotify(settings(), account, late ? messages.filter((m) => Date.now() - Date.parse(m.date) < LATE_NEWS) : messages, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
       onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound })
       notifiedMail.add(account.id, notified.messages)
@@ -2634,6 +2635,9 @@ function writtenTo() {
 
 /** The most messages of an account that acting on everything a view or search has takes (/api/every). */
 const EVERY = 10000
+
+/** How recent mail that came while the inbox was not watched must be to be told of: ten minutes. */
+const LATE_NEWS = 10 * 60_000
 
 /** A job's time, which must be one Date can read, or it would never come due. */
 /** The refusal for a request whose body is not what the app sends: a 400, in place of a TypeError's 500. */

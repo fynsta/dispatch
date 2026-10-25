@@ -1413,6 +1413,38 @@ describe('watch', () => {
     expect(host.clients.size).toBe(1)
   })
 
+  it('passes on mail that came while its connection was down, as late, once it is back', async () => {
+    vi.useFakeTimers()
+    host.add('INBOX', { subject: 'Before' })
+    const onNew = vi.fn()
+    mail.watch(imapAccount(), onNew)
+    await vi.advanceTimersByTimeAsync(0)
+    watcherOf(host)[0].drop()
+    host.add('INBOX', [{ subject: 'While down' }, { subject: 'Read meanwhile', flags: ['\\Seen'] }])
+    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(1))
+    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down'], true]])
+    // Heard once: what comes next is announced as it is.
+    host.add('INBOX', { subject: 'Next' })
+    await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(2))
+    expect(onNew.mock.calls.map(([, messages, options]) => [messages.map((m) => m.subject), options.late])).toEqual([[['While down'], true], [['Next'], undefined]])
+  })
+
+  it('does not look for mail that came while it was down in an inbox whose UIDs have changed', async () => {
+    vi.useFakeTimers()
+    host.add('INBOX', { subject: 'Before' })
+    const onNew = vi.fn()
+    mail.watch(imapAccount(), onNew)
+    await vi.advanceTimersByTimeAsync(0)
+    watcherOf(host)[0].drop()
+    host.box('INBOX').uidValidity = 99n
+    host.add('INBOX', { subject: 'After the change' })
+    await vi.advanceTimersByTimeAsync(30_000)
+    await vi.waitFor(() => expect(watcherOf(host)[1]?.watching).toBe('INBOX'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(onNew).not.toHaveBeenCalled()
+  })
+
   it('logs out every connection when Dispatch quits, the shared ones and those idling', async () => {
     const account = imapAccount()
     mail.watch(account, () => {})
