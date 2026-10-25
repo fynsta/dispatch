@@ -10,6 +10,7 @@ import { saveAccount, setSecret } from './accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
 import { sourceOf } from './sources.js'
+import * as sync from './sync.js'
 
 vi.mock('imapflow', () => import('../test/fake-imap.js'))
 
@@ -57,6 +58,20 @@ describe('a message the server won’t send', () => {
     kept(1)
     cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Hi there</p>']]))
     expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
+  })
+
+  it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
+    host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
+    sync.start(() => {})
+    try {
+      await sync.soon(account, 'INBOX')
+    } finally {
+      await sync.stopAll()
+    }
+    await mail.forget(account.id)
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
   })
 
   it('says why in words when the copy has only its headers', async () => {

@@ -811,6 +811,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       ...(full && {
         cc: m.envelope?.cc ?? [],
         bcc: m.envelope?.bcc ?? [],
+        replyTo: m.envelope?.replyTo ?? [],
         attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
         zone: zoneIn(m.headers?.toString() ?? ''),
       }),

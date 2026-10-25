@@ -191,7 +191,7 @@ function fromCopy(account, path, uid, peek) {
   return {
     subject: m.subject,
     from: m.from,
-    replyTo: [],
+    replyTo: m.replyTo,
     to: m.to,
     cc,
     date: m.date,

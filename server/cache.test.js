@@ -270,7 +270,7 @@ describe('the copy of mail', () => {
     cache.close()
     // Version 6 kept HTML, without the action.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; PRAGMA user_version = 6`)
+    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 6`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.action)).toEqual([undefined, undefined, undefined])
@@ -529,7 +529,7 @@ describe('attachments in the copy', () => {
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
       ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
-      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; PRAGMA user_version = 1`)
+      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 1`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
@@ -617,7 +617,7 @@ describe('Gmail labels in the copy', () => {
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
-      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; PRAGMA user_version = 2`)
+      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

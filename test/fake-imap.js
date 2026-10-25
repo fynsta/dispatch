@@ -91,6 +91,8 @@ function envelopeOf(source) {
     from: people('from'),
     to: people('to'),
     cc: people('cc'),
+    // As a server answers when there is no Reply-To: whom it is from.
+    replyTo: valueOf(fields, 'reply-to') ? people('reply-to') : people('from'),
     messageId: valueOf(fields, 'message-id')?.match(/<[^>]+>/)?.[0],
     inReplyTo: valueOf(fields, 'in-reply-to'),
   }

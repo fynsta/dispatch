@@ -16,7 +16,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 11
+const VERSION = 12
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -43,6 +43,8 @@ const MIGRATIONS = {
   9: "ALTER TABLE messages ADD COLUMN answered INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
   // And whether they have forwarded it, its $Forwarded.
   10: "ALTER TABLE messages ADD COLUMN forwarded INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
+  // Whom to answer, for a reply written while the server can't be reached; null for mail kept before, which is answered as before.
+  11: 'ALTER TABLE messages ADD COLUMN reply_to TEXT',
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -81,6 +83,8 @@ const SCHEMA = `
     answered INTEGER NOT NULL DEFAULT 0,
     -- 1 once the user has forwarded it, from its $Forwarded keyword.
     forwarded INTEGER NOT NULL DEFAULT 0,
+    -- Whom to answer, its Reply-To, as JSON; null until fetched.
+    reply_to TEXT,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -278,14 +282,14 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
-       zone = coalesce(excluded.zone, zone)
+       zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -324,6 +328,7 @@ export function put(accountId, path, records) {
         m.files ? JSON.stringify(m.files) : null,
         m.labels ? JSON.stringify(m.labels) : null,
         m.zone ?? null,
+        m.replyTo ? JSON.stringify(m.replyTo) : null,
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -579,7 +584,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -638,7 +643,7 @@ export function uidWith(accountId, path, messageId) {
 /** A message as the copy has it, to read without its server: what the list shows, its Cc, its plain text and its HTML if kept, with the images of its own parts it shows. */
 export function kept(accountId, path, uid) {
   const row = db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
-  return row ? { ...summary(row), cc: row.cc_text, body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
+  return row ? { ...summary(row), cc: row.cc_text, replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
 }
 
 /** How many messages a folder's copy has. */
