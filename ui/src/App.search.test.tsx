@@ -73,6 +73,23 @@ describe('search and the palette', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('deep')).toBe('1')
   })
 
+  it('pages what the servers find in older mail, as far as it goes', async () => {
+    const server = await start()
+    const older = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
+    const oldest = mail({ subject: 'Lunch in 2023', date: '2023-05-01T09:00:00.000Z' })
+    server.on('GET messages', ({ params }) => {
+      if (params.get('deep') && params.get('cursor')) return { messages: [oldest], cursor: null, errors: [], left: 0 }
+      if (params.get('deep')) return { messages: [older], cursor: { [older.accountId]: 'imap:{"INBOX":2}' }, errors: [], left: 1 }
+      return { messages: server.mail.filter((m) => m.subject === 'Lunch on Friday?'), cursor: null, errors: [], deeper: true, left: 0 }
+    })
+    press('/')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Lunch in 2024']))
+    press('j')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Lunch in 2024', 'Lunch in 2023']))
+    expect(JSON.parse(server.requests('GET messages').at(-1)!.params.get('cursor')!)).toEqual({ [older.accountId]: 'imap:{"INBOX":2}' })
+  })
+
   it('says when nothing matches', async () => {
     await start()
     press('/')

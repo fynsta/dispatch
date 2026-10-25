@@ -232,12 +232,12 @@ async function find(account, path, q, deep, at, most) {
   // `me`, as in from:me, is any of the account's addresses.
   const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me') ? (await identities(account)).map((i) => i.email) : []
   const server = () => mail.searchPage(account, path, q, at, own, most)
-  if (!cache.folder(account.id, 'INBOX')?.complete || serversOnly(q, { labels: account.kind === 'google' }) || String(at ?? '').startsWith('imap:')) return server()
+  if (!cache.folder(account.id, 'INBOX')?.complete || serversOnly(q, { labels: account.kind === 'google' }) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
   const places = await mail.searchFolders(account, path, q, { wide: true })
   const known = places.filter((p) => cache.folder(account.id, p.path))
   // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
   const everywhere = known.length < places.length
-  if (deep) return { messages: await mail.search(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, own, most) }
+  if (deep) return mail.searchPage(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, at, own, most)
   const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
   const { messages, left } = cache.searchPage(account.id, known, q, { after, own, most })
   const last = messages.at(-1)

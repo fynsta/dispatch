@@ -36,6 +36,9 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const [gathering, setGathering] = useState(false)
   const shownAt = useRef(0)
   const cursor = useRef<Cursor | null>(null)
+  // A search's pages of what the servers find in older mail, which load once the copy's have, and how many each has left.
+  const deeperCursor = useRef<Cursor | null>(null)
+  const left = useRef({ copy: 0, deeper: 0 })
   const loadId = useRef(0)
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder;
@@ -101,6 +104,13 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
       // Contacts lists people, not mail.
       if (view.account === CONTACTS) return
       setLoading(true)
+      // Once the copy's pages of a search have loaded, the next is of what the servers find in older mail.
+      const deep = mode === 'more' && !cursor.current && deeperCursor.current
+      const shown = (list: Summary[], m: Summary) => list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId))
+      const counted = () => {
+        setHasMore(Boolean(cursor.current || deeperCursor.current))
+        setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
+      }
       try {
         const page = await api<Page>(
           `messages?${query({
@@ -110,7 +120,8 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
             split: view.split,
             q: search || undefined,
             order: oldestOnTop ? 'oldest' : undefined,
-            cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
+            deep: deep ? 1 : undefined,
+            cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
         )
         if (id !== loadId.current) return
@@ -122,23 +133,30 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         }
         setMessages((list) => {
           if (mode === 'replace') return page.messages
+          if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(byOrder)
           const last = page.messages.at(-1)
           return [...page.messages, ...list.filter((m) => last && byOrder(last, m) < 0 && !page.messages.some((p) => p.id === m.id))]
         })
-        if (mode !== 'merge') {
+        if (deep) {
+          deeperCursor.current = page.cursor
+          left.current.deeper = page.left ?? 0
+          counted()
+        } else if (mode !== 'merge') {
           cursor.current = page.cursor
-          setHasMore(Boolean(page.cursor))
-          setUnloaded(page.cursor ? (page.left ?? 0) : 0)
+          left.current.copy = page.left ?? 0
+          if (mode === 'replace') deeperCursor.current = null
+          counted()
         }
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
         if (page.deeper && mode === 'replace') {
           const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, role: view.role, q: search, deep: 1 })}`)
           if (id !== loadId.current) return
-          setMessages((list) =>
-            [...list, ...deeper.messages.filter((m) => !list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId)))].sort(newestFirst),
-          )
+          setMessages((list) => [...list, ...deeper.messages.filter((m) => !shown(list, m))].sort(newestFirst))
+          deeperCursor.current = deeper.cursor
+          left.current.deeper = deeper.left ?? 0
+          counted()
           deeper.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         }
       } catch (e) {
@@ -175,6 +193,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     setMessages([])
     setHasMore(false)
     cursor.current = null
+    deeperCursor.current = null
     // A message waiting to open in another list is not looked for in this one, nor later in the next.
     if (pendingOpen.current && pendingOpen.current.where !== where) pendingOpen.current = null
     load().then(hideSplash)
