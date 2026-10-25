@@ -117,8 +117,24 @@ import { feedActions } from './app/feeds'
 import { ClearTrash, folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { appCommands } from './app/commands'
-import { labelsOn, sizeKey, SIDEBAR_RAIL, SIDEBAR_SNAP, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
+import { labelsOn, sizeKey, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
 import { shortcut } from './app/shortcuts'
+import {
+  CALENDAR_WIDTH,
+  clamp,
+  DAY_HIDE,
+  LIST_HEIGHT_HIDE,
+  LIST_HIDE,
+  PERSON_HIDE,
+  READER_BELOW_LIST,
+  READER_BESIDE_LIST,
+  READER_WIDTH,
+  SIDEBAR_HIDE,
+  SIDEBAR_RAIL,
+  SIDEBAR_SNAP,
+  SIZES,
+  TASK_DETAIL_WIDTH,
+} from './app/sizes'
 import { useOpenedOut } from './app/useOpenedOut'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour, type Live } from './app/tours'
 import { useBooking } from './app/useBooking'
@@ -172,35 +188,6 @@ const NOT_YET = {
 const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
 // How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
 const SETTLING = 600
-/** Each panel's standard size, and the least and most it can be dragged to, in pixels. */
-const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> = {
-  sidebar: [232, 180, 400],
-  list: [380, 280, 640],
-  listHeight: [320, 140, 900],
-  person: [288, 240, 480],
-  day: [288, 240, 480],
-  event: [340, 280, 560],
-  tasks: [420, 280, 640],
-}
-// The least the calendar keeps beside an event opened in it.
-const CALENDAR_WIDTH = 480
-// The least a task's detail keeps beside the list in Tasks.
-const TASK_DETAIL_WIDTH = 320
-// The narrowest a conversation gets with the person panel or the day beside it, and with the list on its left; the
-// lowest it gets under the list. With less room, the panel shows over it, and mail opens in the list's place.
-const READER_WIDTH = 640
-const READER_BESIDE_LIST = 520
-const READER_BELOW_LIST = 300
-// The person panel dragged this much narrower than it goes hides, as with I; dragged back before letting go, it stays.
-const PERSON_HIDE = 160
-// The sidebar dragged this close to the window's edge hides, past its icons; the day this narrow closes.
-const SIDEBAR_HIDE = 40
-const DAY_HIDE = 160
-// The list beside an open conversation dragged this narrow (or low) gives it its place, as with the reading pane off.
-const LIST_HIDE = 160
-const LIST_HEIGHT_HIDE = 70
-/** At least `min`, at most `max`. */
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 export function App() {
   const [unordered, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})

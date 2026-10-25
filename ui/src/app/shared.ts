@@ -12,10 +12,6 @@ import { describe, type Choice } from '../times'
 /** What the app offers beyond the browser; see /api/desktop. */
 export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 
-// The sidebar as icons only, which it snaps to when dragged narrower than SIDEBAR_SNAP; between the two, no size reads well.
-export const SIDEBAR_RAIL = 60
-export const SIDEBAR_SNAP = 130
-
 export type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
