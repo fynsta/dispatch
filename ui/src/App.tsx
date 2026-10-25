@@ -2125,7 +2125,7 @@ export function App() {
                   <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
                 </>
               )}
-              <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={people.togglePerson} />
+              {personThread && <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={people.togglePerson} />}
             </div>
           )}
           {lone ? null : searchText !== null ? (

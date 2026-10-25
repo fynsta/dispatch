@@ -163,7 +163,7 @@ describe('feeds', () => {
     press('Enter')
     const link = await screen.findByRole('link', { name: /Read on blog\.example/ })
     expect(link).toHaveAttribute('href', 'https://blog.example/new')
-    for (const name of ['Done', 'Snooze', 'Move to folder', 'Mute', 'Spam', 'Reply']) expect(header().queryByRole('button', { name })).toBeNull()
+    for (const name of ['Done', 'Snooze', 'Move to folder', 'Mute', 'Spam', 'Reply', 'Show person']) expect(header().queryByRole('button', { name })).toBeNull()
     expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
     expect(screen.queryByText(/undisclosed recipients/)).toBeNull()

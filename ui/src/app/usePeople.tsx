@@ -191,7 +191,7 @@ export function usePeople({
   const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
   // In a list of mail, the panel shows the people of the selected conversation, where the list keeps its room beside it.
   // A feed's item has nobody to show.
-  const personThread = openThread ?? listThread
+  const personThread = openThread ? (openThread.accountId === FEEDS ? null : openThread) : listThread
   const readList = openThread && openThread.accountId !== FEEDS ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
   /** Whose a message is: its sender, or for one of yours, the first person it went to. */
   const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
