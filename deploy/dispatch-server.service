@@ -12,8 +12,9 @@ User=dispatch
 Group=dispatch
 WorkingDirectory=/opt/dispatch-server
 # It listens on this machine alone; nginx (deploy/nginx.conf) passes on what may come from outside.
+# It takes nginx's word for who asks (DISPATCH_TRUST_PROXY), which the booking pages' limits go by.
 # Snooze, send later and the mornings' tasks keep TZ. DISPATCH_UI=1 would serve the UI for a browser too.
-Environment=NODE_ENV=production DISPATCH_DATA=/var/lib/dispatch DISPATCH_KEY_FILE=/etc/dispatch/dispatch.key DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=4517 TZ=Europe/Berlin
+Environment=NODE_ENV=production DISPATCH_DATA=/var/lib/dispatch DISPATCH_KEY_FILE=/etc/dispatch/dispatch.key DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=4517 DISPATCH_TRUST_PROXY=loopback TZ=Europe/Berlin
 ExecStart=/usr/bin/node server/standalone.js
 Restart=on-failure
 RestartSec=5

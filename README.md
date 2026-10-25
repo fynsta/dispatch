@@ -147,7 +147,9 @@ docker compose exec dispatch cat /data/token   # the token to link with
 
 `compose.yaml` keeps the data in a volume and the key apart as a Docker secret; set `TZ`. It listens on that machine
 alone: reach it over Tailscale or a proxy with HTTPS that passes on only `/api/link`, `/api/events` and `/book`
-(`deploy/nginx.conf`). `DISPATCH_UI=1` serves the app's page too.
+(`deploy/nginx.conf`). `DISPATCH_UI=1` serves the app's page too. `DISPATCH_TRUST_PROXY` names the proxy whose
+`X-Forwarded-For` the booking pages' limits go by (Express's `trust proxy`: addresses, subnets, `loopback`,
+`uniquelocal`); `compose.yaml` and `deploy/dispatch-server.service` set it, and without it nobody's is taken.
 
 ### Without Docker
 

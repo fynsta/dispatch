@@ -101,7 +101,7 @@ import { language, setLanguage, t } from './words.js'
  * The UI is served from `staticDir`; without it, as a server of its own has unless DISPATCH_UI says otherwise, only the API
  * and the booking pages answer.
  */
-export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, trustProxy, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -481,8 +481,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // The booking pages (booking.js, bookpage.js), the only ones without the token, on a server of its own alone: people
   // outside see the free times of a link that is open, book one, and cancel what they booked. Nothing else.
   if (bookingPages) {
-    // Behind a reverse proxy, as such a server usually is, who asks is who the proxy says; the limits go by that.
-    app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+    // Behind a reverse proxy at `trustProxy` (addresses, subnets or Express's names for them), who asks is who the proxy
+    // says; the limits go by that. Without one, X-Forwarded-For is anyone's to write, so who asks is who connects.
+    if (trustProxy) app.set('trust proxy', trustProxy)
     const lang = (req) => languageOf(req.get('accept-language'))
     const form = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 })
     app.use('/book', (req, res, next) => {

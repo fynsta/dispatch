@@ -92,7 +92,7 @@ systemctl enable dispatch-server</code></pre>
             <h3 id="reach">Reaching it from your Mac</h3>
             <p>Your passwords go to the server, so the address must be <code>https://</code> unless it is reached over Tailscale. Pick one:</p>
             <ul>
-              <li><strong>A domain with a proxy.</strong> nginx and certbot as in option 2, or Caddy or Traefik; pass on only <code>/api/link</code>, <code>/api/events</code> and <code>/book</code>.</li>
+              <li><strong>A domain with a proxy.</strong> nginx and certbot as in option 2, or Caddy or Traefik; pass on only <code>/api/link</code>, <code>/api/events</code> and <code>/book</code>. A proxy on another machine: set <code>DISPATCH_TRUST_PROXY</code> to its address.</li>
               <li><strong>Tailscale.</strong> Link to the server's Tailscale address; no domain needed, but people outside can't book.</li>
               <li><strong>An SSH tunnel</strong>, for a try-out: <code>ssh -L 4517:127.0.0.1:4517 your-server</code>, then link to <code>http://127.0.0.1:4517</code>.</li>
             </ul>

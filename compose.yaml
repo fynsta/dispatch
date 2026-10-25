@@ -14,6 +14,9 @@ services:
       DISPATCH_KEY_FILE: /run/secrets/dispatch_key
       # Snooze, send later and the mornings' tasks keep this time zone.
       TZ: Europe/Berlin
+      # Who asks is who the proxy in front says, which the booking pages' limits go by: it connects from Docker's network.
+      # Take it out if the port is opened to the internet without a proxy, where anyone could say who they are.
+      DISPATCH_TRUST_PROXY: uniquelocal
       # Its page for a browser too, at http://<server>:4517/?token=<token>; without it, only what a linked Mac calls and
       # the booking pages answer.
       # DISPATCH_UI: "1"

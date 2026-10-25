@@ -2139,6 +2139,13 @@ describe('booking pages', () => {
     for (let i = 0; i < 61; i++) last = await fetch(`${pages}/book`)
     expect(last.status).toBe(429)
   })
+
+  it('keep to them whoever X-Forwarded-For claims asks, without a proxy it was told to trust', async () => {
+    setUp()
+    let last
+    for (let i = 0; i < 61; i++) last = await fetch(`${pages}/book`, { headers: { 'x-forwarded-for': `203.0.113.${i}` } })
+    expect(last.status).toBe(429)
+  })
 })
 
 describe('a server of its own without the UI', () => {
@@ -2147,7 +2154,7 @@ describe('a server of its own without the UI', () => {
   let bareServer
   beforeAll(async () => {
     const listen = vi.spyOn(Server.prototype, 'listen')
-    const started = await startServer({ port: 0, token: 'bare-token', booking: true, anyHost: true })
+    const started = await startServer({ port: 0, token: 'bare-token', booking: true, anyHost: true, trustProxy: 'loopback' })
     bareServer = listen.mock.contexts[0]
     listen.mockRestore()
     bare = new URL(started.url).origin
@@ -2166,6 +2173,15 @@ describe('a server of its own without the UI', () => {
     expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
     expect((await fetch(`${bare}/api/link`)).status).toBe(401)
     expect((await fetch(`${bare}/book`)).headers.get('x-dispatch')).toBe('booking')
+  })
+
+  it('behind a proxy it was told to trust, keeps to the limits by who the proxy says asks', async () => {
+    booking.resetLimits()
+    let last
+    for (let i = 0; i < 61; i++) last = await fetch(`${bare}/book`, { headers: { 'x-forwarded-for': `203.0.113.${i}` } })
+    expect(last.status).toBe(200)
+    for (let i = 0; i < 61; i++) last = await fetch(`${bare}/book`, { headers: { 'x-forwarded-for': '203.0.113.7' } })
+    expect(last.status).toBe(429)
   })
 })
 

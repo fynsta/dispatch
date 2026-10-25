@@ -37,6 +37,8 @@ const server = await startServer({
   anyHost: true,
   // The booking pages people outside book time through (booking.js), never on the app's own server.
   booking: true,
+  // The proxy in front of it, if any, whose X-Forwarded-For says who asks: `loopback` for one on the same machine.
+  trustProxy: process.env.DISPATCH_TRUST_PROXY,
   port,
   token,
   staticDir: process.env.DISPATCH_UI === '1' ? fileURLToPath(new URL('../dist/ui', import.meta.url)) : undefined,
