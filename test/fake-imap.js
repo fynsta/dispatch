@@ -133,6 +133,10 @@ export class FakeHost {
     this.gmail = folders.some((f) => f.specialUse === '\\All')
     // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
+    // With ACL (RFC 4314): the user's rights in each folder, by its name as IMAP4rev1 sends it (modified UTF-7), which
+    // MYRIGHTS answers; and the namespaces the host says (RFC 2342).
+    this.rights = null
+    this.namespaces = undefined
     for (const folder of folders) this.addFolder(folder)
     hosts.set(user ? `${name} ${user}` : name, this)
   }
@@ -227,8 +231,19 @@ export class FakeImapFlow extends EventEmitter {
     if (refused) throw Object.assign(new Error('Command failed'), { responseText: refused, authenticationFailed: true })
     this.usable = true
     this.greeting = this.host.greeting
-    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : [])])
+    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : []), ...(this.host.rights ? [['ACL', true]] : [])])
+    this.namespaces = this.host.namespaces
     this.host.clients.add(this)
+  }
+
+  /** A command as sent, with its arguments as they go on the wire: only MYRIGHTS. */
+  async exec(command, attributes, options = {}) {
+    this.record('exec', command, attributes)
+    const name = attributes?.[0]?.value
+    if (command !== 'MYRIGHTS' || !this.host.rights) throw Object.assign(new Error('Command failed'), { responseText: 'Unknown command' })
+    if (!(name in this.host.rights)) throw Object.assign(new Error('Command failed'), { responseText: 'Mailbox doesn’t exist' })
+    await options.untagged?.MYRIGHTS?.({ attributes: [{ value: name }, { value: this.host.rights[name] }] })
+    return { next() {} }
   }
 
   async logout() {

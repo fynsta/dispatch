@@ -1,4 +1,5 @@
 import { ImapFlow } from 'imapflow'
+import { encodePath } from 'imapflow/lib/tools.js'
 import { simpleParser } from 'mailparser'
 import { getSecret, pgpIdentities, smimeIdentities, woken } from './accounts.js'
 import { graphFolders } from './apis.js'
@@ -217,7 +218,9 @@ async function rightsIn(client, path) {
   if (!client.capabilities?.has('ACL')) return null
   let rights = null
   try {
-    const response = await client.exec('MYRIGHTS', [{ type: 'STRING', value: path }], { untagged: { MYRIGHTS: async (u) => void (rights = String(u.attributes?.[1]?.value ?? '')) } })
+    // A command sent as is takes the folder's name as the host has it, which ImapFlow's own commands encode for it:
+    // in modified UTF-7 on an IMAP4rev1 host.
+    const response = await client.exec('MYRIGHTS', [{ type: 'STRING', value: encodePath(client, path) }], { untagged: { MYRIGHTS: async (u) => void (rights = String(u.attributes?.[1]?.value ?? '')) } })
     // As ImapFlow's own commands do: until the answer is let go, no other command goes.
     response.next()
   } catch {}

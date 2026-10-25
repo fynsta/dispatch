@@ -267,6 +267,15 @@ describe('whose a folder is', () => {
     expect(mail.sharedOf(client, 'INBOX')).toBeNull()
     expect(mail.sharedOf({}, 'Shared/team@acme.de')).toBeNull()
   })
+
+  it('asks what the user may do in a shared folder by its name as the host has it, non-ASCII too', async () => {
+    host.namespaces = client.namespaces
+    host.addFolder({ path: 'Shared/anna/Entwürfe' })
+    // An IMAP4rev1 host knows the folder as Shared/anna/Entw&APw-rfe (RFC 3501's modified UTF-7).
+    host.rights = { 'Shared/anna/Entw&APw-rfe': 'lrs' }
+    const folders = await mail.folders(imapAccount())
+    expect(folders.find((f) => f.path === 'Shared/anna/Entwürfe').rights).toBe('lrs')
+  })
 })
 
 describe('Outlook’s folders', () => {
