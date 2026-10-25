@@ -483,6 +483,7 @@ export const GERMAN = {
   'Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.':
     'Dispatch darf deine Erinnerungen nicht sehen. Erlaube es in den Systemeinstellungen → Datenschutz & Sicherheit → Erinnerungen.',
   'There is nothing to make again.': 'Es gibt nichts, was neu angelegt werden kann.',
+  'That isn’t something Dispatch can use.': 'Damit kann Dispatch nichts anfangen.',
   'That is not a span of time.': 'Das ist keine Zeitspanne.',
   'Only the app can open mail links.': 'Nur die App kann Mail-Links öffnen.',
   'Only the app can open at login.': 'Nur die App kann sich beim Anmelden öffnen.',

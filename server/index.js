@@ -618,9 +618,13 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(Object.fromEntries(await Promise.all(accounts.map(async (account) => [account.id, await identities.identities(account)]))))
   })
 
-  app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
+  app.post('/api/discover', async (req, res) => {
+    if (typeof req.body.email !== 'string') throw misfit()
+    res.json(await discover(req.body.email))
+  })
 
   app.post('/api/accounts', async (req, res) => {
+    if (typeof req.body.email !== 'string') throw misfit()
     const { password, ...fields } = req.body
     const account = { ...fields, kind: 'password', email: fields.email.trim().toLowerCase() }
     // What refused it is said in words, and whether the server settings are what to check.
@@ -773,6 +777,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // `ask`: the IDs of permissions an account lacks, to sign in again for; see oauth.js.
   app.post('/api/oauth', (req, res) => {
+    if (!Object.hasOwn(PERMISSIONS, req.body.provider)) throw misfit()
     const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort, req.body.ask)
     openExternal(url)
     res.json({ state, url })
@@ -1325,7 +1330,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move. With
   // `list`, { accountId, id, name }, mutes the list they came through.
-  app.post('/api/mute', async (req, res) => res.json({ undo: await mute.mute(req.body.threads, req.body.list) }))
+  app.post('/api/mute', async (req, res) => {
+    if (!Array.isArray(req.body.threads)) throw misfit()
+    res.json({ undo: await mute.mute(req.body.threads, req.body.list) })
+  })
 
   app.post('/api/unmute', (req, res) => {
     mute.unmute(req.body.threads ?? [], req.body.list)
@@ -1366,6 +1374,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Undoes moves: returns, for each message, its folder and its new UID there.
   app.post('/api/restore', async (req, res) => {
+    if (!Array.isArray(req.body.moves)) throw misfit()
     const restored = []
     for (const move of req.body.moves) {
       // A snooze for the user alone moved nothing: calling it off brings the messages back where they are.
@@ -1479,7 +1488,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
   // The event whose invitation came back, as the reader asks again on showing it: the message may have been read ahead
   // of the calendar having the event, as when a booking's invitation bounces at once.
-  app.post('/api/bounce/invitation', (req, res) => res.json(invitationOf(req.body, req.body.at)))
+  app.post('/api/bounce/invitation', (req, res) => {
+    if (!Array.isArray(req.body.recipients)) throw misfit()
+    res.json(invitationOf(req.body, req.body.at))
+  })
   // A booking cancelled from here, as its cancel link does, by the token in its event's notes: one whose invitation came
   // back, so the guests it couldn't reach (`untold`) aren't mailed again. The server says nothing of a cancelling the user
   // made, so the calendar is read again here.
@@ -1645,6 +1657,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Fetches every feed now, or one, as Refresh asks.
   app.post('/api/feeds/refresh', async (req, res) => {
+    if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
     const ids = req.body.id ? [req.body.id] : feeds.list().map((f) => f.id)
     let shown = 0
     for (const id of ids) shown += await feeds.refresh(id)
@@ -1818,6 +1831,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
 
   app.post('/api/calendars/refresh', async (req, res) => {
+    if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
     const changed = req.body.id ? await calendars.fetchNow(req.body.id) : await calendars.refreshNow()
     if (changed) broadcast({ type: 'calendar' })
     res.json({ changed })
@@ -2485,7 +2499,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     // it, or one whose owner or admin left it out; signing in again may allow it.
     // A connection refused on every address a host has comes without a message of its own.
     const message = error.message || (reach.unreachable(error) ? t('The server can’t be reached.') : t('Something went wrong.'))
-    res.status(error.access ? 403 : 500).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
+    // An error that carries its own `status` (a refusal thrown with one, or the body parser's) answers with it.
+    const status = error.access ? 403 : Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500
+    res.status(status).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
   })
 
   const listener = app.listen(port, host)
@@ -2608,6 +2624,9 @@ function writtenTo() {
 const EVERY = 10000
 
 /** A job's time, which must be one Date can read, or it would never come due. */
+/** The refusal for a request whose body is not what the app sends: a 400, in place of a TypeError's 500. */
+const misfit = () => Object.assign(new Error(t('That isn’t something Dispatch can use.')), { status: 400 })
+
 const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
 /**

@@ -344,6 +344,32 @@ describe('who may ask', () => {
     expect(status).toBe(500)
     expect(body).toEqual({ error: 'That account no longer exists.' })
   })
+
+  it('answers with the status an error carries', async () => {
+    const { status, body } = await api('shortcuts/unread?account=nobody')
+    expect(status).toBe(404)
+    expect(body).toEqual({ error: 'Dispatch has no account named nobody.' })
+  })
+
+  it('refuses a body of the wrong shape with a 400, not a TypeError’s 500', async () => {
+    const wrong = [
+      ['discover', {}],
+      ['discover', { email: 5 }],
+      ['accounts', { email: ['a@b.c'] }],
+      ['oauth', {}],
+      ['oauth', { provider: 'toString' }],
+      ['mute', {}],
+      ['restore', {}],
+      ['bounce/invitation', {}],
+      ['feeds/refresh', { id: { a: 1 } }],
+      ['calendars/refresh', { id: { a: 1 } }],
+    ]
+    for (const [path, sent] of wrong) {
+      const { status, body } = await api(path, sent)
+      expect([path, status]).toEqual([path, 400])
+      expect(body).toEqual({ error: 'That isn’t something Dispatch can use.' })
+    }
+  })
 })
 
 describe('sign-in', () => {
