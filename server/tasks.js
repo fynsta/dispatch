@@ -1221,8 +1221,16 @@ export function nextRepeat(due, rule, now = new Date()) {
   const start = wallOf(due ?? today)
   const kept = anchored(rule, start)
   const parsed = parseRule(kept)
+  // An UNTIL at a time ends the rule at that time, in UTC as an instant and else as a wall time, for a task due at a time; one
+  // by its day, or for a task due on a day, ends it after that day.
   const until = parsed.until?.slice(0, 8)
-  const ends = (wall) => Boolean(until) && day(wall).replace(/-/g, '') > until
+  const at = timed ? parsed.until?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/) : null
+  const limit = at && Date.UTC(+at[1], +at[2] - 1, +at[3], +at[4], +at[5], +at[6])
+  const ends = (wall) => {
+    if (!until) return false
+    if (!at) return day(wall).replace(/-/g, '') > until
+    return (at[7] ? Date.parse(fromWall(wall, true)) : wall) > limit
+  }
   let n = 0
   for (const wall of walls(parsed, start, Math.max(start, wallOf(today)) + 2000 * 366 * DAY, ends)) {
     if (n++ === 0) continue
@@ -1244,6 +1252,7 @@ function nextOf(done, rule) {
   // Moved on as many days as it is due later, by the clock, so that one at 8:00 stays at 8:00 when the clocks change.
   const dayOf = (at) => Date.parse(`${at.length > 10 ? new Date(at).toLocaleDateString('sv') : at}T00:00:00Z`)
   const remind = done.remind && new Date(done.remind)
-  if (remind && done.due) remind.setDate(remind.getDate() + Math.round((dayOf(due) - dayOf(done.due)) / DAY))
+  // Without a due day, the reminder is the day it is made for, and moves to the day the next is due.
+  if (remind) remind.setDate(remind.getDate() + Math.round((dayOf(due) - dayOf(done.due ?? done.remind)) / DAY))
   return { title: done.title, notes: done.notes, important: done.important, due, repeat, remind: remind ? remind.toISOString() : null }
 }

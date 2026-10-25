@@ -327,6 +327,13 @@ describe('repeating tasks', () => {
     expect(tasks.task(next)).toMatchObject({ due: today, remind: new Date(`${today}T08:00:00`).toISOString() })
   })
 
+  it('moves the reminder of a task with no day to the day the next one is due', async () => {
+    const remind = new Date(`${today}T08:00:00`).toISOString()
+    const pills = await tasks.create('local', { title: 'Vitamins', repeat: 'FREQ=DAILY', remind })
+    const { next } = await tasks.change(pills.id, { done: true })
+    expect(tasks.task(next)).toMatchObject({ due: inDays(1), remind: new Date(`${inDays(1)}T08:00:00`).toISOString() })
+  })
+
   it('keeps its reminder at the same time of day when the next one is on a day the clocks change', async () => {
     // Berlin goes to winter time on the 25th of October 2026 and to summer time on the 28th of March 2027, at night.
     for (const [late, now, next] of [['2026-10-22', '2026-10-25T12:00:00', '2026-10-25'], ['2027-03-25', '2027-03-28T12:00:00', '2027-03-28']]) {
@@ -378,6 +385,12 @@ describe('repeating tasks', () => {
     // One done late moves on past the times it missed, as many fewer to go.
     expect(tasks.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
     expect(tasks.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
+    // An UNTIL at a time in UTC ends it at that instant for a task due at a time: 08:00 here is 07:00 UTC.
+    const daily = (until) => tasks.nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
+    expect(daily('20261027T070000Z')).toBe('2026-10-27T07:00:00.000Z')
+    expect(daily('20261027T060000Z')).toBeNull()
+    expect(daily('20261027T080000')).toBe('2026-10-27T07:00:00.000Z')
+    expect(daily('20261027T070000')).toBeNull()
 
     // Ticked off, the next keeps the whole rule; the last makes none.
     const standup = await tasks.create('local', { title: 'Write the standup notes', due: inDays(1), repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=2' })
