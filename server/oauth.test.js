@@ -158,6 +158,15 @@ describe('finishSignIn', () => {
     expect(getSecret(account.id)).toBe('r2')
   })
 
+  it('does not redeem the code again when its page is reloaded, nor mark the sign-in failed', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state, code: 'c' })
+    await expect(finishSignIn({ state, code: 'c' })).resolves.toEqual({})
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(signInStatus(state)).toMatchObject({ status: 'done', accountId: listAccounts()[0].id })
+  })
+
   it('keeps the access token it got, so the first connection needs no refresh', async () => {
     const { state } = startSignIn('google', '', 4517)
     reply({ scope: GRANTED, id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'fresh', expires_in: 3600 })

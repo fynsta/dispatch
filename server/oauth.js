@@ -155,6 +155,8 @@ export const signInStatus = (state) => signIns.get(state) ?? { status: 'unknown'
 export async function finishSignIn({ state, code, error, error_description }) {
   const signIn = signIns.get(state)
   if (!signIn) throw new Error(t('This sign-in has expired. Start it again in Dispatch.'))
+  // The page it ends on, loaded again: the code is spent, and the account is saved.
+  if (signIn.status === 'done') return {}
   if (error && signIn.fallback) {
     log.info('oauth: refused with everything asked for, asking for mail alone', { provider: signIn.provider, error })
     Object.assign(signIn, { asked: [], fallback: false })
