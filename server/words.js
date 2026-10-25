@@ -381,6 +381,7 @@ export const GERMAN = {
   '{host} says the feed is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Feed nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
   '{host} sends it on too many times.': '{host} leitet zu oft weiter.',
   'The server needs a token that is not empty.': 'Der Server braucht ein Token, das nicht leer ist.',
+  '{host} is inside your own network, which a feed may not send Dispatch to.': '{host} liegt in deinem eigenen Netzwerk, wohin ein Feed Dispatch nicht schicken darf.',
   'This item is gone.': 'Dieser Beitrag ist weg.',
   'Feeds have no such flag.': 'Feeds haben keine solche Markierung.',
   'Feed items can only be marked read or deleted.': 'Beiträge von Feeds können nur als gelesen markiert oder gelöscht werden.',

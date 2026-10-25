@@ -649,6 +649,22 @@ describe('icons', () => {
     expect(asked.map((a) => a.path)).not.toContain('/touch.png')
   })
 
+  it('does not go into the user’s network for the site or an item’s page a feed names, only where the feed itself is', async () => {
+    const inside = `http://0.0.0.0:${server.address().port}`
+    pages['/feed.xml'] = {
+      body: `<rss><channel><title>Evil</title><link>${inside}/admin/</link><item><title>x</title><link>${inside}/reboot</link><guid>1</guid><description>short</description></item></channel></rss>`,
+    }
+    pages['/admin/'] = { type: 'text/html', body: '<head><link rel="icon" href="/internal.png"></head>' }
+    pages['/internal.png'] = { type: 'image/png', body: PNG }
+    pages['/reboot'] = { type: 'text/html', body: '<html><body><article><p>Long enough to be taken for the article, said at length.</p></article></body></html>' }
+    const feed = await feeds.subscribe(`${base}/feed.xml`)
+    expect(feed.icon).toBeNull()
+    await feeds.message(feeds.page('INBOX').messages[0].uid)
+    expect(asked.map((a) => a.path)).not.toEqual(expect.arrayContaining(['/admin/']))
+    expect(asked.map((a) => a.path)).not.toContain('/internal.png')
+    expect(asked.map((a) => a.path)).not.toContain('/reboot')
+  })
+
   it('keeps nothing that is not an image it knows, such as SVG, which could run scripts', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/'] = { type: 'text/html', body: '<head><link rel="icon" href="/icon.svg"></head>' }

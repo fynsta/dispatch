@@ -296,10 +296,12 @@ async function findIcon(id, named) {
   if (!feed) return
   try {
     const site = feed.site_url ?? feed.url
-    const page = feed.site_url ? await get(feed.site_url).catch(() => null) : null
+    // The site is what the feed says it is, so only the feed's own host is let inside the user's network.
+    const own = hostOf(feed.url)
+    const page = feed.site_url ? await get(feed.site_url, { own }).catch(() => null) : null
     const candidates = [...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]
     for (const url of new Set(candidates)) {
-      const image = await getImage(url, hostOf(site)).catch(() => null)
+      const image = await getImage(url, own).catch(() => null)
       if (!image) continue
       data().prepare('UPDATE feeds SET icon = ?, icon_type = ?, icon_checked = ? WHERE id = ?').run(image.data, image.type, new Date().toISOString(), id)
       return
@@ -403,7 +405,7 @@ async function findFeed(url) {
   const named = feedLinks(page.body, page.url).map((f) => f.url)
   const usual = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml'].map((path) => new URL(path, page.url).href)
   for (const candidate of [...named, ...usual.filter((u) => !named.includes(u))]) {
-    const fetched = await get(candidate).catch(() => null)
+    const fetched = await get(candidate, { own: hostOf(url) }).catch(() => null)
     const found = fetched && readFeed(fetched.body, fetched.url)
     if (found) return { feed: found, fetched }
   }
@@ -418,11 +420,14 @@ async function findFeed(url) {
  * (301, 308), and `keep` how long it may be kept, as Cache-Control or Expires say. Failing, the error has the `status`,
  * and `wait`, how long the site asks to be left before it is asked again (Retry-After).
  */
-async function get(url, { etag, lastModified, accept = ACCEPT } = {}) {
+async function get(url, { etag, lastModified, accept = ACCEPT, own = hostOf(url) } = {}) {
   let address = url
   let res
   let lasting = true
   for (let hops = 0; ; hops++) {
+    // What a feed names (its site, an item's page, a redirect) may be inside the user's network only where the feed is: `own`,
+    // the host the user gave, which is the only address here that is theirs.
+    if (!(await allowed(address, own))) throw new Error(t('{host} is inside your own network, which a feed may not send Dispatch to.', { host: hostOf(address) }))
     res = await fetch(address, {
       headers: { 'user-agent': AGENT, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
       redirect: 'manual',
@@ -489,14 +494,15 @@ const IMAGES = [
   { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
 ]
 
+/** Whether Dispatch may fetch `address` on a feed's say: on the internet, or on the host `own` the user gave. */
+const allowed = async (address, own) => hostOf(address) === own || (await reachesInternet(address))
+
 /** An image small enough for an icon, as { type, data }, or null for anything else. */
 async function getImage(url, own) {
-  // A site names its icon, so it may name one inside the user's own network only when the feed itself is there.
-  const allowed = async (address) => hostOf(address) === own || (await reachesInternet(address))
   let address = url
   let res
   for (let hops = 0; ; hops++) {
-    if (!(await allowed(address))) return null
+    if (!(await allowed(address, own))) return null
     res = await fetch(address, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
     const location = res.headers.get('location')
     if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
@@ -879,7 +885,7 @@ function fetchArticle(row) {
   if (!fetching.has(row.uid)) {
     const work = (async () => {
       try {
-        const page = await get(row.link, { accept: ACCEPT_PAGE })
+        const page = await get(row.link, { accept: ACCEPT_PAGE, own: hostOf(row.feed_url) })
         const article = readArticle(page.body, page.url)
         // What a page that is not the item's own has as its article is something else, and the feed's item stays.
         const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsPictures(article, row)
