@@ -822,6 +822,16 @@ describe('links in mail', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
+  it('asks as well before a middle click opens such a link', async () => {
+    const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
+    const { doc } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a>', { deceptive })
+    const middle = new (doc.defaultView as Window & typeof globalThis).MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    let opens = true
+    act(() => void (opens = doc.querySelector('a')!.dispatchEvent(middle)))
+    expect(opens).toBe(false)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('The link says paypal.com, but goes to paypal-verify.ru.')
+  })
+
   it('lets links in other mail open as they are', async () => {
     const { doc, click } = await inFrame('<a href="https://example.org/">Our shop</a>')
     expect(click(doc.querySelector('a')!)).toBe(true)

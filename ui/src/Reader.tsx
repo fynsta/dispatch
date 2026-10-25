@@ -1317,6 +1317,11 @@ export function MailFrame({
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage && !link) (e.preventDefault(), onShowImage(image))
     }
+    // A middle click on a link opens it in a window of its own, with no click to ask first; the reader asks for it as well.
+    doc.onauxclick = (e) => {
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (link && e.button === 1 && onOpen?.(link.href)) e.preventDefault()
+    }
     // Where the link under the pointer goes, for the reader to show.
     doc.onmousemove = (e) => {
       const at = frame.current!.getBoundingClientRect()
