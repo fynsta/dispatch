@@ -54,7 +54,7 @@ import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
 import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from './shortcuts.js'
-import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, ownAddresses, restOf, sourceOf } from './sources.js'
+import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, listedFiles, ownAddresses, restOf, sourceOf } from './sources.js'
 import { askedBy, receiptFor } from './receipts.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as spotlight from './spotlight.js'
@@ -2124,7 +2124,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/attachments/save', async (req, res) => {
     if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Saving all attachments at once is only in the app.') })
     const { account, folder, uid } = req.body
-    const { attachments } = await mail.message(getAccount(account), folder, uid)
+    // The files the reader lists, not the inline images of its HTML or an invitation's or a report's own parts.
+    const attachments = await listedFiles(getAccount(account), await mail.message(getAccount(account), folder, uid))
     if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
     const into = await desktop.chooseFolder()
     if (!into) return res.json({ files: [] })

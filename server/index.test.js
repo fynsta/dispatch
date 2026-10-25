@@ -2379,6 +2379,8 @@ describe('the Mac app', () => {
         writeFileSync(join(folder, 'q3.pdf'), 'mine')
         const attachments = [
           { filename: 'q3.pdf', contentType: 'application/pdf', content: Buffer.from('pdf') },
+          // An image its HTML shows is no file of the message: the reader doesn't list it, and Save all doesn't save it.
+          { contentType: 'image/png', related: true, cid: 'logo', content: Buffer.from('png') },
           { filename: 'q3.csv', contentType: 'text/csv', content: Buffer.from('csv') },
         ]
         mail.message.mockResolvedValue({ attachments })

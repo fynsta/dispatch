@@ -418,3 +418,8 @@ export function filesOf(parsed, invite, bounce, receipt) {
     .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a) && !(receipt && isReceiptPart(a)))
     .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : `attachment-${a.index + 1}`) }))
 }
+
+/** The files of a parsed message of `account` as the reader lists them, for saving them all: `filesOf` with the invitation, bounce and receipt it finds. */
+export async function listedFiles(account, parsed) {
+  return filesOf(parsed, inviteOf(account, parsed), await bounceOf(parsed), await receiptOf(parsed))
+}
