@@ -457,6 +457,8 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
     for (const remote of removed) drop(idOf(remote))
     const put = (t) => {
       const id = idOf(t.remote)
+      // Where it stands among tasks never put in order is by when it was first seen: Google says only when a task last changed.
+      const first = db.prepare('SELECT created FROM tasks WHERE id = ?').get(id)?.created
       db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat, assigned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id,
         list.id,
@@ -467,7 +469,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
         t.due ?? null,
         t.important ? 1 : 0,
         t.done ?? null,
-        t.created ?? new Date().toISOString(),
+        first ?? t.created ?? new Date().toISOString(),
         t.remind ?? null,
         t.repeat ?? null,
         t.assigned ? 1 : 0,

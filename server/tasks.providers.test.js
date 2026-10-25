@@ -97,6 +97,16 @@ describe('Google Tasks', () => {
     expect(named('Review the proposal today')).toBeTruthy()
   })
 
+  it('keeps a task where it was among those never put in order when it is changed elsewhere', async () => {
+    const before = tasks.all().map((t) => t.title)
+    const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
+    const first = google.find((t) => t.title === before[0])
+    first.title = 'Changed on the phone'
+    first.updated = new Date(Date.now() + 60_000).toISOString()
+    await tasks.refreshNow(account.id)
+    expect(tasks.all().map((t) => t.title)).toEqual(['Changed on the phone', ...before.slice(1)])
+  })
+
   it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
     expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, date: null })
   })
