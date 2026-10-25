@@ -96,15 +96,21 @@ function mended(text) {
 
 /**
  * Items a feed gives the same ID, as some give every item, told apart: the first keeps it, so that one kept before is
- * still known, and each after it is known by its link as well, or by its place where it has none.
+ * still known, and each after it is known by its link as well, or by its place where it has none. Each says the ID it was
+ * given (`plain`) and the key by its link (`alt`), for `save` to give the plain one to whichever of them kept it before, as
+ * a new item that comes first in the feed does not take it from that one.
  */
 function distinct(items) {
+  const total = new Map()
+  for (const item of items) total.set(item.key, (total.get(item.key) ?? 0) + 1)
   const seen = new Map()
+  const by = (item, n) => createHash('sha256').update(`${item.key}\n${item.link ?? n}`).digest('hex').slice(0, 32)
   return items.map((item) => {
     const n = seen.get(item.key) ?? 0
     seen.set(item.key, n + 1)
-    if (n === 0) return item
-    return { ...item, key: createHash('sha256').update(`${item.key}\n${item.link ?? n}`).digest('hex').slice(0, 32) }
+    if (total.get(item.key) === 1) return item
+    const alt = by(item, n)
+    return { ...item, key: n === 0 ? item.key : alt, plain: item.key, alt }
   })
 }
 

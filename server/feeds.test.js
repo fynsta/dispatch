@@ -342,6 +342,22 @@ describe('fetching as the sites ask', () => {
     expect((await feeds.subscribe(`${base}/blog`)).url).toBe(`${base}/posts`)
   })
 
+  it('shows a new item first in a feed that gives every item one ID as new, and not the one kept before', async () => {
+    const same = (...ns) => `<?xml version="1.0"?><rss version="2.0"><channel><title>Same</title><link>${base}/</link>${ns.map((n) => `<item><title>Post ${n}</title><link>${base}/posts/${n}</link><guid isPermaLink="false">same</guid><pubDate>${new Date(Date.UTC(2026, 9, n, 8)).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`
+    pages['/same.xml'] = { body: same(2, 1) }
+    const feed = await feeds.subscribe(`${base}/same.xml`)
+    feeds.setFlag(feeds.page('INBOX').messages.map((m) => m.uid), 'seen', true)
+    pages['/same.xml'] = { body: same(3, 2, 1) }
+    await feeds.refresh(feed.id)
+    expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    expect(subjects(feeds.page('unread').messages)).toEqual(['Post 3'])
+    // Again, and with the one kept first gone from the top.
+    pages['/same.xml'] = { body: same(4, 3, 2, 1) }
+    await feeds.refresh(feed.id)
+    expect(subjects(feeds.page('unread').messages)).toEqual(['Post 4', 'Post 3'])
+    expect(feeds.page('INBOX').messages).toHaveLength(4)
+  })
+
   it('stops fetching a feed its site says is gone, until it is fetched by hand', async () => {
     pages['/feed.xml'] = { body: rss(2) }
     const feed = await feeds.subscribe(`${base}/feed.xml`)

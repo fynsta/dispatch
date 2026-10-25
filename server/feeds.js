@@ -552,9 +552,20 @@ function save(feedId, items, hidden = () => false) {
   )
   const now = Date.now()
   let shown = 0
+  // Items that share an ID (see rss.js `distinct`): the one kept by the ID itself is the one with its link, whatever place
+  // it has now; another is known by its link's key.
+  const kept = db.prepare('SELECT link FROM items WHERE feed = ? AND key = ?')
+  const keyOf = (item) => {
+    if (!item.plain || !item.link) return item.key
+    if (kept.get(feedId, item.alt)) return item.alt
+    const had = kept.get(feedId, item.plain)
+    if (!had) return item.key
+    return had.link === (item.link ?? null) ? item.plain : item.alt
+  }
   // Oldest first, so that items of the same time are numbered, and listed, in the order the feed has them.
-  byDate(items).reverse().forEach((item, i) => {
-    const hide = hidden(item)
+  byDate(items).reverse().forEach((listed, i) => {
+    const item = { ...listed, key: keyOf(listed) }
+    const hide = hidden(listed)
     const date = item.date ?? new Date(now + i).toISOString()
     const external = item.external ?? null
     const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, external, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0)
