@@ -61,6 +61,12 @@ describe('formatting written as Markdown', () => {
     expect(written(t('a [1]', to('https://example.com/a b)')))).toBe('[a \\[1\\]](https://example.com/a%20b%29)')
   })
 
+  it('escapes nothing in a web address typed in plain text, which goes out as a link whole', () => {
+    expect(written(t('see https://example.com/a*b*c/_d_/e~~f~~ now, 5*3'))).toBe('see https://example.com/a*b*c/_d_/e~~f~~ now, 5\\*3')
+    // Its words in a link are no address of their own: there they would format.
+    expect(written(t('https://example.com/a*b*c', link.create({ href: 'https://other.example' })))).toBe('[https://example.com/a\\*b\\*c](https://other.example)')
+  })
+
   it('escapes what would format, and nothing else', () => {
     expect(written(t('2*3 = 6, a_b, _c_, ~~d~~, [e](f)'))).toBe('2\\*3 = 6, a_b, \\_c\\_, \\~\\~d\\~\\~, [e\\](f)')
     expect(written(t('- not a list'))).toBe('\\- not a list')

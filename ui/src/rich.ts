@@ -390,6 +390,9 @@ export function serialize(doc: Node): Written {
       const inLink = open.some((m) => m.type.name === 'link')
       const chars = piece.text
       const following = nextPiece?.text?.[0] ?? ''
+      // A web address in plain text goes out as a link whole, whatever is in it: nothing in it is escaped, which would stay in its address.
+      const addresses = inLink ? [] : [...chars.matchAll(new RegExp(BARE_ADDRESS, 'g'))].map((m) => [m.index, m.index + m[0].length])
+      const inAddress = (at: number) => addresses.some(([start, end]) => at >= start && at < end)
       // Spaces before it, which are a piece of their own, don't make a list, quote or heading of a line any less.
       const before = markdown.slice(lineStart)
       const leading = /^ *$/.test(before) ? Math.max(lineSyntax(before + chars) - before.length, -1) : -1
@@ -398,7 +401,8 @@ export function serialize(doc: Node): Written {
         const prev = at ? chars[at - 1] : markdown.slice(lineStart).slice(-1)
         const next = at + 1 < chars.length ? chars[at + 1] : following
         if (at === leading) return true
-        if (c === '*' || c === '`') return true
+        if (inAddress(at)) return false
+        if (c === '*'|| c === '`') return true
         if (c === '\\') return /[\\`*_[\]()#+\-.!>~]/.test(next || '\\')
         if (c === '~') return prev === '~' || next === '~'
         if (c === '_') return !WORD.test(prev || ' ') || !WORD.test(next || ' ')
