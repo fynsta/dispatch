@@ -37,8 +37,9 @@ function apply(todo, patch, now = new Date()) {
   if (typeof patch.notes === 'string') set('DESCRIPTION', patch.notes.trim() ? `DESCRIPTION:${escapeText(patch.notes.trim())}` : null)
   if ('due' in patch) {
     set('DUE', patch.due ? dueLine(patch.due) : null)
-    // A start after the new due day would make the task wrong; a start is Dispatch's to leave out.
-    if (patch.due && first(todo, 'DTSTART')) set('DTSTART', null)
+    // A start after the new due day would make the task wrong; a start is Dispatch's to leave out, but for a rule, which
+    // needs one: that is the new day.
+    if (patch.due && (first(todo, 'DTSTART') || first(todo, 'RRULE'))) set('DTSTART', first(todo, 'RRULE') ? dueLine(patch.due).replace(/^DUE/, 'DTSTART') : null)
   }
   if (typeof patch.important === 'boolean') {
     const priority = Number(text(todo, 'PRIORITY')) || 0

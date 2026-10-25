@@ -443,6 +443,18 @@ describe('repeating tasks', () => {
     expect(ics).toContain('DTSTART;VALUE=DATE:20261023\r\n')
     expect(readTodo(calendarOf(ics).todos[0]).repeat).toBe('FREQ=WEEKLY;INTERVAL=2')
   })
+
+  it('keeps a start for a repeating task given another day, as a rule needs one', () => {
+    const { uid, ics } = newTodo({ title: 'Plants', due: '2026-10-26', repeat: 'FREQ=WEEKLY' })
+    const moved = changeTodo(ics, uid, { due: '2026-10-28' })
+    expect(moved).toContain('DUE;VALUE=DATE:20261028\r\n')
+    expect(moved).toContain('DTSTART;VALUE=DATE:20261028\r\n')
+    expect(moved).toContain('RRULE:FREQ=WEEKLY\r\n')
+    // Without a rule, a start would be wrong after the day moves.
+    const once = newTodo({ title: 'Once', due: '2026-10-26' })
+    const withStart = once.ics.replace('END:VTODO', 'DTSTART;VALUE=DATE:20261001\r\nEND:VTODO')
+    expect(changeTodo(withStart, once.uid, { due: '2026-10-28' })).not.toContain('DTSTART')
+  })
 })
 
 describe('files', () => {
