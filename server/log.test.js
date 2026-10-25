@@ -159,6 +159,25 @@ describe('the IMAP trace', () => {
   })
 })
 
+describe('the AI search trace', () => {
+  afterEach(() => (app.isPackaged = false))
+
+  it('writes what was asked and searched in a build that is not packaged', () => {
+    fresh()
+    log.aiTrace('tried', { query: 'flight "San Francisco"', messages: 2, events: 0 })
+    expect(lines().slice(1)).toEqual(['TRACE ai: tried query="flight \\"San Francisco\\"" messages=2 events=0'])
+  })
+
+  it('writes nothing in a packaged build unless DISPATCH_DEBUG names ai', () => {
+    fresh()
+    app.isPackaged = true
+    log.aiTrace('asked', { question: 'When is my flight?' })
+    process.env.DISPATCH_DEBUG = 'imap,ai'
+    log.aiTrace('kept', { searches: ['flight SFO'] })
+    expect(lines().slice(1)).toEqual(['TRACE ai: kept searches="[\\"flight SFO\\"]"'])
+  })
+})
+
 describe('the SMTP trace', () => {
   let server
 

@@ -81,7 +81,9 @@ Mailpit (SMTP on `localhost:31025`, its inbox on [localhost:31080](http://localh
 
 The log is `~/Library/Application Support/Dispatch/logs/dispatch.log` (the previous 5 MB in `dispatch.old.log`), also
 printed to a terminal the app was started from. It starts with the version and commit. `DISPATCH_DEBUG=imap,smtp`
-logs the conversation with the mail servers too, without passwords or message content:
+logs the conversation with the mail servers too, without passwords or message content. `DISPATCH_DEBUG=ai`, and any
+build that isn't packaged (`npm start`), logs what Ask (⌘J) and `?` search were asked, each search the AI tried with
+how many messages and events it found, and the searches it kept (`TRACE ai:` lines):
 
 ```bash
 DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch

@@ -2293,6 +2293,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const hits = await found(queries, search)
       // The events the same searches find, after the mail, as the answer numbers them.
       const events = calendarOn() ? eventsFound(queries, (query) => calendars.search(query)) : []
+      log.aiTrace('answering from', { messages: hits.length, events: events.length })
       say({ queries, sources: [...hits.map((h) => ({ summary: h.summary, query: h.query })), ...events.map((e) => ({ event: e.event, query: e.query }))] })
       if (!hits.length && !events.length) return
       const sources = [
@@ -2356,10 +2357,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const context = searchContext(accounts)
     const asked = { quick: true, maxTokens: 300 }
     const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
+    log.aiTrace(many ? 'asked' : 'searched', { question })
     if (!tries.length) return []
     const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(accounts, query), events: calendarOn() ? calendars.search(query) : [] })))
+    for (const { query, mail, events } of tried) log.aiTrace('tried', { query, messages: mail.length, events: events.length })
     const kept = queriesIn(await ai.answer({ ...refining(question, tried, { many, context }), ...asked, feature: many ? 'ask: search again' : 'search again' }, signal), many)
-    return kept.length ? kept : tries.slice(0, many ? 3 : 1)
+    const searches = kept.length ? kept : tries.slice(0, many ? 3 : 1)
+    log.aiTrace('kept', { searches })
+    return searches
   }
 
   // Search as you'd say it: `?` and words in the search field, as one search in Dispatch's words, which the model writes

@@ -96,6 +96,14 @@ function describe(e) {
 
 const traced = (what) => (process.env.DISPATCH_DEBUG ?? '').split(',').some((name) => name.trim() === what)
 
+/**
+ * With DISPATCH_DEBUG=ai, and always in a build that isn't packaged, a line of what AI search did: what was asked and the
+ * searches it tried and kept, with how much each found, but nothing of what the mail found says.
+ */
+export function aiTrace(text, fields) {
+  if (traced('ai') || !app?.isPackaged) write('TRACE', `ai: ${text}`, fields)
+}
+
 /** ImapFlow's logger option: false, or with DISPATCH_DEBUG=imap a logger that writes the account's IMAP conversation. */
 export function imapTrace(account) {
   if (!traced('imap')) return { logger: false }
