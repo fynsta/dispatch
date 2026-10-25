@@ -264,7 +264,11 @@ export function cancel(id) {
   update((list) => list.filter((a) => a.id !== id))
   const { accountId } = action
   let back = []
-  if (action.kind === 'flag') cache.setFlag(accountId, action.folder, action.uids, action.flag, !action.value)
+  if (action.kind === 'flag') {
+    // The copy shows what the last flag still waiting for a message says; with none, it goes back to how it was.
+    const waiting = kept().filter((a) => a.kind === 'flag' && a.accountId === accountId && a.folder === action.folder && a.flag === action.flag)
+    for (const uid of action.uids) cache.setFlag(accountId, action.folder, [uid], action.flag, waiting.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
+  }
   // Messages a label taken off took out of its folder come back with the folder's next sync.
   if (action.kind === 'label') cache.label(accountId, action.conversations, { add: action.remove, remove: action.add })
   if (action.kind === 'move' && action.destination !== action.folder) {

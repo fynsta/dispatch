@@ -243,6 +243,16 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting).toEqual([])
   })
 
+  it('leaves the copy as the flag that waits after it says, when an earlier one is called off', async () => {
+    await goOffline()
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', false)
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    outbox.cancel(outbox.list().waiting[0].id)
+    expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
+    outbox.cancel(outbox.list().waiting[1].id)
+    expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(false)
+  })
+
   it('takes a snooze with it when its move is called off, so that nothing wakes that was never snoozed', async () => {
     schedule.start(() => {})
     mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role])
