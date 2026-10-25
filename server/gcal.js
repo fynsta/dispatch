@@ -327,14 +327,20 @@ async function following(account, calendar, { href, key, was, ics }, draft) {
   const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
   const series = await google(account, path)
   const others = (series.recurrence ?? []).filter((l) => !/^RRULE:/i.test(l))
-  await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })
   const allDay = draft.allDay ?? was.start.length === 10
   const zone = draft.timeZone ?? series.start?.timeZone ?? here()
   const body = { ...carried(series), ...bodyOf(draft, account) }
   body.start = timeOf(draft.start ?? was.start, allDay, zone)
   body.end = timeOf(draft.end ?? was.end, allDay, zone)
   body.recurrence = draft.repeat === null ? [] : [`RRULE:${draft.repeat ?? split.after}`, ...others]
-  await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
+  // The new event is made before the old one's rule ends, and goes again if it can't, so that a failure loses no occurrence.
+  const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
+  try {
+    await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })
+  } catch (error) {
+    if (made?.id) await google(account, `${eventsOf(calendar)}/${encodeURIComponent(made.id)}`, TELL, { method: 'DELETE' }).catch(() => {})
+    throw error
+  }
   return true
 }
 

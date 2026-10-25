@@ -24,8 +24,10 @@ let events
 let changes
 let gone
 let asked
-// Writes are kept in `written`, as { method, path, params, body }, and answered as Google does.
+// Writes are kept in `written`, as { method, path, params, body }, and answered as Google does; those of the method
+// `failing` with an error of Google's own.
 let written = []
+let failing = null
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -33,6 +35,7 @@ const server = createServer(async (req, res) => {
     let text = ''
     for await (const chunk of req) text += chunk
     written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null })
+    if (req.method === failing) return send(500, { error: { message: 'Backend Error' } })
     if (req.method === 'DELETE') return res.writeHead(204).end()
     return send(200, req.method === 'POST' ? { id: 'made' } : {})
   }
@@ -96,6 +99,7 @@ beforeEach(() => {
   gone = new Set()
   asked = []
   written = []
+  failing = null
   oauth.hasScope.mockResolvedValue(true)
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
@@ -234,17 +238,33 @@ describe('writing to Google calendars', () => {
     const key = iso(soon + 14 * 24 * HOUR)
     const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
     await gcal.update(account, calendar, resource, { summary: 'Standup, later', start: iso(soon + 14 * 24 * HOUR + HOUR), end: iso(soon + 14 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'following' })
-    expect(written[0]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
-    expect(written[1]).toMatchObject({
+    expect(written[0]).toMatchObject({
       method: 'POST',
       path: '/calendars/me@gmail.com/events',
       body: { summary: 'Standup, later', start: { dateTime: iso(soon + 14 * 24 * HOUR + HOUR), timeZone: 'UTC' }, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=2'], attendees: [{ email: 'anna@example.com' }, { email: 'me@gmail.com' }] },
     })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
     // Deleting them ends the rule before it, and from the first, the event goes.
     await gcal.remove(account, calendar, resource, { which: 'following' })
     expect(written[2]).toMatchObject({ method: 'PATCH', body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
     await gcal.remove(account, calendar, { ...resource, key: iso(soon) }, { which: 'following' })
     expect(written[3]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/standup' })
+  })
+
+  it('leaves an event whole when changing an occurrence and those after it fails', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    // The new event can't be made: the old one is left as it was.
+    failing = 'POST'
+    await expect(gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })).rejects.toThrow('Backend Error')
+    expect(written.map((w) => w.method)).toEqual(['POST'])
+    // The old one's rule can't be ended: the new one goes again.
+    failing = 'PATCH'
+    written = []
+    await expect(gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })).rejects.toThrow('Backend Error')
+    expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /calendars/me@gmail.com/events', 'PATCH /calendars/me@gmail.com/events/standup', 'DELETE /calendars/me@gmail.com/events/made'])
   })
 
   it('moves the weekdays the series’ rule picks when the whole series moves to another day', async () => {
