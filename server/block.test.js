@@ -65,6 +65,18 @@ describe('blocking someone', () => {
     expect(hosts.rules[work.id].map((r) => r.id)).toEqual(['mine'])
   })
 
+  it('keeps what it made when someone is blocked again, so unblocking takes every filter away', async () => {
+    await block('spam@pushy.example')
+    // Blocked again: the filters are there, so none is made twice, and the ones made first are still named.
+    expect(await block('spam@pushy.example')).toEqual({ blocked: true, failed: [] })
+    expect(hosts.rules[work.id]).toHaveLength(1)
+    expect(hosts.rules[home.id]).toHaveLength(1)
+    expect(settings().blocked['spam@pushy.example']).toEqual([{ accountId: work.id, id: 'f1' }, { accountId: home.id, id: 'f1' }])
+    await unblock('spam@pushy.example')
+    expect(hosts.rules[work.id]).toEqual([])
+    expect(hosts.rules[home.id]).toEqual([])
+  })
+
   it('unblocks someone blocked before blocks matched the address exactly', async () => {
     hosts.rules[work.id] = [{ id: 'old', when: { from: 'spam@pushy.example' }, then: { trash: true } }]
     updateSettings({ blocked: { 'spam@pushy.example': [{ accountId: work.id, id: 'old' }] } })

@@ -19,15 +19,24 @@ export async function block(address) {
   if (!address.includes('@')) throw new Error(t('That is no address.'))
   const made = []
   const failed = []
+  // Blocked before: the filters made then are still the block where they are, and are kept for unblocking.
+  const earlier = settings().blocked?.[address] ?? []
   for (const account of listAccounts()) {
     try {
       const before = new Set(ids(await filters(account)))
+      const kept = earlier.find((e) => e.accountId === account.id && before.has(e.id))
+      if (kept) {
+        made.push(kept)
+        continue
+      }
       const after = await saveFilter(account, { when: { sender: address }, then: { trash: true } })
       // The host answers with all its filters; the one made is the block among those that are new, never one the user had.
       const rule = after.rules.filter((r) => !before.has(r.id)).find(isBlock(address))
       if (rule) made.push({ accountId: account.id, id: rule.id })
     } catch (error) {
       failed.push({ email: account.email, error: error.message })
+      // One it can't be looked up in now may still be blocked there, and unblocking has to find it.
+      made.push(...earlier.filter((e) => e.accountId === account.id))
     }
   }
   if (made.length) updateSettings({ blocked: { ...settings().blocked, [address]: made } })
