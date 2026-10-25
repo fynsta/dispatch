@@ -91,13 +91,14 @@ function withImageParts(html) {
  * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
  * to carry on writing, and its Bcc line, which a sent message must not show. A message to be `sign`ed is signed with the
  * account's certificate, or else its PGP key, which must be for the address it is from; a draft never is. One to
- * `encrypt` is encrypted to every recipient's certificate or PGP key and the account's own, so its copy in Sent can be
- * read; a draft to the account's alone, so it doesn't sit readable on the server. Mail from an address the account's PGP
+ * `encrypt` is encrypted to the certificate or PGP key of everyone in To and Cc, or of `encryptTo`, and the account's
+ * own, so its copy in Sent can be read, but not to those in Bcc, whom it would name (see `send`); a draft to the
+ * account's alone, so it doesn't sit readable on the server. Mail from an address the account's PGP
  * key is for carries it in an Autocrypt header, so the apps of those who get it can encrypt their answers. One to
  * `protect` with a password goes, for people encryption can't reach, as a line saying where it is, with its text and
  * files in files that open with the password (see protect.js); a draft stays as it was written.
  */
-export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
+export async function compose(account, draft, { keepBcc = false, forDrafts = false, encryptTo } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
   // An image deleted from the text goes from the message too.
@@ -113,7 +114,7 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
       )
     : null
   const from = await sender(account, draft.from)
-  const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : [draft.to, draft.cc, draft.bcc].flatMap(addresses)) : null
+  const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : (encryptTo ?? [draft.to, draft.cc].flatMap(addresses))) : null
   const signer = draft.sign && !forDrafts ? signingWith(account, from.address, lock?.method) : null
   const own = pgpIdentity(account.id)
   const autocrypt = !forDrafts && own?.addresses.includes(from.address.toLowerCase()) ? await pgp.autocryptHeader(from.address.toLowerCase(), own.publicKey) : null
@@ -223,10 +224,33 @@ export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error(t('Add at least one recipient.'))
   // Microsoft's Graph and Gmail's API read the recipients, Bcc included, from the message itself.
-  const raw = await compose(account, draft, { keepBcc: account.kind === 'microsoft' || account.kind === 'google' })
+  const apis = account.kind === 'microsoft' || account.kind === 'google'
   // Bounces go to the address it is from, as other mail clients do.
   const { address } = await sender(account, draft.from)
-  return deliver(account, raw, { from: address, recipients, inReplyTo: draft.inReplyTo })
+  const hidden = draft.encrypt ? addresses(draft.bcc) : []
+  if (!hidden.length) return deliver(account, await compose(account, draft, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo })
+  // Encrypted, a message names the keys it is encrypted to to everyone who gets it, so those in Bcc each get a copy of
+  // their own, encrypted to them and the rest, under the same Message-ID, and the one to the rest, which goes to Sent,
+  // names none of them (RFC 9787 §9.4). Through the APIs, which send to whom a copy names, it names them alone.
+  const named = [draft.to, draft.cc].flatMap(addresses)
+  const main = { ...draft, bcc: '', messageId: draft.messageId ?? `<${randomUUID()}@${address.split('@')[1]}>` }
+  // All are made before any goes, so that one that can't be encrypted keeps them all from going.
+  const copies = [
+    ...(named.length ? [{ raw: await compose(account, main), recipients: named }] : []),
+    ...(await Promise.all(
+      hidden.map(async (one) => ({ raw: await compose(account, apis ? { ...main, to: '', cc: '', bcc: one } : main, { keepBcc: apis, encryptTo: [...named, one] }), recipients: [one] })),
+    )),
+  ]
+  const [first, ...rest] = copies
+  const said = await deliver(account, first.raw, { from: address, recipients: first.recipients, inReplyTo: draft.inReplyTo })
+  // Once one has gone, a copy that can't go is told as refused, not as the message unsent, which would send it again.
+  const refused = said?.refused ? [said] : []
+  for (const copy of rest) {
+    const went = await deliver(account, copy.raw, { from: address, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).catch((e) => Object.assign(e, { refused: copy.recipients }))
+    if (went?.refused) refused.push(went)
+  }
+  if (!refused.length) return said
+  return Object.assign(new Error([...new Set(refused.map((r) => r.message))].join('; ')), { refused: refused.flatMap((r) => r.refused) })
 }
 
 /**

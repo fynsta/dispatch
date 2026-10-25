@@ -82,13 +82,13 @@ describe('compose', () => {
     const anna = readIdentity(ca.person('Anna', 'anna@example.com').p12(''), '')
     const ben = readIdentity(ca.person('Ben', 'ben@example.com').p12(''), '')
 
-    it('encrypts to every recipient, Bcc too, and to the account, so Sent can be read; signed inside where it is signed', async () => {
+    it('encrypts to every recipient and to the account, so Sent can be read; signed inside where it is signed', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       learn(anna.certificates[0])
       learn(ben.certificates[0])
       // A secret with hyphens, which base64 never holds, so a key or signature can't spell it by chance.
-      const raw = await compose(mine, draft({ bcc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is Zebra-4711-Okapi' }))
+      const raw = await compose(mine, draft({ cc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is Zebra-4711-Okapi' }))
       expect(raw.toString()).toContain('Content-Type: application/pkcs7-mime; smime-type=enveloped-data')
       expect(raw.toString()).not.toContain('Zebra-4711-Okapi')
       expect((await simpleParser(raw)).subject).toBe('Hello')
@@ -97,6 +97,20 @@ describe('compose', () => {
         expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'me@example.com', name: 'Me Myself', ok: true } })
         expect((await simpleParser(source)).text).toBe('The code is Zebra-4711-Okapi')
       }
+    })
+
+    it('sends those in Bcc a copy of their own, so the one to the rest names no certificate of theirs', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      learn(anna.certificates[0])
+      learn(ben.certificates[0])
+      await send(mine, draft({ bcc: 'ben@example.com', encrypt: true }))
+      const [[toAnna], [toBen]] = transport.sendMail.mock.calls
+      expect(toAnna.envelope.to).toEqual(['anna@example.com'])
+      expect(toBen.envelope.to).toEqual(['ben@example.com'])
+      expect((await open(toAnna.raw, { keys: [ben] })).security.encrypted.ok).toBe(false)
+      for (const keys of [[me], [anna]]) expect((await open(toAnna.raw, { keys })).security.encrypted.ok).toBe(true)
+      expect((await open(toBen.raw, { keys: [ben] })).security.encrypted.ok).toBe(true)
     })
 
     it('encrypts a draft to the account alone, and doesn’t ask for the recipients’ certificates', async () => {
@@ -171,6 +185,33 @@ describe('compose', () => {
         expect((await pgp.open(one, { keys: [anna.key] })).gossip).toEqual([])
         const hidden = await compose(mine(), draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com' }))
         expect((await pgp.open(hidden, { keys: [anna.key] })).gossip).toEqual([])
+      })
+
+      it('sends those in Bcc a copy of their own, so the one to the rest names no key of theirs', async () => {
+        await send(mine(), draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com', text: 'The code is Zebra-4711-Okapi' }))
+        const [[toAnna], [toBen]] = transport.sendMail.mock.calls
+        expect(transport.sendMail).toHaveBeenCalledTimes(2)
+        expect(toAnna.envelope.to).toEqual(['anna@example.com'])
+        expect(toBen.envelope.to).toEqual(['ben@example.com'])
+        expect(toBen.raw.toString()).not.toMatch(/^Bcc:/im)
+        expect((await simpleParser(toBen.raw)).messageId).toBe((await simpleParser(toAnna.raw)).messageId)
+        // Who a copy is encrypted to can be read without its key: Ben's is not among those of Anna's copy.
+        expect((await pgp.open(toAnna.raw, { keys: [ben.key] })).security.encrypted.ok).toBe(false)
+        for (const own of [me, anna]) expect((await pgp.open(toAnna.raw, { keys: [own.key] })).security.encrypted.ok).toBe(true)
+        expect((await simpleParser((await pgp.open(toBen.raw, { keys: [ben.key] })).source)).text.trimEnd()).toBe('The code is Zebra-4711-Okapi')
+        // Only Anna's copy goes to Sent.
+        expect(saveToSent).toHaveBeenCalledTimes(1)
+        expect(saveToSent.mock.calls[0][1]).toBe(toAnna.raw)
+      })
+
+      it('names only the one in Bcc on their copy, through Microsoft’s Graph, which sends to whom a message names', async () => {
+        const saved = account({ kind: 'microsoft' })
+        savePgp(saved.id, me)
+        await send(saved, draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com' }))
+        const [toAnna, toBen] = await Promise.all(sendMime.mock.calls.map(([, raw]) => simpleParser(raw)))
+        expect([toAnna.to?.text, toAnna.bcc?.text]).toEqual(['anna@example.com', undefined])
+        expect([toBen.to?.text, toBen.bcc?.text]).toEqual([undefined, 'ben@example.com'])
+        expect((await pgp.open(sendMime.mock.calls[0][1], { keys: [ben.key] })).security.encrypted.ok).toBe(false)
       })
     })
 
