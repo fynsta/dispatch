@@ -1825,6 +1825,21 @@ describe('write with AI', () => {
     expect(line().placeholder).toBe('What should the reply say? ↵ alone drafts one.')
   })
 
+  it('gives the model the plain-text mail a reply answers, which is quoted in the text below the signature', async () => {
+    const { server } = open({ text: '\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?', inReplyTo: '<m1@example.com>' }, { ai: true, signatures: { a1: 'Fynn' } })
+    server.on('POST ai/write', () => new Response('{"text":"Yes."}\n'))
+    press(body(), 'j', { metaKey: true })
+    expect(line().placeholder).toBe('What should the reply say? ↵ alone drafts one.')
+    press(line(), 'Enter')
+    await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
+    const asked = server.requests('POST ai/write')[0].body as { text: string; original: string }
+    expect(asked.text).toBe('')
+    expect(asked.original).toBe('On Mon, Anna wrote:\n> Can we meet on Thursday?')
+    await waitFor(() => expect(body().value).toContain('Yes.'))
+    // What it wrote goes above the signature, the quote stays below.
+    expect(body().value).toBe('Yes.\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?')
+  })
+
   it('stops on Esc, keeping what came, and stays in the composer', async () => {
     const { server, onClose } = open({}, { ai: true })
     const answer = streaming()

@@ -12,11 +12,12 @@ const QUOTE_LIMIT = 60_000
 
 /**
  * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject, tidy, names } from `me`:
- * `quote` is the HTML of what a reply or, without `replying`, a forward quotes.
+ * `quote` is the HTML of what a reply or, without `replying`, a forward quotes, or `original` its text where it is plain.
  */
-export function writing({ instruction = '', text = '', selected = '', quote = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }, me, style = '') {
+export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }, me, style = '') {
   const said = instruction.trim()
-  const mail = quote ? htmlToText(quote).trim() : ''
+  // Plain-text mail is quoted in the draft's own text, each line after a >, which the UI gives apart as `original`.
+  const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()
   const original = mail && `<mail>\n${mail.length > QUOTE_LIMIT ? `${mail.slice(0, QUOTE_LIMIT)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
   const heading = [to && `To: ${to}`, cc && `Cc: ${cc}`, subject && `Subject: ${subject}`].filter(Boolean).join('\n')
   const ask = said ? `<instruction>\n${said}\n</instruction>` : ''

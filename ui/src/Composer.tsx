@@ -265,6 +265,13 @@ export function Composer(props: Props) {
     return at < 0 ? text.length : at
   }
 
+  /** What a reply or forward of plain-text mail quotes: in the text itself, below the signature, which the AI is given apart. */
+  function quotedBelow(text: string) {
+    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
+    const at = signature ? text.lastIndexOf(signature) : -1
+    return at < 0 ? '' : text.slice(at + signature.length).trim()
+  }
+
   /** ⌘J: what is selected in the text is rewritten, else what is written, else a message or a reply is written. */
   function openWriting() {
     if (!ai || writing) return
@@ -289,7 +296,8 @@ export function Composer(props: Props) {
     setWriteError(null)
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
-      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      const original = quote || !(inReplyTo || draft.forwarding) ? '' : quotedBelow(before)
+      const asked = { accountId, from, to, cc, subject, quote, ...(original && { original }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
         if (!text) return
         written += text
