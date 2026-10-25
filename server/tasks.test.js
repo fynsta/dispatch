@@ -1,7 +1,7 @@
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarOf, readTodo } from './ical.js'
 import * as tasks from './tasks.js'
 import { changeTodo, midOf, newTodo } from './todos.js'
@@ -322,6 +322,20 @@ describe('repeating tasks', () => {
     const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind })
     const { next } = await tasks.change(pills.id, { done: true })
     expect(tasks.task(next)).toMatchObject({ due: today, remind: new Date(`${today}T08:00:00`).toISOString() })
+  })
+
+  it('keeps its reminder at the same time of day when the next one is on a day the clocks change', async () => {
+    // Berlin goes to winter time on the 25th of October 2026 and to summer time on the 28th of March 2027, at night.
+    for (const [late, now, next] of [['2026-10-22', '2026-10-25T12:00:00', '2026-10-25'], ['2027-03-25', '2027-03-28T12:00:00', '2027-03-28']]) {
+      vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] })
+      try {
+        const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind: new Date(`${late}T08:00:00`).toISOString() })
+        const { next: made } = await tasks.change(pills.id, { done: true })
+        expect(tasks.task(made)).toMatchObject({ due: next, remind: new Date(`${next}T08:00:00`).toISOString() })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
   })
 
   it('keeps a month’s day where it can, and refuses what is not a way to repeat', async () => {

@@ -1225,6 +1225,9 @@ function nextOf(done, rule) {
   const next = nextRepeat(done.due, rule)
   if (!next) return null
   const { due, repeat } = next
-  const moved = done.due && done.remind ? Date.parse(due.length > 10 ? due : `${due}T00:00:00`) - Date.parse(done.due.length > 10 ? done.due : `${done.due}T00:00:00`) : 0
-  return { title: done.title, notes: done.notes, important: done.important, due, repeat, remind: done.remind ? new Date(Date.parse(done.remind) + moved).toISOString() : null }
+  // Moved on as many days as it is due later, by the clock, so that one at 8:00 stays at 8:00 when the clocks change.
+  const dayOf = (at) => Date.parse(`${at.length > 10 ? new Date(at).toLocaleDateString('sv') : at}T00:00:00Z`)
+  const remind = done.remind && new Date(done.remind)
+  if (remind && done.due) remind.setDate(remind.getDate() + Math.round((dayOf(due) - dayOf(done.due)) / DAY))
+  return { title: done.title, notes: done.notes, important: done.important, due, repeat, remind: remind ? remind.toISOString() : null }
 }
