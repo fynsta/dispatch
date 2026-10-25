@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
 import { reachesInternet } from './public-only.js'
 import { ago, clauses, day } from './query.js'
-import { feedLinks, iconLinks, isAbout, readable, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import { t } from './words.js'
 
 /*
@@ -224,15 +224,16 @@ export async function subscribe(address, { title, first = FIRST, folder } = {}) 
     if (found) break
   }
   if (!found) throw failure
-  const { feed, fetched } = found
-  const known = data().prepare('SELECT title FROM feeds WHERE url = ?').get(fetched.url)
+  // Followed where it was asked for, or where it moved for good; a redirect for now is not where it lives.
+  const { feed, fetched, address: url } = found
+  const known = data().prepare('SELECT title FROM feeds WHERE url = ?').get(url)
   if (known) throw Object.assign(new Error(t('You already follow {name}.', { name: known.title })), { known: true })
   const id = randomUUID()
   const wait = Math.min(Math.max(fetched.keep, feed.ttl ?? 0), KEPT)
   inTransaction(() => {
     db.prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added, folder, due, ttl) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       id,
-      fetched.url,
+      url,
       title || feed.title,
       feed.siteUrl,
       fetched.etag,
@@ -261,6 +262,9 @@ export const exportOpml = () => toOpml(list(), new Date(), data().prepare('SELEC
  */
 export async function importOpml(text) {
   const listed = readOpml(text)
+  // Its folders come as they are, empty ones too.
+  const named = opmlFolders(text)
+  inTransaction(() => named.forEach(keepFolder))
   const followed = new Set(list().map((f) => f.url))
   const waiting = listed.filter((f) => !followed.has(f.url))
   const result = { added: 0, known: listed.length - waiting.length, failed: [] }
@@ -401,13 +405,13 @@ function addressesOf(address) {
 async function findFeed(url) {
   const page = await get(url)
   const feed = readFeed(page.body, page.url)
-  if (feed) return { feed, fetched: page }
+  if (feed) return { feed, fetched: page, address: page.moved ?? url }
   const named = feedLinks(page.body, page.url).map((f) => f.url)
   const usual = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml'].map((path) => new URL(path, page.url).href)
   for (const candidate of [...named, ...usual.filter((u) => !named.includes(u))]) {
     const fetched = await get(candidate, { own: hostOf(url) }).catch(() => null)
     const found = fetched && readFeed(fetched.body, fetched.url)
-    if (found) return { feed: found, fetched }
+    if (found) return { feed: found, fetched, address: fetched.moved ?? candidate }
   }
   throw new Error(t('There is no feed at {host}.', { host: hostOf(url) }))
 }

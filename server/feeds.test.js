@@ -331,6 +331,17 @@ describe('fetching as the sites ask', () => {
     expect(feeds.list().find((f) => f.id === feed.id).url).toBe(`${base}/elsewhere.xml`)
   })
 
+  it('follows a feed at the address it was asked for when that sends it on for now', async () => {
+    pages['/feed'] = { status: 302, body: '', headers: { location: `${base}/feed?session=abc` } }
+    pages['/feed?session=abc'] = { body: rss(2) }
+    expect((await feeds.subscribe(`${base}/feed`)).url).toBe(`${base}/feed`)
+    // A page that names the feed, and the feed sent on for now from the address it names.
+    pages['/blog'] = { type: 'text/html', body: `<html><head><link rel="alternate" type="application/rss+xml" href="/posts"></head></html>` }
+    pages['/posts'] = { status: 307, body: '', headers: { location: `${base}/posts?token=1` } }
+    pages['/posts?token=1'] = { body: rss(2, 1, 'Posts') }
+    expect((await feeds.subscribe(`${base}/blog`)).url).toBe(`${base}/posts`)
+  })
+
   it('stops fetching a feed its site says is gone, until it is fetched by hand', async () => {
     pages['/feed.xml'] = { body: rss(2) }
     const feed = await feeds.subscribe(`${base}/feed.xml`)
@@ -705,6 +716,15 @@ describe('OPML', () => {
     pages['/b.html'] = { type: 'text/html', body: `<html><head><link rel="alternate" type="application/rss+xml" href="${base}/b.xml"></head></html>` }
     const opml = `<opml version="2.0"><body><outline type="rss" text="B again" xmlUrl="${base}/b.html"/></body></opml>`
     expect(await feeds.importOpml(opml)).toEqual({ added: 0, known: 1, failed: [] })
+  })
+
+  it('makes the folders an OPML file has, those with no feed too, so that what is given comes back whole', async () => {
+    feeds.addFolder('Empty')
+    const given = feeds.exportOpml()
+    feeds.deleteFolder('Empty')
+    expect(feeds.folders().map((f) => f.name)).not.toContain('Empty')
+    await feeds.importOpml(given)
+    expect(feeds.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Empty'])
   })
 
   it('gives the feeds followed as OPML', async () => {

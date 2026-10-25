@@ -266,8 +266,13 @@ export function iconLinks(html, url) {
   return [...new Set([...listed, ...(fallback ? [fallback] : [])])]
 }
 
-/** The feeds an OPML file lists, from every level of its folders: [{ url, title }], each address once. */
-export function readOpml(text) {
+/** The feeds an OPML file lists, from every level of its folders: [{ url, title, folder }], each address once. */
+export const readOpml = (text) => parseOpml(text).feeds
+
+/** The names of the folders an OPML file has at its top, those with no feed in them too. */
+export const opmlFolders = (text) => parseOpml(text).folders
+
+function parseOpml(text) {
   let doc
   try {
     doc = parser.parse(text.replace(/^\uFEFF/, ''))
@@ -279,15 +284,18 @@ export function readOpml(text) {
   // Titles here are plain text, not HTML as in some feeds.
   const titleOf = (o) => String(o['@title'] ?? o['@text'] ?? '').replace(/\s+/g, ' ').trim()
   // An outline without a feed is a folder; one in another is in the outermost, as feed readers keep one level of them.
+  const folders = new Set()
   const walk = (outlines = [], folder = null) => {
     for (const o of outlines) {
       const url = absolute(o['@xmlUrl'] ?? o['@xmlurl'], undefined)
       if (url && !found.has(url)) found.set(url, { url, title: titleOf(o), folder })
-      walk(o.outline, folder ?? (url ? null : titleOf(o) || null))
+      const name = url ? null : titleOf(o) || null
+      if (!folder && name && !o['@type']) folders.add(name)
+      walk(o.outline, folder ?? name)
     }
   }
   walk(doc.opml.body.outline)
-  return [...found.values()]
+  return { feeds: [...found.values()], folders: [...folders] }
 }
 
 /**
