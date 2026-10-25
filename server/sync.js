@@ -148,7 +148,9 @@ function letGo(syncer) {
 export function keptSince(now = Date.now()) {
   const kept = Number(settings().keepMail ?? KEPT_DAYS)
   const days = Number.isFinite(kept) && kept >= 0 ? kept : KEPT_DAYS
-  return new Date(days > 0 ? now - days * 24 * 3600_000 : 0).toISOString()
+  // Days that reach before any date there is keep all of it.
+  const since = new Date(days > 0 ? now - days * 24 * 3600_000 : 0)
+  return (Number.isNaN(since.getTime()) ? new Date(0) : since).toISOString()
 }
 
 /** Lets go of the text, HTML and images kept of mail older than Settings → Advanced keeps, as when it was made shorter. */

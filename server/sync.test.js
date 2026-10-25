@@ -140,6 +140,11 @@ describe('how long mail is kept', () => {
     updateSettings({ keepMail: 'soon' })
     expect(Date.now() - Date.parse(sync.keptSince())).toBeCloseTo(365 * DAY, -4)
   })
+
+  it('keeps all of it for a number of days too large for a date, rather than failing every sync', () => {
+    updateSettings({ keepMail: 1e9 })
+    expect(sync.keptSince()).toBe(new Date(0).toISOString())
+  })
 })
 
 describe('senders’ offsets from UTC', () => {
