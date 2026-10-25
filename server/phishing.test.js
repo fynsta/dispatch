@@ -399,6 +399,26 @@ describe('links that say one address and go to another', () => {
   })
 })
 
+describe('a link whose text hides what it says', () => {
+  const from = { value: [{ address: 'news@sender.example' }] }
+  const flagged = (text) => deceptiveLinks({ html: `<p><a href="https://evil.example/login">${text}</a></p>`, from }).length
+
+  it('is flagged plain (control)', () => expect(flagged('www.paypal.com')).toBe(1))
+
+  it.each([
+    ['a zero-width space after', 'www.paypal.com​'],
+    ['a zero-width space inside', 'www.pay​pal.com'],
+    ['a word joiner', 'www.paypal.com⁠'],
+    ['a soft hyphen', 'www.pay­pal.com'],
+    ['a trailing dot', 'www.paypal.com.'],
+    ['text nobody sees', 'www.paypal.com<span style="display:none">x</span>'],
+    ['text in a hidden element', 'www.paypal.com<span hidden>x</span>'],
+    ['text no bigger than a pixel', 'www.paypal.com<span style="font-size:0">x</span>'],
+  ])('is flagged with %s', (_name, text) => expect(flagged(text)).toBe(1))
+
+  it('says nothing of a link whose visible text is not an address', () => expect(flagged('Read more<span style="display:none">www.paypal.com</span>')).toBe(0))
+})
+
 describe('a link wrapped thousands of times', () => {
   it('is judged, not a reason the message cannot be read', () => {
     let href = 'https://evil.example/x'

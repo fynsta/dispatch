@@ -230,6 +230,20 @@ export function destinationOf(href) {
   return at
 }
 
+const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
+
+/** An element's text as a reader sees it: what a style or `hidden` hides is left out. */
+function shownText(element) {
+  let text = ''
+  const stack = [element]
+  while (stack.length) {
+    const node = stack.pop()
+    if (node.nodeType === 3) text += node.data
+    else if (node.nodeType === 1 && (node === element || !(node.hasAttribute('hidden') || HIDDEN.test(node.getAttribute('style') ?? '')))) for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i])
+  }
+  return text
+}
+
 /**
  * The links in a message's HTML whose text is an address on another site than the one they go to ("www.paypal.com",
  * to paypal-verify.ru): [{ href, says, goes }], by their sites. A link through a newsletter's click counter, and one whose
@@ -243,7 +257,8 @@ export function deceptiveLinks(parsed) {
   for (const a of document.querySelectorAll('a[href]')) {
     const href = a.getAttribute('href').trim()
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
-    const text = a.textContent.replace(/\s+/g, '').replace(/^<|>$/g, '')
+    // As it reads: without what is hidden, and without characters that show nothing (zero-width spaces, a soft hyphen), or a final dot.
+    const text = shownText(a).replace(/[\s\p{Cf}]+/gu, '').replace(/^<|>$/g, '').replace(/\.+$/, '')
     const said = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
     if (!said) continue
     const parts = parse(said)
