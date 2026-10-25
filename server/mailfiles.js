@@ -184,9 +184,9 @@ function described(raw, fromLine = '') {
   return { raw: unkept(raw, end), messageId: header('Message-ID') || null, seen, flagged, deleted, date: date ?? undefined }
 }
 
-// The headers a file keeps flags in are the file's, not the mail's: once read, they go, so that a message exported again
-// says only what its flags are then.
-const KEPT = /^(?:status|x-status|x-mozilla-[\w-]+):/i
+// The headers a file keeps flags in (Google's labels among them) are the file's, not the mail's: once read, they go, so
+// that a message exported again says only what its flags are then.
+const KEPT = /^(?:status|x-status|x-mozilla-[\w-]+|x-gmail-labels):/i
 function unkept(raw, end) {
   if (end === -1) return raw
   const lines = raw.toString('latin1', 0, end).split('\r\n')

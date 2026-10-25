@@ -51,7 +51,7 @@ describe('reading files of mail', () => {
       .join('\n')
     const found = await read(file, 64)
     // What the file kept them in goes.
-    expect(found.filter((m) => /^(status|x-status|x-mozilla-status):/im.test(m.raw))).toEqual([])
+    expect(found.filter((m) => /^(status|x-status|x-mozilla-status|x-gmail-labels):/im.test(m.raw))).toEqual([])
     expect(found[0].raw).toMatch(/^From: Ana <ana@example.com>\r\nSubject: Unread in mutt\r\n.*\r\n\r\nHi.\r\n$/s)
     expect(found.map((m) => [m.messageId, m.seen, m.flagged])).toEqual([
       ['<Unreadinmutt@example.com>', false, false],
@@ -91,6 +91,14 @@ describe('writing mbox', () => {
     const entries = [new Set(['\\Seen']), new Set(['\\Flagged'])].map((flags) => mboxEntry(raw, new Date('2026-01-05T09:04:03Z'), flags).toString('latin1'))
     expect(entries).toEqual(['From MAILER-DAEMON Mon Jan  5 09:04:03 2026\nStatus: RO\nSubject: Hi\n\nHello\n\n', 'From MAILER-DAEMON Mon Jan  5 09:04:03 2026\nStatus: O\nX-Status: F\nSubject: Hi\n\nHello\n\n'])
     expect((await read(entries.join(''))).map((m) => [m.seen, m.flagged])).toEqual([[true, false], [false, true]])
+  })
+
+  it('exports mail imported from Google with the flags it has now, not the labels it came with', async () => {
+    const [imported] = await read(message('Takeout', 'Hi.', 'X-Gmail-Labels: Inbox,Unread,Starred\n'))
+    expect([imported.seen, imported.flagged]).toEqual([false, true])
+    // Read and unstarred since, then exported.
+    const [again] = await read(mboxEntry(Buffer.from(imported.raw, 'latin1'), new Date(), new Set(['\\Seen'])).toString('latin1'))
+    expect([again.seen, again.flagged]).toEqual([true, false])
   })
 
   it('names files after the subject, without what the file system refuses', () => {
