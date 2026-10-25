@@ -1210,9 +1210,23 @@ describe('sent mail and drafts', () => {
     expect(host.messages('Drafts')).toContain(other)
   })
 
-  it('gives no UID where the host does not say it', async () => {
+  it('finds the saved draft by its Message-ID where the host does not give its UID', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
-    expect(await mail.saveDraft(imapAccount(), raw, null)).toEqual({ folder: 'Drafts', uid: null })
+    host.add('Drafts', {})
+    expect(await mail.saveDraft(imapAccount(), raw, null)).toEqual({ folder: 'Drafts', uid: 2, uidvalidity: '1' })
+  })
+
+  it('replaces the version saved before where the host does not give UIDs', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false })
+    const account = imapAccount()
+    const first = await mail.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'First' })), null)
+    await mail.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'Second' })), first)
+    expect(host.messages('Drafts').map((m) => m.source.toString())).toEqual([expect.stringContaining('Second')])
+  })
+
+  it('gives no UID where the host does not say it and the draft has no Message-ID', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false })
+    expect(await mail.saveDraft(imapAccount(), Buffer.from(rawMessage({ messageId: null })), null)).toEqual({ folder: 'Drafts', uid: null })
   })
 
   it('says when there is no Drafts folder', async () => {

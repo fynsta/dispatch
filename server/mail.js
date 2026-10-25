@@ -1370,9 +1370,21 @@ export async function saveToSent(account, raw) {
 export async function saveDraft(account, raw, previous) {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw noFolder(account, 'drafts')
-  const { uid, uidValidity } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
+  let { uid, uidValidity } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
+  // A host without UIDPLUS doesn't say the UID it gave; the draft is the newest with its Message-ID.
+  if (!uid) {
+    const messageId = messageIdOf(raw)
+    if (messageId) ({ uid, uidValidity } = await inMailbox(account, folder, async (client) => ({ uid: await uidOf(client, messageId), uidValidity: client.mailbox.uidValidity })))
+  }
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
   return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
+}
+
+/** The Message-ID in a message's header, if it has one. */
+function messageIdOf(raw) {
+  const text = Buffer.from(raw).toString('latin1')
+  const end = text.search(/\r?\n\r?\n/)
+  return (end < 0 ? text : text.slice(0, end)).match(/^message-id:\s*(<[^>\s]+>)/im)?.[1]
 }
 
 /**
