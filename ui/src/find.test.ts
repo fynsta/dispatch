@@ -12,6 +12,13 @@ describe('matchesIn', () => {
     expect(matchesIn('Hi Anna, anna here', 'anna', true)).toEqual([[9, 13]])
   })
 
+  it('finds typographic quotes and dashes typed as the keyboard has them, and the other way round', () => {
+    expect(matchesIn('we don’t know', "don't")).toEqual([[3, 8]])
+    expect(matchesIn('say “hello”', '"hello"')).toEqual([[4, 11]])
+    expect(matchesIn('pages 3–5', '3-5')).toEqual([[6, 9]])
+    expect(matchesIn("it's", 'it’s', true)).toEqual([[0, 4]])
+  })
+
   it('finds nothing for nothing, and doesn’t overlap', () => {
     expect(matchesIn('text', '')).toEqual([])
     expect(matchesIn('aaaa', 'aa')).toEqual([

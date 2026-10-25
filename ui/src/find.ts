@@ -8,9 +8,14 @@ import type { Edit } from './rich'
 
 export type Match = [start: number, end: number]
 
+// Typographic quotes and dashes, which mail has where a keyboard types ' " and -; each is one letter, so places stay as they are.
+const straight = (text: string) => text.replace(/[‘’‚‛′]/g, "'").replace(/[“”„‟″]/g, '"').replace(/[‐-―−]/g, '-')
+
 /** Every place `query` is in `text`, from the start, none overlapping another. */
 export function matchesIn(text: string, query: string, matchCase = false): Match[] {
   if (!query) return []
+  text = straight(text)
+  query = straight(query)
   const found: Match[] = []
   if (matchCase) {
     for (let at = text.indexOf(query); at >= 0; at = text.indexOf(query, at + query.length)) found.push([at, at + query.length])
