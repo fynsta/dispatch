@@ -607,6 +607,8 @@ export type PersonInfo = {
   files: PersonFile[]
   /** Their offset from UTC, "+0200", as their newest message that gives one gave it; for the time where they are. */
   zone: string | null
+  /** When that message was sent. */
+  zoneAt: string | null
   /** Until every account's inbox is in the copy on this Mac, there may be more. */
   syncing: boolean
   /**

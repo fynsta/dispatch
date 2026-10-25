@@ -136,7 +136,7 @@ describe('a person, as the panel shows them', () => {
       record({ date: '2026-09-10T10:00:00.000Z', zone: '+0200' }),
     ])
     cache.put(work.id, 'Sent', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], zone: '+0100' })])
-    expect((await personOf('anna@acme.de')).zone).toBe('-0400')
+    expect(await personOf('anna@acme.de')).toMatchObject({ zone: '-0400', zoneAt: '2026-10-10T10:00:00.000Z' })
     expect((await personOf('ben@acme.de')).zone).toBeNull()
   })
 

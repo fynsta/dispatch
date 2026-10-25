@@ -44,6 +44,7 @@ const annaInfo: PersonInfo = {
     { name: 'plan.pdf', size: 4096, type: 'application/pdf', date: day(2), fromYou: false, message: older },
   ],
   zone: '-0400',
+  zoneAt: '2026-10-20T10:00:00.000Z',
   syncing: false,
 }
 const nobody = (address: string): PersonInfo => ({
@@ -168,6 +169,14 @@ describe('the person panel', () => {
     // 01:30 on the 2nd in Berlin is still the 1st in California.
     expect(theirTime('-0700', new Date('2026-07-01T23:30:00Z'))).toBe(`${at(16, 30)} yesterday`)
     expect(theirTime('-0700', new Date('2026-07-01T20:30:00Z'))).toBe(at(13, 30))
+  })
+
+  it('says nothing for someone whose last message gave the offset this Mac had then, as the clocks have changed since', () => {
+    // Berlin went to winter time on the 25th of October 2026: a message of September said +0200, as Berlin did.
+    const now = new Date('2026-10-25T11:00:00Z')
+    expect(theirTime('+0200', now)).not.toBeNull()
+    expect(theirTime('+0200', now, '2026-09-10T10:00:00.000Z')).toBeNull()
+    expect(theirTime('-0400', now, '2026-09-10T10:00:00.000Z')).not.toBeNull()
   })
 
   it('goes through the people in the conversation with [ and ], and follows N and P', async () => {

@@ -172,7 +172,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dd className="org">{place}</dd>
             </div>
           )}
-          {info?.zone && !info.bulk && !group && <TheirTime zone={info.zone} />}
+          {info?.zone && !info.bulk && !group && <TheirTime zone={info.zone} since={info.zoneAt} />}
           {info && info.addresses.length > 0 && (
             <div>
               <dt aria-label={t('Other addresses')}>
@@ -286,13 +286,13 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 }
 
 /** The time where they are, by the offset their last message gave, while it isn't yours; it moves on with the clock. */
-function TheirTime({ zone }: { zone: string }) {
+function TheirTime({ zone, since }: { zone: string; since: string | null }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
     return () => clearInterval(timer)
   }, [])
-  const time = theirTime(zone, now)
+  const time = theirTime(zone, now, since)
   if (!time) return null
   return (
     <div title={t('By the time zone of their last message, UTC{offset}', { offset: `${zone.slice(0, 3)}:${zone.slice(3)}` })}>
@@ -306,11 +306,12 @@ function TheirTime({ zone }: { zone: string }) {
 
 /**
  * What the clock says for someone at `zone` ("+0200") when it is `now` here: "16:40", "02:10 tomorrow"; null where their
- * offset is the same as yours now.
+ * offset is the same as yours now, or was yours when `since`, the day they wrote, came: someone where you are keeps your
+ * time when the clocks change, whatever their last message said.
  */
-export function theirTime(zone: string, now: Date) {
+export function theirTime(zone: string, now: Date, since?: string | null) {
   const offset = (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3, 5)))
-  if (Number.isNaN(offset) || offset === -now.getTimezoneOffset()) return null
+  if (Number.isNaN(offset) || offset === -now.getTimezoneOffset() || (since && offset === -new Date(since).getTimezoneOffset())) return null
   // Their wall clock, read off a date shifted by their offset as if it were UTC.
   const there = new Date(now.getTime() + offset * 60_000)
   const time = clock(new Date(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate(), there.getUTCHours(), there.getUTCMinutes()))

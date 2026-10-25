@@ -70,6 +70,7 @@ export async function personOf(address) {
   // Mail many people send through one address, as GitHub's, gives it no name of its own: each message's is the one to show.
   // What a Google other contact gathered under it is as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
+  const zoned = fromThem.find((m) => m.zone)
   return {
     address,
     name: relay ? '' : (group && known.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
@@ -87,7 +88,9 @@ export async function personOf(address) {
     fromThem: { count: fromThem.length, last: fromThem[0]?.date ?? null },
     fromYou: { count: fromYou.length, last: fromYou[0]?.date ?? null },
     // Their offset from UTC as their newest message gave it, for the time it is where they are.
-    zone: relay ? null : (fromThem.find((m) => m.zone)?.zone ?? null),
+    zone: relay ? null : (zoned?.zone ?? null),
+    // When that message was sent, for telling whether the offset was this Mac's then.
+    zoneAt: relay ? null : (zoned?.date ?? null),
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
     group: group || null,

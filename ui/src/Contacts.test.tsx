@@ -45,6 +45,7 @@ const info = (c: Correspondent): PersonInfo => ({
   conversations: [],
   files: [],
   zone: null,
+  zoneAt: null,
   syncing: false,
 })
 
