@@ -631,9 +631,26 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.search('INBOX', 'from:nobody OR label:x', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
   })
 
+  it('keeps an item a month after it is read, however old its post is', () => {
+    const [three, two, one] = feeds.page('INBOX').messages
+    // Post 1 is from 1 October, and read on 1 December: it stays until a month after that.
+    feeds.setFlag([one.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
+    feeds.forgetOld(new Date('2026-12-15T00:00:00Z').getTime())
+    expect(subjects(feeds.page(feeds.list()[0].id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    feeds.forgetOld(new Date('2027-01-05T00:00:00Z').getTime())
+    expect(subjects(feeds.page(feeds.list()[0].id).messages)).toEqual(['Post 3', 'Post 2'])
+    // Read again after it was unread, the month counts from then.
+    feeds.setFlag([two.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
+    feeds.setFlag([two.uid], 'seen', false)
+    feeds.setFlag([two.uid], 'seen', true, new Date('2027-01-04T00:00:00Z'))
+    feeds.forgetOld(new Date('2027-01-05T00:00:00Z').getTime())
+    expect(subjects(feeds.page(feeds.list()[0].id).messages)).toEqual(['Post 3', 'Post 2'])
+    expect(three.seen).toBe(false)
+  })
+
   it('lets read items go after a month, unless starred, but never brings them again', async () => {
     const [three, two, one] = feeds.page('INBOX').messages
-    feeds.setFlag([one.uid, two.uid], 'seen', true)
+    feeds.setFlag([one.uid, two.uid], 'seen', true, new Date('2026-10-05T00:00:00Z'))
     feeds.setFlag([two.uid], 'starred', true)
     // Post 1 is from 1 October; by 15 November it has been read for more than a month. Post 3 is not read.
     feeds.forgetOld(new Date('2026-10-20T00:00:00Z').getTime())
@@ -889,6 +906,19 @@ describe('the database', () => {
       { key: 'c', kept: 1, checked: 1, text: `Summary. ${'Words. '.repeat(90)}` },
     ])
     db.close()
+  })
+
+  it('counts the month an item already read is kept from the update', () => {
+    feeds.close()
+    const old = new DatabaseSync(join(dir, 'feeds.db'))
+    old.exec(`ALTER TABLE items DROP COLUMN read_at;
+      INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://a.example/feed', 'A', '2026-01-01T00:00:00Z');
+      INSERT INTO items (feed, key, title, date, text, seen) VALUES ('f1', 'a', 'Old and read', '2026-01-01T00:00:00Z', 'x', 1), ('f1', 'b', 'Unread', '2026-01-01T00:00:00Z', 'x', 0);
+      PRAGMA user_version = 10;`)
+    old.close()
+    feeds.open(dir)
+    feeds.forgetOld()
+    expect(subjects(feeds.page('INBOX').messages)).toEqual(['Unread', 'Old and read'])
   })
 
   it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {

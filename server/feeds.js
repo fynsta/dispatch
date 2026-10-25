@@ -21,7 +21,7 @@ import { t } from './words.js'
  */
 
 export const ID = 'feeds'
-const VERSION = 10
+const VERSION = 11
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -50,6 +50,8 @@ const SCHEMA = `
     -- For a post about a page elsewhere, as Daring Fireball's linked ones are, that page; \`link\` is the post's own.
     external TEXT,
     seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0,
+    -- When it was read, which a read item is kept a month from.
+    read_at TEXT,
     -- Deleted, or never shown: kept only so that the feed does not bring it again.
     forgotten INTEGER NOT NULL DEFAULT 0,
     -- The whole article from the page it links to, fetched as it is first opened, and when that was tried.
@@ -119,6 +121,11 @@ const MIGRATIONS = [
     for (const row of db.prepare('SELECT uid, html, article FROM items WHERE article IS NOT NULL').all()) {
       if (/\ssrcset\s*=/i.test(row.article) || !readable(row.article)) forget.run(textFromHtml(row.html ?? ''), row.uid)
     }
+  },
+  // 11: when an item was read, which a read item is kept a month from; those read already, from now.
+  (db) => {
+    if (!db.prepare('PRAGMA table_info(items)').all().some((c) => c.name === 'read_at')) db.exec('ALTER TABLE items ADD COLUMN read_at TEXT')
+    db.exec("UPDATE items SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE seen = 1 AND forgotten = 0")
   },
 ]
 
@@ -686,10 +693,10 @@ export async function soon(path, now = Date.now()) {
   return shown
 }
 
-/** Read items older than KEEP go, but for their key, so that their feed does not bring them again. */
+/** Items read longer ago than KEEP go, but for their key, so that their feed does not bring them again. */
 export function forgetOld(now = Date.now()) {
   data()
-    .prepare("UPDATE items SET forgotten = 1, html = NULL, text = '', article = NULL WHERE forgotten = 0 AND seen = 1 AND starred = 0 AND date < ?")
+    .prepare("UPDATE items SET forgotten = 1, html = NULL, text = '', article = NULL WHERE forgotten = 0 AND seen = 1 AND starred = 0 AND coalesce(read_at, date) < ?")
     .run(new Date(now - KEEP).toISOString())
 }
 
@@ -860,7 +867,7 @@ export async function message(uid, { peek = false } = {}) {
     await fetchArticle(row)
     row = find() ?? row
   }
-  if (!peek && !row.seen) db.prepare('UPDATE items SET seen = 1 WHERE uid = ?').run(row.uid)
+  if (!peek && !row.seen) db.prepare('UPDATE items SET seen = 1, read_at = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
   return {
     subject: row.title,
     from: { name: row.author ? `${row.author} (${row.feed_title})` : row.feed_title, address: row.feed_url },
@@ -922,12 +929,15 @@ function fetchArticle(row) {
   return fetching.get(row.uid)
 }
 
-/** Sets `seen` or `starred` on items. */
-export function setFlag(uids, flag, value) {
+/** Sets `seen` or `starred` on items; an item read is kept from `now`, unless it was read already. */
+export function setFlag(uids, flag, value, now = new Date()) {
   const column = { seen: 'seen', starred: 'starred' }[flag]
   if (!column) throw new Error(t('Feeds have no such flag.'))
-  const update = data().prepare(`UPDATE items SET ${column} = ? WHERE uid = ?`)
-  inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, Number(uid))))
+  const update = data().prepare(
+    flag === 'seen' ? `UPDATE items SET seen = ?, read_at = CASE WHEN ? = 0 THEN NULL WHEN seen = 1 THEN read_at ELSE ? END WHERE uid = ?` : `UPDATE items SET ${column} = ? WHERE uid = ?`,
+  )
+  const set = (uid) => (flag === 'seen' ? update.run(value ? 1 : 0, value ? 1 : 0, now.toISOString(), Number(uid)) : update.run(value ? 1 : 0, Number(uid)))
+  inTransaction(() => uids.forEach(set))
 }
 
 /**
