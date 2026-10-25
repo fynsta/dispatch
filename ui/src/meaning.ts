@@ -11,7 +11,7 @@
  * A name that starts with all that is typed comes first, the name itself before a longer one.
  */
 
-import { fold } from '../../server/fold.js'
+import { fold, variants } from '../../server/fold.js'
 
 /** Words that mean the same to someone looking for a command, in English and German. A word typed finds the others. */
 export const WORDS: string[][] = [
@@ -64,6 +64,8 @@ export const WORDS: string[][] = [
   ['copy', 'clipboard', 'kopieren'],
   ['browser', 'web', 'online', 'website'],
   ['default', 'standard', 'mailto'],
+  ['notifications', 'notification', 'notify', 'alerts', 'benachrichtigung', 'benachrichtigungen', 'benachrichtigen', 'mitteilung', 'mitteilungen'],
+  ['encryption', 'encrypt', 'encrypted', 'verschlüsselung', 'verschlüsseln', 'verschlüsselt'],
 ]
 
 /** Lower case, without accents, as words are compared: "Löschen" is "loschen", "Straße" "strasse" (see server/fold.js). */
@@ -129,7 +131,12 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
     const name = plain(f.name)
     const group = plain(f.group ?? '')
     const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(wordsOf)
-    const fits = typed.map((w) => fit(w, name, nameWords, group, groupWords, alsoWords))
+    // A word typed with ae, oe or ue for ä, ö or ü fits as the other spelling does, as in the mail search.
+    const fits = typed.map((w) =>
+      variants(w)
+        .map((v) => fit(v, name, nameWords, group, groupWords, alsoWords))
+        .reduce<Fit | null>((best, x) => (x && (!best || x.score < best.score) ? x : best), null),
+    )
     if (!fits.every(Boolean)) continue
     // A name that is what is typed comes before a longer one that starts with it.
     const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole ? 5 : 0)

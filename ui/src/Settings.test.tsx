@@ -13,6 +13,16 @@ describe('Settings search', () => {
     expect(findSettings('zzzz')).toEqual([])
   })
 
+  it('finds Spotlight, and the German words people look for settings by', () => {
+    expect(findSettings('spotlight')[0]).toMatchObject({ label: 'Show mail in Spotlight', section: 'general' })
+    expect(findSettings('benachrichtigung').map((e) => e.section)).toContain('notifications')
+    expect(findSettings('benachrichtigungen').map((e) => e.section)).toContain('notifications')
+    expect(findSettings('groesse')[0].label).toBe('Text size')
+    expect(findSettings('schrift')[0].label).toBe('Text size')
+    expect(findSettings('verschlüsselung')[0].section).toBe('advanced')
+    expect(findSettings('verschluesselung')[0].section).toBe('advanced')
+  })
+
   it('needs every word, and ranks what a setting is called above what it is also known by', () => {
     expect(findSettings('mail read')[0].label).toBe('Mark mail read')
     expect(findSettings('mail zzzz')).toEqual([])
