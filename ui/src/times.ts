@@ -222,7 +222,7 @@ export function describe(date: Date, now = new Date()) {
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }
 
 // In German as well: "für 1 Std", "für eine halbe Stunde", "von 10 bis 11:30 Uhr", "ganztägig", "um 12", "bei Rosa".
-const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?)(?= |$)/
+const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?|w|wks?|weeks?|wochen?)(?= |$)/
 const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm|uhr)?'
 const RANGE = new RegExp(` (?:from |von )?(${CLOCK}) ?(?:-|–|to|until|till|bis) ?(${CLOCK})(?= |$)`)
 const JOINS = new Set(['at', 'on', 'in', 'um', 'am'])
@@ -248,7 +248,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
 
   const lasts = lower().match(LENGTH)
   if (lasts) {
-    const count = /halb/.test(lasts[1]) ? 0.5 : /^(an?|eine[mnr]?)$/.test(lasts[1]) ? 1 : Number(lasts[1].replace(',', '.'))
+    const count = /halb|half/.test(lasts[1]) ? 0.5 : /^(an?|eine[mnr]?)$/.test(lasts[1]) ? 1 : Number(lasts[1].replace(',', '.'))
     length = count * UNITS.find(([pattern]) => pattern.test(lasts[2].replace(/\.$/, '')))![1]
     cut(lasts)
   }

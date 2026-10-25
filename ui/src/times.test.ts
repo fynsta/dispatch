@@ -291,6 +291,9 @@ describe('parseEvent', () => {
   it('is all day for a day alone, or as long as the days it lasts', () => {
     expect(event('Mum’s birthday nov 3')).toMatchObject({ summary: 'Mum’s birthday', allDay: true, start: at(11, 3, 0).getTime(), end: at(11, 4, 0).getTime() })
     expect(event('Conference in Lisbon next week for 3 days')).toMatchObject({ summary: 'Conference in Lisbon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
+    expect(event('Team lunch 11:30 for half an hour')).toMatchObject({ summary: 'Team lunch', end: at(10, 21, 12, 0).getTime() })
+    expect(event('Vacation 2027-01-04 for 2 weeks')).toMatchObject({ summary: 'Vacation', allDay: true, start: at(1, 4, 0, 0, 2027).getTime(), end: at(1, 18, 0, 0, 2027).getTime() })
+    expect(event('Vacation 2027-01-04 for 2w')).toMatchObject({ summary: 'Vacation', end: at(1, 18, 0, 0, 2027).getTime() })
     expect(event('Offsite tomorrow all day')).toMatchObject({ summary: 'Offsite', allDay: true, start: at(10, 22, 0).getTime() })
   })
 
