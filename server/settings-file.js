@@ -17,6 +17,7 @@ export const PORTABLE = [
   'imagesFrom',
   'dismissedWarnings',
   'trustedSenders',
+  'linkSafety',
   'signatures',
   'identities',
   'snippets',

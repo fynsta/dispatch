@@ -110,6 +110,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
   { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
+  { label: phrase('Check links against PhishTank'), section: 'advanced', also: 'phishing malicious unsafe links reputation safety' },
   { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
@@ -525,6 +526,8 @@ export function AdvancedSettings({
       <Hint>{t('Older mail is searched on the server.')}</Hint>
 
       <SettingsFile onImported={onImported} />
+      <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />
+      <Hint>{t('Dispatch is free software under AGPL-3.0-or-later.')}{' '}<a href="/source" target="_blank" rel="noreferrer">{t('Source code')}</a></Hint>
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
       {accounts.map((account) => (
@@ -542,6 +545,27 @@ export function AdvancedSettings({
       ))}
     </div>
   )
+}
+
+function LinkSafety({ enabled, onSave }: { enabled: boolean; onSave: (changes: Partial<Settings>) => void }) {
+  const [status, setStatus] = useState<{ current: boolean; error: boolean; checked: number | null; expires: number | null } | null>(null)
+  useEffect(() => {
+    if (!enabled) { setStatus(null); return }
+    let active = true
+    const check = () => api<NonNullable<typeof status>>('link-safety').then((s) => active && setStatus(s)).catch(() => active && setStatus({ current: false, error: true, checked: null, expires: null }))
+    void check()
+    const timer = setInterval(() => void check(), 15_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [enabled])
+  return <>
+    <Switch label={t('Check links against PhishTank')} checked={enabled} onChange={(linkSafety) => onSave({ linkSafety })} />
+    <Hint>{t('Downloads a public phishing list for local checks. Links from your mail are not sent to PhishTank. An unlisted link may still be unsafe.')}{' '}
+      <a href="https://phishtank.org/terms.php" target="_blank" rel="noreferrer">{t('PhishTank terms')}</a>
+    </Hint>
+    {enabled && <Hint><span role="status">{!status ? t('Checking phishing list…') : status.current ? t('Phishing list updated {date}.', { date: new Date(status.checked!).toLocaleString() }) : status.error ? t('No current phishing list is available. Link reputation checks are unavailable.') : t('Downloading phishing list…')}
+      {status?.current && status.error && ` ${t('The last update failed; the previous list is still current.')}`}
+    </span></Hint>}
+  </>
 }
 
 /**

@@ -1,4 +1,6 @@
 export default {
+  '{source} lists {url} as a phishing link.': '{source} führt {url} als Phishing-Link auf.',
+  'Your mail provider validated a brand mark for {domain}.': 'Dein E-Mail-Anbieter hat ein Markenlogo für {domain} geprüft.',
   '(no subject)': '(kein Betreff)',
   Muted: 'Stummgeschaltet',
   'About {name}': 'Über {name}',

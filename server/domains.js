@@ -1,6 +1,6 @@
 import { domainToASCII } from 'node:url'
 import { getDomain, getDomainWithoutSuffix } from 'tldts'
-import { relatedSites } from './domain-data.js'
+import { sameIdentity } from './identity.js'
 
 // Security comparisons respect tenants of shared hosts, such as blogspot.com, as separate sites.
 // Mail authentication uses the ICANN organizational domain instead (phishing.js's `home`).
@@ -10,10 +10,12 @@ export const siteOf = (host) => {
 }
 export const labelOf = (host) => getDomainWithoutSuffix(siteOf(host), { allowPrivateDomains: true }) ?? ''
 
-const owners = new Map(relatedSites.flatMap((group, i) => group.map((domain) => [domain, i])))
-
 // A relationship avoids an identity mismatch; it never authenticates a message or trusts an address.
 export function related(a, b) {
   const left = siteOf(a), right = siteOf(b)
-  return !!left && !!right && (left === right || (owners.has(left) && owners.get(left) === owners.get(right)))
+  // Public administrative portals host distinct agencies; a site's root is not every agency's identity.
+  const scoped = ['admin.ch', 'gv.at', 'gov.uk'].includes(left)
+  const hosts = [a, b].map((h) => domainToASCII((h ?? '').toLowerCase().replace(/\.$/, '')))
+  const sameScope = !scoped || (hosts.every((h) => h !== left) && (hosts[0] === hosts[1] || hosts[0].endsWith(`.${hosts[1]}`) || hosts[1].endsWith(`.${hosts[0]}`)))
+  return !!left && !!right && ((left === right && sameScope) || sameIdentity(a, b))
 }

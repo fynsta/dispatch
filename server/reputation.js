@@ -1,0 +1,151 @@
+import { app } from 'electron'
+import { readFileSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { parseHTML } from 'linkedom'
+import { settings } from './accounts.js'
+import { destinationOf } from './phishing.js'
+
+const HOUR = 3600_000, LIMIT = 100_000_000
+// Preserve paths, query strings and scheme; a bad page never condemns every URL on the host.
+export function urlKey(value) {
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null
+    url.hash = ''
+    return url.href
+  } catch { return null }
+}
+
+export function parseFeed(text) {
+  const entries = JSON.parse(text)
+  if (!Array.isArray(entries) || entries.length > 250_000) throw new Error('feed-format')
+  const urls = new Set()
+  for (const row of entries) {
+    if (!row || typeof row.url !== 'string' || !['yes', 'no'].includes(row.verified) || !['yes', 'no'].includes(row.online)) throw new Error('feed-format')
+    const key = urlKey(row.url)
+    if (key && row.verified === 'yes' && row.online === 'yes') urls.add(key)
+  }
+  return [...urls]
+}
+
+export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' } = {}) {
+  let enabled = false, timer, pending, controller, epoch = 0, lastAttempt = 0, error = false, snapshot = null, listed = new Set(), changed = () => {}
+  const interval = key ? HOUR : 12 * HOUR
+  const ttl = key ? 4 * HOUR : 24 * HOUR
+  const usable = () => snapshot && snapshot.updated <= now() + 300_000 && snapshot.expires > now()
+  const state = () => ({ enabled, source: 'PhishTank', checked: snapshot?.updated ?? null, expires: snapshot?.expires ?? null,
+    current: Boolean(enabled && usable()), error, count: enabled && usable() ? listed.size : 0 })
+  function load() {
+    try {
+      if (statSync(file).size > LIMIT) return
+      const raw = readFileSync(file, 'utf8')
+      if (raw.length > LIMIT) return
+      const cached = JSON.parse(raw)
+      if (cached.version !== 1 || !Number.isFinite(cached.updated) || !Number.isFinite(cached.expires) || cached.expires > cached.updated + ttl || !Array.isArray(cached.urls) || cached.urls.length > 250_000 || cached.urls.some((u) => typeof u !== 'string' || urlKey(u) !== u)) return
+      snapshot = cached
+      listed = new Set(cached.urls)
+    } catch {}
+  }
+  async function refresh() {
+    if (!enabled) return state()
+    if (pending) return pending
+    if (lastAttempt && now() - lastAttempt < interval) return state()
+    lastAttempt = now()
+    const generation = epoch
+    controller = new AbortController()
+    const timeout = setTimeout(() => controller?.abort(), 60_000)
+    pending = (async () => {
+      try {
+        let url = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json`, response
+        // PhishTank redirects downloads to its signed CDN. Follow only that fixed provider boundary, never arbitrary hosts.
+        for (let hops = 0; hops < 3; hops++) {
+          response = await fetcher(url, { signal: controller.signal, redirect: 'manual', headers: { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache' } })
+          if (![301, 302, 303, 307, 308].includes(response.status)) break
+          const next = new URL(response.headers.get('location') ?? '', url)
+          await response.body?.cancel()
+          if (next.protocol !== 'https:' || next.hostname !== 'cdn.phishtank.com' || next.port || next.username || next.password || !next.pathname.startsWith('/datadumps/')) throw new Error('feed-redirect')
+          url = next.href
+        }
+        if (!response.ok || !response.body) throw new Error('feed-response')
+        const chunks = [], reader = response.body.getReader()
+        let length = 0
+        try {
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            length += value.byteLength
+            if (length > LIMIT) throw new Error('feed-size')
+            chunks.push(Buffer.from(value))
+          }
+        } finally { await reader.cancel().catch(() => {}) }
+        const urls = parseFeed(Buffer.concat(chunks).toString('utf8'))
+        const dated = response.headers.get('last-modified') ?? response.headers.get('date')
+        const updated = Date.parse(dated)
+        if (!Number.isFinite(updated) || updated > now() + 300_000 || updated + ttl <= now()) throw new Error('feed-expired')
+        const next = { version: 1, updated, expires: updated + ttl, urls }
+        if (!enabled || generation !== epoch) return state()
+        if (file) {
+          mkdirSync(dirname(file), { recursive: true })
+          writeFileSync(`${file}.new`, JSON.stringify(next), { mode: 0o600 })
+          renameSync(`${file}.new`, file)
+        }
+        snapshot = next
+        listed = new Set(urls)
+        error = false
+        changed()
+      } catch {
+        // Neither URLs nor keys go into logs or UI errors. A failed update retains only unexpired evidence.
+        if (generation === epoch && enabled) error = true
+      } finally {
+        clearTimeout(timeout)
+        pending = null
+        if (enabled && generation !== epoch) void refresh()
+      }
+      return state()
+    })()
+    return pending
+  }
+  function stop() {
+    enabled = false
+    epoch++
+    clearInterval(timer)
+    timer = null
+    controller?.abort()
+  }
+  function start(on, onChange) {
+    if (onChange) changed = onChange
+    if (!on) { const wasOn = enabled; stop(); if (wasOn) changed(); return }
+    if (enabled) return
+    enabled = true
+    lastAttempt = 0
+    load()
+    changed()
+    if (usable()) lastAttempt = snapshot.updated
+    void refresh()
+    timer = setInterval(() => void refresh(), interval)
+    timer.unref?.()
+  }
+  function match(parsed) {
+    if (!enabled || !usable()) return []
+    const hrefs = new Set()
+    if (parsed.html) {
+      const { document } = parseHTML(`<html><body>${parsed.html}</body></html>`)
+      for (const a of document.querySelectorAll('a[href]')) hrefs.add(a.getAttribute('href').trim())
+    } else for (const [href] of (parsed.text ?? '').matchAll(/https?:\/\/[^\s<>"']+/gi)) hrefs.add(href)
+    return matchUrls(hrefs)
+  }
+  function matchUrls(hrefs) {
+    if (!enabled || !usable()) return []
+    const found = []
+    for (const href of hrefs) {
+      const url = urlKey(destinationOf(href))
+      if (url && listed.has(url)) found.push({ href, url, source: 'PhishTank', checked: snapshot.updated, expires: snapshot.expires })
+    }
+    return found
+  }
+  return { state, start, stop, refresh, match, matchUrls }
+}
+
+let current
+export const reputation = () => current ??= createReputation({ file: join(app.getPath('userData'), 'phishtank.json'), key: process.env.DISPATCH_PHISHTANK_KEY ?? '' })
+export const listedLinks = (parsed) => settings().linkSafety === true ? reputation().match(parsed) : []

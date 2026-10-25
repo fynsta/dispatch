@@ -418,7 +418,15 @@ export function useTriage({
     // A post about a page elsewhere opens that page, which is what it is about.
     const links = list.map((t) => t.latest.external ?? t.latest.link).filter((link): link is string => Boolean(link))
     if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
-    actions.forEach((url) => openPage(url, false))
+    const openAction = async (url: string) => {
+      // A summary's action can outlive a feed update. Consult the local list before following it from the list.
+      if (settings.linkSafety && (await api<unknown[]>('link-safety/check', { url })).length) {
+        notify(t('This link is listed as phishing. Open the message to review its warning.'))
+        return
+      }
+      openPage(url, false)
+    }
+    actions.forEach((url) => void openAction(url).catch((error) => notify(error.message)))
     links.forEach((url) => openPage(url))
     if (links.length && canOpen.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: hostOf(links[0]) }))
   }

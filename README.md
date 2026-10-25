@@ -10,6 +10,51 @@ files are designs: [CACHE.md](CACHE.md) the copy of mail on the Mac, [AI.md](AI.
 [TASKS.md](TASKS.md), [VOICE.md](VOICE.md), [PERSON.md](PERSON.md), [AVAILABILITY.md](AVAILABILITY.md),
 [SERVER-SIGN-IN.md](SERVER-SIGN-IN.md), and [PLANS.md](PLANS.md) for what is next.
 
+## License
+
+Dispatch's original code is copyright Fynn Starke and contributors and licensed under
+[AGPL-3.0-or-later](LICENSE), without warranty. Charging for setup, support or hosting is permitted.
+Distributions must provide their corresponding source; modified hosted versions must offer it to network users.
+Dependencies and source datasets keep their own terms; see [NOTICE](NOTICE).
+When deploying a modified version, publish its complete corresponding source (including build instructions) and set
+`DISPATCH_SOURCE_URL` to that version's source archive or repository. The app and booking pages link to `/source`.
+
+## Sender and link data
+
+The bundled snapshots are regenerated outside message reading:
+
+```bash
+node scripts/update-identities.mjs
+node scripts/update-confusables.mjs
+node scripts/update-lookalike-domains.mjs
+```
+
+Review domain additions, removals, references and conflicts before releasing. The identity seed contains Wikidata
+entity IDs; it does not invent domains from names. Exact, sourced exceptions live in `server/identity-overrides.js`.
+Identity exemptions expire after 180 days; release refreshed data before then. Generated data ships with the signed
+app/release; source hashes identify inputs and do not certify ownership. There is no unsigned remote identity update.
+
+Settings → Advanced → Check links against PhishTank opts into local URL matching. The public feed downloads at most
+twice daily and expires after 24 hours. Set `DISPATCH_PHISHTANK_KEY` on the backend for an operator's own application
+key (hourly downloads, four-hour expiry). The key stays out of settings exports and UI responses. Check the provider's
+terms for the deployment; no key or feed is bundled. A failed/expired feed is shown as unavailable, never “safe”.
+Only the fixed download endpoint and its PhishTank CDN redirect are fetched, never destinations found in mail.
+
+Tracker Radar is optional because its data license includes a noncommercial restriction. After reviewing rights and
+an explicit mapping such as `{ "Q2283": "Microsoft Corporation" }` against the selected source revision:
+
+```bash
+node scripts/import-ownership.mjs entity_map.json reviewed-mapping.json /path/outside/checkouts/ownership.json licensed SOURCE_COMMIT
+```
+
+Use `noncommercial` instead of `licensed` only if that use satisfies the source's terms. Set
+`DISPATCH_OWNERSHIP_FILE` to the resulting local file outside the checkout. It expires after 90 days and is not an input to the build.
+No corporate-parent chain or shared hosting suffix grants an exemption. This is reported ownership, not a declaration
+of authorized mail senders. Free distribution alone does not resolve the noncommercial restriction.
+
+OpenPhish/URLhaus require separate access/terms work; Google Web Risk requires an operator's paid account and a privacy
+choice. None is silently queried. [PHISHING-SOURCES.md](PHISHING-SOURCES.md) records the source-by-source decisions.
+
 ## Set up
 
 Node 24 (Electron's, which has `node:sqlite`) and, for the server tests and demo videos, Docker.

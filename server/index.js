@@ -45,6 +45,7 @@ import { addShared, onAccountsChanged, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
 import { withGroups, withTasks } from './query.js'
 import * as reach from './reach.js'
+import { reputation } from './reputation.js'
 import * as rules from './rules.js'
 import { saveContact } from './save-contact.js'
 import { saveFiles } from './save-files.js'
@@ -176,6 +177,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
   const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
   fetchFeeds()
+  const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
+  fetchReputation()
 
   // Calendars are fetched while Dispatch runs too; an account's again as soon as mail comes, which may be an invitation.
   // Turned off in Settings → Calendar and People, they are not fetched.
@@ -481,6 +484,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   // A server of its own (standalone.js) answers to its own name, behind the token.
   app.use((req, res, next) => (anyHost || /^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
+  // A public source offer also reaches users of a server's booking pages, without exposing its API or mail.
+  app.get('/source', (req, res) => {
+    const target = process.env.DISPATCH_SOURCE_URL ?? 'https://github.com/fynsta/dispatch'
+    res.redirect(/^https?:\/\//i.test(target) ? target : 'https://github.com/fynsta/dispatch')
+  })
 
   // The booking pages (booking.js, bookpage.js), the only ones without the token, on a server of its own alone: people
   // outside see the free times of a link that is open, book one, and cancel what they booked. Nothing else.
@@ -2079,6 +2087,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // `ai` is Settings → AI as ai.js shows it, without the key.
   const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state(), voice: voice.state() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
+  app.get('/api/link-safety', (req, res) => res.json(reputation().state()))
+  app.post('/api/link-safety/refresh', async (req, res) => res.json(await reputation().refresh()))
+  app.post('/api/link-safety/check', (req, res) => {
+    const url = req.body.url
+    res.json(settings().linkSafety === true && typeof url === 'string' && url.length <= 16_384 ? reputation().matchUrls([url]) : [])
+  })
 
   // What the app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
   // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
@@ -2191,6 +2205,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
     if ('spotlight' in changes) spotlight.update()
     if ('feeds' in changes) fetchFeeds()
+    if ('linkSafety' in changes) fetchReputation()
     if ('calendar' in changes) fetchCalendars()
     if ('tasks' in changes || 'reminders' in changes) fetchTasks()
     // The splits of the inbox, which saved searches are, count apart, and the Dock leaves out the quiet ones'.
@@ -2674,6 +2689,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // As Dispatch quits, sends what was held for Undo, then logs out of every mail server: a connection only cut off is
   // counted against the account a while longer.
   const close = async () => {
+    reputation().stop()
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }

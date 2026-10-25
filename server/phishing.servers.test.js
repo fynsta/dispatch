@@ -52,7 +52,8 @@ describe('phishing hints, read from Dovecot', () => {
     ])
   })
 
-  it('accepts a declared service domain for its brand', async () => {
-    expect(await delivered(raw({ from: 'Stripe <receipts@stripecdn.com>', to: account.email, subject: 'Receipt' }))).toEqual([])
+  it('accepts the sourced official site, without granting a CDN mail authority from an archived RWS declaration', async () => {
+    expect(await delivered(raw({ from: 'Stripe <receipts@stripe.com>', to: account.email, subject: 'Receipt' }))).toEqual([])
+    expect(await delivered(raw({ from: 'Stripe <receipts@stripecdn.com>', to: account.email, subject: 'Receipt' }))).toEqual(["This says it's from Stripe, but it was sent from stripecdn.com."])
   })
 })

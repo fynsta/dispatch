@@ -19,7 +19,7 @@ FROM alpine:3.24
 RUN apk add --no-cache libstdc++ && adduser -D -u 1000 dispatch && mkdir /data && chown dispatch:dispatch /data
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 WORKDIR /dispatch
-COPY package.json ./
+COPY package.json LICENSE NOTICE ./
 COPY --from=build /dispatch/dist/ui dist/ui
 COPY --from=build /dispatch/dist/server server
 ENV NODE_ENV=production DISPATCH_DATA=/data

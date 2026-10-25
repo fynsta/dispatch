@@ -104,6 +104,7 @@ type Props = {
   onRemoveInvite?: (invite: Invite) => void
   /** Changes as the calendars do, for an invitation to see whether its event is still there. */
   calendarVersion?: number
+  safetyVersion?: number
   /** Find message clicked on mail that came back: the message it was, by its Message-ID, among all mail. */
   onFindMail?: (messageId: string) => void
   /** Show in calendar clicked on mail that came back: the event whose invitation it was. */
@@ -116,7 +117,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -528,6 +529,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     <MessageBody
                       summary={m}
                       bodies={bodies}
+                      safetyVersion={safetyVersion}
                       imagesFrom={imagesFrom}
                       dismissed={dismissed}
                       trustedSenders={trustedSenders}
@@ -590,13 +592,14 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
  * A link's right-click menu: open it as a click does, or the other way where the browser can be kept behind (behind
  * Dispatch, or in front where pages open behind it), or copy it, or the address of a mailto: link.
  */
-function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false): Command[] {
+function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false, beforeOpen?: (open: () => void) => boolean): Command[] {
   const group = t('Link')
   const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
   const other = opensBehind ? { id: 'link-front', label: t('Open in front') } : { id: 'link-behind', label: t('Open behind Dispatch') }
+  const guarded = (open: () => void) => () => { if (!beforeOpen?.(open)) open() }
   return [
-    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => (onOpenLink ? onOpenLink(url) : void window.open(url, '_blank', 'noreferrer')) }]),
-    ...(address || !onOpenAs ? [] : [{ ...other, group, run: () => onOpenAs(url, !opensBehind) }]),
+    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: guarded(() => { if (onOpenLink) onOpenLink(url); else window.open(url, '_blank', 'noreferrer') }) }]),
+    ...(address || !onOpenAs ? [] : [{ ...other, group, run: guarded(() => onOpenAs(url, !opensBehind)) }]),
     { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
   ]
 }
@@ -641,6 +644,7 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
 function MessageBody({
   summary,
   bodies,
+  safetyVersion,
   imagesFrom,
   dismissed,
   trustedSenders,
@@ -666,6 +670,7 @@ function MessageBody({
 }: {
   summary: Summary
   bodies: Bodies
+  safetyVersion: Props['safetyVersion']
   imagesFrom: string[]
   dismissed: string[]
   trustedSenders: string[]
@@ -711,7 +716,7 @@ function MessageBody({
   // The link the pointer is on, whose address shows at the reader's foot, and one clicked that asks before it opens.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number } | null>(null)
   const hover = (url: string | null, x = 0, y = 0) => setHovered(url && /^https?:/i.test(url) ? { url, x, y } : null)
-  const [asking, setAsking] = useState<{ url: string; reasons: string[] } | null>(null)
+  const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
   const [dismissing, setDismissing] = useState(false)
   // A warning dismissed for good shows no more, and the message's links open without asking; from a sender trusted, only
   // what holds still shows: that it couldn't be confirmed as theirs, what a message they forwarded claims.
@@ -720,17 +725,21 @@ function MessageBody({
   const dismissedHere = Boolean(message?.messageId && dismissed.includes(message.messageId))
   const hints = !message || dismissedHere ? [] : senderTrusted ? (message.whenTrusted ?? []) : (message.hints ?? [])
   const deceptive = !message || dismissedHere || senderTrusted ? [] : (message.deceptive ?? [])
+  // Identity trust and per-message dismissals never erase current URL reputation evidence.
+  const unsafeLinks = (message?.unsafeLinks ?? []).filter((link) => link.expires > Date.now())
+  const reputationReason = (link: NonNullable<Message['unsafeLinks']>[number]) => t('{source} lists {url} as a phishing link.', { source: link.source, url: link.url })
 
   /**
    * What makes a web link worth asking about before it opens: its text being an address on another site, and the message's
    * reasons to doubt where it came from. Asks, and says whether it did.
    */
-  function askFirst(url: string) {
+  function askFirst(url: string, onOpen?: () => void) {
     if (!message || !/^https?:/i.test(url)) return false
     const said = deceptive.find((d) => sameUrl(d.href, url))
-    const reasons = [...(said ? [t('The link says {says}, but goes to {goes}.', { says: said.says, goes: said.goes })] : []), ...hints]
+    const listed = unsafeLinks.filter((link) => link.expires > Date.now() && sameUrl(link.href, url)).map(reputationReason)
+    const reasons = [...listed, ...(said ? [t('The link says {says}, but goes to {goes}.', { says: said.says, goes: said.goes })] : []), ...hints]
     if (!reasons.length) return false
-    setAsking({ url, reasons })
+    setAsking({ url, reasons, onOpen })
     return true
   }
 
@@ -758,7 +767,7 @@ function MessageBody({
   }
 
   function linkMenu(url: string, x: number, y: number) {
-    setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind) })
+    setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open)) })
   }
 
   /** An image left off: show it alone, or copy its address; and the link it is in, if it is in one. */
@@ -770,7 +779,7 @@ function MessageBody({
       items: [
         { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
         { id: 'image-copy', label: t('Copy image address'), group, run: () => void navigator.clipboard?.writeText(src).catch(() => {}) },
-        ...(link ? linkCommands(link, onOpenLink, onOpenAs, opensBehind) : []),
+        ...(link ? linkCommands(link, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(link, open)) : []),
       ],
     })
   }
@@ -784,7 +793,7 @@ function MessageBody({
     return () => {
       current = false
     }
-  }, [summary.id])
+  }, [summary.id, safetyVersion])
 
   if (error) return <div className="error">{error}</div>
   if (!message)
@@ -841,15 +850,15 @@ function MessageBody({
           <ArrowUpRight size={14} />
         </a>
       )}
-      {hints.length + deceptive.length > 0 && (
+      {hints.length + deceptive.length + unsafeLinks.length > 0 && (
         <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
           <ShieldAlert size={15} className="caution-icon" />
           <div>
-            {[...hints, ...new Set(deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes })))].map((hint) => (
+            {[...new Set([...unsafeLinks.map(reputationReason), ...hints, ...deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes }))])].map((hint) => (
               <p key={hint}>{hint}</p>
             ))}
           </div>
-          {onDismiss && message.messageId && (
+          {onDismiss && message.messageId && hints.length + deceptive.length > 0 && (
             <button className="link caution-dismiss" onClick={() => setDismissing(true)}>
               {t('Dismiss')}
             </button>
@@ -860,6 +869,7 @@ function MessageBody({
         <DismissAsk sender={senderTrusted ? '' : from} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
       )}
       {message.security && <SecurityNote security={message.security} />}
+      {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
@@ -1057,7 +1067,7 @@ function LinkAddress({ url, className }: { url: string; className: string }) {
  * Asked before a link in a message with reasons to doubt it opens: where it goes, its site large, and why to doubt it.
  * Not opening is what ↵ and Esc do; opening takes a click, or Tab and ↵.
  */
-function LinkAsk({ url, reasons, onClose }: { url: string; reasons: string[]; onClose: () => void }) {
+function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
   const no = useRef<HTMLButtonElement>(null)
   useEffect(() => no.current?.focus(), [])
   return (
@@ -1080,7 +1090,7 @@ function LinkAsk({ url, reasons, onClose }: { url: string; reasons: string[]; on
           ))}
         </div>
         <div className="confirm-actions">
-          <button className="ghost danger" onClick={() => (onClose(), void window.open(url, '_blank', 'noreferrer'))}>
+          <button className="ghost danger" onClick={() => { onClose(); if (onOpen) onOpen(); else window.open(url, '_blank', 'noreferrer') }}>
             {t('Open anyway')}
           </button>
           <button ref={no} className="primary" onClick={onClose}>

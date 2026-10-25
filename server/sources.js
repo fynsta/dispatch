@@ -13,7 +13,8 @@ import { listOf } from './lists.js'
 import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
-import { deceptiveLinks, hintsOf } from './phishing.js'
+import { deceptiveLinks, hintsOf, validatedMark } from './phishing.js'
+import { listedLinks } from './reputation.js'
 import { isLocked } from './protect.js'
 import { identities } from './identities.js'
 import { serversOnly, tokens } from './query.js'
@@ -124,9 +125,11 @@ function mailSource(account) {
       const sender = people(parsed.from)[0]?.address?.toLowerCase()
       const whenTrusted = hints.length && sender ? checked('who sent it', () => hintsOf(parsed, { account, known: new Set([...writtenTo(), sender]), own: listAccounts().map((a) => a.email) }), []) : []
       const deceptive = checked('its links', () => deceptiveLinks(parsed), [])
-      const action = !hints.length && !deceptive.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
+      const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
+      const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
+      const action = !hints.length && !deceptive.length && !unsafeLinks.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const receipt = await receiptOf(parsed)
-      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 })
+      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from = people(parsed.from)[0] ?? {}
       // Whoever sent it for the address it is from, as a member of a shared mailbox does on its behalf (Sender:).
@@ -159,6 +162,8 @@ function mailSource(account) {
         ...(whenTrusted.length && { whenTrusted }),
         // Its links whose text is an address on another site, for the reader to ask before opening.
         ...(deceptive.length && { deceptive }),
+        ...(unsafeLinks.length && { unsafeLinks }),
+        ...(mark && { mark }),
         // A read receipt that came back: who opened which message; see receipts.js.
         ...(receipt && { receipt }),
         // Where it asks for a read receipt, one not yet sent or refused, and whether to send it without asking.
@@ -239,6 +244,7 @@ function fromCopy(account, path, uid, peek) {
     references: m.parents,
     html: m.html,
     text: m.body ?? m.snippet,
+    unsafeLinks: listedLinks({ html: m.html, text: m.body ?? m.snippet }),
     unsubscribe: false,
     attachments: [],
     ...(deceptive.length && { deceptive }),

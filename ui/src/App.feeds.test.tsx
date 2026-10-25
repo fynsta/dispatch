@@ -275,6 +275,17 @@ describe('feeds', () => {
     expect(opened).toHaveBeenCalledWith('https://example.com/report', '_blank', 'noopener,noreferrer')
     opened.mockRestore()
   })
+  it('checks a cached mail action against current reputation before ⇧O opens it', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const server = inbox()
+    server.settings.linkSafety = true
+    server.mail.find((m) => m.subject === 'Quarterly numbers')!.action = { name: 'View report', url: 'https://example.com/report' }
+    server.on('POST link-safety/check', () => [{ source: 'PhishTank', url: 'https://example.com/report' }])
+    await start(server)
+    press('O', { shiftKey: true })
+    expect(opened).not.toHaveBeenCalled()
+    await toasted('This link is listed as phishing. Open the message to review its warning.')
+  })
 
   it('never marks an item done: E marks it read, and it stays in its feed', async () => {
     const server = await start(withFeed())

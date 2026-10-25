@@ -804,9 +804,9 @@ describe('signed and encrypted mail', () => {
 describe('links in mail', () => {
   const ELSTER = 'https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php'
   /** HTML mail with `body`, in its frame as Chromium would show it; and a click on a link, true where it would open. */
-  async function inFrame(body: string, message: Partial<Message> = {}) {
+  async function inFrame(body: string, message: Partial<Message> = {}, props: Partial<ComponentProps<typeof Reader>> = {}) {
     vi.stubGlobal('open', vi.fn())
-    open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { html: body, ...message } })
+    open([mail({ messageId: '<links@test>' })], props, { '<links@test>': { html: body, ...message } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
     // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
     const doc = frame().contentDocument!
@@ -858,6 +858,24 @@ describe('links in mail', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent('The link says paypal.com, but goes to paypal-verify.ru.')
   })
 
+  it('also guards a listed link opened through its context menu', async () => {
+    const url = 'https://example.org/bad'
+    const { doc } = await inFrame(`<a href="${url}">Open account</a>`, { unsafeLinks: [{ href: url, url, source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] })
+    act(() => void doc.querySelector('a')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 })))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open link' }))
+    expect(window.open).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog', { name: 'Open this link?' })).toHaveTextContent('PhishTank')
+  })
+  it('keeps opening behind Dispatch behind the same explicit warning', async () => {
+    const url = 'https://example.org/bad', onOpenAs = vi.fn()
+    const { doc } = await inFrame(`<a href="${url}">Open account</a>`, { unsafeLinks: [{ href: url, url, source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] }, { onOpenAs })
+    act(() => void doc.querySelector('a')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 })))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open behind Dispatch' }))
+    expect(onOpenAs).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }))
+    expect(onOpenAs).toHaveBeenCalledWith(url, true)
+  })
+
   it('lets links in other mail open as they are', async () => {
     const { doc, click } = await inFrame('<a href="https://example.org/">Our shop</a>')
     expect(click(doc.querySelector('a')!)).toBe(true)
@@ -878,6 +896,19 @@ describe('links in mail', () => {
 })
 
 describe('dismissing a warning', () => {
+  it('keeps current phishing URL evidence despite sender trust and a message dismissal', async () => {
+    open([mail({ messageId: '<listed@test>', from: anna })], { trustedSenders: ['anna@example.com'], dismissed: ['<listed@test>'] }, {
+      '<listed@test>': { messageId: '<listed@test>', from: anna, unsafeLinks: [{ href: 'https://example.org/bad', url: 'https://example.org/bad', source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] },
+    })
+    const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
+    expect(note).toHaveTextContent('PhishTank lists https://example.org/bad as a phishing link.')
+    expect(within(note).queryByRole('button', { name: 'Dismiss' })).toBeNull()
+  })
+  it('does not present expired URL evidence as a current match', async () => {
+    open([mail({ messageId: '<expired@test>' })], {}, { '<expired@test>': { unsafeLinks: [{ href: 'https://example.org/bad', url: 'https://example.org/bad', source: 'PhishTank', checked: 1, expires: 2 }] } })
+    await screen.findByText(/^Text of/)
+    expect(screen.queryByRole('note')).toBeNull()
+  })
   const hints = ["The message forwarded here says it's from Elster, but it was sent from usac.edu.gt.", "This says it's from Elster, but it was sent from usac.edu.gt."]
   const whenTrusted = [hints[0]]
   const warned = (props: Partial<ComponentProps<typeof Reader>> = {}) => {

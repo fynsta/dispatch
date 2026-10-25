@@ -3,7 +3,7 @@
   "messages": [
     { "from": "Jan Weller <jan@test.local>", "to": "Anna <anna@test.local>", "folder": "Sent", "subject": "Lunch next week?", "text": "Hi Anna, Tuesday?", "minutesAgo": 3000 },
     { "from": "GitHub Notifications <notifications@github.com>", "subject": "Repository activity", "text": "Your pull request has a new review.", "minutesAgo": 400 },
-    { "from": "Stripe <receipts@stripecdn.com>", "subject": "Your Stripe receipt", "text": "Thank you. Your payment has been received.", "minutesAgo": 300 },
+    { "from": "Stripe <receipts@stripe.com>", "subject": "Your Stripe receipt", "text": "Thank you. Your payment has been received.", "minutesAgo": 300 },
     { "from": "Anna <anna@test.local>", "subject": "Fwd: Please check this", "text": "Does this look real to you?\n\n---------- Forwarded message ---------\nFrom: Updates <mail@wikipedla.org>\nSubject: Verify your account\n\nPlease verify your account today.", "minutesAgo": 200 },
     { "from": "Updates <mail@github.com.login.blogspot.com>", "subject": "Hosted account alert", "text": "Please confirm your account details.", "minutesAgo": 100 },
     { "from": "Updates <mail@glthub.com>", "subject": "GitHub account alert", "text": "Please confirm your account details.", "html": "<p>Please confirm your account details.</p><p><a href=\"https://account-check.test/login\">Review account</a></p>", "minutesAgo": 20 }

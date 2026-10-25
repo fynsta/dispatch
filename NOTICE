@@ -1,0 +1,44 @@
+Dispatch
+Copyright (C) 2026 Fynn Starke and contributors
+
+Dispatch's original code is licensed under the GNU Affero General Public License,
+version 3 or (at your option) any later version. See LICENSE. It is provided without
+warranty. The license does not relicense separately identified dependencies,
+fonts, logos, source datasets or other third-party material.
+
+Source: https://github.com/fynsta/dispatch
+Operators of modified hosted versions must offer the corresponding source to
+their network users. Set DISPATCH_SOURCE_URL to the source of the running version.
+
+Offline identity data: Wikidata contributors, CC0 1.0.
+https://www.wikidata.org/wiki/Wikidata:Licensing
+Selection, normalization and current-assertion filtering are by Dispatch.
+server/identity-data.js carries retrieval dates, entity revisions, statement IDs,
+qualifiers, references and source hashes. Reviewed exceptions are identified in
+server/identity-overrides.js and are not a complete ownership registry.
+
+Offline ranking: Majestic Million, Copyright Majestic, CC BY 3.0.
+https://majestic.com/reports/majestic-million
+https://creativecommons.org/licenses/by/3.0/
+Changes: first 20,000 unique registrable sites, IDNA/private-suffix normalization.
+No endorsement by Majestic is implied. server/domain-data.js records the source,
+retrieval date and source hash. Ranking is not ownership or safety evidence.
+
+Unicode confusables: Unicode, Inc., Unicode License v3.
+https://www.unicode.org/license.txt
+server/confusable-data.js includes the full license and version/source hash.
+Changes: parsed into a JavaScript mapping from the published confusables file.
+
+Public Suffix List via tldts: retain its bundled license and data notices.
+Other dependencies, fonts and logos retain their own licenses and attribution
+notices supplied with their packages or source files.
+
+Optional data, not included in the default distribution:
+- DuckDuckGo Tracker Radar contributors, CC BY-NC-SA 4.0. A local import requires
+  reviewed entity mappings and an explicit rights choice. Commercial permission,
+  when needed, must be obtained separately; Dispatch's code license grants none.
+  https://github.com/duckduckgo/tracker-radar/blob/main/LICENSE
+- PhishTank: fetched only after opting in, retained locally with short expiry.
+  https://phishtank.org/terms.php
+  No general redistribution right is asserted. Do not include a user's downloaded
+  feed or ownership supplement in a release or container image.

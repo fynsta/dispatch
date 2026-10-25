@@ -56,7 +56,14 @@ const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vac
   // As Exchange files what Graph sends: in the Sent Items of the mailbox it went from.
   sent: (from, source) => (sharedHosts[from] ?? hostsOf.microsoft)?.add('Sent', { source, flags: ['\\Seen'], internalDate: new Date() }),
 }, realFetch: globalThis.fetch })
-globalThis.fetch = fake.fetch
+globalThis.fetch = (input, init) => {
+  // A public-list stand-in, so safety demos never need a provider account or live malicious URLs.
+  if (seed.phishingUrls && new URL(input).hostname === 'data.phishtank.com') {
+    return Promise.resolve(new Response(JSON.stringify(seed.phishingUrls.map((url) => ({ url, verified: 'yes', online: 'yes' }))),
+      { headers: { 'last-modified': new Date().toUTCString() } }))
+  }
+  return fake.fetch(input, init)
+}
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
 // Each account's mail, on a host of its kind in memory: a message goes to the first account unless it names another by

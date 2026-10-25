@@ -4,6 +4,7 @@
   "version": "0.2.0",
   "description": "A keyboard-first mail client for IMAP accounts, Gmail and Microsoft 365.",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "main.js",
   "scripts": {
@@ -113,7 +114,9 @@
       "!server/**/*.test.js",
       "dist/ui/**",
       "assets/Dispatch.png",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "NOTICE"
     ],
     "protocols": [
       {

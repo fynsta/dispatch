@@ -5,6 +5,15 @@ import { setLanguage } from './i18n'
 import { AdvancedSettings, findSettings, SettingsWindow } from './Settings'
 
 describe('Settings search', () => {
+  it('shows the current local phishing feed status through the authenticated API route', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(String(url) === '/api/link-safety'
+      ? { current: true, error: false, checked: Date.now(), expires: Date.now() + 3600_000 }
+      : { error: 'Not found' }), { status: String(url) === '/api/link-safety' ? 200 : 404 })))
+    try {
+      render(<AdvancedSettings settings={{ linkSafety: true }} accounts={[]} onSave={vi.fn()} />)
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Phishing list updated'))
+    } finally { vi.unstubAllGlobals() }
+  })
   it('finds a setting by the words it shows, or the ones people look for it by', () => {
     expect(findSettings('undo')[0]).toMatchObject({ label: 'Undo send', section: 'general' })
     expect(findSettings('dark').map((e) => e.section)).toContain('appearance')

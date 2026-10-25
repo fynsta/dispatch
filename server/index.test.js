@@ -273,6 +273,14 @@ describe('Shortcuts', () => {
 })
 
 describe('who may ask', () => {
+  it('offers the running version’s source without an API token', async () => {
+    vi.stubEnv('DISPATCH_SOURCE_URL', 'https://example.org/dispatch/source.tar.gz')
+    try {
+      const result = await fetch(`${base}/source`, { redirect: 'manual' })
+      expect(result.status).toBe(302)
+      expect(result.headers.get('location')).toBe('https://example.org/dispatch/source.tar.gz')
+    } finally { vi.unstubAllEnvs() }
+  })
   it('refuses requests that do not name this machine as host', async () => {
     expect(await withHost('/', 'evil.example:80')).toBe(403)
     expect(await withHost(`/api/accounts?token=${token}`, 'evil.example')).toBe(403)

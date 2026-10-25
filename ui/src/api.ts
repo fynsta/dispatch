@@ -239,6 +239,8 @@ export type Message = {
   whenTrusted?: string[]
   /** Its links whose text is an address on another site than they go to (`says`, `goes`: the two sites). */
   deceptive?: { href: string; says: string; goes: string }[]
+  unsafeLinks?: { href: string; url: string; source: 'PhishTank'; checked: number; expires: number }[]
+  mark?: { domain: string; evidence: 'receiver-bimi' }
   /** For mail signed or encrypted with S/MIME or PGP, what that says. */
   security?: Security
   /** For a feed's item, the page it is about. */
@@ -392,6 +394,8 @@ export type ListOrder = 'newest' | 'oldest'
 /** What a click on a feed's item does: reads it in Dispatch, or opens the page it is about. */
 export type FeedClick = 'read' | 'page'
 export type Settings = {
+  /** Opt-in download of a public phishing feed for local URL matching. */
+  linkSafety?: boolean
   imagesFrom?: string[]
   /** The Message-IDs of messages whose warnings were dismissed for good, in the reader. */
   dismissedWarnings?: string[]

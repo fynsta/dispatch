@@ -133,6 +133,7 @@ import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
 
 type ServerEvent =
+  | { type: 'link-safety' }
   | { type: 'mail'; accountId: string }
   // A notification clicked: its message, and the split of the inbox it went to, if any.
   | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
@@ -302,6 +303,7 @@ export function App() {
   const [exposed, setExposed] = useState(false)
   const [bccRequest, setBccRequest] = useState(0)
   const [bodies] = useState(bodyStore)
+  const [safetyVersion, setSafetyVersion] = useState(0)
   // The conversation the pointer is on, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
   // The first key of a sequence pressed, such as G, while the next is awaited.
@@ -692,6 +694,9 @@ export function App() {
       if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
       else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
       else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
+    } else if (event.type === 'link-safety') {
+      bodies.forgetSafety()
+      setSafetyVersion((n) => n + 1)
     } else if (event.type === 'mail') {
       refreshUnread()
       // New mail may show a group it came through.
@@ -2223,6 +2228,7 @@ export function App() {
               account={accounts.find((a) => a.id === openThread.accountId)}
               aliases={identities[openThread.accountId]?.map((i) => i.email)}
               bodies={bodies}
+              safetyVersion={safetyVersion}
               imagesFrom={settings.imagesFrom ?? []}
               dismissed={settings.dismissedWarnings ?? []}
               trustedSenders={settings.trustedSenders ?? []}

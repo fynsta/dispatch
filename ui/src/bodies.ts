@@ -15,6 +15,8 @@ export type Bodies = {
   forgetSecured: () => void
   /** Lets go of a feed's items, which show otherwise once it shows whole articles or stops. */
   forgetFeed: (feed: string) => void
+  /** Recompute mail's security evidence after a reputation update or configuration change. */
+  forgetSafety: () => void
 }
 
 // A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it and a feed's
@@ -40,6 +42,7 @@ export function bodyStore(limit = LIMIT): Bodies {
     kept.set(m.id, fresh)
     loading.then(
       (message) => {
+        if (kept.get(m.id) !== fresh) return
         // Read from the copy while offline, it is fetched in full once its server answers.
         if (message.offline) return void (kept.get(m.id) === fresh && kept.delete(m.id))
         fresh.message = message
@@ -90,6 +93,13 @@ export function bodyStore(limit = LIMIT): Bodies {
         if (e.feed !== feed) continue
         kept.delete(id)
         used -= e.size
+      }
+    },
+    forgetSafety() {
+      for (const [id, entry] of kept) {
+        if (entry.feed) continue
+        kept.delete(id)
+        used -= entry.size
       }
     },
   }

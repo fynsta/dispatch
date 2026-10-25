@@ -57,6 +57,7 @@ const GERMAN = {
   'This meeting can’t be cancelled here any more.': 'Dieser Termin kann hier nicht mehr abgesagt werden.',
   'It was cancelled or moved already, or is over.': 'Er wurde schon abgesagt, verschoben, oder ist vorbei.',
   'Booking by Dispatch': 'Buchung mit Dispatch',
+  'Source code': 'Quellcode',
   'A Dispatch server answers here.': 'Hier antwortet ein Dispatch-Server.',
 }
 
@@ -100,6 +101,7 @@ const RIGHT = icon('<path d="m9 18 6-6-6-6"/>')
 const DOWN = icon('<path d="m6 9 6 6 6-6"/>', 14)
 
 const STYLE = `
+.source-offer { position: fixed; bottom: 10px; right: 16px; font-size: 12px; color: var(--muted); }
 :root {
   --bg: #f6f8fa; --raised: #ffffff; --line: #e2e7eb; --field: #d3dae0; --chip: #edf1f5;
   --fg: #192127; --muted: #525e66; --faint: #8a959c; --accent: #245acb; --accent-fg: #ffffff; --tint: #e8effc; --tint-line: #c9d6f2;
@@ -253,7 +255,7 @@ export const ZONE_SCRIPT = `(() => {
 const shell = (lang, title, body, { kind = 'split', zone = null } = {}) =>
   `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
   `<meta name="robots" content="noindex"><title>${escape(title)}</title><style>${STYLE}</style>${zone ? '<script src="/book/zone.js" defer></script>' : ''}` +
-  `<body><main class="${kind}"${zone === 'ask' ? ' data-zone="ask"' : ''}>${body}</main></body></html>`
+  `<body><main class="${kind}"${zone === 'ask' ? ' data-zone="ask"' : ''}>${body}</main><a class="source-offer" href="/source">${words(lang)('Source code')}</a></body></html>`
 
 /** A small page's top: the stamp, or a round badge with an icon, the title and a line. */
 const head = (title, line, badge = null) =>

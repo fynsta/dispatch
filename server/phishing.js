@@ -6,6 +6,8 @@ import { getDomain, parse } from 'tldts'
 import { givesPassword, isLocked } from './protect.js'
 import { popularDomains, topCount } from './domain-data.js'
 import { labelOf, related, siteOf } from './domains.js'
+import { catalogue, catalogueCurrent, represents } from './identity.js'
+import { nameKey, skeleton as unicodeSkeleton } from './confusables.js'
 
 /*
  * Reasons to distrust a message, from its headers alone and on this Mac: whether the user's own mail provider could confirm
@@ -25,120 +27,6 @@ const PROVIDERS = {
 // Hosts whose IMAP server is on another domain than the one that checks their mail.
 const CHECKERS = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
-// Names that phishing borrows, the first as the brand writes it, each with the domains (without their suffix, so any country's) that mail in its name comes from,
-// and after them those it shares, that no one imitates for its sake: a state's, or a prefix such as "sparkasse-" that each local bank's domain begins with.
-// Besides the brands of everywhere, those of German- and English-speaking countries that warnings of phishing name most.
-const BRANDS = [
-  [['PayPal'], ['paypal', 'paypal-communication']],
-  [['Apple', 'Apple ID', 'icloud', 'itunes', 'app store'], ['apple', 'icloud', 'me', 'mac', 'itunes']],
-  [['Microsoft', 'Microsoft 365', 'office 365', 'office', 'outlook', 'onedrive', 'sharepoint', 'teams'], ['microsoft', 'outlook', 'office', 'office365', 'live', 'hotmail', 'microsoftonline', 'msn', 'onedrive', 'sharepoint', 'skype', 'azure', 'xbox', 'bing']],
-  [['Google', 'Gmail', 'google workspace', 'youtube'], ['google', 'gmail', 'googlemail', 'youtube', 'withgoogle']],
-  [['Amazon', 'Amazon Prime', 'AWS', 'amazon web services'], ['amazon', 'aws', 'primevideo', 'audible']],
-  [['Netflix'], ['netflix']],
-  [['DHL', 'Deutsche Post'], ['dhl', 'deutschepost', 'dpdhl']],
-  [['FedEx'], ['fedex']],
-  [['UPS'], ['ups']],
-  [['DPD'], ['dpd']],
-  [['DocuSign'], ['docusign']],
-  [['Dropbox'], ['dropbox', 'dropboxmail']],
-  [['LinkedIn'], ['linkedin']],
-  [['Facebook', 'Meta'], ['facebook', 'facebookmail', 'meta', 'fb']],
-  [['Instagram'], ['instagram', 'facebookmail']],
-  [['WhatsApp'], ['whatsapp', 'facebookmail']],
-  [['eBay'], ['ebay']],
-  [['Coinbase'], ['coinbase']],
-  [['Binance'], ['binance']],
-  [['Deutsche Bank'], ['db', 'deutsche-bank']],
-  [['Commerzbank'], ['commerzbank']],
-  [['ING'], ['ing', 'ing-diba']],
-  [['N26'], ['n26']],
-  [['Revolut'], ['revolut']],
-  [['PostFinance'], ['postfinance']],
-  [['UBS'], ['ubs']],
-  [['Telekom'], ['telekom', 't-online']],
-  [['Vodafone'], ['vodafone']],
-  [['Swisscom'], ['swisscom']],
-  [['Adobe', 'Adobe Sign', 'adobe acrobat sign'], ['adobe', 'adobesign', 'echosign']],
-  [['Zoom'], ['zoom']],
-  [['Spotify'], ['spotify']],
-  [['Steam'], ['steampowered', 'steamcommunity']],
-  [['Stripe'], ['stripe']],
-  [['ChatGPT', 'OpenAI'], ['openai', 'chatgpt']],
-  [['Tesla'], ['tesla', 'teslamotors']],
-  [['Mastercard'], ['mastercard']],
-  [['Klarna'], ['klarna']],
-  [['Temu'], ['temu']],
-  // Germany
-  [['ELSTER', 'Mein ELSTER', 'Finanzamt', 'Steuerverwaltung', 'Bundeszentralamt für Steuern', 'BZSt'], ['elster', 'bzst', 'bundesfinanzministerium'], ['bmf', 'bayern', 'nrw', 'fin-nrw', 'niedersachsen', 'hessen', 'berlin', 'hamburg', 'bremen', 'sachsen', 'sachsen-anhalt', 'thueringen', 'brandenburg', 'saarland', 'rlp', 'mv-regierung', 'schleswig-holstein', 'baden-wuerttemberg', 'bwl']],
-  [['Sparkasse', 'S-pushTAN'], ['sparkasse', 'sparkassen', 's-finanzgruppe', 'dsgv'], ['sparkasse-', 'ksk-', 'spk-']],
-  [['Volksbanken Raiffeisenbanken', 'Volksbank', 'Raiffeisenbank', 'Raiffeisen', 'VR-Bank', 'VR Banking'], ['vr', 'volksbank', 'raiffeisen', 'raiffeisenbank', 'bvr', 'atruvia'], ['volksbank-', 'vrbank-', 'vr-bank-', 'vb-', 'voba-', 'raiba-', 'raiffeisenbank-', 'rb-']],
-  [['Postbank'], ['postbank']],
-  [['Consorsbank'], ['consorsbank', 'consorsfinanz', 'bnpparibas']],
-  [['comdirect'], ['comdirect']],
-  [['DKB', 'Deutsche Kreditbank'], ['dkb']],
-  [['Targobank'], ['targobank']],
-  [['HypoVereinsbank', 'UniCredit', 'Bank Austria'], ['hypovereinsbank', 'hvb', 'unicredit', 'unicreditgroup', 'bankaustria']],
-  [['Deutsche Rentenversicherung', 'Rentenversicherung'], ['deutsche-rentenversicherung', 'drv-bund', 'drv'], ['drv-']],
-  [['Bundesagentur für Arbeit', 'Agentur für Arbeit', 'Arbeitsagentur', 'Jobcenter'], ['arbeitsagentur'], ['jobcenter', 'jobcenter-']],
-  [['ARD ZDF Deutschlandradio Beitragsservice', 'Beitragsservice', 'Rundfunkbeitrag'], ['rundfunkbeitrag', 'beitragsservice']],
-  [['AOK'], ['aok']],
-  [['Techniker Krankenkasse', 'Die Techniker'], ['tk']],
-  [['Barmer'], ['barmer']],
-  [['DAK-Gesundheit'], ['dak']],
-  [['Deutsche Bahn', 'DB Navigator', 'DB Fernverkehr'], ['bahn', 'deutschebahn', 'db']],
-  [['Hermes'], ['hermesworld', 'myhermes', 'hermes-europe', 'hermes']],
-  [['GLS'], ['gls-group', 'gls-pakete', 'gls']],
-  [['O2'], ['o2', 'o2online', 'telefonica']],
-  [['1&1', '1und1'], ['1und1', 'ionos']],
-  [['congstar'], ['congstar']],
-  [['GMX'], ['gmx']],
-  // Austria
-  [['FinanzOnline', 'Finanzamt Österreich', 'Bundesministerium für Finanzen'], ['bmf', 'finanzonline']],
-  [['Österreichische Gesundheitskasse', 'ÖGK'], ['gesundheitskasse', 'oegk']],
-  [['ÖBB'], ['oebb']],
-  [['Erste Bank'], ['erstebank', 'erstegroup', 'sparkasse']],
-  [['BAWAG', 'BAWAG P.S.K.'], ['bawag', 'bawagpsk']],
-  // Switzerland
-  [['Swiss Post', 'Die Post', 'La Poste', 'Österreichische Post', 'Post AG'], ['post', 'swisspost']],
-  [['TWINT'], ['twint']],
-  [['SBB', 'SBB CFF FFS'], ['sbb']],
-  [['Zürcher Kantonalbank', 'ZKB'], ['zkb']],
-  [['Viseca'], ['viseca']],
-  [['ESTV', 'Eidgenössische Steuerverwaltung'], ['estv'], ['admin']],
-  [['Sunrise'], ['sunrise']],
-  // The United Kingdom
-  [['HMRC', 'HM Revenue and Customs', 'HM Revenue & Customs', 'DVLA', 'GOV.UK'], ['hmrc', 'dvla'], ['service', 'notifications']],
-  [['Royal Mail'], ['royalmail']],
-  [['Evri'], ['evri', 'myhermes']],
-  [['NHS'], ['nhs']],
-  [['TV Licensing'], ['tvlicensing']],
-  [['Barclays', 'Barclaycard'], ['barclays', 'barclaycard']],
-  [['HSBC'], ['hsbc']],
-  [['Lloyds Bank', 'Lloyds'], ['lloydsbank', 'lloydsbankinggroup']],
-  [['Halifax'], ['halifax', 'halifax-online']],
-  [['NatWest'], ['natwest']],
-  [['Santander'], ['santander']],
-  [['Nationwide'], ['nationwide']],
-  [['Monzo'], ['monzo']],
-  // The United States
-  [['IRS', 'Internal Revenue Service'], ['irs']],
-  [['USPS', 'United States Postal Service'], ['usps']],
-  [['Social Security Administration', 'Social Security'], ['ssa']],
-  [['Chase Bank', 'JPMorgan Chase'], ['chase', 'jpmorgan', 'jpmchase']],
-  [['Wells Fargo'], ['wellsfargo', 'wf']],
-  [['Bank of America'], ['bankofamerica', 'bofa']],
-  [['Citi', 'Citibank'], ['citi', 'citibank', 'citigroup']],
-  [['American Express', 'Amex'], ['americanexpress', 'aexp', 'amex']],
-  [['Capital One'], ['capitalone']],
-  [['Venmo'], ['venmo']],
-  [['Zelle'], ['zellepay']],
-  [['Cash App'], ['cash'], ['square', 'squareup']],
-  [['Norton', 'Norton LifeLock', 'Norton 360'], ['norton', 'nortonlifelock'], ['gen']],
-  [['McAfee'], ['mcafee']],
-  [['Geek Squad'], ['geeksquad', 'bestbuy']],
-  [['E-ZPass'], ['ezpass', 'e-zpassny']],
-  [['Walmart'], ['walmart']],
-]
 // Words a sender's name or domain has beside a brand, which leave nothing else to it: "PayPal Support", "Apple ID Security Team",
 // "paypal-secure-login.com".
 const FILLER = new Set(
@@ -146,18 +34,6 @@ const FILLER = new Set(
     ' ',
   ),
 )
-// Frequent phishing targets get first choice where several popular domains have the same label.
-// Further targets come from the snapshot; a brand name alone is no reason to invent a domain in .com.
-const FAMOUS = [
-  'paypal.com', 'apple.com', 'icloud.com', 'microsoft.com', 'outlook.com', 'office.com', 'live.com', 'google.com', 'gmail.com', 'amazon.com', 'netflix.com', 'dhl.com', 'fedex.com', 'docusign.com', 'dropbox.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'ebay.com', 'coinbase.com', 'binance.com', 'adobe.com', 'stripe.com', 'zoom.us', 'zoom.com',
-]
-
-// Letters of other alphabets that look like Latin ones, and Latin letters, digits and signs that look like others.
-const CONFUSABLE = {
-  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', ү: 'y', і: 'l', ј: 'j', ӏ: 'l', ԁ: 'd', ԛ: 'q', ԝ: 'w', ѕ: 's', һ: 'h', к: 'k', м: 'm', т: 't', в: 'b', н: 'h', ԍ: 'g',
-  α: 'a', ο: 'o', ρ: 'p', ν: 'v', ι: 'l', κ: 'k', τ: 't', υ: 'u', χ: 'x', ε: 'e', ϲ: 'c', ı: 'l', ł: 'l', ɑ: 'a', ɡ: 'g', ɩ: 'l', ɪ: 'l', ǀ: 'l',
-  0: 'o', 1: 'l', 3: 'e', 5: 's', i: 'l', '|': 'l', '@': 'a', $: 's',
-}
 
 /** Where a domain belongs: its registrable part, "mail.paypal.co.uk" → "paypal.co.uk", or the name itself where it has none. */
 const home = (domain) => (domain ? (getDomain(domain, { allowPrivateDomains: false }) ?? domain).toLowerCase() : '')
@@ -214,20 +90,16 @@ const TRACKERS = new Set(
 
 /** Where a link really goes, out of the wrappers mail providers put around every link: Microsoft's Safe Links and Google's redirect. */
 export function destinationOf(href) {
-  // A few wrappers deep is as many as anyone makes; one nested thousands of times is no real link, and ends where it is.
-  let at = href
-  for (let depth = 0; depth < 8; depth++) {
-    if (!URL.canParse(at)) return at
-    const url = new URL(at)
-    const inner = url.hostname.endsWith('safelinks.protection.outlook.com')
-      ? url.searchParams.get('url')
-      : /^(?:www\.)?google\.[a-z.]+$/.test(url.hostname) && url.pathname === '/url'
-        ? (url.searchParams.get('q') ?? url.searchParams.get('url'))
-        : null
-    if (!inner || !URL.canParse(inner)) return at
-    at = inner
+  let current = href
+  for (let depth = 0; depth < 8 && URL.canParse(current); depth++) {
+    const url = new URL(current), host = url.hostname, site = siteOf(host)
+    const microsoft = host === 'safelinks.protection.outlook.com' || host.endsWith('.safelinks.protection.outlook.com')
+    const google = labelOf(host) === 'google' && (host === site || host === `www.${site}`) && represents(GOOGLE, host)
+    const inner = microsoft ? url.searchParams.get('url') : google && url.pathname === '/url' ? url.searchParams.get('q') ?? url.searchParams.get('url') : null
+    if (!inner || !/^https?:\/\//i.test(inner) || !URL.canParse(inner)) break
+    current = inner
   }
-  return at
+  return current
 }
 
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em|rem|%)?|opacity\s*:\s*0|max-height\s*:\s*0|width\s*:\s*0)\s*(?:!important\s*)?(?:;|$)/i
@@ -243,6 +115,7 @@ function shownText(element) {
   }
   return text
 }
+const GOOGLE = catalogue.find((e) => e.id === 'Q95')
 
 /**
  * The links in a message's HTML whose text is an address on another site than the one they go to ("www.paypal.com",
@@ -423,13 +296,29 @@ export function readResults(value) {
 
 const ADDRESS_IN_NAME = /(?<![^\s<>"'(),;:@])[^\s<>"'(),;:@]+@(?:[a-z0-9-]+\.)+[a-z]{2,}/gi
 
+/** Receiver-validated mark/domain evidence; never a safety verdict or permission to fetch an untrusted logo. */
+export function validatedMark(parsed, account) {
+  // Unknown receivers' header placement is enough for a warning, but not for positive certification evidence.
+  const known = PROVIDERS[account?.kind] || Object.keys(CHECKERS).some((d) => home(account?.imap?.host) === d)
+  if (!known) return null
+  const domain = domainToASCII(domainOf(parsed.from?.value?.[0]?.address ?? ''))
+  if (!domain) return null
+  const results = trustedResults(parsed.headerLines ?? [], account) ?? []
+  const dmarc = results.find((r) => r.method === 'dmarc')
+  if (dmarc?.result !== 'pass' || home(dmarc.props['header.from']) !== home(domain)) return null
+  const mark = results.find((r) => r.method === 'bimi')
+  const marked = mark?.props['header.d']
+  if (mark?.result !== 'pass' || mark.props['policy.authority'] !== 'pass' || !marked || !mark.props['header.selector']) return null
+  if (marked !== domain && marked !== home(domain)) return null
+  return { domain: marked, evidence: 'receiver-bimi' }
+}
+
 /**
  * Whom a sender's name claims to be, when its address is somewhere else: an address or a domain in it ("ceo@company.com"),
  * or a brand and nothing more ("PayPal Support"). A name that says it came through someone else ("Anna via the list") claims nothing.
  */
 export function claimedSender(name, domain) {
   if (!name || /\b(?:via|on behalf of|im auftrag von)\b/i.test(name)) return null
-  const at = siteOf(domain)
   // Each match starts where a run of its characters does, not at every one of them, so a long name costs no more than its length.
   for (const [address] of name.matchAll(ADDRESS_IN_NAME)) {
     if (!related(domainOf(address), domain)) return address.toLowerCase()
@@ -437,47 +326,46 @@ export function claimedSender(name, domain) {
   const rest = name.replace(ADDRESS_IN_NAME, ' ')
   for (const [named] of rest.matchAll(/(?<![\w.])(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,}\b/gi)) {
     // A word with a dot is a site only where its end is a top-level domain: "Node.js Weekly" and "max.mustermann" are no one's.
-    const where = named.length <= 253 && parse(named).isIcann ? getDomain(named, { allowPrivateDomains: true }) : null
+    const where = named.length <= 253 && parse(named).isIcann ? named : null
     if (where && !related(named, domain)) return named.toLowerCase()
   }
-  const label = labelOf(domain)
   // Words as they look, so that "PayPaI" with a capital I, "Pаypal" with a Cyrillic а and "Pay Pal" all read as PayPal.
   const words = wordsOf(rest)
-  for (const [names, labels, shared = []] of BRANDS) {
+  if (!catalogueCurrent()) return null
+  const claims = []
+  for (const entity of catalogue) {
+    const names = entity.names
     const found = brandIn(words, names)
     if (!found) continue
     const own = new Set(names.flatMap((n) => wordsOf(n)))
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
     if (left.length) continue
-    // service.gov.uk is a private suffix in the PSL, but its services belong to the UK government.
-    if (shared.includes('service') && home(domain) === 'service.gov.uk') continue
-    if (at === home(domain) && (labels.includes(label) || shared.some((s) => (s.endsWith('-') ? localTo(label, s) : s === label)))) continue
-    if (FAMOUS.some((f) => labels.includes(FAMOUS_LABELS.get(f)) && related(at, f))) continue
+    // Shared names may describe distinct entities. An exact current assertion for any matching entity resolves it.
+    if (represents(entity, domain)) return null
     // Letters other than the brand's are there to deceive, and the name is worth showing as it is written.
     const written = rest.replace(/\p{Cf}/gu, '').trim()
-    if (!bare(written).includes(bare(found.said))) return `“${written}” (made to look like ${names[0]})`
-    return displayed(name, found.said) ?? names[0]
+    claims.push({ said: found.said, written, length: wordsOf(found.said).join('').length })
   }
-  return null
+  const found = claims.toSorted((a, b) => b.length - a.length)[0]
+  if (!found) return null
+  if (!bare(found.written).includes(bare(found.said))) return `“${found.written}” (made to look like ${found.said})`
+  return displayed(name, found.said) ?? found.said
 }
 
-const FILLER_LOOKS = new Set([...FILLER].map((w) => look(w)))
-
-/** Whether a domain's name is one of a brand's local ones, "sparkasse-koelnbonn" for "sparkasse-": a place after it, not "sparkasse-login". */
-const localTo = (label, prefix) => label.startsWith(prefix) && label.slice(prefix.length).split('-').some((w) => w && !FILLER_LOOKS.has(look(w)))
+const FILLER_LOOKS = new Set([...FILLER].map(nameKey))
 
 /** A name's words as they look, without the signs between them: "HM Revenue & Customs" → hm, revenue, customs. */
 const wordsOf = (text) => look(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 /** Where one of a brand's names is among `words`, also run together or split up ("Pay Pal", "P a y P a l"): { said, from, to }. */
 function brandIn(words, names) {
-  for (const said of names.toSorted((a, b) => b.length - a.length)) {
-    const whole = wordsOf(said).join('')
+  for (const mode of ['words', 'joined', 'fuzzy']) for (const said of names.toSorted((a, b) => wordsOf(b).join('').length - wordsOf(a).join('').length)) {
+    const pieces = wordsOf(said), whole = pieces.join('')
     for (let from = 0; from < words.length; from++) {
       let joined = ''
       for (let to = from + 1; to <= words.length && joined.length < whole.length; to++) {
         joined += words[to - 1]
-        if (joined === whole) return { said, from, to }
+        if (mode === 'words' ? pieces.join(' ') === words.slice(from, to).join(' ') : mode === 'joined' ? joined === whole : whole.length >= 5 && joined.length >= whole.length - 1 && looksLike(joined, whole)) return { said, from, to }
       }
     }
   }
@@ -489,7 +377,7 @@ const bare = (text) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').toLowerCas
 
 /** The brand as the sender's name spells it, "PayPal" for "paypal", or null where it spells it apart. */
 const displayed = (name, said) =>
-  name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
+  name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
 
 /**
  * A sentence when `domain` only looks like one of `others`, or one of the domains phishing imitates most; else null.
@@ -500,26 +388,26 @@ export function lookalike(domain, others, what = 'This') {
   const at = siteOf(domain)
   const label = labelOf(at)
   if (!label) return null
-  const candidates = [...new Set([...others.map(siteOf), ...FAMOUS])].filter(Boolean)
+  const candidates = [...new Set([...others.map(siteOf), ...TARGETS])].filter(Boolean)
   // A popular domain in front of another remains deceptive even on a popular hosting service.
   const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
   const parts = before.split('.').filter(Boolean)
   const hyphenated = new Set(parts.filter((p) => p.includes('-')).map(skeleton))
   const posed = (parts.length >= 2 || hyphenated.size) && (candidates.find((f) =>
-    (before.includes(`.${f}.`) || hyphenated.has(FAMOUS_POSED.get(f) ?? skeleton(f.replaceAll('.', '-')))) && !related(at, f)) || posedPopular(before, at))
+    (before.includes(`.${f}.`) || hyphenated.has(TARGET_POSED.get(f) ?? skeleton(f.replaceAll('.', '-')))) && !related(at, f)) || posedPopular(before, at))
   if (posed) return `${what} was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
   if (candidates.includes(at) || POPULAR.has(at)) return null
   for (const other of candidates) {
     // The same name in another country, such as company.de beside company.com, is usually the same company.
-    const otherLabel = FAMOUS_LABELS.get(other) ?? labelOf(other)
+    const otherLabel = TARGET_LABELS.get(other) ?? labelOf(other)
     if (otherLabel && (otherLabel !== label || at !== home(at)) && looksLike(label, otherLabel) && !related(at, other)) {
       return `${what} was sent from ${shown(at)}, which looks like ${other} but isn't.`
     }
   }
   const popular = popularLike(at, label)
   if (popular) return `${what} was sent from ${shown(at)}, which looks like ${popular} but isn't.`
-  const brand = brandOf(label)
-  if (brand) return `${what} was sent from ${shown(at)}, which isn't ${brand}'s.`
+  const brand = brandOf(label, domain)
+  if (brand) return `${what} was sent from ${shown(at)}, which uses ${brand}'s name.`
   return null
 }
 
@@ -527,16 +415,18 @@ export function lookalike(domain, others, what = 'This') {
  * The brand a domain's name dresses up in, "paypal-secure-login" or "appleid-verify", when it is none of the brand's own:
  * its name and nothing but words such as "login" or "security" beside it, with a hyphen or, for longer names, without.
  */
-function brandOf(label) {
-  const parts = skeleton(label).split('-').filter(Boolean)
-  for (const [names, labels] of BRANDS) {
-    const name = wordsOf(names[0]).join('')
+function brandOf(label, domain) {
+  if (!catalogueCurrent()) return null
+  const parts = nameKey(domainToUnicode(label)).split('-').filter(Boolean)
+  for (const entity of catalogue) for (const said of entity.names) {
+    const name = wordsOf(said).join('')
+    if (name.length < 3 || name.includes('.')) continue
     // The brand's name alone is the brand in another country, or one `looksLike` already took for it.
-    if (labels.includes(label) || parts.join('') === name) continue
+    if (represents(entity, domain) || parts.join('') === name) continue
     const at = parts.findIndex((p) => p === name || (name.length >= 5 && (p.startsWith(name) || p.endsWith(name))))
     if (at === -1) continue
     const beside = [...parts.slice(0, at), parts[at].replace(name, ''), ...parts.slice(at + 1)].filter(Boolean)
-    if (beside.every((w) => FILLER_LOOKS.has(w))) return names[0]
+    if (beside.length && beside.every((w) => FILLER_LOOKS.has(w))) return said
   }
   return null
 }
@@ -556,20 +446,15 @@ export function looksLike(a, b) {
 }
 
 /** A domain's name as it looks, in Unicode. */
-const skeleton = (name) => look(domainToUnicode(name))
+const skeleton = (name) => unicodeSkeleton(domainToUnicode(name).toLowerCase())
 
 /** Text as it looks: without invisible characters or accents, in small letters, with letters that look alike made one. */
-function look(text) {
-  return [...text.replace(/\p{Cf}/gu, '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()]
-    .map((c) => CONFUSABLE[c] ?? c)
-    .join('')
-    .replace(/rn/g, 'm')
-    .replace(/vv/g, 'w')
-}
+const look = nameKey
 
 const POPULAR = new Set(popularDomains)
-const FAMOUS_LABELS = new Map(FAMOUS.map((d) => [d, labelOf(d)]))
-const FAMOUS_POSED = new Map(FAMOUS.map((d) => [d, skeleton(d.replaceAll('.', '-'))]))
+const TARGETS = [...new Set([...popularDomains.slice(0, topCount), ...catalogue.flatMap((e) => e.assertions.map((a) => a.host))])]
+const TARGET_LABELS = new Map(TARGETS.map((d) => [d, labelOf(d)]))
+const TARGET_POSED = new Map(TARGETS.map((d) => [d, skeleton(d.replaceAll('.', '-'))]))
 // Index once, rather than comparing every message with thousands of domains. The larger bucket only supplies
 // visual confusables; one missing/extra/swapped letter is checked against the most popular bucket, as in Chromium.
 const BY_LOOK = new Map(), BY_LENGTH = new Map(), POSED_BY_LOOK = new Map()
@@ -605,8 +490,11 @@ function popularLike(at, label) {
   const visual = BY_LOOK.get(skeleton(label))?.find((domain) => differs(domain))
   if (visual) return visual
   for (const length of [label.length, label.length - 1, label.length + 1]) {
-    const found = BY_LENGTH.get(length)?.find(([domain, otherLabel]) => looksLike(label, otherLabel) && differs(domain, otherLabel))
+    const found = BY_LENGTH.get(length)?.find(([domain, otherLabel]) => (looksLike(label, otherLabel) || substituted(label, otherLabel)) && differs(domain, otherLabel))
     if (found) return found[0]
   }
   return null
 }
+
+// One substituted letter is useful for high-ranked targets, but too broad for arbitrary correspondents' domains.
+const substituted = (a, b) => a.length >= 5 && a.length === b.length && [...a].filter((c, i) => c !== b[i]).length === 1

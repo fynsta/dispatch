@@ -41,7 +41,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await back()
 
   await show(/Your Stripe receipt/, null)
-  await say('Stripe’s declared service domain gets no identity warning', 3000)
+  await say('Stripe’s sourced official domain gets no identity warning', 3000)
   await back()
 
   await show(/Repository activity/, null)

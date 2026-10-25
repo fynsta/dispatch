@@ -24,6 +24,17 @@ afterEach(() => {
 })
 
 describe('a body', () => {
+  it('recomputes safety evidence for mail after a feed update', async () => {
+    const message = mail()
+    const server = new FakeServer({ accounts: [me], mail: [message] }).install()
+    const store = bodyStore()
+    await store.get(message)
+    expect(store.ready(message)).toBeDefined()
+    store.forgetSafety()
+    expect(store.ready(message)).toBeUndefined()
+    await store.get(message)
+    expect(server.requests('GET message')).toHaveLength(2)
+  })
   it('of mail signed or encrypted is let go of when a certificate changes, and the rest kept', async () => {
     const [plain, secured] = [mail(), mail()]
     const server = new FakeServer({ accounts: [me], mail: [plain, secured] }).install()

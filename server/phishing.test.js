@@ -1,6 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { claimedSender, deceptiveLinks, hintsOf, looksLike, readResults } from './phishing.js'
+import { claimedSender, deceptiveLinks, destinationOf, hintsOf, looksLike, readResults, validatedMark } from './phishing.js'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
 const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
@@ -20,7 +20,33 @@ const google = (results) => [
   `Authentication-Results: mx.google.com;\r\n       ${results.join(';\r\n       ')}`,
 ]
 
+describe('provider URL wrappers', () => {
+  it('does not treat a Google name in an attacker’s domain as a trusted redirect wrapper', () => {
+    const url = 'https://google.com.attacker.net/url?q=https%3A%2F%2Fexample.org%2F'
+    expect(destinationOf(url)).toBe(url)
+  })
+  it('unwraps actual Google and Microsoft URLs with a bounded number of steps', () => {
+    expect(destinationOf('https://www.google.com/url?q=https%3A%2F%2Fexample.org%2F')).toBe('https://example.org/')
+    expect(destinationOf('https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.org%2F')).toBe('https://example.org/')
+    let nested = 'https://example.org/'
+    for (let depth = 0; depth < 20; depth++) nested = `https://nam01.safelinks.protection.outlook.com/?url=${encodeURIComponent(nested)}`
+    expect(destinationOf(nested)).toContain('safelinks.protection.outlook.com')
+  })
+})
+
 describe('authentication', () => {
+  it('reports a mark only with receiver-validated authority, aligned BIMI and DMARC', async () => {
+    const result = 'bimi=pass header.d=paypal.com header.selector=default policy.authority=pass'
+    const parsed = await message(google(['dmarc=pass header.from=paypal.com', result]), { from: 'PayPal <mail@paypal.com>' })
+    expect(validatedMark(parsed, gmail)).toEqual({ domain: 'paypal.com', evidence: 'receiver-bimi' })
+    expect(validatedMark(parsed, uni)).toBe(null)
+    for (const changed of [result.replace('authority=pass', 'authority=none'), result.replace('paypal.com', 'evil.com'), result.replace('bimi=pass', 'bimi=fail')]) {
+      expect(validatedMark(await message(google(['dmarc=pass header.from=paypal.com', changed]), { from: 'PayPal <mail@paypal.com>' }), gmail)).toBe(null)
+    }
+    expect(validatedMark(await message(google(['dmarc=fail header.from=paypal.com', result]), { from: 'PayPal <mail@paypal.com>' }), gmail)).toBe(null)
+    const forged = await message([...google(['dmarc=pass header.from=paypal.com']), `Authentication-Results: mx.google.com; ${result}`], { from: 'PayPal <mail@paypal.com>' })
+    expect(validatedMark(forged, gmail)).toBe(null)
+  })
   it('says so when DMARC fails for the From domain', async () => {
     const found = await hints(google(['dkim=none', 'spf=softfail (google.com: domain of transitioning x@random.ru) smtp.mailfrom=x@random.ru', 'dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=paypal.com']), {
       from: 'PayPal <service@paypal.com>',
@@ -143,6 +169,12 @@ describe('mail that is fine', () => {
 })
 
 describe('the sender’s name', () => {
+  it('requires an exact known domain rather than the same label under any suffix', async () => {
+    expect(await hints([], { from: 'Microsoft <help@office.co.uk>' })).toEqual(["This says it's from Microsoft, but it was sent from office.co.uk."])
+    expect(await hints([], { from: 'PayPal <help@paypal.test>' })).toEqual(["This says it's from PayPal, but it was sent from paypal.test."])
+    expect(await hints([], { from: 'Deutsche Bahn <help@db.com>' })).toEqual(["This says it's from Deutsche Bahn, but it was sent from db.com."])
+    expect(await hints([], { from: 'Sparkasse <help@sparkasse-banana.de>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-banana.de."])
+  })
   it('says once that a sender poses as a brand, though its domain does as well', async () => {
     expect(await hints([], { from: 'Sparkasse <info@sparkasse-mail.example>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-mail.example."])
     expect(await hints([], { from: 'PayPal <service@paypa1.com>' })).toEqual(["This says it's from PayPal, but it was sent from paypa1.com."])
@@ -177,9 +209,9 @@ describe('the sender’s name', () => {
     expect(await hints([], { from: '"PayPaI" <service@random.ru>' })).toEqual(["This says it's from “PayPaI” (made to look like PayPal), but it was sent from random.ru."])
     expect(claimedSender('Р\u0430yPal Security Team', 'random.ru')).toBe('“Р\u0430yPal Security Team” (made to look like PayPal)')
     expect(claimedSender('Amaz0n Kundenservice', 'random.ru')).toBe('“Amaz0n Kundenservice” (made to look like Amazon)')
-    expect(claimedSender('rnicrosoft 365', 'random.ru')).toBe('“rnicrosoft 365” (made to look like Microsoft)')
+    expect(claimedSender('rnicrosoft 365', 'random.ru')).toBe('“rnicrosoft 365” (made to look like Microsoft 365)')
     expect(claimedSender('P@yPal', 'random.ru')).toBe('“P@yPal” (made to look like PayPal)')
-    expect(claimedSender('Ápple ID', 'random.ru')).toBe('“Ápple ID” (made to look like Apple)')
+    expect(claimedSender('Ápple ID', 'random.ru')).toBe('“Ápple ID” (made to look like Apple ID)')
   })
 
   it('sees a brand split up by spaces or invisible characters', () => {
@@ -199,7 +231,7 @@ describe('the sender’s name', () => {
   })
 
   it('names the brand as the sender spelled it', () => {
-    expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe(null)
+    expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe('DHL Express')
     expect(claimedSender('DHL Kundenservice', 'dhl-paket.example')).toBe('DHL')
     expect(claimedSender('DHL Kundenservice', 'dhl.de')).toBe(null)
   })
@@ -217,7 +249,7 @@ describe('the sender’s name', () => {
     expect.soft(claimedSender('Die Post', 'random.ru')).toBe('Die Post')
     expect.soft(claimedSender('TWINT', 'random.ru')).toBe('TWINT')
     expect.soft(claimedSender('HM Revenue & Customs', 'random.ru')).toBe('HM Revenue & Customs')
-    expect.soft(claimedSender('GOV.UK', 'random.ru')).toBe('GOV.UK')
+    expect.soft(claimedSender('GOV.UK', 'random.ru')).toBe('gov.uk')
     expect.soft(claimedSender('Royal Mail', 'random.ru')).toBe('Royal Mail')
     expect.soft(claimedSender('USPS', 'random.ru')).toBe('USPS')
     expect.soft(claimedSender('Wells Fargo Online', 'random.ru')).toBe('Wells Fargo')
@@ -300,8 +332,8 @@ describe('lookalike domains', () => {
     },
   )
 
-  it('recognizes declared related sites in a displayed domain, without trusting arbitrary namesakes', async () => {
-    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual([])
+  it('does not treat an archived RWS declaration as a current identity exemption', async () => {
+    expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual(["This says it's from mercadolibre.com, but it was sent from mercadopago.com."])
     expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com.attacker.net>' })).toEqual([
       "This says it's from mercadolibre.com, but it was sent from attacker.net.",
     ])
@@ -311,13 +343,13 @@ describe('lookalike domains', () => {
   })
 
   it('keeps authentication failures on related domains', async () => {
-    expect(await hints(google(['dmarc=fail header.from=mercadopago.com']), { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual([
-      'Your mail provider could not confirm that this came from mercadopago.com.',
+    expect(await hints(google(['dmarc=fail header.from=google.de']), { from: '"google.com" <mail@google.de>' })).toEqual([
+      'Your mail provider could not confirm that this came from google.de.',
     ])
   })
 
-  it('recognizes a brand’s declared service domain, without exempting a lookalike', async () => {
-    expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual([])
+  it('does not extend website evidence to a CDN declared only in an archived RWS set', async () => {
+    expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual(["This says it's from Stripe, but it was sent from stripecdn.com."])
     expect(await hints([], { from: 'Stripe <mail@stripecdn.com.attacker.net>' })).toEqual([
       "This says it's from Stripe, but it was sent from attacker.net.",
     ])
@@ -346,9 +378,9 @@ describe('lookalike domains', () => {
   })
 
   it('says so when a domain dresses up in a brand’s name', async () => {
-    expect(await hints([], { from: 'Service <service@paypal-secure-login.com>' })).toEqual(["This was sent from paypal-secure-login.com, which isn't PayPal's."])
-    expect(await hints([], { from: 'Service <service@appleid-verify.net>' })).toEqual(["This was sent from appleid-verify.net, which isn't Apple's."])
-    expect(await hints([], { from: 'Service <service@ups-tracking.info>' })).toEqual(["This was sent from ups-tracking.info, which isn't UPS's."])
+    expect(await hints([], { from: 'Service <service@paypal-secure-login.com>' })).toEqual(["This was sent from paypal-secure-login.com, which uses PayPal's name."])
+    expect(await hints([], { from: 'Service <service@appleid-verify.net>' })).toEqual(["This was sent from appleid-verify.net, which uses Apple's name."])
+    expect(await hints([], { from: 'Service <service@ups-tracking.info>' })).toEqual(["This was sent from ups-tracking.info, which uses UPS's name."])
     expect(await hints([], { from: 'Service <service@spotlfy.com>' })).toEqual(["This was sent from spotlfy.com, which looks like spotify.com but isn't."])
   })
 

@@ -421,7 +421,32 @@ target ranking; evaluate licensed Tracker Radar enrichment; add one URL-reputati
 results and optional analyst enrichment. This replaces the most fragile handwritten parts while preserving a
 small, explicit set of tested policy decisions.
 
-## Evidence and limits
+## Implementation after this review
+
+The follow-up removes `BRANDS`, `FAMOUS` and `CONFUSABLE`. The default build now uses 115 selected Wikidata entities
+with 916 current domain assertions, source revisions, multilingual name evidence, statement references and qualifiers;
+Unicode 18.0.0's 6,712 mappings; and the first 20,000 normalized Majestic sites (1,000 edit-distance targets).
+`identity-overrides.js` retains a small reviewed list of exact, sourced gaps, not suffix or local-bank-prefix guesses.
+Identity evidence is a website/domain assertion, not a claim of authorized mail delegation. Exemptions expire after
+180 days, and archived RWS no longer supplies them. Common-name and filler-word policy remains explicit code.
+
+Tracker Radar has an opt-in local importer with reviewed entity mappings, revision/hash, rights metadata and 90-day
+expiry; its data is absent from the default build. Dispatch's own code is AGPL-3.0-or-later by the owner's decision.
+This does not change any source's terms or make free distribution automatically noncommercial.
+
+PhishTank is the first implemented reputation provider: an opt-in download, exact local URL matching, a bounded
+provider/CDN download path, atomic cache replacement, explicit update status and expiry. The public endpoint was
+downloaded once during implementation: 56,195 rows, all marked verified and online. No listed destination was fetched.
+This verifies transport and input shape, not accuracy or deployment rights. No provider account/key was created.
+Sender trust, BIMI and message dismissals do not suppress current reputation matches. No-match is never shown as safe.
+
+Trusted receiver results may separately report a validated BIMI mark only with aligned DMARC pass, BIMI pass and
+authority pass; unknown receivers and sender-supplied logo URLs do not produce a positive mark. No logo is fetched.
+Web Risk, OpenPhish and URLhaus remain alternatives requiring access/terms/privacy work, not active providers.
+RDAP and app associations remain investigation evidence; neither replaces the identity catalogue or supplies an
+automatic sender exemption. No signed remote data update service or universal ownership registry is introduced.
+
+## Research input revisions
 
 Path-specific source revisions inspected:
 
