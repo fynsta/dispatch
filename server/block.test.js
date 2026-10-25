@@ -5,7 +5,7 @@ import { block, unblock } from './block.js'
 
 // Each account's host keeps its filters; here a list per account, and one account whose host refuses.
 // `gmail` hosts read a block back with the address in `from`, as Gmail does.
-const hosts = vi.hoisted(() => ({ rules: {}, refuse: new Set(), gmail: new Set() }))
+const hosts = vi.hoisted(() => ({ rules: {}, refuse: new Set(), gmail: new Set(), failDelete: new Set() }))
 vi.mock('./mailbox.js', () => ({
   filters: async (account) => ({ rules: [...(hosts.rules[account.id] ?? [])] }),
   saveFilter: async (account, rule) => {
@@ -17,6 +17,7 @@ vi.mock('./mailbox.js', () => ({
     return { rules: [...rules] }
   },
   deleteFilter: async (account, id) => {
+    if (hosts.failDelete.has(account.id)) throw new Error('The host is not answering.')
     hosts.rules[account.id] = hosts.rules[account.id].filter((r) => r.id !== id)
     return { rules: hosts.rules[account.id] }
   },
@@ -30,6 +31,7 @@ beforeEach(() => {
   hosts.rules = {}
   hosts.refuse = new Set()
   hosts.gmail = new Set()
+  hosts.failDelete = new Set()
   work = account('me@work.example')
   home = account('me@home.example')
 })
@@ -75,6 +77,19 @@ describe('blocking someone', () => {
     await unblock('spam@pushy.example')
     expect(hosts.rules[work.id]).toEqual([])
     expect(hosts.rules[home.id]).toEqual([])
+  })
+
+  it('remembers the filter that would not go, so unblocking can be tried again', async () => {
+    await block('spam@pushy.example')
+    // The host of one account fails to delete.
+    hosts.failDelete = new Set([home.id])
+    expect(await unblock('spam@pushy.example')).toEqual({ failed: [{ accountId: home.id, error: 'The host is not answering.' }] })
+    expect(hosts.rules[work.id]).toEqual([])
+    expect(settings().blocked).toEqual({ 'spam@pushy.example': [{ accountId: home.id, id: 'f1' }] })
+    hosts.failDelete.clear()
+    expect(await unblock('spam@pushy.example')).toEqual({ failed: [] })
+    expect(hosts.rules[home.id]).toEqual([])
+    expect(settings().blocked).toEqual({})
   })
 
   it('unblocks someone blocked before blocks matched the address exactly', async () => {

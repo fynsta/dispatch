@@ -49,14 +49,19 @@ export async function unblock(address) {
   address = address.trim().toLowerCase()
   const { [address]: made = [], ...rest } = settings().blocked ?? {}
   const failed = []
-  for (const { accountId, id } of made) {
+  const left = []
+  for (const entry of made) {
     try {
-      await deleteFilter(getAccount(accountId), id)
+      await deleteFilter(getAccount(entry.accountId), entry.id)
     } catch (error) {
-      if (!/not found|no such|404/i.test(error.message)) failed.push({ accountId, error: error.message })
+      if (!/not found|no such|404/i.test(error.message)) {
+        failed.push({ accountId: entry.accountId, error: error.message })
+        left.push(entry)
+      }
     }
   }
-  updateSettings({ blocked: rest })
+  // A filter that wouldn't go stays remembered, so unblocking can be tried again.
+  updateSettings({ blocked: left.length ? { ...rest, [address]: left } : rest })
   log.info('block: unblocked someone', { accounts: made.length, failed: failed.length })
   return { failed }
 }
