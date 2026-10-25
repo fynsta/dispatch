@@ -415,6 +415,27 @@ describe('send', () => {
     const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
     expect(envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com', 'ben@example.com', 'cleo@example.com', 'dan@example.com'] })
     expect(raw.toString()).not.toContain('dan@example.com')
+    const [[, sent]] = saveToSent.mock.calls
+    expect((await simpleParser(sent)).bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
+    expect(sent.toString().replace(/^Bcc: .*\r\n/m, '')).toBe(raw.toString())
+  })
+
+  it('files a signed message in Sent with its Bcc line, outside what is signed, so its signature still holds', async () => {
+    const ca = authority()
+    const a = account()
+    saveSmime(a.id, readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), ''))
+    await send(a, draft({ sign: true, bcc: 'Dän <dan@example.com>' }))
+    const [{ raw }] = transport.sendMail.mock.calls[0]
+    expect(raw.toString()).not.toContain('dan@example.com')
+    const [[, sent]] = saveToSent.mock.calls
+    expect((await simpleParser(sent)).bcc.value).toEqual([{ name: 'Dän', address: 'dan@example.com' }])
+    expect((await open(sent, { anchors: [anchor(ca)] })).security.signed.ok).toBe(true)
+  })
+
+  it('files a message without Bcc in Sent as it went', async () => {
+    const a = account()
+    await send(a, draft())
+    const [{ raw }] = transport.sendMail.mock.calls[0]
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
   })
 

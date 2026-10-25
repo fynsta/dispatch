@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
+import MimeNode from 'nodemailer/lib/mime-node'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess, sendGmail } from './apis.js'
@@ -231,7 +232,7 @@ export async function send(account, draft) {
   // Bounces go to the address it is from, as other mail clients do.
   const { address } = await sender(account, draft.from)
   const hidden = draft.encrypt ? addresses(draft.bcc) : []
-  if (!hidden.length) return deliver(account, await compose(account, draft, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo })
+  if (!hidden.length) return deliver(account, await compose(account, draft, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo, bcc: draft.bcc })
   // Encrypted, a message names the keys it is encrypted to to everyone who gets it, so those in Bcc each get a copy of
   // their own, encrypted to them and the rest, under the same Message-ID, and the one to the rest, which goes to Sent,
   // names none of them (RFC 9787 §9.4). Through the APIs, which send to whom a copy names, it names them alone.
@@ -258,10 +259,10 @@ export async function send(account, draft) {
 
 /**
  * Sends a message already made, `raw`, from `from` to `recipients`: Microsoft's through Graph, Gmail's through its API,
- * which file the copy in Sent themselves, and the rest over SMTP, with the copy saved to Sent unless not `toSent`. As
- * `send`, it resolves to the error that kept the copy from Sent.
+ * which file the copy in Sent themselves, and the rest over SMTP, with the copy saved to Sent unless not `toSent`, where
+ * it shows `bcc`, as the APIs' copies do. As `send`, it resolves to the error that kept the copy from Sent.
  */
-export async function deliver(account, raw, { from, recipients, inReplyTo, toSent = true }) {
+export async function deliver(account, raw, { from, recipients, inReplyTo, toSent = true, bcc }) {
   if (account.kind === 'microsoft' && account.via) {
     // A shared mailbox sends as itself, through the account it was added through, and keeps the copy in its own Sent Items.
     const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {
@@ -304,10 +305,23 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
   const refused = rejected.length ? Object.assign(new Error([...new Set(rejectedErrors.map((e) => e.response ?? e.message))].join('; ')), { refused: rejected }) : undefined
   if (!toSent) return refused
   try {
-    await saveToSent(account, raw)
+    await saveToSent(account, withBcc(raw, bcc))
   } catch (e) {
     log.warn('send: sent, but not saved to Sent', { account: account.id, error: e })
     return refused ?? e
   }
   return refused
+}
+
+/**
+ * The message `raw` with a Bcc line for `bcc` on top. A signature covers the content alone, not the headers outside it,
+ * so it still holds.
+ */
+function withBcc(raw, bcc) {
+  if (!addresses(bcc).length) return raw
+  const node = new MimeNode()
+  node.keepBcc = true
+  node.setHeader('Bcc', bcc)
+  const line = node.buildHeaders().match(/^Bcc:.*(?:\r\n[ \t].*)*/m)[0]
+  return Buffer.concat([Buffer.from(`${line}\r\n`), raw])
 }
