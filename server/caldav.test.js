@@ -45,4 +45,23 @@ describe('changes by sync-collection', () => {
     expect(result).toMatchObject({ cursor: 'urn:sync:2', removed: [] })
     expect(result.changed.map((e) => e.href)).toEqual(['/cal/b.ics'])
   })
+
+  it('goes on where a server cut the first sync short, and has the whole calendar only then', async () => {
+    const truncated = `<d:response><d:href>/cal/</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status><d:error><d:number-of-matches-within-limits/></d:error></d:response>`
+    answers
+      .mockResolvedValueOnce(multistatus(found('/cal/a.ics', '<d:getetag>"a1"</d:getetag>') + truncated, 'urn:sync:partial'))
+      .mockResolvedValueOnce(multistatus(event('/cal/a.ics', '"a1"')))
+      .mockResolvedValueOnce(multistatus(found('/cal/b.ics', '<d:getetag>"b1"</d:getetag>'), 'urn:sync:complete'))
+      .mockResolvedValueOnce(multistatus(event('/cal/b.ics', '"b1"')))
+    const result = await caldav.changes(account, { remote, cursor: null })
+    expect(answers.mock.calls[2][1].body).toContain('<d:sync-token>urn:sync:partial</d:sync-token>')
+    expect(result.cursor).toBe('urn:sync:complete')
+    expect(result.all.map((e) => e.href)).toEqual(['/cal/a.ics', '/cal/b.ics'])
+  })
+
+  it('fails rather than take part of a calendar for all of it, when a server cuts it short without a token to go on from', async () => {
+    const truncated = `<d:response><d:href>/cal/</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status></d:response>`
+    answers.mockResolvedValueOnce(multistatus(found('/cal/a.ics', '<d:getetag>"a1"</d:getetag>') + truncated)).mockResolvedValueOnce(multistatus(event('/cal/a.ics', '"a1"')))
+    await expect(caldav.changes(account, { remote, cursor: null })).rejects.toThrow('dav.example.com did not give all of the calendar’s events.')
+  })
 })

@@ -274,6 +274,7 @@ export const GERMAN = {
   '{host} has no calendars for this account.': '{host} hat keine Kalender für dieses Konto.',
   'There is no calendar server for this account.': 'Für dieses Konto gibt es keinen Kalenderserver.',
   '{host} could not give one of the calendar’s events: {status}': '{host} konnte eines der Ereignisse des Kalenders nicht liefern: {status}',
+  '{host} did not give all of the calendar’s events.': '{host} hat nicht alle Ereignisse des Kalenders geliefert.',
   '{host} keeps no contacts for this sign-in.': '{host} führt keine Kontakte für diese Anmeldung.',
   '{host} has no address books for this sign-in.': '{host} hat keine Adressbücher für diese Anmeldung.',
   'Give the address of the contacts server: Dispatch can’t tell it from that username.':

@@ -150,14 +150,32 @@ export async function changes(account, calendar) {
   return byEtags(account, calendar)
 }
 
+// Pages of a sync-collection the server cut short, at most, before it counts as failing.
+const PAGES = 100
+
 async function bySync(account, remote, token) {
-  const body = xml(`<d:sync-collection xmlns:d="DAV:"><d:sync-token>${escape(token ?? '')}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>`)
-  const { text } = await request(account, remote, { method: 'REPORT', body })
-  const listed = responses(text)
-  const removed = listed.filter((r) => /\s404\s/.test(r.status ?? '')).map((r) => r.href)
-  const present = listed.filter((r) => !/\s404\s/.test(r.status ?? '') && isEvent(r.href)).map((r) => r.href)
-  const fetched = await fetchEvents(account, remote, present)
-  return token ? { cursor: listed.syncToken, changed: fetched, removed } : { cursor: listed.syncToken, all: fetched }
+  const fetched = new Map() // href → { href, etag, ics }
+  const removed = new Set()
+  let cursor = token
+  for (let page = 0; ; page++) {
+    const body = xml(`<d:sync-collection xmlns:d="DAV:"><d:sync-token>${escape(cursor ?? '')}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>`)
+    const { text } = await request(account, remote, { method: 'REPORT', body })
+    const listed = responses(text)
+    for (const r of listed.filter((r) => /\s404\s/.test(r.status ?? ''))) {
+      removed.add(r.href)
+      fetched.delete(r.href)
+    }
+    const present = listed.filter((r) => !/\s(404|507)\s/.test(r.status ?? '') && isEvent(r.href)).map((r) => r.href)
+    for (const event of await fetchEvents(account, remote, present)) {
+      fetched.set(event.href, event)
+      removed.delete(event.href)
+    }
+    cursor = listed.syncToken
+    // A server that cuts the changes short says so with 507 (RFC 6578 §3.6): the rest come from the token it gave.
+    if (!listed.some((r) => /\s507\s/.test(r.status ?? ''))) break
+    if (!cursor || page + 1 >= PAGES) throw new Error(t('{host} did not give all of the calendar’s events.', { host: hostOf(remote) }))
+  }
+  return token ? { cursor, changed: [...fetched.values()], removed: [...removed] } : { cursor, all: [...fetched.values()] }
 }
 
 async function byEtags(account, calendar) {
