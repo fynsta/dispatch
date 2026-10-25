@@ -108,4 +108,12 @@ describe('splits of the inbox', () => {
     expect(unreadIn(counts, { account: 'a' }, 's2')).toBeUndefined()
     expect(unreadIn({}, {})).toBeUndefined()
   })
+
+  it('counts an account no split touches by its whole inbox in All accounts', () => {
+    // A split saved in account a's inbox only: b has none, so it counts no splits, and its mail is all in Inbox.
+    const counts = { a: { '': 2, s1: 1 } }
+    expect(unreadIn(counts, {}, '', { a: 3, b: 7 })).toBe(9)
+    expect(unreadIn(counts, {}, 's1', { a: 3, b: 7 })).toBe(1)
+    expect(unreadIn(counts, { account: 'a' }, '', { a: 3, b: 7 })).toBe(2)
+  })
 })

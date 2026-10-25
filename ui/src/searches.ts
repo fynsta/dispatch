@@ -21,8 +21,10 @@ export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] =>
  * How many unread messages a split has, '' the inbox's own list, from each account's counts: one
  * account's, or all of them added up; undefined while no account has counted it.
  */
-export function unreadIn(counts: Record<string, Record<string, number>>, view: View, split = ''): number | undefined {
-  const each = (view.account ? [counts[view.account]] : Object.values(counts)).map((c) => c?.[split]).filter((n) => n !== undefined)
+export function unreadIn(counts: Record<string, Record<string, number>>, view: View, split = '', unread: Record<string, number> = {}): number | undefined {
+  // An account no split touches has its whole inbox in the inbox's own list, which its unread count says.
+  const ids = view.account ? [view.account] : [...new Set([...Object.keys(counts), ...Object.keys(unread)])]
+  const each = ids.map((id) => counts[id]?.[split] ?? (split === '' && !counts[id] && !view.account ? unread[id] : undefined)).filter((n) => n !== undefined)
   return each.length ? each.reduce((sum, n) => sum + n, 0) : undefined
 }
 
