@@ -484,10 +484,11 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
   }
   for (const { when, then } of rules) {
     const tests = [
-      when.from && `address :contains "from" ${str(when.from)}`,
+      // The header, not the address alone: part of the sender's name finds them too, as in Dispatch's own filters and Gmail's.
+      when.from && `header :contains "from" ${str(when.from)}`,
       // The whole address, without regard to case, as Sieve's default comparator has it.
       when.sender && `address :all :is "from" ${str(when.sender)}`,
-      when.to && `address :contains ["to", "cc"] ${str(when.to)}`,
+      when.to && `header :contains ["to", "cc"] ${str(when.to)}`,
       when.subject && `header :contains "subject" ${str(when.subject)}`,
       when.words && (needs.add('body'), `anyof (header :contains "subject" ${str(when.words)}, body :text :contains ${str(when.words)})`),
       when.attachment && `header :contains "content-type" "multipart/mixed"`,

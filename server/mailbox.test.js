@@ -191,10 +191,10 @@ describe('sieveScript', () => {
     const text = mailbox.sieveScript({ rules }, options)
     expect(text).toContain('require ["imap4flags", "fileinto", "body"];')
     expect(text).toContain(
-      'if allof (address :contains "from" "news@", address :contains ["to", "cc"] "team", header :contains "content-type" "multipart/mixed") {\n  fileinto :flags "\\\\Seen \\\\Flagged" "Work/Projects";\n}',
+      'if allof (header :contains "from" "news@", header :contains ["to", "cc"] "team", header :contains "content-type" "multipart/mixed") {\n  fileinto :flags "\\\\Seen \\\\Flagged" "Work/Projects";\n}',
     )
     expect(text).toContain('if allof (header :contains "subject" "Invoice", anyof (header :contains "subject" "paid", body :text :contains "paid")) {\n  addflag "\\\\Seen";\n}')
-    expect(text).toContain('if allof (address :contains "from" "spam") {\n  fileinto "Trash";\n}')
+    expect(text).toContain('if allof (header :contains "from" "spam") {\n  fileinto "Trash";\n}')
   })
 
   it('matches a sender’s whole address, in any case, not addresses that have it in them', () => {
