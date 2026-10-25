@@ -393,13 +393,32 @@ export function zoneBlock(zone, around) {
   }
   const lines = ['BEGIN:VTIMEZONE', `TZID:${zone}`]
   if (!parts.length) lines.push('BEGIN:STANDARD', 'DTSTART:19700101T000000', `TZOFFSETFROM:${offsetText(before)}`, `TZOFFSETTO:${offsetText(before)}`, 'END:STANDARD')
-  for (const part of parts) {
+  // Changes that come round the same way in the second year (the last Sunday of March, the first of November) are yearly
+  // rules, so that a client that reads the zone from here, not by its name, has them in every year.
+  const half = parts.length / 2
+  const rules = Number.isInteger(half) && half > 0 ? parts.slice(0, half).map((part, i) => yearlyRule(part, parts[i + half])) : []
+  const yearly = rules.length > 0 && rules.every(Boolean)
+  for (const [i, part] of (yearly ? parts.slice(0, half) : parts).entries()) {
     const kind = part.to > part.from ? 'DAYLIGHT' : 'STANDARD'
     // A part begins at the wall time it changes from.
-    lines.push(`BEGIN:${kind}`, `DTSTART:${stamp(new Date(part.at + part.from)).replace('Z', '')}`, `TZOFFSETFROM:${offsetText(part.from)}`, `TZOFFSETTO:${offsetText(part.to)}`, `END:${kind}`)
+    // A rule that repeats begins as far back as time zones usually do, so that it holds in the years before this one too.
+    const begins = stamp(new Date(part.at + part.from)).replace('Z', '')
+    lines.push(`BEGIN:${kind}`, `DTSTART:${yearly ? `1970${begins.slice(4)}` : begins}`, ...(yearly ? [`RRULE:${rules[i]}`] : []), `TZOFFSETFROM:${offsetText(part.from)}`, `TZOFFSETTO:${offsetText(part.to)}`, `END:${kind}`)
   }
   lines.push('END:VTIMEZONE')
   return lines
+}
+
+/** The yearly rule a change of offset repeats by in the year after `part`'s, if it is the same weekday of the same month at the same hour. */
+function yearlyRule(part, next) {
+  if (next.from !== part.from || next.to !== part.to) return null
+  const [a, b] = [new Date(part.at + part.from), new Date(next.at + next.from)]
+  const days = (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  if (a.getUTCMonth() !== b.getUTCMonth() || a.getUTCDay() !== b.getUTCDay() || (a.getTime() % DAY) !== (b.getTime() % DAY)) return null
+  const nth = (d) => ({ first: Math.ceil(d.getUTCDate() / 7), last: d.getUTCDate() + 7 > days(d) })
+  const [x, y] = [nth(a), nth(b)]
+  const which = x.last && y.last ? -1 : x.first === y.first ? x.first : null
+  return which && `FREQ=YEARLY;BYMONTH=${a.getUTCMonth() + 1};BYDAY=${which}${DAYS[a.getUTCDay()]}`
 }
 
 /** A wall time as YYYYMMDDTHHMMSS, its digits read as UTC, in ms. */

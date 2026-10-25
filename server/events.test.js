@@ -288,7 +288,8 @@ describe('repeating', () => {
     expect(fortnightly).toContain('SEQUENCE:3')
     const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics
     const single = changeEvent(changed, second, { summary: 'Standup, once', repeat: null }, { which: 'all' }).ics
-    expect(single).not.toContain('RRULE')
+    // (Its time zone has yearly rules of its own, before the event.)
+    expect(single.slice(single.indexOf('BEGIN:VEVENT'))).not.toContain('RRULE')
     expect(single).not.toContain('RECURRENCE-ID')
     expect(starts(single)).toEqual([['2026-10-22T08:00:00.000Z', 'Standup, once']])
     // Asked of one occurrence, how it repeats stays the event's.

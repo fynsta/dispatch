@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarOf, components, duration, readEvent, time, wallTime } from './ical.js'
+import { calendarOf, components, duration, readEvent, time, wallTime, zoneBlock } from './ical.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -35,6 +35,21 @@ describe('the text of a calendar', () => {
     const read = calendarOf(lines.join('\r'))
     expect(read?.events).toHaveLength(1)
     expect(readEvent(read.events[0]).summary).toBe('Longname')
+  })
+})
+
+describe('the time zone written beside an event', () => {
+  it('gives the offsets of every year by its yearly rules, as the zone has them, read by what it defines alone', () => {
+    for (const zone of ['Europe/Berlin', 'America/New_York', 'Pacific/Auckland', 'Australia/Lord_Howe', 'Asia/Kolkata']) {
+      // Under a name no system knows, so that only its own parts say what it is.
+      const block = zoneBlock(zone, Date.UTC(2026, 5, 1)).map((l) => (l === `TZID:${zone}` ? 'TZID:Custom' : l))
+      const read = calendarOf(['BEGIN:VCALENDAR', ...block, 'END:VCALENDAR'].join('\r\n'))
+      for (const wall of ['20260115T120000', '20260701T120000', '20271201T120000', '20280701T120000', '20310115T120000', '20350701T120000']) {
+        const defined = wallTime({ name: 'DTSTART', params: { TZID: 'Custom' }, value: wall }, read.zones)
+        const named = wallTime({ name: 'DTSTART', params: { TZID: zone }, value: wall })
+        expect([zone, wall, defined.instant(defined.wall)]).toEqual([zone, wall, named.instant(named.wall)])
+      }
+    }
   })
 })
 
