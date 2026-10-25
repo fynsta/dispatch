@@ -188,6 +188,8 @@ function fromCopy(account, path, uid, peek) {
   if (!m) return null
   if (!peek && !m.seen) outbox.flag(account, path, [m.uid], '\\Seen', true).catch(() => {})
   const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name?.trim() || undefined, address }))
+  // Its links still go where they go while its server can't be reached, so the reader still asks before opening them.
+  const deceptive = deceptiveLinks({ html: m.html, from: { value: [m.from] } })
   return {
     subject: m.subject,
     from: m.from,
@@ -201,6 +203,7 @@ function fromCopy(account, path, uid, peek) {
     text: m.body ?? m.snippet,
     unsubscribe: false,
     attachments: [],
+    ...(deceptive.length && { deceptive }),
     // Not to be kept in place of the message as the server has it, which opening it again fetches once it can.
     offline: true,
   }

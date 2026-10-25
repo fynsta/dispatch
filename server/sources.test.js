@@ -60,6 +60,17 @@ describe('a message the server won’t send', () => {
     expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
   })
 
+  it('still warns of a link whose text is an address on another site', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    kept(1)
+    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({
+      deceptive: [{ href: 'https://evil.example/collect', says: 'paypal.com', goes: 'evil.example' }],
+      offline: true,
+    })
+  })
+
   it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
     host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
     sync.start(() => {})
