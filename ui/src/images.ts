@@ -42,7 +42,8 @@ const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o
 // An image this small shows nothing; one that is there must be there to be loaded.
 const TINY = 2
 
-const IMG = /<img\b[^>]*>/gi
+// A tag ends at the first > outside a quoted value, as `alt="a>b"` shows; each step is taken once (a lookahead held by \1), so an unclosed quote costs no more than the text.
+const IMG = /<img\b(?:(?=("[^"]*"|'[^']*'|[^>"']|["']))\1)*>/gi
 const REMOTE = /^\s*(?:https?:)?\/\//i
 // Backgrounds from the web, which load as images do: a table's or a cell's `background`, and CSS's url(), in a style
 // attribute or a style sheet; the address in group 1 or 2.

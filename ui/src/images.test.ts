@@ -86,6 +86,13 @@ describe('withoutTrackers in backgrounds', () => {
 })
 
 describe('imagesOff', () => {
+  it('reads a tag whose quoted value holds a >', () => {
+    const { html } = imagesOff('<img alt="a>b" src="https://images.shop.example/a.png">')
+    expect(html).toBe('<img alt="a>b" data-blocked-src="https://images.shop.example/a.png">')
+    expect(trackersIn('<img alt="a>b" src="https://news.shop.example/open.php" width="1">').map((t) => t.url)).toEqual(['https://news.shop.example/open.php'])
+    expect(imagesOff('<img alt="x src="https://a.example/b.png">'.repeat(3000)).html).toBeTypeOf('string')
+  })
+
   it('keeps images from the web as boxes without their addresses, and lets nothing load', () => {
     const { html, allowed } = imagesOff('<img src="https://images.shop.example/a.png" srcset="https://images.shop.example/a@2x.png 2x"><img src="data:image/png;base64,AA">')
     expect(html).toBe('<img data-blocked-src="https://images.shop.example/a.png" data-blocked-srcset="https://images.shop.example/a@2x.png 2x"><img src="data:image/png;base64,AA">')
