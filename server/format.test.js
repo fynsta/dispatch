@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText, inline, isFormatted, markdownToHtml, messageHtml, plainOf, quoteOf } from './format.js'
+import { htmlToMarkdown, htmlToText, inline, isFormatted, markdownToHtml, messageHtml, plainOf, quoteOf } from './format.js'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
@@ -144,5 +144,30 @@ describe('htmlToText', () => {
     expect(htmlToText(messageHtml('Thanks', '<p>Anna wrote:</p><blockquote><style>p { color: red }</style><p>Hello</p></blockquote>'))).toBe(
       'Thanks\n\nAnna wrote:\n\n> Hello',
     )
+  })
+
+  it('keeps the lines of plain text quoted in a pre-wrap block, as a forwarded conversation or selected text is', () => {
+    const quote = '<p>From: Lena</p><div style="white-space:pre-wrap">Hallo Fynn,\n\nanbei der Plan.\n\nLena\n</div><hr><p>From: Jonas</p><div style="white-space:pre-wrap">Danke\n</div>'
+    const text = htmlToText(messageHtml('Hi', quote))
+    expect(text).toContain('Hallo Fynn,\n\nanbei der Plan.\n\nLena')
+    expect(text).toContain('From: Jonas\n\nDanke')
+  })
+})
+
+describe('htmlToMarkdown', () => {
+  it('keeps space just inside bold or italics outside the marks, as Gmail writes <b>Name </b>', () => {
+    expect(htmlToMarkdown('<div><b>Fynn </b>Starke</div>')).toBe('**Fynn** Starke')
+    expect(htmlToMarkdown('<div>by<i> Fynn</i></div>')).toBe('by *Fynn*')
+    expect(markdownToHtml(htmlToMarkdown('<div><b>Fynn </b>Starke</div>'))).toBe('<p><strong>Fynn</strong> Starke</p>')
+  })
+
+  it('keeps the whole address of a link that has parentheses', () => {
+    const md = htmlToMarkdown('<div><a href="https://en.wikipedia.org/wiki/Rhein_(Fluss)">Rhein</a></div>')
+    expect(markdownToHtml(md)).toContain('href="https://en.wikipedia.org/wiki/Rhein_%28Fluss%29"')
+  })
+
+  it('keeps a line that starts like a list, quote or heading a line of text, and a real list a list', () => {
+    expect(markdownToHtml(htmlToMarkdown('<div>Best</div><div>- Fynn</div><div>1. FC Köln</div><div>&gt; x</div><div># y</div>'))).toBe('<p>Best<br>\n- Fynn<br>\n1. FC Köln<br>\n&gt; x<br>\n# y</p>')
+    expect(markdownToHtml(htmlToMarkdown('<ul><li>one</li><li>two</li></ul>'))).toBe('<ul><li>one</li><li>two</li></ul>')
   })
 })

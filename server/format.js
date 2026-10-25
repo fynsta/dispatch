@@ -40,13 +40,17 @@ export function quoteOf(html) {
 /** The plain-text part, from the HTML: links with their addresses, images by their names, quotes behind `>`. */
 export function htmlToText(html) {
   try {
-    return convertToText(html)
+    return convertToText(withBreaks(html))
   } catch (error) {
     // Mail nested thousands of levels deep overflows the converter's stack: its text is read without regard to the nesting.
     if (error instanceof RangeError) return flatText(html)
     throw error
   }
 }
+
+/** Text a reply or forward quotes as it was written, in a pre-wrap div (`asHtml`), with its lines as breaks, which the conversion to text reads. */
+const withBreaks = (html) =>
+  String(html ?? '').replace(/(<div style="white-space:pre-wrap">)([\s\S]*?)<\/div>/g, (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`)
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
@@ -89,8 +93,8 @@ const convertToText = (html) =>
  * HTML as the composer's Markdown, for what comes from elsewhere, such as Gmail's signatures: bold, italics, links and web
  * images kept, the rest as plain text.
  */
-export const htmlToMarkdown = (html) =>
-  convert(html ?? '', {
+export function htmlToMarkdown(html) {
+  const converted = convert(html ?? '', {
     wordwrap: false,
     selectors: [
       { selector: 'a', format: 'markdownLink' },
@@ -99,24 +103,45 @@ export const htmlToMarkdown = (html) =>
       { selector: 'strong', format: 'markdownMark', options: { mark: '**' } },
       { selector: 'i', format: 'markdownMark', options: { mark: '*' } },
       { selector: 'em', format: 'markdownMark', options: { mark: '*' } },
-      { selector: 'ul', options: { itemPrefix: '- ' } },
+      { selector: 'ul', options: { itemPrefix: BULLET } },
     ],
     formatters: {
       markdownLink: (element, walk, builder) => {
         const href = element.attribs.href ?? ''
         const text = element.children.map(textOf).join('').trim()
         if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
-        builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${href})`)
+        // Spaces and parentheses in an address would end it early in Markdown's (…).
+        const kept = href.replace(/[\s()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+        builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${kept})`)
       },
       markdownImage: (element, walk, builder) => {
         if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
       },
+      // Marked with stand-ins, so that space just inside a mark can go outside it afterwards, as **this ** wouldn't be bold.
       markdownMark: (element, walk, builder, { mark }) => {
-        builder.addInline(mark, { noWordTransform: true })
+        builder.addInline(`${OPEN}${mark}${SHUT}`, { noWordTransform: true })
         walk(element.children, builder)
-        builder.addInline(mark, { noWordTransform: true })
+        builder.addInline(`${CLOSE}${mark}${SHUT}`, { noWordTransform: true })
       },
     },
-  }).trim()
+  })
+  return (
+    converted
+      .replace(new RegExp(`${OPEN}(\\*+)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'), (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`))
+      // Marks that did not pair up stay as they were.
+      .replace(new RegExp(`[${OPEN}${CLOSE}](\\*+)${SHUT}`, 'g'), '$1')
+      // A line of text that starts like a list, quote or heading is text, as it was in the HTML.
+      .replace(/^( {0,3})(?=>|#{1,3}[ \t]|[-+*](?:\s|$))/gm, '$1\\')
+      .replace(/^( *\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\')
+      .replaceAll(BULLET, '- ')
+      .trim()
+  )
+}
+
+// Stand-ins for what html-to-text is given to write, which no mail has.
+const OPEN = '\uE000'
+const CLOSE = '\uE001'
+const SHUT = '\uE002'
+const BULLET = '\uE003'
 
 const textOf = (node) => (node.type === 'text' ? node.data : (node.children ?? []).map(textOf).join(''))
