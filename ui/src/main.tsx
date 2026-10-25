@@ -3,7 +3,7 @@ import '@fontsource-variable/manrope'
 import { createRoot } from 'react-dom/client'
 import { draftWindow } from './api'
 import { App } from './App'
-import { ComposeWindow } from './ComposeWindow'
+import { ComposeWindow } from './compose/ComposeWindow'
 import './styles.css'
 
 // A draft's window shows its composer at once, without the main window's splash.

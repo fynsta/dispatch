@@ -97,10 +97,10 @@ describe('the German table', () => {
   // the Mac's own in a by-system map ({ mac: phrase('…'), windows: …, linux: … }) or `mac ? …`, or shows only on a Mac.
   it('names the Mac and the Dock only through the platform’s words', () => {
     const MAC_ONLY = [
-      'Settings.tsx: Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.',
-      'Dictation.tsx: {language} needs a download, once, before this Mac can hear it.', // Apple's speech
-      'Dictation.tsx: This Mac', // Apple's speech, as an engine
-      'Dictation.tsx: On this Mac', // a language Apple's speech has
+      'settings/Settings.tsx: Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.',
+      'voice/Dictation.tsx: {language} needs a download, once, before this Mac can hear it.', // Apple's speech
+      'voice/Dictation.tsx: This Mac', // Apple's speech, as an engine
+      'voice/Dictation.tsx: On this Mac', // a language Apple's speech has
     ]
     const throughComputer = (source: string, at: number) => {
       // Out through the calls the text is in, to one of `computer`.

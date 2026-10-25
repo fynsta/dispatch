@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
-import type { RichText } from './Editor'
+import type { RichText } from './compose/Editor'
 import { parse } from './times'
 import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted } from '../../test/app'
 

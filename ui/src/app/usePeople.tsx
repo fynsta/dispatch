@@ -23,16 +23,16 @@ import {
   type Settings,
   type Summary,
 } from '../api'
-import { forgetGroups, loadGroups } from '../AddressInput'
-import type { Bodies } from '../bodies'
-import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../Contacts'
-import { blankDraft } from '../drafts'
-import type { ContactPlace, NewContactFields } from '../NewContact'
+import { forgetGroups, loadGroups } from '../compose/AddressInput'
+import type { Bodies } from '../mail/bodies'
+import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { blankDraft } from '../compose/drafts'
+import type { ContactPlace, NewContactFields } from '../people/NewContact'
 import { t, tn } from '../i18n'
-import { named, type Command } from '../Palette'
-import { rowsOf, type PersonRow } from '../PersonPanel'
-import { imagesAllowed } from '../Reader'
-import type { Thread } from '../threads'
+import { named, type Command } from '../components/Palette'
+import { rowsOf, type PersonRow } from '../people/PersonPanel'
+import { imagesAllowed } from '../mail/Reader'
+import type { Thread } from '../mail/threads'
 import { idsOf, KIND_NAMES, type Shared } from './shared'
 
 /** Someone a directory has, as People lists them: no mail with them yet, and no saved contact. */

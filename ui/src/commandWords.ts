@@ -1,4 +1,4 @@
-import type { Command } from './Palette'
+import type { Command } from './components/Palette'
 
 /**
  * The words people look for ⌘K's commands by that their names don't show, by the command's ID in `App.tsx`, in English

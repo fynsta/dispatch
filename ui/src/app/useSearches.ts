@@ -1,11 +1,11 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
 import { accountName, api, CONTACTS, FEEDS, query, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
-import { folderName, roleName } from '../folders'
+import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
-import { named, type Command } from '../Palette'
-import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../searches'
-import type { View } from '../Sidebar'
-import { threadsOf, type Thread } from '../threads'
+import { named, type Command } from '../components/Palette'
+import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
+import type { View } from '../mail/Sidebar'
+import { threadsOf, type Thread } from '../mail/threads'
 import type { Shared } from './shared'
 
 /**

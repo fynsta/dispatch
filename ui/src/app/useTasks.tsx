@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, displayName, FEEDS, FOLDER_COLORS, type Task, type TaskList, type TaskMail } from '../api'
-import { Confirm } from '../Confirm'
-import { named, type Command } from '../Palette'
+import { Confirm } from '../components/Confirm'
+import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
-import { listColor, listName, TASK_MODES, tasksByMail, type TaskMode } from '../tasks'
-import { useTaskActions, type TaskData, type TasksHandle } from '../TasksView'
-import type { Thread } from '../threads'
+import { listColor, listName, TASK_MODES, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { useTaskActions, type TaskData, type TasksHandle } from '../tasks/TasksView'
+import type { Thread } from '../mail/threads'
 import type { Shared } from './shared'
 
 /** What a task made from a conversation links to: its newest message with a Message-ID; none without one. */

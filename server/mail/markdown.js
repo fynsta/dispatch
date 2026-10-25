@@ -1,7 +1,7 @@
 /*
  * Markdown as HTML, as mail goes out with it: **bold**, *italic*, ~~struck~~, `code`, [links](https://…), lists, > quotes,
  * # headings and ![images](cid:…). One line of it is one line of the message: a single line break stays one, as in any mail.
- * It needs nothing but itself, so the composer's editor reads Markdown with the same rules (ui/src/rich.ts).
+ * It needs nothing but itself, so the composer's editor reads Markdown with the same rules (ui/src/compose/rich.ts).
  */
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 

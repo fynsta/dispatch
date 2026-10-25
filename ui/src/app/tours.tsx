@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { t, tx } from '../i18n'
 import { shown } from '../keys'
 import { mac } from '../platform'
-import type { TourStep } from '../Tour'
+import type { TourStep } from '../components/Tour'
 
 /** A shortcut's key, as a tour's text shows it. */
 type Kb = (id: string) => ReactNode

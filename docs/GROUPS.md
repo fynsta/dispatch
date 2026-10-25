@@ -9,7 +9,7 @@ together. What is built is in *Today*; the rest is designed, not built.
   ⇧L replying to its List-Post, muting a list by its List-Id, ⌘U unsubscribing.
 - **Send-as addresses** ([server/accounts/identities.js](../server/accounts/identities.js)): Gmail's "Send mail as", and addresses typed in
   by hand for any account, a Microsoft shared mailbox among them. A reply goes from the address the mail came to
-  (`identityFor` in `ui/src/drafts.ts`).
+  (`identityFor` in `ui/src/compose/drafts.ts`).
 - **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
 - **Contact groups** from Google (labels) and CardDAV books ([server/contacts/groups.js](../server/contacts/groups.js), `/api/groups`): suggested
   in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
@@ -157,7 +157,7 @@ it), and replying as the group is Gmail's send-as, which Dispatch already reads.
 Dovecot, Fastmail and others share folders through IMAP's NAMESPACE (*Other users*, *Shared*). They show under the
 account below a **Shared** heading, and the rights the server gives (ACL's `MYRIGHTS`, RFC 4314) decide what is offered:
 a folder you may only read has no Done, move or delete. **Built** ([server/mail/mail.js](../server/mail/mail.js) `sharedOf`,
-`rightsIn`, `destinationFor`; `ui/src/folders.ts` `mayIn`), as found against Dovecot 2.4 with a shared namespace in
+`rightsIn`, `destinationFor`; `ui/src/mail/folders.ts` `mayIn`), as found against Dovecot 2.4 with a shared namespace in
 `test/dovecot.conf`:
 
 - ImapFlow's `list()` returns other users' folders (`LIST "" "*"`), the owner's inbox as `Shared/<owner>`.

@@ -1,0 +1,260 @@
+import { CalendarCheck2, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { api, displayName, itemOf, query, type Invite, type Message, type Occurrence, type Person, type Summary } from '../api'
+import { locale, phrase, t, tn } from '../i18n'
+import { Note, type Tone } from '../components/Note'
+import { clock } from '../times'
+
+const ANSWERS = [
+  ['accepted', phrase('Yes')],
+  ['tentative', phrase('Maybe')],
+  ['declined', phrase('No')],
+] as const
+// A guest's answer, by its status, and the user's own.
+const SAID: Record<string, string> = {
+  accepted: phrase('{name} said yes'),
+  tentative: phrase('{name} said maybe'),
+  declined: phrase('{name} said no'),
+  'needs-action': phrase('{name} has not answered'),
+  delegated: phrase('{name} passed it on'),
+}
+const YOU_SAID: Record<string, string> = { accepted: phrase('You said yes'), tentative: phrase('You said maybe'), declined: phrase('You said no') }
+// A guest's answer as the card's label says it, in its colour.
+const ANSWERED: Record<string, [string, Tone]> = {
+  accepted: [phrase('Accepted'), 'accent'],
+  tentative: [phrase('Maybe'), 'muted'],
+  declined: [phrase('Declined'), 'danger'],
+  'needs-action': [phrase('Not answered'), 'muted'],
+  delegated: [phrase('Passed on'), 'muted'],
+}
+
+/** What else is in the calendars at an invitation's time, but the event itself, once it is there too. */
+function useClashes(invite: Invite) {
+  const [clashes, setClashes] = useState<Occurrence[]>([])
+  const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && invite.method !== 'REPLY'
+  useEffect(() => {
+    if (!asks) return
+    let current = true
+    api<Occurrence[]>(`clashes?${query({ start: invite.start, end: invite.end!, uid: invite.uid })}`)
+      .then((list) => current && setClashes(list))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [asks, invite.start, invite.end, invite.uid])
+  return asks ? clashes : []
+}
+
+type CalledOff = { invite: Invite | null; calendars: boolean; removed: boolean }
+
+/**
+ * The meeting a message says was called off, from Exchange or the account's calendar, asked again as the calendars
+ * change (`version`): `calendars`, whether the account's are shown, and `removed` once its event was there and no longer
+ * is; the meeting stays as it was last found.
+ */
+function useCalledOff(message: Message, accountId: string, version: number) {
+  const [found, setFound] = useState<CalledOff>({ invite: null, calendars: false, removed: false })
+  const ask = message.calledOff
+  const asked = JSON.stringify(ask ?? null)
+  useEffect(() => {
+    if (!ask) return
+    let current = true
+    api<{ invite: Invite | null; calendars: boolean }>(`called-off?${query({ account: accountId, ...ask })}`)
+      .then(({ invite, calendars }) => {
+        if (!current) return
+        setFound((was) => {
+          const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
+          return { invite: invite ?? was.invite, calendars, removed }
+        })
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+    // `asked` stands for `ask`, which is a new object each time the message is.
+  }, [asked, accountId, version])
+  return found
+}
+
+/**
+ * A message's invitation, or the meeting it says was called off, which Outlook mails its own accounts without an
+ * invitation and Exchange tells of; called off and still in the calendar, `onRemove` removes it from there.
+ */
+export function MessageInvite({
+  message,
+  summary,
+  isOwn,
+  onShow,
+  onRemove,
+  version = 0,
+}: {
+  message: Message
+  summary: Summary
+  isOwn: (p: Person) => boolean
+  onShow?: (invite: Invite) => void
+  onRemove?: (invite: Invite) => void
+  version?: number
+}) {
+  const { invite: found, calendars, removed } = useCalledOff(message, summary.accountId, version)
+  const invite = message.invite ? { ...message.invite, ...(found?.event && { event: found.event }) } : found
+  if (!invite) return null
+  const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.calledOff ? 'absent' : undefined
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} gone={gone} />
+}
+
+/**
+ * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
+ * answer the organizer. With `onShow`, its title shows its day in the calendar; called off and still in the calendar
+ * (`event`), `onRemove` removes it from there; `gone` says it was `removed` from there, or is `absent`, not there.
+ */
+export function InviteCard({
+  invite,
+  summary,
+  isOwn,
+  onShow,
+  onRemove,
+  gone,
+}: {
+  invite: Invite
+  summary: Summary
+  isOwn: (p: Person) => boolean
+  onShow?: (invite: Invite) => void
+  onRemove?: (invite: Invite) => void
+  gone?: 'removed' | 'absent'
+}) {
+  const [answer, setAnswer] = useState(invite.answer)
+  const [sending, setSending] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const askable = invite.method === 'REQUEST' && !invite.cancelled && invite.organizer && !isOwn(invite.organizer)
+  // Those invited besides its organizer and the user.
+  const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
+  const clashes = useClashes(invite)
+
+  async function rsvp(to: string) {
+    setSending(to)
+    setError('')
+    try {
+      await api('rsvp', { ...itemOf(summary), answer: to })
+      setAnswer(to as Invite['answer'])
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSending(null)
+    }
+  }
+
+  if (invite.cancelled) return <CancelledCard invite={invite} onShow={onShow} onRemove={onRemove} gone={gone} />
+  const reply = invite.method === 'REPLY'
+  const [label, tone] = reply ? (ANSWERED[invite.attendees[0]?.status] ?? [phrase('Answer'), 'muted']) : [phrase('Invitation'), 'accent' as Tone]
+  return (
+    <Note
+      className="invite"
+      tone={tone}
+      icon={reply ? <CalendarCheck2 size={18} /> : <CalendarDays size={18} />}
+      label={t(label)}
+      title={<Title invite={invite} onShow={onShow} />}
+      actions={
+        askable && (
+          <div className="invite-answers" role="group" aria-label={t('Going?')}>
+            {ANSWERS.map(([value, label]) => (
+              <button key={value} className="ghost" aria-pressed={answer === value} disabled={sending !== null} onClick={() => rsvp(value)}>
+                {sending === value ? <span className="spinner" /> : t(label)}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
+      <span className="note-line">
+        {[when(invite), invite.location].filter(Boolean).join(' · ')}
+        {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
+      </span>
+      {clashes.length > 0 && (
+        <span className="note-line invite-clash">
+          {t('Clashes with {events}', {
+            events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
+          })}
+        </span>
+      )}
+      {reply ? (
+        invite.attendees.map((a) => (
+          <span key={a.address} className="note-line muted">
+            {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
+          </span>
+        ))
+      ) : (
+        <span className="note-line muted">
+          {[
+            invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
+            guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
+            answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      )}
+      {error && <span className="note-line error">{error}</span>}
+    </Note>
+  )
+}
+
+/** An invitation's title, which with `onShow` shows its day in the calendar. */
+function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) => void }) {
+  const title = <strong>{invite.summary || t('Untitled event')}</strong>
+  return onShow ? (
+    <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
+      {title}
+    </button>
+  ) : (
+    title
+  )
+}
+
+/**
+ * A meeting called off: what it was and when, struck through, and at the right what can still be done, Remove from
+ * calendar while it is there, or that it is not there or was removed.
+ */
+function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onShow?: (invite: Invite) => void; onRemove?: (invite: Invite) => void; gone?: 'removed' | 'absent' }) {
+  return (
+    <Note
+      className="invite cancelled"
+      tone="danger"
+      icon={<CalendarX2 size={18} />}
+      label={t('Cancelled')}
+      title={<Title invite={invite} onShow={onShow} />}
+      actions={
+        gone ? (
+          <span className="note-gone">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</span>
+        ) : (
+          invite.event &&
+          onRemove && (
+            <button className="ghost invite-remove" onClick={() => onRemove(invite)}>
+              <Trash2 size={14} /> {t('Remove from calendar')}
+            </button>
+          )
+        )
+      }
+    >
+      <span className="note-line muted">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+    </Note>
+  )
+}
+
+const day = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+/** A YYYY-MM-DD as that day here. */
+const local = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
+
+/** When an event is: "Thu, 22 Oct 2026 · 10:00 – 11:00", or a day or days, all day. */
+export function when({ start, end, allDay }: Pick<Invite, 'start' | 'end' | 'allDay'>) {
+  if (allDay) {
+    const first = local(start)
+    // An all-day event ends at the start of the day after its last.
+    const last = end ? local(end) : first
+    if (end) last.setDate(last.getDate() - 1)
+    return last > first ? t('{first} – {last}, all day', { first: day(first), last: day(last) }) : t('{day}, all day', { day: day(first) })
+  }
+  const from = new Date(start)
+  if (!end) return `${day(from)} · ${clock(from)}`
+  const to = new Date(end)
+  return from.toDateString() === to.toDateString() ? `${day(from)} · ${clock(from)} – ${clock(to)}` : `${day(from)}, ${clock(from)} – ${day(to)}, ${clock(to)}`
+}

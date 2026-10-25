@@ -1,10 +1,10 @@
 import { CONTACTS, type Account, type EventDraft, type Folder, type Identity } from './api'
-import { addDays, dayKey, startOfDay, type Mode } from './calendar'
-import { ROLE_NAMES, roleName } from './folders'
+import { addDays, dayKey, startOfDay, type Mode } from './calendar/calendar'
+import { ROLE_NAMES, roleName } from './mail/folders'
 import { t } from './i18n'
-import { parseMailto, type MailLink } from './mailto'
-import type { View } from './Sidebar'
-import type { TaskMode } from './tasks'
+import { parseMailto, type MailLink } from './compose/mailto'
+import type { View } from './mail/Sidebar'
+import type { TaskMode } from './tasks/tasks'
 
 /**
  * What a dispatch: link asks for, as Shortcuts, Raycast or a script opens it:

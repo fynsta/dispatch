@@ -1,6 +1,6 @@
 // npm test: the unit tests, with a full run taking its turn. Agents in several worktrees run the whole suite at once on
 // one Mac, which starves every run into timeouts; a run of everything waits here until no other is running. A run of named
-// files (npm test -- ui/src/Settings.test.tsx), and any run on CI, goes at once.
+// files (npm test -- ui/src/settings/Settings.test.tsx), and any run on CI, goes at once.
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

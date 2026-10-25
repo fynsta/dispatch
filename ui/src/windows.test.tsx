@@ -15,7 +15,7 @@ async function onWindows<T>(run: () => Promise<T>) {
 
 it('Settings → Searches names its keys as Windows does, as they are rebound', () =>
   onWindows(async () => {
-    const { SearchSettings } = await import('./SearchSettings')
+    const { SearchSettings } = await import('./settings/SearchSettings')
     const { Keys, keymapOf } = await import('./keys')
     const props = { searches: [], whereOf: () => '', onSave: () => {}, onFilter: () => {}, splitsShown: 'sidebar' as const, onSplitsShown: () => {} }
     const { container, rerender } = render(<SearchSettings {...props} />)
@@ -31,7 +31,7 @@ it('Settings → Searches names its keys as Windows does, as they are rebound', 
 
 it('the order of saved searches is moved with Alt+↑ and Alt+↓ on Windows', () =>
   onWindows(async () => {
-    const { SearchSettings } = await import('./SearchSettings')
+    const { SearchSettings } = await import('./settings/SearchSettings')
     render(<SearchSettings searches={[{ id: 's1', name: 'Bills', query: 'bill' }]} whereOf={() => ''} onSave={() => {}} onFilter={() => {}} splitsShown="sidebar" onSplitsShown={() => {}} />)
     expect(screen.getByRole('button', { name: 'Move Bills' })).toHaveAttribute('title', 'Drag, or Alt+↑ and Alt+↓, to change the order')
   }))
@@ -47,7 +47,7 @@ it('the update toast on Windows names Ctrl+K', () =>
 
 it('the ? sheet names ⇧↵ as Shift+Enter on Windows', () =>
   onWindows(async () => {
-    const { Shortcuts } = await import('./Shortcuts')
+    const { Shortcuts } = await import('./components/Shortcuts')
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByText('Find in the conversation, reading; then ↵ / Shift+Enter next / previous')).toBeInTheDocument()
   }))

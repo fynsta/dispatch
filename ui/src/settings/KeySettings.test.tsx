@@ -1,0 +1,184 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ShortcutSettings } from './KeySettings'
+import type { Keymap } from '../keys'
+
+/** The section, saving as App does: what it saves is what it shows next. */
+function setup(keys?: Keymap) {
+  const onSave = vi.fn()
+  function Host() {
+    const [saved, setSaved] = useState(keys)
+    return <ShortcutSettings keys={saved} onSave={(k) => (onSave(k), setSaved(k))} />
+  }
+  render(<Host />)
+  return onSave
+}
+
+const button = (name: string) => screen.getByRole('button', { name })
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement!, { key, ...init })
+const said = () => screen.getByRole('status').textContent
+const keysOf = (label: string) =>
+  [...screen.getByText(label, { selector: '.key-row > span' }).parentElement!.querySelectorAll('button.key kbd')].map((k) => k.textContent)
+
+afterEach(() => vi.useRealTimers())
+
+describe('Settings → Shortcuts', () => {
+  it('lists every shortcut with its keys, by what it is for', () => {
+    setup()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'More'])
+    expect(keysOf('Delete')).toEqual(['#', '⌘⌫'])
+    expect(keysOf('Inbox')).toEqual(['G I'])
+    expect(keysOf('Save as PDF')).toEqual([])
+  })
+
+  it('puts a key pressed in place of the one clicked', () => {
+    const onSave = setup()
+    fireEvent.click(button('Change ⇧U for Mark read / unread'))
+    expect(keysOf('Mark read / unread')).toEqual(['Press keys'])
+    press('u', { metaKey: true, shiftKey: true })
+    expect(onSave).toHaveBeenLastCalledWith({ read: ['⇧⌘U'] })
+    expect(keysOf('Mark read / unread')).toEqual(['⇧⌘U'])
+  })
+
+  it('moves a key another shortcut had, and says so', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(onSave).toHaveBeenLastCalledWith({ done: ['E', 'S'], star: [] })
+    expect(said()).toBe('S is Done (archive)’s now, no longer Star’s')
+  })
+
+  it('gives a key back to the shortcut it was taken from when the one that took it lets it go', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(keysOf('Star')).toEqual([])
+    // Replaced by another key, Done lets go of S.
+    fireEvent.click(button('Change S for Done (archive)'))
+    press('y', { metaKey: true })
+    expect(keysOf('Star')).toEqual(['S'])
+    expect(said()).toBe('Star’s key is back')
+    expect(onSave).toHaveBeenLastCalledWith({ done: ['E', '⌘Y'] })
+  })
+
+  it('gives it back when the one that took it is reset or has it removed', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    fireEvent.click(button('Remove S from Done (archive)'))
+    expect(onSave).toHaveBeenLastCalledWith({})
+    expect(keysOf('Star')).toEqual(['S'])
+    // A key the user removed from Star themselves is not given back by someone else letting go of it.
+    fireEvent.click(button('Remove S from Star'))
+    fireEvent.click(button('Add a key to Done (archive)'))
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    fireEvent.click(button('Reset Done (archive)'))
+    expect(keysOf('Star')).toEqual([])
+  })
+
+  it('gives it back when the shortcut that took it is reset', () => {
+    setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    vi.useFakeTimers()
+    press('s')
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(keysOf('Star')).toEqual([])
+    fireEvent.click(button('Reset Done (archive)'))
+    expect(keysOf('Done (archive)')).toEqual(['E'])
+    expect(keysOf('Star')).toEqual(['S'])
+  })
+
+  it('makes a sequence of two keys pressed one after the other', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Show original'))
+    press('g')
+    expect(keysOf('Show original')).toEqual(['⌥⌘U', 'G …'])
+    press('o')
+    expect(onSave).toHaveBeenLastCalledWith({ source: ['⌥⌘U', 'G O'] })
+  })
+
+  it('waits for the second key after one that starts sequences already, such as G', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Filters'))
+    vi.useFakeTimers()
+    press('g')
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(onSave).not.toHaveBeenCalled()
+    press('z')
+    expect(onSave).toHaveBeenLastCalledWith({ filters: ['G Z'] })
+    expect(keysOf('Inbox')).toEqual(['G I'])
+  })
+
+  it('refuses the keys that always do what they do, and stops with Esc', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Snooze'))
+    press('Tab')
+    expect(said()).toBe('Tab always does what it does')
+    fireEvent.click(button('Add a key to Snooze'))
+    press('Escape')
+    expect(keysOf('Snooze')).toEqual(['H'])
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('saves nothing when a click elsewhere comes between the first key and the wait for a second', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Show original'))
+    vi.useFakeTimers()
+    press('q')
+    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(keysOf('Show original')).toEqual(['⌥⌘U'])
+  })
+
+  it('stops with Esc after the first key too, rather than making "Q Esc"', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Show original'))
+    press('q')
+    press('Escape')
+    expect(keysOf('Show original')).toEqual(['⌥⌘U'])
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('refuses a key that always does what it does as a sequence’s second key, as ↵, Tab and ⌘Q', () => {
+    const onSave = setup()
+    for (const [second, init, said_] of [
+      ['Enter', {}, '↵ always does what it does'],
+      ['Tab', {}, 'Tab always does what it does'],
+      ['q', { metaKey: true }, '⌘Q is the Mac’s'],
+    ] as const) {
+      fireEvent.click(button('Add a key to Show original'))
+      press('q')
+      press(second, init)
+      expect(said()).toBe(said_)
+    }
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('removes a key, resets a shortcut, and resets them all', () => {
+    const onSave = setup({ done: ['Y'], star: [] })
+    fireEvent.click(button('Remove ⌘⌫ from Delete'))
+    expect(onSave).toHaveBeenLastCalledWith({ done: ['Y'], star: [], delete: ['#'] })
+    fireEvent.click(button('Reset Star'))
+    expect(keysOf('Star')).toEqual(['S'])
+    fireEvent.click(button('Reset all'))
+    expect(onSave).toHaveBeenLastCalledWith({})
+    expect(keysOf('Done (archive)')).toEqual(['E'])
+  })
+
+  it('finds a shortcut by what it does or by its key', () => {
+    setup()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: 'reply' } })
+    expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Reply', 'Reply all', 'Reply to list', 'Reply by voice', 'Auto-reply'])
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: '⌘u' } })
+    expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Unsubscribe'])
+  })
+})

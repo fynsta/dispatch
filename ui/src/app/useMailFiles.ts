@@ -1,12 +1,12 @@
 import { useRef, type RefObject } from 'react'
 import { api, apiFile, attachmentUrl, emlUrl, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
-import type { Bodies } from '../bodies'
-import { folderName } from '../folders'
+import type { Bodies } from '../mail/bodies'
+import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
-import { pdfName, printDocument } from '../print'
-import type { ReaderControl } from '../Reader'
-import type { View } from '../Sidebar'
-import type { Thread } from '../threads'
+import { pdfName, printDocument } from '../mail/print'
+import type { ReaderControl } from '../mail/Reader'
+import type { View } from '../mail/Sidebar'
+import type { Thread } from '../mail/threads'
 import type { Shared } from './shared'
 
 const isFeed = (t: Thread) => t.accountId === FEEDS

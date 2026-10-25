@@ -1,9 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { itemOf, type Account, type Folder, type Person, type Settings, type Summary, type TaskList } from '../api'
-import { startOfDay } from '../calendar'
-import type { Command } from '../Palette'
-import type { Section } from '../Settings'
-import type { Thread } from '../threads'
+import { startOfDay } from '../calendar/calendar'
+import type { Command } from '../components/Palette'
+import type { Section } from '../settings/Settings'
+import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
 
 // What App.tsx keeps for the whole screen and hands the parts of it in this folder: each part's state and actions are a

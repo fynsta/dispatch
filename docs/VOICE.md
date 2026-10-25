@@ -3,7 +3,7 @@
 A design for dictating mail in Dispatch: saying a message, a reply or an instruction to Write with AI instead of typing
 it, in German or English, with the keyboard still in charge, on the Mac, Windows and Linux. Phases 1 to 3 are built (see *Phases* at the end); live providers, recipients and
 search by voice are not. It builds on what is here: the composer's Markdown body and its one-step undo of what AI wrote
-([Composer.tsx](../ui/src/Composer.tsx)), the ⌘J line ([Ai.tsx](../ui/src/Ai.tsx), `WriteBar`) and the prompts in
+([Composer.tsx](../ui/src/compose/Composer.tsx)), the ⌘J line ([Ai.tsx](../ui/src/settings/Ai.tsx), `WriteBar`) and the prompts in
 [write.js](../server/ai/write.js), the lines of JSON that AI streams to the page, `shown` and `computer` in
 [keys.ts](../ui/src/keys.ts) and [platform.ts](../ui/src/platform.ts) for keys and words off the Mac, and permissions asked for
 when they are first wanted, as Save to contacts asks.

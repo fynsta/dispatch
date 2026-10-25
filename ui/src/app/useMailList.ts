@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { api, CONTACTS, FEEDS, query, type Account, type Cursor, type Page, type Settings, type Summary } from '../api'
-import type { View } from '../Sidebar'
+import type { View } from '../mail/Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
-import { pickedAfter, threadsOf, type Thread } from '../threads'
+import { pickedAfter, threadsOf, type Thread } from '../mail/threads'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 
 /** Which list a view and a search show, as a message waiting to open there names it. */

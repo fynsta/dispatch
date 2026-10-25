@@ -1,4 +1,4 @@
-import type { Appearance } from './appearance'
+import type { Appearance } from './mail/appearance'
 import { phrase } from './i18n'
 
 /** Dispatch updating itself, as server/updates.js tells it: `version` is the one running, `next` the one found. */
@@ -84,7 +84,7 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
  * a CSS color, set in Dispatch or by the server; `hidden` calendars are left out of the views.
  */
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
-export type { Occurrence } from './calendar'
+export type { Occurrence } from './calendar/calendar'
 /**
  * A list of tasks (see TASKS.md): an account's, on its CalDAV server, in Google Tasks or in Microsoft To Do, whose `source`
  * is the account's ID; one of Apple's Reminders, on a Mac, whose `source` is 'reminders'; or the one on this Mac, whose

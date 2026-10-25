@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Summary } from './api'
-import { recipients } from './drafts'
+import { recipients } from './compose/drafts'
 
 type Api = typeof import('./api')
 

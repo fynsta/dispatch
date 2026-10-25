@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Summary } from '../api'
-import type { Thread } from '../threads'
+import type { Thread } from '../mail/threads'
 import { idsOf, oldestFirst } from './shared'
 
 /**

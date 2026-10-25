@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type CalendarInfo, type Invite, type Message } from '../api'
-import { startOfDay, type Mode } from '../calendar'
-import type { CalendarHandle } from '../CalendarView'
-import { useEventActions } from '../Events'
+import { startOfDay, type Mode } from '../calendar/calendar'
+import type { CalendarHandle } from '../calendar/CalendarView'
+import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
 import type { AppLink } from '../links'
-import type { Command } from '../Palette'
+import type { Command } from '../components/Palette'
 import type { Shared } from './shared'
 
 /**

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { expect, it } from 'vitest'
 import { account, day, FakeServer, mail } from './fake-backend'
 import { App } from '../ui/src/App'
-import type { RichText } from '../ui/src/Editor'
+import type { RichText } from '../ui/src/compose/Editor'
 import { describe as describeTime } from '../ui/src/times'
 
 // What the tests of the whole window (ui/src/App*.test.tsx) share: an account's mail to start with, starting the app on it,

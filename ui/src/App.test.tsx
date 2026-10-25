@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, occurrence, Refusal } from '../../test/fake-backend'
 import type { Summary } from './api'
 import { App } from './App'
-import { applyAppearance } from './appearance'
+import { applyAppearance } from './mail/appearance'
 import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, body, header, searchField, palette, item, command, sheet, sidebar, folderItems, dragTo, openFolder, runCommand, toasted, typeInPalette } from '../../test/app'
 
 afterEach(() => {

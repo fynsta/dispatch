@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type BookingLink, type BookingState } from '../api'
 import { locale, t } from '../i18n'
-import { named, type Command } from '../Palette'
+import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
 
 /**

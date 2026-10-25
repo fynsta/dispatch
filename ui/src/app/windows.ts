@@ -1,8 +1,8 @@
 import { api, CONTACTS, FEEDS, query } from '../api'
 import { t } from '../i18n'
-import type { Command } from '../Palette'
-import type { View } from '../Sidebar'
-import type { Thread } from '../threads'
+import type { Command } from '../components/Palette'
+import type { View } from '../mail/Sidebar'
+import type { Thread } from '../mail/threads'
 import type { Shared } from './shared'
 import { mailOf } from './useTasks'
 

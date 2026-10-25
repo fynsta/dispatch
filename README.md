@@ -140,7 +140,7 @@ DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch
 
 ```bash
 npm test                                  # unit tests (vitest), against stand-ins for Electron, the servers and the backend
-npm test -- ui/src/Composer.test.tsx      # some files only
+npm test -- ui/src/compose/Composer.test.tsx      # some files only
 npm run typecheck                         # the UI's types
 npm run test:servers                      # the backend against Dovecot and Mailpit in Docker
 ```

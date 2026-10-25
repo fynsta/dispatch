@@ -6,8 +6,8 @@ import { App } from './App'
 
 // No microphone: the audio layer says what dictation started with.
 const started = vi.hoisted(() => [] as { language: string; names: string[] }[])
-vi.mock('./voice', async (original) => ({
-  ...(await original<typeof import('./voice')>()),
+vi.mock('./voice/voice', async (original) => ({
+  ...(await original<typeof import('./voice/voice')>()),
   listen: vi.fn(async ({ language, names }: { language: 'en' | 'de'; names: string[] }) => {
     started.push({ language, names })
     return { engine: 'apple', language, stop() {}, drop() {}, done: new Promise(() => {}) }

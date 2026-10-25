@@ -37,7 +37,7 @@ something they need and wouldn't guess. Leave out:
 ## Commands
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
-name typed for something new), is made with `named` (`ui/src/Palette.tsx`): the name shows in italics, without quotes,
+name typed for something new), is made with `named` (`ui/src/components/Palette.tsx`): the name shows in italics, without quotes,
 and stays plain text for finding the command. A menu opened on the thing itself (someone's, from their name or picture)
 doesn't name it again: "Block", not "Block Anna".
 
@@ -60,7 +60,7 @@ doesn't name it again: "Block", not "Block Anna".
   against Dovecot and Mailpit in Docker.
 - Several agents share this Mac, and a full run starves when they all start one: each file is a jsdom or node worker,
   and under load tests time out that pass alone. So run the test files of what you changed first, such as
-  `npm test -- ui/src/Settings.test.tsx server/mail/sync.test.js` (these start at once), and the whole suite once, at the end.
+  `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.js` (these start at once), and the whole suite once, at the end.
   `npm test` with no files takes its turn: it waits for any other full run on this Mac (a lock in the temp folder, from
   `scripts/test.mjs`, which also caps workers at 4 in `vitest.config.ts`; a stale lock is cleared). Don't `pkill` vitest,
   as it kills other agents' runs, and don't switch off per-file isolation (`isolate: false`) to go faster.

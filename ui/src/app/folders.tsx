@@ -1,11 +1,11 @@
 import type { RefObject } from 'react'
 import { accountName, api, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder, type Settings } from '../api'
-import { Confirm } from '../Confirm'
-import { folderName, mayIn } from '../folders'
+import { Confirm } from '../components/Confirm'
+import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
-import { named, type Command } from '../Palette'
-import type { View } from '../Sidebar'
+import { named, type Command } from '../components/Palette'
+import type { View } from '../mail/Sidebar'
 import { KIND_NAMES, type FolderSize, type Shared, type Trash } from './shared'
 
 /** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
