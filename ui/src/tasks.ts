@@ -230,9 +230,15 @@ export function repeatText(rule: string, now = new Date()) {
   // The days a position counts: any day, a weekday, or one day by its name.
   const kind = sorted === [...WEEKDAYS].sort().join(',') ? t('day') : sorted === WORKDAYS ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
   const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
-  const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
+  let monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
+  // A task due on the 29th or 30th (or 29 February) repeats by the last of the days from the 28th to it, which keeps it in
+  // a month too short (server/tasks.js, anchored): that is the plain "every month" (or year) it was, said as before.
+  const keeps = parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)
+  if (keeps) monthDays = []
 
-  if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
+  if (freq === 'YEARLY' && keeps) {
+    // Said as the plain "every year", whatever its month.
+  } else if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
     how = t('{how} on {date}', { how, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(language(), { month: 'long', day: 'numeric' }) })
   } else {
     if (freq === 'YEARLY' && month) how = t('{how} in {month}', { how, month: new Date(2026, month - 1, 1).toLocaleDateString(language(), { month: 'long' }) })

@@ -168,6 +168,10 @@ describe('repeatText', () => {
     ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
     ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
     ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
+    // What a task due on the 29th or 30th repeats by once ticked off (anchored in server/tasks.js), said as it was before.
+    ['FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1', 'Every month', 'Jeden Monat'],
+    ['FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every 2 months', 'Alle 2 Monate'],
+    ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every year', 'Jedes Jahr'],
     ['FREQ=MONTHLY;BYMONTHDAY=15', 'Every month on the 15th', 'Jeden Monat am 15.'],
     ['FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,22', 'Every 3 months on the 1st, 22nd', 'Alle 3 Monate am 1., 22.'],
     ['FREQ=MONTHLY;BYDAY=1MO', 'Every month on the 1st Monday', 'Jeden Monat am 1. Montag'],
