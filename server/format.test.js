@@ -70,6 +70,15 @@ describe('markdownToHtml', () => {
   it('keeps a signature as written', () => {
     expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
   })
+
+  it('keeps each blank line between blocks beyond the first, but none before or after them all', () => {
+    expect(markdownToHtml('\n\nHi\n\n\n\nBye\n\n')).toBe('<p>Hi</p>\n<br><br>\n<p>Bye</p>')
+    expect(markdownToHtml('- a\n\n\n> b')).toBe('<ul><li>a</li></ul>\n<br>\n<blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex"><p>b</p></blockquote>')
+  })
+
+  it('keeps the spaces that indent a line', () => {
+    expect(markdownToHtml('  one\n    two')).toBe('<p>&nbsp;&nbsp;one<br>\n&nbsp;&nbsp;&nbsp;&nbsp;two</p>')
+  })
 })
 
 describe('isFormatted', () => {
@@ -124,6 +133,11 @@ describe('htmlToText', () => {
 
   it('keeps the space of the line that starts a signature', () => {
     expect(htmlToText(messageHtml('Hi **Anna**\n\n-- \nFynn'))).toBe('Hi Anna\n\n-- \nFynn')
+  })
+
+  it('keeps the blank lines and the indentation written, as the plain text of an unformatted message does', () => {
+    expect(htmlToText(messageHtml('Hi\n\n\n\nBye **x**'))).toBe('Hi\n\n\n\nBye x')
+    expect(htmlToText(messageHtml('**Hi**\n\n    code line\n      more'))).toBe('Hi\n\n    code line\n      more')
   })
 
   it('leaves out styles a quoted message carries', () => {

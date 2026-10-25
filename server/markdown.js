@@ -62,7 +62,11 @@ function blocks(lines) {
   let i = 0
   while (i < lines.length) {
     if (!lines[i].trim()) {
-      i++
+      // Blank lines between blocks: one is the space between them, each more a line of its own, as the editor shows them.
+      let end = i
+      while (end < lines.length && !lines[end].trim()) end++
+      if (html.length && end - i > 1 && end < lines.length) html.push('<br>'.repeat(end - i - 1))
+      i = end
     } else if (QUOTED.test(lines[i])) {
       const quoted = []
       while (i < lines.length && QUOTED.test(lines[i])) quoted.push(lines[i++].replace(/^ {0,3}> ?/, ''))
@@ -89,7 +93,8 @@ function blocks(lines) {
     } else {
       const paragraph = []
       while (i < lines.length && lines[i].trim() && !QUOTED.test(lines[i]) && !HEADING.test(lines[i]) && !(paragraph.length && LIST_ITEM.test(lines[i]))) paragraph.push(lines[i++])
-      html.push(`<p>${paragraph.map((line) => inline(line)).join('<br>\n')}</p>`)
+      // Spaces that indent a line stay, which HTML would otherwise take out.
+      html.push(`<p>${paragraph.map((line) => inline(line).replace(/^[ \t]+/, (space) => space.replace(/\t/g, '    ').replace(/ /g, '&nbsp;'))).join('<br>\n')}</p>`)
     }
   }
   return html.join('\n')
