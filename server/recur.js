@@ -216,16 +216,18 @@ const wallOf = (ms, start) => ms + (start.wall - start.instant(start.wall))
  */
 export function expand(events, zones, from, to) {
   const byUid = new Map()
-  for (const event of events) {
-    const uid = text(event, 'UID')
+  events.forEach((event, i) => {
+    // An event with no UID, as some subscriptions give, is one of its own, not one of all the others without.
+    const uid = text(event, 'UID') || `\0${i}`
     if (!byUid.has(uid)) byUid.set(uid, { master: null, changes: new Map() })
     const entry = byUid.get(uid)
     const changed = time(first(event, 'RECURRENCE-ID'), zones)
     if (changed) entry.changes.set(changed.at, event)
     else if (!entry.master) entry.master = event
-  }
+  })
   const out = []
-  for (const [uid, { master, changes }] of byUid) {
+  for (const [group, { master, changes }] of byUid) {
+    const uid = group.startsWith('\0') ? '' : group
     const keys = new Set()
     if (master) {
       // An occurrence moved into the window from outside it is found from its change, below.

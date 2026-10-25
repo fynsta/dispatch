@@ -195,6 +195,15 @@ describe('expand', () => {
   })
 })
 
+describe('events without a UID', () => {
+  it('are each their own, as a subscription may give them', () => {
+    const { events, zones } = calendar(['DTSTART:20261101T100000Z', 'SUMMARY:One'], ['DTSTART:20261102T100000Z', 'SUMMARY:Two', 'RRULE:FREQ=DAILY;COUNT=2'])
+    const found = expand(events, zones, at('2026-01-01'), at('2027-01-01'))
+    expect(found.map((o) => o.start)).toEqual(['2026-11-01T10:00:00.000Z', '2026-11-02T10:00:00.000Z', '2026-11-03T10:00:00.000Z'])
+    expect(found.every((o) => o.uid === '')).toBe(true)
+  })
+})
+
 describe('a rule moved with its series', () => {
   const moved = (rule, from, to) => movedRule(rule, at(from), at(to))
 
