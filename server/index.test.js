@@ -504,6 +504,13 @@ describe('accounts', () => {
     expect(mail.forget).toHaveBeenCalledWith(body.id)
   })
 
+  it('adds an account beside the others even when the request names another’s ID', async () => {
+    const one = account('one@example.com', { name: 'One' })
+    const { body } = await api('accounts', { id: one.id, email: 'two@example.com', password: 'pw', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    expect(body.id).not.toBe(one.id)
+    expect(listAccounts().map((a) => a.email)).toEqual(['one@example.com', 'two@example.com'])
+  })
+
   it('adds nothing when the password is refused, and says so in words', async () => {
     mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
     const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })

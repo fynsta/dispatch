@@ -625,7 +625,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.post('/api/accounts', async (req, res) => {
     if (typeof req.body.email !== 'string') throw misfit()
-    const { password, ...fields } = req.body
+    // An address added again is the account it was; an ID of the request's would make it another's.
+    const { password, id: _, ...fields } = req.body
     const account = { ...fields, kind: 'password', email: fields.email.trim().toLowerCase() }
     // What refused it is said in words, and whether the server settings are what to check.
     const check = (which, verify) => verify(account, password).catch((error) => {
