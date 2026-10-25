@@ -308,6 +308,13 @@ describe('writing to Microsoft calendars', () => {
     expect(mscal.ruleFrom({ pattern: { type: 'absoluteMonthly', interval: 1, dayOfMonth: 10 }, range: { type: 'noEnd', startDate: '2026-11-10' } })).toBe('FREQ=MONTHLY')
   })
 
+  it('keeps the day a week starts on of a series every other week, which says which weeks it is in', () => {
+    const weekends = { pattern: { type: 'weekly', interval: 2, daysOfWeek: ['saturday', 'sunday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-10-24', recurrenceTimeZone: 'Europe/Berlin' } }
+    const rule = mscal.ruleFrom(weekends)
+    expect(rule).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU;WKST=SU')
+    expect(mscal.recurrenceOf(rule, '2026-10-24', 'Europe/Berlin')).toEqual(weekends)
+  })
+
   it('keeps how a series repeats with each of its occurrences', async () => {
     stored['planning-series'] = { ...weekly(0, { id: 'planning-series', type: 'seriesMaster', subject: 'Planning' }), recurrence: { pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday', 'thursday'] }, range: { type: 'noEnd', startDate: day(soon) } } }
     occurrences['AAMk-cal'] = [{ id: 'planning-0', type: 'occurrence', seriesMasterId: 'planning-series', start: graphTime(soon), end: graphTime(soon + HOUR) }]

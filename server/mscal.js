@@ -278,6 +278,9 @@ export function ruleFrom({ pattern, range } = {}) {
   }[pattern.type]
   if (!parts) return null
   if (pattern.interval > 1) parts.splice(1, 0, `INTERVAL=${pattern.interval}`)
+  // The first day of the week only tells which weeks count, as every other week does.
+  const first = CODES[WEEKDAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
+  if (pattern.type === 'weekly' && pattern.interval > 1 && first) parts.push(`WKST=${first}`)
   if (range?.type === 'numbered') parts.push(`COUNT=${range.numberOfOccurrences}`)
   if (range?.type === 'endDate' && range.endDate) parts.push(`UNTIL=${range.endDate.replace(/-/g, '')}`)
   return parts.join(';')
