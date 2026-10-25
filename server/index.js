@@ -102,6 +102,8 @@ import { language, setLanguage, t } from './words.js'
  * and the booking pages answer.
  */
 export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, trustProxy, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+  // An empty token would be what a request with none says, so it is no token.
+  if (typeof token !== 'string' || !token.trim()) throw new Error(t('The server needs a token that is not empty.'))
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()

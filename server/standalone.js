@@ -60,7 +60,10 @@ for (const signal of ['SIGTERM', 'SIGINT'])
 /** The token kept in `file`, made the first time. */
 function kept(file) {
   try {
-    return readFileSync(file, 'utf8').trim()
+    // A file left empty holds no token: another is made in its place.
+    const found = readFileSync(file, 'utf8').trim()
+    if (found) return found
+    throw new Error('empty')
   } catch {
     const made = randomBytes(24).toString('base64url')
     writeFileSync(file, made, { mode: 0o600 })

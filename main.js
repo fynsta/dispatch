@@ -773,7 +773,7 @@ app.whenReady().then(async () => {
   server = await startServer({
     // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
     port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
-    token: process.env.DISPATCH_TOKEN,
+    token: process.env.DISPATCH_TOKEN || undefined,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
     onBadge: badge,

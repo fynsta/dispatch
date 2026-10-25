@@ -297,6 +297,11 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(200)
   })
 
+  it('does not start with an empty token, which a request with none would match', async () => {
+    await expect(startServer({ port: 0, token: '' })).rejects.toThrow('token')
+    await expect(startServer({ port: 0, token: '  ' })).rejects.toThrow('token')
+  })
+
   it('lets mail dragged out to the Finder be fetched with the files key, which reads only messages as files', async () => {
     const { id } = account('files@example.com')
     mail.sources.mockImplementation(async function* () {
