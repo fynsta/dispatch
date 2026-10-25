@@ -370,6 +370,12 @@ describe('folders while it cannot be reached', () => {
     cache.put(account.id, 'Clients/Acme', [record(3, 'Acme quote')])
   })
 
+  it('names a folder with a dot in its name whole, where the server separates folders by a slash', async () => {
+    await goOffline()
+    await outbox.makeFolder(account, 'Offer v1.2', 'Clients')
+    expect(outbox.list().waiting.map((w) => w.what)).toContain('Make the folder “Offer v1.2”')
+  })
+
   it('makes, renames and deletes folders in the list and the copy, and on the server once it answers, in order', async () => {
     await goOffline()
     expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')

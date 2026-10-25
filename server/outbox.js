@@ -328,7 +328,7 @@ export function flush(accountId) {
         run.current = action.id
         try {
           const without = missing.find((path) => pathsOf(action).some((p) => within(accountId, p, path)))
-          if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without) }))
+          if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without, accountId) }))
           await unchanged(check, action)
           await replay(account, action)
           done++
@@ -469,7 +469,7 @@ async function unchanged(check, action) {
   const folder = uidFolder(action)
   if (!folder || !action.uidvalidity) return
   const now = await check.of(folder)
-  if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: nameIn(folder) }))
+  if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: nameIn(folder, action.accountId) }))
 }
 
 /** The folder paths an action acts on or in. */
@@ -532,14 +532,14 @@ function describe(action) {
       .join('; ')
   }
   if (action.kind === 'discard') return t('Delete a draft')
-  if (action.kind === 'make') return t('Make the folder “{name}”', { name: nameIn(action.path) })
-  if (action.kind === 'rename') return t('Rename “{from}” to “{to}”', { from: nameIn(action.from), to: nameIn(action.to) })
-  if (action.kind === 'delete') return t('Delete the folder “{name}”', { name: nameIn(action.paths.at(-1)) })
+  if (action.kind === 'make') return t('Make the folder “{name}”', { name: nameIn(action.path, action.accountId) })
+  if (action.kind === 'rename') return t('Rename “{from}” to “{to}”', { from: nameIn(action.from, action.accountId), to: nameIn(action.to, action.accountId) })
+  if (action.kind === 'delete') return t('Delete the folder “{name}”', { name: nameIn(action.paths.at(-1), action.accountId) })
   if (action.kind === 'restore') return t('Move {which} back', { which })
   if (action.destination === action.folder) return t('Delete {which} for good', { which })
   const name = action.to.role ? ROLE_NAMES[action.to.role] : null
-  return name ? t(name, { which }) : t('Move {which} to {folder}', { which, folder: nameIn(action.destination) })
+  return name ? t(name, { which }) : t('Move {which} to {folder}', { which, folder: nameIn(action.destination, action.accountId) })
 }
 
-/** A folder's name, the last part of its path. */
-const nameIn = (path) => path.split(/[/.]/).at(-1)
+/** A folder's name, the last part of its path, which the account's server separates by its delimiter: a dot in a name is part of it. */
+const nameIn = (path, accountId) => path.split(cache.folderDelimiter(accountId) ?? '/').at(-1)
