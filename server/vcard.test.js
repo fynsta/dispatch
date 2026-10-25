@@ -68,6 +68,11 @@ describe('reading vCards', () => {
     expect(card).toMatchObject({ name: 'Lee, Sam', organization: 'Smith; Sons', photo: { url: 'https://example.com/sam.jpg' } })
   })
 
+  it('names a card of a company by its organisation, and gives a picture of TYPE=JPG the type image/jpeg', () => {
+    const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'N:;;;;', 'ORG:Acme GmbH;', 'X-ABShowAs:COMPANY', 'EMAIL:info@acme.de', 'PHOTO;ENCODING=b;TYPE=JPG:AAEC', 'END:VCARD']))
+    expect(card).toMatchObject({ name: 'Acme GmbH', organization: 'Acme GmbH', photo: { type: 'image/jpeg', data: Buffer.from([0, 1, 2]) } })
+  })
+
   it('leaves out cards without an address, and reads several in one text', () => {
     const cards = readCards(
       crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD', 'BEGIN:VCARD', 'VERSION:3.0', 'FN:B', 'EMAIL:b@example.com', 'EMAIL:not an address', 'END:VCARD']),

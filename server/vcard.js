@@ -38,7 +38,8 @@ function readCard(card) {
   const [organization = '', department = ''] = parts(all('ORG')[0]?.value ?? '')
   return {
     uid: value('UID') || null,
-    name: value('FN') || [given, family].filter(Boolean).join(' '),
+    // A card of a company may have its organisation for a name only.
+    name: value('FN') || [given, family].filter(Boolean).join(' ') || organization,
     addresses,
     organization: organization || null,
     department: department || null,
@@ -77,7 +78,7 @@ function photoOf(line) {
   const data = line.value.match(/^data:([^;,]+)?(;base64)?,(.*)$/s)
   if (data) return data[2] ? { type: data[1] || 'image/jpeg', data: Buffer.from(data[3], 'base64') } : null
   if (/^b$|^base64$/i.test(line.params.ENCODING ?? '')) {
-    const type = (line.params.TYPE ?? 'jpeg').toLowerCase()
+    const type = (line.params.TYPE ?? 'jpeg').toLowerCase().replace(/^jpg$/, 'jpeg')
     return { type: type.includes('/') ? type : `image/${type}`, data: Buffer.from(line.value.replace(/\s/g, ''), 'base64') }
   }
   return /^https?:\/\//i.test(line.value) ? { url: line.value } : null
