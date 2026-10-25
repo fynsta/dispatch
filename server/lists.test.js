@@ -12,6 +12,11 @@ describe('mailing lists', () => {
     expect(listIdOf('List-ID: announce.example.com\r\n')).toBe('announce.example.com')
   })
 
+  it('takes the identifier from the last <> of the value, and none from an empty one', () => {
+    expect(listOf('List-Id: "Dev <news>" <dev.news.example.org>\r\n')).toEqual({ id: 'dev.news.example.org', name: 'Dev <news>' })
+    expect(listOf('List-Id: <>\r\n')).toBeNull()
+  })
+
   it('finds none in mail that came through no list', () => {
     expect(listOf('From: anna@example.com\r\nList-Unsubscribe: <mailto:u@example.com>\r\n')).toBeNull()
     expect(listIdOf('')).toBeNull()

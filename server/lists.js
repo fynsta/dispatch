@@ -9,14 +9,16 @@ const valueIn = (headers, name) => headers.replace(/\r?\n[ \t]+/g, ' ').match(ne
 /** The list a message came through, by its List-Id's identifier: what is in its <>, or all of it where a list leaves them out. */
 export function listIdOf(headers) {
   const value = valueIn(headers, 'list-id')
-  return (value.match(/<([^>]+)>/)?.[1] ?? value).trim().toLowerCase() || null
+  // The identifier is the last <> of the value; a name before it may hold <> too, and a <> with nothing in it names none.
+  const bracketed = value.match(/<([^<>]*)>\s*$/)
+  return (bracketed ? bracketed[1] : value.includes('<') ? '' : value).trim().toLowerCase() || null
 }
 
 /** The list a message came through, from its raw headers: its ID, its name, and the address that writes to it, if it takes mail. */
 export function listOf(headers) {
   const id = listIdOf(headers)
   if (!id) return null
-  const name = valueIn(headers, 'list-id').replace(/<[^>]*>/, '').trim().replace(/^"(.*)"$/, '$1') || id
+  const name = valueIn(headers, 'list-id').replace(/<[^<>]*>\s*$/, '').trim().replace(/^"(.*)"$/, '$1') || id
   const post = valueIn(headers, 'list-post').match(/<mailto:([^>?]+)/i)?.[1]
   return { id, name, ...(post && { post: decodeURIComponent(post) }) }
 }
