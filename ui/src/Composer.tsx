@@ -785,7 +785,8 @@ export function Composer(props: Props) {
   function insert(offer: Offer) {
     if (!typing) return
     if ('template' in offer) return applyTemplate(offer.template.id, typing)
-    const text = withFirstName(offer.snippet.text, draft.to)
+    // {first_name} waits for a recipient, if there is none yet, as a template's does.
+    const text = draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
     setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
     caret.current = [typing.start + text.length, typing.start + text.length]
     setTyping(null)
@@ -1637,7 +1638,10 @@ const EXPOSED = 10
 const addressIn = (entry: string) => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
-const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: withFirstName(d.text, d.to) } : d)
+const named = (d: Draft) => {
+  const first = d.to || d.cc || d.bcc
+  return first && d.text.includes('{first_name}') ? { ...d, text: withFirstName(d.text, first) } : d
+}
 
 /** Whether what is dragged is files, from Finder or the like, rather than text or something of Dispatch's own. */
 export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))

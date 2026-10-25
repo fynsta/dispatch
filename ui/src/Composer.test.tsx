@@ -880,6 +880,20 @@ describe('snippets', () => {
     expect(body()).toHaveValue('Hi Max, thanks')
   })
 
+  it('leaves {first_name} of a snippet for a recipient still to come, and fills it in from To, Cc or Bcc as the message goes', async () => {
+    const { onSend } = open({}, { snippets })
+    await userEvent.click(body())
+    await userEvent.keyboard(';name{Enter}')
+    expect(body()).toHaveValue('Hi {first_name}, thanks')
+    type(field('Subject')!, 'Hello')
+    await userEvent.click(screen.getByRole('button', { name: 'Cc Bcc' }))
+    type(field('Bcc')!, 'Lena Berg <lena@example.com>')
+    await userEvent.click(body())
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0][0].text).toBe('Hi Lena, thanks')
+  })
+
   it('puts a snippet in with a click', async () => {
     open({}, { snippets })
     await userEvent.type(body(), ';oth')
