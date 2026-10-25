@@ -231,6 +231,10 @@ describe('booking', () => {
     expect(booking.cleanName('Win big at https://spam.example now')).toBe('Win big at now')
     expect(booking.cleanName('Visit cheap-pills.com <b>today</b>')).toBe('Visit b today /b')
     expect(booking.cleanName('A'.repeat(80))).toHaveLength(60)
+    // The form takes 20 kB; a name that long is not read at length, which made one request take seconds.
+    const start = performance.now()
+    booking.cleanName('.'.repeat(19_000))
+    expect(performance.now() - start).toBeLessThan(100)
     await booking.book('fynn-abc234', form({ name: 'Anna www.spam.example Keller' }), NOW)
     expect(made[0].draft.summary).toBe('Anna Keller and Fynn')
   })

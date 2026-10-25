@@ -431,6 +431,13 @@ describe('titles with angle brackets', () => {
   })
 })
 
+describe('a JSON feed with items that are not items', () => {
+  it('reads the others', () => {
+    const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', items: [null, 1, 'x', { id: 'a', url: 'https://jay.example/a', content_text: 'Hi' }] })
+    expect(readFeed(json, 'https://jay.example/feed.json').items.map((i) => i.link)).toEqual(['https://jay.example/a'])
+  })
+})
+
 describe('finding feeds', () => {
   it('finds the feeds a page names in its head, made absolute', () => {
     const html = `<html><head>

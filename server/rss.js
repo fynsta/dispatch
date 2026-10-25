@@ -182,7 +182,7 @@ function readJsonFeed(text, url) {
     title: clean(feed.title) || hostOf(siteUrl ?? url),
     siteUrl,
     icon: absolute(feed.favicon ?? feed.icon, url),
-    items: (Array.isArray(feed.items) ? feed.items : []).map((item) => {
+    items: (Array.isArray(feed.items) ? feed.items : []).filter((item) => item && typeof item === 'object').map((item) => {
       const link = absolute(item.url ?? item.external_url, siteUrl ?? url)
       const external = absolute(item.external_url, siteUrl ?? url)
       const author = item.authors?.[0]?.name ?? item.author?.name ?? feed.authors?.[0]?.name

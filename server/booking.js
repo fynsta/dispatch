@@ -212,7 +212,9 @@ export async function takesMail(domain) {
 
 /** A name as it may go into a title: one line, no links, at most 60 characters. */
 export function cleanName(name) {
+  // The page takes 60 characters; a longer one is not from the page, and only its first part is looked at, as the search for addresses is slow on long text.
   return String(name ?? '')
+    .slice(0, 500)
     .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
     .replace(/\b(https?:\/\/|www\.)\S*/gi, ' ')
     .replace(/\S+\.(com|net|org|de|ch|io|ru|cn|xyz|info|biz|top|co|me|app|link|ly)\b\S*/gi, ' ')
