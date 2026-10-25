@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
-import { getAccount, getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
+import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess, sendGmail } from './apis.js'
 import { htmlToText, isFormatted, messageHtml, plainOf } from './format.js'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from './graph.js'
@@ -272,10 +272,10 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
       if (error.code !== 'ErrorSendAsDenied') throw error
     }
     // Without Send As, on the mailbox's behalf, which Send on Behalf allows: from the member's own mailbox with the shared
-    // address as From, which Exchange sends with them as Sender, keeping the copy in their own Sent Items.
-    const member = getAccount(account.via)
+    // address as From, which Exchange sends with them as Sender, keeping the copy in their own Sent Items. Sending from
+    // another mailbox takes Mail.Send.Shared this way too, and the token for the shared mailbox is the member's.
     try {
-      await sendMime(await accessToken(member, GRAPH_SEND_SCOPE), raw)
+      await sendMime(token, raw)
     } catch (error) {
       if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
       throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error

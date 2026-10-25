@@ -546,7 +546,9 @@ describe('send', () => {
     await send(shared, draft())
     // As Send As first, then from the member's own mailbox with the shared address as From, which Exchange sends on its behalf.
     expect(sendMime.mock.calls.map(([, , from]) => from)).toEqual(['info@company.com', undefined])
-    expect(accessToken).toHaveBeenLastCalledWith(expect.objectContaining({ id: parent.id }), 'https://graph.microsoft.com/Mail.Send')
+    // From another mailbox, Microsoft asks for Mail.Send.Shared, on its behalf as much as as it.
+    expect(accessToken.mock.calls.map(([, scope]) => scope)).not.toContain('https://graph.microsoft.com/Mail.Send')
+    expect(accessToken).toHaveBeenLastCalledWith(expect.objectContaining({ id: shared.id }), 'https://graph.microsoft.com/Mail.Send.Shared')
     expect((await simpleParser(sendMime.mock.calls[1][1])).from.value).toEqual([{ name: 'Info', address: 'info@company.com' }])
     const since = listAccounts().find((a) => a.id === shared.id)
     expect([since.sendsOnBehalf, since.sendRefused]).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\dT/), undefined])
