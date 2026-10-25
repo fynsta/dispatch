@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, FakeServer, mail } from '../../test/fake-backend'
+import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -86,6 +86,49 @@ describe('mute', () => {
     await waitFor(() => expect(toast()).toHaveTextContent('Unmuted'))
     expect(server.requests('POST mute')).toHaveLength(0)
     await waitFor(() => expect(screen.queryByText('Muted')).toBeNull())
+  })
+})
+
+describe('while the server does what was done', () => {
+  /** Holds the route's answer until `release`, as a server does that takes a moment. */
+  function slow(server: FakeServer, route: string) {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const original = (server as unknown as { routes: Record<string, (call: unknown) => unknown> }).routes[route]
+    server.on(route, async (call) => (await gate, original(call) as never))
+    return release
+  }
+  // New mail announced meanwhile loads the list again, from a server that has not done it yet.
+  async function announced(server: FakeServer) {
+    const asked = server.requests('GET messages').length
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(server.requests('GET messages').length).toBeGreaterThan(asked))
+    await new Promise((r) => setTimeout(r, 50))
+  }
+
+  it('keeps a conversation marked done out of the list when mail is announced before the server moved it', async () => {
+    const server = await start()
+    const release = slow(server, 'POST move')
+    press('j')
+    press('e')
+    await waitFor(() => expect(subjects()).toHaveLength(2))
+    await announced(server)
+    expect(subjects()).toHaveLength(2)
+    release()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(subjects()).toHaveLength(2)
+  })
+
+  it('keeps a star as it was set when mail is announced before the server has it', async () => {
+    const server = await start()
+    const release = slow(server, 'POST flag')
+    press('s')
+    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    await announced(server)
+    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    release()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
   })
 })
 

@@ -9,6 +9,13 @@ import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 /** Which list a view and a search show, as a message waiting to open there names it. */
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
 
+/**
+ * Keeps what the user did to messages shown at once (moved out of the list, marked) as the list loads, until the server has
+ * done it: a page asked for before that, and answered from what it had, would put them back as they were. `change` says how
+ * a message is marked, or null if it has left; `request` is what asks the server.
+ */
+export type Hold = (ids: Iterable<string>, change: ((m: Summary) => Summary) | null, request: Promise<unknown>) => void
+
 /** How many conversations from the end of what has loaded stepping down loads the next page. */
 const AHEAD = 10
 
@@ -42,6 +49,25 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const deeperCursor = useRef<Cursor | null>(null)
   const left = useRef({ copy: 0, deeper: 0 })
   const loadId = useRef(0)
+  // What was done to messages by ID, and when the server answered (null until it has): see `Hold`. Times are counted
+  // off `ticks`, shared with the loads, so that a load and an answer never share one.
+  const ticks = useRef(0)
+  const held = useRef(new Map<string, { change: ((m: Summary) => Summary) | null; done: number | null }>())
+  const hold: Hold = (ids, change, request) => {
+    const doing = { change, done: null as number | null }
+    for (const id of ids) held.current.set(id, doing)
+    const done = () => void (doing.done = ++ticks.current)
+    request.then(done, done)
+  }
+  /** A page as the user has left the messages in it, if it was asked for before the server did what they did (`started`). */
+  const asLeft = (page: Summary[], started: number) => {
+    for (const [id, h] of held.current) if (h.done !== null && h.done < started) held.current.delete(id)
+    if (!held.current.size) return page
+    return page.flatMap((m) => {
+      const h = held.current.get(m.id)
+      return !h ? [m] : h.change ? [h.change(m)] : []
+    })
+  }
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder;
   // `where` the view and search it is looked for in (see `listKey`), which forget it when another list shows.
@@ -110,6 +136,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const load = useCallback(
     async (mode: 'replace' | 'more' | 'merge' = 'replace') => {
       const id = ++loadId.current
+      const started = ++ticks.current
       // Contacts lists people, not mail.
       if (view.account === CONTACTS) return
       setLoading(true)
@@ -134,6 +161,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
           })}`,
         )
         if (id !== loadId.current) return
+        page.messages = asLeft(page.messages, started)
         const kept = mode === 'replace' && keepOpen.current
         if (kept) {
           keepOpen.current = null
@@ -163,6 +191,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         if (page.deeper && mode === 'replace') {
           const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, role: view.role, q: search, deep: 1 })}`)
           if (id !== loadId.current) return
+          deeper.messages = asLeft(deeper.messages, started)
           setMessages((list) => [...list, ...deeper.messages.filter((m) => !shown(list, m))].sort(newestFirst))
           deeperCursor.current = deeper.cursor
           left.current.deeper = deeper.left ?? 0
@@ -359,6 +388,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     current,
     movedUnder,
     listBeside,
+    hold,
     load,
     latestLoad,
     loadMore,

@@ -27,6 +27,7 @@ import type { View } from '../Sidebar'
 import type { Thread } from '../threads'
 import { describe, snoozeChoices } from '../times'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Shared, type Undo } from './shared'
+import type { Hold } from './useMailList'
 
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -59,6 +60,7 @@ export function useTriage({
   latestView,
   latestLoad,
   load,
+  hold,
   threads,
   index,
   checked,
@@ -92,6 +94,8 @@ export function useTriage({
   latestView: RefObject<string>
   latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
   load: () => void
+  /** Keeps what is done to messages as the list loads, until the server has done it. */
+  hold: Hold
   threads: Thread[]
   index: number
   checked: Set<string>
@@ -144,6 +148,7 @@ export function useTriage({
     if (next) setSelectedId(next.latest.id)
     setChecked(new Set())
     const request = api<{ undo: string | null }>('drafts/delete', { items: gone.map(itemOf) })
+    hold(ids, null, request)
     remember({
       run: async () => {
         const { undo } = await request
@@ -209,6 +214,8 @@ export function useTriage({
             .then((r) => (mailingList && latestLoad.current('merge'), r))
             .finally(refreshMuted)
         : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
+    // Mail announced meanwhile loads the list again, from a server that has not moved them yet.
+    hold(ids, null, request)
     // What was in Trash and is deleted goes for good: there is nothing to undo.
     const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
     const undo: Undo = {
@@ -260,8 +267,10 @@ export function useTriage({
     const apply = async (ms: Summary[], to: boolean) => {
       const ids = new Set(ms.map((m) => m.id))
       setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
+      const request = api('flag', { items: ms.map(itemOf), flag: name, value: to })
+      hold(ids, (m) => ({ ...m, [name]: to }), request)
       try {
-        await api('flag', { items: ms.map(itemOf), flag: name, value: to })
+        await request
       } catch (e) {
         notify((e as Error).message)
       }
@@ -662,6 +671,7 @@ export function useTriage({
     const send = (threads: Thread[], { add, remove }: typeof change) =>
       api('labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
     const request = send(list, change)
+    hold(ids, leaving ? null : after, request)
     const several = list.length > 1
     const vars = { n: list.length, labels: (change.add.length ? change.add : change.remove).join(', ') }
     const done = change.add.length
