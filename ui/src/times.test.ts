@@ -415,3 +415,17 @@ describe('parseTask, repeating, in German', () => {
     expect(task('Teamnotizen jeden Montag')).toEqual({ title: 'Teamnotizen', due: at(10, 26, 0).getTime(), repeat: 'FREQ=WEEKLY' })
   })
 })
+
+describe('quick entry, words that only look like times', () => {
+  it('takes a weekday only by a name it has, not by a word that starts like one', () => {
+    expect(parseEvent('Wedding 3pm', now)).toMatchObject({ summary: 'Wedding', start: at(10, 21, 15) })
+    expect(parseEvent('Sunrise hike 6am', now)).toMatchObject({ summary: 'Sunrise hike', start: at(10, 22, 6) })
+    expect(parseEvent('Friends dinner 7pm', now)).toMatchObject({ summary: 'Friends dinner', start: at(10, 21, 19) })
+    expect(parseTask('Call Friedrich tomorrow', now)).toMatchObject({ title: 'Call Friedrich', due: at(10, 22, 0) })
+    // The names and abbreviations people do type.
+    expect(parseTask('Run tues', now).due).toEqual(at(10, 27, 0))
+    expect(parseTask('Run thurs', now).due).toEqual(at(10, 22, 0))
+    expect(parseTask('Run weds', now).due).toEqual(at(10, 28, 0))
+    expect(parseTask('Run saturday', now).due).toEqual(at(10, 24, 0))
+  })
+})

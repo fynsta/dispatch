@@ -6,6 +6,8 @@ export type Choice = { label: string; at: Date }
 // Without a time of day, a day means its morning.
 const MORNING = 8
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+// Sunday, Tues, Weds, Thurs: the names and abbreviations of the weekdays, not any word that starts like one (Wedding).
+const WEEKDAY = 'sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:s|nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?'
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 // German, where its names start otherwise: März, Mai, Oktober, Dezember; the rest start as the English do.
 const MONATE: Record<string, number> = { mär: 2, mai: 4, okt: 9, dez: 11 }
@@ -153,7 +155,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     got.day = on(now, 0, MORNING)
     got.day.setMonth(got.day.getMonth() + 1)
   })
-  take(new RegExp(` (?:next |on )?(${DAYS.join('|')})[a-z]* `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1])), MORNING)))
+  take(new RegExp(` (?:next |on )?(${WEEKDAY}) `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1].slice(0, 3))), MORNING)))
   take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${WOCHENTAGE})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
   take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
     const hour = Number(m[1])
@@ -323,7 +325,7 @@ function repeatIn(words: string[]): { repeat: string | null; rest: string[] } {
     const freq = FREQS.find(([p]) => p.test(unit))?.[1]
     const rule = (f: string) => `FREQ=${f}${count > 1 ? `;INTERVAL=${count}` : ''}`
     if (freq) return { repeat: rule(freq), rest: [...words.slice(0, i), ...words.slice(at + 1)] }
-    if (DAYS.some((d) => unit.startsWith(d)) || new RegExp(`^(${WOCHENTAGE})$`).test(unit)) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
+    if (new RegExp(`^(${WEEKDAY})$`).test(unit) || new RegExp(`^(${WOCHENTAGE})$`).test(unit)) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
   }
   return { repeat: null, rest: words }
 }
