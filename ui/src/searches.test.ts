@@ -54,6 +54,10 @@ describe('saved searches', () => {
     expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed'])
     expect(completions('-fr', null)).toEqual([{ text: '-from:', label: '-from:', hint: 'Mail from someone' }])
     expect(completions('is:unread', null)).toEqual([])
+    // Inside a "phrase" a word is no term: nothing completes it.
+    expect(completions('"the is', null)).toEqual([])
+    expect(completions('subject:"re fr', null)).toEqual([])
+    expect(completions('"the is" fr', null).map((c) => c.label)).toEqual(['from:'])
     // Only what search reads: is:other went with the split into Important and Other; is:bulk finds that mail now.
     expect(completions('is:', null, 20).map((c) => c.label)).toEqual(['is:unread', 'is:read', 'is:starred', 'is:important', 'is:bulk'])
     expect(completions('lunch ', null)).toEqual([])

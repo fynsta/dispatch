@@ -117,7 +117,8 @@ export type Completion = { text: string; label: string; hint?: string; name?: st
  */
 export function completions(text: string, people: Contact[] | null, most = 6): Completion[] {
   const [, before, minus, term] = text.match(/^(.*?)(-?)([^\s"]*)$/s) ?? []
-  if (!term) return []
+  // Inside a "phrase" still open, a word is no term.
+  if (!term || (text.match(/"/g)?.length ?? 0) % 2) return []
   const done = (value: string) => `${before}${minus}${value}${value.endsWith(':') ? '' : ' '}`
   const person = term.match(PEOPLE)
   if (person) {
