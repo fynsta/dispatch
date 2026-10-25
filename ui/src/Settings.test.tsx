@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from './api'
+import { setLanguage } from './i18n'
 import { AdvancedSettings, findSettings, SettingsWindow } from './Settings'
 
 describe('Settings search', () => {
@@ -29,6 +30,18 @@ describe('Settings search', () => {
     fireEvent.click(screen.getByRole('button', { name: /Play a sound/ }))
     expect(onSection).toHaveBeenCalledWith('notifications')
     expect(screen.getAllByRole('tab').length).toBeGreaterThan(5)
+  })
+
+  it('has a field in German whose hint fits the sidebar, which cut "Einstellungen durchsuchen" short', () => {
+    setLanguage('de')
+    try {
+      render(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+      const hint = screen.getByRole('searchbox', { name: 'Einstellungen suchen' }).getAttribute('placeholder')!
+      // The field is 22 letters wide at most in this sidebar.
+      expect(hint.length).toBeLessThanOrEqual(21)
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('goes down and up the results with ↓ and ↑, from the field and back to it, leaving the section alone', () => {
