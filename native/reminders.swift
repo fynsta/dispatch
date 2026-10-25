@@ -1,4 +1,4 @@
-// Apple's Reminders for Dispatch, through EventKit (see server/reminders.js, which runs this): the lists this Mac's
+// Apple's Reminders for Dispatch, through EventKit (see server/tasks/reminders.js, which runs this): the lists this Mac's
 // Reminders has, iCloud's among them, and their reminders, to read and write. One command a run, its input as JSON on
 // stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and exit status 1. `watch` runs on, saying
 // "changed" on a line whenever Reminders changes, until stdin closes.
@@ -123,7 +123,7 @@ func untilDate(_ text: String) -> Date? {
   return format.date(from: text)
 }
 
-/// A reminder's rule as an RRULE: how often, the days it picks, and when it ends, as server/ical.js's repeatOf keeps one.
+/// A reminder's rule as an RRULE: how often, the days it picks, and when it ends, as server/calendar/ical.js's repeatOf keeps one.
 func ruleOf(_ rules: [EKRecurrenceRule]?) -> Any {
   guard let rule = rules?.first, let freq = frequencies[rule.frequency] else { return NSNull() }
   var parts = ["FREQ=\(freq)"]

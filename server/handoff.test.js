@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const graph = vi.hoisted(() => vi.fn())
-vi.mock('./apis.js', () => ({ graph }))
+vi.mock('./accounts/apis.js', () => ({ graph }))
 const { webpageOf } = await import('./handoff.js')
 
 beforeEach(() => graph.mockReset())

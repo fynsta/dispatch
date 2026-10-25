@@ -7,13 +7,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startAiStub } from '../test/ai-stub.js'
 import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
-import { getSecret, listAccounts, saveAccount, saveAddressBooks, saveJobs, saveMuted, setSecret, settings } from './accounts.js'
-import * as booking from './booking.js'
-import * as cache from './cache.js'
-import * as calendars from './calendars.js'
-import * as feeds from './feeds.js'
-import * as keptHere from './kept.js'
-import * as tasks from './tasks.js'
+import { getSecret, listAccounts, saveAccount, saveAddressBooks, saveJobs, saveMuted, setSecret, settings } from './accounts/accounts.js'
+import * as booking from './calendar/booking.js'
+import * as cache from './mail/cache.js'
+import * as calendars from './calendar/calendars.js'
+import * as feeds from './feeds/feeds.js'
+import * as keptHere from './mail/kept.js'
+import * as tasks from './tasks/tasks.js'
 import { startServer } from './index.js'
 
 const mocks = vi.hoisted(() => {
@@ -95,23 +95,23 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('./mail.js', () => mocks.mail)
-vi.mock('./send.js', () => mocks.smtp)
+vi.mock('./mail/mail.js', () => mocks.mail)
+vi.mock('./mail/send.js', () => mocks.smtp)
 // Which failed sends may have gone stays as it is.
-vi.mock('./schedule.js', async (importOriginal) => ({ mayHaveGone: (await importOriginal()).mayHaveGone, ...mocks.schedule }))
-vi.mock('./oauth.js', () => mocks.oauth)
+vi.mock('./mail/schedule.js', async (importOriginal) => ({ mayHaveGone: (await importOriginal()).mayHaveGone, ...mocks.schedule }))
+vi.mock('./accounts/oauth.js', () => mocks.oauth)
 // Only looking an address up is mocked; what a refused sign-in is called stays as it is.
-vi.mock('./discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
-vi.mock('./pictures.js', () => mocks.pictures)
-vi.mock('./identities.js', () => mocks.identities)
-vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
-vi.mock('./caldav.js', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
-vi.mock('./gcal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
-vi.mock('./mscal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
-vi.mock('./gtasks.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.googleTasks }))
-vi.mock('./mstodo.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoftTasks }))
+vi.mock('./accounts/discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
+vi.mock('./contacts/pictures.js', () => mocks.pictures)
+vi.mock('./accounts/identities.js', () => mocks.identities)
+vi.mock('./mail/unsubscribe.js', () => mocks.unsubscribe)
+vi.mock('./calendar/caldav.js', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
+vi.mock('./calendar/gcal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
+vi.mock('./calendar/mscal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
+vi.mock('./tasks/gtasks.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.googleTasks }))
+vi.mock('./tasks/mstodo.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoftTasks }))
 // Adding an address book for an account is mocked; adding one with its own sign-in stays as it is.
-vi.mock('./addressbooks.js', async (importOriginal) => {
+vi.mock('./contacts/addressbooks.js', async (importOriginal) => {
   const real = await importOriginal()
   return { ...real, add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : real.add(book)) }
 })
@@ -837,7 +837,7 @@ describe('folders of the user’s own', () => {
 
   it('clears Trash only once what waits for the account is done, so that nothing on its way out goes with it', async () => {
     const one = gmailOf('one@gmail.com')
-    const { saveOutbox } = await import('./accounts.js')
+    const { saveOutbox } = await import('./accounts/accounts.js')
     saveOutbox([{ id: 'w1', at: new Date().toISOString(), kind: 'flag', accountId: one.id, folder: 'Trash', uids: [5], flag: '\\Seen', value: true }])
     mail.reconnect.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }))
     mail.emptyFolder.mockResolvedValue(2)
@@ -1101,7 +1101,7 @@ describe('drafts', () => {
   })
 
   it('opens a saved draft with its Markdown, its images and the original it quotes', async () => {
-    const { compose } = await vi.importActual('./send.js')
+    const { compose } = await vi.importActual('./mail/send.js')
     const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
     const image = { filename: 'photo.png', contentType: 'image/png', size: 8, content: png, cid: 'photo@dispatch' }
     const quote = `<p>Anna wrote:</p><blockquote><p>Hi <b>there</b></p><img alt="logo" src="data:image/png;base64,${png}"></blockquote>`
@@ -1115,7 +1115,7 @@ describe('drafts', () => {
   })
 
   it('opens a saved draft with the blank lines at the end of its text, as many as it was saved with', async () => {
-    const { compose } = await vi.importActual('./send.js')
+    const { compose } = await vi.importActual('./mail/send.js')
     for (const text of ['Hi', 'Hi\n', 'Hi\n\n', '\n\n-- \nMe\n\n\n', '']) {
       mail.message.mockResolvedValue(await simpleParser(await compose(one, { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text, attachments: [] }, { forDrafts: true })))
       expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.text).toBe(text)
@@ -1123,7 +1123,7 @@ describe('drafts', () => {
   })
 
   it('opens a draft with the reminder and the choice of signing it was saved with', async () => {
-    const { compose } = await vi.importActual('./send.js')
+    const { compose } = await vi.importActual('./mail/send.js')
     const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false }
     mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
     expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body).toMatchObject({ remind: draft.remind, sign: false })

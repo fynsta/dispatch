@@ -30,7 +30,7 @@ node scripts/update-lookalike-domains.mjs
 ```
 
 Review domain additions, removals, references and conflicts before releasing. The identity seed contains Wikidata
-entity IDs; it does not invent domains from names. Exact, sourced exceptions live in `server/identity-overrides.js`.
+entity IDs; it does not invent domains from names. Exact, sourced exceptions live in `server/trust/identity-overrides.js`.
 Identity exemptions expire after 180 days; release refreshed data before then. Generated data ships with the signed
 app/release; source hashes identify inputs and do not certify ownership. There is no unsigned remote identity update.
 
@@ -149,7 +149,7 @@ CI (`.github/workflows/ci.yml`) runs the tests on Windows and Linux for every pu
 
 The offline lookalike-domain snapshot is regenerated with `node scripts/update-lookalike-domains.mjs`. The script pins
 its source revisions; update Chromium's revision there to refresh it, then review the data diff and run
-`npm test -- server/domains.test.js server/phishing.test.js`. The generated `server/domain-data.js` carries the source
+`npm test -- server/trust/domains.test.js server/trust/phishing.test.js`. The generated `server/trust/data/domain-data.js` carries the source
 URLs, input hashes and licenses into desktop packages and the server bundle. Chromium's list is a popularity list,
 not evidence of ownership or safe mail. Related Website Sets stopped accepting submissions in 2025; that frozen
 snapshot only avoids mismatches between explicitly listed sites. Neither list bypasses authentication failures.

@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { settings } from './server/accounts.js'
+import { settings } from './server/accounts/accounts.js'
 import { startServer } from './server/index.js'
-import { safeName } from './server/save-files.js'
+import { safeName } from './server/mail/save-files.js'
 import { createUpdates } from './server/updates.js'
 import { language, setLanguage, t } from './server/words.js'
 

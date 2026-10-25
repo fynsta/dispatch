@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { calendarChoices, listAccounts, localRules, saveAccount, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts.js'
+import { calendarChoices, listAccounts, localRules, saveAccount, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts/accounts.js'
 import { exportSettings, importSettings } from './settings-file.js'
 
 const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })

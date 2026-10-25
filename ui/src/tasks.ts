@@ -232,7 +232,7 @@ export function repeatText(rule: string, now = new Date()) {
   const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
   let monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
   // A task due on the 29th or 30th (or 29 February) repeats by the last of the days from the 28th to it, which keeps it in
-  // a month too short (server/tasks.js, anchored): that is the plain "every month" (or year) it was, said as before.
+  // a month too short (server/tasks/tasks.js, anchored): that is the plain "every month" (or year) it was, said as before.
   const keeps = parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)
   if (keeps) monthDays = []
 

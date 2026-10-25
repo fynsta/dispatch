@@ -230,7 +230,7 @@ export type Message = {
   receipt?: Receipt
   /**
    * Where it asks for a read receipt not yet sent or refused: where to, and whether to send it without asking, with
-   * receipts set to Always (see server/receipts.js).
+   * receipts set to Always (see server/mail/receipts.js).
    */
   asksReceipt?: { address: string; name: string; auto: boolean }
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
@@ -327,7 +327,7 @@ export type Draft = {
   saved?: Saved
   /** Set where what is written is newer than the copy in `saved`, as when a message sent is taken back or a draft kept here is opened. */
   newer?: boolean
-  /** The ID it is kept by on this Mac while it is written, and until it is sent or in Drafts (see server/kept.js). */
+  /** The ID it is kept by on this Mac while it is written, and until it is sent or in Drafts (see server/mail/kept.js). */
   kept?: string
   /** When the message comes back to the inbox if nobody has answered it by then. */
   remind?: string
@@ -454,7 +454,7 @@ export type Settings = {
   /** Whether Tasks show, in the sidebar, the palette and beside the mail: Settings → Views. On unless turned off. */
   tasks?: boolean
   people?: boolean
-  /** Who is blocked, by address, with the filter made for it in each account; see server/block.js. */
+  /** Who is blocked, by address, with the filter made for it in each account; see server/mail/block.js. */
   blocked?: Record<string, { accountId: string; id: string }[]>
   appearance?: Appearance
   /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */
@@ -473,7 +473,7 @@ export type Settings = {
 /**
  * A search kept by a name: the words searched for, and the list they were searched in, an account's, a folder or all accounts'.
  * One saved in an inbox may `split` it: the mail it finds there leaves the inbox's own list for one of its own, which tells
- * of new mail and counts in the Dock only with `notify`. See server/splits.js.
+ * of new mail and counts in the Dock only with `notify`. See server/mail/splits.js.
  */
 export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean }
 /**
@@ -563,7 +563,7 @@ export type VoiceLanguage = 'en' | 'de'
 /** What a language's model is on this Mac, for Apple's recognition. */
 export type ModelStatus = 'installed' | 'downloadable' | 'downloading' | 'unsupported' | 'settings'
 /**
- * Settings → Writing → Dictation, as server/voice.js says: on, the two languages, the engine used and those there are,
+ * Settings → Writing → Dictation, as server/voice/voice.js says: on, the two languages, the engine used and those there are,
  * Apple's recognition as it stands, Whisper's model and which are downloaded, the speech provider with the end of its key
  * (or Settings → AI's, `borrowed`), Tidy up, spoken commands, the seconds sent
  * to a provider this month, and what stands between the user and dictating, `needs`, with `why` in words.
@@ -643,7 +643,7 @@ export type Correspondent = {
   last: string | null
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
-/** A draft kept on this Mac that Drafts has not taken yet, and why not, if it refused; see server/kept.js. */
+/** A draft kept on this Mac that Drafts has not taken yet, and why not, if it refused; see server/mail/kept.js. */
 export type KeptDraft = { id: string; accountId: string; to: string; subject: string; at: string; error: string | null }
 export type Scheduled = {
   snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[] }[]

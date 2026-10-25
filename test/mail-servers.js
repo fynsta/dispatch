@@ -4,7 +4,7 @@ import { ImapFlow } from 'imapflow'
 import { Client } from 'ldapts'
 import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
-import { saveAccount, setSecret } from '../server/accounts.js'
+import { saveAccount, setSecret } from '../server/accounts/accounts.js'
 
 // DISPATCH_TEST_PORTS moves every port by as much, for servers of one's own beside another's (see test/servers.sh).
 const port = (n) => n + (Number(process.env.DISPATCH_TEST_PORTS) || 0)

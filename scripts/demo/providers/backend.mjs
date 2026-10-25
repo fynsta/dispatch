@@ -126,8 +126,8 @@ for (const m of seed.messages ?? []) {
   for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : [])]) host.put(path, all)
 }
 
-const { saveAccount, setSecret, updateSettings } = await import('../../../server/accounts.js')
-const { googleServers, microsoftServers } = await import('../../../server/discover.js')
+const { saveAccount, setSecret, updateSettings } = await import('../../../server/accounts/accounts.js')
+const { googleServers, microsoftServers } = await import('../../../server/accounts/discover.js')
 // Client registrations, which signing in needs; the tokens are the demo's whatever they say.
 const { userData } = await import('../../../test/electron.js')
 writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'demo', clientSecret: 'demo' }, microsoft: { clientId: 'demo' } }))

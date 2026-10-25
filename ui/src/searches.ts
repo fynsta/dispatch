@@ -11,7 +11,7 @@ export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s
 export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && view.account !== FEEDS && view.account !== CONTACTS
 
 /**
- * The splits of an inbox, in order, as server/splits.js has them: the saved searches marked to split it, saved in all
+ * The splits of an inbox, in order, as server/mail/splits.js has them: the saved searches marked to split it, saved in all
  * accounts' inbox or in this account's. All accounts' inbox shows every account's splits, each with that account's mail.
  */
 export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] =>

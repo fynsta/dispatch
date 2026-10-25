@@ -12,7 +12,7 @@ const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.i
 
 /**
  * A new contact, typed in: their name, address and organisation, saved to the place picked, as Save to contacts saves
- * someone you have mail with (server/save-contact.js). What People's find field held starts it, as a name or an address.
+ * someone you have mail with (server/contacts/save-contact.js). What People's find field held starts it, as a name or an address.
  */
 export function NewContactSheet({ places, start = '', onSave, onManage, onClose }: {
   places: ContactPlace[]

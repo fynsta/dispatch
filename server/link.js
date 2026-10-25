@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { DEFAULTS } from './availability.js'
-import { linkId } from './booking.js'
-import * as calendars from './calendars.js'
+import { DEFAULTS } from './calendar/availability.js'
+import { linkId } from './calendar/booking.js'
+import * as calendars from './calendar/calendars.js'
 import {
   calendarChoices,
   getSecret,
@@ -18,7 +18,7 @@ import {
   setSecret,
   settings,
   updateSettings,
-} from './accounts.js'
+} from './accounts/accounts.js'
 import * as log from './log.js'
 import { computer } from './system.js'
 import { t } from './words.js'

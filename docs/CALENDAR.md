@@ -1,10 +1,10 @@
 # Calendar
 
-A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](../server/events.js) writes iCalendar for CalDAV; [gcal.js](../server/gcal.js) and [mscal.js](../server/mscal.js) write through their APIs. It builds on what is already here: [invite.js](../server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](../server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](../server/oauth.js) already gets tokens for further scopes; and [pictures.js](../server/pictures.js) shows how to do without a scope Microsoft refuses.
+A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](../server/calendar/events.js) writes iCalendar for CalDAV; [gcal.js](../server/calendar/gcal.js) and [mscal.js](../server/calendar/mscal.js) write through their APIs. It builds on what is already here: [invite.js](../server/calendar/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](../server/feeds/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](../server/accounts/oauth.js) already gets tokens for further scopes; and [pictures.js](../server/contacts/pictures.js) shows how to do without a scope Microsoft refuses.
 
 ## Where events come from
 
-Each source of calendars is a small provider module with one shape, as [sources.js](../server/sources.js) has for mail and feeds:
+Each source of calendars is a small provider module with one shape, as [sources.js](../server/mail/sources.js) has for mail and feeds:
 
 ```
 { calendars(), changes(calendarId, cursor) → { upserts, deletes, cursor },
@@ -15,7 +15,7 @@ Each source of calendars is a small provider module with one shape, as [sources.
 |---|---|---|---|
 | Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for at sign-in with all the others, on one consent page; an account added before offers to sign in again |
 | Microsoft | Graph `calendarView/delta` | delta link | `Calendars.ReadWrite`, kept apart from mail as `ProfilePhoto.Read.All` is, so mail never waits on it: a token of its own, from a sign-in that asks for it once calendars are wanted |
-| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](../server/discover.js) |
+| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](../server/accounts/discover.js) |
 | Subscriptions (`webcal://`, `.ics` addresses) | HTTP GET with ETag, as feeds are | The whole file | None |
 
 What that means for the order of work:
@@ -32,7 +32,7 @@ A copy, as the mail cache is: the servers have the events, so it can be built ag
 - `occurrences`: `(calendar, event, instance_key, start_utc, end_utc, all_day)`, by start. The UI reads only these.
 - An FTS table over title, location and description, so search finds events too.
 
-**Repeating events.** Google (`singleEvents`) and Graph (`calendarView`) list each occurrence themselves. For CalDAV and subscriptions, a new `server/recur.js` works them out from `RRULE`, `RDATE`, `EXDATE` and the occurrences a `RECURRENCE-ID` changes: DAILY, WEEKLY, MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS. It fills six months back to eighteen ahead, and further when the view goes past that. It is written here rather than taken from a package, as the feed and invitation parsers are, and tested against RFC 5545's examples.
+**Repeating events.** Google (`singleEvents`) and Graph (`calendarView`) list each occurrence themselves. For CalDAV and subscriptions, a new `server/calendar/recur.js` works them out from `RRULE`, `RDATE`, `EXDATE` and the occurrences a `RECURRENCE-ID` changes: DAILY, WEEKLY, MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS. It fills six months back to eighteen ahead, and further when the view goes past that. It is written here rather than taken from a package, as the feed and invitation parsers are, and tested against RFC 5545's examples.
 
 **One parser.** `components()`, `time()` and the time zone rules move from `invite.js` to `ical.js`, which invitations, subscriptions and CalDAV share.
 

@@ -1,4 +1,4 @@
-// The macOS Keychain's certificates for Dispatch, through the Security framework (see server/keychain.js, which runs
+// The macOS Keychain's certificates for Dispatch, through the Security framework (see server/trust/keychain.js, which runs
 // this): the identities there, a certificate with the private key that goes with it, such as Apple's Mail uses, and the
 // two things Dispatch asks of the key: a signature, and opening the key an encrypted message came with. The key never
 // leaves the Keychain, so macOS decides whether Dispatch may use it: it asks the user once, with "Always Allow".

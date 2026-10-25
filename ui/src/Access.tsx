@@ -4,7 +4,7 @@ import { api, type Account, type Permission } from './api'
 import { t } from './i18n'
 
 /*
- * What Google or Microsoft allows an account besides its mail (see server/oauth.js), and signing in again for what it
+ * What Google or Microsoft allows an account besides its mail (see server/accounts/oauth.js), and signing in again for what it
  * doesn't: an account added before Dispatch asked for it, one whose owner unticked it, or one whose organisation's admin
  * approved mail and not the rest. What lacks a permission says so when it is used.
  */

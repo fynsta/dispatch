@@ -4,8 +4,8 @@
 // the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
 // to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
-import { documentOf } from '../../../server/doclinks.js'
-import { PERMISSIONS } from '../../../server/oauth.js'
+import { documentOf } from '../../../server/mail/doclinks.js'
+import { PERMISSIONS } from '../../../server/accounts/oauth.js'
 import { fakeTasks } from '../../../test/fake-tasks.js'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'

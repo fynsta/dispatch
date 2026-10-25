@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAccounts, removeAccount, saveAccount, updateSettings } from './accounts.js'
-import * as cache from './cache.js'
+import { listAccounts, removeAccount, saveAccount, updateSettings } from './accounts/accounts.js'
+import * as cache from './mail/cache.js'
 import * as spotlight from './spotlight.js'
 
 // The stand-in for dispatch-spotlight keeps what it is given in a file of the test's own.

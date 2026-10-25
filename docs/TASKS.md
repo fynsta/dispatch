@@ -42,7 +42,7 @@ deleted here, for every source; To Do makes a task a checklist item the same way
 |---|---|---|---|
 | Google | Tasks API v1, a new `gtasks.js` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
 | Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.js` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
-| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
+| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/calendar/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
 | Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.js` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
 | On this Mac | none: Dispatch's own | none | none |
 
@@ -85,11 +85,11 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - `waiting`: what is to be done at an account's server that can't be reached, in order (see Sync).
 - An FTS table over title and notes.
 
-**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendars.js) shows it): at
+**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendar/calendars.js) shows it): at
 start, every five minutes, and at once after a change made here. A change goes to the source first and the list is
 fetched again, so the copy is always what the source made of it. While the server can't be reached (`unreachable` in
-[reach.js](../server/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
-[outbox.js](../server/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
+[reach.js](../server/mail/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
+[outbox.js](../server/mail/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
 the task to make, change or delete, a task made meanwhile with an ID of its own (`w…`) until the server gives it one
 (`renamed`). Anything changed after waits behind it, and the account's lists are not fetched meanwhile, which would take
 the changes back. Each round, and Fetch again, does what waits in order (`flush`): what the server refuses is dropped and

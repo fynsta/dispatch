@@ -37,7 +37,7 @@ const cleaned = (list: SavedSearch[]) =>
 
 /**
  * Settings → Searches: the saved searches, each with its name, its words and where it searches, to change, make a filter
- * from or remove, and a new one to add. Those saved in an inbox may split it (server/splits.js): the splits come first,
+ * from or remove, and a new one to add. Those saved in an inbox may split it (server/mail/splits.js): the splits come first,
  * in the order they take mail, dragged or moved with ⌥↑ and ⌥↓ by their handle into another, each telling of new mail
  * or not. Saved as the section closes, however it closes, as Writing's snippets are.
  */

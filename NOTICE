@@ -13,20 +13,20 @@ their network users. Set DISPATCH_SOURCE_URL to the source of the running versio
 Offline identity data: Wikidata contributors, CC0 1.0.
 https://www.wikidata.org/wiki/Wikidata:Licensing
 Selection, normalization and current-assertion filtering are by Dispatch.
-server/identity-data.js carries retrieval dates, entity revisions, statement IDs,
+server/trust/data/identity-data.js carries retrieval dates, entity revisions, statement IDs,
 qualifiers, references and source hashes. Reviewed exceptions are identified in
-server/identity-overrides.js and are not a complete ownership registry.
+server/trust/identity-overrides.js and are not a complete ownership registry.
 
 Offline ranking: Majestic Million, Copyright Majestic, CC BY 3.0.
 https://majestic.com/reports/majestic-million
 https://creativecommons.org/licenses/by/3.0/
 Changes: first 20,000 unique registrable sites, IDNA/private-suffix normalization.
-No endorsement by Majestic is implied. server/domain-data.js records the source,
+No endorsement by Majestic is implied. server/trust/data/domain-data.js records the source,
 retrieval date and source hash. Ranking is not ownership or safety evidence.
 
 Unicode confusables: Unicode, Inc., Unicode License v3.
 https://www.unicode.org/license.txt
-server/confusable-data.js includes the full license and version/source hash.
+server/trust/data/confusable-data.js includes the full license and version/source hash.
 Changes: parsed into a JavaScript mapping from the published confusables file.
 
 Public Suffix List via tldts: retain its bundled license and data notices.

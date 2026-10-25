@@ -29,8 +29,8 @@ describe('words', () => {
   // people who book, in their browser's language, from a table of its own.
   const SOURCES = [
     ['main.js', readFileSync(new URL('../main.js', import.meta.url), 'utf8')],
-    ...readdirSync(new URL('.', import.meta.url))
-      .filter((file) => file.endsWith('.js') && !/\.test\.js$|^(words|bookpage|rolldown\.config)\.js$/.test(file))
+    ...readdirSync(new URL('.', import.meta.url), { recursive: true })
+      .filter((file) => file.endsWith('.js') && !/\.test\.js$|(^|\/)(words|bookpage|rolldown\.config)\.js$|^trust\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
@@ -74,11 +74,11 @@ describe('words', () => {
     'no-electron.js: No key to seal passwords with',
     'no-electron.js: The key is ${bytes.length} bytes',
     // What ImapFlow says for a connection gone, which reach.js knows it by.
-    'mail.js: Connection not available',
+    'mail/mail.js: Connection not available',
     // Caught where it is thrown.
-    'smime.js: not signed data',
+    'trust/smime.js: not signed data',
     // A sync of an account taken away ends with it, caught in the syncer, and never shown.
-    'sync.js: The sync was stopped.',
+    'mail/sync.js: The sync was stopped.',
     // The page people book through asks for its times; bookpage.js speaks to them, in their browser's language.
     'index.js: This link is closed.',
   ])

@@ -1,5 +1,5 @@
 /*
- * The composer's text, formatted as it is written. A message is kept and sent as Markdown (server/markdown.js turns it
+ * The composer's text, formatted as it is written. A message is kept and sent as Markdown (server/mail/markdown.js turns it
  * into the HTML that goes out); the editor shows it as what it becomes, with no marks to see. This is the document it
  * edits, and the way between it and the Markdown, both ways, with where each position in one is in the other.
  *
@@ -7,7 +7,7 @@
  * with, and a draft read back is as it was left.
  */
 import { DOMParser as Parser, Fragment, Schema, Slice, type Mark, type Node } from 'prosemirror-model'
-import { BARE_ADDRESS, inline as inlineHtml } from '../../server/markdown.js'
+import { BARE_ADDRESS, inline as inlineHtml } from '../../server/mail/markdown.js'
 
 /** A change to the Markdown: `from`–`to` becomes `insert`, then `select` is selected, in the Markdown that results. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] }
@@ -91,7 +91,7 @@ export const schema = new Schema({
 const { paragraph, heading, blockquote, bullet_list, ordered_list, list_item } = schema.nodes
 export const parser = Parser.fromSchema(schema)
 
-// As server/markdown.js reads them.
+// As server/mail/markdown.js reads them.
 const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
 const QUOTED = /^ {0,3}>/
 const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/

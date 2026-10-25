@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataFile, resetData } from '../../test/electron.js'
+import { jobs, saveAccount, saveJobs, woken } from '../accounts/accounts.js'
+
+const { mail, smtp } = vi.hoisted(() => ({
+  mail: { answeredBySomeone: vi.fn(), sentToInbox: vi.fn(), saveDraft: vi.fn(), setFlag: vi.fn(), restore: vi.fn() },
+  smtp: { send: vi.fn(), compose: vi.fn() },
+}))
+vi.mock('./mail.js', () => mail)
+vi.mock('./send.js', () => smtp)
+
+import * as schedule from './schedule.js'
+
+const NOW = new Date('2026-10-21T10:00:00Z')
+const iso = (ms) => new Date(NOW.getTime() + ms).toISOString()
+const MINUTE = 60_000
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+let account
+let events
+
+const reminder = (fields = {}) => ({ id: 'remind-1', kind: 'remind', at: iso(-MINUTE), accountId: account.id, messageId: '<sent@x>', subject: 'Contract', to: 'anna@example.com', ...fields })
+
+async function begin(list = []) {
+  saveJobs(list)
+  schedule.start((event) => events.push(event))
+  await settle()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  vi.clearAllMocks()
+  events = []
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
+  mail.answeredBySomeone.mockResolvedValue(false)
+  mail.sentToInbox.mockResolvedValue(true)
+  smtp.send.mockResolvedValue()
+})
+
+afterEach(async () => {
+  await settle()
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  resetData()
+})
+
+describe('reminders', () => {
+  it('lists what waits for a reply, and drops a reminder on request', async () => {
+    await begin()
+    schedule.remind(account, { messageId: '<sent@x>', subject: 'Contract', to: 'anna@example.com' }, iso(60 * MINUTE))
+    const [{ id }] = schedule.reminders()
+    expect(schedule.reminders()).toEqual([{ id, at: iso(60 * MINUTE), accountId: account.id, to: 'anna@example.com', subject: 'Contract' }])
+    expect(schedule.unremind(id)).toBe(true)
+    expect(schedule.unremind(id)).toBe(false)
+    expect(jobs()).toEqual([])
+  })
+
+  it('keeps no reminder for a message without a Message-ID', async () => {
+    await begin()
+    schedule.remind(account, { messageId: null }, iso(MINUTE))
+    expect(jobs()).toEqual([])
+  })
+
+  it('brings an unanswered message back to the top of the inbox when it is due, and says so', async () => {
+    await begin([reminder()])
+    expect(mail.sentToInbox).toHaveBeenCalledWith(expect.objectContaining({ id: account.id }), '<sent@x>')
+    expect(woken()).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<sent@x>', at: NOW.toISOString() }])
+    expect(events).toContainEqual({ type: 'notice', text: 'No reply yet to “Contract”; it is back in your inbox.', alert: true })
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+    expect(jobs()).toEqual([])
+  })
+
+  it('just lets go of a reminder whose message was answered', async () => {
+    mail.answeredBySomeone.mockResolvedValue(true)
+    await begin([reminder()])
+    expect(mail.sentToInbox).not.toHaveBeenCalled()
+    expect(events.filter((e) => e.type === 'notice')).toEqual([])
+    expect(jobs()).toEqual([])
+  })
+
+  it('still says so when the sent message cannot be found', async () => {
+    mail.sentToInbox.mockResolvedValue(false)
+    await begin([reminder()])
+    expect(events).toContainEqual({ type: 'notice', text: 'No reply yet to “Contract”.', alert: true })
+    expect(woken()).toEqual([])
+  })
+
+  it('tries again a minute later when the host cannot be reached', async () => {
+    mail.answeredBySomeone.mockRejectedValue(new Error('ECONNREFUSED'))
+    await begin([reminder()])
+    expect(jobs()).toEqual([{ ...reminder(), retry: iso(MINUTE), error: 'ECONNREFUSED' }])
+  })
+
+  it('ends a reminder when someone else answers, not when you do', async () => {
+    await begin([reminder({ at: iso(60 * MINUTE) })])
+    schedule.answered(account, [{ from: { address: 'me@example.com' }, parents: ['<sent@x>'], threadId: null }])
+    expect(jobs()).toHaveLength(1)
+    schedule.answered(account, [{ from: { address: 'anna@example.com' }, parents: ['<other@x>', '<sent@x>'], threadId: null }])
+    expect(jobs()).toEqual([])
+  })
+
+  it('starts a reminder once a scheduled message with one has gone', async () => {
+    const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: 'Later', text: '', attachments: [], remind: iso(3 * 24 * 60 * MINUTE) }
+    await begin([{ id: 'send-1', kind: 'send', at: iso(-MINUTE), draft }])
+    // It went with a Message-ID of its own, chosen for it, which the reminder knows its replies by.
+    const { messageId } = smtp.send.mock.calls[0][1]
+    expect(messageId).toMatch(/^<[\w-]+@example\.com>$/)
+    expect(jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId, subject: 'Later', to: 'anna@example.com' }])
+    expect(dataFile('schedule.json')).toHaveLength(1)
+  })
+})

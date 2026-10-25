@@ -1,4 +1,4 @@
-// dispatch-speech: Apple's speech recognition for Dispatch's dictation, on the Mac (server/voice.js runs it).
+// dispatch-speech: Apple's speech recognition for Dispatch's dictation, on the Mac (server/voice/voice.js runs it).
 //
 //   dispatch-speech status --locales en-US,de-DE   whether it may be used, and each language's model
 //   dispatch-speech authorize                      asks macOS once whether Dispatch may recognise speech, which

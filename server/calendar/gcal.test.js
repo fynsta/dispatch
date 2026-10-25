@@ -1,0 +1,367 @@
+import { mkdtempSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const oauth = vi.hoisted(() => ({
+  accessToken: vi.fn(async () => 'token'),
+  hasScope: vi.fn(async () => true),
+  GOOGLE_CALENDAR_SCOPES: ['calendarlist', 'events'],
+  GMAIL_SETTINGS_SCOPE: 'settings',
+}))
+vi.mock('../accounts/oauth.js', () => oauth)
+
+const { saveAccount, saveCalendarChoices, updateSettings } = await import('../accounts/accounts.js')
+const calendars = await import('./calendars.js')
+const gcal = await import('./gcal.js')
+
+// Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
+// from where it was given, each calendar's its own. `changes` are what came since each token; a token in `gone` is one
+// Google has forgotten.
+let list
+let events
+let changes
+let gone
+let asked
+// Writes are kept in `written`, as { method, path, params, body }, and answered as Google does; those of the method
+// `failing` with an error of Google's own.
+let written = []
+let failing = null
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost')
+  const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  if (req.method !== 'GET') {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null })
+    if (req.method === failing) return send(500, { error: { message: 'Backend Error' } })
+    if (req.method === 'DELETE') return res.writeHead(204).end()
+    return send(200, req.method === 'POST' ? { id: 'made' } : {})
+  }
+  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), auth: req.headers.authorization })
+  const one = decodeURIComponent(url.pathname).match(/^\/calendars\/([^/]+)\/events\/([^/]+)$/)
+  if (one) return send(200, Object.values(events).flat().find((e) => e.id === one[2]) ?? {})
+  if (url.pathname === '/users/me/calendarList') return send(200, { items: list })
+  const match = url.pathname.match(/^\/calendars\/([^/]+)\/events$/)
+  if (!match) return send(404, { error: { message: 'Not found' } })
+  const token = url.searchParams.get('syncToken')
+  if (token && gone.has(token)) return send(410, { error: { message: 'Sync token is no longer valid, a full sync is required.' } })
+  if (token) return send(200, { items: changes[token] ?? [], nextSyncToken: `${token}+` })
+  // The first sync comes in two pages.
+  const all = events[decodeURIComponent(match[1])] ?? []
+  if (!url.searchParams.get('pageToken')) return send(200, { items: all.slice(0, 1), nextPageToken: 'page-2' })
+  return send(200, { items: all.slice(1), nextSyncToken: `sync-1@${decodeURIComponent(match[1])}` })
+})
+
+beforeAll(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  gcal.useApi(`http://127.0.0.1:${server.address().port}`)
+})
+afterAll(() => server.close())
+
+const HOUR = 3600_000
+const soon = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR
+const iso = (ms) => new Date(ms).toISOString()
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+const account = { id: 'g1', kind: 'google', email: 'me@gmail.com', name: 'Me', calendar: { url: 'https://www.googleapis.com/calendar/v3' }, imap: {}, smtp: {} }
+
+// A weekly standup, in UTC so that its weeks are whole weeks of ms, with one occurrence moved and one cancelled, a lunch,
+// and an all-day trip.
+const standup = {
+  id: 'standup',
+  iCalUID: 'standup@google.com',
+  status: 'confirmed',
+  summary: 'Standup',
+  start: { dateTime: iso(soon), timeZone: 'UTC' },
+  end: { dateTime: iso(soon + HOUR / 4), timeZone: 'UTC' },
+  recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4'],
+  hangoutLink: 'https://meet.google.com/abc-defg-hij',
+  organizer: { email: 'anna@example.com', displayName: 'Anna' },
+  attendees: [
+    { email: 'anna@example.com', displayName: 'Anna', responseStatus: 'accepted' },
+    { email: 'me@gmail.com', responseStatus: 'tentative', self: true },
+  ],
+}
+const moved = { id: 'standup_2', recurringEventId: 'standup', iCalUID: 'standup@google.com', status: 'confirmed', summary: 'Standup, later', originalStartTime: { dateTime: iso(soon + 7 * 24 * HOUR), timeZone: 'UTC' }, start: { dateTime: iso(soon + 7 * 24 * HOUR + 2 * HOUR) }, end: { dateTime: iso(soon + 7 * 24 * HOUR + 2.25 * HOUR) } }
+const cancelled = { id: 'standup_3', recurringEventId: 'standup', iCalUID: 'standup@google.com', status: 'cancelled', originalStartTime: { dateTime: iso(soon + 14 * 24 * HOUR), timeZone: 'UTC' } }
+const lunch = { id: 'lunch', iCalUID: 'lunch@google.com', status: 'confirmed', summary: 'Lunch; with Lena, Jonas', location: 'Café Rosa', start: { dateTime: iso(soon + 3 * HOUR) }, end: { dateTime: iso(soon + 4 * HOUR) }, transparency: 'transparent' }
+const day = (ms) => new Date(ms).toLocaleDateString('sv')
+const trip = { id: 'trip', iCalUID: 'trip@google.com', status: 'confirmed', summary: 'Trip', start: { date: day(soon + 2 * 24 * HOUR) }, end: { date: day(soon + 4 * 24 * HOUR) } }
+
+beforeEach(() => {
+  list = [
+    { id: 'me@gmail.com', summary: 'me@gmail.com', summaryOverride: 'Mine', backgroundColor: '#9fe1e7', accessRole: 'owner' },
+    { id: 'en.german#holiday@group.v.calendar.google.com', summary: 'Holidays in Germany', backgroundColor: '#16a765', accessRole: 'reader' },
+  ]
+  events = { 'me@gmail.com': [standup, moved, cancelled, lunch, trip], 'en.german#holiday@group.v.calendar.google.com': [] }
+  changes = {}
+  gone = new Set()
+  asked = []
+  written = []
+  failing = null
+  oauth.hasScope.mockResolvedValue(true)
+  saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
+  calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
+  saveAccount(account)
+})
+afterEach(() => calendars.close())
+
+const summaries = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.between(from, to).map((o) => o.summary)
+
+describe('Google calendars', () => {
+  it('lists the account’s calendars, by the names and colors Google gives them', async () => {
+    expect(await gcal.calendars(account)).toEqual([
+      { remote: 'me@gmail.com', name: 'Mine', color: '#9fe1e7', writable: true },
+      { remote: 'en.german#holiday@group.v.calendar.google.com', name: 'Holidays in Germany', color: '#16a765', writable: false },
+    ])
+    expect(asked[0].auth).toBe('Bearer token')
+  })
+
+  it('shows every page of events the first time, a repeating one with the occurrences it changes', async () => {
+    await calendars.refreshNow()
+    expect(calendars.list().map((c) => [c.name, c.source, c.color])).toEqual([
+      ['Holidays in Germany', 'g1', '#16a765'],
+      ['Mine', 'g1', '#9fe1e7'],
+    ])
+    // Each calendar's events in two pages.
+    expect(asked.filter((a) => a.path.includes('/events')).map((a) => a.params.pageToken ?? 'first')).toEqual(['first', 'page-2', 'first', 'page-2'])
+    // The third standup is cancelled, the second moved two hours on.
+    expect(summaries()).toEqual(['Standup', 'Lunch; with Lena, Jonas', 'Trip', 'Standup, later', 'Standup'])
+    const found = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(found.find((o) => o.summary === 'Standup, later').start).toBe(iso(soon + 7 * 24 * HOUR + 2 * HOUR))
+    expect(found.find((o) => o.summary === 'Lunch; with Lena, Jonas')).toMatchObject({ busy: false, location: 'Café Rosa' })
+    expect(found.find((o) => o.summary === 'Trip')).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR) })
+    // How the account answered, from its own guest line.
+    expect(found[0]).toMatchObject({ answer: 'tentative', repeats: true })
+    expect(calendars.event(found[0].id)).toMatchObject({ meeting: 'https://meet.google.com/abc-defg-hij', organizer: { name: 'Anna', address: 'anna@example.com' } })
+  })
+
+  it('keeps a repeating event at its time in its own zone, across a change to winter time', async () => {
+    // Monday 19 October 2026, 10:00 in Berlin, every week: 08:00 UTC before 25 October and 09:00 after.
+    events['me@gmail.com'] = [{ ...standup, recurrence: ['RRULE:FREQ=WEEKLY'], start: { dateTime: '2026-10-19T10:00:00+02:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-19T10:15:00+02:00', timeZone: 'Europe/Berlin' } }]
+    await calendars.refreshNow()
+    expect(calendars.between(Date.parse('2026-10-18'), Date.parse('2026-11-01')).map((o) => o.start)).toEqual(['2026-10-19T08:00:00.000Z', '2026-10-26T09:00:00.000Z'])
+  })
+
+  it('takes in what changed since its sync token: a new occurrence changed into the event it belongs to, and one deleted', async () => {
+    await calendars.refreshNow()
+    const renamed = { ...moved, id: 'standup_4', summary: 'Standup, short', originalStartTime: { dateTime: iso(soon + 21 * 24 * HOUR), timeZone: 'UTC' }, start: { dateTime: iso(soon + 21 * 24 * HOUR) }, end: { dateTime: iso(soon + 21 * 24 * HOUR + HOUR / 12) } }
+    changes['sync-1@me@gmail.com'] = [renamed, { id: 'lunch', status: 'cancelled' }]
+    expect(await calendars.refreshNow('g1')).toBe(true)
+    expect(asked.some((a) => a.params.syncToken === 'sync-1@me@gmail.com')).toBe(true)
+    expect(summaries()).toEqual(['Standup', 'Trip', 'Standup, later', 'Standup, short'])
+    // The event itself deleted takes its occurrences with it.
+    changes['sync-1@me@gmail.com+'] = [{ id: 'standup', status: 'cancelled' }]
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Trip'])
+  })
+
+  it('leaves out an occurrence cancelled without its event’s iCalendar UID, the first time or since its token', async () => {
+    // Google gives a cancelled occurrence only its ID, its event's and its original start.
+    const { iCalUID: _, ...bare } = cancelled
+    events['me@gmail.com'] = [standup, bare]
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup'])
+    events['me@gmail.com'] = [standup]
+    gone.add('sync-1@me@gmail.com')
+    await calendars.refreshNow('g1')
+    expect(summaries()).toHaveLength(4)
+    changes['sync-1@me@gmail.com'] = [bare]
+    gone.clear()
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup'])
+  })
+
+  it('starts again from nothing when Google has forgotten its token', async () => {
+    await calendars.refreshNow()
+    gone.add('sync-1@me@gmail.com')
+    events['me@gmail.com'] = [trip]
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Trip'])
+  })
+
+  it('asks for another sign-in when the account has not allowed its calendars', async () => {
+    oauth.hasScope.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await expect(gcal.checkAccess(account)).rejects.toMatchObject({ access: 'google', message: 'Dispatch may not read this account’s calendars yet. Sign in again to allow it.' })
+  })
+
+  it('leaves Google accounts whose calendars are not shown alone', async () => {
+    saveAccount({ ...account, calendar: null })
+    await calendars.refreshNow()
+    expect(calendars.list()).toEqual([])
+    expect(asked).toEqual([])
+  })
+})
+
+describe('writing to Google calendars', () => {
+  const calendar = { remote: 'me@gmail.com' }
+
+  it('makes an event, in the zone it was given in, with its guests, its reminder and a Meet link, telling the guests', async () => {
+    await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminders: [15], meeting: true })
+    const [made] = written
+    expect(made).toMatchObject({ method: 'POST', path: '/calendars/me@gmail.com/events', params: { sendUpdates: 'all', conferenceDataVersion: '1' } })
+    expect(made.body).toMatchObject({
+      summary: 'Lunch',
+      location: 'Café Rosa',
+      start: { dateTime: iso(soon), timeZone: 'Europe/Berlin' },
+      end: { dateTime: iso(soon + HOUR), timeZone: 'Europe/Berlin' },
+      attendees: [{ email: 'anna@example.com', displayName: 'Anna' }],
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },
+      conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
+    })
+  })
+
+  it('changes one occurrence by its instance’s ID, or the whole series moved by as much', async () => {
+    const key = iso(soon + 7 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }
+    await gcal.update(account, calendar, resource, { summary: 'Once' }, { which: 'one' })
+    expect(written[0]).toMatchObject({ method: 'PATCH', path: `/calendars/me@gmail.com/events/standup_${new Date(key).toISOString().replace(/[-:]/g, '').replace('.000', '')}`, body: { summary: 'Once' } })
+    await gcal.update(account, calendar, resource, { start: iso(soon + 7 * 24 * HOUR + HOUR), end: iso(soon + 7 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { start: { dateTime: iso(soon + HOUR), timeZone: 'UTC' }, end: { dateTime: iso(soon + 2 * HOUR), timeZone: 'UTC' } } })
+  })
+
+  it('makes an event repeat, its times in a zone, and changes how one repeats keeping the dates it leaves out', async () => {
+    await gcal.create(account, calendar, { summary: 'Yoga', start: iso(soon), end: iso(soon + HOUR), allDay: false, repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(written[0].body).toMatchObject({ recurrence: ['RRULE:FREQ=WEEKLY;COUNT=3'], start: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } })
+    events['me@gmail.com'] = [{ ...standup, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE:20300101T000000Z'] }]
+    const key = iso(soon + 7 * 24 * HOUR)
+    await gcal.update(account, calendar, { href: 'standup', key, was: { start: key, end: key }, repeats: true }, { repeat: 'FREQ=DAILY' }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:20300101T000000Z'] } })
+    await gcal.update(account, calendar, { href: 'standup', key, was: { start: key, end: key }, repeats: true }, { summary: 'Once', repeat: null }, { which: 'one' })
+    expect(written[2].body).toEqual({ summary: 'Once' })
+  })
+
+  it('changes an occurrence and those after it as Google does: the rule ends before it, and a new event repeats from it on', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    await gcal.update(account, calendar, resource, { summary: 'Standup, later', start: iso(soon + 14 * 24 * HOUR + HOUR), end: iso(soon + 14 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'following' })
+    expect(written[0]).toMatchObject({
+      method: 'POST',
+      path: '/calendars/me@gmail.com/events',
+      body: { summary: 'Standup, later', start: { dateTime: iso(soon + 14 * 24 * HOUR + HOUR), timeZone: 'UTC' }, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=2'], attendees: [{ email: 'anna@example.com' }, { email: 'me@gmail.com' }] },
+    })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    // Deleting them ends the rule before it, and from the first, the event goes.
+    await gcal.remove(account, calendar, resource, { which: 'following' })
+    expect(written[2]).toMatchObject({ method: 'PATCH', body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    await gcal.remove(account, calendar, { ...resource, key: iso(soon) }, { which: 'following' })
+    expect(written[3]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/standup' })
+  })
+
+  it('leaves an event whole when changing an occurrence and those after it fails', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    // The new event can't be made: the old one is left as it was.
+    failing = 'POST'
+    await expect(gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })).rejects.toThrow('Backend Error')
+    expect(written.map((w) => w.method)).toEqual(['POST'])
+    // The old one's rule can't be ended: the new one goes again.
+    failing = 'PATCH'
+    written = []
+    await expect(gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })).rejects.toThrow('Backend Error')
+    expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /calendars/me@gmail.com/events', 'PATCH /calendars/me@gmail.com/events/standup', 'DELETE /calendars/me@gmail.com/events/made'])
+  })
+
+  it('moves the weekdays the series’ rule picks when the whole series moves to another day', async () => {
+    events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'], start: { dateTime: '2026-10-26T10:00:00+01:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-26T11:00:00+01:00', timeZone: 'Europe/Berlin' } }]
+    const resource = { href: 'review', key: '2026-11-09T09:00:00.000Z', was: { start: '2026-11-09T09:00:00.000Z', end: '2026-11-09T10:00:00.000Z' }, repeats: true }
+    await gcal.update(account, calendar, resource, { start: '2026-11-10T09:00:00.000Z', end: '2026-11-10T10:00:00.000Z', allDay: false }, { which: 'all' })
+    // The Monday skipped is the Tuesday skipped, so it doesn't come back.
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-27T09:00:00.000Z', timeZone: 'Europe/Berlin' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261103T100000'] })
+    // Later on the same day, the rule stays as it was, and the occurrence skipped is skipped at its new time.
+    await gcal.update(account, calendar, resource, { start: '2026-11-09T11:00:00.000Z', end: '2026-11-09T12:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[1].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T120000'])
+    // Days skipped in UTC, or a series all day, move as far.
+    events['me@gmail.com'][0].recurrence = ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE:20261102T090000Z,20261109T090000Z']
+    await gcal.update(account, calendar, resource, { start: '2026-11-11T09:00:00.000Z', end: '2026-11-11T10:00:00.000Z', allDay: false }, { which: 'all' })
+    expect(written[2].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4', 'EXDATE:20261104T090000Z,20261111T090000Z'])
+    events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO', 'EXDATE;VALUE=DATE:20261102'], start: { date: '2026-10-26' }, end: { date: '2026-10-27' } }]
+    await gcal.update(account, calendar, { href: 'review', key: '2026-11-09', was: { start: '2026-11-09', end: '2026-11-10' }, repeats: true }, { start: '2026-11-12', end: '2026-11-13', allDay: true }, { which: 'all' })
+    expect(written[3].body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;BYDAY=TH', 'EXDATE;VALUE=DATE:20261105'])
+  })
+
+  it('moves a series a day on across the night the clocks go back without moving its time of day', async () => {
+    events['me@gmail.com'] = [{ ...standup, id: 'run', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=SA', 'EXDATE:20261017T080000Z'], start: { dateTime: '2026-10-03T10:00:00+02:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-03T11:00:00+02:00', timeZone: 'Europe/Berlin' } }]
+    const resource = { href: 'run', key: '2026-10-24T08:00:00.000Z', was: { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }, repeats: true }
+    // Saturday 24 October at 10:00 is dragged to Sunday 25 October at 10:00, an hour later in UTC.
+    await gcal.update(account, calendar, resource, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-04T08:00:00.000Z', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-04T09:00:00.000Z' }, recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=SU', 'EXDATE:20261018T080000Z'] })
+  })
+
+  it('repeats a series by the rule given as it moves to another day, or not at all', async () => {
+    const key = iso(soon + 7 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }
+    const later = { start: iso(soon + 8 * 24 * HOUR), end: iso(soon + 8 * 24 * HOUR + HOUR / 4), allDay: false }
+    await gcal.update(account, calendar, resource, { ...later, repeat: 'FREQ=DAILY;COUNT=8' }, { which: 'all' })
+    expect(written[0].body.recurrence).toEqual(['RRULE:FREQ=DAILY;COUNT=8'])
+    await gcal.update(account, calendar, resource, { ...later, repeat: null }, { which: 'all' })
+    expect(written[1].body.recurrence).toEqual([])
+  })
+
+  it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {
+    await gcal.remove(account, calendar, { href: 'lunch', key: iso(soon + 3 * HOUR), repeats: false }, { which: 'one' })
+    expect(written[0]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/lunch', params: { sendUpdates: 'all' } })
+    await gcal.respond(account, calendar, { href: 'standup' }, 'declined')
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'me@gmail.com', responseStatus: 'declined', self: true }] } })
+    await expect(gcal.respond(account, calendar, { href: 'lunch' }, 'accepted')).rejects.toThrow('not invited')
+  })
+
+  it('answers as the address invited, when it is another of the account’s that Google does not mark as its own', async () => {
+    updateSettings({ identities: { g1: [{ name: 'Me at Work', email: 'me@work.example' }] } })
+    events['me@gmail.com'] = [{ ...standup, id: 'aliased', attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'Me@Work.example', responseStatus: 'needsAction' }] }]
+    try {
+      await gcal.respond(account, calendar, { href: 'aliased' }, 'accepted')
+      expect(written[0].body.attendees).toEqual([{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'Me@Work.example', responseStatus: 'accepted' }])
+    } finally {
+      updateSettings({ identities: undefined })
+    }
+  })
+
+  it('takes the guests whose invitation came back off an event without a word before deleting it, telling only the others', async () => {
+    const booked = (...emails) => ({ ...lunch, id: 'booked', organizer: { email: 'me@gmail.com', self: true }, attendees: [{ email: 'me@gmail.com', organizer: true, self: true }, ...emails.map((email) => ({ email }))] })
+    events['me@gmail.com'] = [booked('Typo@test.com')]
+    await gcal.remove(account, calendar, { href: 'booked', repeats: false }, { untold: ['typo@test.com'] })
+    expect(written).toMatchObject([
+      { method: 'PATCH', path: '/calendars/me@gmail.com/events/booked', params: { sendUpdates: 'none' }, body: { attendees: [{ email: 'me@gmail.com', organizer: true, self: true }] } },
+      { method: 'DELETE', path: '/calendars/me@gmail.com/events/booked', params: { sendUpdates: 'none' } },
+    ])
+    written = []
+    events['me@gmail.com'] = [booked('typo@test.com', 'bo@example.com')]
+    await gcal.remove(account, calendar, { href: 'booked', repeats: false }, { untold: ['typo@test.com'] })
+    expect(written.map((w) => [w.method, w.params.sendUpdates, w.body?.attendees?.map((a) => a.email)])).toEqual([
+      ['PATCH', 'none', ['me@gmail.com', 'bo@example.com']],
+      ['DELETE', 'all', undefined],
+    ])
+  })
+
+  it('keeps the reminders Google cannot in Dispatch, which reminds of them here', async () => {
+    await calendars.refreshNow()
+    const shown = () => calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).find((o) => o.summary === 'Trip')
+    // Google answers with what it kept: the day before at 9:00, not 9:00 on the day, after the day has started.
+    events['me@gmail.com'] = events['me@gmail.com'].map((e) => (e.id === 'trip' ? { ...e, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] } } : e))
+    changes['sync-1@me@gmail.com'] = events['me@gmail.com'].filter((e) => e.id === 'trip')
+    await calendars.change(shown().id, { reminders: [-540, 900] })
+    expect(written.find((w) => w.method === 'PATCH').body.reminders).toEqual({ useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] })
+    expect(calendars.event(shown().id).reminders).toEqual([900, -540])
+    const nine = new Date(`${shown().start}T09:00:00`).getTime()
+    expect(calendars.due(nine - 1, nine).map((o) => o.summary)).toEqual(['Trip'])
+    // Taken away, Dispatch lets go of it too.
+    await calendars.change(shown().id, { reminders: [900] })
+    expect(calendars.due(nine - 1, nine)).toEqual([])
+  })
+
+  it('keeps the reminders an event sets itself, and none when it sets none', async () => {
+    events['me@gmail.com'] = [{ ...lunch, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }, { method: 'email', minutes: 60 }] } }, { ...trip, reminders: { useDefault: false } }]
+    await calendars.refreshNow()
+    const shown = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(shown.map((o) => [o.summary, calendars.event(o.id).reminders])).toEqual([
+      ['Lunch; with Lena, Jonas', [30]],
+      ['Trip', []],
+    ])
+  })
+})

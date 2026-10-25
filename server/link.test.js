@@ -2,8 +2,8 @@ import express from 'express'
 import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { jobs, removeAccount, saveAccount, saveCalendarChoices, saveJobs, saveLocalRules, saveMuted, setSecret, settings, updateSettings } from './accounts.js'
-import * as calendars from './calendars.js'
+import { jobs, removeAccount, saveAccount, saveCalendarChoices, saveJobs, saveLocalRules, saveMuted, setSecret, settings, updateSettings } from './accounts/accounts.js'
+import * as calendars from './calendar/calendars.js'
 import * as link from './link.js'
 
 // A Dispatch server as link.js sees it: what it was handed, and what it answers.

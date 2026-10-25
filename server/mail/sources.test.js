@@ -1,0 +1,220 @@
+// Opening a message when the server answers but won't send it, as Gmail hangs up on some ("BYE System Error"): from the
+// copy where it has the message's text or HTML, else saying why in words.
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { simpleParser } from 'mailparser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../../test/electron.js'
+import { FakeHost } from '../../test/fake-imap.js'
+import { saveAccount, setSecret } from '../accounts/accounts.js'
+import * as cache from './cache.js'
+import * as mail from './mail.js'
+import { filesOf, restOf, sourceOf } from './sources.js'
+import * as sync from './sync.js'
+
+vi.mock('imapflow', () => import('../../test/fake-imap.js'))
+
+let host
+let account
+
+beforeEach(() => {
+  resetData()
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sources-')))
+  host = new FakeHost('imap.example.com')
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: { host: 'imap.example.com', port: 993 }, smtp: {} })
+  setSecret(account.id, 'secret')
+})
+
+afterEach(async () => {
+  await mail.forget(account.id)
+  cache.close()
+})
+
+const kept = (uid, fields) => cache.put(account.id, 'INBOX', [{ uid, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [], ...fields }])
+
+describe('a message sent on behalf of another address', () => {
+  it('says who sent it, from its Sender, where that isn’t whom it is from', async () => {
+    host.add('INBOX', { from: 'Support <support@acme.de>', headers: ['Sender: Lena Vogel <lena@acme.de>'] })
+    host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', headers: ['Sender: lena@ACME.de'] })
+    host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>' })
+    const [behalf, herself, plain] = await Promise.all([1, 2, 3].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    expect(behalf.by).toEqual({ name: 'Lena Vogel', address: 'lena@acme.de' })
+    expect(herself.by).toBeUndefined()
+    expect(plain.by).toBeUndefined()
+  })
+})
+
+describe('a message to groups of addresses', () => {
+  it('lists the members of a group as the people it went to, and none for one that names nobody', async () => {
+    host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })
+    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    expect(message.cc.map((p) => p.address)).toEqual(['anna@acme.de', 'ben@acme.de', 'carl@acme.de'])
+  })
+})
+
+describe('a message the server won’t send', () => {
+  it('opens from the copy when the copy has its text', async () => {
+    host.add('INBOX', { subject: 'Hello', body: 'Hi there', unreadable: 'all' })
+    kept(1)
+    cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', text: 'Hi there', offline: true })
+  })
+
+  it('opens from the copy when the server refuses to connect, as Gmail does past its limit, and the copy has its HTML', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    kept(1)
+    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Hi there</p>']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
+  })
+
+  it('still warns of a link whose text is an address on another site', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    kept(1)
+    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({
+      deceptive: [{ href: 'https://evil.example/collect', says: 'paypal.com', goes: 'evil.example' }],
+      offline: true,
+    })
+  })
+
+  it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
+    host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
+    sync.start(() => {})
+    try {
+      await sync.soon(account, 'INBOX')
+    } finally {
+      await sync.stopAll()
+    }
+    await mail.forget(account.id)
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
+  })
+
+  it('says why in words when the copy has only its headers', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    kept(1)
+    await expect(sourceOf(account.id).message('INBOX', 1, { peek: true })).rejects.toThrow(
+      'imap.example.com has too many connections open for me@example.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
+    )
+  })
+})
+
+describe('a page asked for by the copy’s cursor once the copy is gone', () => {
+  // As when the folder's UIDVALIDITY changed while the list was open, and its copy was dropped to be synced again.
+  it('is the end of the list, not an error, for a folder and for a search', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    const source = sourceOf(account.id)
+    await expect(source.page('INBOX', 'cache:2026-10-01T10:00:00.000Z 3')).resolves.toMatchObject({ messages: [], next: null })
+    const at = `cache:${JSON.stringify({ date: '2026-10-01T10:00:00.000Z', uid: 3, folder: 'INBOX', id: null })}`
+    await expect(source.search('INBOX', 'hello', false, at)).resolves.toMatchObject({ messages: [], next: null })
+  })
+})
+
+describe('searching an account', () => {
+  const subjectsOf = (found) => found.messages.map((m) => m.subject).sort()
+
+  it('asks the server for an operator the copy can’t answer, rather than looking for its words', async () => {
+    host.add('INBOX', [{ subject: 'Big', body: 'x'.repeat(4000) }, { subject: 'Small', body: 'hi' }])
+    kept(1, { subject: 'Big' })
+    kept(2, { subject: 'Small' })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'larger:2K'))).toEqual(['Big'])
+    expect(host.called('search').map((c) => c.args[0])).toContainEqual({ larger: 2048 })
+  })
+
+  it('asks the server for an attachment’s name before the copy is complete', async () => {
+    host.add('INBOX', [
+      {
+        subject: 'Report attached',
+        contentType: 'multipart/mixed; boundary="parts"',
+        body: '--parts\r\nContent-Type: text/plain\r\n\r\nHello\r\n--parts\r\nContent-Type: application/pdf; name="report.pdf"\r\nContent-Disposition: attachment; filename="report.pdf"\r\n\r\nPDF content\r\n--parts--',
+      },
+      { subject: 'Nothing attached', body: 'Hello' },
+    ])
+    expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'filename:pdf'))).toEqual(['Report attached'])
+  })
+
+  it('pages the server’s search past its first page, saying how many more there are', async () => {
+    host.add('INBOX', Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, body: 'quarterly numbers' })))
+    const source = sourceOf(account.id)
+    const first = await source.search('INBOX', 'quarterly')
+    expect(first.messages).toHaveLength(50)
+    expect(first.left).toBe(10)
+    const second = await source.search('INBOX', 'quarterly', false, first.next)
+    expect(second).toMatchObject({ next: null, left: 0 })
+    expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
+  })
+
+  it('pages the server’s search of older mail past its first page too', async () => {
+    const old = Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, date: '2024-01-01T10:00:00.000Z' }))
+    host.add('INBOX', old.map((m) => ({ ...m, body: 'quarterly numbers' })))
+    old.forEach((m, i) => kept(i + 1, m))
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    const source = sourceOf(account.id)
+    expect(await source.search('INBOX', 'quarterly')).toMatchObject({ messages: [], deeper: true })
+    const first = await source.search('INBOX', 'quarterly', true)
+    expect(first.messages).toHaveLength(50)
+    expect(first.left).toBe(10)
+    const second = await source.search('INBOX', 'quarterly', true, first.next)
+    expect(second).toMatchObject({ next: null, left: 0 })
+    expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
+  })
+})
+
+describe('the rest of a conversation the list has not loaded', () => {
+  const conversation = () => ({ items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<c@example.com>' }], ids: ['<c@example.com>', '<a@example.com>'], threadId: null })
+  const thread = () => {
+    host.add('INBOX', [
+      { subject: 'Budget', messageId: '<a@example.com>', date: '2026-09-01T10:00:00.000Z' },
+      { subject: 'Other', messageId: '<z@example.com>' },
+      { subject: 'Re: Budget', messageId: '<c@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' },
+    ])
+    host.add('Sent', { subject: 'Re: Budget', messageId: '<b@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' })
+  }
+
+  it('is found in the folder of the messages that are loaded, asking the server of a folder not all kept', async () => {
+    thread()
+    expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
+  })
+
+  it('is found in the copy of a folder it keeps whole', async () => {
+    thread()
+    for (const [uid, messageId, parents] of [[1, '<a@example.com>', []], [3, '<c@example.com>', ['<a@example.com>']]]) kept(uid, { messageId, parents })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    host.down = true
+    expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
+  })
+})
+
+describe('a split by what only the server can tell', () => {
+  const inbox = async () => {
+    host.add('INBOX', [
+      { subject: 'Small', messageId: '<small@example.com>', body: 'Hi' },
+      { subject: 'Large', messageId: '<large@example.com>', body: 'x'.repeat(4000) },
+    ])
+    kept(1, { subject: 'Small', messageId: '<small@example.com>' })
+    kept(2, { subject: 'Large', messageId: '<large@example.com>' })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+  }
+  const split = (homes) => ({ queries: ['larger:2K'], homes, own: [] })
+
+  it('lists the mail the server finds for it, and leaves it out of the inbox’s own list', async () => {
+    await inbox()
+    const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
+    expect(await subjects([0])).toEqual(['Large'])
+    expect(await subjects([-1])).toEqual(['Small'])
+  })
+})
+
+describe('the files of a message that names none', () => {
+  it('calls an attached message by its subject, as an .eml file, and the rest by their place', async () => {
+    const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Files', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See attached.', '--b', 'Content-Type: message/rfc822', '', 'From: Inner <inner@example.org>', 'Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?= aus Köln', 'Content-Type: text/plain', '', 'Inner body', '--b', 'Content-Type: application/octet-stream', 'Content-Transfer-Encoding: base64', '', 'AAAA', '--b--', ''].join('\r\n')
+    const parsed = await simpleParser(Buffer.from(raw))
+    expect(filesOf(parsed, null, null, null).map((f) => f.filename)).toEqual(['Grüße aus Köln.eml', 'attachment-2'])
+  })
+})

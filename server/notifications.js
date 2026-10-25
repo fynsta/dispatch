@@ -4,7 +4,7 @@
  * account, unless set otherwise; `vips` are the addresses whose mail always notifies.
  */
 
-import { splitOf } from './splits.js'
+import { splitOf } from './mail/splits.js'
 
 /** Whether an address is one of the user's VIPs. */
 export const isVip = ({ notifications = {} }, address) => Boolean(address) && (notifications.vips ?? []).includes(address.toLowerCase())
