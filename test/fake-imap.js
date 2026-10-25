@@ -138,7 +138,8 @@ export class FakeHost {
   }
 
   addFolder({ path, specialUse, flags = [] }) {
-    this.mailboxes.set(path, { path, name: path.split('/').at(-1), specialUse, flags, messages: [], nextUid: 1 })
+    // `uidValidity` is the folder's generation: a folder made anew has another, and its UIDs start again from 1.
+    this.mailboxes.set(path, { path, name: path.split('/').at(-1), specialUse, flags, messages: [], nextUid: 1, uidValidity: 1n })
   }
 
   box(path) {
@@ -246,7 +247,7 @@ export class FakeImapFlow extends EventEmitter {
 
   select(path) {
     const box = this.host.box(path)
-    if (this.mailbox?.path !== path) this.mailbox = { path, exists: box.messages.length }
+    if (this.mailbox?.path !== path) this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity }
     return this.mailbox
   }
 
@@ -273,7 +274,7 @@ export class FakeImapFlow extends EventEmitter {
     }
     this.watching = path
     const box = this.host.box(path)
-    this.mailbox = { path, exists: box.messages.length, uidValidity: 1n, uidNext: box.nextUid }
+    this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity, uidNext: box.nextUid }
     return this.mailbox
   }
 
@@ -291,7 +292,7 @@ export class FakeImapFlow extends EventEmitter {
     this.record('status', path, query)
     const messages = this.host.messages(path)
     const box = this.host.box(path)
-    return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length, uidNext: box.nextUid, uidValidity: 1n }
+    return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length, uidNext: box.nextUid, uidValidity: box.uidValidity }
   }
 
   /** The messages a sequence set names, by UID or by sequence number. */
@@ -494,7 +495,7 @@ export class FakeImapFlow extends EventEmitter {
   async append(path, content, flags = [], idate) {
     this.record('append', path, content, flags)
     const message = this.host.add(path, { source: content, flags, internalDate: idate })
-    return this.host.uidplus ? { destination: path, uid: message.uid } : { destination: path }
+    return this.host.uidplus ? { destination: path, uid: message.uid, uidValidity: this.host.box(path).uidValidity } : { destination: path }
   }
 }
 

@@ -334,7 +334,8 @@ export type Draft = {
   /** Whether it asks for a read receipt, to the address it is from. */
   receipt?: boolean
 }
-export type Saved = { accountId: string; folder: string; uid: number | null }
+/** Where a draft is saved; `uidvalidity` is the folder's generation the UID was given in. */
+export type Saved = { accountId: string; folder: string; uid: number | null; uidvalidity?: string }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }

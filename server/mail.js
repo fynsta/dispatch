@@ -1363,20 +1363,31 @@ export async function saveToSent(account, raw) {
   if (sent) await (await imap(account)).append(sent, raw, ['\\Seen'])
 }
 
-/** Saves a draft to the Drafts folder, in place of its earlier version `previous` ({ folder, uid }), and returns where it is. */
+/**
+ * Saves a draft to the Drafts folder, in place of its earlier version `previous` ({ folder, uid, uidvalidity }), and
+ * returns where it is.
+ */
 export async function saveDraft(account, raw, previous) {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw noFolder(account, 'drafts')
-  const { uid } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
+  const { uid, uidValidity } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
-  return { folder, uid: uid ?? null }
+  return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
 }
 
-/** Deletes a saved draft. Gmail would keep a message deleted from Drafts in All Mail, so there it goes through Trash. */
-export async function discardDraft(account, { folder, uid }) {
+/**
+ * Deletes a saved draft. Gmail would keep a message deleted from Drafts in All Mail, so there it goes through Trash.
+ * With `uidvalidity`, only while the folder is still the one the UID was given in: in one made anew, it is another message.
+ */
+export async function discardDraft(account, { folder, uid, uidvalidity }) {
   if (!uid) return
   const trash = account.kind === 'google' ? await folderFor(account, 'trash') : null
-  const moved = await inMailbox(account, folder, async (client) => (trash ? moveOn(client, String(uid), trash) : expunge(client, [Number(uid)])))
+  let anew = false
+  const moved = await inMailbox(account, folder, async (client) => {
+    if ((anew = Boolean(uidvalidity) && String(client.mailbox.uidValidity) !== String(uidvalidity))) return
+    return trash ? moveOn(client, String(uid), trash) : expunge(client, [Number(uid)])
+  })
+  if (anew) return log.warn('drafts: the folder was made anew, so the draft is no longer there to delete', { ...about(account), folder })
   cache.remove(account.id, folder, [Number(uid)])
   // Out of Drafts it is discarded; one left in Gmail's Trash goes from there in 30 days.
   const inTrash = trash ? moved.uidMap?.get(Number(uid)) : undefined

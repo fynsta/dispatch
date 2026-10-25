@@ -216,7 +216,7 @@ describe('mail against Dovecot', () => {
 
   it('saves a draft, replaces it, and discards it', async () => {
     const first = await mail.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen' })), null)
-    expect(first).toEqual({ folder: 'Drafts', uid: expect.any(Number) })
+    expect(first).toEqual({ folder: 'Drafts', uid: expect.any(Number), uidvalidity: expect.any(String) })
     const flags = await flagsOf('Drafts', first.uid)
     expect([...flags].sort()).toEqual(['\\Draft', '\\Seen'])
 

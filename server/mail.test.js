@@ -1188,7 +1188,7 @@ describe('sent mail and drafts', () => {
 
   it('saves a draft, read, in Drafts and says where', async () => {
     const account = imapAccount()
-    expect(await mail.saveDraft(account, raw, null)).toEqual({ folder: 'Drafts', uid: 1 })
+    expect(await mail.saveDraft(account, raw, null)).toEqual({ folder: 'Drafts', uid: 1, uidvalidity: '1' })
     expect([...host.messages('Drafts')[0].flags]).toEqual(['\\Draft', '\\Seen'])
   })
 
@@ -1196,8 +1196,18 @@ describe('sent mail and drafts', () => {
     const account = imapAccount()
     const first = await mail.saveDraft(account, raw, null)
     const second = await mail.saveDraft(account, raw, first)
-    expect(second).toEqual({ folder: 'Drafts', uid: 2 })
+    expect(second).toEqual({ folder: 'Drafts', uid: 2, uidvalidity: '1' })
     expect(host.messages('Drafts').map((m) => m.uid)).toEqual([2])
+  })
+
+  it('leaves another draft be that has the earlier version’s UID in a Drafts made anew', async () => {
+    const account = imapAccount()
+    const first = await mail.saveDraft(account, raw, null)
+    // The server made Drafts anew (another UIDVALIDITY), and its UIDs start again: UID 1 is now another draft.
+    Object.assign(host.box('Drafts'), { messages: [], nextUid: 1, uidValidity: 2n })
+    const other = host.add('Drafts', { subject: 'Another draft' })
+    await mail.saveDraft(account, raw, first)
+    expect(host.messages('Drafts')).toContain(other)
   })
 
   it('gives no UID where the host does not say it', async () => {

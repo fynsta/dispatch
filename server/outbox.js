@@ -180,7 +180,7 @@ export async function discard(account, saved) {
   if (!saved?.uid) return
   if (await now(account, () => mail.discardDraft(account, saved))) return
   cache.remove(account.id, saved.folder, [Number(saved.uid)])
-  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid), uidvalidity: validity(account.id, saved.folder) })
+  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid), uidvalidity: saved.uidvalidity ?? validity(account.id, saved.folder) })
 }
 
 /** The account's Snoozed folder, as mail.snoozeFolder finds or makes it; the first time offline, made once the server answers. */

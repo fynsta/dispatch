@@ -1045,6 +1045,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/draft', async (req, res) => {
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
+    // The UID is the copy's, of the folder as it was then: in one made anew, it is another message's.
+    const uidvalidity = cache.folder(account, folder)?.uidvalidity
     // As people type them: Carla <carla@example.com>, with the name in quotes only where it needs them, as "Weber, Jonas".
     const person = ({ name, address }) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
     const list = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v]).filter((v) => v.address).map(person).join(', ')
@@ -1077,7 +1079,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
       // Encrypted when it was saved, it goes on being so.
       ...(parsed.security?.encrypted?.ok && { encrypt: true }),
-      saved: { accountId: account, folder, uid: Number(uid) },
+      saved: { accountId: account, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },
     })
   })
 

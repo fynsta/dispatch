@@ -129,12 +129,12 @@ describe('the backend against Dovecot and Mailpit', () => {
   it('saves a draft, carries on with it, and discards it', async () => {
     const draft = { accountId: account.id, to: 'Carla Gomez <carla@example.com>', cc: '', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen', attachments: [] }
     const saved = await api('drafts', draft)
-    expect(saved).toEqual({ accountId: account.id, folder: 'Drafts', uid: expect.any(Number) })
+    expect(saved).toEqual({ accountId: account.id, folder: 'Drafts', uid: expect.any(Number), uidvalidity: expect.any(String) })
     const again = await api('drafts', { ...draft, text: 'Sunscreen, hat', saved })
     expect((await folder('Drafts')).map((m) => m.uid)).toEqual([again.uid])
 
     const opened = await api(`draft?${query({ account: account.id, folder: 'Drafts', uid: again.uid })}`)
-    expect(opened).toMatchObject({ to: 'Carla Gomez <carla@example.com>', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen, hat', saved: again })
+    expect(opened).toMatchObject({ to: 'Carla Gomez <carla@example.com>', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen, hat', saved: { accountId: account.id, folder: 'Drafts', uid: again.uid } })
 
     await api('drafts/discard', again)
     expect(await folder('Drafts')).toEqual([])
