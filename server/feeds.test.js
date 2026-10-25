@@ -2,10 +2,19 @@ import { mkdtempSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync as Sqlite } from 'node:sqlite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as feeds from './feeds.js'
+import { fold } from './fold.js'
 import { setLanguage } from './words.js'
+
+// The tests' own handles on feeds.db know `fold`, which its triggers use, as feeds.js gives its own.
+class DatabaseSync extends Sqlite {
+  constructor(...args) {
+    super(...args)
+    this.function('fold', { deterministic: true }, (text) => (text == null ? null : fold(text)))
+  }
+}
 
 // A web server for feeds: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -629,6 +638,16 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.search('INBOX', 'from:nobody', now))).toEqual([])
     expect(subjects(feeds.search('INBOX', '"words of post 2" OR -is:unread', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(feeds.search('INBOX', 'from:nobody OR label:x', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
+  })
+
+  it('finds German words as typed with ä, ö, ü and ß or with ae, oe, ue and ss, in words, subject: and from:', async () => {
+    pages['/de.xml'] = {
+      body: `<?xml version="1.0"?><rss version="2.0"><channel><title>Süddeutsche</title><link>${base}/</link>
+        <item><title>Grüße aus Zürich</title><link>${base}/de/1</link><guid>de-1</guid><pubDate>${new Date(Date.UTC(2026, 9, 3, 8)).toUTCString()}</pubDate><description>An der Hauptstraße</description></item></channel></rss>`,
+    }
+    const de = await feeds.subscribe(`${base}/de.xml`)
+    for (const q of ['zuerich', 'zurich', 'zürich', 'hauptstrasse', 'hauptstraße', 'subject:gruesse', 'subject:grüße', 'from:sueddeutsche', 'from:süddeutsche']) expect(subjects(feeds.search(de.id, q)), q).toEqual(['Grüße aus Zürich'])
+    expect(feeds.search(de.id, 'zuerichs')).toEqual([])
   })
 
   it('keeps an item a month after it is read, however old its post is', () => {

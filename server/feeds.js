@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { fold as folded, variants } from './fold.js'
 import * as log from './log.js'
 import { reachesInternet } from './public-only.js'
 import { ago, clauses, day } from './query.js'
@@ -21,7 +22,21 @@ import { t } from './words.js'
  */
 
 export const ID = 'feeds'
-const VERSION = 11
+const VERSION = 12
+// The full-text index and the triggers that keep it in step with `items`. What goes in is folded (see fold.js), as what is
+// looked for is, so ß finds ss and ue finds ü, which the tokenizer's own folding of accents doesn't.
+const ITEM_TEXT = `
+  CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
+  CREATE TRIGGER items_added AFTER INSERT ON items BEGIN
+    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, fold(new.title), fold(new.author), fold(new.text));
+  END;
+  CREATE TRIGGER items_removed AFTER DELETE ON items BEGIN
+    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, fold(old.title), fold(old.author), fold(old.text));
+  END;
+  CREATE TRIGGER items_changed AFTER UPDATE OF title, author, text ON items BEGIN
+    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, fold(old.title), fold(old.author), fold(old.text));
+    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, fold(new.title), fold(new.author), fold(new.text));
+  END;`
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -60,17 +75,7 @@ const SCHEMA = `
   );
   CREATE INDEX items_by_date ON items (forgotten, date DESC, uid DESC);
   CREATE INDEX items_by_feed ON items (feed, forgotten, date DESC, uid DESC);
-  CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
-  CREATE TRIGGER items_added AFTER INSERT ON items BEGIN
-    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
-  END;
-  CREATE TRIGGER items_removed AFTER DELETE ON items BEGIN
-    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, old.title, old.author, old.text);
-  END;
-  CREATE TRIGGER items_changed AFTER UPDATE OF title, author, text ON items BEGIN
-    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, old.title, old.author, old.text);
-    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
-  END;
+  ${ITEM_TEXT}
 `
 // The changes from each version to the next, run in order on a database of an older one: [`SQL that makes version 2`, …],
 // or a function given the database where SQL alone cannot say it.
@@ -127,6 +132,10 @@ const MIGRATIONS = [
     if (!db.prepare('PRAGMA table_info(items)').all().some((c) => c.name === 'read_at')) db.exec('ALTER TABLE items ADD COLUMN read_at TEXT')
     db.exec("UPDATE items SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE seen = 1 AND forgotten = 0")
   },
+  // 12: the index holds folded text, ß as ss and the like: made again from the items kept.
+  `DROP TRIGGER IF EXISTS items_added; DROP TRIGGER IF EXISTS items_removed; DROP TRIGGER IF EXISTS items_changed; DROP TABLE IF EXISTS item_text;
+   ${ITEM_TEXT}
+   INSERT INTO item_text (rowid, title, author, text) SELECT uid, fold(title), fold(author), fold(text) FROM items;`,
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day. A site may ask for longer:
@@ -164,6 +173,7 @@ export function open(dir = app.getPath('userData')) {
   const file = join(dir, 'feeds.db')
   db = new DatabaseSync(file)
   chmodSync(file, 0o600)
+  db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > VERSION) {
@@ -799,15 +809,21 @@ function term({ key, value, raw }, now) {
   if (!value) return null
   switch (key) {
     case null: {
-      const list = value.match(/[\p{L}\p{N}]+/gu) ?? []
-      if (!list.length) return null
+      // The index holds folded text, so what is looked for is folded as it was, and again as typed with ae, oe and ue.
+      const lists = variants(value).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
+      if (!lists[0].length) return null
       const prefix = !raw.replace(/^-/, '').startsWith('"')
-      return { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`] }
+      const match = lists.map((list) => `(${prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`})`).join(' OR ')
+      return { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [match] }
     }
-    case 'from':
-      return { sql: "(feeds.title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\' OR feeds.url LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
-    case 'subject':
-      return { sql: "items.title LIKE ? ESCAPE '\\'", params: [like(value)] }
+    case 'from': {
+      const likes = variants(value).map(like)
+      return { sql: `(${['feeds.title', 'author', 'feeds.url'].flatMap((c) => likes.map(() => `fold(${c}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: ['feeds.title', 'author', 'feeds.url'].flatMap(() => likes) }
+    }
+    case 'subject': {
+      const likes = variants(value).map(like)
+      return { sql: `(${likes.map(() => "fold(items.title) LIKE ? ESCAPE '\\'").join(' OR ')})`, params: likes }
+    }
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null
