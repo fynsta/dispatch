@@ -1,0 +1,107 @@
+import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.js'
+import * as cache from '../mail/cache.js'
+import * as addressBooks from '../contacts/addressbooks.js'
+import { block, unblock } from '../mail/block.js'
+import * as mail from '../mail/mail.js'
+import { contactsOf, personOf, suggestionsOf } from '../contacts/person.js'
+import { changeGroup, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.js'
+import * as pictures from '../contacts/pictures.js'
+import { saveContact } from '../contacts/save-contact.js'
+import { t } from '../words.js'
+import { perAccount } from './shared.js'
+
+/** People: contacts, pictures, the person panel, groups, blocking, address books and directories. */
+export function peopleRoutes(app) {
+  // People to suggest as recipients, the most written to first.
+  // Accounts whose inbox is all in the copy suggest from all their mail there; the rest from their newest 500 messages, over IMAP.
+  app.get('/api/contacts', async (req, res) => {
+    const accounts = listAccounts()
+    const own = new Set(accounts.map((a) => a.email))
+    const copied = accounts.filter((a) => cache.folder(a.id, 'INBOX')?.complete)
+    const people = new Map()
+    const fetched = await perAccount('contacts', accounts.filter((a) => !copied.includes(a)), async (account) => ({ people: await mail.contacts(account) }))
+    for (const result of [...(copied.length ? [{ people: await suggestionsOf(copied) }] : []), ...fetched]) {
+      for (const person of result.people ?? []) {
+        if (own.has(person.address)) continue
+        const known = people.get(person.address)
+        people.set(person.address, known ? { ...known, name: known.name || person.name, weight: known.weight + person.weight } : person)
+      }
+    }
+    res.json([...people.values()].sort((a, b) => b.weight - a.weight))
+  })
+
+  // The picture of whoever has `address`: Google's, which the UI is sent on to, or Microsoft's, which needs the account's token
+  // and so comes from here. Without one the UI keeps the initials.
+  app.get('/api/picture', async (req, res) => {
+    const picture = await pictures.pictureOf(String(req.query.address ?? ''))
+    // Not finding one is kept for a while too, so that a list of people the server knows none of doesn't ask for each again.
+    if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
+    res.set('cache-control', 'private, max-age=3600')
+    if (picture.url) res.redirect(picture.url)
+    else res.type(picture.type).send(picture.data)
+  })
+
+  // Who someone is and what you have to do with each other, for the person panel; see person.js.
+  app.get('/api/person', async (req, res) => {
+    const address = String(req.query.address ?? '')
+    if (!address.includes('@')) return res.status(400).json({ error: t('That is no address.') })
+    res.json(await personOf(address))
+  })
+
+  // Blocking someone sends their mail to Trash in every account, by a filter; see block.js.
+  app.post('/api/block', async (req, res) => res.json(await block(String(req.body.address ?? ''))))
+
+  app.post('/api/unblock', async (req, res) => res.json(await unblock(String(req.body.address ?? ''))))
+
+  // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
+  app.get('/api/people', async (req, res) => res.json(await contactsOf()))
+
+  // The groups kept among the contacts, Google's labels and CardDAV books' groups, to write to all at once; see groups.js.
+  app.get('/api/groups', async (req, res) => res.json(await contactGroups()))
+
+  // Addresses the mail server sends on to many, Microsoft's groups and distribution lists and directories' groups, and
+  // who is in one where a directory says; see groups.js.
+  app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
+  // A new contact group, and who is in one changed; see groups.js.
+  app.post('/api/groups', async (req, res) => res.json({ id: await newGroup(req.body.place, req.body.name) }))
+  app.post('/api/groups/members', async (req, res) => (await changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
+  app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
+
+  // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
+  app.post('/api/contacts/save', async (req, res) => {
+    const { accountId, bookId, address, name, organization } = req.body
+    await saveContact(bookId ? { book: String(bookId) } : getAccount(accountId), { address, name, organization })
+    res.json({ saved: true })
+  })
+
+  // Address books beside the accounts' contacts, CardDAV and LDAP, to add, read again and remove; see addressbooks.js.
+  // What they hold shows through People, the person panel and the suggestions, as the accounts' contacts do.
+  app.get('/api/address-books', (req, res) => res.json(addressBooks.list()))
+
+  // The contacts that come with Google and Microsoft accounts, as the same sheet lists them: how many, or what went wrong,
+  // or that the account hasn't allowed them; and reading an account's again.
+  app.get('/api/account-contacts', async (req, res) => res.json(await pictures.accountContacts()))
+
+  app.post('/api/account-contacts/:id/refresh', async (req, res) => res.json(await pictures.readContactsAgain(getAccount(req.params.id))))
+
+  app.post('/api/address-books', async (req, res) => {
+    const { kind, url, username, password, base, account } = req.body
+    res.json(await addressBooks.add({ kind, url, username, password, base, account }))
+  })
+
+  app.post('/api/address-books/:id/refresh', async (req, res) => res.json(await addressBooks.refresh(req.params.id)))
+
+  // An IMAP account's own, once removed, isn't read again on its own.
+  app.delete('/api/address-books/:id', (req, res) => {
+    const owner = addressBooks.list().find((b) => b.id === req.params.id)?.account
+    addressBooks.remove(req.params.id)
+    if (owner && listAccounts().some((a) => a.id === owner)) saveAccount({ ...getAccount(owner), contacts: null })
+    res.json({})
+  })
+
+  // The people in the LDAP directories whose name or address has every word typed, for suggestions and People's filter.
+  app.get('/api/directory', async (req, res) => {
+    const text = String(req.query.q ?? '').trim()
+    res.json(text.length < 2 ? [] : await addressBooks.search(text))
+  })
+}

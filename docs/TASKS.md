@@ -158,7 +158,7 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
 | Store, sync round, writing, links to mail | `tasks.js` (beside `calendars.js`) | `api.ts` (types) |
 | Providers | `gtasks.js`, `mstodo.js`; for CalDAV, `taskLists` in `caldav.js`, `readTodo` in `ical.js`, VTODOs written by `todos.js` | |
 | Permissions | `oauth.js`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
-| Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `index.js`; `{ type: 'tasks' }` on `/api/events` | |
+| Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `server/routes/tasks.js`; `{ type: 'tasks' }` on `/api/events` | |
 | View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |
 | Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
 | Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
