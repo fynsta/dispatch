@@ -1,7 +1,7 @@
 import type { Command } from './components/Palette'
 
 /**
- * The words people look for ⌘K's commands by that their names don't show, by the command's ID in `App.tsx`, in English
+ * The words people look for ⌘K's commands by that their names don't show, by the command's ID in `app/commands.tsx`, in English
  * and German. A word of the same group of `WORDS` in `meaning.ts` finds a command already; these are what is its own.
  */
 const ALSO: Record<string, string> = {

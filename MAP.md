@@ -53,8 +53,9 @@ The UI's files are named by their folder in `ui/src/` in the same way:
   secrets sealed with `DISPATCH_KEY`). It serves the UI only with `DISPATCH_UI=1`. Without Docker: `deploy/` (the systemd
   unit, nginx passing on only what a linked Mac calls and `/book`) and `scripts/deploy-server.sh`.
 - `ui/src/App.tsx`: the whole screen: what it shows (the view, the search, the overlay, the panels' sizes), events from
-  the server (`onEvent`), keyboard dispatch (`runShortcut`), palette commands (`runCommand`, `commands`), and the layout
-  (`return (` near the end). Each part's state and actions are a hook or a set of functions in `ui/src/app/`, handed
+  the server (`onEvent`), keyboard dispatch (`runShortcut`, which `shortcut` in `app/shortcuts.ts` does), palette
+  commands (`runCommand`, and `commands` from `appCommands` in `app/commands.tsx`), and the layout (`return (` near the
+  end). Each part's state and actions are a hook or a set of functions in `ui/src/app/`, handed
   what they share (`Shared` in `app/shared.ts`: the accounts, the settings, `notify`, the overlay, Undo):
   `useMailList.ts` (the list, its pages, the selection, the conversation read), `useTriage.ts` (done, delete, move,
   labels, star, mute, snooze, unsubscribe, dragging rows, a row's menu), `useCompose.ts` (the composer, replies,
@@ -197,7 +198,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
 
 ## Keys, palette, settings, look
 
-- Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `App.tsx` (`runShortcut`),
+- Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `app/shortcuts.ts` (`shortcut`, through `runShortcut` in `App.tsx`),
   listed in `components/Shortcuts.tsx` (the ? sheet), rebound in `settings/KeySettings.tsx`. Off the Mac, `keyOf` takes Ctrl for ⌘ and
   `shown` writes keys as Windows and Linux say them.
 - Windows and Linux: `ui/src/platform.ts` (`system`, `computer` for "this Mac", the words that differ; `i18n.test.ts` fails on "this Mac" or the Dock named outside them) and `server/system.js` (`here`, `computer`);
@@ -206,7 +207,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
   (`keyring`); S/MIME without macOS's `security` in `server/trust/smime.js` (`trustedByRoots`).
 - Updating itself, on Windows and as an AppImage (not on a Mac yet, which wants a Developer ID): `server/updates.js` (electron-updater, set up in `main.js` `updating`, Help → Check for Updates…), `/api/desktop/updates`, 'update' events; `GeneralSettings` and `update-check` / `update-install` in `App.tsx`. Released by a `v*` tag in `.github/workflows/ci.yml`, to the GitHub release `build.publish` names.
 - Command palette: `components/Palette.tsx` draws it and remembers what was run after what was typed (`picks`, in local storage);
-  the commands are built in `App.tsx` (`runCommand`, `commands`, which takes each part's own from its hook in `app/`:
+  the commands are built in `app/commands.tsx` (`appCommands`, run by `runCommand` in `App.tsx`; it takes each part's own from its hook in `app/`:
   `calendar.commands`, `tasks.commands`, `searchCommands`, …), with the words each is looked for by in
   `commandWords.ts` (`ALSO`, by command ID: a new command gets a line there). Finding by meaning, word groups in English
   and German, near spellings and the ranking: `meaning.ts` (`rank`, `WORDS`), which Settings' search uses too.

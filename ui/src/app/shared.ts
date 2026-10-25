@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { itemOf, type Account, type Folder, type Person, type Settings, type Summary, type TaskList } from '../api'
+import { itemOf, type Account, type Folder, type Person, type Settings, type Summary, type TaskList, type Updates } from '../api'
 import { startOfDay } from '../calendar/calendar'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
@@ -8,6 +8,13 @@ import { describe, type Choice } from '../times'
 
 // What App.tsx keeps for the whole screen and hands the parts of it in this folder: each part's state and actions are a
 // hook of their own (useCalendar, useTasks, …), given what they share through `Shared`.
+
+/** What the app offers beyond the browser; see /api/desktop. */
+export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
+
+// The sidebar as icons only, which it snaps to when dragged narrower than SIDEBAR_SNAP; between the two, no size reads well.
+export const SIDEBAR_RAIL = 60
+export const SIDEBAR_SNAP = 130
 
 export type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
