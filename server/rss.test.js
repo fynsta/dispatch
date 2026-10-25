@@ -558,6 +558,15 @@ describe('OPML', () => {
   })
 })
 
+describe('empty elements', () => {
+  it('leaves out an empty item or entry and reads the others', () => {
+    const rss = '<rss version="2.0"><channel><title>T</title><item><title>a</title><link>https://ex.com/a</link></item><item/></channel></rss>'
+    expect(readFeed(rss, 'https://ex.com/feed').items.map((i) => i.title)).toEqual(['a'])
+    const atom = '<feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><entry><title>a</title><id>1</id><link href="https://ex.com/a"/></entry><entry/></feed>'
+    expect(readFeed(atom, 'https://ex.com/feed').items.map((i) => i.title)).toEqual(['a'])
+  })
+})
+
 describe('text of HTML', () => {
   it('keeps the words and the breaks between blocks, and leaves out scripts and styles', () => {
     expect(textFromHtml('<style>p{}</style><p>One&nbsp;two</p><p>Three<br>four &#8212; &hellip;</p><script>x()</script>')).toBe('One two\nThree\nfour — …')

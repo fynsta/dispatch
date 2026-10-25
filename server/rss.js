@@ -125,7 +125,8 @@ function readRss(channel, items, url) {
     icon: absolute(textOf(channel.image?.url), url),
     // How long the feed may be kept before it is fetched again, as RSS's <ttl> says it in minutes.
     ...(ttl > 0 && { ttl: ttl * 60_000 }),
-    items: items.map((item) => {
+    // An empty <item/> comes as '', which says nothing and is left out.
+    items: items.filter((item) => item && typeof item === 'object').map((item) => {
       // A guid is the item's page unless it says it is no permalink, as RSS has it; a guid that is no web address is none.
       const guid = [item.guid].flat()[0]
       const permalink = String(guid?.['@isPermaLink'] ?? 'true').toLowerCase() !== 'false' && /^https?:\/\//i.test(textOf(guid).trim()) ? textOf(guid) : ''
@@ -151,7 +152,7 @@ function readAtom(feed, url) {
     title: clean(atomText(feed.title)) || hostOf(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(feed.icon) || textOf(feed.logo), url),
-    items: (feed.entry ?? []).map((e) => {
+    items: (feed.entry ?? []).filter((e) => e && typeof e === 'object').map((e) => {
       const alternate = absolute(linkOf(e.link), siteUrl ?? url)
       // A post about a page elsewhere, as Daring Fireball's linked ones are, has that page as its alternate link and
       // itself as a related one on its own site: the item is the post, and links to the page.
