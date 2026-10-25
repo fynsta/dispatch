@@ -114,11 +114,12 @@ async function sync(account, calendar, token) {
  */
 function resourceOf(href, events, stored) {
   const vevents = new Map()
-  for (const old of stored ? (components(stored)[0]?.children ?? []).filter((c) => c.name === 'VEVENT') : []) {
-    vevents.set(first(old, 'RECURRENCE-ID')?.value ?? '', block(old))
-  }
+  const kept = stored ? (components(stored)[0]?.children ?? []).filter((c) => c.name === 'VEVENT') : []
+  for (const old of kept) vevents.set(first(old, 'RECURRENCE-ID')?.value ?? '', block(old))
+  // A cancelled occurrence may come without its event's UID, which it needs to be one of its occurrences.
+  const uid = events.find((e) => e.iCalUID)?.iCalUID ?? (kept[0] && first(kept[0], 'UID')?.value) ?? href
   for (const event of events) {
-    const lines = veventOf(event)
+    const lines = veventOf({ iCalUID: uid, ...event })
     vevents.set(event.recurringEventId ? recurrenceOf(event).split(':').pop() : '', lines)
   }
   if (!vevents.size) return null

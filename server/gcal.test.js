@@ -153,6 +153,22 @@ describe('Google calendars', () => {
     expect(summaries()).toEqual(['Trip'])
   })
 
+  it('leaves out an occurrence cancelled without its event’s iCalendar UID, the first time or since its token', async () => {
+    // Google gives a cancelled occurrence only its ID, its event's and its original start.
+    const { iCalUID: _, ...bare } = cancelled
+    events['me@gmail.com'] = [standup, bare]
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup'])
+    events['me@gmail.com'] = [standup]
+    gone.add('sync-1@me@gmail.com')
+    await calendars.refreshNow('g1')
+    expect(summaries()).toHaveLength(4)
+    changes['sync-1@me@gmail.com'] = [bare]
+    gone.clear()
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup'])
+  })
+
   it('starts again from nothing when Google has forgotten its token', async () => {
     await calendars.refreshNow()
     gone.add('sync-1@me@gmail.com')
