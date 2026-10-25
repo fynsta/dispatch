@@ -187,6 +187,17 @@ describe('saving', () => {
     expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
   })
 
+  it.each([
+    ['a quote written in a new message', '> These notes must survive closing'],
+    ['words below the signature', '\n\n-- \nMe\nThese notes must survive closing'],
+  ])('saves %s, with nothing else written', async (_, text) => {
+    const { server, onClose } = open({ kept: 'k1', text: '\n\n-- \nMe' }, { signatures: { a1: 'Me' } })
+    type(body(), text)
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0]?.result })
+    expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual([text])
+  })
+
   it('saves a reply sent to someone else with nothing written, as that was written', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>' })

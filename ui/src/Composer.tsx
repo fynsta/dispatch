@@ -416,11 +416,15 @@ export function Composer(props: Props) {
   /**
    * Nothing written yet: no recipients, subject or files, and no text but a signature and what it quotes or forwards,
    * whichever account or address it goes from (picking another changes only that). A reply's or forward's recipients
-   * and subject, as it opened with them, were not written either, nor is the quote below it.
+   * and subject, as it opened with them, were not written either, nor is the quote below it. Words below the signature
+   * were, and in a new message, a quote.
    */
   const isEmpty = (d: Draft) => {
-    const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || (Boolean(initial.inReplyTo || initial.forwarding) && d[field] === initial[field])
-    return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim() || !ownText(d.text).trim())
+    const answering = Boolean(initial.inReplyTo || initial.forwarding)
+    const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || (answering && d[field] === initial[field])
+    const signature = signatureBlock(signatureOf(signatures, d.accountId, d.from))
+    const text = signature ? d.text.replace(signature, '') : d.text
+    return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signature.trim() || !(answering ? ownText(text) : text).trim())
   }
 
   // A change to the message answers what was asked about it.
