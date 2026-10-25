@@ -37,6 +37,8 @@ const stored = (): Language | undefined => {
 // Kept in the browser too, so a window shows in its language from its first frame, before the settings have come.
 let current: Language = stored() ?? systemLanguage()
 let chosen: Language | 'system' = stored() ?? 'system'
+// The page says so too, for the voice a screen reader reads it with.
+if (typeof document !== 'undefined') document.documentElement.lang = current
 const listeners = new Set<() => void>()
 
 /** Shows the app in `language`, or the system's for 'system' or nothing, as Settings says. */

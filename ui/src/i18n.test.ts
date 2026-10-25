@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage, t, tn, tx } from './i18n'
 import { GERMAN, TABLES } from './locales/de'
 
@@ -20,6 +20,17 @@ describe('t', () => {
     expect(tn(1, '{n} message', '{n} messages')).toBe('1 message')
     expect(tn(3, '{n} message', '{n} messages')).toBe('3 messages')
     expect(tx('Press {key} now', { key: 'K' })).toEqual(['Press ', 'K', ' now'])
+  })
+})
+
+describe('the document’s language', () => {
+  it('is the one shown from the first frame, not only once it changes', async () => {
+    localStorage.setItem('dispatch.language', 'de')
+    document.documentElement.lang = 'en'
+    vi.resetModules()
+    await import('./i18n')
+    expect(document.documentElement.lang).toBe('de')
+    localStorage.removeItem('dispatch.language')
   })
 })
 
