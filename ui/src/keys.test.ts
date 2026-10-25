@@ -11,6 +11,14 @@ describe('a key pressed', () => {
     expect(down('J')).toBe('⇧J')
   })
 
+  it('is the letter itself with Caps Lock on, which sends a capital without ⇧', () => {
+    const caps: Partial<KeyboardEvent> = { getModifierState: (m) => m === 'CapsLock' }
+    expect(down('J', { ...caps, code: 'KeyJ' })).toBe('J')
+    // ⇧ with Caps Lock on sends a small letter, with ⇧ up.
+    expect(down('j', { ...caps, shiftKey: true })).toBe('⇧J')
+    expect(lookup(DEFAULT_KEYMAP, down('J', { ...caps, code: 'KeyJ' })!, 'list')).toBe('next')
+  })
+
   it('has its modifiers in the Mac’s order', () => {
     expect(down('s', { metaKey: true, ctrlKey: true })).toBe('⌃⌘S')
     expect(down('u', { metaKey: true, altKey: true, code: 'KeyU' })).toBe('⌥⌘U')

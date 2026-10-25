@@ -250,7 +250,7 @@ const NAMES: Record<string, string> = {
  * character keyboards type with it, such as [ on a German one, is that character; with a letter, the letter. Off the
  * Mac, Ctrl is ⌘ and the Windows or Super key ⌃, and AltGr, which Windows reports as Ctrl and Alt, types as ⌥ does.
  */
-export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, onMac = mac): string | null {
+export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'> & Partial<Pick<KeyboardEvent, 'getModifierState'>>, onMac = mac): string | null {
   const letter = /^Key([A-Z])$/.exec(e.code ?? '')
   const digit = /^Digit(\d)$/.exec(e.code ?? '')
   // ⌥ with some letters starts an accent on a Mac, ⌥U ¨ for one, which the key then reports as Dead.
@@ -264,7 +264,8 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
   else if (e.key === 'Dead') key = letter![1]
   else if (/^[a-z]$/i.test(e.key)) {
     key = e.key.toUpperCase()
-    shift ||= e.key !== e.key.toLowerCase()
+    // A capital is ⇧'s, unless Caps Lock made it: that sends 'J' with ⇧ up for the J key, and J is still J.
+    shift ||= e.key !== e.key.toLowerCase() && !(e.getModifierState?.('CapsLock') ?? false)
   } else if (/^F\d+$/.test(e.key)) key = e.key
   else if (alt && /^[\x21-\x7e]$/.test(e.key) && !/^[a-z\d]$/i.test(e.key)) {
     key = e.key
