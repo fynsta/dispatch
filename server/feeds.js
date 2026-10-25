@@ -522,6 +522,9 @@ async function getImage(url, own) {
 
 /** Text in the charset its Content-Type names, or its XML declaration, else UTF-8. */
 function decode(bytes, type) {
+  // A byte order mark says it, whatever else does: UTF-16 has no ASCII declaration to read.
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
   const head = bytes.subarray(0, 200).toString('latin1')
   const charset = type?.match(/charset\s*=\s*"?([\w-]+)/i)?.[1] ?? head.match(/^<\?xml[^>]*encoding\s*=\s*["']([\w-]+)/i)?.[1] ?? 'utf-8'
   try {

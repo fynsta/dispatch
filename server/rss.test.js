@@ -236,6 +236,11 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
       ['Di, 03 Mär 2026 08:00:00 +0100', '2026-03-03T07:00:00.000Z'],
       ['mié, 23 dic 2026 16:52:56 +0100', '2026-12-23T15:52:56.000Z'],
       ['vr, 23 mei 2026 16:52:56 +0200', '2026-05-23T14:52:56.000Z'],
+      // A comment after the zone, and offsets as UTC+2 and +01.
+      ['Tue, 20 Oct 2026 10:00:00 -0500 (EST)', '2026-10-20T15:00:00.000Z'],
+      ['Tue, 20 Oct 2026 10:00:00 UTC+2', '2026-10-20T08:00:00.000Z'],
+      ['Tue, 20 Oct 2026 10:00:00 GMT+0530', '2026-10-20T04:30:00.000Z'],
+      ['2026-10-20T10:00:00+01', '2026-10-20T09:00:00.000Z'],
       // Without a zone, as UTC, wherever this Mac is.
       ['2004-07-08 23:56:58', '2004-07-08T23:56:58.000Z'],
       ['2004-07-08 23:56:58.0', '2004-07-08T23:56:58.000Z'],
@@ -249,6 +254,23 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
       ['soon', null],
     ])
       expect(dateOf(text), text).toBe(expected)
+  })
+
+  it('takes an item’s page from its link, not from an Atom link element written before it', () => {
+    const feed = readFeed(
+      '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>T</title><atom:link rel="self" href="https://ex.org/feed"/><link>https://ex.org/</link><item><atom:link rel="replies" href="https://ex.org/c"/><title>A</title><link>https://ex.org/a</link><guid>a</guid></item></channel></rss>',
+      'https://ex.org/feed',
+    )
+    expect(feed.siteUrl).toBe('https://ex.org/')
+    expect(feed.items[0].link).toBe('https://ex.org/a')
+  })
+
+  it('takes an Atom entry’s page, not a copy of it as data, for its link', () => {
+    const [entry] = readFeed(
+      atom(`<entry><id>1</id><title>X</title><link rel="alternate" type="application/json" href="https://ex.org/x.json"/><link rel="alternate" type="text/html" href="https://ex.org/x"/></entry>`),
+      'https://ex.org/feed',
+    ).items
+    expect(entry.link).toBe('https://ex.org/x')
   })
 
   it('leaves out what links carry for tracking, but keeps knowing an item by the link it came with', () => {

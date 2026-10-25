@@ -102,6 +102,12 @@ describe('following feeds', () => {
     expect((await feeds.subscribe(`${base}/latin.xml`)).title).toBe('Café')
   })
 
+  it('reads a feed in UTF-16 by its byte order mark', async () => {
+    const wide = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<?xml version="1.0" encoding="UTF-16"?><rss><channel><title>Gr\xfc\xdfe</title></channel></rss>', 'utf16le')])
+    pages['/wide.xml'] = { body: wide, type: 'application/xml' }
+    expect((await feeds.subscribe(`${base}/wide.xml`)).title).toBe('Grüße')
+  })
+
   it('brings what is new when fetched again, and asks only whether it changed', async () => {
     pages['/feed.xml'] = { body: rss(3), etag: '"v1"' }
     const { id } = await feeds.subscribe(`${base}/feed.xml`)

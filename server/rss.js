@@ -115,7 +115,9 @@ function distinct(items) {
 }
 
 function readRss(channel, items, url) {
-  const siteUrl = absolute(textOf(channel.link?.find((l) => typeof l !== 'object' || !l['@rel'])), url)
+  // The link is the one with a web address as its text, not an Atom link element, which has lost its prefix (see `unprefixed`).
+  const pageLink = (links) => textOf(links?.find((l) => typeof l !== 'object' || (l['#text'] && !l['@rel'])))
+  const siteUrl = absolute(pageLink(channel.link), url)
   const ttl = Number(textOf(channel.ttl))
   return {
     title: clean(said(channel.title)) || hostOf(siteUrl ?? url),
@@ -127,7 +129,7 @@ function readRss(channel, items, url) {
       // A guid is the item's page unless it says it is no permalink, as RSS has it; a guid that is no web address is none.
       const guid = [item.guid].flat()[0]
       const permalink = String(guid?.['@isPermaLink'] ?? 'true').toLowerCase() !== 'false' && /^https?:\/\//i.test(textOf(guid).trim()) ? textOf(guid) : ''
-      const link = absolute(textOf(item.link?.[0]) || permalink, siteUrl ?? url)
+      const link = absolute(pageLink(item.link) || permalink, siteUrl ?? url)
       const summary = textFromHtml(said(item['itunes:summary']))
       const html = said(item['content:encoded']) || said(item.description) || said(item['dc:description']) || (summary && plainHtml(summary)) || media(item, link)
       const title = clean(said(item.title) || said(item['dc:title']))
@@ -599,9 +601,10 @@ const atomText = (value) => {
   return type === 'html' ? said(value) : escape(said(value))
 }
 
-/** The page an Atom feed or entry links to: its alternate link, or a link without a rel. */
+/** The page an Atom feed or entry links to: its alternate link, a page rather than a copy as JSON or other data, or a link without a rel. */
 function linkOf(links = []) {
-  const link = links.find((l) => l['@rel'] === 'alternate') ?? links.find((l) => !l['@rel'])
+  const alternates = links.filter((l) => l['@rel'] === 'alternate')
+  const link = alternates.find((l) => !l['@type'] || /html/i.test(l['@type'])) ?? alternates[0] ?? links.find((l) => !l['@rel'])
   return link?.['@href'] ?? null
 }
 
@@ -642,20 +645,23 @@ function hostOf(url) {
 function when(text) {
   const value = text?.trim() ?? ''
   if (!value) return null
-  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})([.,]\d+)?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i)
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})([.,]\d+)?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i)
   const time = iso ? isoTime(iso) : Date.parse(rfc822(value))
   if (Number.isNaN(time) || new Date(time).getUTCFullYear() < 1990 || time > Date.now() + 366 * 24 * 3600_000) return null
   return new Date(time).toISOString()
 }
 
 function isoTime([, year, month, day, hour = '00', minute = '00', second = '00', fraction = '', zone = 'Z']) {
-  const offset = zone.toUpperCase() === 'Z' ? 'Z' : zone.replace(/^([+-]\d{2}):?(\d{2})$/, '$1:$2')
+  const offset = zone.toUpperCase() === 'Z' ? 'Z' : zone.replace(/^([+-]\d{2}):?(\d{2})?$/, (_, h, m = '00') => `${h}:${m}`)
   return Date.parse(`${year}-${month}-${day}T${hour.padStart(2, '0')}:${minute}:${second}${fraction.replace(',', '.')}${offset}`)
 }
 
 /** An RFC 822 date as Date reads it: its weekday left out, its month in English, its zone as an offset, UTC where it names none. */
 function rfc822(value) {
   const words = value
+    // A comment, as "(EST)" after an offset, says nothing more; UTC+2 and GMT+0200 are offsets.
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\b(?:UTC|GMT|UT)\s*([+-])(\d{1,2})(?::?(\d{2}))?\b/i, (_, sign, h, m = '00') => `${sign}${h.padStart(2, '0')}${m}`)
     .replace(/^[\p{L}.]+,\s*/u, '')
     .replace(/\bEtc\/(GMT|UTC)\b/i, '$1')
     .replace(/\b(\d{1,2})\.(?=\s)/g, '$1')
