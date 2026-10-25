@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedLinks, iconLinks, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, opmlFolders, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -513,7 +513,6 @@ describe('OPML', () => {
           </outline>
         </outline>
         <outline type="rss" text="Again" xmlUrl="https://ars.example/feed"/>
-        <outline type="rss" text="Not on the web" xmlUrl="file:///etc/feed"/>
       </body></opml>`
     expect(readOpml(opml)).toEqual([
       { url: 'https://ars.example/feed', title: 'Ars & more', folder: 'Tech' },
@@ -525,6 +524,20 @@ describe('OPML', () => {
       { url: 'https://loose.example/rss', title: 'Loose', folder: null },
     ])
     expect(() => readOpml('<rss></rss>')).toThrow('That is not an OPML file.')
+  })
+
+  it('lists a feed: address as the web address it stands for, and one it cannot follow as a feed, not a folder', () => {
+    const opml = `<opml><body>
+      <outline type="rss" text="Feed scheme" xmlUrl="feed://one.example/rss"/>
+      <outline type="rss" text="Feed https" xmlUrl="feed:https://two.example/rss"/>
+      <outline type="rss" text="Odd scheme" xmlUrl="ftp://three.example/rss"/>
+    </body></opml>`
+    expect(readOpml(opml)).toEqual([
+      { url: 'https://one.example/rss', title: 'Feed scheme', folder: null },
+      { url: 'https://two.example/rss', title: 'Feed https', folder: null },
+      { url: 'ftp://three.example/rss', title: 'Odd scheme', folder: null },
+    ])
+    expect(opmlFolders(opml)).toEqual([])
   })
 
   it('writes OPML that reads back as it was', () => {

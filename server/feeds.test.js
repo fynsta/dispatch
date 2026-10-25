@@ -740,6 +740,15 @@ describe('OPML', () => {
     expect(await feeds.importOpml(opml)).toEqual({ added: 0, known: 1, failed: [] })
   })
 
+  it('follows a feed:// outline, and lists one it cannot follow as failed, making no folder of it', async () => {
+    pages['/a.xml'] = { body: rss(2, 1, 'A') }
+    const opml = `<opml version="2.0"><body>
+      <outline type="rss" text="A" xmlUrl="feed:${base}/a.xml"/>
+      <outline type="rss" text="Odd" xmlUrl="ftp://odd.example/rss"/></body></opml>`
+    expect(await feeds.importOpml(opml)).toEqual({ added: 1, known: 0, failed: [{ url: 'ftp://odd.example/rss', title: 'Odd', error: 'Feeds come from http and https addresses only.' }] })
+    expect(feeds.folders().filter((f) => f.role === 'folder')).toEqual([])
+  })
+
   it('makes the folders an OPML file has, those with no feed too, so that what is given comes back whole', async () => {
     feeds.addFolder('Empty')
     const given = feeds.exportOpml()

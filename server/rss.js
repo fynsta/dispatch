@@ -295,7 +295,10 @@ function parseOpml(text) {
   const folders = new Set()
   const walk = (outlines = [], folder = null) => {
     for (const o of outlines) {
-      const url = absolute(o['@xmlUrl'] ?? o['@xmlurl'], undefined)
+      // An outline that names a feed is one, even where its address can't be followed: it is left as written, for
+      // following it to say why not, rather than taken for a folder.
+      const given = String(o['@xmlUrl'] ?? o['@xmlurl'] ?? '').trim()
+      const url = given ? (absolute(given.replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')) ?? given) : null
       if (url && !found.has(url)) found.set(url, { url, title: titleOf(o), folder })
       const name = url ? null : titleOf(o) || null
       if (!folder && name && !o['@type']) folders.add(name)
