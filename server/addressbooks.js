@@ -45,9 +45,12 @@ export async function add({ kind, url = '', username = '', password = '', base =
   if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Give the username and password the contacts server signs in with.'))
   if (kind === 'ldap' && !/^ldaps?:\/\//i.test(url)) url = `ldaps://${url}`
   const owner = account ? getAccount(account) : null
-  // The same sign-in at a CardDAV host, or the same directory, is the same book.
-  const same = addressBooks().find((b) => b.kind === kind && (owner ? b.account === owner.id : !b.account && b.username === (username || null) && (kind === 'carddav' || b.url === url)))
-  const book = { id: same?.id ?? `book-${randomUUID()}`, kind, username: owner ? null : username || null, account: owner?.id ?? null, base: base || null }
+  // The same sign-in at a CardDAV host, or the same directory (and base, where one is given), is the same book; a server
+  // named is another host than the one a book was found at, as one username may sign in at several.
+  const host = kind === 'carddav' && url ? hostOf(/^[a-z]+:\/\//i.test(url) ? url : `https://${url}`) : null
+  const sameServer = (b) => (kind === 'carddav' ? !host || b.site === host || hostOf(b.url) === host : b.url === url && (!base || b.base === base))
+  const same = addressBooks().find((b) => b.kind === kind && (owner ? b.account === owner.id : !b.account && b.username === (username || null) && sameServer(b)))
+  const book = { id: same?.id ?? `book-${randomUUID()}`, kind, username: owner ? null : username || null, account: owner?.id ?? null, base: base || null, ...(kind === 'carddav' && { site: host ?? same?.site ?? null }) }
   // Tried with the new password before it replaces the one kept.
   const trial = { ...book, id: `${book.id}-trying` }
   if (password) setSecret(trial.id, password)
