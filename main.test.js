@@ -88,10 +88,12 @@ vi.mock('electron', () => {
         printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
         print: vi.fn((options, done) => (this.printed = done)),
         setZoomLevel: vi.fn(),
+        reload: vi.fn(),
       }
       // Its own events, such as close, with a way to stop them as Electron's do.
       this.events = {}
       this.on = (event, handler) => (this.events[event] = handler)
+      this.once = this.on
       this.removeListener = (event, handler) => this.events[event] === handler && delete this.events[event]
       this.emit = (event) => {
         const e = { prevented: false, preventDefault: () => (e.prevented = true) }
@@ -104,7 +106,13 @@ vi.mock('electron', () => {
       this.destroyed = false
       this.isDestroyed = () => this.destroyed
       this.destroy = vi.fn(() => ((this.destroyed = true), this.events.closed?.()))
-      this.show = vi.fn()
+      this.visible = options?.show !== false
+      this.isVisible = () => this.visible
+      this.show = vi.fn(() => (this.visible = true))
+      this.hide = vi.fn(() => (this.visible = false))
+      this.fullScreen = false
+      this.isFullScreen = () => this.fullScreen
+      this.setFullScreen = vi.fn((on) => ((this.fullScreen = on), on || this.events['leave-full-screen']?.()))
       this.focus = vi.fn()
       this.previewFile = vi.fn()
       this.setOverlayIcon = vi.fn()
@@ -236,6 +244,47 @@ describe('starting', () => {
     fake.windows.length = 0
     fake.appHandlers.activate()
     expect(fake.windows).toHaveLength(1)
+  })
+
+  it('hides the last whole window when it is closed, and shows it again from the Dock as it was', async () => {
+    await launch()
+    const [window] = fake.windows
+    expect(window.emit('close').prevented).toBe(true)
+    expect(window.visible).toBe(false)
+    fake.appHandlers.activate()
+    expect(fake.windows).toEqual([window])
+    expect(window.visible).toBe(true)
+    expect(window.loadURL).toHaveBeenCalledTimes(1)
+    expect(window.webContents.reload).not.toHaveBeenCalled()
+  })
+
+  it('leaves full screen before hiding the window', async () => {
+    await launch()
+    const [window] = fake.windows
+    window.fullScreen = true
+    expect(window.emit('close').prevented).toBe(true)
+    expect(window.setFullScreen).toHaveBeenCalledWith(false)
+    expect(window.visible).toBe(false)
+  })
+
+  it('closes a window showing one thing alone, and every one when quitting', async () => {
+    await launch()
+    const [first] = fake.windows
+    fake.options.desktop.windows.view('v1', 'dispatch://tasks')
+    expect(fake.windows[1].emit('close').prevented).toBe(false)
+    fake.appHandlers['before-quit']()
+    expect(first.emit('close').prevented).toBe(false)
+  })
+
+  it('closes the last window where nothing keeps Dispatch running, and hides it in the tray', async () => {
+    fake.noTray = true
+    await launch({ system: 'linux' })
+    expect(fake.windows[0].emit('close').prevented).toBe(false)
+    fake.reset()
+    await launch({ system: 'win32' })
+    expect(fake.windows[0].emit('close').prevented).toBe(true)
+    fake.tray.handlers.click()
+    expect(fake.windows[0].visible).toBe(true)
   })
 
   it('keeps running with every window closed on a Mac', async () => {

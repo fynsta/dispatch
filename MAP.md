@@ -9,7 +9,8 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 ## The three parts
 
 - `main.js`: the Electron app. Windows (`openWindow`, each main window known to the server by an ID, and `show`, which
-  hands what the app is told to the one in front; drafts in their own `openDraft`), the menu (`setMenu`),
+  hands what the app is told to the one in front; `keepHidden`, the last whole one hidden on ⌘W rather than closed, so
+  it comes back at once and as it was; drafts in their own `openDraft`), the menu (`setMenu`),
   notifications and replies typed into them (`notify`), mailto:/dispatch: links (`show`), Quick Look, printing and
   Save as PDF (`print`, `printToFolder`). Tests: `main.test.js`.
 - `server/index.js`: the local HTTP server, `startServer`. Every `/api/…` route, the `/api/events` stream the UI

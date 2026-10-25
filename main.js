@@ -158,12 +158,29 @@ function openWindow({ id = randomUUID(), link, told = false } = {}) {
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
+  window.on('close', (event) => keepHidden(window, event))
+  // Windows logs off or shuts down without before-quit, and a window kept would hold that up.
+  window.on('query-session-end', () => (quitting = true))
   window.on('closed', () => mains.delete(window))
   window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
   if (link && !told) server.tell({ type: 'link', url: link }, id)
   if (windows && badged) window.setOverlayIcon(dot(), badgeWords(badged))
   return window
 }
+
+/**
+ * Closing the last whole main window hides it where Dispatch keeps running without one (the Dock, the tray), so it comes
+ * back at once and as it was, rather than loading afresh. Out of full screen first, which would otherwise leave its space
+ * behind.
+ */
+function keepHidden(window, event) {
+  if (quitting || (!mac && !tray) || focused.has(window) || mainWindows().some((w) => w !== window && !focused.has(w))) return
+  event.preventDefault()
+  if (!window.isFullScreen()) return window.hide()
+  window.once('leave-full-screen', () => window.hide())
+  window.setFullScreen(false)
+}
+const visibleMain = () => mainWindows().some((w) => w.isVisible())
 
 /**
  * Links in mail open in the browser, never inside the app, and only web links do: a mailto: link starts a message in
@@ -814,7 +831,7 @@ app.whenReady().then(async () => {
           open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
           // The default browser's name: Chrome comes forward despite being asked not to, which Settings → Feeds says.
           browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
-          windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
+          windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
           reading: mac ? reading : undefined,
           microphoneSettings: (what) => {
@@ -838,7 +855,7 @@ app.whenReady().then(async () => {
   if (!mac) keepInTray()
   show(launchedBy)
   launchedBy = null
-  app.on('activate', () => mainWindows().length || openWindow())
+  app.on('activate', () => visibleMain() || show())
 })
 
 // Dictation's microphone, the first time ⌘D is pressed: macOS asks once, with the Info.plist's words, and then says what
