@@ -47,7 +47,9 @@ const REMOTE = /^\s*(?:https?:)?\/\//i
 // Backgrounds from the web, which load as images do: a table's or a cell's `background`, and CSS's url(), in a style
 // attribute or a style sheet; the address in group 1 or 2.
 const BACKGROUND = /\bbackground\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
-const URL_OF = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*?))\s*\)/gi
+// Written so that nothing can be matched two ways, which keeps mail with an unclosed url( from taking time quadratic or
+// worse: an unquoted address runs to the next ) and may not hold a ( or a quote, and its trailing blanks are left to the reader (`unentity` trims).
+const URL_OF = /url\((?:\s*"([^"]*)"\s*|\s*'([^']*)'\s*|([^()'"]*))\)/gi
 // An address as HTML writes it in an attribute: & as &amp; or &#38;, and quoted, in a style, by &quot;.
 const unentity = (text: string) => text.replace(/&quot;|&#0*34;/gi, '').replace(/&amp;|&#0*38;|&#x0*26;/gi, '&').trim()
 

@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { backArrows, keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { backArrows, hasRemoteContent, keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
 import { keyOf } from './keys'
 import { threadsOf } from './threads'
 
@@ -445,6 +445,27 @@ describe('a message', () => {
     expect(await screen.findByRole('link', { name: /invoice\.zip/ })).toHaveAttribute('title', 'Password-protected: nothing has checked what is in it')
     expect(screen.getByLabelText('Password-protected')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveAttribute('title')
+  })
+})
+
+describe('looking for remote content', () => {
+  it('finds what mail would load, and not what it only says', () => {
+    expect(hasRemoteContent('<img src="https://x.example/a.png">')).toBe(true)
+    expect(hasRemoteContent('<img src = \'//x.example/a.png\'>')).toBe(true)
+    expect(hasRemoteContent('<div style="background: url( "https://x.example/a.png" )">')).toBe(true)
+    expect(hasRemoteContent('<link rel="stylesheet" href="https://x.example/a.css">')).toBe(true)
+    expect(hasRemoteContent('<img src="cid:logo"><p>src=https://x.example</p>')).toBe(true)
+    expect(hasRemoteContent('<img src="data:image/png;base64,AAAA">')).toBe(false)
+  })
+
+  it.each([
+    ['src= and spaces', `<img src=${' '.repeat(40_000)}`],
+    ['url( and spaces', `<p style="background:url(${' '.repeat(40_000)}`],
+    ['many <link without >', '<link '.repeat(20_000)],
+  ])('looks through %s in linear time', (_name, html) => {
+    const start = performance.now()
+    hasRemoteContent(html)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
 

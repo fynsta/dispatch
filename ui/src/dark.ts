@@ -35,13 +35,13 @@ function roleOf(property: string): Role | null {
 }
 
 /** The colours in declarations, in a style attribute or a whole style sheet, whose selectors and at-rules this leaves alone. */
-const turnStyle = (css: string) => css.replace(/([\w-]+)(\s*:\s*)([^;{}]+)/g, (all, property: string, colon: string, value: string) => {
+const turnStyle = (css: string) => css.replace(/(?<![\w-])([\w-]+)(\s*:\s*)([^;{}]+)/g, (all, property: string, colon: string, value: string) => {
   const role = roleOf(property)
   return role ? property + colon + turn(value, role) : all
 })
 
 // Colours in a value, past addresses and quoted names; a named colour is a word of its own, not part of a class or an ID.
-const TOKEN = /url\([^)]*\)|"[^"]*"|'[^']*'|#[0-9a-f]+\b|\b(?:rgba?|hsla?)\([^)]*\)|(?<![\w.#-])[a-z]+(?![\w-])/gi
+const TOKEN = /url\([^()]*\)|"[^"]*"|'[^']*'|#[0-9a-f]+\b|\b(?:rgba?|hsla?)\([^()]*\)|(?<![\w.#-])[a-z]+(?![\w-])/gi
 
 function turn(value: string, role: Role) {
   return value.replace(TOKEN, (token) => {

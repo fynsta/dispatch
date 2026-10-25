@@ -108,3 +108,19 @@ describe('imagesOff', () => {
     ])
   })
 })
+
+describe('mail built to make the scan slow', () => {
+  const took = (work: () => unknown) => {
+    const start = performance.now()
+    work()
+    return performance.now() - start
+  }
+
+  it.each([
+    ['url( and spaces to the end', `<div style="background:url(${' '.repeat(4_000)}`],
+    ['many url( without a )', `<div style="background:${'url('.repeat(30_000)}">x</div>`],
+    ['url( and an unclosed quote', `<div style="background:url(${' '.repeat(5_000)}'">x</div>`],
+  ])('finds trackers in %s in linear time', (_name, html) => {
+    expect(took(() => trackersIn(html))).toBeLessThan(1000)
+  })
+})

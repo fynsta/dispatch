@@ -68,6 +68,18 @@ describe('dark colours', () => {
   })
 })
 
+describe('mail built to make the scan slow', () => {
+  it.each([
+    ['a style sheet of one long word', `<style>${'a'.repeat(60_000)}</style><p>x`],
+    ['unclosed url( and rgb( after a colon', `<p style="color:${'url('.repeat(20_000)}">x</p>`],
+    ['a colon and spaces', `<p style="color:${' '.repeat(40_000)}">x</p>`],
+  ])('turns %s in linear time', (_name, html) => {
+    const start = performance.now()
+    darken(html)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+})
+
 const rgb = (style: string) => {
   const hex = style.match(/#([0-9a-f]{6})/)![1]
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))

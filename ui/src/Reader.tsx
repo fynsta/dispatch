@@ -1156,8 +1156,9 @@ export function Avatar({ person, small, large }: { person: Person; small?: boole
 }
 
 /** Whether mail would load anything from the web: images, backgrounds, styles or fonts, any of which can tell the sender it was opened. */
-const hasRemoteContent = (html: string) =>
-  /\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|<link\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html)
+export const hasRemoteContent = (html: string) =>
+  // Blanks and a quote are each matched one way only, so that long runs of blanks cost no more than their length.
+  /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)
 
 // Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
 // The frame cannot read the app's tokens, so its colours repeat those of styles.css, light and dark.
