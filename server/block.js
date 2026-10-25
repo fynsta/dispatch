@@ -54,7 +54,8 @@ export async function unblock(address) {
     try {
       await deleteFilter(getAccount(entry.accountId), entry.id)
     } catch (error) {
-      if (!/not found|no such|404/i.test(error.message)) {
+      // An account removed since took its filters with it.
+      if (error.code !== 'NO_ACCOUNT' && !/not found|no such|404/i.test(error.message)) {
         failed.push({ accountId: entry.accountId, error: error.message })
         left.push(entry)
       }

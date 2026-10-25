@@ -98,6 +98,12 @@ export function removeAccount(id) {
   removeSecret(id)
   removeSmime(id)
   removePgp(id)
+  // What the settings and the muted list keep by the account's ID goes with it: nothing can look it up or undo it later.
+  saveMuted(muted().filter((e) => e.accountId !== id))
+  const { blocked, identities } = settings()
+  const without = (byAddress) => Object.fromEntries(Object.entries(byAddress).map(([key, list]) => [key, list.filter((e) => e.accountId !== id)]).filter(([, list]) => list.length))
+  const { [id]: _, ...otherIdentities } = identities ?? {}
+  updateSettings({ ...(blocked && { blocked: without(blocked) }), ...(identities && { identities: otherIdentities }) })
 }
 
 export function getSecret(id) {

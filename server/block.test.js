@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { saveAccount, settings, updateSettings } from './accounts.js'
+import { removeAccount, saveAccount, settings, updateSettings } from './accounts.js'
 import { block, unblock } from './block.js'
 
 // Each account's host keeps its filters; here a list per account, and one account whose host refuses.
@@ -97,6 +97,16 @@ describe('blocking someone', () => {
     updateSettings({ blocked: { 'spam@pushy.example': [{ accountId: work.id, id: 'old' }] } })
     expect(await unblock('spam@pushy.example')).toEqual({ failed: [] })
     expect(hosts.rules[work.id]).toEqual([])
+    expect(settings().blocked).toEqual({})
+  })
+
+  it('forgets the blocks of an account that is removed, and unblocks one that was left behind', async () => {
+    await block('spam@pushy.example')
+    removeAccount(home.id)
+    expect(settings().blocked).toEqual({ 'spam@pushy.example': [{ accountId: work.id, id: 'f1' }] })
+    // Settings saved before accounts took them along still name it.
+    updateSettings({ blocked: { 'spam@pushy.example': [{ accountId: work.id, id: 'f1' }, { accountId: 'gone', id: 'f9' }] } })
+    expect(await unblock('spam@pushy.example')).toEqual({ failed: [] })
     expect(settings().blocked).toEqual({})
   })
 })
