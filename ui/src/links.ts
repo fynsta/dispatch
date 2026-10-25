@@ -61,7 +61,11 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'compose') {
     const params = search.split('&').filter((p) => !/^from=/i.test(p))
     const from = search.split('&').find((p) => /^from=/i.test(p))
-    return { action: 'compose', mail: parseMailto(`mailto:?${params.join('&')}`), from: from ? decode(from.slice(5)).trim() : '' }
+    let address = from ? from.slice(5) : ''
+    try {
+      address = decodeURIComponent(address)
+    } catch {}
+    return { action: 'compose', mail: parseMailto(`mailto:?${params.join('&')}`), from: address.trim() }
   }
   const params = new Map<string, string>()
   for (const pair of search.split('&')) {

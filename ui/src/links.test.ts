@@ -17,6 +17,8 @@ describe('dispatch: links', () => {
 
   it('keeps a plus in compose as a plus, as a mail link does', () => {
     expect(parseLink('dispatch://compose?to=anna+news@example.com&subject=1+1')).toMatchObject({ mail: { to: 'anna+news@example.com', subject: '1+1' } })
+    expect(parseLink('dispatch://compose?to=a+b@x.com&from=me+work@x.com')).toMatchObject({ mail: { to: 'a+b@x.com' }, from: 'me+work@x.com' })
+    expect(parseLink('dispatch://compose?from=Work%20Mail')).toMatchObject({ from: 'Work Mail' })
   })
 
   it('reads a search, with + as a space as a form writes it', () => {
