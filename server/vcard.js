@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { components, escapeText, fold, unescape } from './ical.js'
+import { components, escapeText, fold, quotedPrintable, unescape } from './ical.js'
 
 /*
  * vCard (RFC 2426 and 6350), as CardDAV address books keep contacts: read for who someone is, and written for Save to
@@ -19,8 +19,15 @@ export function readCards(text) {
     .filter((card) => card.addresses.length)
 }
 
+/** A card's lines without their groups, and with vCard 2.1's QUOTED-PRINTABLE values read. */
+const linesOf = (card) =>
+  card.lines.map((l) => {
+    const encoded = /^QUOTED-PRINTABLE$/i.test(l.params.ENCODING ?? '') || /\bQUOTED-PRINTABLE\b/i.test(l.params.TYPE ?? '')
+    return { ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1), ...(encoded && { value: quotedPrintable(l.value, l.params.CHARSET) }) }
+  })
+
 function readCard(card) {
-  const lines = card.lines.map((l) => ({ ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1) }))
+  const lines = linesOf(card)
   const all = (name) => lines.filter((l) => l.name === name)
   const value = (name) => unescape(all(name)[0]?.value ?? '').trim()
   // N is family;given;additional;prefixes;suffixes, for a card without FN.
@@ -48,7 +55,7 @@ function readCard(card) {
 export function readGroups(text) {
   return components(text)
     .filter((c) => c.name === 'VCARD')
-    .map((card) => card.lines.map((l) => ({ ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1) })))
+    .map(linesOf)
     .filter((lines) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group'))
     .map((lines) => {
       const value = (name) => unescape(lines.find((l) => l.name === name)?.value ?? '').trim()

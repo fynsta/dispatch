@@ -14,8 +14,14 @@ export function components(text) {
   const stack = [root]
   // A line continues on the next one that starts with a space or a tab.
   // (A byte order mark and lines that end with a carriage return alone, as some old ones do, are read too.)
+  const lines = []
   for (const raw of text.replace(/^﻿/, '').replace(/(?:\r\n|\n|\r)[ \t]/g, '').split(/\r\n|\n|\r/)) {
-    if (!raw.trim()) continue
+    // A QUOTED-PRINTABLE value goes on over the next line where one ends with an =.
+    const last = lines.at(-1)
+    if (last?.endsWith('=') && /;(?:ENCODING=)?QUOTED-PRINTABLE/i.test(last.split(':')[0])) lines[lines.length - 1] = last.slice(0, -1) + raw
+    else if (raw.trim()) lines.push(raw)
+  }
+  for (const raw of lines) {
     const line = { ...contentLine(raw), raw }
     const here = stack.at(-1)
     if (line.name === 'BEGIN') {
@@ -46,10 +52,24 @@ export function contentLine(raw) {
   }
   parts.push(raw.slice(start, end))
   const [name, ...params] = parts
-  return {
-    name: name.toUpperCase(),
-    params: Object.fromEntries(params.map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1).replace(/^"|"$/g, '')])),
-    value: raw.slice(end + 1),
+  // A parameter given again adds to the first, as TYPE=INTERNET;TYPE=pref does; vCard 2.1 gives a TYPE by its value alone.
+  const kept = {}
+  for (const p of params) {
+    const at = p.indexOf('=')
+    const key = at < 0 ? 'TYPE' : p.slice(0, at).toUpperCase()
+    const value = (at < 0 ? p : p.slice(at + 1)).replace(/^"|"$/g, '')
+    kept[key] = key in kept ? `${kept[key]},${value}` : value
+  }
+  return { name: name.toUpperCase(), params: kept, value: raw.slice(end + 1) }
+}
+
+/** Text as vCard 2.1's QUOTED-PRINTABLE writes it (=C3=BC), in the charset the line names, UTF-8 where it names none. */
+export function quotedPrintable(value, charset = 'utf-8') {
+  const bytes = Buffer.from(value.replace(/=([0-9A-F]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), 'latin1')
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
   }
 }
 

@@ -3,6 +3,32 @@ import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcar
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
+describe('reading vCards from other apps', () => {
+  it('finds the preferred address wherever its TYPE is among the others given', () => {
+    const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:A', 'EMAIL;TYPE=HOME:a@x.example', 'EMAIL;TYPE=pref;TYPE=INTERNET:b@x.example', 'END:VCARD']))
+    expect(card.addresses).toEqual(['b@x.example', 'a@x.example'])
+    // vCard 2.1 writes a TYPE by its value alone.
+    const [old] = readCards(crlf(['BEGIN:VCARD', 'VERSION:2.1', 'FN:A', 'EMAIL;HOME:a@x.example', 'EMAIL;INTERNET;PREF:b@x.example', 'END:VCARD']))
+    expect(old.addresses).toEqual(['b@x.example', 'a@x.example'])
+  })
+
+  it('reads vCard 2.1’s quoted-printable values, over their lines, in the charset they name', () => {
+    const [card] = readCards(
+      crlf([
+        'BEGIN:VCARD',
+        'VERSION:2.1',
+        'FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:J=C3=BCrgen =',
+        'M=C3=BCller',
+        'ORG;QUOTED-PRINTABLE;CHARSET=ISO-8859-1:Bl=E4ser',
+        'EMAIL;INTERNET:j@x.example',
+        'END:VCARD',
+      ]),
+    )
+    expect(card.name).toBe('Jürgen Müller')
+    expect(card.organization).toBe('Bläser')
+  })
+})
+
 describe('reading vCards', () => {
   it('reads a vCard 3 as Apple writes it, its addresses in groups, the preferred first', () => {
     const [card] = readCards(
