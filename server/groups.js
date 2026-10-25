@@ -62,6 +62,8 @@ function googleAccount(place) {
  */
 
 const GROUPS_FRESH = 30 * 60_000
+// What could not be asked is asked again after this, not after GROUPS_FRESH.
+const GROUPS_RETRY = 60_000
 let addresses = null // { value: Promise, until }
 
 /**
@@ -69,7 +71,10 @@ let addresses = null // { value: Promise, until }
  * after five minutes, as mail comes into the copy on this Mac.
  */
 export async function groupAddresses() {
-  if (!addresses || addresses.until <= Date.now()) addresses = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses() }
+  if (!addresses || addresses.until <= Date.now()) {
+    const asked = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses(() => (asked.until = Date.now() + GROUPS_RETRY)) }
+    addresses = asked
+  }
   if (!learnt || learnt.until <= Date.now()) learnt = { until: Date.now() + LEARNT_FRESH, value: fromMail().catch((error) => (log.warn('groups: could not learn groups from mail', { error }), [])) }
   const found = [...(await addresses.value), ...(await learnt.value)]
   return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
@@ -84,11 +89,12 @@ export const mailChanged = () => void (learnt = null)
 /** Forgets the group addresses and who is in them, as after an account allows its groups or their members. */
 export const forgetGroupAddresses = () => ((addresses = null), (learnt = null), members.clear())
 
-async function findGroupAddresses() {
+/** The groups of Microsoft's accounts and the directories; `failed` hears of an ask that could not be answered, which is asked again soon. */
+async function findGroupAddresses(failed) {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
   const found = [
-    ...(await Promise.all(microsoft.map((a) => microsoftGroups(a).catch((error) => (log.warn('groups: could not ask Microsoft for groups', { account: a.id, error }), []))))).flat(),
-    ...(await addressBooks.directoryGroups().catch(() => [])).map(({ book, ...g }) => ({ ...g, kind: 'directory' })),
+    ...(await Promise.all(microsoft.map((a) => microsoftGroups(a).catch((error) => (log.warn('groups: could not ask Microsoft for groups', { account: a.id, error }), failed(), []))))).flat(),
+    ...(await addressBooks.directoryGroups().catch(() => (failed(), []))).map(({ book, ...g }) => ({ ...g, kind: 'directory' })),
   ]
   return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 }
@@ -161,8 +167,11 @@ export async function groupMembers(address) {
   if (listed) return listed
   const known = members.get(address)
   if (known && known.until > Date.now()) return known.value
-  const value = microsoftMembersOf(address).catch((error) => (log.warn('groups: could not ask Microsoft who is in a group', { error }), null))
-  members.set(address, { value, until: Date.now() + MEMBERS_FRESH })
+  const asked = { until: Date.now() + MEMBERS_FRESH, value: null }
+  // One that could not be asked is asked again soon.
+  asked.value = microsoftMembersOf(address).catch((error) => (log.warn('groups: could not ask Microsoft who is in a group', { error }), (asked.until = Date.now() + GROUPS_RETRY), null))
+  members.set(address, asked)
+  const { value } = asked
   return value
 }
 

@@ -88,6 +88,32 @@ describe('sender', () => {
     expect(await sender(a, 'Help@example.com')).toEqual({ name: 'Support', address: 'help@example.com' })
   })
 
+  it('finds a send-as address once Gmail answers again, though reading the list failed just before', async () => {
+    const a = google()
+    sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true }, { sendAsEmail: 'work@alias.com', displayName: 'Work', verificationStatus: 'accepted' }]
+    fetch.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    expect((await identities(a)).map((i) => i.email)).toEqual(['me@gmail.com'])
+    expect(await sender(a, 'work@alias.com')).toEqual({ name: 'Work', address: 'work@alias.com' })
+  })
+
+  it('keeps the send-as addresses it had when reading them again fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const a = google()
+      sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true }, { sendAsEmail: 'work@alias.com', displayName: 'Work', verificationStatus: 'accepted' }]
+      await identities(a)
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      fetch.mockImplementationOnce(async () => {
+        throw new TypeError('fetch failed')
+      })
+      expect((await identities(a)).map((i) => i.email)).toEqual(['me@gmail.com', 'work@alias.com'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('refuses an address the account does not have', async () => {
     await expect(sender(account(), 'boss@example.com')).rejects.toThrow('boss@example.com is not an address me@example.com can send from.')
   })

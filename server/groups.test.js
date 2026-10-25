@@ -87,6 +87,22 @@ describe('groupAddresses', () => {
     fetch.mockImplementationOnce(async () => ({ ok: false, status: 403, json: async () => ({ error: { message: 'Access is denied.' } }) }))
     expect((await groupAddresses()).map((g) => g.address)).toEqual(['team@other.org'])
   })
+
+  it('asks again within the minute for an account Graph could not answer, not after half an hour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      microsoft('me@work.org')
+      people['me@work.org'] = [group('Team', 'team@work.org', 'UnifiedGroup')]
+      fetch.mockImplementationOnce(async () => {
+        throw new TypeError('fetch failed')
+      })
+      expect(await groupAddresses()).toEqual([])
+      vi.setSystemTime(Date.now() + 61_000)
+      expect((await groupAddresses()).map((g) => g.address)).toEqual(['team@work.org'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('who is in a Microsoft group', () => {
@@ -126,6 +142,21 @@ describe('who is in a Microsoft group', () => {
     expect(await membersAllowed('team@work.org')).toEqual({ account: listAccounts()[0].id, allowed: false })
     expect(await membersAllowed('nobody@work.org')).toBeNull()
     expect(fetch.mock.calls.some(([url]) => url.includes('/groups'))).toBe(false)
+  })
+
+  it('is asked again within the minute after a failed ask, not after an hour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await groupAddresses()
+      fetch.mockImplementationOnce(async () => {
+        throw new TypeError('fetch failed')
+      })
+      expect(await groupMembers('team@work.org')).toBeNull()
+      vi.setSystemTime(Date.now() + 61_000)
+      expect((await groupMembers('team@work.org')).map((m) => m.address)).toEqual(['anna@work.org', 'me@work.org'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is unknown for an address Graph has no group for', async () => {

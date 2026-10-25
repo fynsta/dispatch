@@ -9,13 +9,15 @@ import { t } from './words.js'
 // typed in by hand, kept in settings.identities as { [account id]: [{ name, email }] }, such as a Microsoft shared mailbox.
 
 const SEND_AS_TTL = 10 * 60_000
-const sendAsLists = new Map() // account id → { list, at }
+// A list that could not be read is tried again after this, and at once by whatever sends from an address not in it.
+const SEND_AS_RETRY = 30_000
+const sendAsLists = new Map() // account id → { list, at, failed? }
 
-/** Every identity of the account, its own first, each address once. */
-export async function identities(account) {
+/** Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's is made again. */
+export async function identities(account, { retry = false } = {}) {
   const all = [
     { name: account.name, email: account.email, source: 'account' },
-    ...(account.kind === 'google' ? await sendAs(account) : []),
+    ...(account.kind === 'google' ? await sendAs(account, { retry }) : []),
     ...(settings().identities?.[account.id] ?? []).map(({ name, email }) => ({ name: name ?? '', email: email.trim().toLowerCase(), source: 'manual' })),
   ]
   return all.filter((identity, i) => all.findIndex((other) => other.email === identity.email) === i)
@@ -33,7 +35,7 @@ export function addressesOf(account) {
 /** The name and address to send from: the identity with `address`, or with none the account's own. */
 export async function sender(account, address) {
   if (!address || address.toLowerCase() === account.email.toLowerCase()) return { name: account.name, address: account.email }
-  const identity = (await identities(account)).find((i) => i.email.toLowerCase() === address.toLowerCase())
+  const identity = (await identities(account, { retry: true })).find((i) => i.email.toLowerCase() === address.toLowerCase())
   if (!identity) throw new Error(t('{address} is not an address {account} can send from.', { address, account: account.email }))
   return { name: identity.name, address: identity.email }
 }
@@ -43,18 +45,21 @@ export async function sender(account, address) {
  * `adoptSignatures`). Gmail's settings API reads them with the https://mail.google.com/ scope the account signed in with;
  * it needs the Gmail API turned on for the Google Cloud project. Without it the account has its own address and those typed in.
  */
-async function sendAs(account) {
+async function sendAs(account, { retry = false } = {}) {
   const known = sendAsLists.get(account.id)
-  if (known && known.at > Date.now() - SEND_AS_TTL) return known.list
-  let list = []
+  if (known && known.at > Date.now() - (known.failed ? SEND_AS_RETRY : SEND_AS_TTL) && !(retry && known.failed)) return known.list
+  // What could not be read leaves the list as it was last read, rather than none.
+  let list = known?.list ?? []
+  let failed = false
   try {
     const found = ((await gmail(account, 'settings/sendAs')).sendAs ?? []).filter((s) => s.verificationStatus !== 'pending')
     adoptSignatures(account, found)
     list = found.map((s) => ({ name: s.displayName || (s.isPrimary ? account.name : ''), email: s.sendAsEmail.toLowerCase(), source: 'google' }))
   } catch (error) {
+    failed = true
     log.warn('identities: could not read Gmail’s send-as addresses', { account: account.id, error })
   }
-  sendAsLists.set(account.id, { list, at: Date.now() })
+  sendAsLists.set(account.id, { list, at: Date.now(), ...(failed && { failed }) })
   return list
 }
 
