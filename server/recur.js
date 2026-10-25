@@ -103,7 +103,8 @@ function period(rule, start, k) {
   const year = y + k * rule.interval
   const begins = Date.UTC(year, 0, 1)
   if (rule.byMonth.length) return { begins, days: rule.byMonth.flatMap((month) => monthDays(year, month, rule, d)) }
-  if (rule.byDay.length) return { begins, days: yearDays(year, rule) }
+  if (rule.byDay.length && !rule.byMonthDay.length) return { begins, days: yearDays(year, rule) }
+  // BYMONTHDAY with BYDAY: the days of the month that are both (Friday the 13th), in every month.
   if (rule.byMonthDay.length) return { begins, days: Array.from({ length: 12 }, (_, month) => monthDays(year, month, rule, d)).flat() }
   return { begins, days: d <= daysIn(year, m) ? [Date.UTC(year, m, d)] : [] }
 }

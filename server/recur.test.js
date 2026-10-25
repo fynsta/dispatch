@@ -85,6 +85,10 @@ describe('occurrencesOf, by RFC 5545’s examples', () => {
       days('19980213', '19980313', '19981113', '19990813', '20001013'),
     )
   })
+
+  it('every Friday the 13th as a yearly rule without a month', () => {
+    expect(starts('19980213T090000', 'FREQ=YEARLY;BYMONTHDAY=13;BYDAY=FR;COUNT=4')).toEqual(days('19980213', '19980313', '19981113', '19990813'))
+  })
 })
 
 describe('occurrencesOf', () => {
