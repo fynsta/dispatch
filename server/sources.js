@@ -46,6 +46,24 @@ export const sourceOf = (id) => (id === FEEDS ? feedSource : mailSource(getAccou
 
 const PAGE = 50
 
+/**
+ * The messages of conversations ({ items, ids, threadId } each) beyond those their `items` name, in the folders the items
+ * are in: the list loads a conversation's messages a page at a time, and Done, Delete, Move and Mute take all of it. With
+ * `only`, a function of a conversation giving the folders to look in, any others. Where the server can't say, it is the items alone.
+ */
+export async function restOf(threads, only = (t) => t.items.map((i) => i.folder)) {
+  const found = []
+  for (const thread of threads) {
+    const known = new Set(thread.items.map((i) => `${i.accountId}\n${i.folder}\n${i.uid}`))
+    for (const folder of new Set(only(thread))) {
+      const accountId = thread.items[0].accountId
+      const messages = await sourceOf(accountId).inFolder(folder, { threadId: thread.threadId, ids: thread.ids ?? [] }).catch(() => [])
+      for (const m of messages) if (!known.has(`${accountId}\n${folder}\n${m.uid}`) && !m.draft) found.push({ accountId, folder, uid: m.uid, messageId: m.messageId })
+    }
+  }
+  return found
+}
+
 /** Every address the user's mail is from: the accounts' own, and those typed in to send from. */
 export const ownAddresses = () => [...listAccounts().map((a) => a.email), ...Object.values(settings().identities ?? {}).flatMap((list) => list.map((i) => i.email))]
 const FLAGS = { seen: '\\Seen', starred: '\\Flagged' }
@@ -151,6 +169,11 @@ function mailSource(account) {
       if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete)) return cache.conversation(account.id, folders, { threadId, ids })
       return mail.conversation(account, path, { threadId, ids })
     },
+    // The messages of a conversation that are in `path` itself, from the copy where it has the whole folder.
+    async inFolder(path, { threadId, ids }) {
+      if (cache.isOpen() && cache.folder(account.id, path)?.complete) return cache.conversation(account.id, [path], { threadId, ids })
+      return mail.inConversation(account, path, { threadId, ids })
+    },
     // What the server cannot be told now waits in the outbox, and shows done in the copy.
     setFlag: (path, uids, flag, value) => outbox.flag(account, path, uids, FLAGS[flag], value),
     move: (path, items, to) => outbox.move(account, path, items, to),
@@ -173,6 +196,7 @@ const feedSource = {
   message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
   // An item is a conversation of its own.
   conversation: async () => [],
+  inFolder: async () => [],
   setFlag: async (path, uids, flag, value) => feeds.setFlag(uids, flag, value),
   move: async (path, items, to) => feeds.move(path, items, to),
   restore: async (move) => feeds.restore(move),

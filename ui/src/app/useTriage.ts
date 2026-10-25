@@ -207,7 +207,7 @@ export function useTriage({
         ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
             .then((r) => (mailingList && latestLoad.current('merge'), r))
             .finally(refreshMuted)
-        : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
+        : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
     // What was in Trash and is deleted goes for good: there is nothing to undo.
     const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
     const undo: Undo = {

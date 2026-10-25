@@ -9,7 +9,7 @@ import { FakeHost } from '../test/fake-imap.js'
 import { saveAccount, setSecret } from './accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
-import { sourceOf } from './sources.js'
+import { restOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 
 vi.mock('imapflow', () => import('../test/fake-imap.js'))
@@ -151,5 +151,30 @@ describe('searching an account', () => {
     const second = await source.search('INBOX', 'quarterly', true, first.next)
     expect(second).toMatchObject({ next: null, left: 0 })
     expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
+  })
+})
+
+describe('the rest of a conversation the list has not loaded', () => {
+  const conversation = () => ({ items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<c@example.com>' }], ids: ['<c@example.com>', '<a@example.com>'], threadId: null })
+  const thread = () => {
+    host.add('INBOX', [
+      { subject: 'Budget', messageId: '<a@example.com>', date: '2026-09-01T10:00:00.000Z' },
+      { subject: 'Other', messageId: '<z@example.com>' },
+      { subject: 'Re: Budget', messageId: '<c@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' },
+    ])
+    host.add('Sent', { subject: 'Re: Budget', messageId: '<b@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' })
+  }
+
+  it('is found in the folder of the messages that are loaded, asking the server of a folder not all kept', async () => {
+    thread()
+    expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
+  })
+
+  it('is found in the copy of a folder it keeps whole', async () => {
+    thread()
+    for (const [uid, messageId, parents] of [[1, '<a@example.com>', []], [3, '<c@example.com>', ['<a@example.com>']]]) kept(uid, { messageId, parents })
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    host.down = true
+    expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
   })
 })

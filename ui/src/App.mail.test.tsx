@@ -19,7 +19,8 @@ describe('triage', () => {
     expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
     expect(selected()).toBe('Lunch on Friday?')
     const items = server.requests('POST move')[0].body.items
-    expect(server.requests('POST move')[0].body).toEqual({ items, to: 'archive' })
+    // With the conversation, whose messages the list has not loaded the server takes too.
+    expect(server.requests('POST move')[0].body).toEqual({ items, conversations: [{ items, ids: ['<numbers@test>'], threadId: null }], to: 'archive' })
     expect(items).toEqual([expect.objectContaining({ accountId: 'a1', folder: 'INBOX', messageId: '<numbers@test>' })])
     await toasted('Marked done')
     expect(within(toast()).getByRole('button', { name: /Undo/ })).toBeInTheDocument()
@@ -70,7 +71,7 @@ describe('triage', () => {
     fireEvent.click(remove)
     expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?'])
     expect(selected()).toBe('Quarterly numbers')
-    expect(server.requests('POST move')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], to: 'trash' })
+    expect(server.requests('POST move')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], conversations: [expect.objectContaining({ ids: ['<sale@test>'] })], to: 'trash' })
     await toasted('Deleted')
     press('z')
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))

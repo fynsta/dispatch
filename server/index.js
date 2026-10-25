@@ -54,7 +54,7 @@ import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
 import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from './shortcuts.js'
-import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, ownAddresses, sourceOf } from './sources.js'
+import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, ownAddresses, restOf, sourceOf } from './sources.js'
 import { askedBy, receiptFor } from './receipts.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as spotlight from './spotlight.js'
@@ -1317,7 +1317,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     else withdrawRead(items)
     return moves.filter(Boolean)
   }
-  app.post('/api/move', async (req, res) => res.json({ undo: await move(req.body.items, req.body.to) }))
+  // With `conversations`, { items, ids, threadId } each, the messages of those the list has not loaded go too.
+  app.post('/api/move', async (req, res) => res.json({ undo: await move([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
 
   // Adds Gmail labels to conversations, { threadId, ids, subject } each, and takes others off, by their folders' paths.
   app.post('/api/labels', async (req, res) => {
@@ -1336,7 +1337,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // `list`, { accountId, id, name }, mutes the list they came through.
   app.post('/api/mute', async (req, res) => {
     if (!Array.isArray(req.body.threads)) throw misfit()
-    res.json({ undo: await mute.mute(req.body.threads, req.body.list) })
+    res.json({ undo: await mute.mute(await withRest(req.body.threads), req.body.list) })
   })
 
   app.post('/api/unmute', (req, res) => {
@@ -1353,7 +1354,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
   app.post('/api/snooze', async (req, res) => {
     if (!isTime(req.body.at)) return res.status(400).json({ error: t('That is not a time.') })
-    res.json({ undo: await schedule.snooze(req.body.threads, req.body.at) })
+    res.json({ undo: await schedule.snooze(await withRest(req.body.threads), req.body.at) })
   })
 
   // Sends a message at `at` instead of now; the draft it was saved as goes, as when it is sent.
@@ -2719,6 +2720,9 @@ const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, label, 
 }
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
+
+/** Conversations, { items, ids, threadId } each, with the messages the list had not loaded, from the folder of their first item. */
+const withRest = (threads) => Promise.all(threads.map(async (t) => ({ ...t, items: [...t.items, ...(await restOf([t], () => [t.items[0].folder]))] })))
 
 /** Runs `work` once per source and folder for the messages `items` names, and returns what each run returned. */
 async function byFolder(items, work) {

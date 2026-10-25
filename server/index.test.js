@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => {
       searchPage: fn(async (account, path, query, at, own, most) => ({ messages: await search(account, path, query, own, most), next: null, left: 0 })),
       message: fn(),
       conversation: fn(async () => []),
+      inConversation: fn(async () => []),
       discardDraft: fn(async () => {}),
       saveDraft: fn(async () => ({ folder: 'Drafts', uid: 1 })),
       listHeaders: fn(async () => ''),
@@ -1425,6 +1426,23 @@ describe('triage', () => {
       [one.id, 'INBOX', [items[0]]],
       [two.id, 'Trash', [items[1]]],
     ])
+  })
+
+  it('moves the messages of a conversation the list has not loaded with the ones it has', async () => {
+    mail.inConversation.mockResolvedValue([{ uid: 1, messageId: '<a@x>' }, { uid: 3, messageId: '<c@x>' }])
+    const items = [{ accountId: one.id, folder: 'INBOX', uid: 3, messageId: '<c@x>' }]
+    await api('move', { items, conversations: [{ items, ids: ['<c@x>', '<a@x>'], threadId: null }], to: 'archive' })
+    expect(mail.inConversation).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', { threadId: null, ids: ['<c@x>', '<a@x>'] })
+    expect(mail.move.mock.calls[0][2].map((m) => m.uid)).toEqual([3, 1])
+  })
+
+  it('mutes and snoozes the whole of a conversation too', async () => {
+    mail.inConversation.mockResolvedValue([{ uid: 1, messageId: '<a@x>' }, { uid: 3, messageId: '<c@x>' }])
+    const thread = { items: [{ accountId: one.id, folder: 'INBOX', uid: 3, messageId: '<c@x>' }], ids: ['<c@x>', '<a@x>'], threadId: null }
+    await api('snooze', { threads: [thread], at: '2026-10-22T08:00:00.000Z' })
+    expect(schedule.snooze.mock.calls[0][0][0].items.map((i) => i.uid)).toEqual([3, 1])
+    await api('mute', { threads: [{ ...thread, subject: 'Budget' }] })
+    expect(mail.move.mock.calls.at(-1)[2].map((m) => m.uid)).toEqual([3, 1])
   })
 
   it('moves messages to a folder by its path', async () => {
