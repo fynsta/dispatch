@@ -93,6 +93,12 @@ export function t(text: string, vars?: Record<string, string | number>): string 
   return fill(TABLES[current][text] ?? text, vars)
 }
 
+/** The English of a text `t` gave in the language shown, to keep what doesn't change with it; the text itself if it isn't one. */
+export function english(text: string): string {
+  if (current === 'en') return text
+  return Object.entries(TABLES[current]).find(([, shown]) => shown === text)?.[0] ?? text
+}
+
 /** `one` or `other` as `n` asks, in the language shown, with `{n}` filled in. */
 export function tn(n: number, one: string, other: string, vars?: Record<string, string | number>): string {
   return t(n === 1 ? one : other, { n, ...vars })

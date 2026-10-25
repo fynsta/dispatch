@@ -1,7 +1,7 @@
 import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { commandRan } from './focusBack'
-import { t, tx } from './i18n'
+import { english, t, tx } from './i18n'
 import { shown } from './keys'
 import { plain, rank } from './meaning'
 
@@ -70,7 +70,8 @@ export function Palette({
   const input = useRef<HTMLInputElement>(null)
   const query = plain(text).trim().replace(/\s+/g, ' ')
   const own = typed && text.trim() ? typed(text.trim()) : null
-  const palette = placeholder
+  // Told apart by its placeholder in English, so a language switched to doesn't forget what it learned.
+  const [palette] = useState(() => english(placeholder))
   const [learned] = useState(picks)
   // The command last run after this, or after what this starts, of three letters or more.
   const pickedFor = (q: string) =>

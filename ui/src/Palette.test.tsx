@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setLanguage } from './i18n'
 import { named, Palette, type Command } from './Palette'
 
 function setup(props: { initial?: string; placeholder?: string } = {}) {
@@ -206,5 +207,26 @@ describe('Palette', () => {
     const other = render(<Palette commands={commands} placeholder="Move to folder…" onClose={vi.fn()} />)
     await user.keyboard('export')
     expect(other.container.querySelector('[data-selected]')?.textContent).toBe('Export Inbox as mboxFolders')
+  })
+
+  it('keeps what it learned when the language changes', async () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'export-folder', label: 'Export Inbox as mbox', group: 'Folders', run },
+      { id: 'save-eml', label: 'Save as .eml', group: 'Actions', run },
+    ]
+    const user = userEvent.setup()
+    // Learned in German, where the palette's placeholder is another text.
+    setLanguage('de')
+    try {
+      const first = render(<Palette commands={commands} onClose={vi.fn()} />)
+      await user.keyboard('export{ArrowDown}{Enter}')
+      first.unmount()
+    } finally {
+      setLanguage('en')
+    }
+    const view = render(<Palette commands={commands} onClose={vi.fn()} />)
+    await user.keyboard('export')
+    expect(view.container.querySelector('[data-selected]')?.textContent).toBe('Save as .emlActions')
   })
 })
