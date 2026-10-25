@@ -889,7 +889,7 @@ async function move(before, to) {
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
-  const made = await create(to, fieldsFrom(before), { mail: mailOf(before.id) })
+  const made = await create(to, { ...fieldsFrom(before), repeat: before.repeat ?? null }, { mail: mailOf(before.id) })
   for (const { id } of files) await attachCopy(made.id, await file(id))
   for (const step of steps) await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })
   await removeRows([...steps, before])
