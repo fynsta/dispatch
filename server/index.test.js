@@ -1105,6 +1105,14 @@ describe('drafts', () => {
     expect(body.quote).toBe(quote)
   })
 
+  it('opens a saved draft with the blank lines at the end of its text, as many as it was saved with', async () => {
+    const { compose } = await vi.importActual('./send.js')
+    for (const text of ['Hi', 'Hi\n', 'Hi\n\n', '\n\n-- \nMe\n\n\n', '']) {
+      mail.message.mockResolvedValue(await simpleParser(await compose(one, { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text, attachments: [] }, { forDrafts: true })))
+      expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.text).toBe(text)
+    }
+  })
+
   it('opens a draft with the reminder and the choice of signing it was saved with', async () => {
     const { compose } = await vi.importActual('./send.js')
     const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false }

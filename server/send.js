@@ -125,7 +125,9 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: sealed ? coverNote(sealed) : forDrafts ? draft.text : formatted ? htmlToText(html) : plainOf(draft.text),
+    // A draft's text ends with a line break of its own, which reading it back takes off again (`/api/draft`): the break its
+    // last line has is then its own, never one Nodemailer added to a text without it.
+    text: sealed ? coverNote(sealed) : forDrafts ? `${draft.text ?? ''}\n` : formatted ? htmlToText(html) : plainOf(draft.text),
     html: sealed ? undefined : html,
     // Only the mail the server writes to its owner sets it: a booking's news, answered to whoever booked.
     replyTo: draft.replyTo,
