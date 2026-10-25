@@ -1283,6 +1283,7 @@ export function MailFrame({
     fitted.current.add(doc)
     keepHeights(doc)
     backArrows(doc)
+    opensOutside(doc)
     // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -1359,6 +1360,12 @@ export function goTo(doc: Document, id: string) {
   shown.classList.remove('dispatch-arrived')
   void (shown as HTMLElement).offsetWidth
   shown.classList.add('dispatch-arrived')
+}
+
+/** Every link of the mail opens in a window of its own, which the app hands to the browser, whatever target the mail names:
+ * `_self` or a frame's name would load the page inside the reader instead. */
+export function opensOutside(doc: Document) {
+  for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
 }
 
 /** Substack's notes go back to the text only from their numbers: each gets a ↩ at its end too, as Markdown's notes have. */

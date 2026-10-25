@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { backArrows, hasRemoteContent, keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { backArrows, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, type ReaderControl } from './Reader'
 import { keyOf } from './keys'
 import { threadsOf } from './threads'
 
@@ -689,6 +689,13 @@ describe('HTML mail', () => {
     keepHeights(doc)
     const height = (id: string) => doc.getElementById(id)!.style.height
     expect([height('avatar'), height('plus'), height('banner'), height('set'), height('share')]).toEqual(['60px', '60px', '', '20px', ''])
+  })
+
+  it('has every link open in a window of its own, whatever target the mail names, but leaves places in the mail alone', () => {
+    const doc = new DOMParser().parseFromString('<a id="self" href="https://example.com/" target="_self">a</a><a id="top" href="https://example.com/" target="_top">b</a><a id="plain" href="https://example.com/">c</a><a id="note" href="#n" target="_self">d</a>', 'text/html')
+    opensOutside(doc)
+    const target = (id: string) => doc.getElementById(id)!.getAttribute('target')
+    expect([target('self'), target('top'), target('plain'), target('note')]).toEqual(['_blank', '_blank', '_blank', '_self'])
   })
 })
 
