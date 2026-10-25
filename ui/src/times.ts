@@ -129,7 +129,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
   }
 
-  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean } = { day: null, hour: null, minute: 0 }
+  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean; exact?: boolean } = { day: null, hour: null, minute: 0 }
   const take = (pattern: RegExp, use: (match: RegExpMatchArray) => void) => {
     const match = text.match(pattern)
     if (!match) return
@@ -158,6 +158,12 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
   const month = `(${[...MONTHS, ...Object.keys(MONATE)].join('|')})[a-zä]*\\.?`
 
+  // "in 2 days" or "in 3 Wochen" with a time after it: that many days on, at the time the rest says.
+  take(/ (?:in )?(\d+|an?|eine[mnr]?) ?(d|days?|tage?n?|w|weeks?|wochen?) /, (m) => {
+    const unit = UNITS.find(([pattern]) => pattern.test(m[2]))![1]
+    const count = /^(an?|eine[mnr]?)$/.test(m[1]) ? 1 : Number(m[1])
+    got.day = on(now, (count * unit) / DAY, MORNING)
+  })
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
   take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
   take(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /, (m) => {
@@ -183,9 +189,13 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     const later = afternoon && !m[3] && m[2] === undefined && !m[1].startsWith('0') && hour >= 1 && hour <= 7
     got.hour = later ? hour + 12 : !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
     got.minute = Number(m[2] ?? 0)
+    got.exact = Boolean(m[3]) || m[1].startsWith('0')
   })
   take(new RegExp(` (?:in the |this |am )?(${Object.keys(PARTS).join('|')}) `), (m) => {
-    got.hour ??= PARTS[m[1]]
+    // An hour on a 12-hour clock after the evening or the afternoon is that part's: "evening at 8" is 20:00, "night at 11" 23:00.
+    const part = PARTS[m[1]]
+    if (got.hour !== null && !got.exact && part >= 13 && got.hour >= (part >= 20 ? 6 : 1) && got.hour <= 11) got.hour += 12
+    got.hour ??= part
     if (m[1] === 'tonight') got.day ??= on(now, 0, MORNING)
   })
 
@@ -225,7 +235,7 @@ export type EventLine = { summary: string; location: string; start: Date | null;
 const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?|w|wks?|weeks?|wochen?)(?= |$)/
 const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm|uhr)?'
 const RANGE = new RegExp(` (?:from |von )?(${CLOCK}) ?(?:-|–|to|until|till|bis) ?(${CLOCK})(?= |$)`)
-const JOINS = new Set(['at', 'on', 'in', 'um', 'am'])
+const JOINS = new Set(['at', 'on', 'in', 'um', 'am', 'by', 'due', 'until', 'till', 'bis'])
 // Where the event is: after a last "at", or in German "bei".
 const PLACES = new Set(['at', 'bei'])
 

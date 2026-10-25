@@ -478,3 +478,39 @@ describe('quick entry, words that only look like times', () => {
     expect(parseEvent('Meeting 10-11:30', now)).toMatchObject({ summary: 'Meeting', start: at(10, 22, 10), end: at(10, 22, 11, 30) })
   })
 })
+
+describe('a part of the day with an hour', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('puts an hour of the evening in the evening', () => {
+    expect(parseTask('Call Anna tomorrow evening at 8', now)).toMatchObject({ title: 'Call Anna', due: at(10, 22, 20) })
+    expect(parseTask('Call Anna tonight at 8', now).due).toEqual(at(10, 21, 20))
+    expect(parseTask('Call Anna tonight at 8:30', now).due).toEqual(at(10, 21, 20, 30))
+    expect(parseEvent('Dinner tomorrow evening at 8', now)).toMatchObject({ summary: 'Dinner', start: at(10, 22, 20) })
+    // am, pm and a 24-hour clock say it already.
+    expect(parseTask('Call Anna tonight at 8pm', now).due).toEqual(at(10, 21, 20))
+    expect(parseTask('Call Anna this evening at 20:00', now).due).toEqual(at(10, 21, 20))
+    expect(parseTask('Call Anna tomorrow morning at 9', now).due).toEqual(at(10, 22, 9))
+    setLanguage('de')
+    expect(parseTask('Anna anrufen heute abend um 8', now)).toMatchObject({ title: 'Anna anrufen', due: at(10, 21, 20) })
+  })
+})
+
+describe('a day count with a time', () => {
+  it('keeps the time said after "in 2 days"', () => {
+    expect(parseTask('Do taxes in 2 days at 5pm', now)).toMatchObject({ title: 'Do taxes', due: at(10, 23, 17), timed: true })
+    expect(parseTask('Do taxes in 2 days', now)).toMatchObject({ title: 'Do taxes', due: at(10, 23, 0), timed: false })
+  })
+})
+
+describe('the words that lead to a time', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('leaves "by", "due" and "until" out of the title', () => {
+    expect(parseTask('Send report by friday', now)).toMatchObject({ title: 'Send report', due: at(10, 23, 0) })
+    expect(parseTask('Send report by 5pm', now)).toMatchObject({ title: 'Send report', due: at(10, 21, 17) })
+    expect(parseTask('Report due friday', now)).toMatchObject({ title: 'Report' })
+    setLanguage('de')
+    expect(parseTask('Bericht bis Freitag', now)).toMatchObject({ title: 'Bericht', due: at(10, 23, 0) })
+  })
+})
