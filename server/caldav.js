@@ -117,6 +117,11 @@ async function fetchEvents(account, remote, hrefs) {
     </c:calendar-multiget>`)
     const { text } = await request(account, remote, { method: 'REPORT', depth: 1, body })
     for (const r of responses(text)) {
+      // An event the server could not give now is fetched again, rather than taken as fetched; one gone since is gone.
+      const status = r.status?.match(/\s(\d{3})\s/)?.[1]
+      if (status && !status.startsWith('2') && status !== '404') {
+        throw new Error(t('{host} could not give one of the calendar’s events: {status}', { host: hostOf(remote), status: r.status.replace(/^HTTP\/[\d.]+\s/, '') }))
+      }
       const ics = textOf(r.props['calendar-data'])
       if (ics.includes('BEGIN:VCALENDAR')) found.push({ href: r.href, etag: textOf(r.props.getetag) || null, ics })
     }
