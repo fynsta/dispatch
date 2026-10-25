@@ -101,6 +101,8 @@ describe('criteria', () => {
     expect(criteria('is:unread')).toEqual({ seen: false })
     expect(criteria('is:starred')).toEqual({ flagged: true })
     expect(criteria('has:attachment')).toEqual({ header: { 'content-type': 'multipart/mixed' } })
+    // IMAP has no key for an attachment's name, which is in the headers of its part, in the message's text.
+    expect(criteria('filename:pdf')).toEqual({ header: { 'content-type': 'multipart/mixed' }, or: [{ text: 'pdf' }] })
   })
 
   it('counts Cc and Bcc as whom a message is to, as Gmail does', () => {

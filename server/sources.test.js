@@ -107,6 +107,18 @@ describe('searching an account', () => {
     expect(host.called('search').map((c) => c.args[0])).toContainEqual({ larger: 2048 })
   })
 
+  it('asks the server for an attachment’s name before the copy is complete', async () => {
+    host.add('INBOX', [
+      {
+        subject: 'Report attached',
+        contentType: 'multipart/mixed; boundary="parts"',
+        body: '--parts\r\nContent-Type: text/plain\r\n\r\nHello\r\n--parts\r\nContent-Type: application/pdf; name="report.pdf"\r\nContent-Disposition: attachment; filename="report.pdf"\r\n\r\nPDF content\r\n--parts--',
+      },
+      { subject: 'Nothing attached', body: 'Hello' },
+    ])
+    expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'filename:pdf'))).toEqual(['Report attached'])
+  })
+
   it('pages the server’s search past its first page, saying how many more there are', async () => {
     host.add('INBOX', Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, body: 'quarterly numbers' })))
     const source = sourceOf(account.id)

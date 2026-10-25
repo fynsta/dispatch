@@ -186,6 +186,10 @@ function criterion({ key, value }, now, own = []) {
     // A message with attachments is, nearly always, multipart/mixed.
     case 'has':
       return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
+    // IMAP has no key for an attachment's name: it is in the headers of the attachment's part, which are in the text of a
+    // message with attachments.
+    case 'filename':
+      return { header: { 'content-type': 'multipart/mixed' }, or: [{ text: value }] }
     // The message with that Message-ID, as a task names the mail it came from.
     case 'rfc822msgid':
       return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
