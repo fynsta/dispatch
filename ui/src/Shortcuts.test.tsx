@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Keys, keymapOf } from './keys'
-import { Shortcuts } from './Shortcuts'
+import { Keys, keymapOf, SHORTCUTS } from './keys'
+import { GROUPS, Shortcuts } from './Shortcuts'
 
 describe('Shortcuts', () => {
   it('lists the keys by what they are for', () => {
@@ -24,6 +24,13 @@ describe('Shortcuts', () => {
     expect(keys('Link, in a message')?.textContent).toBe('⌘K')
     // What search takes is written as it is typed, not as keys.
     expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
+  })
+
+  it('lists every shortcut that has a key', () => {
+    const listed = new Set(GROUPS.flatMap(([, lines]) => lines.flatMap(([ids]) => (typeof ids === 'string' ? [] : ids))))
+    // The split inbox's line shows its first three tabs' keys for all of them.
+    const missing = SHORTCUTS.filter((s) => s.keys.length && !listed.has(s.id) && !/^split-\d$/.test(s.id))
+    expect(missing.map((s) => s.id)).toEqual([])
   })
 
   it('shows the keys as they are now, and leaves out a line whose shortcuts have none', () => {

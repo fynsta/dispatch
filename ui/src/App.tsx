@@ -1480,11 +1480,15 @@ export function App() {
       }
       // ⌘S saves the search typed, from its field too.
       if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
+      // Where Tab does nothing of Dispatch's, as in an open conversation, it moves the focus as anywhere else.
       if (key === 'Tab' || key === '⇧Tab') {
-        e.preventDefault()
-        if (tasksOpen) {
-          if (key === 'Tab') tasksView.current?.act('task-step')
-        } else if (!openThread && !calendarOpen) cycleInbox(e.shiftKey ? -1 : 1)
+        if (tasksOpen && key === 'Tab') {
+          e.preventDefault()
+          tasksView.current?.act('task-step')
+        } else if (!tasksOpen && !openThread && !calendarOpen) {
+          e.preventDefault()
+          cycleInbox(e.shiftKey ? -1 : 1)
+        }
         return
       }
       if (found === 'sequence') {

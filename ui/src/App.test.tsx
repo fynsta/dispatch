@@ -343,6 +343,17 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
 
+  it('leaves Tab to move the focus in an open conversation, where it goes through no inboxes', async () => {
+    await start(twoAccounts())
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    // fireEvent's keyDown says whether the default went ahead, as the browser's focus moving would.
+    expect(press('Tab')).toBe(true)
+    expect(press('Tab', { shiftKey: true })).toBe(true)
+    expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current')
+  })
+
   it('marks where the list is with one account too', async () => {
     await start()
     expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current')
