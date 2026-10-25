@@ -140,6 +140,18 @@ describe('order', () => {
     expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
   })
 
+  it('keeps a task’s place when it is deleted and given back, or moved to another list', async () => {
+    for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
+    const id = (title) => tasks.all().find((t) => t.title === title).id
+    tasks.order([id('Eggs'), id('Milk')])
+    expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
+    await tasks.restore(await tasks.remove(id('Eggs')))
+    expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
+    const other = tasks.makeList({ name: 'Errands' })
+    await tasks.change(id('Eggs'), { list: other.id })
+    expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
+  })
+
   it('refuses a task that is no longer there', async () => {
     const made = await tasks.create('local', { title: 'Milk' })
     expect(() => tasks.order([made.id, 'gone'])).toThrow('That task is no longer there.')

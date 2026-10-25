@@ -915,7 +915,8 @@ async function move(before, to) {
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
   const made = await create(to, { ...fieldsFrom(before), repeat: before.repeat ?? null }, { mail: mailOf(before.id) })
   for (const { id } of files) await attachCopy(made.id, await file(id))
-  for (const step of steps) await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })
+  placeAt(made.id, task(before.id)?.position)
+  for (const step of steps) placeAt((await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })).id, task(step.id)?.position)
   await removeRows([...steps, before])
   log.info('tasks: moved', { from: before.list, to })
   return task(made.id)
@@ -991,12 +992,18 @@ function deleteRow(id) {
   data().prepare('DELETE FROM tasks WHERE id = ?').run(id)
 }
 
+/** Gives a task made again the place the one it replaces had in the order the user gave, if it had one. */
+function placeAt(id, position) {
+  if (position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(id, position)
+}
+
 /** Makes again what `remove` deleted, the task and then its steps; returns the task. */
 export async function restore(gone) {
   const [first, ...steps] = gone
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, repeat: t.repeat ?? null, important: t.important, done: Boolean(t.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
-  for (const step of steps) await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })
+  placeAt(made.id, first.position)
+  for (const step of steps) placeAt((await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })).id, step.position)
   for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }
