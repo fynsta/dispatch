@@ -119,6 +119,12 @@ describe('replyDraft', () => {
     expect(draft.cc).toBe('Team <team@example.com>, carla@example.com')
   })
 
+  it('leaves out on reply all a person with no address, and none after it for that', () => {
+    const nobody = { name: 'undisclosed-recipients' } as Message['to'][number]
+    const draft = replyDraft('all', message({ to: [nobody, me], cc: [{ ...nobody, name: 'Board' }, ben, carla] }), account)
+    expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
+  })
+
   it('leaves Cc empty on a plain reply', () => {
     expect(replyDraft('reply', message(), account).cc).toBe('')
   })

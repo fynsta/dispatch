@@ -82,7 +82,8 @@ function mailSource(account) {
         if (copy) return copy
         throw reach.unreachable(error) ? error : mail.failedWhy(account, error)
       }
-      const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
+      // A group, as `Board: anna@x, ben@x;`, is its members, and `undisclosed-recipients:;` nobody.
+      const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v])
       const invite = inviteOf(account, parsed)
       const called = calledOffAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })

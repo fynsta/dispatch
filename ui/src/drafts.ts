@@ -156,7 +156,7 @@ export function replyDraft(
   // Everyone else, each once, as the first of their lines names them, but for those a group it goes to reaches.
   const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
   const inGroup = (p: Person) => Boolean(p.address && members?.has(p.address.toLowerCase()))
-  const others = [...message.to, ...message.cc].filter((p) => !own(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
+  const others = [...message.to, ...message.cc].filter((p) => p.address && !own(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
   return {
     ...draft,
     to: list(sender),

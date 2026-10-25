@@ -44,6 +44,14 @@ describe('a message sent on behalf of another address', () => {
   })
 })
 
+describe('a message to groups of addresses', () => {
+  it('lists the members of a group as the people it went to, and none for one that names nobody', async () => {
+    host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })
+    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    expect(message.cc.map((p) => p.address)).toEqual(['anna@acme.de', 'ben@acme.de', 'carl@acme.de'])
+  })
+})
+
 describe('a message the server won’t send', () => {
   it('opens from the copy when the copy has its text', async () => {
     host.add('INBOX', { subject: 'Hello', body: 'Hi there', unreadable: 'all' })
