@@ -194,6 +194,15 @@ describe('replyDraft', () => {
   })
 })
 
+describe('a quoted original’s HTML', () => {
+  it('goes out without its scripts', () => {
+    const m = message({ html: '<html><head><title>x</title></head><body><p>Hi</p><script>track()</script><SCRIPT src="https://t.example/x.js"></SCRIPT></body></html>' })
+    const { quote } = replyDraft('reply', m, account) as { quote: string }
+    expect(quote).toContain('<p>Hi</p>')
+    expect(quote).not.toMatch(/script/i)
+  })
+})
+
 describe('firstName', () => {
   it('is the first word of the first recipient’s name, or else of their address', () => {
     expect(firstName('Anna Schmidt <anna@example.com>, ben@example.com')).toBe('Anna')
