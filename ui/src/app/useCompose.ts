@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, 
 import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../bodies'
 import { read, type Attaching, type Stored } from '../Composer'
-import { blankDraft, firstName, forwardAllDraft, identityFor, replyAs, signatureOf, type ReplyKind } from '../drafts'
+import { addressesIn, blankDraft, firstName, forwardAllDraft, identityFor, replyAs, signatureOf, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
 import { groupOf, loadGroupAddresses } from '../groups'
@@ -123,7 +123,7 @@ export function useCompose({
     // text chosen is a new one. A draft answers the message it follows in its References, not the older ones before it.
     const answers = (m: Summary) => !to || target === list.findLast((m) => !m.draft) || (!!target.messageId && m.parents.at(-1) === target.messageId)
     const begun = kind !== 'forward' && !to?.part && list.findLast((m) => m.draft && answers(m))
-    if (begun) return editDraft(begun, false, listen, thread)
+    if (begun && kind === 'reply') return editDraft(begun, false, listen, thread)
     try {
       const message = await bodies.get(target)
       // The group address it came to you through, which ⇧L answers where no mailing list does.
@@ -146,6 +146,13 @@ export function useCompose({
         group: group && { name: group.name, address: group.address },
         members,
       })
+      // Reply to all and to the list carry on the reply begun only where it is written to all those they would write to:
+      // a reply to one person is not one to all.
+      if (begun) {
+        const found = await api<Draft>(`draft?${query({ account: begun.accountId, folder: begun.folder, uid: begun.uid })}`)
+        const has = new Set([found.to, found.cc ?? ''].flatMap(addressesIn))
+        if ([draft.to, draft.cc ?? ''].flatMap(addressesIn).every((a) => has.has(a))) return showDraft({ draft: found, listen, thread })
+      }
       // Text chosen to pass on goes without the message's files.
       if (kind !== 'forward' || !message.attachments.length || to?.part) return showDraft({ draft, listen, thread })
       // A forward opens at once, and its message's files follow.

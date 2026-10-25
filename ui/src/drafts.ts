@@ -49,6 +49,9 @@ export function recipients(line: string) {
   return found
 }
 
+/** The addresses in a To, Cc or Bcc line, in lower case. */
+export const addressesIn = (line: string) => recipients(line).map((r) => (r.match(/<([^>]*)>\s*$/)?.[1] ?? r).trim().toLowerCase())
+
 /** An address alone, or a name and its <address>. */
 export const isAddress = (entry: string) => /^[^\s@<>",]+@[^\s@<>",]+$/.test(entry.match(/<([^>]*)>\s*$/)?.[1].trim() ?? entry)
 

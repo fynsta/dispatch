@@ -348,6 +348,29 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${reply.uid}`)
   })
 
+  it('starts a reply to all with A, though a reply to one person is begun', async () => {
+    const { server } = withReply()
+    server.bodies.set('<lunch-3@test>', { to: [self, { name: 'Carla Gomez', address: 'carla@example.com' }] })
+    await start(server)
+    await openLunch()
+    await screen.findByRole('button', { name: 'Delete draft' })
+    press('a')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    expect(recipientsIn('Cc')).toBe('Carla Gomez <carla@example.com>')
+    expect(body().value).toContain('wrote:')
+  })
+
+  it('carries on with the reply begun to everyone when A answers its conversation', async () => {
+    const { server, reply } = withReply()
+    server.bodies.set('<lunch-3@test>', { to: [self, { name: 'Carla Gomez', address: 'carla@example.com' }] })
+    server.drafts.set(reply.messageId ?? '', { accountId: 'a1', to: 'Anna Schmidt <anna@example.com>', cc: 'Carla Gomez <carla@example.com>', bcc: '', subject: 'Re: Lunch on Friday?', text: 'Sure', attachments: [] })
+    await start(server)
+    await openLunch()
+    await screen.findByRole('button', { name: 'Delete draft' })
+    press('a')
+    await waitFor(() => expect(body()).toHaveValue('Sure'))
+  })
+
   it('starts a reply to the older message P went to, though a reply to the newest is begun, whose References name it too', async () => {
     const { server } = withReply()
     await start(server)
