@@ -923,8 +923,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       return { messages: messages.slice(0, EVERY), more: at != null }
     })
     const newest = (a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+    // What the user snoozed for themselves alone stays out, as in the list, so that picking all does not take it for everyone.
+    const snoozedHere = q ? () => false : schedule.snoozedHere()
     res.json({
-      messages: results.flatMap((r) => r.messages ?? []).sort(newest),
+      messages: results.flatMap((r) => r.messages ?? []).filter((m) => !snoozedHere(m)).sort(newest),
       ...(results.some((r) => r.more) && { more: true }),
       errors: results.filter((r) => r.error),
     })

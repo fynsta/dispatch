@@ -624,6 +624,15 @@ describe('folders and messages', () => {
     expect(mail.restore).not.toHaveBeenCalled()
   })
 
+  it('leaves out what the user snoozed for themselves alone from all a view has, as the list does, but not from all a search finds', async () => {
+    const one = account('one@example.com')
+    mail.page.mockImplementation(async () => ({ messages: [summary(one.id, 5, '2026-10-02T10:00:00.000Z'), summary(one.id, 6, '2026-10-04T10:00:00.000Z')], next: null }))
+    mocks.schedule.snoozedHere.mockReturnValue((m) => m.uid === 6)
+    expect((await api('every')).body.messages.map((m) => m.uid)).toEqual([5])
+    mail.search.mockResolvedValue([summary(one.id, 6, '2026-10-04T10:00:00.000Z')])
+    expect((await api('every?q=lunch')).body.messages.map((m) => m.uid)).toEqual([6])
+  })
+
   it('shows one account’s folder', async () => {
     const one = account('one@example.com')
     account('two@example.com')
