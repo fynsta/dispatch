@@ -1,6 +1,6 @@
 import express from 'express'
 import { simpleParser } from 'mailparser'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveReceipt, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
@@ -576,13 +576,23 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Mail dragged out of the window to the Finder is fetched by the browser, which says no token; it goes with a key of its
   // own, which only reads messages as files, as macOS may keep where a file came from.
+  // Secrets are compared as digests in constant time, so how long a wrong one takes says nothing of how much of it was
+  // right: a server of its own is reached over the network.
+  const digest = (text) => createHash('sha256').update(String(text)).digest()
+  const matching = (secret) => {
+    const expected = digest(secret)
+    return (given) => typeof given === 'string' && timingSafeEqual(digest(given), expected)
+  }
+  const isToken = matching(token)
   const filesKey = randomBytes(24).toString('base64url')
-  const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && req.query.key === filesKey
+  const isFilesKey = matching(filesKey)
+  const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && isFilesKey(req.query.key)
   // Dispatch's actions in Shortcuts go with a key of their own, which only reads, under /api/shortcuts/ (shortcuts.js).
   const shortcutsKey = randomBytes(24).toString('base64url')
-  const fromShortcuts = (req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && req.get('x-dispatch-shortcuts') === shortcutsKey
+  const isShortcutsKey = matching(shortcutsKey)
+  const fromShortcuts = (req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && isShortcutsKey(req.get('x-dispatch-shortcuts'))
   app.use('/api', (req, res, next) =>
-    (req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
+    isToken(req.get('x-dispatch-token') ?? req.query.token) || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
   )
   // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
   // says so rather than this.

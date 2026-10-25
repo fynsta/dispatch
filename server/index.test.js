@@ -290,6 +290,9 @@ describe('who may ask', () => {
     expect(await (await fetch(`${base}/api/settings`)).json()).toEqual({ error: 'Not authorised.' })
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': 'wrong' } })).status).toBe(401)
     expect((await fetch(`${base}/api/settings?token=wrong`)).status).toBe(401)
+    // A token given twice, or only the start of it, is none.
+    expect((await fetch(`${base}/api/settings?token=${token}&token=${token}`)).status).toBe(401)
+    expect((await fetch(`${base}/api/settings?token=${token.slice(0, -1)}`)).status).toBe(401)
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token } })).status).toBe(200)
     expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(200)
   })
