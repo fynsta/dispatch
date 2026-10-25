@@ -88,6 +88,11 @@ describe('unsubscribe', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('unsubscribes with one click through a link written HTTPS', async () => {
+    expect(await unsubscribe(account, headers(['HTTPS://list.example/u/1']))).toEqual({ how: 'one-click' })
+    expect(sender.posts).toHaveLength(1)
+  })
+
   it('takes a redirect as the sender’s confirmation, without following it', async () => {
     sender.status = 302
     expect(await unsubscribe(account, headers(['https://list.example/u/1']))).toEqual({ how: 'one-click' })

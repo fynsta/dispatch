@@ -477,7 +477,9 @@ export function useTriage({
     notify(t('Unsubscribing…'), false, 15_000)
     const results = await Promise.all(
       list.map(async (thread): Promise<Unsubscribed> => {
-        const m = thread.messages.findLast((m) => !m.draft && !isOwn(m.from)) ?? thread.latest
+        // The newest that offers a way out, among those read so far: a person's answer in a list's conversation has none.
+        const theirs = thread.messages.filter((m) => !m.draft && !isOwn(m.from))
+        const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
         const sender = displayName(m.from)
         try {
           return { thread, sender, ...(await api<{ how: Unsubscribed['how']; url?: string }>('unsubscribe', itemOf(m))) }

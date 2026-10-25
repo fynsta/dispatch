@@ -27,7 +27,7 @@ export async function unsubscribe(account, headers) {
   // A one-click unsubscribe that fails falls back to the others, the same link opened as a page last,
   // unless it pointed into this network: that link is not followed at all.
   let refused = null
-  if (url && oneClick && url.startsWith('https:')) {
+  if (url && oneClick && /^https:/i.test(url)) {
     refused = await post(url).then(
       () => null,
       (e) => e,

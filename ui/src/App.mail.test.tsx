@@ -508,6 +508,24 @@ describe('unsubscribing', () => {
     await toasted('Could not unsubscribe: The sender refused the unsubscribe (500).')
   })
 
+  it('unsubscribes through the newest message that offers a way, not a later one that has none', async () => {
+    const server = inbox()
+    server.bodies.set('<lunch-1@test>', { unsubscribe: true })
+    await start(server)
+    press('j')
+    press('o')
+    const folded = await waitFor(() => {
+      const [first] = [...document.querySelectorAll<HTMLElement>('button.message.folded')]
+      expect(first).toBeTruthy()
+      return first
+    })
+    fireEvent.click(folded)
+    await waitFor(() => expect(document.querySelector('.unsubscribe')).toBeTruthy())
+    press('u', { metaKey: true })
+    await waitFor(() => expect(server.requests('POST unsubscribe')).toHaveLength(1))
+    expect(server.requests('POST unsubscribe').map((c) => c.body.messageId)).toEqual(['<lunch-1@test>'])
+  })
+
   it('unsubscribes from several at once, and says how many could not be', async () => {
     const server = inbox()
     server.unsubscribe = (item) => ({ how: item.messageId === '<numbers@test>' ? 'none' : 'one-click' })
