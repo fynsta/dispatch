@@ -358,7 +358,10 @@ export function rename(id, title) {
 
 /** Puts a feed in the folder named `folder`, made if there is none, or in none when it is empty. */
 export function moveToFolder(id, folder) {
-  inTransaction(() => db.prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(keepFolder(folder), id))
+  inTransaction(() => {
+    // A feed that is not there makes no folder.
+    if (feedOf(id)) db.prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(keepFolder(folder), id)
+  })
 }
 
 const folderName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
@@ -398,8 +401,10 @@ export function renameFolder(from, to) {
 /** Deletes a folder of feeds; its feeds stay, in no folder. */
 export function deleteFolder(name) {
   inTransaction(() => {
-    db.prepare('UPDATE feeds SET folder = NULL WHERE folder = ?').run(name)
-    db.prepare('DELETE FROM folders WHERE name = ?').run(name)
+    // Folders are named without regard to case, as they are kept: its feeds hold the name it was made with.
+    const kept = db.prepare('SELECT name FROM folders WHERE name = ?').get(name)?.name ?? name
+    db.prepare('UPDATE feeds SET folder = NULL WHERE folder = ?').run(kept)
+    db.prepare('DELETE FROM folders WHERE name = ?').run(kept)
   })
 }
 

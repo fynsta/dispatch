@@ -288,6 +288,13 @@ describe('following feeds', () => {
       [b.id, null],
     ])
     expect(feeds.exportOpml()).toContain('<outline text="Later" title="Later">')
+
+    // A folder is found by its name whatever the case, and a feed that is not there makes none.
+    feeds.moveToFolder(a.id, 'Tech')
+    feeds.deleteFolder('tech')
+    expect(feeds.list().find((f) => f.id === a.id)?.folder).toBeNull()
+    feeds.moveToFolder('nobody', 'Ghosts')
+    expect(named()).toEqual(['Later'])
   })
 })
 
