@@ -93,6 +93,28 @@ describe('where passwords may go', () => {
   })
 })
 
+describe('a server that sends the request on elsewhere', () => {
+  it('is not followed with the token', async () => {
+    const seen = []
+    const other = express()
+    other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.json({ dispatch: true })))
+    const elsewhere = other.listen(0, '127.0.0.1')
+    await once(elsewhere, 'listening')
+    const redirecting = express()
+    redirecting.use((req, res) => res.redirect(307, `http://127.0.0.1:${elsewhere.address().port}${req.url}`))
+    const moved = redirecting.listen(0, '127.0.0.1')
+    await once(moved, 'listening')
+    try {
+      await expect(link.link(`http://127.0.0.1:${moved.address().port}`, 'tok')).rejects.toThrow('sent the request on to')
+      expect(seen).toEqual([])
+      expect(link.linked()).toBe(false)
+    } finally {
+      elsewhere.close()
+      moved.close()
+    }
+  })
+})
+
 describe('what the server can run', () => {
   it('leaves a message to sign or encrypt, one being sent or held for Undo, and a snooze moved offline to this Mac', () => {
     expect(link.handable(send())).toBe(true)

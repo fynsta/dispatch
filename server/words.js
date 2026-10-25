@@ -281,6 +281,7 @@ export const GERMAN = {
   '{host} could not give one of the calendar’s events: {status}': '{host} konnte eines der Ereignisse des Kalenders nicht liefern: {status}',
   '{host} did not give all of the calendar’s events.': '{host} hat nicht alle Ereignisse des Kalenders geliefert.',
   '{host} keeps no contacts for this sign-in.': '{host} führt keine Kontakte für diese Anmeldung.',
+  'The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.': 'Der Server hat die Anfrage an {host} weitergeleitet, dem Dispatch nicht gefolgt ist. Verbinde stattdessen mit dieser Adresse.',
   '{host} names a calendar server on another site, so Dispatch did not go there.': '{host} nennt einen Kalenderserver auf einer anderen Website, deshalb ist Dispatch nicht dorthin gegangen.',
   '{host} names a contacts server on another site, so Dispatch did not go there.': '{host} nennt einen Kontaktserver auf einer anderen Website, deshalb ist Dispatch nicht dorthin gegangen.',
   '{host} is not on the same site as the server this sign-in is for, so Dispatch did not send the password there.': '{host} liegt nicht auf der Website des Servers, für den diese Anmeldung gilt, deshalb hat Dispatch das Passwort nicht dorthin geschickt.',

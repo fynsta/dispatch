@@ -203,12 +203,18 @@ const base = () => settings().server.url.replace(/\/+$/, '')
 
 /** A request to the server; throws its error in words. */
 async function call(method, path, body, { url = base(), token = getSecret(TOKEN) } = {}) {
+  // The token and what is handed over (passwords among it) go to the server linked to, and to no other place it names.
   const res = await fetch(`${url}${path}`, {
     method,
     headers: { 'x-dispatch-token': token, ...(body !== undefined && { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: 'manual',
     signal: AbortSignal.timeout(30_000),
   })
+  if (res.status >= 300 && res.status < 400) {
+    const place = res.headers.get('location') ?? ''
+    throw Object.assign(new Error(t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place })), { status: res.status })
+  }
   const answer = await res.json().catch(() => ({}))
   if (res.status === 401) throw Object.assign(new Error(t('The server didn’t take the token.')), { status: 401 })
   if (!res.ok) throw Object.assign(new Error(answer.error ?? t('The server answered {status}.', { status: res.status })), { status: res.status })
