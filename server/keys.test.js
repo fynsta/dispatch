@@ -7,6 +7,13 @@ import { certificateFor, directoryUrls, encryptionTo, keysOf, learn, learnGossip
 import { generate } from './pgp.js'
 import { readIdentity } from './smime.js'
 
+// The names of the tests' addresses (example.test) lead nowhere in DNS: any name is taken to be on the internet, and an address by number is judged as it is.
+vi.mock('./public-only.js', async (original) => {
+  const { isPrivate } = await original()
+  const { isIP } = await import('node:net')
+  return { reachesInternet: async (url) => { const host = new URL(url).hostname.replace(/^\[|\]$/g, ''); return !isIP(host) || !isPrivate(host, isIP(host)) } }
+})
+
 const ca = authority()
 const certificateOf = (name, address, dates) => readIdentity(ca.person(name, address, dates).p12(''), '').certificates[0]
 
@@ -117,5 +124,16 @@ describe('PGP keys', () => {
     expect(keysOf('dora@example.test')).toEqual([dora.publicKey])
     expect((await encryptionTo(['anna@example.test'], { smime: false, pgp: true })).problem).toBeNull()
     expect(asked).toContain('https://keys.openpgp.org/vks/v1/by-email/nobody%40example.test')
+  })
+
+  it('looks only on the internet, though an address in mail names a place inside the network or a directory sends it there', async () => {
+    const asked = []
+    vi.stubGlobal('fetch', async (url) => {
+      asked.push(String(url))
+      if (String(url).startsWith('https://openpgpkey.example.test/')) return new Response('', { status: 302, headers: { location: 'https://192.168.0.1/key' } })
+      return new Response('', { status: 404 })
+    })
+    expect(await lookUpKeys(['anna@192.168.0.1', 'anna@example.test'])).toEqual([])
+    expect(asked.some((url) => url.includes('192.168.0.1'))).toBe(false)
   })
 })
