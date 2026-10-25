@@ -919,6 +919,14 @@ describe('printing', () => {
     expect(palette().getByText('Save as PDF').closest('.palette-item')!.querySelector('kbd')).toHaveTextContent('⌥P')
   })
 
+  it('shows the keys of Show original and Refresh in the palette', async () => {
+    await reading({})
+    press('k', { metaKey: true })
+    const keyOf = (name: string) => palette().getByText(name).closest('.palette-item')!.querySelector('kbd')
+    expect(keyOf('Show original')).toHaveTextContent('⌥⌘U')
+    expect(keyOf('Refresh')).toHaveTextContent('⌘R')
+  })
+
   it('offers neither in a browser', async () => {
     const server = await reading({})
     press('p', { metaKey: true })

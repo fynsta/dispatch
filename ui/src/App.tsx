@@ -1664,7 +1664,7 @@ export function App() {
           { id: 'unsubscribe', label: t('Unsubscribe'), group: t('Actions'), keys: k('unsubscribe'), run: () => unsubscribe(targets()) },
           { id: 'mute', label: current && targets().every(isMuted) ? t('Unmute') : t('Mute'), group: t('Actions'), keys: k('mute'), run: () => toggleMute(targets()) },
           ...listCommands(),
-          ...(current ? [{ id: 'source', label: t('Show original'), group: t('Actions'), run: showOriginal }] : []),
+          ...(current ? [{ id: 'source', label: t('Show original'), group: t('Actions'), keys: k('source'), run: showOriginal }] : []),
           { id: 'spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), group: t('Actions'), keys: k('spam'), run: () => spam(targets()) },
         ]
       : []),
@@ -1719,7 +1719,7 @@ export function App() {
         ]
       : []),
     ...(targets().some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action)) ? [{ id: 'browser', label: t('Open in the browser'), group: t('Actions'), keys: k('browser'), run: () => openInBrowser(targets()) }] : []),
-    { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
+    { id: 'refresh', label: t('Refresh'), group: t('Actions'), keys: k('refresh'), run: refresh },
     ...(inContacts
       ? []
       : [
