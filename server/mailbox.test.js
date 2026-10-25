@@ -190,11 +190,27 @@ describe('sieveScript', () => {
     ]
     const text = mailbox.sieveScript({ rules }, options)
     expect(text).toContain('require ["imap4flags", "fileinto", "body"];')
-    expect(text).toContain(
-      'if allof (header :contains "from" "news@", header :contains ["to", "cc"] "team", header :contains "content-type" "multipart/mixed") {\n  fileinto :flags "\\\\Seen \\\\Flagged" "Work/Projects";\n}',
-    )
+    const first = 'allof (header :contains "from" "news@", header :contains ["to", "cc"] "team", header :contains "content-type" "multipart/mixed")'
+    expect(text).toContain(`if ${first} {\n  addflag "\\\\Seen \\\\Flagged";\n}`)
+    expect(text).toContain(`if ${first} {\n  fileinto "Work/Projects";\n}`)
     expect(text).toContain('if allof (header :contains "subject" "Invoice", anyof (header :contains "subject" "paid", body :text :contains "paid")) {\n  addflag "\\\\Seen";\n}')
-    expect(text).toContain('if allof (header :contains "from" "spam") {\n  fileinto "Trash";\n}')
+    expect(text).toContain('} elsif allof (header :contains "from" "spam") {\n  fileinto "Trash";\n}')
+  })
+
+  it('files mail once, where the first filter that moves it says, after every filter has marked it', () => {
+    const rules = [
+      { id: 'r1', when: { sender: 'a@x.de' }, then: { folder: 'Work' } },
+      { id: 'r2', when: { subject: 'invoice' }, then: { folder: 'Money', star: true } },
+      { id: 'r3', when: { subject: 'invoice' }, then: { read: true } },
+    ]
+    const text = mailbox.sieveScript({ rules, include: 'mine' }, options)
+    const at = (part) => text.indexOf(part)
+    expect(at('addflag "\\\\Flagged"')).toBeLessThan(at('fileinto "Work"'))
+    expect(at('addflag "\\\\Seen"')).toBeLessThan(at('fileinto "Work"'))
+    // One chain, so that mail is filed once; nothing ends the script, so the one active before still runs on all mail.
+    expect(text).toContain('fileinto "Work";\n} elsif allof (header :contains "subject" "invoice") {\n  fileinto "Money";\n}')
+    expect(text).not.toContain('stop;')
+    expect(at('fileinto "Money"')).toBeLessThan(at('include :personal "mine"'))
   })
 
   it('matches a sender’s whole address, in any case, not addresses that have it in them', () => {

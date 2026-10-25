@@ -482,6 +482,11 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
     const vacation = [`vacation :days ${REPLY_DAYS}`, ...(reply.subject ? [`:subject ${str(reply.subject)}`] : []), ...(addresses.length ? [`:addresses [${addresses.map(str).join(', ')}]`] : []), str(reply.text)].join(' ')
     blocks.push(tests.length ? `if allof (${tests.join(', ')}) {\n  ${vacation};\n}` : `${vacation};`)
   }
+  // As rules.js runs them: every filter marks the mail it is for, and the first that moves it moves it, once. So the marks
+  // come first, and the moves are one if … elsif chain, or fileinto would file the mail in the folder of every filter that
+  // matches. The script that was active before is included after it, and runs on all mail.
+  const marks = []
+  const moves = []
   for (const { when, then } of rules) {
     const tests = [
       // The header, not the address alone: part of the sender's name finds them too, as in Dispatch's own filters and Gmail's.
@@ -496,16 +501,17 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
     const to = then.trash ? paths.trash : then.folder ?? (then.archive ? paths.archive : null)
     if ((then.trash || then.archive) && !to) throw new Error(then.trash ? t('There is no Trash folder to move mail to.') : t('There is no Archive folder to move mail to.'))
-    const actions = []
-    if (flags.length) needs.add('imap4flags')
+    const test = `allof (${tests.join(', ')})`
+    if (flags.length) {
+      needs.add('imap4flags')
+      marks.push(`if ${test} {\n  addflag "${flags.join(' ')}";\n}`)
+    }
     if (to) {
       needs.add('fileinto')
-      actions.push(`fileinto${flags.length ? ` :flags "${flags.join(' ')}"` : ''} ${str(to)};`)
-    } else if (flags.length) {
-      actions.push(`addflag "${flags.join(' ')}";`)
+      moves.push(`${moves.length ? 'elsif' : 'if'} ${test} {\n  fileinto ${str(to)};\n}`)
     }
-    blocks.push(`if allof (${tests.join(', ')}) {\n  ${actions.join('\n  ')}\n}`)
   }
+  blocks.push(...marks, ...(moves.length ? [moves.join(' ')] : []))
   if (include) {
     needs.add('include')
     blocks.push(`include :personal ${str(include)};`)
