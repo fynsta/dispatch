@@ -10,11 +10,28 @@ describe('addresses inside a network', () => {
     ['::1', 6],
     ['::ffff:10.0.0.1', 6],
     ['fd00::1', 6],
+    // Ranges for no one on the internet.
+    ['192.0.0.8', 4],
+    ['198.19.0.1', 4],
+    ['224.0.0.251', 4],
+    ['255.255.255.255', 4],
+    ['fec0::1', 6],
+    ['ff02::fb', 6],
+    // The internet's IPv4 addresses behind a gateway, which a private one cannot hide in.
+    ['64:ff9b::7f00:1', 6],
+    ['64:ff9b::10.0.0.1', 6],
+    ['2002:7f00:1::', 6],
+    ['2002:c0a8:101::1', 6],
+    ['::7f00:1', 6],
+    ['::ffff:7f00:1', 6],
   ])('are private: %s', (address, family) => expect(isPrivate(address, family)).toBe(true))
 
   it('leave the rest public', () => {
     expect(isPrivate('93.184.216.34', 4)).toBe(false)
     expect(isPrivate('2606:4700::1111', 6)).toBe(false)
+    expect(isPrivate('64:ff9b::5db8:d822', 6)).toBe(false)
+    expect(isPrivate('2002:5db8:d822::1', 6)).toBe(false)
+    expect(isPrivate('::ffff:93.184.216.34', 6)).toBe(false)
   })
 })
 
