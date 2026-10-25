@@ -60,11 +60,12 @@ export function whenOf(query: string): { when: FilterWhen; left: string[] } {
   const left: string[] = []
   const add = (key: 'from' | 'to' | 'subject', value: string, term: string) => (when[key] ? left.push(term) : (when[key] = unquoted(value)))
   for (const term of terms(query)) {
-    const [, key, value] = term.match(/^([a-z_]+):(.+)$/i) ?? []
+    const [, typedKey, value] = term.match(/^([a-z_]+):(.+)$/i) ?? []
+    const key = typedKey?.toLowerCase()
     if (term.startsWith('-') || term === 'OR') left.push(term)
     else if (!key) words.push(unquoted(term))
     else if (key === 'from' || key === 'to' || key === 'subject') add(key, value, term)
-    else if (key === 'has' && value === 'attachment') when.attachment = true
+    else if (key === 'has' && /^attachments?$/i.test(value)) when.attachment = true
     else left.push(term)
   }
   if (words.length) when.words = words.join(' ')

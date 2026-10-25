@@ -42,6 +42,12 @@ describe('saved searches', () => {
     })
   })
 
+  it('reads operators in any case, as search does, and has:attachments too', () => {
+    expect(whenOf('FROM:anna Subject:Q3 HAS:Attachment')).toEqual({ when: { from: 'anna', subject: 'Q3', attachment: true }, left: [] })
+    expect(whenOf('has:attachments')).toEqual({ when: { attachment: true }, left: [] })
+    expect(whenOf('IS:unread')).toEqual({ when: {}, left: ['IS:unread'] })
+  })
+
   it('completes the operator typed last, in place, keeping a - before it', () => {
     expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment ', 'lunch has:task '])
     expect(completions('lunch has:t', null).map((c) => c.text)).toEqual(['lunch has:task '])
