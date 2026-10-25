@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Summary } from './api'
+import { recipients } from './drafts'
 
 type Api = typeof import('./api')
 
@@ -152,6 +153,13 @@ describe('people and items', () => {
     expect(api.formatPerson({ name: 'Anna', address: 'anna@example.com' })).toBe('Anna <anna@example.com>')
     expect(api.formatPerson({ address: 'anna@example.com' })).toBe('anna@example.com')
     expect(api.formatPerson({})).toBe('')
+  })
+
+  it('quotes a name that has an @ or a comma in it, so it isn’t read as another recipient', () => {
+    const line = api.formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
+    expect(line).toBe('"Support@ACME, Inc" <s@acme.com>')
+    expect(recipients(line)).toEqual([line])
+    expect(api.formatPerson({ name: 'Anna "Ace" Schmidt', address: 'anna@example.com' })).toBe('"Anna \\"Ace\\" Schmidt" <anna@example.com>')
   })
 
   describe('accounts', () => {
