@@ -459,6 +459,24 @@ describe('sending', () => {
     expect(server.requests('POST send')).toHaveLength(0)
   })
 
+  it('keeps a message sent before it was saved and taken back with Z in Drafts, closed as it came back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    press('c')
+    fireEvent.change(field('To')!, { target: { value: 'anna@example.com' } })
+    fireEvent.change(field('Subject')!, { target: { value: 'Keep my undone message' } })
+    fireEvent.change(body(), { target: { value: 'This text should stay in Drafts.' } })
+    // Sent within the two seconds before it would have been saved.
+    fireEvent.keyDown(body(), { key: 'Enter', keyCode: 13, metaKey: true })
+    await waitFor(() => expect(server.handed).toHaveLength(1))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+    press('z')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Keep my undone message'))
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(document.querySelector('.composer')).toBeNull())
+    await waitFor(() => expect(server.requests('POST drafts').map((r) => r.body.subject)).toEqual(['Keep my undone message']))
+  })
+
   it('says so when Z comes too late, as the server has sent the message', async () => {
     const server = await replyAndSend()
     await waitFor(() => expect(server.handed).toHaveLength(1))

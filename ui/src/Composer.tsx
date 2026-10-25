@@ -150,7 +150,10 @@ export function Composer(props: Props) {
   const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
   const saved = useRef(initial.saved)
-  const lastSaved = useRef(contentOf(initial))
+  // What it opens with is in Drafts only if it was saved there: a message sent before its first save and taken back,
+  // one kept on this Mac or taken off the schedule, or a link's or a template's goes there, changed or not. A forward
+  // nobody has touched stays out until it is.
+  const lastSaved = useRef(initial.saved || attaching ? contentOf(initial) : '')
   const saving = useRef(Promise.resolve())
   const done = useRef(false)
   const latest = useRef(draft)

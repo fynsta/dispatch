@@ -560,6 +560,14 @@ describe('kept on this Mac', () => {
     expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'Written offline' }), open: false })
   })
 
+  it('saves a draft it opened with that Drafts doesn’t have, closed as it was', async () => {
+    const text = 'Written before Undo brought the composer back.'
+    const { server, onClose } = open({ kept: 'k1', to: 'anna@example.com', subject: 'Please keep this', text })
+    fireEvent.keyDown(body(), { key: 'Escape', keyCode: 27 })
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
+    expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual([text])
+  })
+
   it('lets the copy go once Drafts has the draft as it was last written', async () => {
     const { server, onClose } = open({ kept: 'k1' })
     type(body(), 'Some thoughts')
