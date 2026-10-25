@@ -232,6 +232,17 @@ describe('matches', () => {
     expect(finds('older_than:3d')).toBe(false)
   })
 
+  it('reads Gmail’s labels as the copy does, and the names of the files known', () => {
+    const labelled = { ...message, labels: ['Newsletters', 'Work/Q4 plans'], files: [{ name: 'Report.pdf', size: 10, type: 'application/pdf' }] }
+    expect(matches('label:newsletters', labelled, now)).toBe(true)
+    expect(matches('label:work-q4-plans', labelled, now)).toBe(true)
+    expect(matches('label:invoices', labelled, now)).toBe(false)
+    expect(matches('-label:newsletters', labelled, now)).toBe(false)
+    expect(matches('label:newsletters', message, now)).toBe(false)
+    expect(matches('filename:pdf', labelled, now)).toBe(true)
+    expect(matches('filename:docx', labelled, now)).toBe(false)
+  })
+
   it('finds words in what the message shows, without accents', () => {
     expect(finds('cafe romer')).toBe(true)
     expect(finds('"new café"')).toBe(true)

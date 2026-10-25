@@ -31,6 +31,13 @@ describe('toNotify', () => {
     expect(toNotify({ searches: [{ ...shopping, split: false }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
   })
 
+  it('keeps quiet of mail a split by a Gmail label takes, and says which', () => {
+    const weekly = { from: { address: 'hi@weekly.example' }, labels: ['Newsletters'] }
+    const news = { id: 'n', name: 'News', query: 'label:Newsletters', split: true }
+    expect(toNotify({ searches: [news] }, account, [anna, weekly], writtenTo).messages).toEqual([anna])
+    expect(toNotify({ searches: [{ ...news, notify: true }] }, account, [weekly], writtenTo).messages).toEqual([{ ...weekly, split: 'n' }])
+  })
+
   it('reads me in a split as the account’s own addresses', () => {
     const mine = { id: 's1', name: 'Mine', query: 'from:me', split: true }
     const james = { from: { address: 'james@example.com' } }

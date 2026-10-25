@@ -261,7 +261,7 @@ const folded = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').to
 const named = (people) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
 
 /**
- * Whether a message as the list shows it ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment })
+ * Whether a message as the list shows it ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment, labels, files })
  * is one the query finds, without its `in:` terms: as the copy on this Mac finds it, but for words, which are looked for
  * in what the message shows, its people, subject and the start of its text; `me` in from:, to:, cc:, bcc: and with: is one
  * of `own`, the account's addresses. For mail as it arrives, before it is kept.
@@ -299,6 +299,14 @@ export function matches(text, message, now = new Date(), own = []) {
         return /^attachments?$/i.test(value) ? Boolean(message.attachment) : words(raw)
       case 'rfc822msgid':
         return message.messageId === `<${value.replace(/^<|>$/g, '')}>`
+      // Gmail's labels, as the copy finds them: by their folders' paths, whatever their case, a - for a / or a space.
+      case 'label': {
+        const wanted = value.toLowerCase()
+        return (message.labels ?? []).some((l) => l.toLowerCase() === wanted || l.toLowerCase().replace(/[\s/]/g, '-') === wanted.replace(/[\s/]/g, '-'))
+      }
+      // An attachment by its name, where it is known; mail as it arrives has not always had them read.
+      case 'filename':
+        return (message.files ?? []).some((f) => has(f.name, value))
       case 'is': {
         const is = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }[value.toLowerCase()]
         return is ?? words(raw)
