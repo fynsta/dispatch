@@ -190,7 +190,7 @@ export function SettingsWindow({
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet settings" role="dialog" aria-label={t('Settings')} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label={t('Settings')} onKeyDown={onKeyDown}>
+        <div className="settings-nav" ref={tabs} onKeyDown={onKeyDown}>
           <div className="settings-title">{t('Settings')}</div>
           <div className="settings-search">
             <Search size={15} />
@@ -218,7 +218,8 @@ export function SettingsWindow({
               </button>
             )}
           </div>
-          <div className="settings-sections" role="presentation">
+          {/* Only the sections are tabs: not the field above them, nor the results that take their place. */}
+          <div className="settings-sections" {...(query.trim() ? { role: 'presentation' } : { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings') })}>
             {query.trim() ? (
               <div className="settings-results" role="presentation">
                 {found.length ? (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from './api'
 import { AdvancedSettings, findSettings, SettingsWindow } from './Settings'
@@ -46,6 +46,15 @@ describe('Settings search', () => {
     fireEvent.keyDown(results[0], { key: 'ArrowUp' })
     expect(document.activeElement).toBe(field)
     expect(onSection).not.toHaveBeenCalled()
+  })
+
+  it('makes only the sections a list of tabs, not the search field or its results', () => {
+    render(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    const tabs = () => screen.getByRole('tablist', { name: 'Settings' })
+    expect(tabs()).not.toContainElement(screen.getByRole('searchbox'))
+    expect(within(tabs()).getAllByRole('tab').length).toBeGreaterThan(5)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'mail' } })
+    expect(screen.queryByRole('tablist')).toBeNull()
   })
 
   it('opens the first result with ↵ and says when there is none', () => {
