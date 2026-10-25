@@ -8,7 +8,7 @@
  *    `WORDS` (in English and German alike, so either finds it in the language shown);
  * 4. a word of five letters or more with one letter wrong, missing, extra or swapped, in the name, group or `also`.
  *
- * A name that starts with all that is typed comes first.
+ * A name that starts with all that is typed comes first, the name itself before a longer one.
  */
 
 import { fold } from '../../server/fold.js'
@@ -72,6 +72,8 @@ export const plain = (s: string) => fold(s)
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 const GROUPS = WORDS.map((group) => group.map(plain))
+// A word that means something is not taken for a hidden word with a letter wrong: "print" is not "paint".
+const KNOWN = new Set(GROUPS.flat())
 
 /** The words that mean what `word` does: those of each group that has it, or a word of three letters or more it starts. */
 function matesOf(word: string): string[] {
@@ -105,10 +107,11 @@ function fit(word: string, name: string, nameWords: string[], group: string, gro
   if (also) return { score: 3, via: also }
   const mates = matesOf(word)
   if (mates.some((m) => nameWords.includes(m) || groupWords.includes(m))) return { score: 3 }
+  // What the name says in other words fits better than what it is also looked for by: "dark" is Appearance before Search.
   const mate = mates.find((m) => alsoWords.includes(m))
-  if (mate) return { score: 3, via: mate }
+  if (mate) return { score: 3.5, via: mate }
   if (nearIn(word, nameWords) || nearIn(word, groupWords)) return { score: 4 }
-  const close = nearIn(word, alsoWords)
+  const close = KNOWN.has(word) ? null : nearIn(word, alsoWords)
   return close ? { score: 4, via: close } : null
 }
 
@@ -128,7 +131,8 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
     const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(wordsOf)
     const fits = typed.map((w) => fit(w, name, nameWords, group, groupWords, alsoWords))
     if (!fits.every(Boolean)) continue
-    const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0)
+    // A name that is what is typed comes before a longer one that starts with it.
+    const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole ? 5 : 0)
     found.push({ item, score, via: fits.find((x) => x!.via)?.via })
   }
   return found.sort((a, b) => a.score - b.score)

@@ -71,6 +71,28 @@ describe('rank', () => {
     expect(names([{ name: 'Lator' }, { name: 'Snooze' }], 'later')).toEqual(['Snooze', 'Lator'])
   })
 
+  it('puts what the name says in other words before what the command is also looked for by', () => {
+    const items: Fields[] = [
+      { name: 'Search', group: 'Actions', also: 'find look filter' },
+      { name: 'Appearance', group: 'Settings', also: 'theme font size' },
+    ]
+    expect(names(items, 'dark')).toEqual(['Appearance', 'Search'])
+    expect(names(items, 'theme')).toEqual(['Appearance', 'Search'])
+    expect(names(items, 'look')).toEqual(['Search', 'Appearance'])
+  })
+
+  it('puts a name that is what is typed before a longer one that starts with it', () => {
+    const items = [{ name: 'Einstellungen fürs Diktieren' }, { name: 'Einstellungen' }, { name: 'Einstellungen im Detail' }]
+    expect(names(items, 'einstellungen')).toEqual(['Einstellungen', 'Einstellungen fürs Diktieren', 'Einstellungen im Detail'])
+  })
+
+  it('does not take a word that means something for a hidden word with a letter wrong', () => {
+    const items: Fields[] = [{ name: 'Folder color', group: 'Settings', also: 'paint' }, { name: 'Print', also: 'paper' }]
+    expect(names(items.slice(0, 1), 'print')).toEqual([])
+    expect(names(items, 'print')).toEqual(['Print'])
+    expect(names(items.slice(0, 1), 'paynt')).toEqual(['Folder color'])
+  })
+
   it('keeps everything, in its order, for nothing typed', () => {
     expect(names(COMMANDS, '  ')).toEqual(COMMANDS.map((c) => c.name))
   })
