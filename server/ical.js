@@ -13,7 +13,8 @@ export function components(text) {
   const root = { name: 'ROOT', lines: [], children: [] }
   const stack = [root]
   // A line continues on the next one that starts with a space or a tab.
-  for (const raw of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
+  // (A byte order mark and lines that end with a carriage return alone, as some old ones do, are read too.)
+  for (const raw of text.replace(/^﻿/, '').replace(/(?:\r\n|\n|\r)[ \t]/g, '').split(/\r\n|\n|\r/)) {
     if (!raw.trim()) continue
     const line = { ...contentLine(raw), raw }
     const here = stack.at(-1)

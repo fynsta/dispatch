@@ -56,7 +56,22 @@ export const ANSWER_WORDS = { accepted: 'Accepted', tentative: 'Tentatively acce
 export function inviteText(attachments) {
   const calendar = (a) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
   const part = attachments.find((a) => calendar(a) && !a.filename) ?? attachments.find(calendar)
-  return part ? part.content.toString('utf8') : null
+  return part ? decoded(part) : null
+}
+
+/** A calendar part's text in the charset its Content-Type names; else UTF-8, or Windows-1252 where the bytes are no UTF-8. */
+function decoded(part) {
+  const named = part.headers?.get?.('content-type')?.params?.charset
+  try {
+    if (named) return new TextDecoder(String(named)).decode(part.content)
+  } catch {
+    // A charset it does not know is read as none is.
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(part.content)
+  } catch {
+    return new TextDecoder('windows-1252').decode(part.content)
+  }
 }
 
 /**

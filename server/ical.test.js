@@ -24,6 +24,20 @@ const OUTLOOK_ZONE = [
 const zones = components(crlf(['BEGIN:VCALENDAR', ...OUTLOOK_ZONE, 'END:VCALENDAR']))[0].children
 const line = (value, params = {}) => ({ name: 'DTSTART', params, value })
 
+describe('the text of a calendar', () => {
+  const lines = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:a', 'SUMMARY:Long', ' name', 'DTSTART:20261101T100000Z', 'END:VEVENT', 'END:VCALENDAR']
+
+  it('reads one that begins with a byte order mark', () => {
+    expect(calendarOf(`﻿${crlf(lines)}`)?.events).toHaveLength(1)
+  })
+
+  it('reads one whose lines end with a carriage return alone, folded ones too', () => {
+    const read = calendarOf(lines.join('\r'))
+    expect(read?.events).toHaveLength(1)
+    expect(readEvent(read.events[0]).summary).toBe('Longname')
+  })
+})
+
 describe('time', () => {
   it('reads UTC, all-day and floating times', () => {
     expect(time(line('20261022T080000Z'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })

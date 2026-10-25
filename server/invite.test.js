@@ -1,3 +1,4 @@
+import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
 import { components } from './ical.js'
 import { inviteText, readInvite, replyTo } from './invite.js'
@@ -134,5 +135,26 @@ describe('inviteText', () => {
     expect(inviteText([part('application/ics', 'invite.ics', 'attached'), part('text/calendar', undefined, 'inline')])).toBe('inline')
     expect(inviteText([part('application/octet-stream', 'meeting.ics', 'attached')])).toBe('attached')
     expect(inviteText([part('application/pdf', 'a.pdf', '')])).toBeNull()
+  })
+
+  // A message with one calendar part, in the charset and transfer encoding given, as mailparser reads it.
+  const ics = 'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261101T100000Z\r\nSUMMARY:Übung für Größe\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+  const summaryIn = async (charset, body, encoding = '8bit') => {
+    const head = `From: a@example.com\r\nTo: b@example.com\r\nSubject: x\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhi\r\n--b\r\nContent-Type: text/calendar; charset=${charset}; method=REQUEST\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n`
+    const parsed = await simpleParser(Buffer.concat([Buffer.from(head), body, Buffer.from('\r\n--b--\r\n')]))
+    return readInvite(inviteText(parsed.attachments)).summary
+  }
+
+  it('reads the calendar part in the charset it says it has', async () => {
+    expect(await summaryIn('utf-8', Buffer.from(ics))).toBe('Übung für Größe')
+    expect(await summaryIn('iso-8859-1', Buffer.from(ics, 'latin1'))).toBe('Übung für Größe')
+    const quoted = Buffer.from(ics.replace(/Ü/g, '=DC').replace(/ü/g, '=FC').replace(/ö/g, '=F6').replace(/ß/g, '=DF'))
+    expect(await summaryIn('windows-1252', quoted, 'quoted-printable')).toBe('Übung für Größe')
+  })
+
+  it('reads one that says no charset, as UTF-8, or as Windows-1252 where it is not UTF-8, and one with a byte order mark', async () => {
+    expect(await summaryIn('', Buffer.from(ics))).toBe('Übung für Größe')
+    expect(await summaryIn('', Buffer.from(ics, 'latin1'))).toBe('Übung für Größe')
+    expect(await summaryIn('utf-8', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(ics)]))).toBe('Übung für Größe')
   })
 })
