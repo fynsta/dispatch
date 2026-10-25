@@ -222,6 +222,17 @@ describe('AddressInput', () => {
     expect(input).toHaveValue('')
   })
 
+  it('takes a whole address typed on Enter or Tab, not another that merely starts with it, unless one is picked', async () => {
+    serve([{ name: 'Tom Long', address: 'tom@example.com.au', weight: 9 }])
+    vi.resetModules()
+    module = await import('./AddressInput')
+    const { input, chips, user } = setup()
+    await user.type(input, 'tom@example.com{Enter}')
+    expect(chips()).toEqual(['tom@example.com'])
+    await user.type(input, 'tom@example.com{ArrowDown}{Enter}')
+    expect(chips()).toEqual(['tom@example.com', 'Tom Long'])
+  })
+
   it('makes a chip of what is typed on Enter with nobody suggested', async () => {
     const { input, chips, changes, user } = setup()
     await user.type(input, 'x@example.com{Enter}')

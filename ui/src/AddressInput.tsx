@@ -116,6 +116,8 @@ export function AddressInput({
   const [groupAddresses, setGroupAddresses] = useState<Map<string, GroupAddress>>(new Map())
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
+  // Whether a suggestion was moved to since the typing last changed, rather than the first one being there by default.
+  const [moved, setMoved] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(Boolean(autoFocus))
 
@@ -206,9 +208,15 @@ export function AddressInput({
       if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && term) settle()
       else if (e.key === 'Backspace' && chips.length && field.selectionStart === 0 && field.selectionEnd === 0) remove(chips.length - 1)
       else return
-    } else if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % matches.length)
-    else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + matches.length) % matches.length)
-    else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') pick(matches[index])
+    } else if (e.key === 'ArrowDown') (setMoved(true), setIndex((i) => (i + 1) % matches.length))
+    else if (e.key === 'ArrowUp') (setMoved(true), setIndex((i) => (i - 1 + matches.length) % matches.length))
+    else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') {
+      // A whole address typed is the one meant, not another that starts with it, unless one of those was moved to.
+      const whole = !moved && isAddress(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
+      if (!whole) pick(matches[index])
+      else if (e.key === 'Enter') settle()
+      else return
+    }
     else if (e.key === 'Escape') setOpen(false)
     else return
     e.preventDefault()
@@ -236,7 +244,7 @@ export function AddressInput({
         aria-label={label}
         placeholder={shown.length ? undefined : placeholder}
         spellCheck={false}
-        onChange={(e) => (type(e.target.value), setOpen(true), setIndex(0))}
+        onChange={(e) => (type(e.target.value), setOpen(true), setIndex(0), setMoved(false))}
         onPaste={paste}
         onKeyDown={onKeyDown}
         onFocus={() => setFocused(true)}
@@ -252,7 +260,7 @@ export function AddressInput({
               className="suggestion"
               data-selected={i === index || undefined}
               onMouseDown={(e) => (e.preventDefault(), pick(s))}
-              onMouseEnter={() => setIndex(i)}
+              onMouseEnter={() => (setIndex(i), setMoved(true))}
             >
               {s.kind === 'person' && groupAddresses.has(s.person.address) ? (
                 <>
