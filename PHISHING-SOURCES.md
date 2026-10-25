@@ -439,7 +439,8 @@ provider/CDN download path, atomic cache replacement, explicit update status and
 exports were checked during implementation: 56,195 rows, all marked verified and online. The gzip transfer measured
 2,973,006 bytes, expanding to 31,611,087 bytes; Dispatch now requests gzip and reuses unchanged CDN ETags. No listed destination was fetched.
 This verifies transport and input shape, not accuracy or deployment rights. No provider account/key was created.
-Sender trust, BIMI and message dismissals do not suppress current reputation matches. No-match is never shown as safe.
+Dismiss hides the reputation note for that message; its listed links still ask before opening. Sender trust and BIMI
+do not resolve a current reputation finding. No-match is never shown as safe.
 
 Trusted receiver results may separately report a validated BIMI mark only with aligned DMARC pass, BIMI pass and
 authority pass; unknown receivers and sender-supplied logo URLs do not produce a positive mark. No logo is fetched.

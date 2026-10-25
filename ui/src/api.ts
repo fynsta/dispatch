@@ -397,7 +397,7 @@ export type Settings = {
   /** Opt-in download of a public phishing feed for local URL matching. */
   linkSafety?: boolean
   imagesFrom?: string[]
-  /** The Message-IDs of messages whose warnings were dismissed for good, in the reader. */
+  /** Messages whose warning notes were dismissed; listed URLs still ask before opening. */
   dismissedWarnings?: string[]
   /** Senders trusted from a warning in the reader, whose mail is warned of only where it couldn't be confirmed as theirs or forwards a doubtful message. */
   trustedSenders?: string[]

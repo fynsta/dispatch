@@ -98,7 +98,23 @@
           </figure>
           <div class="prose">
             <h3 id="phishing-hints">Phishing hints</h3>
-            <p><strong>Settings → Advanced → Check links against PhishTank</strong> adds warnings for links on its current phishing list. These still ask before opening when you trust the sender or dismiss the message's other warnings. An unlisted link may still be unsafe.</p>
+            <p>Above a message that gives a reason to doubt it, a short note says what:</p>
+            <ul>
+              <li>your mail provider could not confirm where it came from;</li>
+              <li>its sender's name claims PayPal, ELSTER, a bank or an address that its mail does not come from;</li>
+              <li>it comes from a domain that only looks like one you write to or a popular website ("glthub.com" for GitHub, "paypa1.com" for PayPal), including on shared hosts;</li>
+              <li>a link's text is an address on another site than the one it goes to.</li>
+            </ul>
+            <p>A message someone forwards to you, or attaches, gets the same note about its sender, even when the person who passed it on is someone you write to.</p>
+            <p>Dismiss takes the note away for that message, or for all mail from its sender. A trusted sender's mail still gets one where their mail provider couldn't confirm it came from them, or about a message they forwarded.</p>
+            <p><strong>Settings → Advanced → Check links against PhishTank</strong> adds warnings for links on its current phishing list. Dismiss hides the note for that message; listed links still ask before opening, even when you trust the sender. An unlisted link may still be unsafe.</p>
+            <p>When your mail provider has validated a brand mark for the sender's domain, the message says so. It can still have a warning about its contents.</p>
+          </div>
+          <figure>
+            <img src="../images/phishing.webp" alt="A message from “PayPaI Support” at paypa1-billing.test, with a red note above it: This says it's from “PayPaI Support” (made to look like PayPal), but it was sent from paypa1-billing.test. Dismiss is at its end." width="2000" height="1250" loading="lazy" />
+            <figcaption>A sender whose name only looks like PayPal's.</figcaption>
+          </figure>
+          <div class="prose">
             <h3 id="signed-and-encrypted-mail">Signed and encrypted mail</h3>
             <p>
               Add your S/MIME certificate in Settings → Advanced, from your Keychain or a <code>.p12</code> file, and what you send goes signed;

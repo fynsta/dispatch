@@ -49,7 +49,7 @@ type Props = {
   /** Where message bodies come from, at once for those fetched ahead. */
   bodies: Bodies
   imagesFrom: string[]
-  /** The Message-IDs of messages whose warnings were dismissed for good. */
+  /** Messages whose warning notes were dismissed; listed links still ask before opening. */
   dismissed?: string[]
   /** Senders trusted from a warning, whose mail shows only `whenTrusted` of its warnings. */
   trustedSenders?: string[]
@@ -718,8 +718,8 @@ function MessageBody({
   const hover = (url: string | null, x = 0, y = 0) => setHovered(url && /^https?:/i.test(url) ? { url, x, y } : null)
   const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
   const [dismissing, setDismissing] = useState(false)
-  // A warning dismissed for good shows no more, and the message's links open without asking; from a sender trusted, only
-  // what holds still shows: that it couldn't be confirmed as theirs, what a message they forwarded claims.
+  // Dismissal hides a message's note. Current URL reputation evidence still guards its links.
+  // Trusting the sender keeps authentication failures and warnings about forwarded messages visible.
   const from = message?.from.address?.toLowerCase() ?? ''
   const senderTrusted = Boolean(from) && trustedSenders.includes(from)
   const dismissedHere = Boolean(message?.messageId && dismissed.includes(message.messageId))
@@ -727,6 +727,7 @@ function MessageBody({
   const deceptive = !message || dismissedHere || senderTrusted ? [] : (message.deceptive ?? [])
   // Identity trust and per-message dismissals never erase current URL reputation evidence.
   const unsafeLinks = (message?.unsafeLinks ?? []).filter((link) => link.expires > Date.now())
+  const shownUnsafeLinks = dismissedHere ? [] : unsafeLinks
   const reputationReason = (link: NonNullable<Message['unsafeLinks']>[number]) => t('{source} lists {url} as a phishing link.', { source: link.source, url: link.url })
 
   /**
@@ -850,15 +851,15 @@ function MessageBody({
           <ArrowUpRight size={14} />
         </a>
       )}
-      {hints.length + deceptive.length + unsafeLinks.length > 0 && (
+      {hints.length + deceptive.length + shownUnsafeLinks.length > 0 && (
         <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
           <ShieldAlert size={15} className="caution-icon" />
           <div>
-            {[...new Set([...unsafeLinks.map(reputationReason), ...hints, ...deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes }))])].map((hint) => (
+            {[...new Set([...shownUnsafeLinks.map(reputationReason), ...hints, ...deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes }))])].map((hint) => (
               <p key={hint}>{hint}</p>
             ))}
           </div>
-          {onDismiss && message.messageId && hints.length + deceptive.length > 0 && (
+          {onDismiss && message.messageId && (
             <button className="link caution-dismiss" onClick={() => setDismissing(true)}>
               {t('Dismiss')}
             </button>
@@ -866,7 +867,7 @@ function MessageBody({
         </div>
       )}
       {dismissing && onDismiss && message.messageId && (
-        <DismissAsk sender={senderTrusted ? '' : from} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
+        <DismissAsk sender={senderTrusted || unsafeLinks.length ? '' : from} listed={unsafeLinks.length > 0} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
       )}
       {message.security && <SecurityNote security={message.security} />}
       {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
@@ -985,7 +986,7 @@ function sameUrl(a: string, b: string) {
  * Dismissing a message's warning for good: for this message alone, or for all its sender's mail (`sender`, '' where it is
  * trusted already). Keeping it is what ↵ and Esc do.
  */
-function DismissAsk({ sender, onMessage, onSender, onClose }: { sender: string; onMessage: () => void; onSender: () => void; onClose: () => void }) {
+function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
   const keep = useRef<HTMLButtonElement>(null)
   useEffect(() => keep.current?.focus(), [])
   const then = (act: () => void) => () => (onClose(), act())
@@ -1002,7 +1003,9 @@ function DismissAsk({ sender, onMessage, onSender, onClose }: { sender: string; 
           <ShieldAlert size={20} /> {t('Dismiss this warning for good?')}
         </h2>
         <p className="muted">
-          {sender
+          {listed
+            ? t('Hide this note for this message. Listed links will still ask before opening.')
+            : sender
             ? t('Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.', { sender })
             : t('Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.')}
         </p>

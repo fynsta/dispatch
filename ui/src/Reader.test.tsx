@@ -875,6 +875,14 @@ describe('links in mail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }))
     expect(onOpenAs).toHaveBeenCalledWith(url, true)
   })
+  it('hides a dismissed reputation note while keeping the listed link confirmation', async () => {
+    const url = 'https://example.org/bad'
+    const { doc, click } = await inFrame(`<a href="${url}">Open account</a>`, { unsafeLinks: [{ href: url, url, source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] }, { dismissed: ['<links@test>'], trustedSenders: ['anna@example.com'] })
+    expect(screen.queryByRole('note', { name: 'Reasons to be careful' })).toBeNull()
+    expect(click(doc.querySelector('a')!)).toBe(false)
+    expect(screen.getByRole('alertdialog', { name: 'Open this link?' })).toHaveTextContent('PhishTank')
+    expect(window.open).not.toHaveBeenCalled()
+  })
 
   it('lets links in other mail open as they are', async () => {
     const { doc, click } = await inFrame('<a href="https://example.org/">Our shop</a>')
@@ -896,13 +904,19 @@ describe('links in mail', () => {
 })
 
 describe('dismissing a warning', () => {
-  it('keeps current phishing URL evidence despite sender trust and a message dismissal', async () => {
-    open([mail({ messageId: '<listed@test>', from: anna })], { trustedSenders: ['anna@example.com'], dismissed: ['<listed@test>'] }, {
+  it('offers a per-message dismissal for a listed link even when the sender is trusted', async () => {
+    const onDismiss = vi.fn()
+    open([mail({ messageId: '<listed@test>', from: anna })], { trustedSenders: ['anna@example.com'], onDismiss }, {
       '<listed@test>': { messageId: '<listed@test>', from: anna, unsafeLinks: [{ href: 'https://example.org/bad', url: 'https://example.org/bad', source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] },
     })
     const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
     expect(note).toHaveTextContent('PhishTank lists https://example.org/bad as a phishing link.')
-    expect(within(note).queryByRole('button', { name: 'Dismiss' })).toBeNull()
+    fireEvent.click(within(note).getByRole('button', { name: 'Dismiss' }))
+    const ask = screen.getByRole('alertdialog', { name: 'Dismiss this warning for good?' })
+    expect(ask).toHaveTextContent('Listed links will still ask before opening.')
+    expect(within(ask).queryByRole('button', { name: /Always trust/ })).toBeNull()
+    fireEvent.click(within(ask).getByRole('button', { name: 'This message only' }))
+    expect(onDismiss).toHaveBeenCalledWith({ messageId: '<listed@test>' })
   })
   it('does not present expired URL evidence as a current match', async () => {
     open([mail({ messageId: '<expired@test>' })], {}, { '<expired@test>': { unsafeLinks: [{ href: 'https://example.org/bad', url: 'https://example.org/bad', source: 'PhishTank', checked: 1, expires: 2 }] } })

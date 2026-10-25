@@ -36,6 +36,7 @@ export default {
   'Open anyway': 'Trotzdem öffnen',
   'Don’t open': 'Nicht öffnen',
   Dismiss: 'Ausblenden',
+  'Hide this note for this message. Listed links will still ask before opening.': 'Blende diesen Hinweis für diese Nachricht aus. Bei aufgeführten Links wird vor dem Öffnen weiterhin nachgefragt.',
   'Dismiss this warning for good?': 'Diese Warnung für immer ausblenden?',
   'Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.':
     'Nur, wenn du weißt, wer sie geschickt hat. Vertraust du {sender}, fallen die Warnungen bei allen E-Mails von dort weg.',
