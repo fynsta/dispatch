@@ -1627,6 +1627,7 @@ describe('counts, people and settings', () => {
   it('answers 404 for an address without a picture, so the UI keeps the initials', async () => {
     const response = await fetch(`${base}/api/picture?address=ben%40example.com&token=${token}`, { redirect: 'manual' })
     expect(response.status).toBe(404)
+    expect(response.headers.get('cache-control')).toBe('private, max-age=600')
     expect((await fetch(`${base}/api/picture?token=${token}`)).status).toBe(404)
     expect(pictures.pictureOf).toHaveBeenLastCalledWith('')
   })

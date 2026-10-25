@@ -1990,7 +1990,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // and so comes from here. Without one the UI keeps the initials.
   app.get('/api/picture', async (req, res) => {
     const picture = await pictures.pictureOf(String(req.query.address ?? ''))
-    if (!picture) return res.status(404).end()
+    // Not finding one is kept for a while too, so that a list of people the server knows none of doesn't ask for each again.
+    if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
     res.set('cache-control', 'private, max-age=3600')
     if (picture.url) res.redirect(picture.url)
     else res.type(picture.type).send(picture.data)

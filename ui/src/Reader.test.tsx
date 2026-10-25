@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { backArrows, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { Avatar, backArrows, forgetMissingPictures, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, type ReaderControl } from './Reader'
 import { keyOf } from './keys'
 import { threadsOf } from './threads'
 
@@ -221,6 +221,25 @@ describe('the conversation', () => {
     expect(picture).not.toHaveClass('loaded')
     fireEvent.load(picture)
     expect(picture).toHaveClass('loaded')
+  })
+
+  it('does not ask again for the picture of someone it found none for', () => {
+    forgetMissingPictures()
+    const person = { name: 'Anna Schmidt', address: 'anna@example.com' }
+    const first = render(<Avatar person={person} />)
+    fireEvent.error(first.container.querySelector('img')!)
+    first.unmount()
+    // Another list showing her, or the same one again, has her initials alone.
+    const again = render(<Avatar person={person} />)
+    expect(again.container.querySelector('img')).toBeNull()
+    expect(again.container.querySelector('.avatar')).toHaveTextContent('AS')
+    again.unmount()
+    // Others are asked for as before, and everyone again after ten minutes.
+    expect(render(<Avatar person={{ name: 'Ben', address: 'ben@example.com' }} />).container.querySelector('img')).not.toBeNull()
+    vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
+    expect(render(<Avatar person={person} />).container.querySelector('img')).not.toBeNull()
+    vi.useRealTimers()
+    forgetMissingPictures()
   })
 
   it('keeps the initials of a sender without a picture or an address', () => {
