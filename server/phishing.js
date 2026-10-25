@@ -330,8 +330,10 @@ export function claimedSender(name, domain) {
     if (where && !related(named, domain)) return named.toLowerCase()
   }
   // Words as they look, so that "PayPaI" with a capital I, "Pаypal" with a Cyrillic а and "Pay Pal" all read as PayPal.
-  const words = wordsOf(rest)
+  const all = wordsOf(rest)
   if (!catalogueCurrent()) return null
+  const words = nearBrand(all)
+  if (!words) return null
   const claims = []
   for (const entity of catalogue) {
     const names = entity.names
@@ -353,6 +355,25 @@ export function claimedSender(name, domain) {
 }
 
 const FILLER_LOOKS = new Set([...FILLER].map(nameKey))
+
+// The words of every brand's names, and as many letters as a brand, also written in look-alikes, can run to.
+let brandWords, brandReach
+/**
+ * The words of a name where a brand can be, so that a long name costs no more than its length: a brand takes in every word
+ * that is neither filler nor some brand's own, so they lie no further apart than a brand reaches, and it lies no further
+ * from them. Null where they lie further apart, which claims no brand.
+ */
+function nearBrand(words) {
+  brandWords ??= new Set(catalogue.flatMap((e) => e.names.flatMap(wordsOf)))
+  brandReach ??= 4 * Math.max(...catalogue.flatMap((e) => e.names.map((n) => wordsOf(n).join('').length)))
+  const loose = words.flatMap((w, i) => (FILLER_LOOKS.has(w) || brandWords.has(w) ? [] : [i]))
+  const first = loose.length ? loose[0] : words.findIndex((w) => !FILLER_LOOKS.has(w))
+  if (first < 0) return words.slice(0, brandReach)
+  const last = loose.length ? loose.at(-1) : first
+  let letters = 0
+  for (let i = first; i <= last; i++) if ((letters += words[i].length) > brandReach) return null
+  return words.slice(Math.max(0, first - brandReach), last + brandReach + 1)
+}
 
 /** A name's words as they look, without the signs between them: "HM Revenue & Customs" → hm, revenue, customs. */
 const wordsOf = (text) => look(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
