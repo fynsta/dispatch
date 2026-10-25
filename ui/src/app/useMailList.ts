@@ -3,7 +3,7 @@ import { api, CONTACTS, FEEDS, query, type Account, type Cursor, type Page, type
 import type { View } from '../Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
-import { threadsOf, type Thread } from '../threads'
+import { pickedAfter, threadsOf, type Thread } from '../threads'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 
 /** Which list a view and a search show, as a message waiting to open there names it. */
@@ -52,6 +52,13 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
   const oldestOnTop = (view.account === FEEDS ? settings.feedOrder : settings.listOrder) === 'oldest'
   const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
   const threads = useMemo(() => (oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)), [messages, oldestOnTop])
+
+  // A conversation picked stays so when an older message of it loads and names it otherwise.
+  const listed = useRef<Thread[]>([])
+  useEffect(() => {
+    setChecked((c) => pickedAfter(c, listed.current, threads))
+    listed.current = threads
+  }, [threads])
 
   // How many messages each conversation listed has, its answers in Sent and the like too (see /api/sizes), by sizeKey;
   // asked again as the list changes, or once a reply has gone.

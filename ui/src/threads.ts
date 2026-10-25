@@ -58,6 +58,26 @@ export function threadsOf(messages: Summary[]): Thread[] {
     .sort((a, b) => b.date.localeCompare(a.date) || b.latest.uid - a.latest.uid)
 }
 
+/**
+ * The conversations picked (by `id`) of the list as it was (`before`), as the list now (`after`) has them: a conversation
+ * whose ID changed, as an older message of it loaded that names it otherwise, is picked still, by the messages it had.
+ * One that has left the list is no longer picked.
+ */
+export function pickedAfter(picked: Set<string>, before: Thread[], after: Thread[]): Set<string> {
+  const now = new Set(after.map((t) => t.id))
+  if ([...picked].every((id) => now.has(id))) return picked
+  const next = new Set<string>()
+  for (const id of picked) {
+    if (now.has(id)) next.add(id)
+    else {
+      const had = new Set(before.find((t) => t.id === id)?.messages.map((m) => m.id))
+      const heir = after.find((t) => t.messages.some((m) => had.has(m.id)))
+      if (heir) next.add(heir.id)
+    }
+  }
+  return next
+}
+
 /** The address of whoever else wrote in a conversation last. */
 export function senderOf(thread: Thread, isOwn: (p: Person) => boolean = () => false) {
   return thread.messages.findLast((m) => !m.draft && !isOwn(m.from))?.from.address?.toLowerCase()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Person, Summary } from './api'
-import { senderOf, threadsOf } from './threads'
+import { pickedAfter, senderOf, threadsOf } from './threads'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {
@@ -72,6 +72,19 @@ describe('threadsOf', () => {
     const reply = message({ messageId: '<2@x>', parents: ['<1@x>'], date: '2026-10-02T10:00:00.000Z' })
     expect(threadsOf([first, reply])[0].id).toBe(before)
     expect(before).toBe('a:INBOX:<1@x>')
+  })
+
+  it('names a conversation otherwise once an older message of it loads, where only In-Reply-To ties it to the rest', () => {
+    const first = message({ messageId: '<1@x>', date: '2026-10-01T10:00:00.000Z' })
+    const second = message({ messageId: '<2@x>', parents: ['<1@x>'], date: '2026-10-02T10:00:00.000Z' })
+    const third = message({ messageId: '<3@x>', parents: ['<2@x>'], date: '2026-10-03T10:00:00.000Z' })
+    const loaded = threadsOf([third])
+    const more = threadsOf([second, third])
+    expect(loaded[0].id).not.toBe(more[0].id)
+    // So that a conversation picked stays picked: the one that has the messages it had is it.
+    expect(pickedAfter(new Set([loaded[0].id]), loaded, more)).toEqual(new Set([more[0].id]))
+    expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([third])).has(loaded[0].id)).toBe(true)
+    expect(pickedAfter(new Set([loaded[0].id]), loaded, threadsOf([first]))).toEqual(new Set())
   })
 
   it('is unread while any message is, and starred when any is', () => {
