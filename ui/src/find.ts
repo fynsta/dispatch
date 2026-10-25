@@ -3,7 +3,7 @@
  * edit that replaces it. Case is ignored unless asked for, and so are accents and the like ("strasse" finds Straße, "e" finds
  * "é"; see server/fold.js); asked to match case, a letter is only itself.
  */
-import { foldMap } from '../../server/fold.js'
+import { foldMap, variants } from '../../server/fold.js'
 import type { Edit } from './rich'
 
 export type Match = [start: number, end: number]
@@ -18,9 +18,19 @@ export function matchesIn(text: string, query: string, matchCase = false): Match
   }
   // Folding changes lengths (ß is ss), so what is found in the folded text is placed in the text as written.
   const { text: haystack, from } = foldMap(text)
-  const needle = foldMap(query).text
-  if (!needle) return []
-  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) found.push(from(at, at + needle.length))
+  // As typed, and as typed with ae, oe and ue for ä, ö and ü, as the mail search reads it.
+  const places: [number, number][] = []
+  for (const needle of variants(query)) {
+    if (!needle) continue
+    for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) places.push([at, at + needle.length])
+  }
+  places.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+  let end = -1
+  for (const [start, stop] of places) {
+    if (start < end) continue
+    found.push(from(start, stop))
+    end = stop
+  }
   return found
 }
 

@@ -20,6 +20,15 @@ describe('matchesIn', () => {
     ])
   })
 
+  it('finds ü, ö and ä typed as ue, oe and ae, as the mail search does', () => {
+    expect(matchesIn('Hallo Müller', 'mueller')).toEqual([[6, 12]])
+    expect(matchesIn('Die Größe', 'groesse')).toEqual([[4, 9]])
+    expect(matchesIn('Müller and Mueller', 'mueller')).toEqual([
+      [0, 6],
+      [11, 18],
+    ])
+  })
+
   it('keeps places right where lowercasing would move them', () => {
     expect(matchesIn('İstanbul, Paris', 'Paris')).toEqual([[10, 15]])
   })
