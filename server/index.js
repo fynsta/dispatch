@@ -582,8 +582,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // says so rather than this.
   app.use(express.json({ limit: '200mb' }))
   // Linked to a Dispatch server, whatever changes here may change what it was handed: it goes once the change is made.
+  // Messages chosen to save as mbox change nothing.
   app.use('/api', (req, res, next) => {
-    if (req.method !== 'GET' && !req.path.startsWith('/link') && !req.path.startsWith('/server')) res.on('finish', link.soon)
+    if (req.method !== 'GET' && !req.path.startsWith('/link') && !req.path.startsWith('/server') && req.path !== '/mbox') res.on('finish', link.soon)
     next()
   })
 
@@ -1219,10 +1220,21 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
   })
 
-  // Mail as an mbox file, which other mail apps import: a whole folder, or `items`, the messages of conversations, as
-  // JSON [{ accountId, folder, uid }], named `name`. It is written as it is read, so that a large folder is never held at once.
+  // Messages chosen to save as mbox, [{ accountId, folder, uid }], by the ID the window gave them: there may be more than
+  // an address can carry. Kept an hour, for the download, or the Finder, to fetch by `selection`.
+  const selections = new Map()
+  app.post('/api/mbox', (req, res) => {
+    const id = String(req.body.selection)
+    selections.set(id, req.body.items)
+    setTimeout(() => selections.delete(id), 60 * 60_000).unref()
+    res.json({})
+  })
+
+  // Mail as an mbox file, which other mail apps import: a whole folder, or the messages of a `selection`, named `name`.
+  // It is written as it is read, so that a large folder is never held at once.
   app.get('/api/mbox', async (req, res) => {
-    const items = req.query.items ? JSON.parse(req.query.items) : [{ accountId: req.query.account, folder: req.query.folder }]
+    const items = req.query.selection ? selections.get(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
+    if (!items) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const groups = Map.groupBy(items, (i) => JSON.stringify([i.accountId, i.folder]))
     res.attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
     try {

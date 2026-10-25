@@ -253,6 +253,7 @@ export const GERMAN = {
   'That file is no longer there.': 'Diese Datei ist nicht mehr da.',
   'No such attachment.': 'Diesen Anhang gibt es nicht.',
   'This message is gone; it may have been moved.': 'Diese E-Mail ist weg; vielleicht wurde sie bewegt.',
+  'Those messages are no longer to be had. Save them again.': 'Diese E-Mails gibt es hier nicht mehr. Sichere sie erneut.',
   'That event is no longer in the calendar.': 'Dieses Ereignis ist nicht mehr im Kalender.',
   'You are not invited to that event.': 'Du bist zu diesem Ereignis nicht eingeladen.',
   'Dispatch doesn’t know that model.': 'Dispatch kennt dieses Modell nicht.',

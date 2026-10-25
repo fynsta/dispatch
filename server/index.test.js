@@ -310,6 +310,25 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/import?account=${id}&folder=INBOX&key=${filesKey}`, { method: 'POST', body: 'x' })).status).toBe(401)
   })
 
+  it('saves as mbox more messages than an address can name, handed over first, with the token or the files key', async () => {
+    const { id } = account('many@example.com')
+    mail.sources.mockImplementation(async function* (_account, _folder, uids) {
+      for (const uid of uids) yield { source: Buffer.from(`Subject: ${uid}\r\n\r\nHi\r\n`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
+    })
+    // 150 of them in the address itself was more than the server reads of one, and it answered 431.
+    const items = Array.from({ length: 150 }, (_, i) => ({ accountId: id, folder: 'INBOX', uid: i + 1 }))
+    expect((await api('mbox', { selection: 's1', items })).status).toBe(200)
+    const { filesKey } = (await api('desktop')).body
+    for (const pass of [`token=${token}`, `key=${filesKey}`]) {
+      const mbox = await fetch(`${base}/api/mbox?selection=s1&name=Chosen&${pass}`)
+      expect(mbox.status).toBe(200)
+      expect(mbox.headers.get('content-disposition')).toBe('attachment; filename=Chosen.mbox')
+      expect((await mbox.text()).match(/^From MAILER-DAEMON /gm)).toHaveLength(150)
+    }
+    expect(mail.sources).toHaveBeenLastCalledWith(expect.objectContaining({ id }), 'INBOX', items.map((i) => i.uid))
+    expect((await fetch(`${base}/api/mbox?selection=other&name=Chosen&token=${token}`)).status).toBe(404)
+  })
+
   it('serves the UI without the token, under a policy that runs only its own scripts', async () => {
     const response = await fetch(`${base}/`)
     expect(response.status).toBe(200)

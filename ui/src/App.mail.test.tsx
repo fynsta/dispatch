@@ -940,10 +940,13 @@ describe('import and export', () => {
     const last = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
     expect(clicked[0]).toBe(`/api/eml?account=a1&folder=INBOX&uid=${last.uid}&token=`)
     runCommand('Save conversation as mbox')
+    // Handed to the server first, as more than an address can name may be chosen, then fetched by the ID they had.
+    await waitFor(() => expect(clicked).toHaveLength(2))
+    const [{ body: chosen }] = server.requests('POST mbox')
+    expect(chosen.items.map((i: { folder: string }) => i.folder).sort()).toEqual(['INBOX', 'INBOX', 'Sent'])
     const url = new URL(clicked[1], 'http://localhost')
     expect(url.pathname).toBe('/api/mbox')
-    expect(url.searchParams.get('name')).toBe('Lunch on Friday?')
-    expect(JSON.parse(url.searchParams.get('items')!).map((i: { folder: string }) => i.folder).sort()).toEqual(['INBOX', 'INBOX', 'Sent'])
+    expect([url.searchParams.get('selection'), url.searchParams.get('name')]).toEqual([chosen.selection, 'Lunch on Friday?'])
   })
 
   it('exports the folder shown, and imports files picked into it, saying how many went in', async () => {
@@ -1019,7 +1022,8 @@ describe('import and export', () => {
     expect([type, name]).toEqual(['application/mbox', 'Lunch on Friday.mbox'])
     const url = new URL(address.join(':'))
     expect([url.pathname, url.searchParams.get('key'), url.searchParams.get('token')]).toEqual(['/api/mbox', 'files-key', null])
-    expect(JSON.parse(url.searchParams.get('items')!)).toHaveLength(2)
+    const [{ body: chosen }] = server.requests('POST mbox')
+    expect([url.searchParams.get('selection'), chosen.items.length]).toEqual([chosen.selection, 2])
   })
 
   it('imports into an account’s inbox, shown without a folder named', async () => {

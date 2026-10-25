@@ -810,12 +810,19 @@ export const attachmentUrl = (m: Summary, index: number) =>
  */
 export const emlUrl = (m: Summary, key?: string) =>
   `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, ...(key ? { key } : { token }) })}`
-/** Mail as an mbox file to save: a folder's, or these messages', named `name`; `key` as for emlUrl. */
-export const mboxUrl = (of: { account: string; folder: string; name: string } | { messages: Summary[]; name: string }, key?: string) =>
-  `${key ? location.origin : ''}/api/mbox?${query({
-    ...('messages' in of ? { items: JSON.stringify(of.messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid }))), name: of.name } : of),
-    ...(key ? { key } : { token }),
-  })}`
+/** A folder as an mbox file to save, named `name`; `key` as for emlUrl. */
+export const mboxUrl = (of: { account: string; folder: string; name: string }, key?: string) =>
+  `${key ? location.origin : ''}/api/mbox?${query({ ...of, ...(key ? { key } : { token }) })}`
+
+/**
+ * These messages as an mbox file to save, named `name`; `key` as for emlUrl. They are handed to the server first, as
+ * there may be more than an address can name: the address has them once `ready` has.
+ */
+export function mboxOf(messages: Summary[], name: string, key?: string) {
+  const selection = crypto.randomUUID()
+  const ready = api('mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
+  return { url: `${key ? location.origin : ''}/api/mbox?${query({ selection, name, ...(key ? { key } : { token }) })}`, ready }
+}
 
 /**
  * Imports a file of mail, .eml, .emlx, mbox, or Outlook's .pst or .olm, into a folder; says how many messages went in,

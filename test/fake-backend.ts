@@ -442,6 +442,7 @@ export class FakeServer {
     'POST attachments/save': () => ({ files: [] }),
     'POST print': () => ({}),
     'POST pdf': () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+    'POST mbox': () => ({}),
     'GET identities': () =>
       Object.fromEntries(
         this.accounts.map((a) => [

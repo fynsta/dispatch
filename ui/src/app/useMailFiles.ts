@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { api, apiFile, attachmentUrl, emlUrl, FEEDS, importMail, mboxUrl, type Folder, type Summary } from '../api'
+import { api, apiFile, attachmentUrl, emlUrl, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
 import type { Bodies } from '../bodies'
 import { folderName } from '../folders'
 import { locale, t, tn } from '../i18n'
@@ -96,7 +96,8 @@ export function useMailFiles({
   function saveMbox(list: Thread[]) {
     const messages = list.filter((t) => !isFeed(t)).flatMap((t) => (t === openThread ? (openConversation ?? t.messages) : t.messages))
     if (!messages.length) return
-    download(mboxUrl({ messages, name: list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }) }))
+    const { url, ready } = mboxOf(messages, list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }))
+    ready.then(() => download(url), (e) => notify((e as Error).message))
   }
 
   /**

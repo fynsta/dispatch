@@ -5,7 +5,7 @@ import {
   emlUrl,
   FEEDS,
   itemOf,
-  mboxUrl,
+  mboxOf,
   shownColor,
   type DraftReply,
   type Folder,
@@ -525,7 +525,10 @@ export function useTriage({
     const messages = list.flatMap((t) => t.messages)
     if (messages.length === 1) return `message/rfc822:${fileName(messages[0].subject, 'eml')}:${emlUrl(messages[0], key)}`
     const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
-    return `application/mbox:${fileName(name, 'mbox')}:${mboxUrl({ messages, name }, key)}`
+    // Handed to the server as the drag starts, long before the Finder asks for them on the drop.
+    const { url, ready } = mboxOf(messages, name, key)
+    ready.catch(() => {})
+    return `application/mbox:${fileName(name, 'mbox')}:${url}`
   }
 
   const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
