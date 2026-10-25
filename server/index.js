@@ -2355,7 +2355,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
    */
   async function searchesFor(question, accounts, { many = false, signal } = {}) {
     const context = searchContext(accounts)
-    const asked = { quick: true, maxTokens: 300 }
+    // A few lines of searches, but models that think first (Claude 5's, Gemini's, OpenAI's reasoning ones) count their
+    // thinking against this too, and with too little write nothing.
+    const asked = { quick: true, maxTokens: 4000 }
     const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
     log.aiTrace(many ? 'asked' : 'searched', { question })
     if (!tries.length) return []

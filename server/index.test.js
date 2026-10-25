@@ -2512,6 +2512,26 @@ describe('AI', () => {
     expect(stub.requests).toHaveLength(2)
   })
 
+  it('leaves a model that thinks first room to write its searches', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'anthropic', key: 'sk-ant-1', quick: 'Haiku', url: stub.url }, 'PUT')
+    // Claude 5's think before they write, unless told not to, and the thinking counts against what they may write: Haiku
+    // thought past 300 tokens on "When is my flight to SF?" and wrote nothing, so Ask searched for nothing.
+    stub.thinks = 600
+    stub.requests = []
+    stub.reply = (body) => (body.model === 'claude-haiku-5-5' ? 'flight SFO OR "San Francisco"' : 'On 12 November [1].')
+    const flight = { id: `${me.id}:INBOX:7`, accountId: me.id, folder: 'INBOX', uid: 7, messageId: '<flight@example.com>', from: { address: 'booking@airline.example' }, to: [], subject: 'Your flight to San Francisco', date: '2026-10-01T10:00:00Z', snippet: 'FRA → SFO' }
+    mail.search.mockImplementation(async (a, path, query) => (query.includes('flight') ? [flight] : []))
+    mail.message.mockResolvedValue(await mailFrom('booking@airline.example', 'FRA → SFO on 12 November.'))
+    try {
+      const lines = await streamOf('ai/ask', { question: 'When is my flight to SF?' })
+      expect(lines[0]).toEqual({ queries: ['flight SFO OR "San Francisco"'], sources: [{ summary: flight, query: 'flight SFO OR "San Francisco"' }] })
+      expect(textIn(lines)).toBe('On 12 November [1].')
+    } finally {
+      stub.thinks = 0
+    }
+  })
+
   it('searches as said in two rounds: searches to try, told what the user’s mail holds, then one kept from what they found', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')

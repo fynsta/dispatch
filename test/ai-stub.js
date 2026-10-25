@@ -8,9 +8,11 @@ import { createServer } from 'node:http'
  * server (/inference), answering `transcribe(request)`, where the request's body has the form's fields and `seconds`, how
  * long the WAV it was sent is; and GET / answers, as whisper.cpp's server does once it is ready.
  * `port` is free unless given. `fail` = { status, message } answers every request with that error instead. `requests` has what came, with headers.
+ * `thinks` is how many tokens Anthropic's models think before they write, as Claude 5's do unless told not to: counted
+ * against `max_tokens`, so with fewer they stop having written nothing.
  */
-export async function startAiStub({ reply = () => 'Hello from the stub.', transcribe = () => 'Hello from the stub.', models = ['stub-small', 'stub-large'], pause = 0, port = 0 } = {}) {
-  const stub = { requests: [], reply, transcribe, fail: null, models, pause, url: '' }
+export async function startAiStub({ reply = () => 'Hello from the stub.', transcribe = () => 'Hello from the stub.', models = ['stub-small', 'stub-large'], pause = 0, port = 0, thinks = 0 } = {}) {
+  const stub = { requests: [], reply, transcribe, fail: null, models, pause, thinks, url: '' }
   const server = createServer(async (req, res) => {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
@@ -44,10 +46,23 @@ export async function startAiStub({ reply = () => 'Hello from the stub.', transc
     const wait = () => stub.pause && new Promise((resolve) => setTimeout(resolve, stub.pause))
     if (path === '/v1/messages') {
       send({ type: 'message_start', message: { id: 'msg_stub', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 120, output_tokens: 1 } } }, 'message_start')
-      send({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, 'content_block_start')
-      for (const word of words) (await wait(), send({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: word } }, 'content_block_delta'))
-      send({ type: 'content_block_stop', index: 0 }, 'content_block_stop')
-      send({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: words.length } }, 'message_delta')
+      const thought = body.thinking?.type === 'disabled' ? 0 : stub.thinks
+      if (thought) {
+        // Thinking whose text isn't shown, as Claude 5's is by default.
+        send({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }, 'content_block_start')
+        send({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'stub' } }, 'content_block_delta')
+        send({ type: 'content_block_stop', index: 0 }, 'content_block_stop')
+        if (body.max_tokens <= thought) {
+          send({ type: 'message_delta', delta: { stop_reason: 'max_tokens', stop_sequence: null }, usage: { output_tokens: body.max_tokens } }, 'message_delta')
+          send({ type: 'message_stop' }, 'message_stop')
+          return res.end()
+        }
+      }
+      const at = thought ? 1 : 0
+      send({ type: 'content_block_start', index: at, content_block: { type: 'text', text: '' } }, 'content_block_start')
+      for (const word of words) (await wait(), send({ type: 'content_block_delta', index: at, delta: { type: 'text_delta', text: word } }, 'content_block_delta'))
+      send({ type: 'content_block_stop', index: at }, 'content_block_stop')
+      send({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: thought + words.length } }, 'message_delta')
       send({ type: 'message_stop' }, 'message_stop')
     } else if (path.endsWith(':streamGenerateContent')) {
       for (const word of words) (await wait(), send({ candidates: [{ content: { role: 'model', parts: [{ text: word }] } }] }))
