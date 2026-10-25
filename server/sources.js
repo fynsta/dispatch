@@ -81,6 +81,8 @@ function mailSource(account) {
     async page(path, at, split, oldest = false, size = PAGE) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
+      // The copy this cursor belongs to is gone, as when the folder was made anew and is synced again: the list ends here.
+      if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, path)?.complete) return { messages: [], next: null, left: 0 }
       if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, await onServer(account, split), oldest, size)
       if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
       return mail.page(account, path, at, oldest, size)
@@ -275,6 +277,8 @@ function kept(account, path, at, split, oldest, size = PAGE) {
 async function find(account, path, q, deep, at, most) {
   // `me`, as in from:me, is any of the account's addresses.
   const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me') ? (await identities(account)).map((i) => i.email) : []
+  // As for a folder's list: a cursor of a copy that is gone ends the search.
+  if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, 'INBOX')?.complete) return { messages: [], next: null, left: 0 }
   const server = () => mail.searchPage(account, path, q, at, own, most)
   if (!cache.folder(account.id, 'INBOX')?.complete || serversOnly(q, { labels: account.kind === 'google' }) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
   const places = await mail.searchFolders(account, path, q, { wide: true })

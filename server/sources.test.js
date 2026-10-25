@@ -103,6 +103,17 @@ describe('a message the server won’t send', () => {
   })
 })
 
+describe('a page asked for by the copy’s cursor once the copy is gone', () => {
+  // As when the folder's UIDVALIDITY changed while the list was open, and its copy was dropped to be synced again.
+  it('is the end of the list, not an error, for a folder and for a search', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    const source = sourceOf(account.id)
+    await expect(source.page('INBOX', 'cache:2026-10-01T10:00:00.000Z 3')).resolves.toMatchObject({ messages: [], next: null })
+    const at = `cache:${JSON.stringify({ date: '2026-10-01T10:00:00.000Z', uid: 3, folder: 'INBOX', id: null })}`
+    await expect(source.search('INBOX', 'hello', false, at)).resolves.toMatchObject({ messages: [], next: null })
+  })
+})
+
 describe('searching an account', () => {
   const subjectsOf = (found) => found.messages.map((m) => m.subject).sort()
 
