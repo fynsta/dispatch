@@ -264,6 +264,13 @@ const NTH = {
   4: phrase('Every month on the fourth {weekday}'),
   [-1]: phrase('Every month on the last {weekday}'),
 } as Record<number, string>
+const NTH_MONTHS = {
+  1: phrase('Every {n} months on the first {weekday}'),
+  2: phrase('Every {n} months on the second {weekday}'),
+  3: phrase('Every {n} months on the third {weekday}'),
+  4: phrase('Every {n} months on the fourth {weekday}'),
+  [-1]: phrase('Every {n} months on the last {weekday}'),
+} as Record<number, string>
 
 /**
  * The ways an event starting `start` can repeat, as the editor offers them: [rule, how it is said]. Every month on its nth
@@ -301,7 +308,7 @@ export function ruleText(rule: string, start: Date) {
           : tn(n, 'Every week', 'Every {n} weeks')
         : parts.FREQ === 'MONTHLY'
           ? days.length === 1 && /^-?\d/.test(days[0]) && NTH[Number(days[0].slice(0, -2))]
-            ? t(NTH[Number(days[0].slice(0, -2))], { weekday: weekdayName(days[0].slice(-2)) })
+            ? tn(n, NTH[Number(days[0].slice(0, -2))], NTH_MONTHS[Number(days[0].slice(0, -2))], { weekday: weekdayName(days[0].slice(-2)) })
             : parts.BYMONTHDAY
               ? tn(n, 'Every month on day {day}', 'Every {n} months on day {day}', { day: parts.BYMONTHDAY })
               : tn(n, 'Every month', 'Every {n} months')

@@ -89,6 +89,7 @@ describe('repeating', () => {
     expect(ruleText('FREQ=WEEKLY;BYDAY=MO,WE', thursday)).toBe('Every week on Monday and Wednesday')
     expect(ruleText('FREQ=WEEKLY;INTERVAL=3;BYDAY=FR', thursday)).toBe('Every 3 weeks on Friday')
     expect(ruleText('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630', thursday)).toBe('Every month on the second Tuesday, until Jun 30, 2027')
+    expect(ruleText('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR', thursday)).toBe('Every 2 months on the last Friday')
     expect(ruleText('FREQ=DAILY;INTERVAL=2;COUNT=1', thursday)).toBe('Every 2 days, once')
     expect(ruleText('FREQ=YEARLY;INTERVAL=2', thursday)).toBe('Every 2 years')
   })
