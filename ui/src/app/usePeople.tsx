@@ -11,6 +11,7 @@ import {
   type AddressBook,
   type ContactGroup,
   type Correspondent,
+  type Cursor,
   type DirectoryPerson,
   type Draft,
   type Identity,
@@ -526,8 +527,15 @@ export function usePeople({
       await refreshBlocked()
       failed.forEach((f) => notify(`${f.email}: ${f.error}`, false, 6000))
       if (!blocked) return
-      const { messages } = await api<Page>(`messages?${query({ q: `from:${address}` })}`)
-      const gone = messages.filter((m) => m.from.address?.toLowerCase() === address)
+      // All of what they sent, not only the first page of it.
+      const found: Summary[] = []
+      let at: Cursor | null = null
+      do {
+        const page: Page = await api<Page>(`messages?${query({ q: `from:${address}`, cursor: at ? JSON.stringify(at) : undefined })}`)
+        found.push(...page.messages)
+        at = page.cursor
+      } while (at && found.length < 5000)
+      const gone = found.filter((m) => m.from.address?.toLowerCase() === address)
       dropMail(new Set(gone.map((m) => m.id)))
       const moved = gone.length ? api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to: 'trash' }) : Promise.resolve({ undo: [] as Moved[] })
       remember({

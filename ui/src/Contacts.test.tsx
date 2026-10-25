@@ -507,6 +507,24 @@ describe('blocking someone', () => {
   })
 })
 
+describe('blocking someone with more mail than a page holds', () => {
+  it('moves what is on every page of it to Trash', async () => {
+    const server = await start()
+    const hello = server.mail[0]
+    const later = { ...hello, id: 'later', subject: 'Later' }
+    server.on('POST block', () => ({ blocked: true, failed: [] }))
+    server.on('GET settings', () => ({ blocked: {} }))
+    // The first page has a cursor to the second.
+    server.on('GET messages', ({ params }) => (params.get('q') !== 'from:anna@acme.example' ? { messages: [], cursor: null, errors: [] } : params.get('cursor') ? { messages: [later], cursor: null, errors: [] } : { messages: [hello], cursor: { a1: 'more' }, errors: [] }))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('.')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Block' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 2 messages moved to Trash/))
+    expect(server.requests('POST move').at(-1)!.body.items).toHaveLength(2)
+  })
+})
+
 describe('turning Calendar and People off', () => {
   it('takes them out of the sidebar, the palette and their keys, until Settings turns them on', async () => {
     const server = await start({ calendar: false, people: false })
