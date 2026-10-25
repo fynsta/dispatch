@@ -378,6 +378,11 @@ describe('repeating tasks', () => {
     expect(await tasks.change(plants.id, { list: home.id })).toMatchObject({ list: home.id, repeat: 'FREQ=WEEKLY' })
   })
 
+  it('keeps repeating when deleted and given back', async () => {
+    const plants = await tasks.create('local', { title: 'Water the plants', due: inDays(1), repeat: 'FREQ=WEEKLY' })
+    expect(await tasks.restore(await tasks.remove(plants.id))).toMatchObject({ title: 'Water the plants', repeat: 'FREQ=WEEKLY' })
+  })
+
   it('reads a whole rule from CalDAV, and writes it back as it was', () => {
     const rule = 'FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20271231T230000Z'
     const read = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:gym', 'DUE;VALUE=DATE:20261026', 'DTSTART;VALUE=DATE:20261026', `RRULE:${rule}`, 'SUMMARY:Gym', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))

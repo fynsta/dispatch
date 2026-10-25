@@ -968,7 +968,7 @@ function deleteRow(id) {
 /** Makes again what `remove` deleted, the task and then its steps; returns the task. */
 export async function restore(gone) {
   const [first, ...steps] = gone
-  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: t.important, done: Boolean(t.done) })
+  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, repeat: t.repeat ?? null, important: t.important, done: Boolean(t.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
   for (const step of steps) await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })
   for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
