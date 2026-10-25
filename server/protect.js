@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import fontkit from '@cantoo/fontkit'
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
+import { t } from './words.js'
 
 /**
  * Password-protected files: telling them apart in mail that comes, as the provider's virus check can't look inside them,
@@ -32,8 +33,17 @@ export function isLocked(content, filename = '') {
 /** Whether `text` gives a password, as mail that sends a protected file with it in the same message does. */
 export const givesPassword = (text = '') => /\b(password|passwort|passcode|kennwort|pw|mot de passe|contraseña)\b\s*(is|ist|:|=|-)\s*\S{3,}/i.test(text)
 
-// A font with most of the world's letters, which this Mac has; else Helvetica, which writes only Western European ones.
-const UNICODE_FONT = '/System/Library/Fonts/Supplemental/Arial Unicode.ttf'
+// A font with most of the world's letters, such as the one this Mac has, or Windows' or Linux's; else Helvetica, which writes only Western European ones.
+const UNICODE_FONTS = [
+  '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+  'C:\\Windows\\Fonts\\arialuni.ttf',
+  'C:\\Windows\\Fonts\\arial.ttf',
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/TTF/DejaVuSans.ttf',
+  '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf',
+]
+const UNICODE_FONT = UNICODE_FONTS.find((path) => existsSync(path))
 
 const A4 = [595.28, 841.89]
 const MARGIN = 56
@@ -51,7 +61,7 @@ export async function textPdf(title, text, password) {
   const doc = await PDFDocument.create()
   doc.setTitle(title)
   let font
-  if (existsSync(UNICODE_FONT)) {
+  if (UNICODE_FONT) {
     doc.registerFontkit(fontkit)
     font = await doc.embedFont(readFileSync(UNICODE_FONT), { subset: true })
   } else font = await doc.embedFont(StandardFonts.Helvetica)
@@ -153,7 +163,7 @@ export async function protect({ text, files }, password) {
 /** The line that goes in the clear in place of the message, saying where it is and what opens it. */
 export function coverNote({ files, zipped }) {
   const others = files.length > 1
-  const where = others ? 'The message is in the attached Message.pdf, and the files with it.' : 'The message is in the attached Message.pdf.'
-  const zip = zipped.length ? ' Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.' : ''
-  return `${where} ${others ? 'They open' : 'It opens'} with the password I’m sending you another way.${zip}`
+  const where = others ? t('The message is in the attached Message.pdf, and the files with it.') : t('The message is in the attached Message.pdf.')
+  const zip = zipped.length ? ` ${t('Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.')}` : ''
+  return `${where} ${others ? t('They open with the password I’m sending you another way.') : t('It opens with the password I’m sending you another way.')}${zip}`
 }

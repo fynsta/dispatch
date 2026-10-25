@@ -456,6 +456,12 @@ export const GERMAN = {
   'The certificate is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.':
     'Das Zertifikat ist für {addresses}, darum kann es keine E-Mails von {address} signieren. Sende sie unsigniert.',
   'Add at least one recipient.': 'Füg mindestens einen Empfänger hinzu.',
+  // protect.js: the line that goes in the clear with a password-protected message.
+  'The message is in the attached Message.pdf, and the files with it.': 'Die Nachricht steht in der angehängten Message.pdf, die Dateien dazu im Anhang.',
+  'The message is in the attached Message.pdf.': 'Die Nachricht steht in der angehängten Message.pdf.',
+  'They open with the password I’m sending you another way.': 'Sie öffnen sich mit dem Passwort, das ich dir auf anderem Weg schicke.',
+  'It opens with the password I’m sending you another way.': 'Sie öffnet sich mit dem Passwort, das ich dir auf anderem Weg schicke.',
+  'Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.': 'Files.zip öffnet sich mit 7-Zip oder The Unarchiver; die von Mac und Windows können es nicht öffnen.',
   // index.js: the window's own requests, and signing in, in a tab of the browser.
   'An IMAP account’s tasks show with its calendars.': 'Die Aufgaben eines IMAP-Kontos stehen bei seinen Kalendern.',
   'You are signed in': 'Du bist angemeldet',

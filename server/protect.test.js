@@ -2,6 +2,7 @@ import { PDFDocument } from '@cantoo/pdf-lib'
 import { BlobReader, BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
 import { coverNote, givesPassword, isLocked, protect, textPdf } from './protect.js'
+import { setLanguage } from './words.js'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -64,5 +65,14 @@ describe('protect', () => {
     expect(coverNote({ files: [{}, {}], zipped: ['a.xlsx'] })).toBe(
       'The message is in the attached Message.pdf, and the files with it. They open with the password I’m sending you another way. Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.',
     )
+  })
+
+  it('says it in the language spoken', () => {
+    setLanguage('de')
+    try {
+      expect(coverNote({ files: [{}], zipped: [] })).toBe('Die Nachricht steht in der angehängten Message.pdf. Sie öffnet sich mit dem Passwort, das ich dir auf anderem Weg schicke.')
+    } finally {
+      setLanguage('en')
+    }
   })
 })
