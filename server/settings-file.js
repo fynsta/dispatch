@@ -110,6 +110,10 @@ export function importSettings(text) {
   const { feeds } = given
 
   const changes = Object.fromEntries(Object.entries(brought).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
+  // The link people were given is this Mac's, and whether it is open: the file's booking settings come, its link doesn't
+  // replace one that is here. Without one, as on a new Mac, the file's is taken, so the link goes on working.
+  const mine = settings().booking?.personal
+  if (mine && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: mine }
   updateSettings(changes)
 
   for (const { email, label, color, name } of theirs) {

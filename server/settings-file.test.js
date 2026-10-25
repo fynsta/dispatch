@@ -137,6 +137,17 @@ describe('a settings file', () => {
     expect(calendarChoices().hidden).toEqual([])
   })
 
+  it('keeps this Mac’s booking link, which people were given, and takes the file’s where there is none yet', () => {
+    const file = (id) => JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { booking: { settings: { name: 'From the file' }, personal: { id, open: false } } } })
+    updateSettings({ booking: { settings: { name: 'Mine' }, personal: { id: 'mine-aaaaaa', open: true } } })
+    importSettings(file('old-bbbbbb'))
+    // Its settings come, the link people use stays, and whether it is open stays too.
+    expect(settings().booking).toEqual({ settings: { name: 'From the file' }, personal: { id: 'mine-aaaaaa', open: true } })
+    resetData()
+    importSettings(file('old-bbbbbb'))
+    expect(settings().booking.personal).toEqual({ id: 'old-bbbbbb', open: false })
+  })
+
   it('takes only the settings that travel, whatever else a file says', () => {
     importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { server: { url: 'https://evil.example' }, spotlight: true, listOrder: 'oldest' } }))
     expect(settings()).toEqual({ listOrder: 'oldest' })
