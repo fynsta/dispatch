@@ -8,7 +8,7 @@ import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import { addressesOf, identities } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
-import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, NO_ALARM, organizes, splitEvent, untilFor, withoutOccurrence } from './events.js'
+import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, NO_ALARM, organizes, seriesZone, splitEvent, untilFor, withoutOccurrence } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import { replyTo, requestFor } from './invite.js'
 import * as log from '../log.js'
@@ -541,6 +541,7 @@ export function event(id) {
   const me = ownersOf(source)
   const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
+  const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
   const ours = ownReminders(name.calendar, occurrence.uid)
   return {
@@ -552,7 +553,8 @@ export function event(id) {
     mine: isMine(occurrence.event, me),
     // The minutes before it starts it reminds, each time, with those Dispatch keeps; null where it says nothing.
     reminders: alarms || ours.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...ours] : null,
-    timeZone: knownZone(tzid) ? tzid : null,
+    // One that repeats in UTC is in UTC, so that the editor and a rule's end count its days as its rule does.
+    timeZone: knownZone(tzid) ? tzid : seriesZone(series),
     id,
     calendar: name.calendar,
     calendarName: calendar?.name ?? '',
@@ -561,7 +563,7 @@ export function event(id) {
     allDay: occurrence.allDay,
     repeats: Boolean(first(occurrence.event, 'RRULE') || first(occurrence.event, 'RECURRENCE-ID')),
     // How it repeats: its series' rule, or the one Graph gives a series, which mscal.js keeps with each occurrence.
-    repeat: first(read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
+    repeat: first(series, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
     url: text(occurrence.event, 'URL') || null,
     meeting: meetingLink(occurrence.event),
   }

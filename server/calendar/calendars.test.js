@@ -583,6 +583,15 @@ describe('writing to an account’s calendar', () => {
     ])
   })
 
+  it('gives an event that repeats in UTC the zone UTC, so that its last day is a day in UTC both ways', async () => {
+    const [first, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
+    expect(calendars.event(first.id).timeZone).toBe('UTC')
+    // One that happens once takes this Mac's zone when it comes to repeat.
+    expect(calendars.event(lunchShown.id).timeZone).toBeNull()
+    await calendars.change(first.id, { repeat: 'FREQ=DAILY;UNTIL=20991231' }, { which: 'all' })
+    expect(done.at(-1)[4]).toEqual({ repeat: 'FREQ=DAILY;UNTIL=20991231T235959Z' })
+  })
+
   it('gives the reminders Dispatch keeps itself to the event that takes over from an occurrence on, and leaves the old one its own', async () => {
     const [home] = calendars.writable()
     saveCalendarChoices({ reminders: { [home.id]: { standup: [60] } } })

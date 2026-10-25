@@ -399,6 +399,17 @@ describe('repeating', () => {
     expect(splitEvent(weekly, { ...second, key: '2026-10-22T08:00:00.000Z' }, { summary: 'All' })).toBeNull()
   })
 
+  it('ends an event given in UTC with the day before in UTC, the day its rule counts in', () => {
+    const late = crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:late@example.com', 'DTSTAMP:20261001T000000Z', 'DTSTART:20261021T233000Z', 'DTEND:20261022T000000Z', 'RRULE:FREQ=WEEKLY;COUNT=4', 'SUMMARY:Late', 'END:VEVENT', 'END:VCALENDAR'])
+    // The third is on 4 November in UTC, though already the 5th on this Mac's clock.
+    const split = splitEvent(late, { uid: 'late@example.com', key: '2026-11-04T23:30:00.000Z', was: { start: '2026-11-04T23:30:00.000Z', end: '2026-11-05T00:00:00.000Z' } }, { summary: 'Later' }, { newUid: 'later@dispatch' })
+    expect(split.ics).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261103T235959Z')
+    expect(starts(split.ics)).toEqual([
+      ['2026-10-21T23:30:00.000Z', 'Late'],
+      ['2026-10-28T23:30:00.000Z', 'Late'],
+    ])
+  })
+
   it('keeps the occurrences left out after the split with the event that takes them on', () => {
     const left = withoutOccurrence(weekly, { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z' })
     const split = splitEvent(left, third, { summary: 'Later' }, { newUid: 'later@dispatch' })

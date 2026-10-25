@@ -66,6 +66,9 @@ const zoneOf = (event) => {
   return knownZone(tzid) ? tzid : null
 }
 
+/** The zone a repeating event's days are counted in: its start's, or UTC where its start is given in UTC; null for one floating. */
+export const seriesZone = (master) => zoneOf(master) ?? (first(master, 'RRULE') && first(master, 'DTSTART')?.value.endsWith('Z') ? 'UTC' : null)
+
 /**
  * Takes a draft's fields into a VEVENT: what it says, when, who comes and when to remind. `organizer` ({ name, address })
  * organizes it once it has guests. Returns whether its time or place changed, which guests are told of.
@@ -440,7 +443,7 @@ export function splitRule(master, zones, key) {
   const { COUNT, UNTIL: _, ...rest } = partsOfRule(rrule.value)
   // A timed one ends with the day before, on the clock of its zone, as the editor's "last day" says it (not a second before
   // the occurrence, which that day's name would make the occurrence's own day).
-  const zone = zoneOf(master) ?? here()
+  const zone = seriesZone(master) ?? here()
   const before = day(wallMs(wallIn(ms(key), zone)) - DAY).replace(/-/g, '')
   const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/)[1]
   return {
