@@ -24,8 +24,10 @@ let base
 let stored
 // The occurrences of the standup series, as /instances lists them.
 let instances = []
-// Writes are kept in `written`, as { method, path, body }, and answered as Graph does.
+// Writes are kept in `written`, as { method, path, body }, and answered as Graph does; those of the method `failing` with
+// an error of Graph's own.
 let written = []
+let failing = null
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -33,6 +35,7 @@ const server = createServer(async (req, res) => {
     let text = ''
     for await (const chunk of req) text += chunk
     written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null })
+    if (req.method === failing) return send(500, { error: { code: 'ErrorInternalServerError', message: 'Something went wrong.' } })
     if (req.method === 'DELETE' || url.pathname.match(/\/(accept|decline|tentativelyAccept)$/)) return res.writeHead(202).end()
     return send(req.method === 'POST' ? 201 : 200, req.method === 'POST' ? { id: 'made' } : {})
   }
@@ -99,6 +102,7 @@ beforeEach(() => {
   gone = new Set()
   asked = []
   written = []
+  failing = null
   stored = {}
   oauth.accessToken.mockImplementation(async () => 'token')
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
@@ -309,17 +313,31 @@ describe('writing to Microsoft calendars', () => {
   it('changes an occurrence and those after it: the series ends the day before, and a new one counts what is left', async () => {
     instances = [0, 1].map((n) => ({ id: `standup-${n}`, originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString() }))
     await mscal.update(account, calendar, occurrence(2), { summary: 'Standup, later', start: new Date(soon + 14 * 24 * HOUR + HOUR).toISOString(), end: new Date(soon + 14 * 24 * HOUR + 2 * HOUR).toISOString(), allDay: false }, { which: 'following' })
-    expect(written[0]).toEqual({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'endDate', startDate: day(soon), numberOfOccurrences: 4, endDate: day(soon + 13 * 24 * HOUR) } } } })
-    expect(written[1]).toMatchObject({
+    expect(written[0]).toMatchObject({
       method: 'POST',
       path: '/me/calendars/AAMk-cal/events',
       body: { subject: 'Standup, later', isAllDay: false, recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon + 14 * 24 * HOUR + HOUR), numberOfOccurrences: 2 } } },
     })
+    expect(written[1]).toEqual({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'endDate', startDate: day(soon), numberOfOccurrences: 4, endDate: day(soon + 13 * 24 * HOUR) } } } })
     await mscal.remove(account, calendar, occurrence(2), { which: 'following' })
     expect(written[2]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { range: { type: 'endDate', endDate: day(soon + 13 * 24 * HOUR) } } } })
     // From its first, they are all of them.
     await mscal.remove(account, calendar, occurrence(0), { which: 'following' })
     expect(written[3]).toEqual({ method: 'DELETE', path: '/me/events/standup-series', body: null })
+  })
+
+  it('leaves a series whole when changing an occurrence and those after it fails', async () => {
+    instances = []
+    const draft = { summary: 'Standup, later' }
+    // The new series can't be made: the old one is left as it was.
+    failing = 'POST'
+    await expect(mscal.update(account, calendar, occurrence(2), draft, { which: 'following' })).rejects.toThrow('Something went wrong.')
+    expect(written.map((w) => w.method)).toEqual(['POST'])
+    // The old one can't be ended: the new one goes again.
+    failing = 'PATCH'
+    written = []
+    await expect(mscal.update(account, calendar, occurrence(2), draft, { which: 'following' })).rejects.toThrow('Something went wrong.')
+    expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /me/calendars/AAMk-cal/events', 'PATCH /me/events/standup-series', 'DELETE /me/events/made'])
   })
 
   it('moves the days the series’ pattern picks when the whole series moves to another day', async () => {

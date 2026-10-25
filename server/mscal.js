@@ -438,7 +438,6 @@ async function following(account, calendar, resource, draft) {
   const from = range && dayOfKey(key, zone)
   if (!range || from <= range.startDate) return false
   const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
-  await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { pattern, range: { ...range, type: 'endDate', endDate: dayBefore(from) } } } })
   const allDay = draft.allDay ?? was.start.length === 10
   const body = { ...carried(master), ...bodyOf(draft, account), isAllDay: allDay }
   const given = knownZone(draft.timeZone) ? draft.timeZone : knownZone(zone) ? zone : here()
@@ -448,7 +447,14 @@ async function following(account, calendar, resource, draft) {
   if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
   else if (draft.repeat !== null) body.recurrence = { pattern: moved(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
   else delete body.recurrence
-  await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })
+  // The new series is made before the old one ends, and goes again if it can't, so that a failure loses no occurrence.
+  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })
+  try {
+    await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { pattern, range: { ...range, type: 'endDate', endDate: dayBefore(from) } } } })
+  } catch (error) {
+    if (made?.id) await graph(account, `me/events/${encodeURIComponent(made.id)}`, { method: 'DELETE' }).catch(() => {})
+    throw error
+  }
   return true
 }
 
