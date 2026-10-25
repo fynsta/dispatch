@@ -192,6 +192,66 @@ describe('changing an event', () => {
   })
 })
 
+// 02:30 in Berlin on 25 October 2026 happens twice: at 00:30Z in summer time, and at 01:30Z after the clocks go back.
+describe('the second 02:30 the night the clocks go back', () => {
+  const berlin = { timeZone: 'Europe/Berlin', allDay: false }
+  const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z' }
+  const starts = (ics) => occurrences(ics).map((o) => o.start)
+
+  it('keeps a new event there, which a time in Berlin would put at the first', () => {
+    const { ics } = newEvent({ summary: 'Night shift', ...berlin, ...second })
+    expect(ics).toContain('DTSTART:20261025T013000Z')
+    expect(occurrences(ics)).toMatchObject([{ start: second.start, end: second.end }])
+  })
+
+  it('keeps an occurrence moved there apart', () => {
+    const daily = newEvent({ summary: 'Backup', ...berlin, start: '2026-10-24T00:00:00.000Z', end: '2026-10-24T00:30:00.000Z', repeat: 'FREQ=DAILY;COUNT=3' }).ics
+    const was = { start: '2026-10-25T01:00:00.000Z', end: '2026-10-25T01:30:00.000Z' }
+    const uid = calendarOf(daily).events[0].lines.find((l) => l.name === 'UID').value
+    const { ics } = changeEvent(daily, { uid, key: was.start, was }, { ...berlin, start: second.start, end: '2026-10-25T02:00:00.000Z' }, { which: 'one' })
+    expect(starts(ics)).toEqual(['2026-10-24T00:00:00.000Z', second.start, '2026-10-26T01:00:00.000Z'])
+  })
+
+  it('starts a series there, which keeps its time of day in Berlin after it', () => {
+    const { ics } = newEvent({ summary: 'Night shift', ...berlin, ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261025T023000')
+    expect(starts(ics)).toEqual([second.start, '2026-11-01T01:30:00.000Z', '2026-11-08T01:30:00.000Z'])
+    expect(occurrences(ics)[0]).toMatchObject({ end: second.end, summary: 'Night shift' })
+  })
+
+  it('starts a series there when its first occurrence is moved there with all of them', () => {
+    const weekly = newEvent({ summary: 'Night shift', ...berlin, start: '2026-10-18T00:30:00.000Z', end: '2026-10-18T01:30:00.000Z', repeat: 'FREQ=WEEKLY;COUNT=3' }).ics
+    const uid = calendarOf(weekly).events[0].lines.find((l) => l.name === 'UID').value
+    const was = { start: '2026-10-18T00:30:00.000Z', end: '2026-10-18T01:30:00.000Z' }
+    const { ics } = changeEvent(weekly, { uid, key: was.start, was }, { ...berlin, ...second }, { which: 'all' })
+    expect(starts(ics)).toEqual([second.start, '2026-11-01T01:30:00.000Z', '2026-11-08T01:30:00.000Z'])
+  })
+
+  it('leaves no change apart once a series that started there moves away, but one that says something else of its own', () => {
+    const series = newEvent({ summary: 'Night shift', ...berlin, ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
+    // The first occurrence is named by when the rule has it start, the first 02:30.
+    const at = { uid: series.uid, key: '2026-10-25T00:30:00.000Z', was: second }
+    const later = { ...berlin, start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z' }
+    const { ics } = changeEvent(series.ics, at, later, { which: 'all' })
+    expect(ics).not.toContain('RECURRENCE-ID')
+    expect(starts(ics)).toEqual(['2026-10-25T09:00:00.000Z', '2026-11-01T09:00:00.000Z', '2026-11-08T09:00:00.000Z'])
+
+    // Renamed apart, the first is kept when all of them move with the second.
+    const renamed = changeEvent(series.ics, at, { summary: 'First shift' }, { which: 'one' }).ics
+    const next = { start: '2026-11-01T01:30:00.000Z', end: '2026-11-01T02:30:00.000Z' }
+    const moved = changeEvent(renamed, { uid: series.uid, key: next.start, was: next }, { ...berlin, start: '2026-11-01T09:00:00.000Z', end: '2026-11-01T10:00:00.000Z' }, { which: 'all' }).ics
+    expect(occurrences(moved).map((o) => [o.start, o.summary])).toEqual([
+      ['2026-10-25T09:00:00.000Z', 'First shift'], ['2026-11-01T09:00:00.000Z', 'Night shift'], ['2026-11-08T09:00:00.000Z', 'Night shift'],
+    ])
+  })
+
+  it('starts a series there when an event there comes to repeat', () => {
+    const once = newEvent({ summary: 'Night shift', ...berlin, ...second })
+    const { ics } = changeEvent(once.ics, { uid: once.uid, key: second.start, was: second }, { repeat: 'FREQ=WEEKLY;COUNT=2' }, { which: 'all' })
+    expect(starts(ics)).toEqual([second.start, '2026-11-01T01:30:00.000Z'])
+  })
+})
+
 describe('taking an occurrence away', () => {
   it('leaves it out by an EXDATE in the event’s zone, and takes away a change made to it', () => {
     const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics

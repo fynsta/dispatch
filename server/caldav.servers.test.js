@@ -177,6 +177,28 @@ describe('writing', () => {
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga, later', 'Yoga, later'])
   })
 
+  it('keeps an event, and a series, at the second 02:30 the night the clocks go back in Berlin', async () => {
+    // 02:30 on 25 October 2026 is 00:30Z in summer time, then 01:30Z after the clocks go back.
+    const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z', timeZone: 'Europe/Berlin' }
+    const night = () => calendars.between(Date.parse('2026-10-24T00:00:00Z'), Date.parse('2026-11-10T00:00:00Z')).filter((o) => o.calendar === calendarId)
+    await calendars.create(calendarId, { summary: 'Once', ...second })
+    await calendars.create(calendarId, { summary: 'Weekly', ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
+    await calendars.change(night().find((o) => o.summary === 'Weekly').id, { location: 'Gate 3' }, { which: 'all' })
+    await calendars.refreshNow(account.id)
+    expect(night().map((o) => [o.summary, o.start, o.end, o.location])).toEqual([
+      ['Once', second.start, second.end, ''],
+      ['Weekly', second.start, second.end, 'Gate 3'],
+      ['Weekly', '2026-11-01T01:30:00.000Z', '2026-11-01T02:30:00.000Z', 'Gate 3'],
+      ['Weekly', '2026-11-08T01:30:00.000Z', '2026-11-08T02:30:00.000Z', 'Gate 3'],
+    ])
+    // Its first dragged to 10:00, with all of them: the series moves, and nothing is left changed apart.
+    const weekly = night().find((o) => o.summary === 'Weekly')
+    const { uid } = calendars.event(weekly.id)
+    await calendars.change(weekly.id, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(night().filter((o) => o.summary === 'Weekly').map((o) => o.start)).toEqual(['2026-10-25T09:00:00.000Z', '2026-11-01T09:00:00.000Z', '2026-11-08T09:00:00.000Z'])
+    expect(await onServer(uid)).not.toContain('RECURRENCE-ID')
+  })
+
   it('answers an invitation in the calendar, and leaves telling its organizer to Dispatch', async () => {
     await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
     await calendars.refreshNow(account.id)

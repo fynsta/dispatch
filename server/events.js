@@ -28,10 +28,16 @@ const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const ms = (at) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 
-/** A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC. */
+/** Whether an instant is the second time its zone's clock shows, the night the clocks go back, which a TZID can't name. */
+const isSecond = (instant, zone) => knownZone(zone) && instantOf(wallMs(wallIn(instant, zone)), zone) !== Math.floor(instant / 1000) * 1000
+
+/**
+ * A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC; and in UTC too the
+ * second time a clock shows twice, which in the zone would be the first.
+ */
 function timeLine(name, at, { allDay, zone }) {
   if (allDay) return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
-  const wall = knownZone(zone) && wallIn(Date.parse(at), zone)
+  const wall = knownZone(zone) && !isSecond(Date.parse(at), zone) && wallIn(Date.parse(at), zone)
   return wall ? `${name};TZID=${zone}:${wall}` : `${name}:${stamp(new Date(at))}`
 }
 
@@ -122,8 +128,9 @@ export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } 
   // A time that repeats is given in a zone, this Mac's where the draft names none, so that it keeps its time on the clock.
   const zone = draft.repeat && !draft.allDay && !draft.timeZone ? here() : draft.timeZone
   apply(event, calendar, { summary: '', location: '', description: '', ...draft, ...(zone && { timeZone: zone }) }, { organizer })
-  if (draft.repeat) repeatAs(calendar, event, draft.repeat)
   event.lines.splice(1, 0, line('SEQUENCE:0'))
+  if (draft.repeat) repeatAs(calendar, event, draft.repeat)
+  if (draft.repeat) pinned(calendar, event, zone)
   // A time zone goes before the events, as servers expect.
   calendar.children.sort((a, b) => Number(b.name === 'VTIMEZONE') - Number(a.name === 'VTIMEZONE'))
   return { uid, ics: write(calendar) }
@@ -158,6 +165,60 @@ function likeStart(name, master, at) {
   const tzid = start.params.TZID
   if (tzid && knownZone(tzid.replace(/^\//, ''))) return `${name};TZID=${tzid}:${wallIn(Date.parse(at), tzid.replace(/^\//, ''))}`
   return `${name}:${stamp(new Date(at))}`
+}
+
+/**
+ * A repeating event that starts the second time a clock shows twice in `zone`, its start written in UTC by timeLine: its
+ * rule starts at the first, in the zone, so that it keeps its time on the clock, and its first occurrence is changed
+ * apart to the second, in UTC, in place of any change made to it before.
+ */
+function pinned(calendar, master, zone) {
+  const start = first(master, 'DTSTART')
+  if (!start?.value.endsWith('Z') || !(first(master, 'RRULE') || first(master, 'RDATE')) || !isSecond(Date.parse(time(start).at), zone)) return
+  const at = Date.parse(time(start).at)
+  const end = time(first(master, 'DTEND'))
+  const earlier = instantOf(wallMs(wallIn(at, zone)), zone)
+  const key = new Date(earlier).toISOString()
+  const occurrence = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
+  master.lines = master.lines.map((l) =>
+    l.name === 'DTSTART' ? line(`DTSTART;TZID=${zone}:${wallIn(at, zone)}`) : l.name === 'DTEND' && end ? line(timeLine('DTEND', new Date(Date.parse(end.at) - at + earlier).toISOString(), { zone })) : l,
+  )
+  occurrence.lines.push(line(likeStart('RECURRENCE-ID', master, key)))
+  const { changes } = partsOf(calendar, text(master, 'UID'))
+  calendar.children = calendar.children.filter((c) => c !== changes.get(key)).concat(occurrence)
+}
+
+// What an occurrence changed apart may differ in from its event and still be the same as the occurrence its rule makes.
+const OWN = [...SERIES, 'DTSTART', 'DTEND', 'DURATION', 'DTSTAMP', 'LAST-MODIFIED', 'SEQUENCE']
+
+/**
+ * Whether `change` is an occurrence changed apart that says nothing its event doesn't: at its own time, as long, with the
+ * same fields and reminders. Such is left of a series that started the second time a clock shows twice (see pinned) once
+ * it has moved.
+ */
+function needless(change, master, zones) {
+  const key = first(change, 'RECURRENCE-ID')
+  if (change === master || !key || text(change, 'UID') !== text(master, 'UID')) return false
+  const [at, from, to] = [time(key, zones), time(first(change, 'DTSTART'), zones), time(first(change, 'DTEND'), zones)]
+  const [start, end] = [time(first(master, 'DTSTART'), zones), time(first(master, 'DTEND'), zones)]
+  if (!at || !from || !to || !start || !end || from.at !== at.at || ms(to.at) - ms(from.at) !== ms(end.at) - ms(start.at)) return false
+  return said(change) === said(master)
+}
+
+/** What an event says but when, and how it repeats, as text to compare. */
+const said = (event) => block({ ...event, lines: event.lines.filter((l) => !OWN.includes(l.name)).sort((a, b) => a.raw.localeCompare(b.raw)) }).join('\n')
+
+/**
+ * Whether `change` is the first occurrence of a series that starts the second time a clock shows twice, changed apart only
+ * to be there (see pinned), which is the series' start when all of its occurrences move.
+ */
+function twin(change, master, zones) {
+  const key = first(change, 'RECURRENCE-ID')
+  const start = first(master, 'DTSTART')
+  const from = first(change, 'DTSTART')
+  const zone = start?.params.TZID?.replace(/^\//, '')
+  if (!key || !from?.value.endsWith('Z') || !knownZone(zone) || time(key, zones)?.at !== time(start, zones)?.at) return false
+  return isSecond(Date.parse(time(from).at), zone) && wallIn(Date.parse(time(from).at), zone) === start.value && said(change) === said(master)
 }
 
 /** A time line moved by `by` ms (whole days for a day), written as it was: in its zone, in UTC, or as a day. */
@@ -227,12 +288,17 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     const { ics: moved, ...rest } = changeEvent(ics, { uid, key, was }, patch, { which, organizer })
     const [after] = components(moved).filter((c) => c.name === 'VCALENDAR')
     const { master: event } = partsOf(after, uid)
-    if (repeat) zoned(after, event, patch.timeZone ?? here())
+    // An event the second time a clock shows twice has its start in UTC, and its end, after it, still in its zone.
+    const ends = first(event, 'DTEND')?.params.TZID?.replace(/^\//, '')
+    const zone = patch.timeZone ?? (knownZone(ends) ? ends : here())
+    if (repeat) zoned(after, event, zone)
     repeatAs(after, event, repeat)
+    if (repeat) pinned(after, event, zone)
     if (first(event, 'SEQUENCE')) event.lines = event.lines.map((l) => (l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
     return { ...rest, ics: write(after), moved: true }
   }
   let target = changes.get(key) ?? (which === 'one' && repeats ? null : master)
+  if (which === 'all' && target && master && twin(target, master, zones)) target = master
   if (!target && which === 'one' && master) {
     // An occurrence changed apart is the event once, at its own time, named by when its rule would have it start.
     target = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
@@ -253,7 +319,9 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
       // change of summer time in between would make one more or less.
       const zone = [patch.timeZone, first(master, 'DTSTART').params.TZID?.replace(/^\//, '')].find((z) => !allDay && knownZone(z))
       const wall = zone ? wallMs(wallIn(ms(patch.start), zone)) - wallMs(wallIn(ms(was.start), zone)) : by
-      const begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(zone ? instantOf(wallMs(wallIn(ms(start.at), zone)) + wall, zone) : ms(start.at) + by).toISOString()
+      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(zone ? instantOf(wallMs(wallIn(ms(start.at), zone)) + wall, zone) : ms(start.at) + by).toISOString()
+      // Moved to the second time a clock shows twice, the first occurrence is there, not at the first.
+      if (zone && !allDay && wallIn(ms(begins), zone) === wallIn(ms(patch.start), zone)) begins = patch.start
       const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
       const before = first(master, 'DTSTART')
       const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
@@ -264,6 +332,8 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
         change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by, { wall, zone }) : l))
         apply(change, calendar, said, { organizer })
       }
+      calendar.children = calendar.children.filter((c) => !needless(c, master, zones))
+      pinned(calendar, master, zone)
       return { ics: write(calendar), moved }
     }
     // From all day to a time of day, or back: the event keeps its days, moved by as many as this occurrence is, and so do
