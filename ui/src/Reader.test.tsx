@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend'
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
 import { backArrows, keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { keyOf } from './keys'
 import { threadsOf } from './threads'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
@@ -944,5 +945,46 @@ describe('find', () => {
     fireEvent.change(field(), { target: { value: 'budget' } })
     await waitFor(() => expect(count()).toBe('1 of 1'))
     expect(marked('find-current')).toEqual(['budget'])
+  })
+})
+
+describe('keys in HTML mail', () => {
+  const heard: KeyboardEvent[] = []
+  const hear = (e: Event) => heard.push(e as KeyboardEvent)
+  beforeEach(() => (heard.length = 0, window.addEventListener('keydown', hear)))
+  afterEach(() => window.removeEventListener('keydown', hear))
+
+  /** A mail with a survey's field in its frame, and the keydowns the window gets from it. */
+  async function survey() {
+    open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p>Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>' } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
+    const doc = frame().contentDocument!
+    doc.body.innerHTML = '<p id="text">Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>'
+    fireEvent.load(frame())
+    // As the keyboard sends it: keyDown on the element in the frame's own realm, with its keyCode and code.
+    const type = (id: string, key: string) =>
+      doc.getElementById(id)!.dispatchEvent(new (doc.defaultView as typeof globalThis).KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, bubbles: true, cancelable: true }))
+    return type
+  }
+
+  it('keeps what is typed into a field in the mail from the app’s shortcuts', async () => {
+    const type = await survey()
+    type('answer', 'e')
+    type('rich', 'e')
+    expect(heard).toEqual([])
+  })
+
+  it('still gives the app a key typed in the mail’s text', async () => {
+    const type = await survey()
+    type('text', 'e')
+    expect(heard.map((e) => e.key)).toEqual(['e'])
+  })
+
+  it('tells the app Caps Lock is on, as the key pressed in the mail did', async () => {
+    await survey()
+    const text = frame().contentDocument!.getElementById('text')!
+    text.dispatchEvent(new (frame().contentWindow as unknown as typeof globalThis).KeyboardEvent('keydown', { key: 'J', code: 'KeyJ', modifierCapsLock: true, bubbles: true }))
+    expect(heard.map((e) => keyOf(e))).toEqual(['J'])
   })
 })

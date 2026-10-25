@@ -1285,8 +1285,14 @@ export function MailFrame({
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
     else measure()
-    // Keys typed while the mail has focus still reach the app's shortcuts.
-    doc.onkeydown = (e) => window.dispatchEvent(new KeyboardEvent('keydown', e))
+    // Keys typed while the mail has focus still reach the app's shortcuts, but not those typed into a field in it (a
+    // survey's): the window would see them from no field. Caps Lock goes along, as the event's own init has no place for it.
+    doc.onkeydown = (e) => {
+      if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return
+      const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable } = e
+      const modifierCapsLock = e.getModifierState?.('CapsLock')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable, modifierCapsLock }))
+    }
     // A right-click on an image left off or a link in the mail shows its menu, at the pointer's place in the window;
     // elsewhere it shows none.
     doc.oncontextmenu = (e) => {
