@@ -9,7 +9,7 @@ import { bodyStore } from './bodies'
 import { Reader } from './Reader'
 import { keyOf } from '../keys'
 import { threadsOf } from './threads'
-import { hasRemoteContent, keepHeights, opensOutside } from './MessageBody'
+import { hasRemoteContent, keepHeights, linkText, opensOutside } from './MessageBody'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
@@ -307,6 +307,20 @@ describe('HTML mail', () => {
     opensOutside(doc)
     const target = (id: string) => doc.getElementById(id)!.getAttribute('target')
     expect([target('self'), target('top'), target('plain'), target('note')]).toEqual(['_blank', '_blank', '_blank', '_self'])
+  })
+
+  it('makes a web address written as text a link, but not one in a link, a style or a field', () => {
+    // As the ESTA's status mail writes it: an address in the text, no <a> around it.
+    const doc = new DOMParser().parseFromString(
+      '<body>Please visit https://esta.cbp.dhs.gov/esta\r\n\tto check your application. <a href="https://x.test/">https://x.test/</a><style>a{background:url(https://y.test/a.png)}</style><textarea>https://z.test/</textarea></body>',
+      'text/html',
+    )
+    linkText(doc)
+    expect([...doc.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
+      ['https://esta.cbp.dhs.gov/esta', 'https://esta.cbp.dhs.gov/esta'],
+      ['https://x.test/', 'https://x.test/'],
+    ])
+    expect(doc.body.textContent).toContain('Please visit https://esta.cbp.dhs.gov/esta\n\tto check your application.')
   })
 })
 
