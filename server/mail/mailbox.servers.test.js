@@ -74,7 +74,7 @@ describe('Sieve on Dovecot', () => {
 
   it('blocks one sender exactly, not others whose addresses have theirs in them, and unblocks them', async () => {
     expect(await block('Anne@Company.com')).toEqual({ blocked: true, failed: [] })
-    expect((await mailbox.filters(account)).rules).toContainEqual({ id: expect.any(String), when: { sender: 'anne@company.com' }, then: { trash: true } })
+    expect((await mailbox.filters(account)).rules).toContainEqual({ id: expect.any(String), when: { sender: 'anne@company.com' }, then: { trash: true, read: true } })
     await deliver(account, raw({ from: 'Anne <ANNE@company.com>', to: account.email, subject: 'From Anne' }))
     await deliver(account, raw({ from: 'Marianne <marianne@company.com>', to: account.email, subject: 'From Marianne' }))
     await deliver(account, raw({ from: 'Anne <anne@company.com.au>', to: account.email, subject: 'From Australia' }))
