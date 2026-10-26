@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 
@@ -293,6 +293,23 @@ describe('writing', () => {
     await toasted('Draft back in Drafts')
     expect(server.requests('POST drafts/undelete')[0].body).toEqual({ undo: expect.any(String) })
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toHaveTextContent('Draft'))
+  })
+
+  it('takes the mark and the count of a deleted draft away at once, while its server is still deleting it', async () => {
+    const { server } = withReply()
+    // Gmail takes seconds to answer: the draft is fetched for Undo, moved to Trash and deleted from there.
+    let answer = () => {}
+    server.on('POST drafts/delete', ({ body }) => new Promise((resolve) => (answer = () => resolve({ undo: body.items.length ? 'u1' : null }))))
+    await start(server)
+    await waitFor(() => expect(lunchRow().querySelector('.sender .draft-tag')).toHaveTextContent('Draft'))
+    expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts1')
+    await openLunch()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    await toasted('Draft deleted')
+    await waitFor(() => expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts'))
+    press('u')
+    await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toBeNull())
+    answer()
   })
 
   /** The open conversation's messages, as [folder, state] from their IDs and outlines. */

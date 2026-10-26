@@ -51,6 +51,8 @@ export function useTriage({
   refreshFolders,
   refreshUnread,
   countUnread,
+  setDraftCounts,
+  setDraftReplies,
   refreshMuted,
   muted,
   draftReplies,
@@ -87,6 +89,9 @@ export function useTriage({
   refreshUnread: () => void
   /** Changes an account's unread count in the sidebar at once, by `by`, until the server's count comes. */
   countUnread: (accountId: string, by: number) => void
+  /** What each account has in Drafts, and the conversations those drafts answer, as the sidebar and the list show them. */
+  setDraftCounts: Dispatch<SetStateAction<Record<string, number>>>
+  setDraftReplies: Dispatch<SetStateAction<Record<string, DraftReply[]>>>
   refreshMuted: () => void
   muted: Muted[]
   draftReplies: Record<string, DraftReply[]>
@@ -182,6 +187,7 @@ export function useTriage({
     setConversation((c) => c && { ...c, messages: c.messages.filter((m) => !ids.has(m.id)) })
     if (next) setSelectedId(next.latest.id)
     setChecked(new Set())
+    uncountDrafts(gone.filter((m) => roleOf(m.accountId, m.folder) === 'drafts'))
     const request = api<{ undo: string | null }>('drafts/delete', { items: gone.map(itemOf) })
     hold(ids, null, request)
     remember({
@@ -202,6 +208,19 @@ export function useTriage({
       load()
     }
     refreshUnread()
+  }
+
+  /** Takes drafts deleted from Drafts out of its count and off the conversations they answer at once, until the server's count comes. */
+  function uncountDrafts(gone: Summary[]) {
+    const answers = (d: DraftReply, m: Summary) => d.threadId === m.threadId && d.ids.join() === m.parents.join()
+    setDraftCounts((counts) => gone.reduce((c, m) => ({ ...c, [m.accountId]: Math.max(0, (c[m.accountId] ?? 0) - 1) }), counts))
+    setDraftReplies((replies) =>
+      gone.reduce((r, m) => {
+        const list = r[m.accountId] ?? []
+        const at = list.findIndex((d) => answers(d, m))
+        return at < 0 ? r : { ...r, [m.accountId]: list.filter((_, i) => i !== at) }
+      }, replies),
+    )
   }
 
   /** The folder a conversation or message is in, as its account lists it. */

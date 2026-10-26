@@ -670,6 +670,16 @@ describe('drafts', () => {
     expect((await api('drafts/undelete', { undo: body.undo })).status).toBe(404)
   })
 
+  it('tells the windows a draft was deleted, for Drafts to count it gone', async () => {
+    const stream = await events()
+    await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
+    let event
+    do event = await stream.next()
+    while (event.type !== 'mail')
+    expect(event).toEqual({ type: 'mail', accountId: one.id })
+    stream.close()
+  })
+
   it('deletes a draft it can’t read first without an Undo', async () => {
     mail.original.mockRejectedValueOnce(new Error('offline'))
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })

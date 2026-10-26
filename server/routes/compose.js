@@ -131,11 +131,12 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
   })
 
   // Drafts deleted go for good, not to Trash, as Gmail discards them; each as it was is held here a while, for Undo to
-  // save to Drafts again. One that can't be read first, offline, goes without.
+  // save to Drafts again. One that can't be read first, offline, goes without. Every window counts them gone from Drafts.
   const discarded = new Map() // undo token → [{ accountId, raw }]
   app.post('/api/drafts/delete', async (req, res) => {
     const held = []
-    for (const item of req.body.items ?? []) {
+    const items = req.body.items ?? []
+    for (const item of items) {
       const account = getAccount(item.accountId)
       // As bytes: a draft of another app may be 8-bit text in a charset of its own, which text would change.
       let raw = null
@@ -145,6 +146,7 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
       await outbox.discard(account, item)
       if (raw) held.push({ accountId: account.id, raw })
     }
+    for (const accountId of new Set(items.map((i) => i.accountId))) broadcast({ type: 'mail', accountId })
     const undo = held.length ? randomUUID() : null
     if (undo) discarded.set(undo, held)
     if (discarded.size > 20) discarded.delete(discarded.keys().next().value)

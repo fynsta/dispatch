@@ -768,6 +768,8 @@ export function App() {
     refreshFolders,
     refreshUnread,
     countUnread,
+    setDraftCounts,
+    setDraftReplies,
     refreshMuted,
     muted,
     draftReplies,

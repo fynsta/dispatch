@@ -1,0 +1,35 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "id": "lunch",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Lunch on Thursday?",
+      "text": "Hi Mila,\n\nshall we have lunch on Thursday? I know a good place.\n\nLena",
+      "minutesAgo": 300,
+      "seen": true
+    },
+    {
+      "id": "answer",
+      "replyTo": "lunch",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Lena Vogel <lena@test.local>",
+      "folder": "Sent",
+      "subject": "Re: Lunch on Thursday?",
+      "text": "Sounds great, noon works for me.",
+      "minutesAgo": 200
+    },
+    {
+      "replyTo": "answer",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Lena Vogel <lena@test.local>",
+      "folder": "Drafts",
+      "draft": true,
+      "subject": "Re: Lunch on Thursday?",
+      "html": "<p>One more thing: I'll bring the slides.</p><img src=\"https://images.example.com/logo.png\">",
+      "text": "One more thing: I'll bring the slides.",
+      "minutesAgo": 100
+    }
+  ]
+}
