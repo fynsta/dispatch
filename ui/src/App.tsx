@@ -411,6 +411,8 @@ export function App() {
       .catch(() => {})
   }, [])
 
+  const countUnread = useCallback((accountId: string, by: number) => setUnread((u) => ({ ...u, [accountId]: Math.max(0, (u[accountId] ?? 0) + by) })), [])
+
   // What is being written, and sent.
   const {
     composing,
@@ -765,6 +767,7 @@ export function App() {
     folders,
     refreshFolders,
     refreshUnread,
+    countUnread,
     refreshMuted,
     muted,
     draftReplies,

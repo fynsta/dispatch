@@ -50,6 +50,7 @@ export function useTriage({
   folders,
   refreshFolders,
   refreshUnread,
+  countUnread,
   refreshMuted,
   muted,
   draftReplies,
@@ -84,6 +85,8 @@ export function useTriage({
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
   refreshUnread: () => void
+  /** Changes an account's unread count in the sidebar at once, by `by`, until the server's count comes. */
+  countUnread: (accountId: string, by: number) => void
   refreshMuted: () => void
   muted: Muted[]
   draftReplies: Record<string, DraftReply[]>
@@ -299,6 +302,7 @@ export function useTriage({
     const before = list.filter((m) => m[name] !== value)
     const apply = async (ms: Summary[], to: boolean) => {
       const ids = new Set(ms.map((m) => m.id))
+      if (name === 'seen') for (const m of ms) if (m.seen !== to && folderOf(m)?.role === 'inbox') countUnread(m.accountId, to ? -1 : 1)
       setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
       const request = api('flag', { items: ms.map(itemOf), flag: name, value: to })
       hold(ids, (m) => ({ ...m, [name]: to }), request)

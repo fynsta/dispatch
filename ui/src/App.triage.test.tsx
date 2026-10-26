@@ -119,6 +119,20 @@ describe('while the server does what was done', () => {
     expect(subjects()).toHaveLength(2)
   })
 
+  it('counts mail read in the sidebar at once, not once the server has said so', async () => {
+    const server = await start()
+    const count = () => document.querySelector('.sidebar .count')?.textContent
+    await waitFor(() => expect(count()).toBe('2'))
+    const release = slow(server, 'POST flag')
+    press('j')
+    press('U', { shiftKey: true })
+    await waitFor(() => expect(document.querySelectorAll('.row.unread')).toHaveLength(1))
+    expect(count()).toBe('1')
+    release()
+    await waitFor(() => expect(server.requests('GET unread').length).toBeGreaterThan(1))
+    expect(count()).toBe('1')
+  })
+
   it('keeps a star as it was set when mail is announced before the server has it', async () => {
     const server = await start()
     const release = slow(server, 'POST flag')
