@@ -81,7 +81,8 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Prove your work with a video
 
-When a change shows in the app, record it doing what it should and hand the video over with your report:
+When a change shows in the app, record it doing what it should and hand the video over with your report. A simple bug
+fix needs none: its test shows it.
 
 ```bash
 scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js
