@@ -178,6 +178,19 @@ export function composerLayout(scope: ComposerLayoutScope) {
               placed.current = true
               area.setSelectionRange(0, 0)
             }}
+            after={
+              draft.quote && (
+                <div className="quoted">
+                  <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
+                    <Quote size={14} /> {showQuote ? t('Hide the quoted message') : t('Quoted message')}
+                  </button>
+                  <button className="icon small" aria-label={t('Leave out the quoted message')} title={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
+                    <X size={12} />
+                  </button>
+                  {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
+                </div>
+              )
+            }
             placeholder={[
               t('Write your message…'),
               (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
@@ -188,17 +201,6 @@ export function composerLayout(scope: ComposerLayoutScope) {
               .join(' ')}
           />
         </div>
-        {draft.quote && (
-          <div className="quoted">
-            <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
-              <Quote size={14} /> {showQuote ? t('Hide the quoted message') : t('Quoted message')}
-            </button>
-            <button className="icon small" aria-label={t('Leave out the quoted message')} title={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
-              <X size={12} />
-            </button>
-            {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
-          </div>
-        )}
         {offered.length > 0 && (
           <div className="snippets" role="listbox">
             {offered.map((offer, i) => (

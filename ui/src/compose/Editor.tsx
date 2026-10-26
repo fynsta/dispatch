@@ -61,6 +61,8 @@ type Props = {
   label?: string
   spellCheck?: boolean
   readOnly?: boolean
+  /** Below the text, scrolling with it. */
+  after?: ReactNode
 }
 
 const { strong, em, strike, code, link } = schema.marks
@@ -566,7 +568,10 @@ export function Editor(props: Props) {
         <Tool icon={<Undo2 size={15} />} label={t('Undo')} keys="⌘Z" disabled={!state || !undoDepth(state)} onClick={run(undo)} />
         <Tool icon={<Redo2 size={15} />} label={t('Redo')} keys="⌘⇧Z" disabled={!state || !redoDepth(state)} onClick={run(redo)} />
       </div>
-      <div className="rich-scroll" ref={mount} />
+      <div className="rich-scroll">
+        <div className="rich-mount" ref={mount} />
+        {props.after}
+      </div>
       {linking && (
         <form
           className="rich-link"

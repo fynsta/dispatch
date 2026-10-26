@@ -211,6 +211,18 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+}
+
+.rich-mount {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.rich-mount > .rich-text {
+  flex: 1;
 }
 
 .rich-text {
@@ -515,19 +527,18 @@
   margin-left: auto;
 }
 
-/* A reply's formatted original, below what is written; it shows on asking, kept short so the text keeps the room. */
+/* A reply's formatted original, below what is written and scrolling with it; it shows on asking. */
 .quoted {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
-  margin: 0 var(--s6) 10px;
+  margin: 0 var(--s6) var(--s5);
 }
 
-.quoted .mail {
-  max-height: 240px;
+.quoted .mail-frame {
+  flex: 1 0 100%;
   margin-top: 0;
-  overflow: auto;
 }
 
 .composer-foot {
