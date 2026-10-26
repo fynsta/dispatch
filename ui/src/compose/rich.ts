@@ -19,13 +19,14 @@ const bold = (value: string) => /^(bold|bolder|[6-9]00)$/.test(value)
 export const schema = new Schema({
   nodes: {
     doc: { content: 'block+' },
-    // `spaced`: a pasted <p>, which a blank line follows once it is in (see `normalized`).
+    // `spaced`: a pasted <p>, which a blank line follows once it is in (see `normalized`); not one of the composer's own
+    // lines (`data-line`), copied from it, whose blank lines come with them.
     paragraph: {
       group: 'block',
       content: 'inline*',
       attrs: { spaced: { default: false } },
-      parseDOM: [{ tag: 'p', getAttrs: () => ({ spaced: true }) }],
-      toDOM: () => ['p', 0],
+      parseDOM: [{ tag: 'p', getAttrs: (dom) => ({ spaced: !(dom as HTMLElement).hasAttribute('data-line') }) }],
+      toDOM: () => ['p', { 'data-line': '' }, 0],
     },
     heading: {
       group: 'block',

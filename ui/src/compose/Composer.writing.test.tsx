@@ -445,6 +445,17 @@ describe('formatting', () => {
     expect(body().value).toBe('Hello **world**\n\n- a')
   })
 
+  it('pastes what was copied from the composer with the lines it had', () => {
+    open({ text: 'Guten Tag,\n\nVielen Dank.\n\nViele Grüße\nFynn' })
+    body().focus()
+    body().setSelectionRange(0, body().value.length)
+    const copied: Record<string, string> = {}
+    fireEvent.copy(body(), { clipboardData: { clearData: () => {}, setData: (type: string, value: string) => (copied[type] = value) } })
+    body().setSelectionRange(body().value.length, body().value.length)
+    fireEvent.paste(body(), clipboard(copied))
+    expect(body().value).toBe('Guten Tag,\n\nVielen Dank.\n\nViele Grüße\nFynnGuten Tag,\n\nVielen Dank.\n\nViele Grüße\nFynn')
+  })
+
   it('pastes text that only happens to have stars in it as it is', () => {
     open({ text: '' })
     body().focus()
