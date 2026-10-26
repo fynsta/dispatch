@@ -243,10 +243,12 @@ describe('writing to Google calendars', () => {
       path: '/calendars/me@gmail.com/events',
       body: { summary: 'Standup, later', start: { dateTime: iso(soon + 14 * 24 * HOUR + HOUR), timeZone: 'UTC' }, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=2'], attendees: [{ email: 'anna@example.com' }, { email: 'me@gmail.com' }] },
     })
-    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    // The old rule ends with the day before, a UTC day, as its start is given in UTC.
+    const dayBefore = stamp(Math.floor((soon + 14 * 24 * HOUR) / (24 * HOUR)) * 24 * HOUR - 1000)
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${dayBefore}`] } })
     // Deleting them ends the rule before it, and from the first, the event goes.
     await gcal.remove(account, calendar, resource, { which: 'following' })
-    expect(written[2]).toMatchObject({ method: 'PATCH', body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    expect(written[2]).toMatchObject({ method: 'PATCH', body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${dayBefore}`] } })
     await gcal.remove(account, calendar, { ...resource, key: iso(soon) }, { which: 'following' })
     expect(written[3]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/standup' })
   })

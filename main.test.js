@@ -631,7 +631,7 @@ describe('Shortcuts, Spotlight and Handoff', () => {
   it('tells the Shortcuts actions where the server is, with their key, readable by this user alone, until it quits', async () => {
     await launch()
     expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual({ url: 'http://127.0.0.1:5555', key: 'shortcuts-key', written: expect.any(Number) })
-    expect(statSync(file()).mode & 0o777).toBe(0o600)
+    if (process.platform !== 'win32') expect(statSync(file()).mode & 0o777).toBe(0o600)
     fake.appHandlers['will-quit']({ preventDefault() {} })
     expect(existsSync(file())).toBe(false)
   })

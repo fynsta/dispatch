@@ -41,7 +41,8 @@ const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === 'locales' ? [] : files(join(dir, e.name))) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
   )
-const SOURCES = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length), readFileSync(file, 'utf8')]))
+// Named with / between folders on Windows too, as the lists below name them.
+const SOURCES = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).replaceAll('\\', '/'), readFileSync(file, 'utf8')]))
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
 const marked = new Map<string, string>() // text → the file that has it

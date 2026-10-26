@@ -29,7 +29,9 @@ describe('words', () => {
   // people who book, in their browser's language, from a table of its own.
   const SOURCES = [
     ['main.js', readFileSync(new URL('../main.js', import.meta.url), 'utf8')],
+    // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('.', import.meta.url), { recursive: true })
+      .map((file) => file.replaceAll('\\', '/'))
       .filter((file) => file.endsWith('.js') && !/\.test\.js$|(^|\/)(words|bookpage|rolldown\.config)\.js$|^trust\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
   ]

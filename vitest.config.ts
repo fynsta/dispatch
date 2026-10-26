@@ -28,6 +28,8 @@ export default defineConfig({
           setupFiles: ['test/ui-setup.ts'],
           // React renders through setImmediate here; faked, every render would wait for the fake clock to move.
           fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] },
+          // GitHub's runners take the app's tests several times as long as a Mac: under a second here, over five there.
+          ...(process.env.CI && { testTimeout: 20_000 }),
         },
       },
       // Against real mail servers in Docker, which test/servers.sh starts: npm run test:servers.

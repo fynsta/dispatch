@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarOf, readTodo } from '../calendar/ical.js'
 import * as tasks from './tasks.js'
 import { changeTodo, midOf, newTodo } from './todos.js'
+import { here } from '../system.js'
 import { setLanguage } from '../words.js'
 
 let dir
@@ -109,7 +110,7 @@ describe('more lists on this Mac', () => {
   it('refuses a list without a name, a color that is not one, and deleting the last', () => {
     expect(() => tasks.makeList({ name: '  ' })).toThrow('Give the list a name.')
     expect(() => tasks.makeList({ name: 'Work', color: 'blue' })).toThrow('That is not a color.')
-    expect(() => tasks.deleteList('local')).toThrow('The last list on this Mac can’t be deleted.')
+    expect(() => tasks.deleteList('local')).toThrow(`The last list on ${here} can’t be deleted.`)
   })
 
   it('keeps the first deleted once another is there, when Dispatch opens again', () => {

@@ -159,6 +159,10 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  // A database a test left open would stay behind on Windows, which won't delete it open.
+  tasks.close()
+  calendars.close()
+  feeds.close()
   resetData()
   vi.resetAllMocks()
   for (const ask of Object.values(calendarAccess)) ask.mockRejectedValue(new Error('There is no calendar server for this account.'))
