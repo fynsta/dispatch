@@ -3,6 +3,7 @@ import { getAccount, listAccounts, pgpInfo, smimeInfo } from '../accounts/accoun
 import * as cache from '../mail/cache.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
+import * as outbox from '../mail/outbox.js'
 import * as smtp from '../mail/send.js'
 import { restOf, sourceOf } from '../mail/sources.js'
 import * as sync from '../mail/sync.js'
@@ -60,7 +61,7 @@ export async function saveToDrafts({ saved, kept, ...draft }) {
   const messageId = kept ? `<draft.${String(kept).replace(/[^\w.-]/g, '')}@${account.email.split('@')[1]}>` : undefined
   const raw = await smtp.compose(account, { ...draft, ...(messageId && { messageId }) }, { forDrafts: true })
   const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
-  if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+  if (saved && saved.accountId !== account.id) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
   // The copy of Drafts has it already (mail.saveDraft); the sync brings its text.
   sync.soon(account, location.folder)
   return { accountId: account.id, ...location }

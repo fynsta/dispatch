@@ -7,10 +7,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { resetData } from './electron.js'
-import { saveAccount } from '../server/accounts/accounts.js'
+import { listAccounts, saveAccount } from '../server/accounts/accounts.js'
 import * as calendars from '../server/calendar/calendars.js'
 import * as feeds from '../server/feeds/feeds.js'
 import { startServer } from '../server/index.js'
+import * as outbox from '../server/mail/outbox.js'
+import * as reach from '../server/mail/reach.js'
 import * as tasks from '../server/tasks/tasks.js'
 
 export { mocks }
@@ -63,6 +65,7 @@ beforeEach(() => {
   calendars.close()
   feeds.close()
   resetData()
+  reach.reset()
   vi.resetAllMocks()
   for (const ask of Object.values(calendarAccess)) ask.mockRejectedValue(new Error('There is no calendar server for this account.'))
 })
@@ -87,6 +90,14 @@ export function withHost(path, host) {
     req.end()
   })
 }
+
+/** Lets the servers do what the outbox keeps for each account, as they do behind every answer (outbox.js). */
+export async function settled() {
+  for (const { id } of listAccounts()) for (let i = 0; i < 5 && outbox.waits(id); i++) await outbox.flush(id).catch(() => {})
+}
+
+/** A saved draft as the outbox has the server discard it: by its folder and UID. */
+export const draftAt = (saved) => expect.objectContaining({ folder: saved.folder, uid: Number(saved.uid) })
 
 /** The server's event stream, read one event at a time. */
 export async function events() {

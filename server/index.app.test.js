@@ -1,5 +1,5 @@
 // The backend for the Mac app, AI and dictation.
-import { mail, schedule, caller, token, staticDir, base, port, server, broadcast, tell, move, close, api, account, summary } from '../test/backend.js'
+import { mail, schedule, caller, token, staticDir, base, port, server, broadcast, tell, move, close, api, account, summary, settled } from '../test/backend.js'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -26,10 +26,12 @@ describe('the Mac app', () => {
 
   it('moves messages for the caller as /api/move does', async () => {
     const one = account('one@example.com')
-    mail.move.mockResolvedValue({ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [] })
     const items = [{ accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@test>' }]
-    expect(await move(items, 'archive')).toEqual([{ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [] }])
-    expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', items, { role: 'archive' })
+    expect(await move(items, 'archive')).toEqual([
+      { accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@test>' }], queued: expect.any(String) },
+    ])
+    await settled()
+    expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [{ uid: 1, messageId: '<1@test>' }], { path: 'Archive' })
     expect(schedule.forget).toHaveBeenCalledWith(one.id, 'INBOX', items)
   })
 

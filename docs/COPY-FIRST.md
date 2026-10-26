@@ -1,7 +1,7 @@
 # The copy first, the server behind
 
-A design for making what the user does show at once, in every window, whatever the server takes to do it. Nothing of it is
-built yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
+A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail is built
+(see Mail, below); calendars, tasks, people and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
 seconds), with one rule for mail, calendars, tasks and people.
 
 ## Why
@@ -99,6 +99,18 @@ action is done in, where Gmail changes the message in every folder. That is fixe
 copy-first shows the model's guess far more often than offline does.
 
 `docs/CACHE.md`'s "whatever the user does goes to IMAP first" changes with it.
+
+**Built**, in October 2026, as above, with these differences:
+
+- Clear Trash doesn't wait for the queue before it answers: it goes in the queue like the rest, and comes after what
+  waits before it. Its answer counts what the copy had in Trash.
+- Folder lists get an event of their own, `folders`, which other windows read the sidebar again on.
+- **Waking** a snoozed conversation stays server-first while the account answers. It is the schedule's own action, not
+  the user's, and a refused wake has to be tried again rather than dropped, or the conversation would stay in Snoozed.
+- Folders' names are checked against Gmail's rules before the folder shows: no two spaces in a row, at most 225
+  characters with the labels it is in, and a tab becomes a space.
+- `server/index.told.test.js` is the route test: every `POST`, `PUT`, `PATCH` and `DELETE` route of mail's three route
+  files either tells the windows, checked against the event stream, or is named with why it needn't.
 
 ## Calendar
 

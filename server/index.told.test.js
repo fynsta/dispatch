@@ -1,0 +1,110 @@
+// Every route that changes mail tells every window, so that none shows it as it was (docs/COPY-FIRST.md): each either
+// emits, as checked here, or is named with why it changes nothing another window shows.
+import { mail, api, events, account, settled } from '../test/backend.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import * as kept from './mail/kept.js'
+
+const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js']
+
+/** The routes of FILES that change something: `POST /api/flag` and the like. */
+const writes = () =>
+  FILES.flatMap((file) => [...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(/app\.(post|put|patch|delete)\('(\/api\/[^']+)'/g)].map(([, method, path]) => `${method.toUpperCase()} ${path}`))
+
+// What changes nothing that another window shows, or tells it elsewhere.
+const QUIET = {
+  'POST /api/links/access': 'asks who may open a linked document',
+  'POST /api/cloud/upload': 'uploads a file for the draft that asks',
+  'POST /api/templates': 'templates are read when a composer opens',
+  'PATCH /api/templates/:id': 'templates are read when a composer opens',
+  'DELETE /api/templates/:id': 'templates are read when a composer opens',
+  'POST /api/send': 'the schedule tells once it went (schedule.js)',
+  'POST /api/outbox/retry': 'the outbox tells once it did what waited',
+  'PUT /api/autoreply': 'the auto-reply is read when Settings opens',
+  'POST /api/filters': 'filters are read when Settings opens',
+  'PUT /api/filters/:id': 'filters are read when Settings opens',
+  'DELETE /api/filters/:id': 'filters are read when Settings opens',
+  'POST /api/sizes': 'only reads',
+  'POST /api/conversation': 'only reads',
+  'POST /api/unsubscribe': 'writes to the list, not to the mail',
+  'POST /api/unmute': 'the mutes are read when a conversation opens',
+  'POST /api/snooze': 'moves through the outbox, which tells (schedule.test.js)',
+  'POST /api/schedule': 'the draft goes through the outbox, which tells; the schedule tells of the rest',
+  'POST /api/unschedule': 'hands the draft back to the window that asks; the schedule tells',
+  'POST /api/unremind': 'the schedule tells `scheduled` (schedule.js)',
+  'POST /api/kept/:id/open': 'tells `kept`, as `POST /api/kept` does',
+}
+
+let one
+const item = { folder: 'INBOX', uid: 1, messageId: '<1@x>' }
+// What each route that tells is asked, and the event it tells.
+const TELLS = {
+  'POST /api/flag': () => [{ items: [{ accountId: one.id, ...item }], flag: 'seen', value: true }, 'mail'],
+  'POST /api/move': () => [{ items: [{ accountId: one.id, ...item }], to: 'archive' }, 'mail'],
+  'POST /api/restore': () => [{ moves: [{ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] }] }, 'mail'],
+  'POST /api/labels': () => [{ accountId: one.id, conversations: [{ threadId: 't1', ids: [], subject: 'Hi' }], add: ['Work'] }, 'mail'],
+  'POST /api/mute': () => [{ threads: [{ items: [{ accountId: one.id, ...item }], ids: ['<1@x>'], threadId: null, subject: 'Hi' }] }, 'mail'],
+  'POST /api/receipt': () => {
+    mail.message.mockResolvedValue({ messageId: '<1@x>', headers: new Map([['disposition-notification-to', { value: [{ address: 'anna@example.com', name: 'Anna' }], text: 'Anna <anna@example.com>' }]]) })
+    return [{ accountId: one.id, folder: 'INBOX', uid: 1, send: false }, 'mail']
+  },
+  'POST /api/drafts': () => [{ accountId: one.id, to: '', text: 'Hello', attachments: [] }, 'mail'],
+  'POST /api/drafts/discard': () => [{ accountId: one.id, folder: 'Drafts', uid: 4 }, 'mail'],
+  'POST /api/drafts/delete': () => [{ items: [{ accountId: one.id, folder: 'Drafts', uid: 4 }] }, 'mail'],
+  'POST /api/drafts/undelete': async () => {
+    mail.original.mockResolvedValue(Buffer.from('Subject: Hi\r\n\r\nHello\r\n'))
+    const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 4 }] })
+    await settled()
+    return [{ undo: body.undo }, 'mail']
+  },
+  // Kept while its composer is open, it is that window's alone.
+  'POST /api/kept': () => [{ id: 'k1', draft: { accountId: one.id, to: '', text: 'Hello' }, open: false }, 'kept'],
+  'DELETE /api/kept/:id': () => (kept.keep('k1', { accountId: one.id, to: '', text: 'Hello' }), [undefined, 'kept', 'kept/k1']),
+  'POST /api/outbox/cancel': async () => {
+    mail.reconnect.mockReturnValueOnce(new Promise(() => {}))
+    await api('flag', { items: [{ accountId: one.id, ...item }], flag: 'seen', value: true })
+    const { body } = await api('outbox')
+    return [{ id: body.waiting[0].id }, 'mail']
+  },
+  'POST /api/folders': () => [{ accountId: one.id, name: 'Projects' }, 'folders'],
+  'POST /api/folders/rename': () => [{ accountId: one.id, path: 'Work', name: 'Job' }, 'folders'],
+  'POST /api/folders/delete': () => [{ accountId: one.id, path: 'Work' }, 'folders'],
+  'POST /api/folders/empty': () => [{ accountId: one.id, path: 'Trash' }, 'mail'],
+  'POST /api/folders/color': () => [{ accountId: one.id, path: 'Work', color: '#fb4c2f' }, 'folders'],
+}
+
+/** The next event of `type` the stream tells, or null if none comes within a second. */
+async function next(stream, type) {
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 1000))
+  const found = (async () => {
+    for (;;) {
+      const event = await stream.next()
+      if (event.type === type) return event
+    }
+  })()
+  return Promise.race([found, timeout])
+}
+
+describe('telling the windows', () => {
+  beforeEach(() => {
+    one = account('one@example.com')
+    mail.folders.mockResolvedValue([{ path: 'Work', name: 'Work', role: null, parent: null }])
+  })
+
+  it('names every route that changes mail as telling the windows or not', () => {
+    const named = new Set([...Object.keys(QUIET), ...Object.keys(TELLS)])
+    expect(writes().filter((route) => !named.has(route))).toEqual([])
+    expect([...named].filter((route) => !writes().includes(route))).toEqual([])
+  })
+
+  it.each(Object.keys(TELLS))('%s tells every window', async (route) => {
+    const [body, type, path = route.split(' /api/')[1]] = await TELLS[route]()
+    const stream = await events()
+    const { status } = await api(path, body, route.split(' ')[0])
+    expect(status).toBe(200)
+    expect(await next(stream, type)).toMatchObject({ type })
+    stream.close()
+    await settled()
+  })
+})

@@ -452,14 +452,22 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     },
   })
 
-  // What the user does to mail while its server cannot be reached waits in the outbox until it can; see outbox.js.
-  // An account that answers again sends what waited for it too.
+  // What the user does to mail changes the copy at once and waits in the outbox until its server has done it; see
+  // outbox.js. An account that answers again sends what waited for it too.
   outbox.start((event) => {
-    // A folder renamed or deleted offline, now on the server too: filters there follow it, which they could not before.
-    if (event.type === 'folders') {
+    // A folder renamed or deleted, now on the server too: filters there follow it, which they could not offline.
+    if (event.type === 'folders' && event.moved) {
       Promise.resolve()
         .then(() => mailbox.foldersChanged(getAccount(event.accountId), event.moved))
         .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
+      return
+    }
+    // What the server refused: the folders it named as the server has them, and its folder list.
+    if (event.type === 'refused') {
+      const account = listAccounts().find((a) => a.id === event.accountId)
+      if (!account) return
+      if (event.relist) mail.folders(account).then(() => broadcast({ type: 'folders', accountId: account.id }), () => {})
+      for (const path of event.folders) sync.soon(account, path, { heard: true })
       return
     }
     broadcast(event)

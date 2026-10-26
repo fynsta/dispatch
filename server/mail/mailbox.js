@@ -573,10 +573,15 @@ export async function folderColors(account) {
   return settings().folderColors?.[account.id] ?? {}
 }
 
+/** `color` if it is one of FOLDER_COLORS or null for none; throws for another. */
+export function folderColor(color) {
+  if (color !== null && !FOLDER_COLORS.some((c) => c.color === color)) throw new Error(t('That is not one of the colors a folder can have.'))
+  return color
+}
+
 /** Sets a folder's color, one of FOLDER_COLORS or null for none: in Gmail for a label, else in Dispatch. */
 export async function setFolderColor(account, path, color) {
-  const choice = FOLDER_COLORS.find((c) => c.color === color)
-  if (color !== null && !choice) throw new Error(t('That is not one of the colors a folder can have.'))
+  const choice = FOLDER_COLORS.find((c) => c.color === folderColor(color))
   if (account.kind === 'google') {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
     if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))

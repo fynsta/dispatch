@@ -278,12 +278,25 @@ export function keepFolders(account, list) {
   cache.saveFolderList(account.id, list)
 }
 
-/** A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. */
-export function nameOf(name, delimiter) {
-  const clean = String(name ?? '').trim()
+/**
+ * A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. A
+ * tab is a space, as Gmail makes it; Gmail refuses two spaces in a row, which is said before the folder shows.
+ */
+export function nameOf(name, delimiter, account = null) {
+  const clean = String(name ?? '').replace(/\t/g, ' ').trim()
   if (!clean) throw new Error(t('A folder needs a name.'))
   if (clean.includes(delimiter)) throw new Error(t('A folder’s name can’t have “{delimiter}” in it.', { delimiter }))
+  if (account?.kind === 'google' && clean.includes('  ')) throw new Error(t('Gmail takes no two spaces in a row in a label’s name.'))
   return clean
+}
+
+/** Gmail's longest label, in characters, with the labels it is in. */
+const GMAIL_LONGEST = 225
+
+/** Throws for a path Gmail would refuse as too long. */
+function fits(account, path) {
+  if (account.kind === 'google' && path.length > GMAIL_LONGEST) throw new Error(t('Gmail takes labels of up to {n} characters.', { n: GMAIL_LONGEST }))
+  return path
 }
 
 /**
@@ -310,8 +323,8 @@ export function parentOf(account, { list }, parent) {
 /** The folder a new one named `name` would be, in the folder `parent` or at the top, as the list shows it: { path, name, role, parent }. */
 export function newFolder(account, tree, name, parent = null) {
   const inside = parentOf(account, tree, parent)
-  const clean = nameOf(name, tree.delimiter)
-  const path = [inside, clean].filter(Boolean).join(tree.delimiter)
+  const clean = nameOf(name, tree.delimiter, account)
+  const path = fits(account, [inside, clean].filter(Boolean).join(tree.delimiter))
   if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(t('There is a folder “{folder}” already.', { folder: path }))
   return { path, name: clean, role: null, parent: inside }
 }
@@ -339,8 +352,8 @@ export function renamedFolder(account, tree, path, { name, parent } = {}) {
   const folder = ownFolder(account, tree, path)
   const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
   if (inside && within(inside, path, delimiter)) throw new Error(t('A folder can’t go inside itself.'))
-  const clean = nameOf(name ?? folder.name, delimiter)
-  const to = [inside, clean].filter(Boolean).join(delimiter)
+  const clean = nameOf(name ?? folder.name, delimiter, account)
+  const to = fits(account, [inside, clean].filter(Boolean).join(delimiter))
   if (to === path) return { path, name: folder.name, parent: folder.parent ?? null, moved: [] }
   // Only the case may change, as when “clients” becomes “Clients”.
   if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(t('There is a folder “{folder}” already.', { folder: to }))

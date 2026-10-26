@@ -22,6 +22,8 @@ export type ServerEvent =
   | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
   | { type: 'scheduled' }
   | { type: 'outbox' }
+  // An account's folders changed: made, renamed, deleted or colored, here or in another window.
+  | { type: 'folders'; accountId: string }
   // An account changed by itself, as a shared mailbox when sending from it was refused.
   | { type: 'accounts' }
   | { type: 'notice'; text: string }
@@ -52,7 +54,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     openWindow, send, viewRole, load, setDesktop, notify, bodies, setSafetyVersion, refreshUnread, reading,
     setConversationAsked, listKept, search, setOverlay, setReading, openMail, calendar, tasks, inboxFor,
     pendingOpen, setSearch, setSearchText, setView, people, refreshScheduled, refreshOutbox, refreshAccounts,
-    booking
+    refreshFolders, booking
   } = scope
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
@@ -122,6 +124,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
       if (event.type === 'kept' && viewRole === 'drafts') load()
     } else if (event.type === 'outbox') {
       refreshOutbox()
+    } else if (event.type === 'folders') {
+      refreshFolders().catch(() => {})
     } else if (event.type === 'accounts') {
       refreshAccounts()
     } else if (event.type === 'notice') {
@@ -176,5 +180,6 @@ export type UseServerEventsScope = {
   refreshScheduled: () => void
   refreshOutbox: () => void
   refreshAccounts: () => Promise<void>
+  refreshFolders: () => Promise<unknown>
   booking: ReturnType<typeof useBooking>
 }

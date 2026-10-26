@@ -3,7 +3,7 @@ import { dataFile, resetData } from '../../test/electron.js'
 import { jobs, saveAccount, saveJobs } from '../accounts/accounts.js'
 
 const { mail, smtp } = vi.hoisted(() => ({
-  mail: { snoozeFolder: vi.fn(), isShared: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn() },
+  mail: { folderFor: vi.fn(), isShared: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn(), connection: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
 vi.mock('./mail.js', () => mail)
@@ -62,7 +62,8 @@ beforeEach(() => {
   reach.reset()
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
-  mail.snoozeFolder.mockResolvedValue('Snoozed')
+  mail.folderFor.mockImplementation(async (a, role) => (role === 'snoozed' ? 'Snoozed' : null))
+  mail.reconnect.mockResolvedValue()
   mail.isShared.mockResolvedValue(false)
   mail.setFlag.mockResolvedValue()
   mail.restore.mockResolvedValue([])
@@ -108,17 +109,17 @@ describe('list', () => {
 describe('snooze', () => {
   const item = (fields = {}) => ({ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<1@x>', ...fields })
 
-  it('moves a conversation to the Snoozed folder and keeps when it wakes', async () => {
+  it('moves a conversation to the Snoozed folder and keeps when it wakes, by the UIDs the server gives', async () => {
     await begin()
     const record = { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
     mail.move.mockResolvedValue(record)
     const items = [item()]
     const undo = await schedule.snooze([{ items, ids: ['<1@x>'], threadId: 't1' }], iso(60 * MINUTE))
-    expect(mail.snoozeFolder).toHaveBeenCalledWith(account)
-    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', items, { path: 'Snoozed' })
-    expect(undo).toEqual([record])
-    expect(jobs()).toEqual([{ id: expect.any(String), kind: 'snooze', at: iso(60 * MINUTE), ...record, ids: ['<1@x>'], threadId: 't1' }])
+    expect(undo).toEqual([{ ...record, messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@x>' }], queued: expect.any(String) }])
     expect(scheduledEvents()).toHaveLength(1)
+    await outbox.flush(account.id)
+    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<1@x>' }], { path: 'Snoozed' })
+    expect(jobs()).toEqual([{ id: expect.any(String), kind: 'snooze', at: iso(60 * MINUTE), ...record, ids: ['<1@x>'], threadId: 't1' }])
   })
 
   it('snoozes several conversations, each with its own record', async () => {
@@ -126,14 +127,16 @@ describe('snooze', () => {
     mail.move.mockImplementation(async (a, folder, items) => ({ accountId: a.id, from: 'Snoozed', to: folder, messages: items.map((m) => ({ was: m.uid, uid: m.uid + 10, messageId: m.messageId })) }))
     const undo = await schedule.snooze([{ items: [item()] }, { items: [item({ uid: 2, messageId: '<2@x>' })] }], iso(MINUTE * 5))
     expect(undo).toHaveLength(2)
+    await outbox.flush(account.id)
     expect(jobs().map((j) => j.messages[0].uid)).toEqual([11, 12])
     expect(jobs().every((j) => j.ids.length === 0 && j.threadId === null)).toBe(true)
   })
 
   it('snoozes while the server cannot be reached, and the snooze gets the UIDs once the move is done', async () => {
     await begin()
-    mail.move.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    mail.reconnect.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
     const [undo] = await schedule.snooze([{ items: [item()], ids: ['<1@x>'] }], iso(60 * MINUTE))
+    await outbox.flush(account.id).catch(() => {})
     const [job] = jobs()
     expect(job).toMatchObject({ kind: 'snooze', from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@x>' }] })
     expect(job.messages[0].uid).toBeLessThan(0)
@@ -152,7 +155,7 @@ describe('snooze', () => {
     const record = { accountId: account.id, from: 'Snoozed', to: 'Archive', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
     mail.move.mockResolvedValue(record)
     const undo = await schedule.snooze([{ items: [item({ folder: 'Archive' })] }], iso(MINUTE))
-    expect(undo).toEqual([record])
+    expect(undo).toEqual([{ ...record, messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@x>' }], queued: expect.any(String) }])
     expect(jobs()[0]).toMatchObject({ from: 'Snoozed', to: 'INBOX' })
   })
 
@@ -185,10 +188,12 @@ describe('snooze', () => {
     expect(jobs()).toEqual([expect.objectContaining({ from: 'Snoozed', to: 'INBOX', at: iso(MINUTE), messages: [{ was: 11, uid: 11, messageId: '<1@x>' }] })])
   })
 
-  it('fails when the move fails, keeping nothing', async () => {
+  it('drops the snooze when the server refuses its move', async () => {
     await begin()
     mail.move.mockRejectedValue(new Error('No room'))
-    await expect(schedule.snooze([{ items: [item()] }], iso(MINUTE))).rejects.toThrow('No room')
+    await schedule.snooze([{ items: [item()] }], iso(MINUTE))
+    expect(jobs()).toHaveLength(1)
+    await outbox.flush(account.id)
     expect(jobs()).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 // The backend acting on mail: sending, triage, counts, people and settings, and the events it tells.
-import { mail, smtp, schedule, pictures, caller, token, base, broadcast, tell, move, mailAction, scheduleEvents, close, sendHeld, api, events, account } from '../test/backend.js'
+import { mail, smtp, schedule, pictures, caller, token, base, broadcast, tell, move, mailAction, scheduleEvents, close, sendHeld, api, events, account, settled, draftAt } from '../test/backend.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveJobs, saveMuted, settings } from './accounts/accounts.js'
 import * as feeds from './feeds/feeds.js'
@@ -17,7 +17,8 @@ describe('sending', () => {
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
     expect(body).toEqual({ messageId: '<chosen@example.com>' })
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: '<chosen@example.com>' })
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
     expect(smtp.send.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
   })
 
@@ -32,7 +33,8 @@ describe('sending', () => {
     await vi.waitFor(() => expect(smtp.send).toHaveBeenCalled())
     finish({ folder: 'Drafts', uid: 5 })
     expect((await sending).status).toBe(200)
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 5 })
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt({ folder: 'Drafts', uid: 5 }))
     expect(mail.discardDraft).toHaveBeenCalledTimes(1)
   })
 
@@ -47,7 +49,8 @@ describe('sending', () => {
     await new Promise((r) => setTimeout(r, 50))
     finish({ folder: 'Drafts', uid: 5 })
     expect((await scheduling).status).toBe(200)
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 5 })
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt({ folder: 'Drafts', uid: 5 }))
     expect(mail.discardDraft).toHaveBeenCalledTimes(1)
   })
 
@@ -71,7 +74,8 @@ describe('sending', () => {
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
     expect(body).toEqual({ messageId: '<chosen@example.com>', warning: 'Sent, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
   it('keeps a message to send as soon as its server can be reached, and discards the draft', async () => {
@@ -80,7 +84,8 @@ describe('sending', () => {
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' })
     expect(body).toEqual({ queued: true })
     expect(schedule.sendLater).toHaveBeenCalledWith({ accountId: one.id, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' }, expect.any(String), { soon: true })
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
   it('keeps the draft, rather than send it again once the server answers, when the connection broke while it went', async () => {
@@ -106,7 +111,8 @@ describe('sending', () => {
     const { body } = await api('schedule', { draft: { ...message, saved }, at: '2026-10-22T08:00:00.000Z' })
     expect(body).toEqual({ id: 'job-7' })
     expect(schedule.sendLater).toHaveBeenCalledWith(message, '2026-10-22T08:00:00.000Z')
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
   it('schedules a message that was never saved', async () => {
@@ -156,7 +162,8 @@ describe('sending', () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     expect(await sendHeld({ accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })).toEqual({ messageId: '<chosen@example.com>' })
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: '<chosen@example.com>' })
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
   it('keeps nothing on this Mac of a message held for Undo, which would go to Drafts after a quit', async () => {
@@ -204,18 +211,19 @@ describe('triage', () => {
     expect(mail.setFlag).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [1], '\\Seen', false)
   })
 
-  it('moves messages folder by folder and says how to undo it', async () => {
-    const record = { accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] }
-    mail.move.mockImplementation(async (a) => (a.id === one.id ? record : null))
+  it('moves messages folder by folder, says how to undo it, and has the servers move them behind', async () => {
     const items = [
       { accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@x>' },
       { accountId: two.id, folder: 'Trash', uid: 2, messageId: '<2@x>' },
     ]
     const { body } = await api('move', { items, to: 'archive' })
-    expect(body).toEqual({ undo: [record] })
+    // Under stand-in UIDs until the servers give theirs, and called off while they wait.
+    const waiting = (accountId, to, was, messageId) => ({ accountId, from: 'Archive', to, messages: [{ was, uid: expect.any(Number), messageId }], queued: expect.any(String) })
+    expect(body).toEqual({ undo: [waiting(one.id, 'INBOX', 1, '<1@x>'), waiting(two.id, 'Trash', 2, '<2@x>')] })
+    await settled()
     expect(mail.move.mock.calls.map(([a, folder, group, to]) => [a.id, folder, group, to])).toEqual([
-      [one.id, 'INBOX', [items[0]], { role: 'archive' }],
-      [two.id, 'Trash', [items[1]], { role: 'archive' }],
+      [one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>' }], { path: 'Archive' }],
+      [two.id, 'Trash', [{ uid: 2, messageId: '<2@x>' }], { path: 'Archive' }],
     ])
     expect(schedule.forget.mock.calls).toEqual([
       [one.id, 'INBOX', [items[0]]],
@@ -228,6 +236,7 @@ describe('triage', () => {
     const items = [{ accountId: one.id, folder: 'INBOX', uid: 3, messageId: '<c@x>' }]
     await api('move', { items, conversations: [{ items, ids: ['<c@x>', '<a@x>'], threadId: null }], to: 'archive' })
     expect(mail.inConversation).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', { threadId: null, ids: ['<c@x>', '<a@x>'] })
+    await settled()
     expect(mail.move.mock.calls[0][2].map((m) => m.uid)).toEqual([3, 1])
   })
 
@@ -237,24 +246,30 @@ describe('triage', () => {
     await api('snooze', { threads: [thread], at: '2026-10-22T08:00:00.000Z' })
     expect(schedule.snooze.mock.calls[0][0][0].items.map((i) => i.uid)).toEqual([3, 1])
     await api('mute', { threads: [{ ...thread, subject: 'Budget' }] })
+    await settled()
     expect(mail.move.mock.calls.at(-1)[2].map((m) => m.uid)).toEqual([3, 1])
   })
 
   it('moves messages to a folder by its path', async () => {
     await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: { path: 'Projects' } })
+    await settled()
     expect(mail.move.mock.calls[0][3]).toEqual({ path: 'Projects' })
   })
 
-  it('stops at the first move that fails', async () => {
+  it('says so when a server refuses a move it answered already', async () => {
+    const stream = await events()
     mail.move.mockRejectedValue(new Error('The server would not move the messages.'))
-    const { status, body } = await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }, { accountId: two.id, folder: 'INBOX', uid: 1 }], to: 'trash' })
-    expect(status).toBe(500)
-    expect(body.error).toBe('The server would not move the messages.')
-    expect(mail.move).toHaveBeenCalledTimes(1)
-    expect(schedule.forget).not.toHaveBeenCalled()
+    const { status } = await api('move', { items: [{ accountId: one.id, folder: 'INBOX', uid: 1 }], to: 'trash' })
+    expect(status).toBe(200)
+    await settled()
+    let event
+    do event = await stream.next()
+    while (event.type !== 'notice')
+    expect(event.text).toBe('one@example.com would not do this: Delete a message (The server would not move the messages.).')
+    stream.close()
   })
 
-  it('undoes moves, saying where each message is now', async () => {
+  it('undoes moves, saying where each message is now, and has the servers move them back behind', async () => {
     mail.restore.mockImplementation(async (a) => (a.id === one.id ? [{ was: 1, uid: 20 }] : [{ was: 5, uid: null }]))
     const moves = [
       { accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] },
@@ -263,13 +278,14 @@ describe('triage', () => {
     const { body } = await api('restore', { moves })
     expect(body).toEqual({
       restored: [
-        { accountId: one.id, folder: 'INBOX', was: 1, uid: 20 },
-        { accountId: two.id, folder: 'Projects', was: 5, uid: null },
+        { accountId: one.id, folder: 'INBOX', was: 1, uid: expect.any(Number) },
+        { accountId: two.id, folder: 'Projects', was: 5, uid: expect.any(Number) },
       ],
     })
+    await settled()
     expect(mail.restore.mock.calls.map(([a, move]) => [a.id, move])).toEqual([
-      [one.id, moves[0]],
-      [two.id, moves[1]],
+      [one.id, { from: 'Archive', to: 'INBOX', messages: moves[0].messages }],
+      [two.id, { from: 'Snoozed', to: 'Projects', messages: moves[1].messages }],
     ])
     expect(schedule.forget.mock.calls).toEqual([
       [one.id, 'Archive', moves[0].messages],
@@ -514,7 +530,8 @@ describe('events', () => {
     await api('move', { items: [item(6)], to: 'archive' })
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 6)
     await mailAction(item(7), 'delete')
-    expect(mail.move).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [item(7)], { role: 'trash' })
+    await settled()
+    expect(mail.move).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [{ uid: 7, messageId: '<7@x>' }], { path: 'Trash' })
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 7)
     await mailAction({ ...item(8), threadId: 't8' }, 'snooze')
     expect(schedule.snooze).toHaveBeenCalledWith([{ items: [item(8)], ids: ['<8@x>'], threadId: 't8' }], expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/))

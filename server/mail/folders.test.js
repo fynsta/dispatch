@@ -349,6 +349,20 @@ describe('folders of the user’s own', () => {
     await expect(mail.makeFolder(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
   })
 
+  it('refuses on Gmail, before the folder shows, the names Gmail would, and makes a tab a space, as Gmail does', () => {
+    const gmail = { id: 'g', kind: 'google', email: 'me@gmail.com' }
+    const tree = { list: [{ path: 'Work', name: 'Work', role: null, parent: null }], delimiter: '/' }
+    expect(mail.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
+    expect(() => mail.newFolder(gmail, tree, 'Two  words')).toThrow('Gmail takes no two spaces in a row in a label’s name.')
+    expect(() => mail.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('no two spaces')
+    expect(mail.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
+    expect(() => mail.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
+    // Nested, the label is its whole path.
+    expect(() => mail.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
+    // Other hosts take what Gmail would not.
+    expect(mail.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
+  })
+
   it('renames one with the folders in it, and the copy’s messages follow', async () => {
     const account = imapAccount()
     host.addFolder({ path: 'Clients' })

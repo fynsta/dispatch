@@ -36,6 +36,25 @@ export const mocks = (() => {
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
       emptyFolder: fn(async () => 0),
       deleteFolder: fn(),
+      // What outbox.js changes the copy and the folder list by, before the server: as mail.js says it for folders of
+      // the user's own, with no Gmail and no folders shared.
+      isGmailDone: fn(() => false),
+      destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
+      noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
+      uidFor: fn(async () => null),
+      connection: fn(async () => ({ status: async () => null, logout: async () => {} })),
+      folderTree: fn(async (account) => ({ list: await mocks.mail.folders(account), delimiter: '/' })),
+      keptFolders: fn(() => []),
+      keepFolders: fn(),
+      newFolder: fn((account, tree, name, parent = null) => ({ path: [parent, name].filter(Boolean).join('/'), name, role: null, parent })),
+      renamedFolder: fn((account, tree, path, { name, parent }) => {
+        const to = [parent === undefined ? path.split('/').slice(0, -1).join('/') : parent, name ?? path.split('/').at(-1)].filter(Boolean).join('/')
+        return { path: to, name: to.split('/').at(-1), parent: to.split('/').slice(0, -1).join('/') || null, moved: [{ from: path, to }] }
+      }),
+      doomedFolders: fn((account, tree, path) => [path]),
+      makeFolderOnServer: fn(async (account, path) => path),
+      renameFolderOnServer: fn(async () => {}),
+      deleteFoldersOnServer: fn(async () => {}),
       reconnect: fn(async () => {}),
       sources: fn(),
       original: fn(),

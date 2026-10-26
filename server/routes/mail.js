@@ -17,25 +17,33 @@ import { t } from '../words.js'
 import { byFolder, misfit, perAccount, withRest, writtenTo } from './shared.js'
 
 /** Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute). */
-export function mailRoutes(app, { move, page, withSplitMail, withTaskMail, withdrawRead }) {
-  // The folders of every source: each account's, with the color each has, in Gmail or as set in Dispatch, and the feeds'
-  // once one is followed (see sources.js).
+export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }) {
+  // The folders of every source: each account's, with the color each has, in Gmail (or waiting to be) or as set in
+  // Dispatch, and the feeds' once one is followed (see sources.js).
   app.get('/api/folders', async (req, res) => {
     res.json(
       await perAccount('folders', allSources(), async (source) => {
-        const [folders, colors] = await Promise.all([source.folders(), source.kind === 'mail' ? mailbox.folderColors(source.account) : {}])
+        const [folders, kept] = await Promise.all([source.folders(), source.kind === 'mail' ? mailbox.folderColors(source.account) : {}])
+        const colors = { ...kept, ...(source.kind === 'mail' && outbox.colors(source.id)) }
         return { accountId: source.id, folders: folders.map((f) => (colors[f.path] ? { ...f, color: colors[f.path] } : f)) }
       }),
     )
   })
 
+  // A Gmail label's color is set in Gmail behind the answer; another folder's is kept in Dispatch.
   app.post('/api/folders/color', async (req, res) => {
-    await mailbox.setFolderColor(getAccount(req.body.accountId), req.body.path, req.body.color ?? null)
+    const account = getAccount(req.body.accountId)
+    const color = mailbox.folderColor(req.body.color ?? null)
+    if (account.kind === 'google') outbox.color(account, req.body.path, color)
+    else {
+      await mailbox.setFolderColor(account, req.body.path, color)
+      broadcast({ type: 'folders', accountId: account.id })
+    }
     res.json({})
   })
 
   // Folders of the user's own: made in a folder or at the top, renamed or moved into another, deleted with those in them,
-  // now or, offline, once the server answers (see outbox.js). Each answers with the folders' paths; what names folders by
+  // in the folder list at once, at the server behind (see outbox.js). Each answers with the folders' paths; what names folders by
   // path, such as colors and filters, follows.
   app.post('/api/folders', async (req, res) => res.json({ path: await outbox.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
 
@@ -65,12 +73,9 @@ export function mailRoutes(app, { move, page, withSplitMail, withTaskMail, withd
     const account = getAccount(req.body.accountId)
     const trash = await mail.folderFor(account, 'trash')
     if (!trash || trash !== req.body.path) throw Object.assign(new Error(t('Only Trash can be cleared.')), { status: 400 })
-    // What waits for the account goes first, as other actions wait behind it: a message on its way out of Trash, or
-    // brought back by undoing its delete, would otherwise be deleted for good with the rest. While anything still waits,
-    // as offline, Trash is not cleared.
-    await outbox.ready(account.id).catch(() => {})
-    if (outbox.waits(account.id)) return res.status(409).json({ error: t('What you did offline in {account} waits to be done first. Clear Trash once it is.', { account: account.email }) })
-    res.json({ deleted: await mail.emptyFolder(account, trash) })
+    // At the server after what waits before it, as every action is: a message on its way out of Trash, or brought back
+    // by undoing its delete, has left it by then.
+    res.json({ deleted: outbox.empty(account, trash) })
   })
 
   // The account's auto-reply, kept with its mail (see mailbox.js), or null where its host takes none.

@@ -1,7 +1,7 @@
 // Folders, as the window has them: made, renamed, moved into, sized, emptied and deleted, and their menus.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, FOLDERS, mail } from '../../test/fake-backend'
+import { account, day, emit, FOLDERS, mail } from '../../test/fake-backend'
 import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, title, press, go, paletteItems, palette, item, command, typeInPalette, sidebarRow, sidebar, folderItems, dragTo, openFolder, toasted } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, moved into folders, printed, imported and exported.
@@ -32,6 +32,14 @@ describe('folders', () => {
     await toasted('Made the folder Receipts')
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
     expect(sidebarRow('Receipts')).toHaveAttribute('aria-current')
+  })
+
+  it('shows a folder made in another window as soon as the server tells', async () => {
+    const server = await start()
+    expect(screen.queryByText('Receipts')).toBeNull()
+    server.folders.a1 = [...FOLDERS, { path: 'Receipts', name: 'Receipts', role: null }]
+    emit({ type: 'folders', accountId: 'a1' })
+    await waitFor(() => expect(sidebarRow('Receipts')).toBeInTheDocument())
   })
 
   it('makes a folder inside another from its menu in the sidebar', async () => {

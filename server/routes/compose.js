@@ -119,7 +119,11 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
     broadcast({ type: 'kept' })
     res.json(found.draft)
   })
-  app.delete('/api/kept/:id', (req, res) => (kept.forget(req.params.id), res.json({})))
+  app.delete('/api/kept/:id', (req, res) => {
+    kept.forget(req.params.id)
+    broadcast({ type: 'kept' })
+    res.json({})
+  })
 
   // At once, as the composer closes; the copy goes once a save of it under way has made the newest.
   app.post('/api/drafts/discard', (req, res) => {
@@ -131,22 +135,21 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
   })
 
   // Drafts deleted go for good, not to Trash, as Gmail discards them; each as it was is held here a while, for Undo to
-  // save to Drafts again. One that can't be read first, offline, goes without. Every window counts them gone from Drafts.
-  const discarded = new Map() // undo token → [{ accountId, raw }]
+  // save to Drafts again: as the copy kept it, else as read at the server just before it goes. Until then, Undo calls
+  // its delete off.
+  const discarded = new Map() // undo token → [{ accountId, raw, queued }]
+  outbox.onDiscarded((id, raw) => {
+    for (const list of discarded.values()) for (const one of list) if (one.queued === id) one.raw = raw
+  })
   app.post('/api/drafts/delete', async (req, res) => {
     const held = []
-    const items = req.body.items ?? []
-    for (const item of items) {
+    for (const item of req.body.items ?? []) {
       const account = getAccount(item.accountId)
       // As bytes: a draft of another app may be 8-bit text in a charset of its own, which text would change.
-      let raw = null
-      try {
-        raw = await mail.original(account, item.folder, Number(item.uid))
-      } catch {}
-      await outbox.discard(account, item)
-      if (raw) held.push({ accountId: account.id, raw })
+      const raw = cache.keptSource(account.id, item.folder, Number(item.uid))
+      const queued = await outbox.discard(account, item, { read: !raw })
+      if (raw || queued) held.push({ accountId: account.id, raw, queued })
     }
-    for (const accountId of new Set(items.map((i) => i.accountId))) broadcast({ type: 'mail', accountId })
     const undo = held.length ? randomUUID() : null
     if (undo) discarded.set(undo, held)
     if (discarded.size > 20) discarded.delete(discarded.keys().next().value)
@@ -157,12 +160,16 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
     if (!held) return res.status(404).json({ error: t('That can’t be undone.') })
     discarded.delete(req.body.undo)
     const restored = []
-    for (const { accountId, raw } of held) {
+    for (const { accountId, raw, queued } of held) {
+      // One still waiting to go is called off, and is back in Drafts as it was; one gone that wasn't read is lost.
+      if (queued && outbox.cancel(queued)) continue
+      if (!raw) continue
       const account = getAccount(accountId)
       const at = await mail.saveDraft(account, raw, null)
       sync.soon(account, at.folder)
       restored.push({ accountId, ...at })
     }
+    for (const accountId of new Set(restored.map((r) => r.accountId))) broadcast({ type: 'mail', accountId })
     res.json({ restored })
   })
 

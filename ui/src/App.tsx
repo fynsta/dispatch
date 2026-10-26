@@ -537,7 +537,7 @@ export function App() {
     openWindow, send, viewRole, load, setDesktop, notify, bodies, setSafetyVersion, refreshUnread, reading,
     setConversationAsked, listKept, search, setOverlay, setReading, openMail, calendar, tasks, inboxFor,
     pendingOpen, setSearch, setSearchText, setView, people, refreshScheduled, refreshOutbox, refreshAccounts,
-    booking,
+    refreshFolders, booking,
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at

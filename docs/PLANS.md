@@ -73,9 +73,9 @@ a booking, several kinds of meeting on one link, and questions the booker answer
 
 ## The copy first, the server behind
 
-**Designed, not built:** [COPY-FIRST.md](COPY-FIRST.md). Everything the user does changes the copy on this Mac, tells
-every window and answers at once; the server does it behind, as offline does now, and a refusal comes as a notice. Mail
-first, then calendar, people, tasks and accounts.
+**Mail built, the rest designed:** [COPY-FIRST.md](COPY-FIRST.md). Everything the user does changes the copy on this
+Mac, tells every window and answers at once; the server does it behind, and a refusal comes as a notice. Mail is done;
+calendar, people, tasks and accounts are next, in that order.
 
 ## Checks not yet made against the real thing
 

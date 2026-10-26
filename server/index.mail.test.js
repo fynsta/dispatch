@@ -1,5 +1,5 @@
 // The backend's mail: folders and messages, folders of the user's own, a message, and drafts.
-import { mail, smtp, schedule, token, base, port, move, close, api, events, account, summary, mocks } from '../test/backend.js'
+import { mail, smtp, schedule, token, base, port, move, close, api, events, account, summary, mocks, settled, draftAt } from '../test/backend.js'
 import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -217,20 +217,31 @@ describe('folders and messages', () => {
 describe('folders of the user’s own', () => {
   const gmailOf = (email) => account(email, { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 } })
 
-  it('makes one in a folder', async () => {
+  const folder = (path) => ({ path, name: path.split('/').at(-1), role: null, parent: path.split('/').slice(0, -1).join('/') || null })
+
+  it('makes one in a folder, at once, and at the server behind', async () => {
     const one = account('one@example.com')
-    mail.makeFolder.mockResolvedValue('Clients/Acme')
+    mail.folders.mockResolvedValue([folder('Clients')])
+    const stream = await events()
     expect((await api('folders', { accountId: one.id, name: 'Acme', parent: 'Clients' })).body).toEqual({ path: 'Clients/Acme' })
-    expect(mail.makeFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Acme', 'Clients')
+    let event
+    do event = await stream.next()
+    while (event.type !== 'folders')
+    expect(event).toEqual({ type: 'folders', accountId: one.id })
+    stream.close()
+    await settled()
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Clients/Acme')
   })
 
   it('renames one, and the sidebar keeps its place', async () => {
     const one = gmailOf('one@gmail.com')
     await api('settings', { sidebar: { folders: { [one.id]: ['Work', 'Work/Projects', 'Receipts'] } } })
-    mail.renameFolder.mockResolvedValue({ path: 'Job', moved: [{ from: 'Work', to: 'Job' }, { from: 'Work/Projects', to: 'Job/Projects' }] })
+    mail.renamedFolder.mockReturnValue({ path: 'Job', name: 'Job', parent: null, moved: [{ from: 'Work', to: 'Job' }, { from: 'Work/Projects', to: 'Job/Projects' }] })
     expect((await api('folders/rename', { accountId: one.id, path: 'Work', name: 'Job' })).body).toMatchObject({ path: 'Job' })
-    expect(mail.renameFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Work', { name: 'Job', parent: undefined })
+    expect(mail.renamedFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.anything(), 'Work', { name: 'Job', parent: undefined })
     expect(settings().sidebar.folders[one.id]).toEqual(['Job', 'Job/Projects', 'Receipts'])
+    await settled()
+    expect(mail.renameFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Work', 'Job')
   })
 
   it('clears Trash, counting it first, and nothing but Trash', async () => {
@@ -238,24 +249,20 @@ describe('folders of the user’s own', () => {
     mail.folderSize.mockResolvedValue({ folders: 1, messages: 3 })
     expect((await api(`folders/size?account=${one.id}&path=Trash`)).body).toEqual({ folders: 1, messages: 3 })
     expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Trash', { own: false })
-    mail.emptyFolder.mockResolvedValue(3)
-    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).body).toEqual({ deleted: 3 })
+    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
     const refused = await api('folders/empty', { accountId: one.id, path: 'INBOX' })
     expect(refused.body.error).toBe('Only Trash can be cleared.')
+    await settled()
     expect(mail.emptyFolder).toHaveBeenCalledTimes(1)
+    expect(mail.emptyFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash')
   })
 
-  it('clears Trash only once what waits for the account is done, so that nothing on its way out goes with it', async () => {
+  it('clears Trash after what waits for the account before it, so that nothing on its way out goes with it', async () => {
     const one = gmailOf('one@gmail.com')
     const { saveOutbox } = await import('./accounts/accounts.js')
     saveOutbox([{ id: 'w1', at: new Date().toISOString(), kind: 'flag', accountId: one.id, folder: 'Trash', uids: [5], flag: '\\Seen', value: true }])
-    mail.reconnect.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }))
-    mail.emptyFolder.mockResolvedValue(2)
-    const refused = await api('folders/empty', { accountId: one.id, path: 'Trash' })
-    expect(refused).toEqual({ status: 409, body: { error: 'What you did offline in one@gmail.com waits to be done first. Clear Trash once it is.' } })
-    expect(mail.emptyFolder).not.toHaveBeenCalled()
-    mail.setFlag.mockClear()
-    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).body).toEqual({ deleted: 2 })
+    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
+    await settled()
     expect(mail.setFlag).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash', [5], '\\Seen', true)
     expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.emptyFolder.mock.invocationCallOrder[0])
   })
@@ -265,12 +272,28 @@ describe('folders of the user’s own', () => {
     mail.folderSize.mockResolvedValue({ folders: 2, messages: 12 })
     expect((await api(`folders/size?account=${one.id}&path=Work`)).body).toEqual({ folders: 2, messages: 12 })
     expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Work', { own: true })
-    mail.deleteFolder.mockResolvedValue(['Work/Projects', 'Work'])
+    mail.doomedFolders.mockReturnValue(['Work/Projects', 'Work'])
     expect((await api('folders/delete', { accountId: one.id, path: 'Work' })).body).toEqual({ deleted: ['Work/Projects', 'Work'] })
-    mail.deleteFolder.mockRejectedValue(new Error('Trash is one of the folders mail goes to by itself, so it stays as it is.'))
+    mail.doomedFolders.mockImplementation(() => {
+      throw new Error('Trash is one of the folders mail goes to by itself, so it stays as it is.')
+    })
     const refused = await api('folders/delete', { accountId: one.id, path: 'Trash' })
     expect(refused.status).toBe(500)
     expect(refused.body.error).toMatch('Trash is one of the folders')
+    await settled()
+    expect(mail.deleteFoldersOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), ['Work/Projects', 'Work'])
+  })
+
+  it('sets a Gmail label’s color at once, and in Gmail behind', async () => {
+    const one = gmailOf('one@gmail.com')
+    mail.folders.mockResolvedValue([folder('Work')])
+    let answer
+    mail.reconnect.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    expect((await api('folders/color', { accountId: one.id, path: 'Work', color: '#fb4c2f' })).status).toBe(200)
+    const listed = (await api('folders')).body.find((a) => a.accountId === one.id)
+    expect(listed.folders).toEqual([{ ...folder('Work'), color: '#fb4c2f' }])
+    expect((await api('folders/color', { accountId: one.id, path: 'Work', color: '#123456' })).status).toBe(500)
+    answer()
   })
 })
 
@@ -642,7 +665,8 @@ describe('drafts', () => {
     const { status, body } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved })
     expect(status).toBe(200)
     expect(body).toEqual({ accountId: two.id, folder: 'Drafts', uid: 1 })
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await settled()
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
     expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: two.id }), expect.any(Buffer), null)
   })
 
@@ -660,8 +684,11 @@ describe('drafts', () => {
     const original = Buffer.from('Subject: Hi\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\r\nGr\xfc\xdfe\r\n', 'latin1')
     mail.original.mockResolvedValue(original)
     const { body } = await api('drafts/delete', { items: [saved] })
+    // The copy kept it not as it came, so it is read at the server just before it goes.
+    await settled()
     expect(mail.original).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Drafts', 12)
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
+    expect(mail.original.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
     expect(mail.move).not.toHaveBeenCalled()
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 30 })
     expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [{ accountId: one.id, folder: 'Drafts', uid: 30 }] })
@@ -680,17 +707,30 @@ describe('drafts', () => {
     stream.close()
   })
 
-  it('deletes a draft it can’t read first without an Undo', async () => {
-    mail.original.mockRejectedValueOnce(new Error('offline'))
+  it('undoes deleting a draft that waits for its server by calling it off', async () => {
+    let answer
+    mail.reconnect.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
-    expect(body).toEqual({ undo: null })
+    expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [] })
+    answer()
+    await settled()
+    expect(mail.discardDraft).not.toHaveBeenCalled()
+    expect(mail.saveDraft).not.toHaveBeenCalled()
+  })
+
+  it('deletes a draft it can’t read first all the same, which Undo can’t bring back', async () => {
+    mail.original.mockRejectedValueOnce(new Error('No such message'))
+    const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
+    await settled()
     expect(mail.discardDraft).toHaveBeenCalled()
+    expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [] })
+    expect(mail.saveDraft).not.toHaveBeenCalled()
   })
 
   it('discards a draft', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     expect((await api('drafts/discard', saved)).body).toEqual({})
-    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved))
+    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved)))
   })
 
   // A draft's window closes at once, and leaves what it was saving to finish here: each save of a draft, known by the ID
@@ -725,7 +765,7 @@ describe('drafts', () => {
     expect((await api('drafts/discard', { ...saved, kept: 'k2' })).body).toEqual({})
     expect(mail.discardDraft).not.toHaveBeenCalled()
     finish(13)
-    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 13 }))
+    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt({ folder: 'Drafts', uid: 13 })))
   })
 
   it('saves a draft handed over to keep in place of the copy a save under way makes', async () => {
