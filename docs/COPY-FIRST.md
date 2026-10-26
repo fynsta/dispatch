@@ -212,6 +212,13 @@ exclusive, and All Mail is everything not in them. So the outbox, on Gmail, shou
 leaves, and put the message in, or take it out of, each kept folder as those labels say. One function, `gmailFolders(labels,
 flags)`, then does for every action what each now does by hand, and the wrong rows above go.
 
+**Built** in [gmail-copy.js](../server/mail/gmail-copy.js): the outbox takes each Gmail message's state from its
+copies before an action (`taken`), lets the action move its own rows as before, then brings every other copy in step
+(`changed`). An action keeps the state it took, so calling it off puts every copy back under its own UIDs (`putBack`).
+`gmail-copy.test.js` has a test for each row above. Run against the test account again, the copy matched Gmail in all 24
+cases. Three of them, labelling, first showed Gmail not labelling at all: `mail.label` meets the bug below, as Gmail
+ignores UIDs it hasn't told the connection of. With All Mail selected anew before each, they matched as well.
+
 ### Making folders
 
 What Gmail did with the names it was given:

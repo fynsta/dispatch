@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, outbox as kept, saveOutbox } from '../accounts/accounts.js'
 import * as cache from './cache.js'
+import * as gmailCopy from './gmail-copy.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as reach from './reach.js'
@@ -26,6 +27,8 @@ import { phrase, t, tn } from '../words.js'
  * Actions that name messages by UID ('flag', 'move', 'restore', 'discard') keep `uidvalidity`, the UIDVALIDITY the copy had
  * for the folder they name them in then; should the server's have changed by the time they are done, the UIDs name other
  * messages, and the action is refused.
+ * On Gmail, where a message is in every folder of its labels at once, its other copies change with it (gmail-copy.js), and
+ * an action that names messages keeps `gmail`, { roles, states }, how they were before it, to put them back if called off.
  * The copy (cache.js) changes at once, so lists, search and conversations show it done; sync.js does all that waits for
  * an account before it syncs it, or the server's state from before would come back. Once an account is offline, or has
  * something waiting, what the user does waits too, behind it; so things are done in the order they were done.
@@ -56,6 +59,8 @@ const changed = () => emit({ type: 'outbox' })
 const key = (accountId, folder, uid) => `${accountId}\n${folder}\n${uid}`
 // Negative, so it never names a message the server has; random, so stand-ins from before a restart do not collide.
 const standIn = () => -randomInt(1, 2 ** 31)
+// What an action keeps of the Gmail messages it changes, as gmail-copy.js took them before it.
+const gmailOf = (taken) => (taken?.states.length ? { gmail: taken } : {})
 
 /** Calls `listener(accountId, folder, stand, uid)` once a stand-in UID gets the one the server gave, or null; returns how to stop. */
 export function onSettled(listener) {
@@ -103,8 +108,10 @@ export async function flag(account, path, uids, flag, value) {
   if (!uids.length) return
   if (await now(account, () => mail.setFlag(account, path, uids, flag, value))) return
   const subjects = subjectsOf(account, path, uids)
+  const before = await gmailCopy.taken(account, cache.emailIdsOf(account.id, { folder: path, uids: uids.map(Number) }))
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
-  keep({ kind: 'flag', accountId: account.id, folder: path, uids: uids.map(Number), flag, value, subjects, uidvalidity: validity(account.id, path) })
+  gmailCopy.changed(account, before, (state) => gmailCopy.flagged(state, flag, value))
+  keep({ kind: 'flag', accountId: account.id, folder: path, uids: uids.map(Number), flag, value, subjects, uidvalidity: validity(account.id, path), ...gmailOf(before) })
 }
 
 /**
@@ -137,11 +144,14 @@ export async function move(account, path, messages, to) {
   const subjects = subjectsOf(account, path, uids)
   const id = randomUUID()
   const uidvalidity = validity(account.id, path)
+  const before = await gmailCopy.taken(account, cache.emailIdsOf(account.id, { folder: path, uids }))
+  const onGmail = () => gmailCopy.changed(account, before, (state, roles) => gmailCopy.moved(state, roles, path, destination))
   if (destination === path) {
     if (to.role !== 'trash') return null
     cache.remove(account.id, path, uids)
+    onGmail()
     const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
-    keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity })
+    keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmailOf(before) })
     return null
   }
   const moved = messages.map((m) => {
@@ -150,7 +160,8 @@ export async function move(account, path, messages, to) {
   })
   cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
   cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
-  keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity })
+  onGmail()
+  keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity, ...gmailOf(before) })
   return { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })), queued: id }
 }
 
@@ -172,8 +183,10 @@ export async function restore(account, move, { wake = false } = {}) {
   const keepThere = account.kind === 'google' && resolved.from === (await mail.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const subjects = subjectsOf(account, resolved.from, back.map((m) => m.uid).filter(Boolean))
+  const before = await gmailCopy.taken(account, cache.emailIdsOf(account.id, { folder: resolved.from, uids: back.map((m) => m.uid).filter(Boolean) }))
   cache.copy(account.id, resolved.from, resolved.to, back.filter((m) => m.uid).map((m) => ({ from: m.uid, to: m.stand })), { keep: keepThere })
-  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }) })
+  gmailCopy.changed(account, before, (state, roles) => gmailCopy.moved(state, roles, resolved.from, resolved.to))
+  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmailOf(before) })
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
@@ -181,16 +194,20 @@ export async function restore(account, move, { wake = false } = {}) {
 export async function label(account, conversations, { add = [], remove = [] }, subjects = []) {
   if (!conversations.length || (!add.length && !remove.length)) return
   if (await now(account, () => mail.label(account, conversations, { add, remove }))) return
+  const before = await gmailCopy.taken(account, cache.emailIdsOf(account.id, { conversations }))
   cache.label(account.id, conversations, { add, remove })
-  keep({ kind: 'label', accountId: account.id, conversations, add, remove, subjects })
+  gmailCopy.changed(account, before, (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
+  keep({ kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmailOf(before) })
 }
 
 /** Deletes a saved draft ({ folder, uid }), now or once the server answers. */
 export async function discard(account, saved) {
   if (!saved?.uid) return
   if (await now(account, () => mail.discardDraft(account, saved))) return
+  const before = await gmailCopy.taken(account, cache.emailIdsOf(account.id, { folder: saved.folder, uids: [Number(saved.uid)] }))
   cache.remove(account.id, saved.folder, [Number(saved.uid)])
-  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid), uidvalidity: saved.uidvalidity ?? validity(account.id, saved.folder) })
+  gmailCopy.changed(account, before, gmailCopy.gone)
+  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid), uidvalidity: saved.uidvalidity ?? validity(account.id, saved.folder), ...gmailOf(before) })
 }
 
 /** The account's Snoozed folder, as mail.snoozeFolder finds or makes it; the first time offline, made once the server answers. */
@@ -282,6 +299,8 @@ export function cancel(id) {
     cache.copy(accountId, to, from, messages.filter((m) => m.uid).map((m) => ({ from: m.stand, to: m.uid })))
     if (action.keep) cache.remove(accountId, to, messages.map((m) => m.stand))
   }
+  // On Gmail, every copy of what it changed, as it was before.
+  if (action.gmail) gmailCopy.putBack(getAccount(accountId), action.gmail)
   // A folder's list comes back as it was; a deleted folder's mail comes back with its next sync.
   if (['make', 'rename', 'delete'].includes(action.kind)) {
     const account = getAccount(accountId)

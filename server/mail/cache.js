@@ -738,6 +738,22 @@ export function copiesOf(accountId, messageId) {
   return db.prepare('SELECT folder, uid FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId).map((r) => ({ folder: r.folder, uid: r.uid }))
 }
 
+/** Every copy of the messages Gmail's IDs name, as gmail-copy.js reads them: by folder and UID, with their flags and labels. */
+export function gmailCopies(accountId, emailIds) {
+  if (!db || !emailIds.length) return []
+  const rows = db.prepare(`SELECT folder, uid, email_id, seen, starred, draft, answered, forwarded, labels FROM messages WHERE account = ? AND email_id IN (${emailIds.map(() => '?').join(',')})`)
+  return rows.all(accountId, ...emailIds).map((r) => ({ folder: r.folder, uid: r.uid, emailId: r.email_id, seen: Boolean(r.seen), starred: Boolean(r.starred), draft: Boolean(r.draft), answered: Boolean(r.answered), forwarded: Boolean(r.forwarded), labels: JSON.parse(r.labels ?? '[]') }))
+}
+
+/** Gmail's IDs of messages: those of a folder by UID, or those of conversations ({ threadId, ids }), as the copy has them. */
+export function emailIdsOf(accountId, { folder, uids = [], conversations = [] }) {
+  if (!db) return []
+  const inFolder = db.prepare('SELECT email_id FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const inConversation = db.prepare('SELECT email_id FROM messages WHERE account = ? AND (thread_id = ? OR message_id IN (SELECT value FROM json_each(?)))')
+  const ids = [...uids.map((uid) => inFolder.get(accountId, folder, uid)), ...conversations.flatMap((c) => inConversation.all(accountId, c.threadId ?? null, JSON.stringify(c.threadId ? [] : (c.ids ?? []))))]
+  return [...new Set(ids.map((r) => r?.email_id).filter(Boolean))]
+}
+
 /** The UID the message with `messageId` has in a folder's copy, as on Gmail, where a message is in each of its labels. */
 export function uidWith(accountId, path, messageId) {
   if (!db || !messageId) return null
