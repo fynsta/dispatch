@@ -744,6 +744,18 @@ export function uidWith(accountId, path, messageId) {
   return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId)?.uid ?? null
 }
 
+/**
+ * Gmail's ID of a message, which the copy has kept for it: of the one at `uid` in `folder`, else of the one with `messageId` in
+ * whichever folder, as Gmail's ID is the same in each. Null where the copy has none.
+ */
+export function emailIdOf(accountId, { folder, uid, messageId }) {
+  if (!db) return null
+  const byUid = folder && uid != null ? db.prepare("SELECT email_id AS id FROM messages WHERE account = ? AND folder = ? AND uid = ? AND email_id <> ''").get(accountId, folder, uid) : null
+  if (byUid?.id) return byUid.id
+  if (!messageId) return null
+  return db.prepare("SELECT email_id AS id FROM messages WHERE account = ? AND message_id = ? AND email_id <> '' LIMIT 1").get(accountId, messageId)?.id ?? null
+}
+
 /** A message as the copy has it, to read without its server: what the list shows, its Cc, its plain text and its HTML if kept, with the images of its own parts it shows. */
 export function kept(accountId, path, uid) {
   const row = db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)

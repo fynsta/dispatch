@@ -495,11 +495,11 @@ export async function setFlag(account, path, uids, flag, value) {
  */
 export async function move(account, path, messages, to) {
   // On Gmail, Done takes the Inbox label off, wherever it is done: moving out of a label's folder would take that label off
-  // instead, and out of Starred the star, leaving the mail in the inbox. So the inbox's copies go, found by their Message-IDs;
-  // without any, the mail is done already.
+  // instead, and out of Starred the star, leaving the mail in the inbox. So the inbox's copies go, found by Gmail's IDs of them
+  // (their Message-IDs where the copy has none); without any, the mail is done already.
   if (isGmailDone(account, path, to) && (await roleOf(account, path)) !== 'snoozed') {
     const inInbox = await inMailbox(account, 'INBOX', async (client) =>
-      (await Promise.all(messages.map(async (m) => ({ uid: await uidOf(client, m.messageId), messageId: m.messageId })))).filter((m) => m.uid),
+      (await Promise.all(messages.map(async (m) => ({ uid: await uidOf(client, m.messageId, gmailIdOf(account, m, path)), messageId: m.messageId })))).filter((m) => m.uid),
     )
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
@@ -552,7 +552,10 @@ export async function label(account, conversations, { add = [], remove = [] }) {
   await inMailbox(account, all, async (client) => {
     const uids = []
     for (const { threadId, ids = [] } of conversations) {
-      const byId = ids.filter(Boolean).map((id) => ({ header: { 'message-id': id } }))
+      const byId = ids.filter(Boolean).map((messageId) => {
+        const emailId = gmailIdOf(account, { messageId })
+        return emailId ? { emailId } : { header: { 'message-id': messageId } }
+      })
       const query = threadId ? { threadId } : byId.length > 1 ? { or: byId } : byId[0]
       if (query) uids.push(...((await client.search(query, { uid: true })) || []))
     }
@@ -570,7 +573,7 @@ export async function restore(account, { from, to, messages }) {
   const role = await roleOf(account, to)
   const label = account.kind === 'google' && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
   const restored = await inMailbox(account, from, async (client) => {
-    const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(client, m.messageId)) })))
+    const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(client, m.messageId, gmailIdOf(account, m))) })))
     const present = located.filter((m) => m.uid)
     if (!present.length) return []
     await toldOf(account, client, from, present.map((m) => m.uid))
@@ -584,7 +587,7 @@ export async function restore(account, { from, to, messages }) {
   })
   if (restored.some((m) => !m.uid)) {
     await inMailbox(account, to, async (client) => {
-      for (const m of restored) m.uid ??= await uidOf(client, m.messageId)
+      for (const m of restored) m.uid ??= await uidOf(client, m.messageId, gmailIdOf(account, m))
     })
   }
   // With a label the message stays in All Mail as well.
@@ -665,11 +668,24 @@ function answered(client, result) {
 }
 
 /** The UID of the message with `messageId` in `path`, if it is there. */
-export const uidFor = (account, path, messageId) => inMailbox(account, path, (client) => uidOf(client, messageId))
+export const uidFor = (account, path, messageId) => inMailbox(account, path, (client) => uidOf(client, messageId, gmailIdOf(account, { messageId })))
 
-async function uidOf(client, messageId) {
-  if (!messageId) return undefined
-  const uids = (await client.search({ header: { 'message-id': messageId } }, { uid: true })) || []
+/**
+ * Gmail's ID of a message ({ uid, messageId, emailId }, in `folder` if it is a UID), from itself or else the copy; undefined
+ * off Gmail, or where it is not known.
+ */
+function gmailIdOf(account, { uid, messageId, emailId }, folder) {
+  if (account.kind !== 'google') return undefined
+  return emailId ?? cache.emailIdOf(account.id, { folder, uid, messageId }) ?? undefined
+}
+
+/**
+ * The UID of the message in the open folder, found by Gmail's ID of it if it is known, which Gmail finds at once; Gmail answers a
+ * search by Message-ID late for mail that is new, which is how it is found where there is no such ID.
+ */
+async function uidOf(client, messageId, emailId) {
+  if (!messageId && !emailId) return undefined
+  const uids = (await client.search(emailId ? { emailId } : { header: { 'message-id': messageId } }, { uid: true })) || []
   return uids.at(-1)
 }
 
@@ -691,7 +707,7 @@ export async function sentToInbox(account, messageId) {
   const sent = await folderFor(account, 'sent')
   if (!sent || !messageId) return false
   const found = await inMailbox(account, sent, async (client) => {
-    const uid = await uidOf(client, messageId)
+    const uid = await uidOf(client, messageId, gmailIdOf(account, { messageId }))
     if (!uid) return false
     if (account.kind === 'google') await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
     else await client.messageCopy(String(uid), 'INBOX', { uid: true })
@@ -700,7 +716,7 @@ export async function sentToInbox(account, messageId) {
   if (!found) return false
   await inMailbox(account, 'INBOX', async (client) => {
     await client.noop()
-    const uid = await uidOf(client, messageId)
+    const uid = await uidOf(client, messageId, gmailIdOf(account, { messageId }))
     if (uid) await client.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true })
   })
   return true

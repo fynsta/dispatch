@@ -139,6 +139,9 @@ export class FakeHost {
     // Gmail tells a session of new mail in the folder it has selected only at a NOOP, and not at every one: this many NOOPs
     // say nothing yet. Until told, it ignores a UID at or past what the session knows (its UIDNEXT at SELECT, then its EXISTS) in an action, though a search finds it.
     this.lateExists = 0
+    // Whether Gmail has yet to index a message stored from now on, as it does for a while: a search by Message-ID (or any header)
+    // misses it until `index()`, while one by its X-GM-MSGID finds it at once.
+    this.slowIndex = false
     // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
     // With ACL (RFC 4314): the user's rights in each folder, by its name as IMAP4rev1 sends it (modified UTF-7), which
@@ -179,6 +182,7 @@ export class FakeHost {
     const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable }
     // Gmail's X-GM-MSGID, the same in every folder a message is in; copies made with `put` keep it.
     if (this.gmail) message.emailId = String(++this.emailIds)
+    if (this.slowIndex) message.unindexed = true
     box.messages.push(message)
     return message
   }
@@ -191,6 +195,11 @@ export class FakeHost {
     box.messages.push(copy)
     this.announce(box, prevCount)
     return copy
+  }
+
+  /** Gmail has indexed what was stored since `slowIndex`: header searches find it. */
+  index() {
+    for (const box of this.mailboxes.values()) for (const m of box.messages) delete m.unindexed
   }
 
   announce(box, prevCount) {
@@ -408,11 +417,13 @@ export class FakeImapFlow extends EventEmitter {
     if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
     if (query.threadId) return m.threadId === query.threadId
+    if (query.emailId) return m.emailId === query.emailId
     if ('flagged' in query) return m.flags.has('\\Flagged') === query.flagged
     if ('seen' in query) return m.flags.has('\\Seen') === query.seen
     if (query.larger) return m.source.length > query.larger
     if (query.smaller) return m.source.length < query.smaller
     if (query.header) {
+      if (m.unindexed) return false
       const fields = fieldsOf(m.source)
       return Object.entries(query.header).every(([name, value]) => (valueOf(fields, name) ?? '').toLowerCase().includes(value.toLowerCase()))
     }

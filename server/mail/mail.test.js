@@ -549,6 +549,43 @@ describe('restore', () => {
     expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
   })
 
+  /** Keeps what the copy has of Gmail mail just stored, with the IDs the server gave it, as the sync does as it arrives. */
+  const keepIds = (account, copies) => {
+    for (const [path, message] of Object.entries(copies)) {
+      cache.put(account.id, path, [{ uid: message.uid, messageId: message.envelope.messageId, emailId: message.emailId, from: {}, date: new Date().toISOString() }])
+    }
+  }
+
+  it('marks Gmail mail done that has just come, which a search by Message-ID does not find yet, by its Gmail ID', async () => {
+    const account = gmailAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      gmail.slowIndex = true
+      const copies = starredAtWork()
+      keepIds(account, { INBOX: gmail.messages('INBOX')[0], Work: copies.work })
+      const undo = await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })
+      expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
+      expect(undo).not.toBeNull()
+    } finally {
+      cache.close()
+    }
+  })
+
+  it('brings Gmail mail that has just come back to the inbox, found by its Gmail ID', async () => {
+    const account = gmailAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      gmail.slowIndex = true
+      const copies = starredAtWork()
+      keepIds(account, { INBOX: gmail.messages('INBOX')[0] })
+      const undo = await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })
+      await mail.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
+      expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
+    } finally {
+      cache.close()
+    }
+  })
+
   it('marks nothing done on Gmail from a label of mail no longer in the inbox', async () => {
     const account = gmailAccount()
     const copies = starredAtWork()
@@ -630,6 +667,21 @@ describe('labels', () => {
     gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>' }, { messageId: '<2@x>' }])
     await mail.label(gmailAccount(), [{ threadId: null, ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
     expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<2@x>'])
+  })
+
+  it('labels a Gmail conversation without a thread ID that has just come, found by its Gmail ID', async () => {
+    const account = gmailAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      gmail.addFolder({ path: 'Travel' })
+      gmail.slowIndex = true
+      const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>' }])
+      cache.put(account.id, '[Gmail]/All Mail', [{ uid: message.uid, messageId: '<1@x>', emailId: message.emailId, from: {}, date: new Date().toISOString() }])
+      await mail.label(account, [{ threadId: null, ids: ['<1@x>'] }], { add: ['Travel'], remove: [] })
+      expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
+    } finally {
+      cache.close()
+    }
   })
 
   it('has no labels for hosts with folders', async () => {
