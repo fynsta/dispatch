@@ -307,7 +307,7 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
   phrases answered out of order coming out in order, an error that doesn't end them, the seconds counted; Whisper's
   partials; models downloaded, checked and refused when changed; and a stand-in for the Swift helper (a script that
   answers its commands), for Apple's engine. These run on all three systems in CI.
-- `index.test.js`: a whole session over HTTP, and what is refused before one starts. `main.test.js`: the microphone
+- `index.app.test.js`: a whole session over HTTP, and what is refused before one starts. `main.system.test.js`: the microphone
   asked for on a Mac and read on Windows, and the page alone allowed audio.
 - `Dictation.test.tsx` and `App.dictation.test.tsx`, with the audio layer standing in for itself: what is final goes in
   at the caret and what is volatile doesn't, the commands, `⌘Z`, `Esc`, a held `⌘D`, the language and `⌘⇧D`, reply by

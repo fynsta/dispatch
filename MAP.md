@@ -41,7 +41,7 @@ The UI's files are named by their folder in `ui/src/` in the same way:
   hands what the app is told to the one in front; `keepHidden`, the last whole one hidden on ⌘W rather than closed, so
   it comes back at once and as it was; drafts in their own `openDraft`), the menu (`setMenu`),
   notifications and replies typed into them (`notify`), mailto:/dispatch: links (`show`), Quick Look, printing and
-  Save as PDF (`print`, `printToFolder`). Tests: `main.test.js`.
+  Save as PDF (`print`, `printToFolder`). Tests: `main*.test.js`, on the stand-ins for Electron in `test/main-mocks.js`, started by `launch` in `test/main-app.js`.
 - `server/index.js`: the local HTTP server, `startServer`. The `/api/events` stream the UI listens to, what starts
   with it (sync, IDLE watching, filters, mute sweep, outbox, feeds, calendars, tasks), signing in to the API, and the
   `/book` pages. The `/api/…` routes are in `server/routes/`, a file per area (`mail.js`, `compose.js`, `later.js`,
