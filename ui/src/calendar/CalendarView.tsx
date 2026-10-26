@@ -11,7 +11,7 @@ import { named } from '../components/Palette'
 import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
-import { linkify } from '../mail/Reader'
+import { linkify } from '../mail/MessageBody'
 
 // An hour of the grid is this tall, in pixels; the grid opens at the hour before now, or at eight.
 const HOUR = 48

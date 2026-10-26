@@ -5,9 +5,10 @@ import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-back
 import type { Message, Summary } from '../api'
 import { applyAppearance } from './appearance'
 import { bodyStore, type Bodies } from './bodies'
-import { Avatar, backArrows, forgetMissingPictures, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, SignedMark, type ReaderControl } from './Reader'
+import { Avatar, forgetMissingPictures, Reader, SignedMark, type ReaderControl } from './Reader'
 import { keyOf } from '../keys'
 import { threadsOf } from './threads'
+import { backArrows, hasRemoteContent, keepHeights, opensOutside, SecurityNote } from './MessageBody'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))

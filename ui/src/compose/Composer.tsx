@@ -17,12 +17,12 @@ import { matchesIn, nearest, replaceOne } from './find'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn, tx } from '../i18n'
-import { MailFrame } from '../mail/Reader'
 import { textOf, type Edit } from './rich'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
 import { shown } from '../keys'
 import { computer } from '../platform'
+import { MailFrame } from '../mail/MessageBody'
 
 /** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }

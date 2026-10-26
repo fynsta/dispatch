@@ -22,12 +22,12 @@ import { locale, t, tn } from '../i18n'
 import { shown } from '../keys'
 import { fileName } from '../mail/mailfiles'
 import { named, type Command } from '../components/Palette'
-import { hostOf } from '../mail/Reader'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { describe, snoozeChoices } from '../times'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Shared, type Undo } from './shared'
 import type { Hold } from './useMailList'
+import { hostOf } from '../mail/reading'
 
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }

@@ -9,9 +9,9 @@ import { ContextMenu } from '../components/ContextMenu'
 import { addDays, dayKey, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown, titled, useKey } from '../keys'
-import { size } from '../mail/Reader'
 import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, reordered, repeatText, stepsOf, TASK_MODES, tasksOnDay, withOrder, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from '../times'
+import { size } from '../mail/reading'
 
 /*
  * Tasks (see TASKS.md and design/tasks.html): the view that takes the list's and the reader's place, the task picked on

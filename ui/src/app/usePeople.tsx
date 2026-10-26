@@ -31,9 +31,9 @@ import type { ContactPlace, NewContactFields } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
-import { imagesAllowed } from '../mail/Reader'
 import type { Thread } from '../mail/threads'
 import { idsOf, KIND_NAMES, type Shared } from './shared'
+import { imagesAllowed } from '../mail/reading'
 
 /** Someone a directory has, as People lists them: no mail with them yet, and no saved contact. */
 const fromDirectory = (p: DirectoryPerson): Correspondent => ({

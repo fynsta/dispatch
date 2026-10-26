@@ -4,11 +4,12 @@ import { AllowAccess } from '../settings/Access'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from '../api'
 import { groupKind } from './groups'
 import { shortDate } from '../mail/MessageList'
-import { Avatar, hueFor, size } from '../mail/Reader'
+import { Avatar, hueFor } from '../mail/Reader'
 import { AccountBadge } from '../mail/Sidebar'
 import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { clock } from '../times'
+import { size } from '../mail/reading'
 
 /** A line of the panel the keys go up and down while they are in it: a conversation, or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
