@@ -41,7 +41,12 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
 imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free) serverport=$(free)
+seed=${driver:r}.seed.json
+[[ -f $seed ]] || seed=
 [[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
+# A first run (`welcome`) on Google or Microsoft signs in through their consent screens, which only the stand-ins have:
+# on Dovecot the accounts would be added there already, and the driver would find no welcome.
+[[ -z ${PROVIDERS:-} && -n $seed ]] && grep -q '"welcome": *true' "$seed" && grep -qE '"kind": *"(google|microsoft)"' "$seed" && PROVIDERS=1
 fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
 backend= stub= feedsite= dispatch=
@@ -56,9 +61,6 @@ cleanup() {
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
 }
 trap cleanup EXIT INT TERM
-
-seed=${driver:r}.seed.json
-[[ -f $seed ]] || seed=
 
 if [[ $fake != 1 ]]; then
 echo "Starting Dovecot (IMAP $imap), Mailpit (SMTP $smtp, web $web), Radicale (CalDAV and CardDAV $dav) and OpenLDAP ($ldap)…"
