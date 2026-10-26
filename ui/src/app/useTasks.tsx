@@ -6,9 +6,10 @@ import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
 import { listColor, listName, TASK_MODES, tasksByMail, type TaskMode } from '../tasks/tasks'
-import { useTaskActions, type TaskData, type TasksHandle } from '../tasks/TasksView'
+import { type TaskData, type TasksHandle } from '../tasks/TasksView'
 import type { Thread } from '../mail/threads'
 import type { Shared } from './shared'
+import { useTaskActions } from '../tasks/taskActions'
 
 /** What a task made from a conversation links to: its newest message with a Message-ID; none without one. */
 export function mailOf(thread: Thread): TaskMail | undefined {
