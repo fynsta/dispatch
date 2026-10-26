@@ -47,9 +47,12 @@ export function useTasks({
   const tasksOn = settings.tasks !== false
   const all = accounts ?? []
 
-  const refreshTasks = () =>
+  // The tasks a stand-in's ID became once their server made them (server/tasks/waiting.js), for the one picked to follow.
+  const [renamed, setRenamed] = useState<Record<string, string>>({})
+  // Given with the tasks they name, so the one picked is never looked for before it is there.
+  const refreshTasks = (moved?: Record<string, string>) =>
     api<TaskData>('tasks')
-      .then(setTaskData)
+      .then((data) => (setTaskData(data), moved && setRenamed(moved)))
       .catch(() => {})
   // Turned off in Settings, Tasks leave the screen.
   useEffect(() => {
@@ -72,7 +75,7 @@ export function useTasks({
   const taskDialogs = useTaskActions({
     data: taskData,
     setData: (change) => setTaskData((d) => (d ? change(d) : d)),
-    reload: refreshTasks,
+    reload: () => refreshTasks(),
     accounts: all,
     notify: (text, undo) => notify(text, undo, 6000),
     remember: (run) => remember({ run }),
@@ -272,7 +275,7 @@ export function useTasks({
     { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
     { id: 'task-list-color', label: t('Task list color'), group: t('Tasks'), run: () => colorTaskList() },
     ...(ownLists().length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
-    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
+    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(() => refreshTasks()).catch((e) => notify((e as Error).message)) },
   ]
 
   return {
@@ -282,6 +285,7 @@ export function useTasks({
     taskData,
     tasksView,
     refreshTasks,
+    renamed,
     dialogs: taskDialogs,
     actions: taskActions,
     calendarTasks,

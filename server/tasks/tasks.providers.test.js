@@ -15,6 +15,7 @@ vi.mock('../accounts/oauth.js', () => oauth)
 
 const { saveAccount } = await import('../accounts/accounts.js')
 const tasks = await import('./tasks.js')
+const { settled, forgetDown } = await import('./waiting.js')
 const gtasks = await import('./gtasks.js')
 const mstodo = await import('./mstodo.js')
 
@@ -35,7 +36,10 @@ beforeEach(() => {
   })
   tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
 })
-afterEach(() => {
+afterEach(async () => {
+  down = false
+  await settled()
+  forgetDown()
   tasks.close()
   vi.unstubAllGlobals()
   oauth.hasScope.mockImplementation(async () => true)
@@ -115,15 +119,41 @@ describe('Google Tasks', () => {
     const mail = { messageId: '<renewal@acme.de>', accountId: account.id, subject: 'Contract renewal', from: 'Anna', date: '2026-10-20T10:00:00.000Z' }
     const made = await tasks.create(listId, { title: 'Send Anna the contract', due: '2026-10-23T10:00:00.000Z' }, { mail })
     expect(made).toMatchObject({ title: 'Send Anna the contract', due: '2026-10-23', mail })
+    await settled()
     const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
     expect(google.find((t) => t.title === 'Send Anna the contract').due).toBe('2026-10-23T00:00:00.000Z')
+    // Asked by the ID it had until Google made it, as a window that had it would.
     expect((await tasks.change(made.id, { done: true })).done).toEqual(expect.any(String))
+    await settled()
     expect(google.find((t) => t.title === 'Send Anna the contract').status).toBe('completed')
     const slides = named('Slides for the offsite')
     expect((await tasks.change(made.id, { parent: slides.id })).parent).toBe(slides.id)
+    await settled()
     expect(asked).toContain(`POST /tasks/v1/lists/${fake.google.get('me').lists[0].id}/tasks/${google.find((t) => t.title === 'Send Anna the contract').id}/move`)
     await tasks.remove(slides.id)
     expect(titles()).toEqual(['Back up the laptop', 'Check the cost estimate'])
+    await settled()
+    expect(titles()).toEqual(['Back up the laptop', 'Check the cost estimate'])
+  })
+
+  it('shows a change at once, and tells the windows, with the ID Google gave, once Google has it', async () => {
+    const told = []
+    tasks.start((renamed) => told.push(renamed))
+    let letGo
+    const held = new Promise((resolve) => (letGo = resolve))
+    const answer = globalThis.fetch
+    vi.stubGlobal('fetch', async (...args) => (await held, answer(...args)))
+    const made = await tasks.create(listId, { title: 'Book the room' })
+    expect(named('Book the room')).toMatchObject({ id: made.id })
+    // Waiting a moment for an account that answers isn't waiting for one that can't be reached.
+    expect(own(account)[0].waiting).toBe(false)
+    letGo()
+    await settled()
+    tasks.stop()
+    const now = named('Book the room').id
+    expect(now).not.toBe(made.id)
+    expect(told).toContainEqual({ [made.id]: now })
+    expect(fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).map((t) => t.title)).toContain('Book the room')
   })
 
   it('keeps what is changed while Google can’t be reached, shows it at once, and does it in order once Google answers', async () => {
@@ -172,7 +202,7 @@ describe('Google Tasks', () => {
     await tasks.refreshNow(account.id)
     expect(asked.filter((a) => a.startsWith('POST'))).toEqual([])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Slides for the offsite', 'Usage numbers'])
-    expect(heard.at(-1)).toEqual([`${account.email} is back, but would not take all you changed in its tasks: Change “Check the cost estimate” (Not found.).`, true])
+    expect(heard.at(-1)).toEqual([`${account.email} would not do this: Change “Check the cost estimate” (Not found.).`, true])
   })
 
   it('fetches what changed in Google since, and what was deleted there', async () => {
@@ -245,6 +275,7 @@ describe('Microsoft To Do', () => {
     const mail = { messageId: '<renewal@acme.de>', accountId: account.id, subject: 'Contract renewal', from: 'Anna', date: null }
     const made = await tasks.create(listId, { title: 'Send Anna the contract', important: true }, { mail })
     expect(made).toMatchObject({ important: true, mail })
+    await settled()
     expect(todo().find((t) => t.title === 'Send Anna the contract').linkedResources).toEqual([expect.objectContaining({ applicationName: 'Dispatch', externalId: '<renewal@acme.de>', displayName: 'Contract renewal' })])
   })
 
@@ -252,24 +283,32 @@ describe('Microsoft To Do', () => {
     const slides = named('Slides for the offsite')
     const step = await tasks.create(listId, { title: 'Book the room', parent: slides.id })
     expect(step.parent).toBe(slides.id)
+    await settled()
     expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems.map((i) => i.displayName)).toEqual(['Usage numbers', 'Ask Jonas', 'Book the room'])
     expect((await tasks.change(step.id, { done: true })).done).toEqual(expect.any(String))
     await tasks.remove(step.id)
+    await settled()
     expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems).toHaveLength(2)
     const receipts = named('Send the receipts')
     const moved = await tasks.change(receipts.id, { parent: slides.id })
     expect(moved).toMatchObject({ title: 'Send the receipts', parent: slides.id })
+    await settled()
     expect(todo().map((t) => t.title)).not.toContain('Send the receipts')
   })
 
-  it('adds and ticks steps while To Do can’t be reached, as checklist items once it answers, and refuses files meanwhile', async () => {
+  it('adds and ticks steps while To Do can’t be reached, as checklist items once it answers, and a file, shown as being added meanwhile', async () => {
     down = true
     const slides = named('Slides for the offsite')
     const step = await tasks.create(listId, { title: 'Book the room', parent: slides.id })
     await tasks.change(step.id, { done: true })
-    await expect(tasks.attach(slides.id, { filename: 'a.txt', content: 'YQ==' })).rejects.toThrow('Tasks can’t be reached now. Its files change once it can.')
+    const added = await tasks.attach(slides.id, { filename: 'a.txt', content: 'YQ==' })
+    expect(added.attachments).toEqual([{ id: expect.any(String), name: 'a.txt', type: 'application/octet-stream', size: 1, adding: true }])
+    expect((await tasks.file(added.attachments[0].id)).content.toString()).toBe('a')
     down = false
     await tasks.refreshNow(account.id)
+    await settled()
+    expect(named('Slides for the offsite').attachments).toEqual([{ id: expect.any(String), name: 'a.txt', type: 'application/octet-stream', size: 1 }])
+    expect(todo().find((t) => t.title === 'Slides for the offsite').attachments).toHaveLength(1)
     expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems.map((i) => [i.displayName, i.isChecked])).toEqual([
       ['Usage numbers', true],
       ['Ask Jonas', false],
@@ -286,16 +325,31 @@ describe('Microsoft To Do', () => {
     const receipts = named('Send the receipts')
     const content = Buffer.from('lunch, 14,50').toString('base64')
     const added = await tasks.attach(receipts.id, { filename: 'receipt.txt', contentType: 'text/plain', content })
-    expect(added.attachments).toEqual([{ id: expect.any(String), name: 'receipt.txt', type: 'text/plain', size: 12 }])
+    expect(added.attachments).toEqual([{ id: expect.any(String), name: 'receipt.txt', type: 'text/plain', size: 12, adding: true }])
+    await settled()
     expect(todo().find((t) => t.title === 'Send the receipts').attachments).toHaveLength(1)
+    const [kept] = named('Send the receipts').attachments
+    expect(kept).toEqual({ id: expect.any(String), name: 'receipt.txt', type: 'text/plain', size: 12 })
     asked.length = 0
-    expect((await tasks.file(added.attachments[0].id)).content.toString()).toBe('lunch, 14,50')
+    expect((await tasks.file(kept.id)).content.toString()).toBe('lunch, 14,50')
     expect(asked).toHaveLength(1)
     // Another Mac's file shows after the list is fetched.
     await tasks.refresh(listId)
     expect(named('Send the receipts').attachments).toHaveLength(1)
-    expect((await tasks.detach(receipts.id, added.attachments[0].id)).attachments).toEqual([])
+    expect((await tasks.detach(receipts.id, kept.id)).attachments).toEqual([])
+    await settled()
     expect(todo().find((t) => t.title === 'Send the receipts').attachments).toEqual([])
+  })
+
+  it('never adds a file taken away while it was being added', async () => {
+    down = true
+    const receipts = named('Send the receipts')
+    const added = await tasks.attach(receipts.id, { filename: 'receipt.txt', content: 'YQ==' })
+    expect((await tasks.detach(receipts.id, added.attachments[0].id)).attachments).toEqual([])
+    down = false
+    asked.length = 0
+    await tasks.refreshNow(account.id)
+    expect(asked.filter((a) => !a.startsWith('GET'))).toEqual([])
   })
 
   it('refuses a file larger than To Do takes in one go', async () => {
@@ -340,6 +394,7 @@ describe('reminders in To Do', () => {
     await tasks.refreshNow(account.id)
     const made = named('Check in')
     expect((await tasks.change(made.id, { remind: '2026-10-23T16:00:00.000Z' })).remind).toBe('2026-10-23T16:00:00.000Z')
+    await settled()
     const todo = fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)[0]
     expect(todo).toMatchObject({ isReminderOn: true, reminderDateTime: { dateTime: '2026-10-23T16:00:00.000', timeZone: 'UTC' } })
     expect((await tasks.change(made.id, { remind: null })).remind).toBeNull()
@@ -353,10 +408,12 @@ describe('repeating in To Do', () => {
     await tasks.refreshNow(account.id)
     const plants = named('Water the plants')
     expect((await tasks.change(plants.id, { repeat: 'FREQ=WEEKLY' })).repeat).toBe('FREQ=WEEKLY')
+    await settled()
     const todo = fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)
     expect(todo[0].recurrence).toEqual({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['friday'] }, range: { type: 'noEnd', startDate: '2026-10-23' } })
     const done = await tasks.change(plants.id, { done: true })
     expect(done.next).toBeUndefined()
+    await settled()
     expect(tasks.all().filter((t) => t.title === 'Water the plants').map((t) => [t.due, Boolean(t.done)])).toEqual([
       ['2026-10-23', true],
       ['2026-10-30', false],
@@ -393,6 +450,7 @@ describe('repeating in To Do', () => {
     const pick = ({ type, interval, daysOfWeek, dayOfMonth, month, index, firstDayOfWeek }) => Object.fromEntries(Object.entries({ type, interval, daysOfWeek, dayOfMonth, month, index, firstDayOfWeek }).filter(([, v]) => v !== undefined))
     for (const [, pattern, given, rule] of patterns) {
       await tasks.change(chore.id, { repeat: rule })
+      await settled()
       expect(named('Chore').repeat).toBe(rule)
       const { daysOfWeek, dayOfMonth, month, index, firstDayOfWeek, ...rest } = pick(pattern)
       const written = pick(todo().pattern)
@@ -409,8 +467,10 @@ describe('repeating in To Do', () => {
     }
     // Every weekday, as Dispatch reads it from CalDAV, is a weekly pattern in To Do; the last day of the month a relative one.
     await tasks.change(chore.id, { repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR' })
+    await settled()
     expect(todo().pattern).toMatchObject({ type: 'weekly', interval: 1, daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] })
     await tasks.change(chore.id, { repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
+    await settled()
     expect(todo().pattern).toMatchObject({ type: 'relativeMonthly', index: 'last', daysOfWeek: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] })
   })
 })

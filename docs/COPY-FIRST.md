@@ -1,7 +1,7 @@
 # The copy first, the server behind
 
 A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail and
-calendars and people are built (see Mail, Calendar and People, below); tasks and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
+calendars, people and tasks are built (see each, below); accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
 seconds), with one rule for mail, calendars, tasks and people.
 
 ## Why
@@ -161,6 +161,20 @@ Tasks have it already for offline (`waiting.js`: `reaching`, `wait`, `flush`, st
 - **Files** can't be uploaded from a copy: a file attached shows at once, named, with its size, as being added, and
   is uploaded from the queue; one refused goes, with a notice. Today files don't wait at all, and say so.
 - Apple's Reminders answer at once on this Mac, and stay as they are.
+
+**Built**, in October 2026, in [waiting.js](../server/tasks/waiting.js), as above, with these differences:
+
+- `reaching` no longer tries the server: it changes the copy and keeps the change, and `soon` has it done behind. The
+  changes CalDAV refused at once, as one made elsewhere meanwhile (412), are refusals like any other: a notice, and the
+  list fetched whole.
+- An account that answers says nothing: "can't be reached" comes once the server can't be, and "is back" only after it.
+  A list's `waiting`, which Tasks shows as its changes waiting, is so only while its server can't be reached.
+- The copy keeps what the list will: a time on a day goes for Google, which keeps the day alone.
+- A task's stand-in ID asked for after it was made finds the task made (`current`), and the `tasks` event names both
+  (`renamed`), so the task picked stays picked.
+- Files are To Do's alone among the sources (Google's and Reminders' keep none); one taken away while it is being added
+  is never added.
+- [index.told.test.js](../server/index.told.test.js) checks `routes/tasks.js`'s routes as it does mail's.
 
 ## People
 

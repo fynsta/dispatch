@@ -113,7 +113,8 @@ export type TaskMail = { messageId: string; accountId: string | null; subject: s
  * `repeat` an RRULE of FREQ and INTERVAL, whose next is made once it is done; `parent` the ID of the task it is a step of.
  */
 /** A file kept with a task; `taskFileUrl` opens or saves it. */
-export type TaskFile = { id: string; name: string; type: string; size: number }
+/** `adding` while its list's server doesn't have it yet. */
+export type TaskFile = { id: string; name: string; type: string; size: number; adding?: boolean }
 /** `position` is its place in the order the user gave, lower first; null for one never put in order, which comes after, as made. */
 export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; position?: number | null; attachments: TaskFile[]; mail: TaskMail | null }
 /** What a task can be given: its fields, and for a change `list`, to move it there. */

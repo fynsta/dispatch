@@ -73,9 +73,9 @@ a booking, several kinds of meeting on one link, and questions the booker answer
 
 ## The copy first, the server behind
 
-**Mail, calendars and people built, the rest designed:** [COPY-FIRST.md](COPY-FIRST.md). Everything the user does changes the
+**Mail, calendars, people and tasks built, accounts designed:** [COPY-FIRST.md](COPY-FIRST.md). Everything the user does changes the
 copy on this Mac, tells every window and answers at once; the server does it behind, and a refusal comes as a notice.
-Mail, calendars and people are done; tasks and accounts are next, in that order.
+Mail, calendars, people and tasks are done; accounts are next.
 
 ## Checks not yet made against the real thing
 

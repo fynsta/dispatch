@@ -86,14 +86,16 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - An FTS table over title and notes.
 
 **Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendar/calendars.js) shows it): at
-start, every five minutes, and at once after a change made here. A change goes to the source first and the list is
-fetched again, so the copy is always what the source made of it. While the server can't be reached (`unreachable` in
-[reach.js](../server/mail/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
-[outbox.js](../server/mail/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
-the task to make, change or delete, a task made meanwhile with an ID of its own (`w…`) until the server gives it one
-(`renamed`). Anything changed after waits behind it, and the account's lists are not fetched meanwhile, which would take
-the changes back. Each round, and Fetch again, does what waits in order (`flush`): what the server refuses is dropped and
-told of, a server still away stops it, and the lists are then fetched whole. Files don't wait; they say so.
+start, every five minutes, and at once after a change made here. A change is made in the copy at once and waits in
+`waiting` ([waiting.js](../server/tasks/waiting.js), see [COPY-FIRST.md](COPY-FIRST.md)), as mail's actions wait in
+[outbox.js](../server/mail/outbox.js), and is done at the server behind the answer (`soon`): for CalDAV the resource to put or
+delete, coalesced per resource; for Google and Microsoft the task to make, change or delete, a task made with an ID of its
+own (`w…`) until the server gives it one (`renamed`, told the windows so the task picked follows it), and in To Do a file
+to add or take away, shown as being added meanwhile. Anything changed after waits behind it, and the account's lists are
+not fetched meanwhile, which would take the changes back. Then the lists are fetched again, whole after a refusal. While
+the server can't be reached (`unreachable` in [reach.js](../server/mail/reach.js)), what waits stays, each round and Fetch
+again try it again (`flush`), and Tasks says the list's changes wait; what the server refuses is dropped and told of.
+Apple's Reminders answer on this Mac, and are changed there first.
 
 **Tasks from Gmail.** A task Gmail's *Add to Tasks* made carries a link to its thread. Dispatch asks the Gmail API
 (which the mail scope covers) for that thread's Message-IDs, so the task opens its conversation here as well.

@@ -7,6 +7,7 @@ import { CALDAV, PASSWORD, serversReady, testAccount } from '../../test/mail-ser
 import { saveAccount } from '../accounts/accounts.js'
 import * as caldav from '../calendar/caldav.js'
 import * as tasks from './tasks.js'
+import { settled } from './waiting.js'
 
 beforeAll(() => serversReady())
 
@@ -76,6 +77,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     const mail = { messageId: '<q4@acme.de>', accountId: account.id, subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
     const made = await tasks.create(listId, { title: 'Check the cost estimate', due: '2026-10-23' }, { mail })
     expect(made).toMatchObject({ list: listId, title: 'Check the cost estimate', due: '2026-10-23', mail })
+    await settled()
     let [ics] = await onServer(path)
     expect(ics).toContain('SUMMARY:Check the cost estimate')
     expect(ics).toContain('URL:mid:q4%40acme.de')
@@ -85,6 +87,7 @@ describe('an account’s task lists on its CalDAV server', () => {
 
     const done = await tasks.change(made.id, { done: true, title: 'Check the cost estimate in the sheet' })
     expect(done).toMatchObject({ title: 'Check the cost estimate in the sheet', done: expect.any(String), mail })
+    await settled()
     ;[ics] = (await onServer(path)).filter((t) => t.includes('cost estimate'))
     expect(ics).toContain('STATUS:COMPLETED')
 
@@ -97,8 +100,10 @@ describe('an account’s task lists on its CalDAV server', () => {
     const parent = tasks.all().find((t) => t.title.startsWith('Check'))
     const gone = await tasks.remove(parent.id)
     expect(gone.map((t) => t.title)).toEqual(['Check the cost estimate in the sheet', 'Ask Lea for the figures'])
+    await settled()
     expect(await onServer(path)).toEqual([])
     await tasks.restore(gone)
+    await settled()
     expect((await onServer(path)).length).toBe(2)
   })
 
@@ -108,9 +113,11 @@ describe('an account’s task lists on its CalDAV server', () => {
     listId = ownList()
     const moved = await tasks.change(tasks.all().find((t) => t.list === listId).id, { list: 'local' })
     expect(moved).toMatchObject({ list: 'local', title: 'Water the plants' })
+    await settled()
     expect(await onServer(path)).toEqual([])
     const back = await tasks.change(moved.id, { list: listId })
     expect(back.list).toBe(listId)
+    await settled()
     expect((await onServer(path)).length).toBe(1)
   })
 
@@ -140,6 +147,7 @@ describe('an account’s task lists on its CalDAV server', () => {
       vi.unstubAllGlobals()
     }
     await tasks.refreshNow(account.id)
+    await settled()
     const ics = await onServer(path)
     expect(ics).toHaveLength(2)
     expect(ics.find((t) => t.includes('Send Anna the contract'))).toContain('PRIORITY:1')

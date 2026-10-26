@@ -3,7 +3,7 @@ import * as caldav from '../calendar/caldav.js'
 import * as log from '../log.js'
 import { unreachable } from '../mail/reach.js'
 import { phrase, t } from '../words.js'
-import { REMINDERS, SOURCES, accountOf, create, data, db, deleteRow, inTransaction, kindOf, listRow, refresh, store, taskIdFor, tell } from './tasks.js'
+import { REMINDERS, SOURCES, accountOf, data, db, deleteRow, inTransaction, kindOf, listRow, refresh, setFiles, store, taskIdFor, tell, told } from './tasks.js'
 
 // --- What waits for an account's server
 
@@ -25,29 +25,31 @@ export const remoteOf = (id) => data().prepare('SELECT remote FROM tasks WHERE i
 /** Whose tasks they are, as a notice names them. */
 export const ownerOf = (source) => (source === REMINDERS ? t('Reminders') : (accountOf(source)?.email ?? t('An account')))
 
-/** Keeps what is to be done in a list once its account's server answers; the first to wait says so. */
+/** Keeps what is to be done in a list at its account's server, after what waits there already. */
 export function wait(list, action) {
-  const first = !waitsFor(list.source)
   data().prepare('INSERT INTO waiting (source, list, action) VALUES (?, ?, ?)').run(list.source, list.id, JSON.stringify(action))
-  log.info('tasks: kept until the server answers', { list: list.id, kind: action.kind })
-  if (first) tell(t('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.', { owner: ownerOf(list.source) }))
+  log.info('tasks: kept for the server', { list: list.id, kind: action.kind })
 }
 
 /**
- * Does `work` against a list's server, unless something waits for its account already; then, or when the server can't be
- * reached, `instead`, which changes the copy and keeps what is to be done. Returns what either returned.
+ * A change to a list (see COPY-FIRST.md): `instead` changes the copy and keeps what is to be done at the account's server,
+ * which is done behind, at once; Reminders, which answer on this Mac, do `work` there. Returns what either returned.
  */
 export async function reaching(list, work, instead) {
-  if (!waitsFor(list.source)) {
-    try {
-      return await work()
-    } catch (error) {
-      if (!unreachable(error)) throw error
-      log.warn('tasks: the server can’t be reached', { list: list.id, error })
-    }
-  }
-  return instead()
+  if (list.source === REMINDERS) return work()
+  const result = instead()
+  soon(list.source)
+  return result
 }
+
+/** Does what waits for an account behind the answer (`flush` tells the windows once it is done). */
+export const soon = (source) => void flush(source).catch((error) => log.warn('tasks: could not do what waited', { source, error }))
+
+// The accounts whose servers couldn't be reached, which say so once, and once they are back.
+const down = new Set()
+
+/** Whether what was changed in an account's lists waits because its server can't be reached, rather than for a moment. */
+export const waitsUnreached = (source) => down.has(source) && waitsFor(source)
 
 /** A CalDAV resource changed here, to put once the server answers: in what waits to put it already, if anything does. */
 export function putLater(list, href, ics, { etag = null, create = false, title }) {
@@ -74,41 +76,66 @@ export function deleteLater(list, href, etag, title) {
 export const flushing = new Map()
 
 /**
- * Does what waits for an account, in order, once its server answers: what the server refuses is dropped and told of, and
- * one that can't be reached again stops it, to go on next round. Its lists are then fetched whole, so the copy is what the
- * server made of it all. Resolves to whether anything was done.
+ * Does what waits for an account, in order: what the server refuses is dropped and told of, and one that can't be reached
+ * stops it, to go on next round, saying so once. Its lists are then fetched again, whole after a refusal, so the copy is
+ * what the server made of it all. Resolves to whether anything was done.
  */
 export function flush(source) {
-  if (!flushing.has(source)) flushing.set(source, flushNow(source).finally(() => flushing.delete(source)))
-  return flushing.get(source)
+  // Given more while a run ends, as it fetches the lists again, it runs once more.
+  if (flushing.has(source)) return (again.add(source), flushing.get(source))
+  const run = flushNow(source).finally(() => {
+    flushing.delete(source)
+    if (again.delete(source) && waitsFor(source)) soon(source)
+  })
+  flushing.set(source, run)
+  return run
 }
+const again = new Set()
 
 export async function flushNow(source) {
   const account = accountOf(source)
   let done = 0
   const refused = []
+  const renamedNow = {}
   for (let next; (next = data().prepare('SELECT * FROM waiting WHERE source = ? ORDER BY seq LIMIT 1').get(source)); ) {
     const action = JSON.parse(next.action)
     try {
       const list = listRow(next.list)
       if (!list || !account) throw new Error(t('its list is gone'))
-      await replay(list, account, action)
+      const made = await replay(list, account, action)
+      if (action.kind === 'create' && made) renamedNow[action.task] = made
       done++
     } catch (error) {
-      if (unreachable(error)) return done > 0
+      if (unreachable(error)) {
+        if (!down.has(source)) tell(t('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.', { owner: ownerOf(source) }))
+        down.add(source)
+        return done > 0
+      }
       log.warn('tasks: the server refused', { list: next.list, kind: action.kind, error })
       refused.push(`${what(action)} (${error.message})`)
-      // A task it would not make goes, and what waits to change it with it.
+      // A task it would not make goes, and what waits to change it with it; a file it would not take goes.
       if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
+      if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
     }
     unwait(next.seq)
   }
-  data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
+  // Refused, a list is fetched whole, as what the copy changed first may not be what its server says has changed.
+  if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
   for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(source)) await refresh(id)
+  told(Object.keys(renamedNow).length ? renamedNow : undefined)
   log.info('tasks: done what waited', { source, done, refused: refused.length })
-  if (refused.length) tell(t('{owner} is back, but would not take all you changed in its tasks: {refused}.', { owner: ownerOf(source), refused: refused.join('; ') }), true)
-  else tell(t('{owner} is back. What you changed in its tasks meanwhile is done.', { owner: ownerOf(source) }))
+  if (refused.length) tell(t('{account} would not do this: {refused}.', { account: ownerOf(source), refused: refused.join('; ') }), true)
+  else if (down.has(source)) tell(t('{owner} is back. What you changed in its tasks meanwhile is done.', { owner: ownerOf(source) }))
+  down.delete(source)
   return true
+}
+
+/** For tests: forgets which accounts couldn't be reached. */
+export const forgetDown = () => down.clear()
+
+/** For tests: once what waits now, and can be done, is done. */
+export async function settled() {
+  while (flushing.size) await Promise.all(flushing.values())
 }
 
 /** Does at its server what waited for it. */
@@ -132,11 +159,29 @@ export async function replay(list, account, action) {
     return void (await source.update(account, list, { remote, parent: action.was ? remoteOf(action.was) : null }, patch))
   }
   if (action.kind === 'remove') await source.remove(account, list, { remote: action.remote, parent: action.parent })
+  if (action.kind === 'attach' || action.kind === 'detach') {
+    const remote = remoteOf(action.task)
+    if (!remote) throw new Error(t('it is no longer there'))
+    if (action.kind === 'detach') await source.detach(account, list, { remote }, action.remote)
+    else {
+      const file = data().prepare('SELECT name, type, size, content FROM files WHERE id = ?').get(action.file)
+      if (!file) return
+      await source.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from(file.content).toString('base64') })
+    }
+    const kept = await source.files(account, list, { remote })
+    inTransaction(() => setFiles(action.task, kept))
+  }
 }
 
-/** A task made while its account couldn't be reached takes the ID it has now that it is there, here and in what waits. */
+// The stand-ins tasks had, and the IDs they have now, for what still asks by the old one.
+const renamedIds = new Map()
+/** A task's ID now: the made one's, for a stand-in's that has gone. */
+export const current = (id) => renamedIds.get(id) ?? id
+
+/** A task made in the copy first takes the ID it has now that its server made it, here and in what waits. */
 export function renamed(made, listId, remote) {
   const id = taskIdFor(listId, remote)
+  renamedIds.set(made, id)
   inTransaction(() => {
     db.prepare('UPDATE tasks SET id = ?, remote = ? WHERE id = ?').run(id, remote, made)
     for (const [table, column] of [
@@ -153,11 +198,12 @@ export function renamed(made, listId, remote) {
       if (JSON.stringify(next) !== JSON.stringify(action)) setWaiting(w.seq, next)
     }
   })
+  return id
 }
 
 /** What waited, as a notice says it. */
 export const what = (action) => {
   const kind = action.kind === 'put' ? (action.create ? 'create' : 'update') : action.kind
-  const said = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”') }[kind]
-  return t(said, { title: action.title })
+  const said = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”'), attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
+  return t(said, { title: action.title, file: action.name })
 }

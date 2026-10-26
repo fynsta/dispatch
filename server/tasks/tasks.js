@@ -10,13 +10,12 @@ import { calendarOf, isDay, readTodo, repeatOf } from '../calendar/ical.js'
 import * as log from '../log.js'
 import { during, watch } from '../stalls.js'
 import * as mstodo from './mstodo.js'
-import { unreachable } from '../mail/reach.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 import { computer } from '../system.js'
 import { t } from '../words.js'
-import { deleteLater, flush, putLater, reaching, remoteOf, sourcesWaiting, unwaitTask, wait, waitsFor } from './waiting.js'
-import { due, nextOf } from './when.js'
+import { current, deleteLater, flush, putLater, reaching, remoteOf, soon, sourcesWaiting, unwait, unwaitTask, wait, waitingIn, waitsFor, waitsUnreached } from './waiting.js'
+import { dayKey, due, nextOf } from './when.js'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.js'
 
 /*
@@ -24,15 +23,16 @@ export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when
  * else, so the file is kept, backed up and never made again; and a copy of the task lists of accounts, which comes back
  * from where it came from, kept in step as calendars are: those an IMAP account's host keeps on its CalDAV server (see
  * caldav.js), as iCalendar, and those of Google Tasks (gtasks.js) and Microsoft To Do (mstodo.js), as each task's
- * fields; and on a Mac, Apple's Reminders (reminders.js), once shown, whose lists are an account's of their own, 'reminders'. A change goes to the server first, and the list is fetched again, so the copy is always what the server made of it.
+ * fields; and on a Mac, Apple's Reminders (reminders.js), once shown, whose lists are an account's of their own, 'reminders'.
  *
  * Google's, Microsoft's and Reminders' are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
  * removed }, each task { remote, parent, title, notes, due, important, done, created, messageId, subject, steps? }, and
  * create, update and remove, with KEEPS, what their lists keep beside a title, notes and a tick.
  *
- * While an account's server can't be reached, what is changed in its lists is changed in the copy at once and waits in
- * `waiting`, in order, to be done there once it answers (see `flush`); meanwhile its lists are not fetched, which would
- * take the changes back. A task made meanwhile in Google's or Microsoft's has an ID of its own until then.
+ * What is changed in an account's lists is changed in the copy at once and waits in `waiting`, in order, to be done at its
+ * server behind the answer, or once it answers again (see `flush`, and COPY-FIRST.md); meanwhile its lists are not
+ * fetched, which would take the changes back. A task made in Google's or Microsoft's, and a file added in To Do, has an
+ * ID of its own until then. Reminders answer on this Mac, and are changed there first.
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
  * (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the task it is a step of;
@@ -204,7 +204,7 @@ export function lists() {
       hidden: Boolean(l.hidden),
       keeps: SOURCES[l.kind]?.KEEPS ?? ALL,
       error: l.error ?? null,
-      waiting: waitsFor(l.source),
+      waiting: waitsUnreached(l.source),
     }))
     .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
@@ -292,7 +292,8 @@ const shape = (row, files = []) => ({
   mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
 })
 
-const fileShape = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size })
+// A file waiting to be added at its list's server has a stand-in ID, `w…` (see attach), as no other has.
+const fileShape = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size, ...(f.id.startsWith('w') && { adding: true }) })
 
 const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date, p.position FROM tasks t LEFT JOIN links k ON k.task = t.id LEFT JOIN positions p ON p.task = t.id'
 
@@ -313,6 +314,7 @@ export const mailWithTasks = () => [...new Set(all().filter((t) => !t.done && t.
 
 /** One task by its ID; null once it has gone. */
 export function task(id) {
+  id = current(id)
   const row = data().prepare(`${SELECT} WHERE t.id = ?`).get(id)
   return row ? shape(row, filesOf(id)) : null
 }
@@ -433,7 +435,7 @@ export function store(list, { href, etag, ics }) {
 }
 
 /** Takes the files a source says a task has in the place of those it had: [{ remote, name, type, size, content? }], `content` base64. */
-function setFiles(task, found) {
+export function setFiles(task, found) {
   db.prepare('DELETE FROM files WHERE task = ?').run(task)
   for (const f of found) {
     db.prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
@@ -533,6 +535,8 @@ export async function refreshNow(source) {
 let timer = null
 let notify = null
 export let tell = () => {}
+/** Tells the windows the copy changed, with `renamed`, { [a task's stand-in ID]: the ID it has now }, once made. */
+export const told = (renamed) => notify?.(renamed)
 let unwatch = null
 
 /**
@@ -661,9 +665,6 @@ function fieldsOf(given) {
   return fields
 }
 
-/** A refusal from the server for a task changed elsewhere meanwhile, in a task's words. */
-const conflict = (error) => (error.status === 412 ? Object.assign(new Error(t('That task was changed elsewhere meanwhile. Try again now that it has been fetched.')), { status: 412 }) : error)
-
 /**
  * Makes a task in a list from `given` (see fieldsOf, and `mail`, the conversation it is made from); returns it. A step
  * goes in the list of the task it is a step of.
@@ -687,7 +688,7 @@ export async function create(listId, given, { mail } = {}) {
       },
       () => {
         const made = `w${randomUUID()}`
-        insertRow(made, list.id, parent?.id ?? null, fields)
+        insertRow(made, list.id, parent?.id ?? null, asKept(source, fields))
         wait(list, { kind: 'create', task: made, title: fields.title, fields: rest, parent: parent?.id ?? null, mail: mail?.messageId ? { messageId: mail.messageId, subject: mail.subject ?? null } : null })
         return made
       },
@@ -697,12 +698,8 @@ export async function create(listId, given, { mail } = {}) {
     insertRow(id, list.id, parent?.id ?? null, fields)
   } else {
     const { uid, ics } = newTodo({ ...fields, parent: parent?.uid ?? null, messageId: mail?.messageId ?? null })
-    const href = caldav.hrefFor(list.remote, uid)
-    await reaching(
-      list,
-      async () => (await caldav.put(account, href, ics), await refresh(list.id)),
-      () => putLater(list, new URL(href).pathname, ics, { create: true, title: fields.title }),
-    )
+    putLater(list, new URL(caldav.hrefFor(list.remote, uid)).pathname, ics, { create: true, title: fields.title })
+    soon(list.source)
     id = taskIdFor(list.id, uid)
   }
   if (mail?.messageId) link(id, mail)
@@ -730,6 +727,7 @@ function link(id, { messageId, accountId, subject, from, date }) {
  * another ID. Returns it as it is now.
  */
 export async function change(id, given) {
+  id = current(id)
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
@@ -772,7 +770,7 @@ async function changeFields(id, before, fields) {
         await refresh(list.id)
       },
       () => {
-        setRow(id, before, fields)
+        setRow(id, before, asKept(source, fields))
         wait(list, { kind: 'update', task: id, was: before.parent, title: before.title, patch: { ...patch, ...('parent' in fields && { parent: fields.parent }) } })
       },
     )
@@ -785,13 +783,16 @@ async function changeFields(id, before, fields) {
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).uid : null
     // Done again keeps when it was first done.
     if (fields.done && before.done) delete patch.done
-    await writeTodo(list, account, before, patch)
+    writeTodo(list, before, patch)
   }
   log.info('tasks: changed', { list: list.id })
   return task(id)
 }
 
 /** Changes the fields of a task kept here (see fieldsOf), as they are given. */
+/** Fields as a source's list will keep them, for the copy: the day alone of a time it keeps none of, as Google's. */
+const asKept = (source, fields) => (!source.KEEPS.time && fields.due?.length > 10 ? { ...fields, due: dayKey(new Date(fields.due)) } : fields)
+
 function setRow(id, before, fields) {
   const set = []
   const values = []
@@ -801,25 +802,15 @@ function setRow(id, before, fields) {
   if (set.length) data().prepare(`UPDATE tasks SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
 }
 
-/** Changes a CalDAV task's resource by `patch` (see todos.js), refusing if it changed elsewhere meanwhile, and fetches the list again. */
-async function writeTodo(list, account, before, patch) {
+/**
+ * Changes a CalDAV task's resource by `patch` (see todos.js) in the copy, and at the server behind, which refuses it if
+ * it changed elsewhere meanwhile.
+ */
+function writeTodo(list, before, patch) {
   const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
   if (!resource?.ics) throw new Error(t('That task is no longer there.'))
-  const ics = changeTodo(resource.ics, before.uid, patch)
-  await reaching(
-    list,
-    async () => {
-      try {
-        await caldav.put(account, new URL(before.href, list.remote).href, ics, { etag: resource.etag, create: false })
-      } catch (error) {
-        if (unreachable(error)) throw error
-        await refresh(list.id)
-        throw conflict(error)
-      }
-      await refresh(list.id)
-    },
-    () => putLater(list, before.href, ics, { etag: resource.etag, title: before.title }),
-  )
+  putLater(list, before.href, changeTodo(resource.ics, before.uid, patch), { etag: resource.etag, title: before.title })
+  soon(list.source)
 }
 
 // --- Files
@@ -831,11 +822,11 @@ const megabytes = (bytes) => `${Math.round(bytes / 100_000) / 10} MB`
  * as an ATTACH line, To Do's as a file attachment; Google's and Reminders' keep none, and say so. Returns the task.
  */
 export async function attach(id, given) {
+  id = current(id)
   const before = row(id)
   if (before.parent) throw new Error(t('A step can’t have files.'))
   const { list, account, source } = writerFor(before.list)
   if (source && !source.KEEPS.files) throw new Error(t('{list} keeps no files.', { list: list.name }))
-  if (source && waitsFor(list.source)) throw offline(list)
   const content = typeof given.content === 'string' ? given.content : ''
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
   const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
@@ -844,14 +835,13 @@ export async function attach(id, given) {
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
   if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
   const file = { name, type, content, size }
-  if (source) {
-    await source.attach(account, list, { remote: before.remote }, file).catch(offlineSays(list))
-    const kept = await source.files(account, list, { remote: before.remote })
-    inTransaction(() => setFiles(id, kept))
-  } else if (!account) {
-    data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(randomUUID(), id, name, type, size, Buffer.from(content, 'base64'))
+  // Kept here, and for an account's list as being added, until its server has it (see waiting.js).
+  if (source || !account) {
+    const fileId = source ? `w${randomUUID()}` : randomUUID()
+    data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
+    if (source) await reaching(list, null, () => wait(list, { kind: 'attach', task: id, file: fileId, name, title: before.title }))
   } else {
-    await writeTodo(list, account, before, { attach: file })
+    writeTodo(list, before, { attach: file })
   }
   log.info('tasks: file added', { list: list.id })
   return task(id)
@@ -859,28 +849,22 @@ export async function attach(id, given) {
 
 /** Takes a file away from a task; returns the task. */
 export async function detach(id, fileId) {
+  id = current(id)
   const before = row(id)
   const file = data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id)
   if (!file) throw new Error(t('That file is no longer there.'))
   const { list, account, source } = writerFor(before.list)
-  if (source && waitsFor(list.source)) throw offline(list)
+  if (source || !account) data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
   if (source) {
-    await source.detach(account, list, { remote: before.remote }, file.remote).catch(offlineSays(list))
-    const kept = await source.files(account, list, { remote: before.remote })
-    inTransaction(() => setFiles(id, kept))
-  } else if (!account) {
-    data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
-  } else {
-    await writeTodo(list, account, before, { detach: file.remote })
+    // One still being added is never added.
+    const adding = waitingIn(list.id).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
+    if (adding) unwait(adding.seq)
+    else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, remote: file.remote, name: file.name, title: before.title }))
+  } else if (account) {
+    writeTodo(list, before, { detach: file.remote })
   }
   log.info('tasks: file taken away', { list: list.id })
   return task(id)
-}
-
-/** A refusal of what can't wait, a file, while a list's server can't be reached. */
-const offline = (list) => new Error(t('{list} can’t be reached now. Its files change once it can.', { list: list.name }))
-const offlineSays = (list) => (error) => {
-  throw unreachable(error) ? offline(list) : error
 }
 
 const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
@@ -913,7 +897,6 @@ async function move(before, to) {
   const { list: target, source: into } = writerFor(to)
   const files = data().prepare('SELECT id FROM files WHERE task = ?').all(before.id)
   if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
-  if (files.length && into && waitsFor(target.source)) throw offline(target)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
@@ -931,6 +914,7 @@ async function move(before, to) {
  * step deleted alone is that step.
  */
 export async function remove(id) {
+  id = current(id)
   const before = row(id)
   // Google would delete it where it was assigned as well, which Undo can't give back.
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
@@ -973,19 +957,8 @@ async function removeRows(rows) {
       continue
     }
     const resource = data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, r.href)
-    await reaching(
-      list,
-      async () => {
-        try {
-          await caldav.remove(account, new URL(r.href, list.remote).href, { etag: resource?.etag })
-        } catch (error) {
-          if (unreachable(error)) throw error
-          await refresh(list.id)
-          throw conflict(error)
-        }
-      },
-      () => deleteLater(list, r.href, resource?.etag ?? null, r.title),
-    )
+    deleteLater(list, r.href, resource?.etag ?? null, r.title)
+    soon(list.source)
   }
   for (const listId of new Set(rows.map((r) => r.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
 }

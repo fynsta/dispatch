@@ -35,7 +35,8 @@ export type ServerEvent =
   | { type: 'address-books' }
   // Someone blocked or unblocked, saved to contacts or put in a group, or the server refused one of these.
   | { type: 'people' }
-  | { type: 'tasks' }
+  // `renamed`: the IDs tasks made had while their server made them, and those they have now.
+  | { type: 'tasks'; renamed?: Record<string, string> }
   // A task's notification clicked: that task in Tasks, or without one, Today.
   | { type: 'task'; id?: string }
   | { type: 'event'; id: string; start: string }
@@ -112,7 +113,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     } else if (event.type === 'calendar') {
       calendar.refreshCalendars(event.renamed)
     } else if (event.type === 'tasks') {
-      tasks.refreshTasks()
+      tasks.refreshTasks(event.renamed)
     } else if (event.type === 'address-books') {
       people.addressBooksChanged()
     } else if (event.type === 'people') {

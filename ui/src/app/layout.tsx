@@ -296,7 +296,7 @@ export function appLayout(scope: AppLayoutScope) {
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
+            <TasksView ref={tasksView} data={taskData} renamed={tasks.renamed} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
           ) : openThread ? (
             <Reader
               key={openThread.id}

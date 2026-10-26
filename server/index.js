@@ -218,7 +218,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (alert) onAlert?.(text)
   })
   const fetchTasks = () => {
-    if (tasksOn()) tasks.start(() => broadcast({ type: 'tasks' }))
+    // `renamed`: the stand-in IDs of tasks made in the copy first, and those their servers gave them.
+    if (tasksOn()) tasks.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
     else tasks.stop()
     tasks.showReminders(tasksOn() && remindersShown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
   }

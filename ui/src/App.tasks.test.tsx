@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import type { Task } from './api'
@@ -183,6 +183,22 @@ describe('the Tasks view', () => {
     press('O', { shiftKey: true })
     await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toMatch(/^rfc822msgid:</))
+  })
+})
+
+describe('a task made in an account’s list', () => {
+  it('stays picked once its server made it, under the ID it has there', async () => {
+    const server = withTasks()
+    server.tasks = [...server.tasks.filter((t) => t.id !== 't1'), task('w1', 'Book the room', { due: dayOf(0) })]
+    await openTasks(server)
+    expect(rows()).toEqual(['Book the room', '!Make the passport appointment'])
+    expect(picked()).toBe('Book the room')
+    // The server made it, under an ID of its own, made later than the appointment, so listed after it.
+    server.tasks = [...server.tasks.filter((t) => t.id !== 'w1'), task('t9', 'Book the room', { due: dayOf(0), created: '2026-10-09T09:00:00.000Z' })]
+    act(() => emit({ type: 'tasks', renamed: { w1: 't9' } }))
+    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment', 'Book the room']))
+    expect(picked()).toBe('Book the room')
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Book the room')
   })
 })
 

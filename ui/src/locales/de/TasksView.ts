@@ -70,6 +70,7 @@ export default {
   'Delete the task': 'Die Aufgabe löschen',
   'Files': 'Dateien',
   'Add a file': 'Datei hinzufügen',
+  '{size}, being added': '{size}, wird hinzugefügt',
   'Take the file away': 'Datei entfernen',
   'Take {file} away': '{file} entfernen',
   '{list} keeps no files.': '{list} speichert keine Dateien.',

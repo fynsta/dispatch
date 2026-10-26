@@ -346,7 +346,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
         {task.attachments.map((f) => (
           <span key={f.id} className="attachment">
             <a className="file" href={taskFileUrl(f.id)} download={f.name}>
-              <Paperclip size={14} /> {f.name} <span className="muted">{size(f.size)}</span>
+              <Paperclip size={14} /> {f.name} <span className="muted">{f.adding ? t('{size}, being added', { size: size(f.size) }) : size(f.size)}</span>
             </a>
             <button className="icon small" title={t('Take the file away')} aria-label={t('Take {file} away', { file: f.name })} onClick={() => actions.detach(task, f)}>
               <X size={12} />
@@ -380,6 +380,8 @@ export const TasksView = forwardRef<
   TasksHandle,
   {
     data: TaskData | null
+    /** The IDs tasks had until their server made them, and those they have now, for the one picked to follow. */
+    renamed?: Record<string, string>
     accounts: Account[]
     actions: TaskActions
     onOpenMail: (mail: TaskMail) => void
@@ -391,7 +393,7 @@ export const TasksView = forwardRef<
     /** What sizes the list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu, sash }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu, sash }, ref) {
   const key = useKey()
   const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
@@ -417,11 +419,15 @@ export const TasksView = forwardRef<
   const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
   const at = rows.findIndex((t) => t.id === selected)
   const picked = at >= 0 ? rows[at] : null
+  // A task picked as it was made stays picked once its server made it, under the ID it has there.
+  useEffect(() => {
+    if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
+  }, [renamed])
   // A task that leaves what is shown, done or moved, leaves the one after it picked, where it was.
   const lastAt = useRef(0)
   useEffect(() => {
     if (at >= 0) lastAt.current = at
-    else if (rows.length) setSelected(rows[Math.min(lastAt.current, rows.length - 1)].id)
+    else if (rows.length) setSelected((id) => (rows.some((r) => r.id === id) ? id : rows[Math.min(lastAt.current, rows.length - 1)].id))
   }, [at, rows])
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
