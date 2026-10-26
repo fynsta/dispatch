@@ -94,8 +94,9 @@ All Mail keeping a copy, Done from a label), restore, label, discard, and folder
 - **Moves' undo** gets stand-in UIDs where it now gets the server's. `restore` takes them already.
 - **Sending** stays as it is: it already answers at once and waits out Undo in `schedule.js`.
 
-Gmail's subtleties stay where they are: `outbox.move` already models them for the copy; a model that is wrong is put right
-by the sync after the action, as offline's is.
+On Gmail the copy's model is wrong for most actions today (see Gmail, measured, below): it changes the one folder an
+action is done in, where Gmail changes the message in every folder. That is fixed first, as the first step of mail, since
+copy-first shows the model's guess far more often than offline does.
 
 `docs/CACHE.md`'s "whatever the user does goes to IMAP first" changes with it.
 
@@ -180,10 +181,68 @@ for a request before checking the screen (as the draft count's did) keep passing
 Each is one branch and its own commits, with a video of the slow case: the demo's servers are fast, so the driver holds
 the fake host (`network(false)` for a moment does it for mail and CalDAV) to show the change before the server has it.
 
+## Gmail, measured
+
+Measured on 26 October 2026 against a test Gmail account (German, so its folders are `[Gmail]/Alle Nachrichten`,
+`Papierkorb` and so on), over IMAP as Dispatch talks to it. For each action, the copy made its prediction through the
+outbox's offline path, Gmail then did it through `mail.*`, and every folder's state at Gmail was read back by Gmail's
+message ID (X-GM-MSGID). The same results came in two runs in a row.
+
+**Where the copy is right:** Done from Inbox, from a label and from All Mail; taking a label off; deleting for good
+from Trash (when Gmail does it, below).
+
+**Where it is wrong**, each until the next sync of the folders it touched:
+
+| Action | Gmail | The copy |
+|---|---|---|
+| Star, unstar, read, unread | changes the message in every folder it is in | changes it in the folder it was done in |
+| Delete or Spam, from anywhere | the message leaves Inbox, All Mail and every label; in Trash it keeps its user labels, less the one it was moved out of | leaves only the folder it was done in |
+| Back to Inbox from Trash or Spam | in Inbox and All Mail again, and from Trash in its labels' folders and Starred | in Inbox only |
+| Back to Inbox from All Mail | stays in All Mail too | leaves All Mail |
+| Move from Inbox or a label into a label | All Mail's copy gets that label, less the one left | All Mail's labels unchanged |
+| Add a label | the label's folder has the conversation | the folder doesn't, though its messages show the label |
+| Delete a draft | gone from All Mail too | stays in All Mail |
+
+**Undoing a delete loses nothing**: back in Inbox, Gmail gives the message its labels and its star again.
+
+All of these are one rule the copy does not follow: on Gmail a message is one message, in every folder at once, and the
+folders are views of its labels. Inbox is `\Inbox`, a label's folder its label, Starred `\Flagged`, Trash and Spam are
+exclusive, and All Mail is everything not in them. So the outbox, on Gmail, should change the message by its Gmail ID
+(`email_id`, in the copy since October 2026) wherever the copy has it: turn the action into the labels and flags it
+leaves, and put the message in, or take it out of, each kept folder as those labels say. One function, `gmailFolders(labels,
+flags)`, then does for every action what each now does by hand, and the wrong rows above go.
+
+### Making folders
+
+What Gmail did with the names it was given:
+
+- **Refused:** a name with spaces at either end or two in a row ("Folder contains excess whitespace"), one of more than
+  225 characters ("Folder name is not allowed", all ASCII; with other characters, not measured), and an empty one.
+  Dispatch trims the ends, but takes two spaces in a row and any length: both are to be refused before the folder shows.
+- **Changed:** a tab became a space. Dispatch should do the same, or refuse it.
+- **Taken as it is:** Gmail's own names, in English and in the account's language (Sent, Trash, Gesendet, Papierkorb),
+  as ordinary labels; `*`, `%`, `\`, `"`, emoji, umlauts, `.` and `..`. A `/` nests the folder (and a leading one became
+  `_`), which Dispatch refuses already.
+- **The same folder:** any name that differs only in case, as Dispatch already says; renaming onto one is refused.
+
+With those two checks added, Gmail refuses nothing that Dispatch would show, so folders can go copy-first with the rest.
+What remains (Gmail's limit of 10,000 labels) comes as a notice.
+
+### Found on the way, wrong today
+
+Two things Dispatch does wrong on Gmail now, with or without this design, each worth its own fix:
+
+- **Gmail ignores a message it hasn't told the connection of.** A `UID STORE` or `UID EXPUNGE` on a message added since
+  the folder was selected, before Gmail's `EXISTS` for it reached that connection, is answered OK and does nothing.
+  Deleting for good from Trash failed so in 2 of 3 tries, the IMAP trace showing the STORE before the EXISTS. Dispatch's
+  connection for actions keeps folders selected while the sync's connection sees mail arrive, so an action on mail just
+  arrived can be lost without a word. A UID at or past the selected folder's `UIDNEXT` should be NOOPed for first.
+- **Gmail's SEARCH finds new mail by Message-ID late.** In one run 12 seconds after it came in Inbox and 32 in All Mail,
+  in two others at once. Dispatch finds messages by Message-ID on Gmail for Done from a label (`mail.move`), restoring,
+  labelling without a thread ID, and the copies of a draft to delete after a save (`discardStrays`). On Gmail it should
+  search by `X-GM-MSGID`, from the copy's `email_id`, which was found at once in every run.
+
 ## Open questions
 
-- **Gmail labels in the copy.** `outbox.label` models labels offline; moves from a label to Done are the subtlest. If
-  the model is often wrong online, where it will be seen far more, the copy's state jumps when the sync puts it right.
-  Worth measuring on a real Gmail account before calling mail done.
-- **Errors that only the server knows of**, such as a folder name the host won't take, come as a notice after the
-  folder already showed. Folders may be worth leaving server-first, with a spinner in the sidebar, if that is often.
+- **Errors only a server knows of**, other than Gmail's above: a quota, another IMAP host's names. They come as a notice
+  after the change showed; how often is not known for hosts other than Gmail.
