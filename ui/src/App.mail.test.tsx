@@ -672,17 +672,41 @@ describe('import and export', () => {
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    server.on('GET eml', () => new Response('Subject: Re: Lunch on Friday?\r\n\r\nSee you.\r\n', { headers: { 'content-disposition': `attachment; filename="Re: Lunch.eml"; filename*=UTF-8''Re%20Lunch%20on%20Friday%3F.eml` } }))
+    const saved: { download: string; href: string }[] = []
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:eml'
+      static revokeObjectURL = () => {}
+    })
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(function (this: HTMLAnchorElement) {
+      saved.push({ download: this.download, href: this.href })
+    })
     runCommand('Save this message as .eml')
     const last = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
-    expect(clicked[0]).toBe(`/api/eml?account=a1&folder=INBOX&uid=${last.uid}&token=`)
+    await waitFor(() => expect(saved).toEqual([{ download: 'Re Lunch on Friday?.eml', href: 'blob:eml' }]))
+    expect(server.requests('GET eml')[0].params.get('uid')).toBe(String(last.uid))
     runCommand('Save conversation as mbox')
     // Handed to the server first, as more than an address can name may be chosen, then fetched by the ID they had.
-    await waitFor(() => expect(clicked).toHaveLength(2))
+    await waitFor(() => expect(clicked).toHaveLength(1))
     const [{ body: chosen }] = server.requests('POST mbox')
     expect(chosen.items.map((i: { folder: string }) => i.folder).sort()).toEqual(['INBOX', 'INBOX', 'Sent'])
-    const url = new URL(clicked[1], 'http://localhost')
+    const url = new URL(clicked[0], 'http://localhost')
     expect(url.pathname).toBe('/api/mbox')
     expect([url.searchParams.get('selection'), url.searchParams.get('name')]).toEqual([chosen.selection, 'Lunch on Friday?'])
+  })
+
+  it('says why a message could not be saved as .eml, rather than saving the error as a file', async () => {
+    const server = await start()
+    const clicked = downloads()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    server.on('GET eml', () => {
+      throw new Error('This message is gone; it may have been moved.')
+    })
+    runCommand('Save this message as .eml')
+    expect(await screen.findByText('This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(clicked).toEqual([])
   })
 
   it('exports the folder shown, and imports files picked into it, saying how many went in', async () => {

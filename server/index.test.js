@@ -1,9 +1,13 @@
 // The backend: who may ask it, signing in, accounts and send-as addresses, and the Shortcuts actions.
 import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, withHost, account, summary, mocks } from '../test/backend.js'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { dataFile } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret } from './accounts/accounts.js'
 import { startServer } from './index.js'
+import * as cache from './mail/cache.js'
 
 describe('Shortcuts', () => {
   const ask = async (path, key = shortcutsKey, method = 'GET') => {
@@ -119,6 +123,35 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=wrong`)).status).toBe(401)
     expect((await fetch(`${base}/api/settings?key=${filesKey}`)).status).toBe(401)
     expect((await fetch(`${base}/api/import?account=${id}&folder=INBOX&key=${filesKey}`, { method: 'POST', body: 'x' })).status).toBe(401)
+  })
+
+  it('saves a message as .eml from the copy while its server can’t be reached, as it came', async () => {
+    const { id } = account('offline@example.com')
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-eml-'))
+    cache.open(dir)
+    try {
+      const summary = (uid, subject, date) => ({ uid, messageId: `<${uid}@trip.com>`, parents: [], threadId: null, from: { name: 'Trip.com', address: 'noreply@trip.com' }, to: [], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: subject })
+      cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Golden Lotus House', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
+      const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Tung_Nam_Lou?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
+      cache.putSources(id, 'INBOX', new Map([[7, original]]))
+      // Older mail keeps its text, but not as it came.
+      cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
+      mail.sources.mockImplementation(async function* () {
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' })
+      })
+      const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&token=${token}`)
+      expect(eml.status).toBe(200)
+      expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Tung%20Nam%20Lou.eml`)
+      expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
+      // Not kept as it came, it says why.
+      for (const uid of [8, 10]) {
+        const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}&token=${token}`)
+        expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
+      }
+    } finally {
+      cache.close()
+      mail.sources.mockReset()
+    }
   })
 
   it('saves as mbox more messages than an address can name, handed over first, with the token or the files key', async () => {

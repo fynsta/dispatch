@@ -826,6 +826,18 @@ export const attachmentUrl = (m: Summary, index: number) =>
  */
 export const emlUrl = (m: Summary, key?: string) =>
   `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, ...(key ? { key } : { token }) })}`
+/**
+ * A message as an .eml file, fetched before it is saved, so that an error says why rather than being saved as a file;
+ * named as the server names it, after its subject.
+ */
+export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }> {
+  const response = await fetch(emlUrl(m))
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  const name = encoded ? decodeURIComponent(encoded) : (/filename="([^"]*)"/i.exec(disposition)?.[1] ?? 'Message.eml')
+  return { blob: await response.blob(), name }
+}
 /** A folder as an mbox file to save, named `name`; `key` as for emlUrl. */
 export const mboxUrl = (of: { account: string; folder: string; name: string }, key?: string) =>
   `${key ? location.origin : ''}/api/mbox?${query({ ...of, ...(key ? { key } : { token }) })}`

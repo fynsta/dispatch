@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { api, apiFile, attachmentUrl, emlUrl, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
+import { api, apiFile, attachmentUrl, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
@@ -87,9 +87,19 @@ export function useMailFiles({
   }
 
   /** Saves the message N and P are on as an .eml file, which every mail app opens. */
-  function saveEml() {
+  async function saveEml() {
     const [message] = reader.current?.printable(true).messages ?? []
-    if (message && message.accountId !== FEEDS) download(emlUrl(message))
+    if (!message || message.accountId === FEEDS) return
+    try {
+      const { blob, name } = await emlFile(message)
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    } catch (e) {
+      notify((e as Error).message)
+    }
   }
 
   /** Saves conversations as one mbox file: every message of the one open, from whatever folder, or of those picked. */

@@ -4,7 +4,9 @@ import { basename } from 'node:path'
 import { getAccount } from '../accounts/accounts.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
+import * as cache from '../mail/cache.js'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.js'
+import * as reach from '../mail/reach.js'
 import { saveFiles } from '../mail/save-files.js'
 import { attachmentName, filesOf, inviteOf, listedFiles } from '../mail/sources.js'
 import { language, t } from '../words.js'
@@ -28,8 +30,14 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
   // A message to keep or take to another app, as an .eml file named after its subject.
   app.get('/api/eml', async (req, res) => {
     const { account, folder, uid } = req.query
-    let source
-    for await (const m of mail.sources(getAccount(account), folder, [Number(uid)])) source = m.source
+    // While the server can't be reached, as the copy on this Mac keeps recent mail as it came.
+    const copy = () => cache.keptSource(account, folder, Number(uid))
+    let source = reach.isDown(account) ? copy() : null
+    try {
+      if (!source) for await (const m of mail.sources(getAccount(account), folder, [Number(uid)])) source = m.source
+    } catch (error) {
+      if (!reach.unreachable(error) || !(source = copy())) throw error
+    }
     if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
     // The subject from the headers alone, which may be in another charset or encoded.
     const end = source.indexOf('\r\n\r\n')
