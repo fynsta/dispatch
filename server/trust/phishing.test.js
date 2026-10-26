@@ -495,6 +495,8 @@ describe('links that say one address and go to another', () => {
     // .md, .zip and .py are top-level domains too; the link's own address ends with the file.
     ['a file name that is a top-level domain', '<a href="https://github.com/x/y/blob/main/README.md">README.md</a>'],
     ['a zip it downloads', '<a href="https://files.example.net/d/Report.zip">report.zip</a>'],
+    // Trip.com's privacy link: run together, the words read as datenschutzerklärungvontrip.com.
+    ['words before a site', '<a href="https://pages.trip.com/service-guideline/privacy-policy-de-ch.html">Datenschutzerklärung von Trip.com</a>'],
   ])('says nothing of %s', async (_, html) => {
     expect(deceptiveLinks(await mail(html))).toEqual([])
   })
@@ -516,6 +518,7 @@ describe('a link whose text hides what it says', () => {
     ['a word joiner', 'www.paypal.com⁠'],
     ['a soft hyphen', 'www.pay­pal.com'],
     ['a trailing dot', 'www.paypal.com.'],
+    ['space and line breaks around it', '\n  www.paypal.com \n'],
     ['text nobody sees', 'www.paypal.com<span style="display:none">x</span>'],
     ['text in a hidden element', 'www.paypal.com<span hidden>x</span>'],
     ['text no bigger than a pixel', 'www.paypal.com<span style="font-size:0">x</span>'],

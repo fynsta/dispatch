@@ -131,7 +131,8 @@ export function deceptiveLinks(parsed) {
     const href = a.getAttribute('href').trim()
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
     // As it reads: without what is hidden, and without characters that show nothing (zero-width spaces, a soft hyphen), or a final dot.
-    const text = shownText(a).replace(/[\s\p{Cf}]+/gu, '').replace(/^<|>$/g, '').replace(/\.+$/, '')
+    // A space stays, so that words before a site ("Datenschutzerklärung von Trip.com") don't run together into one.
+    const text = shownText(a).replace(/\p{Cf}+/gu, '').replace(/\s+/g, ' ').trim().replace(/^<|>$/g, '').replace(/\.+$/, '')
     const said = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
     if (!said) continue
     const parts = parse(said)
