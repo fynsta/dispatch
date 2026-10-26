@@ -346,6 +346,16 @@ describe('mail the connection has not been told of', () => {
     expect(gmail.messages('[Gmail]/Trash').map((m) => m.uid)).toEqual([1])
   })
 
+  it('labels a conversation that has just arrived', async () => {
+    const account = gmailAccount()
+    gmail.add('[Gmail]/All Mail', {})
+    await mail.page(account, '[Gmail]/All Mail', 1)
+    const fresh = gmail.add('[Gmail]/All Mail', { messageId: '<new@x>', threadId: 'tn' })
+    gmail.lateExists = 1
+    await mail.label(account, [{ threadId: 'tn', ids: ['<new@x>'] }], { add: ['Work'] })
+    expect(fresh.labels.has('Work')).toBe(true)
+  })
+
   it('moves mail that has just arrived', async () => {
     const account = gmailAccount()
     const fresh = await arrive(account, 'INBOX')

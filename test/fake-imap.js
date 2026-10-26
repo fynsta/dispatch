@@ -137,7 +137,7 @@ export class FakeHost {
     this.gmail = folders.some((f) => f.specialUse === '\\All')
     this.emailIds = 0
     // Gmail tells a session of new mail in the folder it has selected only at a NOOP, and not at every one: this many NOOPs
-    // say nothing yet. Until told, it ignores a UID at or past what the session knows (its UIDNEXT at SELECT, then its EXISTS).
+    // say nothing yet. Until told, it ignores a UID at or past what the session knows (its UIDNEXT at SELECT, then its EXISTS) in an action, though a search finds it.
     this.lateExists = 0
     // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
@@ -399,7 +399,7 @@ export class FakeImapFlow extends EventEmitter {
 
   matches(m, query) {
     if (query.all) return true
-    if (query.uid) return this.resolve(query.uid, true).some((one) => one.m === m)
+    if (query.uid) return String(query.uid).split(',').some((part) => { const [a, b = a] = part.split(':').map(Number); return m.uid >= a && m.uid <= b })
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
@@ -424,7 +424,7 @@ export class FakeImapFlow extends EventEmitter {
     return this.host
       .messages(this.mailbox.path)
       .map((m, i) => ({ m, seq: i + 1 }))
-      .filter(({ m }) => this.told(m) && this.matches(m, query))
+      .filter(({ m }) => this.matches(m, query))
       .map(({ m, seq }) => (options.uid ? m.uid : seq))
   }
 

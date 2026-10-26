@@ -557,6 +557,7 @@ export async function label(account, conversations, { add = [], remove = [] }) {
       if (query) uids.push(...((await client.search(query, { uid: true })) || []))
     }
     if (!uids.length) return
+    await toldOf(account, client, all, uids)
     if (add.length) answered(client, await client.messageFlagsAdd(pack(uids), add, { uid: true, useLabels: true }))
     if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
   })
@@ -593,20 +594,13 @@ export async function restore(account, { from, to, messages }) {
 
 /**
  * Makes sure Gmail has told this connection of the messages with `uids` in the folder it has open: it answers OK to an
- * action on one it has not, and does nothing. That is so of mail that arrived after the folder was selected, which only
- * its EXISTS tells of, at a NOOP, and not at every one; then the folder is selected again, which tells of all of it.
+ * action on one it has not, and does nothing, though a search finds it. That is so of mail that arrived after the folder
+ * was selected, which only its EXISTS tells of, at a NOOP and not at every one, and not to be told which UIDs; so the
+ * folder is selected again, which tells of all of it.
  */
 async function toldOf(account, client, path, uids) {
   if (account.kind !== 'google' || !uids.length) return
-  const wanted = uids.map(Number)
-  if (Math.max(...wanted) < client.mailbox.uidNext) return
-  const missing = async () => {
-    const known = new Set((await client.search({ uid: pack(wanted) }, { uid: true })) || [])
-    return wanted.some((uid) => !known.has(uid))
-  }
-  if (!(await missing())) return
-  await client.noop()
-  if (!(await missing())) return
+  if (Math.max(...uids.map(Number)) < client.mailbox.uidNext) return
   await client.mailboxClose()
   await client.mailboxOpen(path)
 }
@@ -785,6 +779,7 @@ export async function discardDraft(account, { folder, uid, uidvalidity }) {
   let anew = false
   const moved = await inMailbox(account, folder, async (client) => {
     if ((anew = Boolean(uidvalidity) && String(client.mailbox.uidValidity) !== String(uidvalidity))) return
+    await toldOf(account, client, folder, [uid])
     return trash ? moveOn(client, String(uid), trash) : expunge(client, [Number(uid)])
   })
   if (anew) return log.warn('drafts: the folder was made anew, so the draft is no longer there to delete', { ...about(account), folder })
@@ -792,7 +787,10 @@ export async function discardDraft(account, { folder, uid, uidvalidity }) {
   // Out of Drafts it is discarded; one left in Gmail's Trash goes from there in 30 days.
   const inTrash = trash ? moved.uidMap?.get(Number(uid)) : undefined
   if (inTrash) {
-    await inMailbox(account, trash, (client) => expunge(client, [inTrash])).catch((error) => log.warn('drafts: could not delete a discarded draft from Trash', { ...about(account), error }))
+    await inMailbox(account, trash, async (client) => {
+      await toldOf(account, client, trash, [inTrash])
+      await expunge(client, [inTrash])
+    }).catch((error) => log.warn('drafts: could not delete a discarded draft from Trash', { ...about(account), error }))
   }
 }
 
