@@ -639,11 +639,23 @@ describe('sent mail and drafts', () => {
     }
   })
 
+  it('takes out a copy an earlier save left, which the server took though its answer never came', async () => {
+    const account = imapAccount()
+    const draft = (body) => Buffer.from(rawMessage({ messageId: '<draft.k1@example.com>', subject: 'Draft', body }))
+    // The connection dropped after the server took it: the composer never heard where it was.
+    host.add('Drafts', { messageId: '<draft.k1@example.com>', subject: 'Draft', body: 'First' })
+    const other = host.add('Drafts', { subject: 'Another draft' })
+    expect(await mail.saveDraft(account, draft('Second'), null)).toMatchObject({ uid: 3 })
+    expect(host.messages('Drafts')).toEqual([other, expect.objectContaining({ uid: 3 })])
+  })
+
   it('leaves another draft be that has the earlier version’s UID in a Drafts made anew', async () => {
     const account = imapAccount()
     const first = await mail.saveDraft(account, raw, null)
-    // The server made Drafts anew (another UIDVALIDITY), and its UIDs start again: UID 1 is now another draft.
+    // The server made Drafts anew (another UIDVALIDITY), and its UIDs start again: UID 1 is now another draft. It hangs up
+    // on the connection that had the old one open.
     Object.assign(host.box('Drafts'), { messages: [], nextUid: 1, uidValidity: 2n })
+    host.clients.forEach((client) => client.drop())
     const other = host.add('Drafts', { subject: 'Another draft' })
     await mail.saveDraft(account, raw, first)
     expect(host.messages('Drafts')).toContain(other)

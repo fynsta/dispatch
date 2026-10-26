@@ -73,6 +73,21 @@ describe('flags on a host without CONDSTORE', () => {
   })
 })
 
+describe('drafts', () => {
+  it('keeps what is in Drafts as a draft, though the host gives it no \\Draft flag, as Gmail does there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Seen'] })
+    await mail.folders(account)
+    await sync.soon(account, 'Drafts')
+    expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
+    // And still when its flags are fetched again.
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'Drafts')
+    expect(flagFetches()).not.toHaveLength(0)
+    expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
+  })
+})
+
 describe('a change the server announces, on a host without CONDSTORE', () => {
   it('syncs the folder though STATUS shows nothing, so a message read in another app shows read', async () => {
     host.add('INBOX', [{ subject: 'A', date: new Date() }])

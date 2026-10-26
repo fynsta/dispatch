@@ -8,7 +8,7 @@ import { forGmail, criteria as toCriteria, scope } from './query.js'
 import { t } from '../words.js'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'
 import { bodyText, htmlOf, summaries } from './messages.js'
-export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, message, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
+export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.js'
 
 const PAGE = 50
@@ -707,7 +707,19 @@ export async function saveDraft(account, raw, previous) {
   }
   if (uid) await keepDraft(account, folder, uid, uidValidity).catch((error) => log.warn('drafts: could not keep the saved draft in the copy', { ...about(account), error }))
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
+  if (uid) await discardStrays(account, folder, raw, uid).catch((error) => log.warn('drafts: could not delete an earlier copy', { ...about(account), error }))
   return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
+}
+
+/**
+ * Deletes the other copies in Drafts of the draft saved as `uid`, found by its Message-ID, which each save of it keeps: those
+ * of saves the server took though the connection dropped before it said so, which no later save knew to replace.
+ */
+async function discardStrays(account, folder, raw, uid) {
+  const messageId = messageIdOf(raw)
+  if (!messageId) return
+  const strays = await inMailbox(account, folder, async (client) => ((await client.search({ header: { 'message-id': messageId } }, { uid: true })) || []).filter((other) => other !== uid))
+  for (const stray of strays) await discardDraft(account, { folder, uid: stray })
 }
 
 /**

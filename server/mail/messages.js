@@ -30,6 +30,7 @@ export const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|
  */
 export function summaries(account, folder, fetched, { full = false } = {}) {
   const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
+  const inDrafts = isDrafts(account.id, folder)
   return Promise.all(
     fetched.map(async (m) => ({
       id: `${account.id}:${folder}:${m.uid}`,
@@ -49,7 +50,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       woke: wokeAt.get(m.envelope?.messageId) ?? null,
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
-      draft: flagsOf(m).has('\\Draft'),
+      draft: flagsOf(m, inDrafts).has('\\Draft'),
       answered: m.flags?.has('\\Answered') ?? false,
       forwarded: m.flags?.has('$Forwarded') ?? false,
       ...(m.labels && { labels: ownLabels(m.labels) }),
@@ -87,13 +88,17 @@ export const withList = (m) => {
 
 /**
  * A message's flags, with \\Draft for a draft Gmail labels so: in All Mail, where a conversation's messages are found,
- * Gmail gives a draft no \\Draft flag, only its label.
+ * Gmail gives a draft no \\Draft flag, only its label. In Drafts, `inDrafts`, it gives neither, as a folder's own label
+ * is left out: what is there is a draft all the same.
  */
-export function flagsOf(m) {
+export function flagsOf(m, inDrafts = false) {
   const flags = new Set(m.flags ?? [])
-  if ([...(m.labels ?? [])].some((l) => l === '\\Draft' || l === '\\Drafts')) flags.add('\\Draft')
+  if (inDrafts || [...(m.labels ?? [])].some((l) => l === '\\Draft' || l === '\\Drafts')) flags.add('\\Draft')
   return flags
 }
+
+/** Whether `folder` is the account's Drafts, as its folders were last listed. */
+export const isDrafts = (accountId, folder) => (cache.folderList(accountId) ?? []).some((f) => f.path === folder && f.role === 'drafts')
 
 /** The labels of the user's own of a Gmail message, by their folders' paths: not Gmail's \\Inbox, \\Important and the like. */
 export const ownLabels = (labels) => [...labels].filter((l) => !l.startsWith('\\')).sort()

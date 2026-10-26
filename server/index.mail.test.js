@@ -564,6 +564,15 @@ describe('drafts', () => {
     expect(mail.saveDraft.mock.calls[0][2]).toBeNull()
   })
 
+  it('saves each version of a draft with the same Message-ID, for a save to find the copies earlier ones left', async () => {
+    mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
+    const draft = { accountId: one.id, kept: 'k9', to: '', text: 'Hello', attachments: [] }
+    await api('drafts', draft)
+    await api('drafts', { ...draft, text: 'Hello again' })
+    const ids = smtp.compose.mock.calls.map((call) => call[1].messageId)
+    expect(ids).toEqual(['<draft.k9@example.com>', '<draft.k9@example.com>'])
+  })
+
   it('tells the windows a draft was saved, for Drafts to count it at once', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     const stream = await events()

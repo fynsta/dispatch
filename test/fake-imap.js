@@ -332,7 +332,8 @@ export class FakeImapFlow extends EventEmitter {
     if (query.envelope) result.envelope = m.envelope
     if (query.internalDate) result.internalDate = m.internalDate
     if (query.threadId && m.threadId) result.threadId = m.threadId
-    if (query.labels && this.host.gmail) result.labels = new Set(m.labels)
+    // Gmail leaves out the label of the folder open, as \Draft in Drafts, where it gives no \Draft flag either.
+    if (query.labels && this.host.gmail) result.labels = new Set([...m.labels].filter((l) => !(l === '\\Draft' && this.host.box(this.mailbox.path).specialUse === '\\Drafts')))
     if (query.source) result.source = m.source
     if (query.size) result.size = m.source.length
     // A message of one part, as rawMessage makes them.

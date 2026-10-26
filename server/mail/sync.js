@@ -406,7 +406,8 @@ async function resynced(account, client, path, state, box, vanished, flagged, li
   const missing = newer.filter((uid) => uid >= state.uidnext && !known.has(uid)).sort((a, b) => b - a)
   if (known.size - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
-  const flags = cache.putFlags(account.id, path, flagged)
+  const inDrafts = mail.isDrafts(account.id, path)
+  const flags = cache.putFlags(account.id, path, new Map([...flagged].map(([uid, list]) => [uid, mail.flagsOf({ flags: list }, inDrafts)])))
   return { gone, missing, flags, state, qresync: true }
 }
 
@@ -454,7 +455,8 @@ async function changedFlags(account, client, path, state, modseq, uids) {
   } else {
     fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
-  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mail.flagsOf(m)])))
+  const inDrafts = mail.isDrafts(account.id, path)
+  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mail.flagsOf(m, inDrafts)])))
   return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)]))), all }
 }
 

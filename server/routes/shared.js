@@ -54,9 +54,11 @@ export function perAccount(what, accounts, work) {
  * Saves a draft in its account's Drafts folder, in place of the version saved before (`saved`), and says where it is now.
  * A draft moved to another account by its From line leaves the old account's Drafts once it is safe in the new one's.
  */
-export async function saveToDrafts({ saved, kept: _, ...draft }) {
+export async function saveToDrafts({ saved, kept, ...draft }) {
   const account = getAccount(draft.accountId)
-  const raw = await smtp.compose(account, draft, { forDrafts: true })
+  // Each version with the same Message-ID, by which the save finds the copies of earlier ones the server took unbeknown.
+  const messageId = kept ? `<draft.${String(kept).replace(/[^\w.-]/g, '')}@${account.email.split('@')[1]}>` : undefined
+  const raw = await smtp.compose(account, { ...draft, ...(messageId && { messageId }) }, { forDrafts: true })
   const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
   if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
   // The copy of Drafts has it already (mail.saveDraft); the sync brings its text.
