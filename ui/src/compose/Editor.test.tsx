@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EditorState, Selection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { Editor, hrefOf, rules, type RichText } from './Editor'
@@ -83,5 +83,19 @@ describe('Editor', () => {
     text().value = 'Changed'
     fireEvent.input(text())
     expect(text().value).toBe('Changed')
+  })
+
+  it('keeps a selection made before the focus came over text that changes as it comes', () => {
+    vi.useFakeTimers()
+    render(<Host start="Hello Anna. See you on Thursday." />)
+    text().setSelectionRange(12, 31)
+    fireEvent.focus(text())
+    // Write with AI's text arrives while the selection waits to be put back.
+    text().value = 'Dear Anna. See you on Thursday.'
+    fireEvent.input(text())
+    expect(() => vi.advanceTimersByTime(30)).not.toThrow()
+    expect(text().value).toBe('Dear Anna. See you on Thursday.')
+    expect([text().selectionStart, text().selectionEnd]).toEqual([11, 30])
+    vi.useRealTimers()
   })
 })

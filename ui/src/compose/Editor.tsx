@@ -207,14 +207,16 @@ export function Editor(props: Props) {
   const [linking, setLinking] = useState<Linking | null>(null)
 
   useLayoutEffect(() => {
-    // A selection made while the editor hadn't the focus, kept for when it comes.
+    // A selection made while the editor hadn't the focus, kept for when it comes; then `restoring`, until it is put back.
     let waiting: Selection | null = null
+    let restoring: Selection | null = null
     const view: EditorView = new EditorView(mount.current!, {
       state: EditorState.create({ doc: parseMarkdown(props.value), plugins: [rules, keys, keymap(baseKeymap), history(), finding] }),
       attributes: attributes,
       editable: () => !latest.current.readOnly,
       dispatchTransaction(tr: Transaction) {
         if (waiting && tr.docChanged) waiting = waiting.map(tr.doc, tr.mapping)
+        if (restoring && tr.docChanged) restoring = restoring.map(tr.doc, tr.mapping)
         view.updateState(view.state.apply(tr))
         if (tr.docChanged) {
           const markdown = written(view.state.doc).markdown
@@ -266,9 +268,14 @@ export function Editor(props: Props) {
       },
       handleDOMEvents: {
         focus: () => {
-          const wanted = waiting
+          if (waiting)
+            setTimeout(() => {
+              const wanted = restoring
+              restoring = null
+              if (wanted && viewRef.current === view) view.dispatch(view.state.tr.setSelection(wanted))
+            }, 30)
+          restoring = waiting ?? restoring
           waiting = null
-          if (wanted) setTimeout(() => viewRef.current === view && view.dispatch(view.state.tr.setSelection(wanted)), 30)
           latest.current.onFocus?.(area)
           return false
         },
