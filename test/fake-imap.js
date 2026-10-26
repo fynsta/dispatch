@@ -136,6 +136,9 @@ export class FakeHost {
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
     this.emailIds = 0
+    // Gmail tells a session of new mail in the folder it has selected only at a NOOP, and not at every one: this many NOOPs
+    // say nothing yet. Until told, it ignores a UID at or past what the session knows (its UIDNEXT at SELECT, then its EXISTS).
+    this.lateExists = 0
     // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
     // With ACL (RFC 4314): the user's rights in each folder, by its name as IMAP4rev1 sends it (modified UTF-7), which
@@ -269,7 +272,7 @@ export class FakeImapFlow extends EventEmitter {
 
   select(path) {
     const box = this.host.box(path)
-    if (this.mailbox?.path !== path) this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity }
+    if (this.mailbox?.path !== path) this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity, uidNext: box.nextUid, told: box.nextUid }
     return this.mailbox
   }
 
@@ -296,13 +299,31 @@ export class FakeImapFlow extends EventEmitter {
     }
     this.watching = path
     const box = this.host.box(path)
-    this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity, uidNext: box.nextUid }
+    this.mailbox = { path, exists: box.messages.length, uidValidity: box.uidValidity, uidNext: box.nextUid, told: box.nextUid }
     return this.mailbox
+  }
+
+  async mailboxClose() {
+    this.record('mailboxClose')
+    this.mailbox = false
+    this.watching = null
+    return true
   }
 
   async noop() {
     this.record('noop')
-    if (this.mailbox) this.mailbox.exists = this.host.messages(this.mailbox.path).length
+    if (!this.mailbox) return
+    if (this.host.gmail && this.host.lateExists > 0) {
+      this.host.lateExists -= 1
+      return
+    }
+    this.mailbox.exists = this.host.messages(this.mailbox.path).length
+    this.mailbox.told = this.host.box(this.mailbox.path).nextUid
+  }
+
+  /** Whether the session has been told of the message: Gmail answers OK to an action on one it has not, and does nothing. */
+  told(m) {
+    return !this.host.gmail || m.uid < (this.mailbox.told ?? Infinity)
   }
 
   async list() {
@@ -326,7 +347,7 @@ export class FakeImapFlow extends EventEmitter {
       const [a, b = a] = part.split(':').map((n) => (n === '*' ? max : Number(n)))
       for (let n = Math.min(a, b); n <= Math.max(a, b); n++) wanted.add(n)
     }
-    return messages.map((m, i) => ({ m, seq: i + 1 })).filter(({ m, seq }) => wanted.has(byUid ? m.uid : seq))
+    return messages.map((m, i) => ({ m, seq: i + 1 })).filter(({ m, seq }) => this.told(m) && wanted.has(byUid ? m.uid : seq))
   }
 
   fetched({ m, seq }, query) {
@@ -378,6 +399,7 @@ export class FakeImapFlow extends EventEmitter {
 
   matches(m, query) {
     if (query.all) return true
+    if (query.uid) return this.resolve(query.uid, true).some((one) => one.m === m)
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
@@ -402,7 +424,7 @@ export class FakeImapFlow extends EventEmitter {
     return this.host
       .messages(this.mailbox.path)
       .map((m, i) => ({ m, seq: i + 1 }))
-      .filter(({ m }) => this.matches(m, query))
+      .filter(({ m }) => this.told(m) && this.matches(m, query))
       .map(({ m, seq }) => (options.uid ? m.uid : seq))
   }
 

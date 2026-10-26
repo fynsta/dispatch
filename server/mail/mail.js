@@ -482,9 +482,10 @@ export function listHeaders(account, path, uid) {
 export const refresh = (account, path) => inMailbox(account, path, (client) => client.noop())
 
 export async function setFlag(account, path, uids, flag, value) {
-  await inMailbox(account, path, async (client) =>
-    answered(client, await (value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true }))),
-  )
+  await inMailbox(account, path, async (client) => {
+    await toldOf(account, client, path, uids)
+    return answered(client, await (value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true })))
+  })
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
 }
 
@@ -507,6 +508,7 @@ export async function move(account, path, messages, to) {
   if (!destination) throw noFolder(account, to.role)
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
+    await toldOf(account, client, path, messages.map((m) => m.uid))
     if (destination === path) {
       if (to.role === 'trash') {
         await expunge(client, messages.map((m) => m.uid))
@@ -570,6 +572,7 @@ export async function restore(account, { from, to, messages }) {
     const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(client, m.messageId)) })))
     const present = located.filter((m) => m.uid)
     if (!present.length) return []
+    await toldOf(account, client, from, present.map((m) => m.uid))
     const uids = pack(present.map((m) => m.uid))
     if (label) {
       answered(client, await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true }))
@@ -586,6 +589,26 @@ export async function restore(account, { from, to, messages }) {
   // With a label the message stays in All Mail as well.
   cache.copy(account.id, from, to, restored.map((m) => ({ from: m.from, to: m.uid })), { keep: Boolean(label) })
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
+}
+
+/**
+ * Makes sure Gmail has told this connection of the messages with `uids` in the folder it has open: it answers OK to an
+ * action on one it has not, and does nothing. That is so of mail that arrived after the folder was selected, which only
+ * its EXISTS tells of, at a NOOP, and not at every one; then the folder is selected again, which tells of all of it.
+ */
+async function toldOf(account, client, path, uids) {
+  if (account.kind !== 'google' || !uids.length) return
+  const wanted = uids.map(Number)
+  if (Math.max(...wanted) < client.mailbox.uidNext) return
+  const missing = async () => {
+    const known = new Set((await client.search({ uid: pack(wanted) }, { uid: true })) || [])
+    return wanted.some((uid) => !known.has(uid))
+  }
+  if (!(await missing())) return
+  await client.noop()
+  if (!(await missing())) return
+  await client.mailboxClose()
+  await client.mailboxOpen(path)
 }
 
 /**

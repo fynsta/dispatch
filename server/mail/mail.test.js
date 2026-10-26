@@ -322,6 +322,39 @@ describe('flags', () => {
   })
 })
 
+describe('mail the connection has not been told of', () => {
+  // Gmail answers OK to an action on a UID past what the selected session knows, and does nothing; it tells of new mail at a NOOP, not always.
+  const items = (messages) => messages.map((m) => ({ uid: m.uid, messageId: m.envelope.messageId }))
+  const arrive = async (account, path) => {
+    gmail.add(path, {})
+    await mail.page(account, path, 1) // the shared connection selects the folder, knowing the one message
+    return gmail.add(path, { messageId: '<new@x>' }) // arrives through another connection, after
+  }
+
+  it('flags mail that has just arrived', async () => {
+    const account = gmailAccount()
+    const fresh = await arrive(account, 'INBOX')
+    await mail.setFlag(account, 'INBOX', [fresh.uid], '\\Flagged', true)
+    expect(fresh.flags.has('\\Flagged')).toBe(true)
+  })
+
+  it('deletes mail that has just arrived in Trash, though a NOOP does not tell of it', async () => {
+    const account = gmailAccount()
+    const fresh = await arrive(account, '[Gmail]/Trash')
+    gmail.lateExists = 1
+    expect(await mail.move(account, '[Gmail]/Trash', items([fresh]), { role: 'trash' })).toBeNull()
+    expect(gmail.messages('[Gmail]/Trash').map((m) => m.uid)).toEqual([1])
+  })
+
+  it('moves mail that has just arrived', async () => {
+    const account = gmailAccount()
+    const fresh = await arrive(account, 'INBOX')
+    await mail.move(account, 'INBOX', items([fresh]), { role: 'trash' })
+    expect(gmail.messages('INBOX').map((m) => m.uid)).toEqual([1])
+    expect(gmail.messages('[Gmail]/Trash')).toHaveLength(1)
+  })
+})
+
 describe('move', () => {
   const items = (messages) => messages.map((m) => ({ uid: m.uid, messageId: m.envelope.messageId }))
 
