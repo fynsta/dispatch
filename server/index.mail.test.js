@@ -359,6 +359,7 @@ describe('a message', () => {
         { address: 'ben@example.com', name: 'Ben' },
       ],
       cc: [{ address: 'carla@example.com', name: 'Carla' }],
+      bcc: [],
       date: '2026-10-01T10:00:00.000Z',
       messageId: '<3@x>',
       references: ['<1@x>', '<2@x>'],
