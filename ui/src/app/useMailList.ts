@@ -173,8 +173,11 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
           if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
           // A message in two folders, as one sent to oneself is, shows once though each folder pages by itself.
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
+          // In the feeds' Unread, what was read while it shows stays until it is shown again, rather than leaving under the user.
+          const readStays = view.account === FEEDS && view.folder === 'unread'
           const last = page.messages.at(-1)
-          return [...page.messages, ...list.filter((m) => last && byOrder(last, m) < 0 && !page.messages.some((p) => p.id === m.id))]
+          const stays = (m: Summary) => (last && byOrder(last, m) < 0) || (readStays && m.seen)
+          return [...page.messages, ...list.filter((m) => stays(m) && !page.messages.some((p) => p.id === m.id))].sort(byOrder)
         })
         if (deep) {
           deeperCursor.current = page.cursor

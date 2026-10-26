@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, mail } from '../../test/fake-backend'
+import { account, day, emit, mail } from '../../test/fake-backend'
 import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, folderItems, openFolder, toasted } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
@@ -113,6 +113,34 @@ describe('feeds', () => {
     }
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
     expect(server.requests('GET messages').filter((r) => r.params?.get('cursor'))).toHaveLength(1)
+  })
+
+  it('keeps in Unread what was read there as the list refreshes, until it is shown again', async () => {
+    const server = inbox()
+    server.settings.feeds = true
+    server.settings.appearance = { readingPane: 'right' }
+    server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
+    for (let i = 1; i <= 3; i++) server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: `Post ${i}`, from: blog, to: [], feed: 'f1', link: `https://blog.example/${i}`, date: day(10 + i) }))
+    await start(server)
+    openFolder('Feeds', 'Unread')
+    await waitFor(() => expect(subjects()).toEqual(['Post 3', 'Post 2', 'Post 1']))
+    press('o')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 3' })).toBeInTheDocument())
+    press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument())
+    await waitFor(() => expect(server.mail.filter((m) => m.accountId === 'feeds' && m.seen).map((m) => m.subject)).toEqual(['Post 2', 'Post 3']))
+    // The feeds fetched again bring a post, and the list asks for what is unread.
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 4', from: blog, to: [], feed: 'f1', link: 'https://blog.example/4', date: day(14) }))
+    emit({ type: 'mail', accountId: 'feeds' })
+    await waitFor(() => expect(subjects()).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1']))
+    expect(selected()).toBe('Post 2')
+    press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
+    // Shown again, Unread has only what is unread.
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    openFolder('Feeds', 'Unread')
+    await waitFor(() => expect(subjects()).toEqual(['Post 4']))
   })
 
   it('lists feeds oldest first, as Settings or ⌘K have it, and mail as it was', async () => {
