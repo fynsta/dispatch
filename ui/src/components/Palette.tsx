@@ -45,7 +45,8 @@ function remember(palette: string, typed: string, id: string) {
 /**
  * ⌘K: every action and folder, found by typing a few letters of its name, or a word for what it does (`meaning.ts`):
  * "export" finds Save as .eml. V uses it to pick a folder to move to.
- * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches.
+ * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches; or,
+ * as a string, why it can't be, shown in its place, which ↵ doesn't run.
  * Labels and groups come in the language shown, and typing matches them as they show, or in English.
  * What was run after typing something comes first the next time it is typed, or the start of it.
  * VoiceOver hears a dialog whose field is a combobox, and in its list the option ↑ and ↓ are on, with how far down it is.
@@ -60,7 +61,7 @@ export function Palette({
   commands: Command[]
   initial?: string
   placeholder?: string
-  typed?: (text: string) => Command | null
+  typed?: (text: string) => Command | string | null
   onClose: () => void
 }) {
   const [text, setText] = useState(initial)
@@ -69,7 +70,9 @@ export function Palette({
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const query = plain(text).trim().replace(/\s+/g, ' ')
-  const own = typed && text.trim() ? typed(text.trim()) : null
+  const asTyped = typed && text.trim() ? typed(text.trim()) : null
+  const own = typeof asTyped === 'string' ? null : asTyped
+  const refused = typeof asTyped === 'string' ? asTyped : null
   // Told apart by its placeholder in English, so a language switched to doesn't forget what it learned.
   const [palette] = useState(() => english(placeholder))
   const [learned] = useState(picks)
@@ -157,10 +160,16 @@ export function Palette({
               {c.keys && <kbd>{shown(c.keys)}</kbd>}
             </div>
           ))}
-          {!matches.length && (
+          {refused ? (
             <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
-              {typed ? t('Type a name') : t('No match')}
+              <span>{refused}</span>
             </div>
+          ) : (
+            !matches.length && (
+              <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
+                {typed ? t('Type a name') : t('No match')}
+              </div>
+            )
           )}
         </div>
       </div>

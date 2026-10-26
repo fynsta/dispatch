@@ -34,6 +34,47 @@ describe('folders', () => {
     expect(sidebarRow('Receipts')).toHaveAttribute('aria-current')
   })
 
+  it('takes no name for a folder that its server would refuse, saying why while it is typed', async () => {
+    const gmail = { ...account('g1', 'me@gmail.com', 'Me at Gmail'), kind: 'google' as const }
+    const server = twoAccounts(gmail)
+    server.folders.g1 = [
+      { path: 'INBOX', name: 'Inbox', role: 'inbox' },
+      { path: 'Work', name: 'Work', role: null },
+      { path: 'Work/Clients', name: 'Clients', role: null, parent: 'Work' },
+    ]
+    await start(server)
+    command('New folder')
+    fireEvent.click(palette().getByText('me@gmail.com'))
+    const field = screen.getByPlaceholderText('Name of the new folder in me@gmail.com…')
+    const typed = (name: string) => {
+      fireEvent.change(field, { target: { value: name } })
+      return paletteItems()
+    }
+    expect(typed('Receipts  2026')).toEqual(['Gmail takes no two spaces in a row in a label’s name.'])
+    // ↵ takes nothing, and the palette stays for the name to be put right.
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(server.requests('POST folders')).toEqual([])
+    expect(typed('x'.repeat(226))).toEqual(['Gmail takes labels of up to 225 characters.'])
+    expect(typed('a/b')).toEqual(['A folder’s name can’t have “/” in it.'])
+    expect(typed('work')).toEqual(['There is a folder “work” already.'])
+    expect(typed('Receipts 2026')).toEqual(['New folder Receipts 2026 in me@gmail.com'])
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'g1', name: 'Receipts 2026', parent: null }))
+  })
+
+  it('takes the name a folder has already, in another case, when renaming it', async () => {
+    const server = await start()
+    fireEvent.contextMenu(sidebarRow('Projects'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    const field = screen.getByPlaceholderText('New name for Projects…')
+    fireEvent.change(field, { target: { value: 'projects' } })
+    expect(paletteItems()).toEqual(['Rename Projects to projects'])
+    // Two spaces in a row are another host's to take.
+    fireEvent.change(field, { target: { value: 'Old  projects' } })
+    expect(paletteItems()).toEqual(['Rename Projects to Old  projects'])
+    expect(server.requests('POST folders/rename')).toEqual([])
+  })
+
   it('shows a folder made in another window as soon as the server tells', async () => {
     const server = await start()
     expect(screen.queryByText('Receipts')).toBeNull()

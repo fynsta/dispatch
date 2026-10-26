@@ -1,5 +1,5 @@
 // The copy first, the server behind (docs/COPY-FIRST.md): on Gmail, mail marked done leaves the inbox and its count at
-// once, a folder shows as soon as it is made, and a name Gmail would refuse is refused before it shows. Run with
+// once, a folder shows as soon as it is made, and a name Gmail would refuse isn't taken as it is typed. Run with
 // PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn }) => {
   const seen = []
@@ -29,19 +29,22 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn }) => {
   seen.push(`done: count ${before} → ${unread()} after ${Date.now() - started} ms of the page's time; inbox: ${subjects()}`)
   await say('It leaves the inbox and its count at once; Gmail hears of it behind', 2600)
 
+  const rows = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim()).join(' | ')
   await say('⌘K → New folder, with two spaces in its name')
   await command('New folder')
   await typeIn(input(), 'Receipts  2026', 80)
-  await sleep(400)
+  await sleep(600)
+  seen.push(`typed two spaces: ${rows()}`)
+  await say('Gmail would refuse it, so the name isn’t taken: ↵ does nothing', 2400)
   await enter()
-  await until('the refusal', () => /two spaces/.test(toast()))
-  seen.push(`refused: “${toast()}”; in the sidebar: ${Boolean(sidebarRow('Receipts  2026'))}`)
-  await say('Gmail would refuse that name, so Dispatch says so before the folder shows', 2800)
+  await sleep(600)
+  seen.push(`after ↵: palette open ${Boolean(input())}; in the sidebar: ${Boolean(sidebarRow('Receipts  2026'))}`)
 
   await say('With one space, it shows at once')
-  await command('New folder')
+  input().select()
   await typeIn(input(), 'Receipts 2026', 80)
-  await sleep(400)
+  await sleep(600)
+  seen.push(`typed one space: ${rows()}`)
   await enter()
   await until('the folder', () => sidebarRow('Receipts 2026'))
   seen.push(`made: “${toast()}”; in the sidebar: ${Boolean(sidebarRow('Receipts 2026'))}`)

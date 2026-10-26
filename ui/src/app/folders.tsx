@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { accountName, api, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder, type Settings } from '../api'
+import { refusal } from '../../../server/mail/foldernames.js'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
@@ -84,9 +85,31 @@ export function folderActions({
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
-  /** Asks for a folder's name in the palette: what is typed is the name, ↵ takes it. */
-  function askFolderName(placeholder: string, initial: string, label: (name: string) => Pick<Command, 'label' | 'shown'>, onName: (name: string) => void) {
-    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) }) })
+  /**
+   * Asks for a folder's name in the palette: what is typed is the name, ↵ takes it; one `refused` says why not (folderRefuses)
+   * takes nothing.
+   */
+  function askFolderName(
+    placeholder: string,
+    initial: string,
+    label: (name: string) => Pick<Command, 'label' | 'shown'>,
+    onName: (name: string) => void,
+    refused: (name: string) => string | null = () => null,
+  ) {
+    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) } })
+  }
+
+  /**
+   * Why the server would refuse a folder named `name` in `parent` (a path, or null for the top), said while it is typed, by
+   * the server's own rules (server/mail/foldernames.js); null if it wouldn't. The delimiter is the one the folders show,
+   * Gmail's `/`, or else not known, and left to the server.
+   */
+  function folderRefuses(account: Account, name: string, parent: string | null, itself?: string) {
+    const list = folders[account.id] ?? []
+    const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
+    const delimiter = nested ? nested.path.charAt(nested.parent!.length) : account.kind === 'google' ? '/' : null
+    const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
+    return refused && t(refused.text, refused.values)
   }
 
   /**
@@ -105,7 +128,7 @@ export function folderActions({
       } catch (e) {
         notify((e as Error).message)
       }
-    })
+    }, (name) => folderRefuses(account, name, parent?.path ?? null))
   }
 
   /** Renames a folder, or with `parent` moves it there (null: out of any); the view follows it, and the sidebar keeps its place. */
@@ -124,8 +147,12 @@ export function folderActions({
   /** ⌘K → Rename folder. */
   function renameFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
-    askFolderName(t('New name for {folder}…', { folder: folder.name }), folder.name, (name) => named('Rename {folder} to {name}', { folder: folder.name, name }), (name) =>
-      changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
+    askFolderName(
+      t('New name for {folder}…', { folder: folder.name }),
+      folder.name,
+      (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
+      (name) => changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
+      (name) => folderRefuses(account, name, folder.parent ?? null, folder.path),
     )
   }
 

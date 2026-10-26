@@ -13,7 +13,7 @@ import { describe, type Choice } from '../times'
 export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 
 export type Overlay =
-  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
+  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | string | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
   | { name: 'delete-task-list'; list: TaskList }
   | { name: 'clear-trash'; trashes: Trash[] }

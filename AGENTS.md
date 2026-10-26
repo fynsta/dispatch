@@ -20,6 +20,15 @@ emptied draft not being saved), how often something is fetched, what happens in 
 API, protocol or format carries it, how a save or a card looks, that a button does what it says, that something asks
 first. A feature that is obvious once seen gets its key or command in the tables and lists, not a sentence.
 
+## One rule, one place
+
+Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there
+is and use it. What both the server and the window need, such as what a folder's name may be, lives once, in a module under
+`server/` with no imports of the server's own, which `ui/src` imports. `server/fold.js`, `server/mail/markdown.js` and
+`server/mail/foldernames.js` are such modules, each with a `.d.ts` beside it. Its words are English, marked with `phrase`,
+and each side says them through its own `t`. To check something in the window before the server would, import the
+server's rule; don't copy it.
+
 ## Text in the app
 
 The same holds for hints, notices and tour steps in the app: one short sentence, or none, that tells the user

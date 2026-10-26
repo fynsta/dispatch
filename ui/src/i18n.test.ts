@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage, t, tn, tx } from './i18n'
 import { GERMAN, TABLES } from './locales/de'
@@ -42,7 +42,10 @@ const files = (dir: string): string[] =>
     e.isDirectory() ? (e.name === 'locales' ? [] : files(join(dir, e.name))) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
   )
 // Named with / between folders on Windows too, as the lists below name them.
-const SOURCES = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).replaceAll('\\', '/'), readFileSync(file, 'utf8')]))
+const OWN = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).replaceAll('\\', '/'), readFileSync(file, 'utf8')]))
+// And the server's modules the app imports, whose words it says too, as foldernames.js's refusals.
+const SHARED = [...new Set(Object.entries(OWN).flatMap(([file, source]) => [...source.matchAll(/from '((?:\.\.\/)+server\/[^']+\.js)'/g)].map((m) => join(SRC, dirname(file), m[1]))))]
+const SOURCES = { ...OWN, ...Object.fromEntries(SHARED.map((file) => [relative(SRC, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')])) }
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
 const marked = new Map<string, string>() // text → the file that has it
