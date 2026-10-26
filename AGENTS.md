@@ -1,8 +1,8 @@
 # Working on Dispatch
 
 Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local server (`server/`, ImapFlow, Nodemailer,
-mailparser) and a React UI (`ui/`). [MAP.md](MAP.md) says which files hold each feature: start there rather than
-reading around, and keep it current when files are added or a feature moves. The README is for working on Dispatch:
+mailparser) and a React UI (`ui/`). [MAP.md](MAP.md) lays out how the code is organised: start there rather than
+reading around, and keep it current when an area is added or moves. The README is for working on Dispatch:
 setting up, running, testing, filming, packaging, releasing and deploying the server. Features aren't described there;
 the reference is where they go.
 
