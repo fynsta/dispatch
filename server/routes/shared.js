@@ -59,7 +59,7 @@ export async function saveToDrafts({ saved, kept: _, ...draft }) {
   const raw = await smtp.compose(account, draft, { forDrafts: true })
   const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
   if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
-  // The copy of Drafts takes it, which tells the list the conversation it answers has a draft now.
+  // The copy of Drafts has it already (mail.saveDraft); the sync brings its text.
   sync.soon(account, location.folder)
   return { accountId: account.id, ...location }
 }

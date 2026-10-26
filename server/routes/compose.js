@@ -83,8 +83,13 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
     })
   })
 
-  // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now.
-  app.post('/api/drafts', async (req, res) => res.json(await saveDraft(req.body)))
+  // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now. Every
+  // window counts it beside Drafts at once, and marks the conversation it answers.
+  app.post('/api/drafts', async (req, res) => {
+    const location = await saveDraft(req.body)
+    for (const accountId of new Set([location.accountId, req.body.saved?.accountId].filter(Boolean))) broadcast({ type: 'mail', accountId })
+    res.json(location)
+  })
 
   // Drafts kept on this Mac while they are written, and until Drafts takes them; see kept.js.
   app.get('/api/kept', (req, res) =>

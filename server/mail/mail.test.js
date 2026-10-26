@@ -624,6 +624,21 @@ describe('sent mail and drafts', () => {
     expect(host.messages('Drafts').map((m) => m.uid)).toEqual([2])
   })
 
+  it('counts a saved draft at once, where the copy has all of Drafts, rather than once Drafts syncs', async () => {
+    const account = imapAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      cache.saveFolder(account.id, 'Drafts', { uidvalidity: '1', complete: true })
+      const first = await mail.saveDraft(account, raw, null)
+      expect(await mail.draftCount(account)).toBe(1)
+      await mail.saveDraft(account, raw, first)
+      expect(await mail.draftCount(account)).toBe(1)
+      expect(cache.page(account.id, 'Drafts', 0, 10).map((m) => [m.uid, m.subject])).toEqual([[2, 'Written']])
+    } finally {
+      cache.close()
+    }
+  })
+
   it('leaves another draft be that has the earlier version’s UID in a Drafts made anew', async () => {
     const account = imapAccount()
     const first = await mail.saveDraft(account, raw, null)

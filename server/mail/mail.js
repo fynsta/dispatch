@@ -705,8 +705,20 @@ export async function saveDraft(account, raw, previous) {
     const messageId = messageIdOf(raw)
     if (messageId) ({ uid, uidValidity } = await inMailbox(account, folder, async (client) => ({ uid: await uidOf(client, messageId), uidValidity: client.mailbox.uidValidity })))
   }
+  if (uid) await keepDraft(account, folder, uid, uidValidity).catch((error) => log.warn('drafts: could not keep the saved draft in the copy', { ...about(account), error }))
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
   return { folder, uid: uid ?? null, ...(uid && uidValidity && { uidvalidity: String(uidValidity) }) }
+}
+
+/**
+ * Puts a draft just saved in the copy of Drafts, where the copy has all of it, so that it is counted and listed at once
+ * rather than once Drafts syncs, which may wait behind the other folders'; the sync fetches its text as for any other.
+ */
+async function keepDraft(account, folder, uid, uidValidity) {
+  const kept = cache.folder(account.id, folder)
+  if (!kept?.complete || (uidValidity && kept.uidvalidity !== String(uidValidity))) return
+  const fetched = await inMailbox(account, folder, (client) => client.fetchAll(String(uid), SUMMARY, { uid: true }))
+  cache.put(account.id, folder, await summaries(account, folder, fetched, { full: true }))
 }
 
 /** The Message-ID in a message's header, if it has one. */

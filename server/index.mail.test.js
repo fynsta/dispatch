@@ -564,6 +564,17 @@ describe('drafts', () => {
     expect(mail.saveDraft.mock.calls[0][2]).toBeNull()
   })
 
+  it('tells the windows a draft was saved, for Drafts to count it at once', async () => {
+    mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
+    const stream = await events()
+    await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [] })
+    let event
+    do event = await stream.next()
+    while (event.type !== 'mail')
+    expect(event).toEqual({ type: 'mail', accountId: one.id })
+    stream.close()
+  })
+
   it('moves a draft to the account its From line now names', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     mail.discardDraft.mockRejectedValue(new Error('gone already'))
