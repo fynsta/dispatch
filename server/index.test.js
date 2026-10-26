@@ -112,6 +112,7 @@ describe('who may ask', () => {
     mail.sources.mockImplementation(async function* () {
       yield { source: Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set(['\\Seen']) }
     })
+    mail.original.mockResolvedValue(Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'))
     const { filesKey } = (await api('desktop')).body
     expect(filesKey).toMatch(/^[\w-]{32}$/)
     const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=${filesKey}`)
@@ -136,9 +137,7 @@ describe('who may ask', () => {
       cache.putSources(id, 'INBOX', new Map([[7, original]]))
       // Older mail keeps its text, but not as it came.
       cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
-      mail.sources.mockImplementation(async function* () {
-        throw Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' })
-      })
+      mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
       const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&token=${token}`)
       expect(eml.status).toBe(200)
       expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Tung%20Nam%20Lou.eml`)
@@ -150,7 +149,7 @@ describe('who may ask', () => {
       }
     } finally {
       cache.close()
-      mail.sources.mockReset()
+      mail.original.mockReset()
     }
   })
 

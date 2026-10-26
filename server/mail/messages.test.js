@@ -315,3 +315,19 @@ describe('Show original', () => {
     expect(mail.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
   })
 })
+
+describe('a message as it came', () => {
+  it('is read over the connection opening mail uses, rather than one of its own, and left unread', async () => {
+    const account = imapAccount()
+    host.add('INBOX', [{ subject: 'One' }, { subject: 'Two' }])
+    await mail.message(account, 'INBOX', 1, { peek: true })
+    expect((await mail.original(account, 'INBOX', 2)).toString()).toContain('Subject: Two')
+    expect(host.connections).toHaveLength(1)
+    expect(host.messages('INBOX')[1].flags.has('\\Seen')).toBe(false)
+  })
+
+  it('is null for one that is gone', async () => {
+    host.add('INBOX', [{ subject: 'One' }])
+    expect(await mail.original(imapAccount(), 'INBOX', 9)).toBe(null)
+  })
+})

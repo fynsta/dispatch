@@ -38,6 +38,7 @@ export const mocks = (() => {
       deleteFolder: fn(),
       reconnect: fn(async () => {}),
       sources: fn(),
+      original: fn(),
       closeAll: fn(async () => {}),
     },
     smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },

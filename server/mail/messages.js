@@ -350,6 +350,14 @@ export function source(account, path, uid) {
   )
 }
 
+/**
+ * One message as it came, as bytes, without marking it read; null for one that is gone. Over the connection requests
+ * share, as hosts count each connection against the account: `sources` opens its own, for reading out many.
+ */
+export function original(account, path, uid) {
+  return inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { source: true }, { uid: true }))?.source ?? null)
+}
+
 /** A message's bytes as text to read: UTF-8, or where they are not, as 8-bit mail in an older charset is, Windows-1252, which has ä and é where UTF-8 shows �. */
 export function sourceText(bytes) {
   try {

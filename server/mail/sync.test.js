@@ -320,3 +320,29 @@ describe('a message the server fails on', () => {
   })
 })
 
+
+describe('a host with too many connections open', () => {
+  const TOO_MANY = '[ALERT] Too many simultaneous connections. (Failure)'
+
+  it('is let be for a few minutes once it says so, rather than signed in to again for each folder', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    host.add('INBOX', [{ subject: 'Hi', date: new Date(Date.now() - DAY) }])
+    // From no connection at all, as after the Mac slept.
+    await sync.stopAll()
+    await mail.forget(account.id)
+    host.refuseLogin = TOO_MANY
+    const before = host.connections.length
+    sync.start(() => {})
+    await Promise.all(['INBOX', 'Sent', 'Drafts', 'Trash'].map((path) => sync.soon(account, path)))
+    const tried = host.connections.length
+    expect(tried - before).toBeLessThanOrEqual(2)
+    // Nor does opening mail sign in meanwhile; it says why as the host did.
+    await expect(mail.source(account, 'INBOX', 1)).rejects.toMatchObject({ responseText: TOO_MANY })
+    expect(host.connections).toHaveLength(tried)
+    // Once Gmail has let go of the connections it still counted, the next sync signs in.
+    host.refuseLogin = null
+    vi.advanceTimersByTime(3 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(1)
+  })
+})

@@ -8,7 +8,7 @@ import { forGmail, criteria as toCriteria, scope } from './query.js'
 import { t } from '../words.js'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'
 import { bodyText, htmlOf, summaries } from './messages.js'
-export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
+export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.js'
 
 const PAGE = 50
@@ -63,8 +63,17 @@ async function credentials(account) {
 /** A connection of its own, beside the one requests share, as sync.js keeps for syncing. */
 export const connection = (account, options) => connect(account, undefined, options)
 
+// A host that says too many connections are open, as Gmail does past 15 for every app, still counts the ones that went
+// down unseen, as when the Mac slept or changed networks, until it times them out. Signing in again meanwhile, for each
+// folder a sync goes through, only meets the same answer: no connection is tried for the account for a few minutes.
+const CROWDED_FOR = 3 * 60_000
+const crowded = new Map() // account id → { until, error }
+
 async function connect(account, auth, options) {
   const { host, port } = account.imap
+  const wait = crowded.get(account.id)
+  if (wait && Date.now() < wait.until) throw wait.error
+  crowded.delete(account.id)
   let client
   // A connection that cannot reach the server, or a token that cannot be renewed without one, marks the account offline.
   try {
@@ -83,6 +92,7 @@ async function connect(account, auth, options) {
     await client.connect()
   } catch (error) {
     if (reach.unreachable(error)) reach.wentDown(account.id)
+    if (/too many simultaneous connections/i.test(String(error.responseText ?? ''))) crowded.set(account.id, { until: Date.now() + CROWDED_FOR, error })
     throw error
   }
   reach.cameBack(account.id)
@@ -136,6 +146,7 @@ export async function reconnect(account) {
 export async function forget(id) {
   const client = await clients.get(id)?.catch(() => null)
   clients.delete(id)
+  crowded.delete(id)
   folderCache.delete(id)
   graphMissing.delete(id)
   notMail.delete(id)

@@ -34,7 +34,7 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
     const copy = () => cache.keptSource(account, folder, Number(uid))
     let source = reach.isDown(account) ? copy() : null
     try {
-      if (!source) for await (const m of mail.sources(getAccount(account), folder, [Number(uid)])) source = m.source
+      source ||= await mail.original(getAccount(account), folder, Number(uid))
     } catch (error) {
       if (!reach.unreachable(error) || !(source = copy())) throw error
     }

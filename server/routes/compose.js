@@ -137,7 +137,7 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
       // As bytes: a draft of another app may be 8-bit text in a charset of its own, which text would change.
       let raw = null
       try {
-        for await (const m of mail.sources(account, item.folder, [Number(item.uid)])) raw = m.source
+        raw = await mail.original(account, item.folder, Number(item.uid))
       } catch {}
       await outbox.discard(account, item)
       if (raw) held.push({ accountId: account.id, raw })
