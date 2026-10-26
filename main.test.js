@@ -1,5 +1,5 @@
 // The Mac app: starting, links, spelling, notifications of mail, events and tasks, Shortcuts, Spotlight and Handoff, and mail links.
-import { account, message, item, buttons, launch, fake } from './test/main-app.js'
+import { account, message, item, buttons, launch, fake, platform } from './test/main-app.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -422,7 +422,8 @@ describe('Shortcuts, Spotlight and Handoff', () => {
   it('tells the Shortcuts actions where the server is, with their key, readable by this user alone, until it quits', async () => {
     await launch()
     expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual({ url: 'http://127.0.0.1:5555', key: 'shortcuts-key', written: expect.any(Number) })
-    if (process.platform !== 'win32') expect(statSync(file()).mode & 0o777).toBe(0o600)
+    // Windows has no such modes; launch() says it is a Mac, so it's the system's own platform that tells.
+    if (platform.value !== 'win32') expect(statSync(file()).mode & 0o777).toBe(0o600)
     fake.appHandlers['will-quit']({ preventDefault() {} })
     expect(existsSync(file())).toBe(false)
   })

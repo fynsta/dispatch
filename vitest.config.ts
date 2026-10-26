@@ -17,6 +17,8 @@ export default defineConfig({
           exclude: ['server/**/*.servers.test.js'],
           environment: 'node',
           setupFiles: ['test/server-setup.js'],
+          // The Windows runner, loaded, takes some of index.test.js's over five seconds.
+          ...(process.env.CI && { testTimeout: 30_000 }),
         },
       },
       {
@@ -28,8 +30,9 @@ export default defineConfig({
           setupFiles: ['test/ui-setup.ts'],
           // React renders through setImmediate here; faked, every render would wait for the fake clock to move.
           fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] },
-          // GitHub's runners take the app's tests several times as long as a Mac: under a second here, over five there.
-          ...(process.env.CI && { testTimeout: 20_000 }),
+          // GitHub's runners take the app's tests up to fifteen times as long as a Mac, the first in a file longest: under a
+          // second here, over twenty there.
+          ...(process.env.CI && { testTimeout: 60_000 }),
         },
       },
       // Against real mail servers in Docker, which test/servers.sh starts: npm run test:servers.

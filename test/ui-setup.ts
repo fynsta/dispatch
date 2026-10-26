@@ -2,8 +2,9 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
-// The whole app renders in some tests; on a busy machine that can take longer than the default second to settle.
-configure({ asyncUtilTimeout: 5000 })
+// The whole app renders in some tests; on a busy machine that can take longer than the default second to settle, and
+// on GitHub's Windows runner, fifteen times as long as on a Mac, longer than five.
+configure({ asyncUtilTimeout: process.env.CI ? 20_000 : 5000 })
 
 // What jsdom leaves out and the UI uses.
 Element.prototype.scrollIntoView = function () {}

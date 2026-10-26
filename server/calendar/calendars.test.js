@@ -24,11 +24,14 @@ const server = createServer((req, res) => {
   res.end(page.body)
 })
 
+// A connection is kept open between tests rather than closed after five idle seconds: on Windows, fetch could send the
+// next request down one the server had just closed, which fails with ECONNRESET.
+server.keepAliveTimeout = 0
 beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${server.address().port}`
 })
-afterAll(() => server.close())
+afterAll(() => (server.closeAllConnections(), server.close()))
 
 let dir
 beforeEach(() => {
