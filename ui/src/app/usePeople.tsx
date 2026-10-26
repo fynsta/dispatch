@@ -686,7 +686,8 @@ export function usePeople({
     /** The reader's: the message N and P are on, whose people the panel shows; someone clicked in it. */
     focus: (m: Summary) => (setFocusedMessage(m), setPersonPicked(null)),
     clicked: (p: Person) => {
-      if (p.address && !isMe(p)) setPersonPicked(p.address.toLowerCase())
+      if (!p.address || isMe(p)) return
+      setPersonPicked(p.address.toLowerCase())
       if (!personVisible) setPersonOver(true)
     },
     /** Whom a message was copied to, as its body says. */

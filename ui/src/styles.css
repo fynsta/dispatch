@@ -2324,6 +2324,13 @@ main {
   font-size: var(--text-sm);
 }
 
+.signed-mark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 4px;
+  color: var(--accent);
+}
+
 .secured > span {
   display: inline-flex;
   align-items: center;

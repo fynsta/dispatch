@@ -460,7 +460,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                         })
                       }
                     >
-                      {onPerson ? (
+                      {onPerson && !own(m.from) ? (
                         <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
                           <Avatar person={m.from} />
                         </button>
@@ -469,15 +469,16 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       )}
                       <div className="who">
                         <div>
-                          <Named person={m.from} onPerson={onPerson} onMenu={onPersonMenu}>
+                          <Named person={m.from} onPerson={own(m.from) ? undefined : onPerson} onMenu={onPersonMenu}>
                             <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                           </Named>{' '}
                           <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                          <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
                           {byWhom.has(m.id) && (
                             <span className="muted via by">
                               {tx('by {name}', {
                                 name: (
-                                  <Named key="by" person={byWhom.get(m.id)!} onPerson={onPerson} onMenu={onPersonMenu}>
+                                  <Named key="by" person={byWhom.get(m.id)!} onPerson={own(byWhom.get(m.id)!) ? undefined : onPerson} onMenu={onPersonMenu}>
                                     {own(byWhom.get(m.id)!) ? t('you') : displayName(byWhom.get(m.id)!)}
                                   </Named>
                                 ),
@@ -499,7 +500,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                                 ? m.to.map((p, i) => (
                                     <span key={`${p.address}${i}`}>
                                       {i > 0 && ', '}
-                                      <Named person={p} onPerson={onPerson} onMenu={onPersonMenu}>
+                                      <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu}>
                                         {displayName(p)}
                                       </Named>
                                     </span>
@@ -585,8 +586,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
 }
 
 /**
- * Who signed a message and that it was encrypted, in a quiet line while all holds; what doesn't hold, a signature or what
- * couldn't be decrypted, as a caution.
+ * That a message was encrypted, in a quiet line while that holds; what doesn't hold, a signature or what couldn't be
+ * decrypted, as a caution.
  */
 /**
  * A link's right-click menu: open it as a click does, or the other way where the browser can be kept behind (behind
@@ -602,6 +603,26 @@ function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?
     ...(address || !onOpenAs ? [] : [{ ...other, group, run: guarded(() => onOpenAs(url, !opensBehind)) }]),
     { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
   ]
+}
+
+/** A shield beside the sender's address when the message's signature holds; who signed shows on hover. */
+export function SignedMark({ summary, bodies, version }: { summary: Summary; bodies: Bodies; version?: Props['safetyVersion'] }) {
+  const [signed, setSigned] = useState(() => bodies.ready(summary)?.security?.signed)
+  useEffect(() => {
+    let current = true
+    bodies.get(summary).then((m) => current && setSigned(m.security?.signed), () => {})
+    return () => {
+      current = false
+    }
+  }, [summary.id, version])
+  if (!signed?.ok) return null
+  const who = [signed.name, signed.address].filter(Boolean).join(' · ')
+  const label = t('Signed by {name}', { name: who })
+  return (
+    <span className="signed-mark" role="img" title={label} aria-label={label}>
+      <ShieldCheck size={13} />
+    </span>
+  )
 }
 
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
@@ -621,19 +642,11 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
           </div>
         </div>
       )}
-      {(signed?.ok || encrypted?.ok) && (
+      {encrypted?.ok && (
         <div className="secured" role="note" aria-label={t('Signature and encryption')}>
-          {signed?.ok && (
-            <span title={signed.address ?? undefined}>
-              <ShieldCheck size={14} /> {t('Signed by {name}', { name: signed.name ?? signed.address ?? '' })}
-              {signed.name && signed.address && <span className="muted"> · {signed.address}</span>}
-            </span>
-          )}
-          {encrypted?.ok && (
-            <span>
-              <Lock size={13} /> {t('Encrypted')}
-            </span>
-          )}
+          <span>
+            <Lock size={13} /> {t('Encrypted')}
+          </span>
         </div>
       )}
     </>

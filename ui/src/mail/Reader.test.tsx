@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-backend'
 import type { Message, Summary } from '../api'
 import { applyAppearance } from './appearance'
-import { bodyStore } from './bodies'
-import { Avatar, backArrows, forgetMissingPictures, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { bodyStore, type Bodies } from './bodies'
+import { Avatar, backArrows, forgetMissingPictures, hasRemoteContent, keepHeights, opensOutside, Reader, SecurityNote, SignedMark, type ReaderControl } from './Reader'
 import { keyOf } from '../keys'
 import { threadsOf } from './threads'
 
@@ -779,10 +779,16 @@ describe('what prints', () => {
 })
 
 describe('signed and encrypted mail', () => {
-  it('says quietly who signed it and that it was encrypted, while that holds', () => {
+  it('says quietly that it was encrypted, while that holds', () => {
     render(<SecurityNote security={{ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true }, encrypted: { ok: true } }} />)
-    expect(screen.getByRole('note')).toHaveTextContent('Signed by Alice Example · alice@example.test Encrypted')
+    expect(screen.getByRole('note')).toHaveTextContent('Encrypted')
     expect(document.querySelector('.caution')).toBeNull()
+  })
+
+  it('marks a held signature beside the sender with who signed it on hover', async () => {
+    const bodies = { ready: () => ({ security: { signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } } }), get: async () => ({ security: { signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } } }) }
+    render(<SignedMark summary={{ id: 'x' } as Summary} bodies={bodies as unknown as Bodies} />)
+    expect(screen.getByRole('img')).toHaveAttribute('title', 'Signed by Alice Example · alice@example.test')
   })
 
   it('cautions when a signature doesn’t hold, or the message can’t be opened', () => {
