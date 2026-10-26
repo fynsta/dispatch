@@ -1,0 +1,387 @@
+/* Overlays and sheets: the welcome, menus and lists that open, and About. */
+
+/* Overlays. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  animation: fade var(--fast) ease-out;
+}
+
+/* Before the first account there is nothing behind the dialog to dim. */
+.scrim.welcome {
+  background: var(--bg);
+  backdrop-filter: none;
+}
+
+/* The welcome's first step is the drawing and the address alone, on the page rather than on a sheet. */
+.scrim.welcome .sheet:has(.welcome-start) {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.welcome-start {
+  display: grid;
+  justify-items: center;
+  gap: var(--s8);
+  /* A little above the middle, where the splash's mark was. */
+  margin-bottom: 6vh;
+}
+
+.welcome-art {
+  position: relative;
+  width: 300px;
+  height: 230px;
+}
+
+.welcome-letter {
+  position: absolute;
+  inset: 0 0 40px;
+  width: 100%;
+  fill: var(--raised);
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 10px 24px rgba(11, 31, 77, 0.12));
+  animation: welcome-letter 520ms var(--ease-out) backwards;
+}
+
+.welcome-letter .flap {
+  fill: none;
+}
+
+.welcome-letter .lines {
+  fill: none;
+  stroke-width: 6;
+  opacity: 0.8;
+}
+
+@keyframes welcome-letter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* As in the splash: the stamp falls onto the corner of the letter and gives as it lands, then is postmarked. */
+.welcome-stamp {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 64px;
+  height: 64px;
+  transform: rotate(-7deg);
+  filter: drop-shadow(0 6px 10px rgba(11, 31, 77, 0.28));
+  animation: welcome-land 560ms 260ms both;
+}
+
+@keyframes welcome-land {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.45) rotate(-17deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(0.95) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+
+.welcome-postmark {
+  position: absolute;
+  top: 30px;
+  right: 6px;
+  width: 150px;
+  height: 54px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.welcome-postmark circle,
+.welcome-postmark path {
+  stroke-dasharray: 1 2;
+  animation: welcome-strike 440ms calc(620ms + var(--i) * 50ms) cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+@keyframes welcome-strike {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+
+.sheet .welcome-name,
+.welcome-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  text-align: center;
+  font: 800 26px/1 var(--font-display);
+  letter-spacing: -0.035em;
+  animation: welcome-letter 520ms 420ms var(--ease-out) backwards;
+}
+
+/* The address, and an arrow to go on with it, in one field. */
+.welcome-field {
+  display: flex;
+  align-items: center;
+  width: min(380px, 84vw);
+  padding: 5px 5px 5px var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: 0 6px 20px rgba(11, 31, 77, 0.08);
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+  animation: welcome-letter 520ms 560ms var(--ease-out) backwards;
+}
+
+.welcome-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.welcome-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-lg);
+}
+
+.welcome-field .go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  transition: opacity var(--fast) ease;
+}
+
+.welcome-field .go:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* After the address: whose it is, by the service's mark and name. */
+.service-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--s1);
+  margin: var(--s2) 0 var(--s5);
+  text-align: center;
+}
+
+.service-head .service-icon {
+  margin-bottom: var(--s2);
+}
+
+.sheet .service-head h2 {
+  margin: 0;
+}
+
+.service-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  overflow: hidden;
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.service-icon.other {
+  background: color-mix(in srgb, var(--accent) 12%, var(--raised));
+  border-color: transparent;
+}
+
+/* Not `.top`: that is the header, and its height and drag region would cut the scrim short. */
+.scrim.high {
+  align-items: start;
+  padding-top: 14vh;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet,
+.palette,
+.composer {
+  background: var(--raised);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+/* Menus and lists that open on something grow out of it. */
+@keyframes pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* Lists below a field drop out of it, those above rise from it. */
+@keyframes drop {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A panel over the window's right edge slides in from it. */
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(8px) scale(0.99);
+    opacity: 0;
+  }
+}
+
+.sheet {
+  position: relative;
+  width: min(500px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: var(--s8) var(--s8) var(--s7);
+}
+
+.sheet h2 {
+  font: 800 var(--title)/1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  margin: 0 0 var(--s2);
+  overflow-wrap: anywhere;
+}
+
+.sheet p {
+  margin: 0 0 var(--s5);
+  line-height: 1.55;
+}
+
+.close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+/* About: the app first, its source within reach, and the small print at the foot. */
+.sheet.about {
+  width: min(384px, 92vw);
+  padding: 0;
+  border-radius: 16px;
+}
+
+.about-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 28px 28px;
+  text-align: center;
+}
+
+.about-icon {
+  display: block;
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.sheet.about h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.sheet.about .about-version {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet.about .about-description {
+  margin: 18px 0 22px;
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.about-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about-source:hover {
+  color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.about-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--sidebar);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.about-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.about-footer a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}

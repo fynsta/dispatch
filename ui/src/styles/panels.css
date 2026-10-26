@@ -1,0 +1,689 @@
+/* The panels: sashes, mail beside or below the list, the person panel, and People. */
+
+/* Under the toolbar: the list or the reader, with the list beside the reader where mail opens there, and beside them the
+   person panel or the day. */
+.beside {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.panes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.panes > main {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The edge between two panels, which a drag sizes; it shows as a line under the pointer. */
+.sash {
+  flex: none;
+  position: relative;
+  z-index: 3;
+  width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.sash::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+  cursor: col-resize;
+}
+
+.sash::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--fast);
+  pointer-events: none;
+}
+
+.sash.down {
+  width: auto;
+  height: 0;
+}
+
+.sash.down::before {
+  inset: -4px 0;
+  cursor: row-resize;
+}
+
+.sash.down::after {
+  inset: -1px 0 auto;
+  width: auto;
+  height: 2px;
+}
+
+.sash.hovered::after {
+  opacity: 1;
+  transition-delay: 100ms;
+}
+
+.sash.dragged::after {
+  opacity: 1;
+  transition: none;
+}
+
+/* While a sash is dragged, the pointer keeps its shape, and mail in its frame doesn't take it. */
+:root[data-dragging] * {
+  user-select: none;
+}
+
+:root[data-dragging='across'] * {
+  cursor: col-resize !important;
+}
+
+:root[data-dragging='down'] * {
+  cursor: row-resize !important;
+}
+
+:root[data-dragging] iframe {
+  pointer-events: none;
+}
+
+/* Where mail opens to the right of the list: the list keeps a column of its own, each row the sender and date over the
+   subject and, unless compact, a line of the newest message. */
+.split.right .listed {
+  flex: none;
+  width: var(--list-width, 380px);
+  border-right: 1px solid var(--line);
+}
+
+.split.right .listed .list {
+  padding: var(--s1) var(--s2) var(--s6);
+}
+
+.split.right .listed .row {
+  --end: var(--s3);
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  row-gap: 2px;
+  column-gap: var(--s2);
+  height: auto;
+  padding: 6px var(--end) 6px var(--s2);
+}
+
+.split.right .listed .row > .line {
+  grid-row: 2;
+  grid-column: 2 / -1;
+}
+
+.split.right .listed .row > .row-end {
+  grid-row: 1;
+  grid-column: -2;
+}
+
+.split.right .listed .quick {
+  top: var(--s1);
+}
+
+.split.right .listed .roomy .row {
+  grid-template-columns: 16px 32px minmax(0, 1fr) auto;
+  padding-block: var(--s3);
+}
+
+.split.right .listed .roomy .row > .line {
+  grid-column: 3 / -1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.split.right .listed .subject {
+  max-width: none;
+  text-overflow: ellipsis;
+}
+
+.split.right .listed .list:not(.roomy) .snippet {
+  display: none;
+}
+
+/* Where mail opens below the list: the list keeps its rows as they are, above the conversation. */
+.split.below .panes {
+  flex-direction: column;
+}
+
+.split.below .listed {
+  flex: none;
+  height: var(--list-height, 320px);
+  border-bottom: 1px solid var(--line);
+}
+
+.split.below .panes > main:last-child {
+  flex: 1;
+}
+
+/* A sender's picture in the reader, which shows them in the person panel. */
+.person-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.person-name:hover {
+  text-decoration: underline;
+}
+/* The header's lines cut off what overflows them, the halo's top and bottom among it: the name lights up within its line. */
+.person-name:focus-visible {
+  outline: none;
+  border-radius: 3px;
+  background: var(--accent-ring);
+}
+
+.avatar-button {
+  flex: none;
+  border-radius: 50%;
+}
+
+/* The person panel: who the other person in the conversation is, on the sidebar's surface. */
+.person {
+  flex: none;
+  width: var(--person-width, 288px);
+  overflow-y: auto;
+  padding: var(--s5) var(--s4) var(--s8);
+  background: var(--sidebar);
+  border-left: 1px solid var(--line);
+}
+
+/* Where the conversation would get narrower than 640 px, the panel shows only on I, over its right edge, as the day does. */
+.cramped .person {
+  display: none;
+}
+
+.cramped .person.over,
+.cramped .person.always {
+  display: block;
+}
+
+.cramped .person.over,
+.cramped .day-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  border-left: 0;
+  box-shadow: var(--shadow);
+  animation: slide-in var(--slow) var(--ease-out);
+}
+
+/* Dragged past its narrowest, the panel goes, until it is let go there or dragged back. */
+.sidebar-hiding .sidebar,
+.list-hiding .listed,
+.day-hiding .day-panel,
+.person-hiding .person {
+  display: none;
+}
+
+/* Beside People, the panel gives way to the list only where the list would have too little room left. */
+.squeezed .person.always {
+  display: none;
+}
+
+/* Above them, the others in the conversation, the one shown ringed, and what can be done with them, as an event's tools. */
+.person-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 28px;
+  margin: calc(-1 * var(--s1)) calc(-1 * var(--s2)) var(--s3) 0;
+}
+
+.person-tools > .icon {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.person-tools > .icon:hover {
+  color: var(--fg);
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.people button {
+  border-radius: 50%;
+}
+
+.people .on .avatar {
+  box-shadow: 0 0 0 2px var(--sidebar), 0 0 0 4px var(--accent);
+}
+
+.people .more {
+  height: 24px;
+  padding: 0 var(--s1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.avatar.large {
+  width: 64px;
+  height: 64px;
+  font-size: var(--title);
+}
+
+/* Their picture, name and address, as an event's title and time. */
+.person-head .profile {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  border-radius: var(--radius);
+}
+
+.person-head .profile:hover h2 {
+  color: var(--accent);
+}
+
+.person h2 {
+  margin: var(--s3) 0 var(--s1);
+  font: 800 20px / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.person .address {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  max-width: 100%;
+  color: var(--muted);
+  text-align: left;
+}
+
+.person .address span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person .address svg {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+
+.person .address:hover {
+  color: var(--fg);
+}
+
+.person .address:hover svg,
+.person .address:focus-visible svg {
+  opacity: 1;
+}
+
+/* Write, filled as an event's Join, and all mail with them; each as wide as its words, which never wrap. */
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.person-actions button {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 8px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color var(--fast) ease, filter var(--fast) ease;
+}
+
+.person-actions button:hover {
+  border-color: var(--accent);
+}
+
+.person-actions .write {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.person-actions .write:hover {
+  filter: brightness(1.08);
+}
+
+/* What is known of them, a line each beside its icon, as an event's place and guests. */
+.person-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: var(--s5) 0 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.person-facts > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: start;
+}
+
+.person-facts dt {
+  display: flex;
+  justify-content: center;
+  padding-top: 1px;
+  color: var(--muted);
+}
+
+.person-facts dd {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.person-facts .also {
+  color: var(--muted);
+}
+
+.person-facts .their-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.person section {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.person h3 {
+  display: flex;
+  align-items: baseline;
+  margin: 0 0 var(--s2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.person h3 .link {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+}
+
+.person h3 .link:hover {
+  text-decoration: underline;
+}
+
+.numbers strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A conversation or file, marked as the list's rows are while the keys are in the panel. */
+.person .entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: var(--s2);
+  width: calc(100% + 2 * var(--s2));
+  margin: 0 calc(-1 * var(--s2));
+  padding: 6px var(--s2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--muted);
+}
+
+.person .entry:hover {
+  background: var(--sidebar-hover);
+}
+
+.person .entry[data-selected] {
+  background: var(--selected);
+}
+
+.person .entry[data-selected]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.entry .title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.entry .title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry.unread .title {
+  font-weight: 600;
+}
+
+.entry .when {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.entry .gist {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Someone in a group address, with their picture beside their name and address. */
+.entry.member {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.entry.member > .avatar {
+  grid-row: 1 / 3;
+}
+
+.entry.member .gist {
+  grid-column: 2;
+}
+
+.entry.attached {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.entry.attached > svg:first-child {
+  grid-row: 1 / 3;
+  color: var(--faint);
+}
+
+.entry.attached .gist {
+  grid-column: 2;
+}
+
+.entry.attached .icon {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  opacity: 0;
+}
+
+.entry.attached:hover .icon,
+.entry.attached[data-selected] .icon {
+  opacity: 1;
+}
+
+/* People: a head as Tasks' and the calendar's, with the field to find someone, then one line each, the one picked shown in the panel beside. */
+.contacts {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.contacts-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.contacts-head h1 {
+  flex: 1 0 auto;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title);
+  letter-spacing: var(--display-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contacts-head h1 .muted {
+  margin-left: var(--s1);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.contacts-find {
+  flex: 0 1 360px;
+}
+
+.contacts-find input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.contacts .list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.contacts .empty {
+  flex: 1;
+}
+
+.row.contact {
+  /* The numbers get the same room in every row, so the places line up. */
+  grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
+}
+
+.row.contact .who {
+  container: contact-who / inline-size;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.row.contact .who strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.row.contact .who span,
+.row.contact .place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row.contact .date {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Narrow, a contact's line keeps their name, address and numbers. */
+@container (max-width: 759px) {
+  .row.contact {
+    grid-template-columns: auto minmax(0, 1fr) minmax(7.5em, max-content) 26px;
+  }
+
+  .row.contact .place {
+    display: none;
+  }
+}
+
+/* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
+@container contact-who (max-width: 259px) {
+  .row.contact .who span {
+    display: none;
+  }
+}
+
+.row.contact .more {
+  opacity: 0;
+}
+
+/* In Groups, a group's head, then its members set in under it. */
+.row.contact.group-head {
+  grid-template-columns: auto minmax(0, 1fr) max-content;
+  margin-top: var(--s2);
+}
+
+.row.contact.group-head:first-child {
+  margin-top: 0;
+}
+
+.group-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.row.contact.in-group {
+  padding-left: calc(var(--s3) + 24px);
+}
+
+.row.contact:hover .more,
+.row.contact[data-selected] .more {
+  opacity: 1;
+}

@@ -1,0 +1,657 @@
+/* The sidebar: accounts, folders, labels, feeds and their folders, dragging, the rail; then Settings → Advanced's file and the saved searches under the search field. */
+
+/* Sidebar: all accounts together, then each account with its folders, and Calendar and People at the foot. */
+.sidebar {
+  flex: none;
+  width: var(--sidebar-width, 232px);
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+/* The window's buttons sit at its top left; the rest of the strip moves the window. */
+.sidebar-top {
+  flex: none;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--s3);
+  -webkit-app-region: drag;
+}
+
+.sidebar-top button {
+  -webkit-app-region: no-drag;
+}
+
+.sidebar .icon:hover {
+  background: var(--sidebar-hover);
+}
+
+.sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 var(--s2) var(--s4);
+}
+
+.sidebar .item {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--s2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  text-align: left;
+}
+
+/* Over a Gmail account's labels, lined up with the folders' names. */
+.sidebar-heading {
+  padding: var(--s3) var(--s2) var(--s1) 29px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sidebar.rail .sidebar-heading {
+  display: none;
+}
+
+/* A Gmail label's tag, filled with its color where it has one. */
+.sidebar .item .label-icon[style] {
+  color: var(--label);
+  fill: color-mix(in srgb, var(--label) 35%, transparent);
+}
+
+/* Folders line up under their account's name, the user's own indented under the folder they are in. */
+.sidebar-account .item {
+  padding-left: calc(29px + var(--depth, 0) * 14px);
+}
+
+.sidebar .item svg {
+  flex: none;
+}
+
+.sidebar .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar .item:hover,
+.sidebar .item:focus-visible {
+  background: var(--sidebar-hover);
+  color: var(--fg);
+}
+
+.sidebar .item.on {
+  background: var(--selected);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.sidebar .item.on svg,
+.sidebar .item.on .count {
+  color: var(--accent);
+}
+
+.sidebar-account {
+  margin-top: var(--s4);
+}
+
+/* A folder of feeds, with the chevron that folds it in the space before its icon. */
+.feed-folder {
+  position: relative;
+}
+
+.feed-folder > .fold {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.feed-folder > .fold:hover {
+  color: var(--fg);
+}
+
+.feed-folder > .fold .chevron {
+  transition: transform var(--fast);
+}
+
+.feed-folder > .fold[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.sidebar.rail .feed-folder > .fold {
+  display: none;
+}
+
+/* A feed dragged: onto a folder, which lights up, or out of its folder, below the line, which does. */
+.feed-folder.drop-into > .item {
+  background: var(--accent-ring);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.feed-tree {
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+}
+
+.feed-tree.drop-into {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+
+.sidebar-account + .sidebar-account {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin-bottom: 2px;
+}
+
+.account-head .toggle {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s1);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.account-head .toggle:hover {
+  background: var(--sidebar-hover);
+}
+
+.account-head .chevron {
+  flex: none;
+  color: var(--faint);
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.account-head .toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* An account's settings show on hover, or as they get focus from the keyboard. */
+.account-head .icon {
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+.account-head:hover .icon,
+.account-head .icon:focus-visible {
+  opacity: 1;
+}
+
+/* An account that can't be reached: always there, unlike its settings. */
+.offline-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--sidebar-hover);
+  color: var(--muted);
+}
+
+.offline-sign:hover {
+  color: var(--fg);
+}
+
+.offline-sign.catching-up svg {
+  animation: spin 1.2s linear infinite;
+}
+
+/* Dragging an account or a folder: a line shows where it goes, and it fades where it was. */
+.sidebar .dragged {
+  opacity: 0.4;
+}
+
+.sidebar .item.drop-before,
+.sidebar .item.drop-after {
+  position: relative;
+}
+
+.sidebar .item.drop-before::after,
+.sidebar .item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: var(--s2);
+  right: var(--s2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.sidebar .item.drop-before::after {
+  top: -1px;
+}
+
+.sidebar .item.drop-after::after {
+  bottom: -1px;
+}
+
+.sidebar .item.drop-into {
+  background: var(--accent-ring);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.sidebar-account.drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.sidebar-account.drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+/* Without All accounts, Add account heads the list, its × showing on hover as an account's settings do. */
+.sidebar-add {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sidebar-add .item {
+  flex: 1;
+}
+
+.sidebar-add .icon {
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+.sidebar-add:hover .icon,
+.sidebar-add .icon:focus-visible {
+  opacity: 1;
+}
+
+/* All accounts comes first, at the top of the list. */
+.sidebar-account.sidebar-together {
+  margin-top: 0;
+}
+
+.badge.together {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Calendar and People stay in view below the accounts and feeds, which scroll above them. */
+.sidebar-foot {
+  flex: none;
+  padding: var(--s2);
+  border-top: 1px solid var(--line);
+}
+
+/* The sidebar as icons: each row its icon alone, its name on hover, and what is unread on the icon. */
+.sidebar.rail .sidebar-top {
+  justify-content: center;
+  padding: 0;
+}
+
+/* The window's buttons sit where the button to hide the sidebar would, which ⌃⌘S does as well. */
+.electron .sidebar.rail .sidebar-top button {
+  display: none;
+}
+
+.electron > .sidebar.rail ~ .content .top {
+  padding-left: calc(92px - var(--sidebar-width));
+}
+
+.sidebar.rail .sidebar-list {
+  padding: 0 var(--s2) var(--s4);
+  scrollbar-width: none;
+}
+
+.sidebar.rail .item,
+.sidebar.rail .sidebar-account .item {
+  position: relative;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  gap: 0;
+}
+
+.sidebar.rail .name,
+.sidebar.rail .chevron,
+.sidebar.rail .item .alert,
+.sidebar.rail .account-head .icon,
+.sidebar.rail .sidebar-calendar .icon,
+.sidebar.rail .sidebar-add .icon,
+.sidebar.rail .feeds-divider {
+  display: none;
+}
+
+.sidebar.rail .account-head {
+  flex-direction: column;
+  height: auto;
+}
+
+.sidebar.rail .account-head .toggle {
+  flex: none;
+  position: relative;
+  width: 100%;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.rail .count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 9px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.sidebar.rail .item.on .count {
+  color: var(--accent-fg);
+}
+
+/* An account's initial on its color, in the avatars' tints. */
+.badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font: 700 10px/1 var(--font);
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+}
+
+/* The feeds are not an account: set further apart, their badge an outline in the orange feeds are known by. */
+.sidebar-account.sidebar-feeds {
+  margin-top: var(--s5);
+  padding-top: var(--s3);
+  border-top: 1px dashed var(--line);
+}
+
+/* All feeds, Unread and Starred gather the feeds below them, which this line sets apart. */
+.feeds-divider {
+  margin: var(--s2) var(--s2) var(--s2) 29px;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+.badge.feeds {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px hsl(24 90% 52%);
+  color: hsl(24 90% 48%);
+}
+
+/* A site's icon, where the feed would show the feeds' own. */
+.feed-icon {
+  flex: none;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+/* Managing feeds: each one a row, to rename in place. */
+.feed-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.feed-row[aria-busy] {
+  opacity: 0.6;
+}
+
+.feed-about {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.feed-about input {
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-weight: 600;
+  outline: 0;
+}
+
+.feed-about input:hover,
+.feed-about input:focus {
+  border-color: var(--line);
+  background: var(--bg);
+}
+
+.feed-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+}
+
+.imported {
+  margin-top: var(--s4);
+  line-height: 1.55;
+}
+
+.imported ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+}
+
+.feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.feed-actions a.ghost {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Settings → Advanced: importing and exporting the settings file, at the right as a setting's control is. */
+.settings-file-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-left: auto;
+}
+
+.settings-file-actions a.ghost {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar .item .alert {
+  flex: none;
+  color: var(--danger);
+}
+
+.badge.large {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  font-size: 17px;
+}
+
+.icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.icon:hover,
+.icon:focus-visible {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.icon.small {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
+
+.compose {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: var(--s1);
+  padding: var(--s2) 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.compose:hover,
+.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 0 1 360px;
+  min-width: 160px;
+  padding: 0 6px 0 var(--s3);
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.search input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+}
+
+/* The saved searches below the field, as it is typed in. */
+.search-saved {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--raised);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: drop var(--fast) var(--ease-out);
+}
+
+.search-saved [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 6px var(--s3);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  cursor: default;
+}
+
+.search-saved [role='option'].on {
+  background: var(--selected);
+}
+
+.search-saved .name {
+  flex: none;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* Saved and Recent, over theirs. */
+.search-saved .search-head {
+  padding: var(--s2) var(--s3) 2px;
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-saved .term {
+  flex: none;
+  color: var(--fg);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.search-saved .hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-saved .query.recent {
+  color: var(--fg);
+}
+
+.search-saved .query {
+  overflow: hidden;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+main {
+  flex: 1;
+  overflow: auto;
+}

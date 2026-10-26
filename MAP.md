@@ -67,7 +67,7 @@ The UI's files are named by their folder in `ui/src/` in the same way:
   `feeds.ts` (their menus and commands), `useCalendar.tsx`, `useTasks.tsx`, `useBooking.ts`, `windows.ts` (windows of
   their own, `dispatch:` links to what shows), `outbox.ts` (what waits offline) and `tours.tsx`. The tests of the
   whole window are `App*.test.tsx`, by what they test, with what they share in `test/app.tsx`. `ui/src/api.ts` has the
-  types shared with the server and one function per route. `ui/src/styles.css` styles everything.
+  types shared with the server and one function per route. `ui/src/styles.css` styles everything, through a file per part of the app in `ui/src/styles/`, in the order they apply (`base.css` has the tokens and the dark scheme).
 
 ## Mail
 
@@ -215,7 +215,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
   `commandWords.ts` (`ALSO`, by command ID: a new command gets a line there). Finding by meaning, word groups in English
   and German, near spellings and the ranking: `meaning.ts` (`rank`, `WORDS`), which Settings' search uses too.
   Text is folded for matching one way everywhere (case, accents, ß as ss, æ, ø, ł, ligatures; ae, oe, ue for ä, ö, ü as typed): `server/fold.js` (`fold`, `foldMap`, `variants`, `has`), which the mail copy's index and search (`mail/cache.js`, `mail/query.js`), filters (`mail/rules.js`), `meaning.ts`, find (`compose/find.ts`) and the lists of people, tasks, searches and shortcuts use.
-- Settings window: opened by ⌘,, the palette, the menu and the row at the foot of the sidebar (`mail/Sidebar.tsx`, `onSettingsWindow`); `settings/Settings.tsx` (sections in `GROUPS`, under headings, the section's title and × staying put as it scrolls (`.settings-body` in `styles.css`), filmed by `scripts/demo/examples/settings-window.js`; every field, button, choice and checkbox alike through the `.settings-body` controls in `styles.css`; each setting's name at the left and its control at the right: `Switch`, and `Choice` as a row of buttons or, where `asMenu` finds it says too much, a menu; something on or off for each of several (accounts, languages) a `Switch` a row, measured section by section by `settings-controls.js`; lists (accounts, saved searches, send-as addresses, snippets, templates) as `.settings-card`s, what adds one their last row (`.settings-card-add`); the search field finds settings through `INDEX` and `findSettings`: a new setting gets a line there; General, Notifications, Appearance, Advanced (`AdvancedSettings`), Views, Feeds (`FeedSettings` in `settings/Feeds.tsx`); Calendars, Tasks and Address books are `CalendarSettings`, `TaskListSettings` and `AddressBookSettings`, each an account's group above a card of its lines, from `settings/Connections.tsx` (`Connection`, `Offer`, `LineSwitch`)), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
+- Settings window: opened by ⌘,, the palette, the menu and the row at the foot of the sidebar (`mail/Sidebar.tsx`, `onSettingsWindow`); `settings/Settings.tsx` (sections in `GROUPS`, under headings, the section's title and × staying put as it scrolls (`.settings-body` in `styles/settings.css`), filmed by `scripts/demo/examples/settings-window.js`; every field, button, choice and checkbox alike through the `.settings-body` controls in `styles/settings.css`; each setting's name at the left and its control at the right: `Switch`, and `Choice` as a row of buttons or, where `asMenu` finds it says too much, a menu; something on or off for each of several (accounts, languages) a `Switch` a row, measured section by section by `settings-controls.js`; lists (accounts, saved searches, send-as addresses, snippets, templates) as `.settings-card`s, what adds one their last row (`.settings-card-add`); the search field finds settings through `INDEX` and `findSettings`: a new setting gets a line there; General, Notifications, Appearance, Advanced (`AdvancedSettings`), Views, Feeds (`FeedSettings` in `settings/Feeds.tsx`); Calendars, Tasks and Address books are `CalendarSettings`, `TaskListSettings` and `AddressBookSettings`, each an account's group above a card of its lines, from `settings/Connections.tsx` (`Connection`, `Offer`, `LineSwitch`)), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
   (`toNotify` with the VIPs, `previewOf`, `snoozeUntil`, `badgeOf`), shown by `main.js` (`notify`, `badge`), its buttons the
   server's `mailAction`, taken back once read (`server/notified.js`, `withdrawRead` in `index.js`, `withdraw` in `main.js`);
   VIPs added in `Vips` in `settings/Settings.tsx` and `setVip` in `app/usePeople.tsx`; events' reminders, several each, those
@@ -230,7 +230,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
   Focus back where it was when the palette, a dialog or a right-click's menu closes: `focusBack.ts` (`focusBack`, set
   going in `App.tsx` and `compose/ComposeWindow.tsx`; `commandRan`). Zoom, ⌘+, ⌘− and ⌘0: `main.js` (`zoomBy`, `sized`, in
   View in `setMenu`), the keys reserved in `keys.ts` (`ZOOM`). More contrast and forced colors: `@media
-  (prefers-contrast: more)` and `(forced-colors: active)` near the top of `styles.css`.
+  (prefers-contrast: more)` and `(forced-colors: active)` in `styles/base.css`.
 - Appearance and theme: `mail/appearance.ts`; splash: `splash.ts` and `ui/index.html`; tooltips: `components/Tooltip.tsx`;
   toolbar buttons: `mail/Toolbar.tsx` (`fitting`: what the toolbar leaves out as room runs short).
 
@@ -238,7 +238,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
 
 - Code license: `LICENSE` (AGPL-3.0-or-later), `NOTICE` (scope and separate data licenses), `package.json`.
   `/source` in `server/index.js` links to the corresponding source (`DISPATCH_SOURCE_URL` for modified deployments),
-  from `ui/src/settings/About.tsx` (About Dispatch, the `about` menu/palette command; `.about` in `styles.css`, the app's existing
+  from `ui/src/settings/About.tsx` (About Dispatch, the `about` menu/palette command; `.about` in `styles/sheets.css`, the app's existing
   `assets/icon.svg`; filmed by `scripts/demo/examples/about-dispatch.js`) and all public `calendar/bookpage.js` pages;
   `deploy/nginx.conf` passes that public offer through. Mail settings stay in `settings/Settings.tsx`.
 

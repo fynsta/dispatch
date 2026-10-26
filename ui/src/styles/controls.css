@@ -1,0 +1,834 @@
+/* Controls used across the app (choices, rows, checkboxes), files dragged, confirming, warnings before a link, and the event editor. */
+
+/* The section's own settings a line apart, each with what it does below it; not the first under a title, nor the fields
+ * of a form such as the Dispatch server's. */
+.settings-body > * > div.stacked,
+.settings-body > * > .switch,
+.settings-body .dictation-settings > div.stacked,
+.settings-body .dictation-settings > .switch {
+  margin-top: var(--s5);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+.settings-body h2 + .stacked,
+.settings-body h2 + .switch,
+.settings-body h3 + .stacked,
+.settings-body h3 + .switch,
+.settings-body h3 + p + div.stacked,
+.settings-body > * > .setting-warning + .stacked {
+  margin-top: var(--s5);
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A choice beside its name, at the right as a switch is; a menu as wide as what it says. */
+.settings-body div.stacked.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.settings-body div.stacked.inline > span {
+  margin-bottom: 0;
+}
+
+.settings-body div.stacked.inline > :is(select, .choice) {
+  width: auto;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.settings-body .hint {
+  margin-top: var(--s2);
+}
+
+/*
+ * Settings' controls, every section alike: a field, a button and a few values to pick from all 36px high, with the same
+ * border, corners and ring as they get focus; a checkbox or radio button 16px, in the accent once on.
+ */
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  outline: 0;
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+}
+
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select) {
+  height: 36px;
+  padding: 0 var(--s3);
+}
+
+.settings-body textarea,
+.settings-body label.stacked textarea {
+  padding: var(--s2) var(--s3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.settings-body :is(input, select, textarea)::placeholder {
+  color: var(--faint);
+}
+
+.settings-body :is(input, select, textarea):hover:not(:focus, :disabled) {
+  border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
+}
+
+.settings-body :is(input, select, textarea):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* A calendar's name in Settings → Calendars reads as its name, a field only under the pointer or once clicked. */
+.settings-body .connections .feed-about input {
+  height: 28px;
+  margin-left: -7px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+
+.settings-body .connections .feed-about input:hover:not(:focus) {
+  border-color: var(--line);
+}
+
+.settings-body .connections .feed-about input:focus {
+  background: var(--bg);
+}
+
+.settings-body :is(.ghost, .primary) {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--text);
+  white-space: nowrap;
+}
+
+.settings-body .ghost.small {
+  height: 30px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+}
+
+.settings-body .choice {
+  padding: 3px;
+}
+
+.settings-body .choice [role='radio'] {
+  height: 30px;
+  padding: 0 var(--s3);
+}
+
+.settings-body input:is([type='checkbox']:not([role='switch']), [type='radio']) {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  border-radius: 4px;
+  background: var(--bg);
+  transition: background var(--fast) ease, border-color var(--fast) ease;
+}
+
+.settings-body input[type='radio'] {
+  border-radius: 50%;
+}
+
+.settings-body input:is([type='checkbox'], [type='radio']):checked:not([role='switch']) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.settings-body input[type='checkbox']:checked:not([role='switch'])::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--accent-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.settings-body input[type='radio']:checked::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-fg);
+}
+
+.settings-body input:is([type='checkbox']:not([role='switch']), [type='radio']):focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body input:is([type='checkbox'], [type='radio']):disabled {
+  opacity: 0.5;
+}
+
+/*
+ * A list in Settings, such as the accounts, saved searches, send-as addresses and snippets: a card of rows a line apart,
+ * on a tint of its own so that their fields stand out, with what adds one as its last row.
+ */
+.settings-body {
+  --card: color-mix(in srgb, var(--sidebar) 70%, var(--raised));
+  --radius-card: 10px;
+}
+
+.settings-card {
+  margin-top: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.settings-card > * {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+}
+
+.settings-card > * + * {
+  border-top: 1px solid var(--line);
+}
+
+/* A row to open, such as an account: the whole row lights up under the pointer. */
+.settings-card > button:hover {
+  background: var(--hover);
+}
+
+.settings-card-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  color: var(--accent);
+  font-weight: 500;
+  text-align: left;
+}
+
+.settings-card-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.settings-card + h3 {
+  margin-top: var(--s7);
+}
+
+/* A checkbox or radio button and what it says, side by side, wherever in Settings it is. */
+.settings-body label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* A snippet's name, ; and all, as one field. */
+.settings-body .snippet-edit .name {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-left: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.settings-body .snippet-edit .name:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body .snippet-edit .name input {
+  height: 34px;
+  padding: 0 var(--s3) 0 2px;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* Files dragged over the composer, or over the window with none open: where they go, all over it. */
+.composer.files-over::after,
+.files-over {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--raised));
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.composer.files-over::after {
+  content: attr(data-drop);
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+}
+
+.files-over {
+  position: fixed;
+  inset: var(--s3);
+  z-index: 30;
+  border-radius: var(--radius-lg);
+}
+
+/* Conversations dragged together: how many, by the pointer. */
+.drag-count {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A color before a palette item's name; None is a ring. */
+.palette-item > span.dot:first-child {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.palette-item > .dot[data-none] {
+  border: 1.5px solid var(--muted);
+}
+
+.palette-item > .dot + span {
+  flex: 1;
+}
+
+/* Confirm: a short question over its two answers. */
+.sheet.confirm {
+  width: min(420px, 92vw);
+}
+
+/* For what can't be taken back across several accounts: its title and warning in red. */
+.sheet.confirm.careful {
+  width: min(480px, 92vw);
+}
+
+.sheet.confirm.careful .confirm-actions button {
+  white-space: nowrap;
+}
+
+.sheet.confirm.careful h2,
+.sheet.confirm .warning {
+  color: var(--danger);
+}
+
+.sheet.confirm .warning {
+  font-weight: 600;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s3);
+}
+
+/* A warning's dialogs, before a doubtful link opens and before a warning goes for good: their title and top edge red. */
+.sheet.confirm.alarm {
+  width: min(540px, 92vw);
+  border-top: 6px solid var(--danger);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent),
+    0 24px 60px rgb(0 0 0 / 35%);
+}
+
+.sheet.confirm.alarm h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--danger);
+}
+
+.sheet.confirm.alarm .confirm-actions {
+  flex-wrap: wrap;
+}
+
+.link-goes {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Where it goes, its site large and the rest of the address small. */
+.link-where {
+  margin: var(--s1) 0 var(--s3);
+  overflow-wrap: anywhere;
+}
+
+.link-where .site {
+  font-size: calc(var(--text-lg) * 1.4);
+  font-weight: 700;
+}
+
+.link-where .rest,
+.link-status .rest {
+  color: var(--muted);
+}
+
+.link-why {
+  margin-bottom: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.link-why p {
+  margin: 0;
+}
+
+.link-why p + p {
+  margin-top: var(--s1);
+}
+
+/* The warning's way to go for good, at its end. */
+.caution-dismiss {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Where the link under the pointer goes, beside the pointer. */
+.link-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(560px, 90vw);
+  pointer-events: none;
+}
+
+.link-status {
+  margin: 0;
+  padding: 3px var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 15%);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link-status .site {
+  font-weight: 600;
+}
+
+/* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
+   as wide as the sheet with its key at the end. */
+.sheet.confirm.which .confirm-actions {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: var(--s2);
+}
+
+.sheet.confirm.which .confirm-actions button {
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.sheet.confirm.which .confirm-actions .ghost {
+  border-color: var(--line);
+}
+
+/* Making and changing events: the line that reads a new one, the editor, and what the event view and the grid add. */
+.quick-event-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.quick-event-read .quick-event-what {
+  font-weight: 600;
+}
+
+.quick-event-read svg {
+  vertical-align: -2px;
+}
+
+.sheet.event-editor {
+  --event: var(--accent);
+  width: min(520px, 92vw);
+  display: flex;
+  flex-direction: column;
+  padding: var(--s6) var(--s6) var(--s5);
+  border-top: 4px solid var(--event);
+}
+
+.event-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.event-editor-kind {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The calendar, as a pill in its color. */
+.event-calendar-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--s2) 3px var(--s3);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--event) 14%, var(--raised));
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.event-calendar-pick .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+.event-calendar-pick select {
+  appearance: none;
+  padding: 0 14px 0 0;
+  margin-right: -14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-calendar-pick select:disabled {
+  margin-right: 0;
+  padding-right: 0;
+  cursor: default;
+  opacity: 1;
+}
+
+.event-calendar-pick svg {
+  pointer-events: none;
+  color: var(--muted);
+}
+
+.event-editor .event-title-input {
+  margin: var(--s3) 0 var(--s2);
+  padding: var(--s1) 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: 800 22px / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+}
+
+.event-editor .event-title-input::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* Each row: an icon for what it is, and its field, which looks like text until it is pointed at. */
+.event-row {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--s3);
+  align-items: start;
+  padding: var(--s1) 0;
+}
+
+.event-row-icon {
+  display: flex;
+  justify-content: center;
+  padding-top: 9px;
+  color: var(--muted);
+}
+
+.event-row-field {
+  min-width: 0;
+}
+
+.event-editor .event-row-field > input,
+.event-editor .event-row-field > select,
+.event-editor .event-row-field > textarea,
+.event-editor .event-row-field .address input,
+.event-editor .event-when-line input {
+  width: 100%;
+  padding: 7px var(--s2);
+  margin-left: calc(-1 * var(--s2));
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.event-editor .event-row-field > :is(input, select, textarea):hover,
+.event-editor .event-row-field .address input:hover,
+.event-editor .event-when-line input:hover {
+  background: var(--chip);
+}
+
+.event-editor .event-row-field > :is(input, select, textarea):focus,
+.event-editor .event-row-field .address input:focus,
+.event-editor .event-when-line input:focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.event-editor .event-row-field .address {
+  display: flex;
+}
+
+/* Guests as chips, with the field after them on their line. */
+.event-editor .event-row-field .address input {
+  flex: 1;
+  width: auto;
+}
+
+.event-editor .event-row-field .recipient + input {
+  margin-left: 0;
+}
+
+.event-editor textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.event-repeat-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s1);
+}
+
+.event-editor .event-repeat-line :is(select, input) {
+  padding: 7px var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.event-editor .event-repeat-line > select:first-child {
+  margin-left: calc(-1 * var(--s2));
+}
+
+.event-editor .event-repeat-line :is(select, input):hover {
+  background: var(--chip);
+}
+
+.event-editor .event-repeat-line :is(select, input):focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.event-repeat-count {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.event-editor .event-repeat-count input {
+  width: 64px;
+}
+
+.event-when-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s1);
+}
+
+.event-editor .event-when-line input {
+  width: auto;
+  margin-left: 0;
+  font-weight: 600;
+}
+
+.event-editor .event-when-line input:first-child {
+  margin-left: calc(-1 * var(--s2));
+}
+
+.event-when-to {
+  color: var(--muted);
+}
+
+.event-when-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.event-editor label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.event-row > .event-row-field > label.check {
+  padding: 7px 0;
+}
+
+.event-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.event-zone select {
+  max-width: 220px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-zone select:hover {
+  color: var(--fg);
+}
+
+.event-editor .error {
+  margin: var(--s2) 0 0 32px;
+}
+
+.event-editor .confirm-actions {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+/* An event that can be dragged moves; its bottom edge changes how long it is. */
+.event.movable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.event.dragging {
+  z-index: 3;
+  cursor: grabbing;
+  opacity: 0.85;
+  box-shadow: var(--shadow);
+}
+
+.event-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+/* The editor's menus and pickers say what they hold, not that they are menus, until pointed at. */
+.event-editor .event-row-field > select,
+.event-zone select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.event-editor input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.event-editor input:hover::-webkit-calendar-picker-indicator,
+.event-editor input:focus::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+}
+
+/* The meeting link: one given, or one Google or Microsoft make. */
+.event-made-link {
+  margin: 0;
+  padding: 7px 0;
+}
+
+.event-made-link a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.event-make-link {
+  display: block;
+  margin-top: 2px;
+}
+
+/* While an event is dragged it stays, faded, where it was, and a ghost shows where it goes and when; held with ⌥, it is copied. */
+.event.dragged-from {
+  opacity: 0.35;
+}
+
+.event.ghost {
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--event) 28%, var(--bg));
+}
+
+.event.ghost.copying {
+  outline: 2px dashed var(--event);
+  outline-offset: -1px;
+}
+
+.event.ghost .event-when,
+.event.making-event .event-when,
+.event.dragging .event-when {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Empty time dragged over, which becomes a new event when let go. */
+.day-column.making {
+  cursor: ns-resize;
+}
+
+.event.making-event {
+  left: 0;
+  right: 4px;
+  z-index: 2;
+  pointer-events: none;
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  box-shadow: var(--shadow);
+}

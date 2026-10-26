@@ -1,0 +1,530 @@
+/* The reader: messages on their page, conversations by time, tree or lanes, certificates and signatures, pictures, dark mail, quotes. */
+
+/* Reader: the message on a centred page. */
+.page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: var(--s8) var(--s7) 80px;
+}
+
+.page h1 {
+  font: 800 var(--headline)/1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  margin: 0 0 var(--s5);
+  text-wrap: balance;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who > div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.who .via,
+.who .to-group,
+.who .unsubscribe {
+  margin-left: var(--s2);
+}
+
+.who .unsubscribe {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.meta time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* By time: above a message that answers another than the one before it, which one, a click away. */
+.in-reply-to {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  margin: var(--s4) 0 calc(-1 * var(--s3));
+  padding: 2px 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.in-reply-to + .message {
+  border-top: 0;
+}
+
+.in-reply-to .to {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.in-reply-to .snippet {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.in-reply-to:hover .snippet {
+  color: var(--fg);
+}
+
+/* As a tree: a reply under what it answers, indented by how deep it is, with a rule down its left. */
+.message[data-depth] {
+  margin-left: calc(var(--depth) * var(--s5));
+  padding-left: var(--s4);
+  border-left: 2px solid var(--line);
+}
+
+/* In lanes: by time, a branch set in and ruled in a colour of its own, none the accent that marks the message N and P are on. */
+.message[data-lane] {
+  margin-left: calc(var(--lane) * var(--s5));
+  padding-left: var(--s4);
+  border-left: 3px solid var(--rail, var(--line));
+}
+
+.message[data-lane='1'] {
+  --rail: hsl(265 45% 58%);
+}
+
+.message[data-lane='2'] {
+  --rail: hsl(160 45% 40%);
+}
+
+.message[data-lane='3'] {
+  --rail: hsl(30 70% 48%);
+}
+
+/* A message's own Reply, Reply all and Forward, beside its time. */
+.message-actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+.conversation {
+  margin-top: var(--s2);
+}
+
+.message {
+  display: block;
+  padding: var(--s5) 0;
+  border-top: 1px solid var(--line);
+}
+
+.message:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.meta[data-toggles] {
+  cursor: pointer;
+}
+
+/* A message already read, folded to one line until it is clicked. */
+.message.folded {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3) 0;
+  text-align: left;
+  color: var(--muted);
+}
+
+.message.folded:first-child {
+  padding-top: 0;
+}
+
+.message.folded strong {
+  flex: none;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.message.folded:hover strong {
+  color: var(--accent);
+}
+
+.message.folded .snippet {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.message .mail-frame,
+.message .plain {
+  margin-top: var(--s5);
+}
+
+.images-off {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.images-off .link {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.images-off .link:hover {
+  text-decoration: underline;
+}
+
+/* How many trackers were blocked, which ones when pointed at. */
+.images-off .trackers {
+  cursor: default;
+  white-space: nowrap;
+}
+
+.images-off > span + .trackers::before {
+  content: '·';
+  margin-right: var(--s2);
+}
+
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.caution p {
+  margin: 0;
+}
+
+/* An account's S/MIME certificate, in its settings. */
+.certificate-what {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  margin: 0 0 var(--s2);
+}
+
+.certificate-what svg {
+  flex: none;
+  align-self: center;
+  color: var(--accent);
+}
+
+.certificate .switch {
+  margin: var(--s3) 0 0;
+}
+
+/* An account's certificate and PGP key, in Advanced, one account at a time. */
+.account-keys {
+  margin-bottom: var(--s3);
+}
+
+.account-keys > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.muted.block {
+  display: block;
+}
+
+/* The identities in the Keychain, one to use. */
+.keychain-identities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.keychain-identities li {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.keychain-identities li > span {
+  flex: 1;
+}
+
+.keychain-identities svg {
+  flex: none;
+  color: var(--accent);
+}
+
+/* A PGP key's fingerprint, in groups of four, to compare by eye. */
+.certificate .fingerprint {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.02em;
+}
+
+/* Who signed a message, and that it was encrypted, when that holds. */
+.secured {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  font-size: var(--text-sm);
+}
+
+.signed-mark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 4px;
+  color: var(--accent);
+}
+
+.secured > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.secured svg {
+  color: var(--accent);
+}
+
+.caution-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.avatar {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--text);
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+}
+
+.avatar.feed-avatar {
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* A site's icon shows at once, at its own size, where a person's picture waits to have loaded over their letters. */
+.avatar.feed-avatar img {
+  position: static;
+  width: 20px;
+  height: 20px;
+  opacity: 1;
+}
+
+.avatar.small {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+/* The picture stays hidden until it has loaded, so a person without one keeps the initials. */
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.avatar img.loaded {
+  opacity: 1;
+}
+
+.mail-frame {
+  position: relative;
+  margin-top: var(--s6);
+}
+
+.mail {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Original or dark colours for HTML mail in the dark scheme, shown while the pointer is on the mail. */
+.colours {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+
+.mail-frame:hover .colours,
+.colours:focus-visible {
+  opacity: 1;
+}
+
+.colours:hover {
+  color: var(--fg);
+}
+
+/* ••• below a reply, for the earlier messages it quotes, as Gmail has it. */
+.trimmed {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 18px;
+  margin-top: var(--s3);
+  border-radius: var(--radius);
+  background: var(--hover);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
+  transition: background var(--fast), color var(--fast);
+}
+
+.trimmed:hover,
+.trimmed[aria-expanded='true'] {
+  color: var(--fg);
+}
+
+.plain {
+  margin-top: var(--s6);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  line-height: 1.65;
+}
+
+.plain a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.attachment {
+  display: inline-flex;
+  align-items: center;
+}
+
+.file.arriving {
+  color: var(--muted);
+}
+
+.file .spinner.inline {
+  margin-right: 0;
+}
+
+a.file:hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.save-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.save-all:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+
+.reply-hint {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: var(--s7);
+  padding: 14px var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: left;
+  transition: border-color var(--fast) ease, color var(--fast) ease;
+}
+
+.reply-hint:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.hints {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: var(--s5);
+  height: 32px;
+  padding: 0 var(--s7);
+  font-size: 11.5px;
+  color: var(--faint);
+  border-top: 1px solid var(--line);
+  /* In a narrow window beside the sidebar, the last hints give way whole: each fills the bar's height, so one that
+     doesn't fit wraps to a row below the edge instead of being cut off in the middle of a word. */
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hints > * {
+  line-height: 31px;
+}
+
+.hints kbd {
+  margin-right: 6px;
+}

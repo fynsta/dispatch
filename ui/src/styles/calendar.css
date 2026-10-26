@@ -1,0 +1,801 @@
+/* The calendar: its views, a day's hours, a month, an event opened, the day beside the mail. */
+
+/* The calendar, in place of the list: its title and ways about it, then a week or day of hours, or the agenda, with the
+   event opened beside it. Each event is tinted with its calendar's color, set inline as --event. */
+.calendar {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The title keeps its room, and the ways about go under it when the window is narrow. */
+.calendar-head h1 {
+  flex: 1 0 auto;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title);
+  letter-spacing: var(--display-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--chip);
+}
+
+.segmented button {
+  height: 26px;
+  padding: 0 var(--s3);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.calendar-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.calendar-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--muted);
+  text-align: center;
+}
+
+.calendar-empty p {
+  margin: 0;
+}
+
+.calendar-note {
+  padding: var(--s2) var(--s4);
+}
+
+.week {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.week-head,
+.week-grid {
+  display: grid;
+  grid-template-columns: 52px repeat(var(--days, 7), minmax(0, 1fr));
+}
+
+.week.days-1 {
+  --days: 1;
+}
+
+.week-head {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.week-day {
+  min-width: 0;
+  padding: var(--s2) var(--s1) var(--s1);
+  border-left: 1px solid var(--line);
+}
+
+.week-day .weekday {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.week-day .date {
+  margin-left: var(--s1);
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+
+.week-day.today .date {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.week-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.hours {
+  position: relative;
+}
+
+.hours span {
+  position: absolute;
+  right: var(--s2);
+  transform: translateY(-50%);
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+/* A day's hours: a line every hour, events placed by the minute. */
+.day-column {
+  position: relative;
+  border-left: 1px solid var(--line);
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+
+.event {
+  --event: var(--accent);
+  position: absolute;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* From the top, as an event too small for its text cuts what comes last, not its title. */
+  justify-content: flex-start;
+  padding: 2px 6px;
+  border-left: 3px solid var(--event);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--event) 16%, var(--bg));
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.event:hover {
+  background: color-mix(in srgb, var(--event) 24%, var(--bg));
+}
+
+.event.selected {
+  outline: 2px solid var(--event);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.event.short {
+  flex-direction: row;
+  align-items: center;
+  padding-block: 0;
+}
+
+.event-title {
+  max-width: 100%;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-when {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Not going, maybe and called off, each told apart from what is on. */
+.event.declined,
+.agenda-row.declined {
+  opacity: 0.55;
+}
+
+.event.declined .event-title,
+.event.cancelled .event-title,
+.agenda-row.declined .agenda-what,
+.agenda-row.cancelled .agenda-what {
+  text-decoration: line-through;
+}
+
+/* Called off but still in the calendar, as Outlook keeps it: hollow, its outline dashed, until it is removed. */
+.event.cancelled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.event.cancelled:not(.selected) {
+  outline: 1px dashed color-mix(in srgb, var(--event) 60%, transparent);
+  outline-offset: -1px;
+}
+
+.agenda-row.cancelled {
+  color: var(--muted);
+}
+
+.event.tentative {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 16%, var(--bg)) 0 6px, var(--bg) 6px 12px);
+}
+
+/* The time an invitation asks for, over the day it is on. */
+.event.proposed {
+  --event: var(--accent);
+  left: 0;
+  right: 4px;
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--danger);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.now-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.all-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--s1);
+}
+
+.all-day-event {
+  position: static;
+  width: 100%;
+  padding: 1px 6px;
+}
+
+/* A month: its weeks share the height, and each day shows what is on it, as much as fits. */
+.month {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.month-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.month-head span {
+  padding: var(--s2) var(--s2) var(--s1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.month-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.month-day {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 4px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.month-day:nth-child(7n + 1) {
+  border-left: 0;
+}
+
+/* The days its weeks take from the months beside it. */
+.month-day.other {
+  background: color-mix(in srgb, var(--chip) 45%, transparent);
+}
+
+.month-day.over {
+  background: var(--hover);
+}
+
+.month-date {
+  flex: none;
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: var(--pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.month-day.other .month-date {
+  color: var(--faint);
+}
+
+.month-date:hover {
+  background: var(--hover);
+}
+
+.month-day.today .month-date {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.month-event {
+  position: static;
+  flex: none;
+  width: 100%;
+  height: 18px;
+  padding: 0 6px;
+}
+
+/* A timed event is its time and title after a dot of its calendar's color; one all day, a bar of it. */
+.month-event.timed {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding-left: 2px;
+  border-left: 0;
+  background: none;
+}
+
+.month-event.timed:hover {
+  background: var(--hover);
+}
+
+.month-event.timed::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+.month-event.timed .event-title {
+  font-weight: 500;
+}
+
+.month-event.timed .event-when {
+  flex: none;
+}
+
+.month-event[draggable='true'] {
+  cursor: grab;
+}
+
+.month-more {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.month-more:hover {
+  color: var(--fg);
+}
+
+.agenda {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--s2) var(--s4) var(--s8);
+}
+
+.agenda-day h3 {
+  margin: var(--s4) 0 var(--s1);
+  font-size: var(--text);
+  color: var(--muted);
+}
+
+.agenda-day.today h3 {
+  color: var(--accent);
+}
+
+.agenda-day > .muted {
+  margin: 0 0 0 var(--s2);
+}
+
+.agenda-row {
+  --event: var(--accent);
+  width: 100%;
+  display: grid;
+  grid-template-columns: 10px 128px minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: var(--s3);
+  min-height: 34px;
+  padding: 0 var(--s2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.agenda-row:hover {
+  background: var(--hover);
+}
+
+.agenda-row.selected {
+  background: var(--selected);
+}
+
+.agenda-row .dot,
+.calendar-name .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+.agenda-when {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-what,
+.agenda-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agenda-what {
+  font-weight: 600;
+}
+
+/* An event opened: beside the calendar, or in place of the day's hours in the day panel. */
+.event-detail {
+  --event: var(--accent);
+  position: relative;
+  flex: none;
+  width: var(--event-width, 340px);
+  overflow-y: auto;
+  padding: var(--s4) var(--s5) var(--s8);
+  border-left: 1px solid var(--line);
+  background: var(--sidebar);
+}
+
+.day-panel .event-detail {
+  width: auto;
+  flex: 1;
+  border-left: 0;
+  padding-inline: var(--s4);
+}
+
+.event-detail-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--s2)) var(--s1) 0;
+}
+
+.event-detail-tools .icon {
+  color: var(--muted);
+}
+
+.event-detail-tools .icon:hover {
+  color: var(--fg);
+}
+
+/* What and when, beside a bar in the calendar's color. */
+.event-detail-head {
+  padding-left: var(--s3);
+  border-left: 4px solid var(--event);
+}
+
+.event-detail-head h2 {
+  margin: 0 0 var(--s2);
+  font: 800 20px / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.event-detail-head p {
+  margin: 2px 0;
+}
+
+.event-detail-day {
+  font-weight: 600;
+}
+
+.event-detail-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-detail-repeats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.event-detail .calendar-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.event-detail .calendar-name .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.event-detail .calendar-name .tag {
+  margin-left: var(--s1);
+}
+
+/* Called off: said in red over its title, struck through, as the card above its mail says it. */
+.event-detail-head .event-detail-state {
+  margin: 0 0 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.event-detail-head h2.cancelled {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.event-detail .join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  margin-top: var(--s5);
+  padding: 9px var(--s3);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.event-detail .join:hover {
+  filter: brightness(1.08);
+}
+
+/* Remove from calendar, where Join is for a meeting still on. */
+.event-detail .event-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  width: 100%;
+  margin-top: var(--s5);
+  padding: 9px var(--s3);
+  font-weight: 600;
+}
+
+/* Going? and the answer, in one row. */
+.event-going {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.event-going .segmented button {
+  min-width: 52px;
+}
+
+.event-going .segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Where, who organizes, who comes and what it says: an icon beside each. */
+.event-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: var(--s5) 0 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.event-facts > div {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+
+.event-facts dt {
+  display: flex;
+  padding-top: 1px;
+  color: var(--muted);
+}
+
+.event-facts dd {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.event-guests-count {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
+.event-detail .attendees {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-detail .attendees li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-sm);
+}
+
+.event-detail .initials {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.event-detail .attendee-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-detail .attendee-answer {
+  flex: none;
+  color: var(--muted);
+}
+
+.event-detail .answer-accepted .attendee-answer {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.event-detail .answer-declined .attendee-answer {
+  color: var(--danger);
+}
+
+.event-detail .description {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* The day beside the mail, with 0: where the person panel otherwise is. */
+.day-panel {
+  flex: none;
+  width: var(--day-width, 288px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--sidebar);
+  border-left: 1px solid var(--line);
+}
+
+.day-panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.day-panel-head .spacer {
+  flex: 1;
+}
+
+.day-panel .all-day {
+  padding: 0 var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+
+.day-panel-hours {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.day-panel-note {
+  padding: var(--s3);
+}
+
+/* In a narrow window, an event's details show over the right edge, as the person panel does. */
+@container (max-width: 927px) {
+  .calendar-body > .sash {
+    display: none;
+  }
+
+  .event-detail {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: var(--shadow);
+    animation: slide-in var(--slow) var(--ease-out);
+  }
+}
+
+.invite-clash {
+  color: var(--danger);
+}

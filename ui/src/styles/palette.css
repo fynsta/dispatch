@@ -1,0 +1,706 @@
+/* The command palette, feed items, key caps, tooltips, Show original, invitations, bounces, the mailbox's auto-reply and filters, shared mailboxes. */
+
+/* Command palette. */
+.palette {
+  width: min(620px, 92vw);
+  overflow: hidden;
+}
+
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.palette-input input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-lg);
+  color: var(--fg);
+}
+
+.palette-list {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 6px;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--s3);
+  border-radius: var(--radius);
+}
+
+.palette-item > span:first-child {
+  flex: 1;
+}
+
+.palette-item[data-selected] {
+  background: var(--selected);
+}
+
+/* The page a feed's item is about, above what the feed says of it. */
+.item-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: var(--s4);
+  padding: 5px 10px 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: background var(--fast), color var(--fast);
+}
+
+.title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.title-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.item-link .host {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.item-link:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* The page elsewhere a post is about, as Daring Fireball's linked ones are: as wide as the post, as it is what the post
+   is about. */
+.linked-page {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: background var(--fast), color var(--fast);
+}
+
+.linked-page-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.linked-page .host {
+  color: var(--fg);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.linked-page .address {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked-page-icon {
+  flex: none;
+}
+
+.linked-page:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* Before what it waits for, where a row's first span would stretch it across the row. */
+.palette-item > span.spinner {
+  flex: none;
+}
+
+.palette-item.danger {
+  color: var(--danger);
+}
+
+/*
+ * Shortcut sheet: the groups flow down balanced columns, each line what it does with its keys at the right, as key
+ * caps; the title stays while the groups scroll under it.
+ */
+.sheet.shortcuts {
+  width: min(1080px, 94vw);
+  max-height: 86vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shortcuts header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s6) var(--s7) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.shortcuts header h2 {
+  margin: 0;
+}
+
+.columns {
+  columns: 3 260px;
+  column-gap: var(--s7);
+  overflow: auto;
+  padding: var(--s4) var(--s7) var(--s6);
+}
+
+.columns section {
+  break-inside: avoid;
+  padding-top: var(--s3);
+  margin-bottom: var(--s5);
+}
+
+.columns h3 {
+  margin: 0 0 var(--s1);
+  padding: 0 var(--s2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 30px;
+  padding: 3px var(--s2);
+  border-radius: var(--radius-sm);
+  line-height: 1.35;
+}
+
+.shortcut:hover {
+  background: var(--hover);
+}
+
+.shortcut > span:first-child {
+  color: var(--fg);
+}
+
+.shortcut .caps {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 55%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.shortcut .between {
+  font-size: var(--text-xs);
+  color: var(--faint);
+  padding: 0 1px;
+}
+
+/* A key cap: raised a little off the sheet by its lower edge. */
+.shortcut kbd {
+  font-size: var(--text-xs);
+  line-height: 20px;
+  min-width: 22px;
+  padding: 0 6px;
+  white-space: nowrap;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 5%, var(--raised));
+  border-color: var(--line);
+  box-shadow: inset 0 -1.5px 0 var(--line);
+}
+
+/* What search takes is typed, not pressed. */
+.shortcut code {
+  flex: none;
+  font: 500 var(--text-sm) / 1.4 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 52px;
+  translate: -50% 0;
+  z-index: 20;
+  padding: 10px var(--s4);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  animation: rise var(--slow) var(--ease-out);
+  max-width: 80vw;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.toast button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.toast button:hover {
+  opacity: 1;
+}
+
+.toast kbd {
+  background: transparent;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  color: inherit;
+}
+
+/* Tips for icon buttons and other titled controls, drawn by Tooltip.tsx instead of the browser. */
+.tooltip {
+  position: fixed;
+  /* Laid out from the window's corner, so it is as wide as its words before it is placed. */
+  left: 0;
+  top: 0;
+  z-index: 30;
+  max-width: min(440px, calc(100vw - 16px));
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-sm);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  animation: fade var(--fast) var(--ease-out);
+}
+
+.tooltip > span {
+  min-width: 0;
+  /* Lines of their own where the title has them, as the scopes of a permission do, and long addresses broken anywhere. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tooltip kbd {
+  background: transparent;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  color: inherit;
+}
+
+/* Show original. */
+.sheet.source {
+  width: min(900px, 94vw);
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s3);
+}
+
+.source pre {
+  margin: 0;
+  max-height: 62vh;
+  overflow: auto;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--hover);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The message N and P are on, in a conversation of several. */
+.message {
+  position: relative;
+  scroll-margin-top: 60px;
+}
+
+.message[data-focused]::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: var(--s5);
+  bottom: var(--s5);
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.message.folded[data-focused]::before {
+  top: var(--s2);
+  bottom: var(--s2);
+}
+
+.message:first-child[data-focused]::before {
+  top: 0;
+}
+
+.page h1 .tag {
+  vertical-align: middle;
+  margin-left: var(--s2);
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+
+/* The time a message comes back if nobody answers, with a way to take it off. */
+.reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.reminder .ghost {
+  color: var(--accent);
+}
+
+/*
+ * A card above a message (an invitation, a guest's answer, a meeting called off, mail that came back): a tile in its
+ * colour, a label that says what kind it is, its title, lines in one size, and what can be done at the right, or under
+ * it when the reader is narrow.
+ */
+.note {
+  --tone: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  margin-top: var(--s5);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.note.danger {
+  --tone: var(--danger);
+}
+
+.note.muted {
+  --tone: var(--muted);
+}
+
+.note-tile {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tone) 10%, var(--bg));
+  color: var(--tone);
+}
+
+.note-what {
+  flex: 1;
+  min-width: 14em;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.note-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--tone);
+}
+
+.note-title strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.note-line.muted,
+.note-gone {
+  color: var(--muted);
+}
+
+.note-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.note-gone {
+  font-size: var(--text-sm);
+}
+
+.note-actions .spinner {
+  width: 12px;
+  height: 12px;
+}
+
+/* A meeting called off, struck through. */
+.invite.cancelled .note-title strong {
+  text-decoration: line-through;
+}
+
+/* An invitation's title shows its day in the calendar. */
+.invite-title {
+  all: unset;
+  cursor: pointer;
+}
+
+.invite-title:hover strong,
+.invite-title:focus-visible strong {
+  text-decoration: underline;
+}
+
+.invite.cancelled .invite-title:hover strong,
+.invite.cancelled .invite-title:focus-visible strong {
+  text-decoration: line-through underline;
+}
+
+.invite-answers {
+  display: flex;
+  gap: var(--s1);
+}
+
+.invite-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.invite-answers .ghost[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--chip);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Mail that came back: who it couldn't reach, and what their server said behind a click. */
+.bounce-address {
+  font-weight: 600;
+}
+
+.bounce-said {
+  margin-top: var(--s1);
+}
+
+.bounce-said summary {
+  cursor: default;
+  color: var(--muted);
+}
+
+.bounce-said p {
+  margin: var(--s1) 0 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* The mailbox's auto-reply and filters. */
+.mailbox fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mailbox fieldset:disabled {
+  opacity: 0.55;
+}
+
+.mailbox label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.mailbox .stacked > label.check {
+  margin-top: var(--s2);
+}
+
+.mailbox .dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.mailbox select {
+  width: 100%;
+  padding: 10px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.mailbox .wide {
+  margin-top: var(--s6);
+}
+
+.filters {
+  list-style: none;
+  margin: var(--s3) 0;
+  padding: 0;
+}
+
+.filters li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.filters li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-edit {
+  margin-top: var(--s3);
+}
+
+.filter-edit .buttons {
+  display: flex;
+  justify-content: end;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.allow-access {
+  margin: var(--s4) 0;
+  padding: var(--s4);
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.allow-access p {
+  margin: 0 0 var(--s3);
+}
+
+.permissions {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.permissions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+
+.permissions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permissions li {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.permissions li svg {
+  flex: none;
+  align-self: center;
+}
+
+.permissions li button {
+  margin-left: auto;
+  flex: none;
+  padding: 2px var(--s3);
+}
+
+.permissions li.missing svg {
+  color: var(--muted);
+}
+
+.mailbox-buttons {
+  display: flex;
+  gap: var(--s2);
+}
+
+/* A Microsoft account's shared mailboxes, and the field that adds one. */
+.shared-mailboxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.shared-mailboxes .account-row {
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+}
+
+.shared-mailboxes .account-row:not(:disabled):hover {
+  background: var(--selected);
+}
+
+.shared-mailboxes .shared-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shared-add {
+  display: flex;
+  gap: var(--s2);
+}
+
+.shared-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-filters + .account-filters {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.account-filters > h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--text);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}

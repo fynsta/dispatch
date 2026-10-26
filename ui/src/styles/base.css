@@ -1,0 +1,531 @@
+/*
+ * Dispatch's design language, all in this block: ink and cobalt after fynnstarke.com,
+ * DM Sans for the interface, Manrope for titles. Text colours pass WCAG AA on every
+ * surface they are used on, in both schemes.
+ */
+:root {
+  /* Surfaces */
+  --bg: #ffffff;
+  --raised: #ffffff;
+  --hover: #f3f6f9;
+  --chip: #edf1f5;
+  --selected: #e8eefb;
+  --line: #e2e7eb;
+  --sidebar: #f6f8fa;
+  --sidebar-hover: #ebeff3;
+  --scrim: rgba(25, 33, 39, 0.28);
+  /* HTML mail's page: white, and in the dark scheme the reader's own, which dark.ts turns the mail's white into. */
+  --paper: #ffffff;
+
+  /* Text */
+  --fg: #192127;
+  --muted: #525e66;
+  --faint: #616c74;
+  --danger: #b42318;
+
+  /* Accent */
+  --accent: #245acb;
+  --accent-fg: #ffffff;
+  --accent-ring: rgba(36, 90, 203, 0.22);
+  --star: #a67500;
+
+  /* Avatars: one tint per sender, the hue set inline. */
+  --avatar-saturation: 55%;
+  --avatar-lightness: 88%;
+  --avatar-fg: #192127;
+
+  --shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 2px 8px rgba(25, 33, 39, 0.06);
+
+  /* Type */
+  --font: 'DM Sans Variable', -apple-system, sans-serif;
+  --font-display: 'Manrope Variable', 'DM Sans Variable', sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --title: 20px;
+  --headline: 24px;
+  --display-tracking: -0.035em;
+
+  /* Space, on a 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 28px;
+  --s8: 32px;
+  --row: 46px;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 120ms;
+  --slow: 180ms;
+
+  color-scheme: light;
+}
+
+/* The dark scheme: the system's, unless Settings → Appearance sets light; or always, when it sets dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #12171b;
+    --raised: #192025;
+    --hover: #20282e;
+    --chip: #232b32;
+    --selected: #1d2c45;
+    --line: #283038;
+    --sidebar: #0e1215;
+    --sidebar-hover: #1c2329;
+    --scrim: rgba(5, 8, 10, 0.55);
+    --paper: #12171b;
+    --fg: #e6ebee;
+    --muted: #a3aeb5;
+    --faint: #8e99a0;
+    --danger: #ff9b8f;
+    --accent: #8cadf8;
+    --accent-fg: #0d1520;
+    --accent-ring: rgba(140, 173, 248, 0.28);
+    --star: #f2c14e;
+    --avatar-saturation: 28%;
+    --avatar-lightness: 30%;
+    --avatar-fg: #e6ebee;
+    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #12171b;
+  --raised: #192025;
+  --hover: #20282e;
+  --chip: #232b32;
+  --selected: #1d2c45;
+  --line: #283038;
+  --sidebar: #0e1215;
+  --sidebar-hover: #1c2329;
+  --scrim: rgba(5, 8, 10, 0.55);
+  --paper: #12171b;
+  --fg: #e6ebee;
+  --muted: #a3aeb5;
+  --faint: #8e99a0;
+  --danger: #ff9b8f;
+  --accent: #8cadf8;
+  --accent-fg: #0d1520;
+  --accent-ring: rgba(140, 173, 248, 0.28);
+  --star: #f2c14e;
+  --avatar-saturation: 28%;
+  --avatar-lightness: 30%;
+  --avatar-fg: #e6ebee;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+/* Text size and density, from Settings → Appearance. */
+:root[data-text='small'] {
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --row: 40px;
+}
+
+:root[data-text='large'] {
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --row: 52px;
+}
+
+/* Compact rows hold about half as many again as comfortable ones, with less space between their columns. */
+:root[data-density='compact'] {
+  --row: 30px;
+  --row-gap: 10px;
+}
+
+:root[data-density='compact'][data-text='small'] {
+  --row: 26px;
+}
+
+:root[data-density='compact'][data-text='large'] {
+  --row: 34px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--text)/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-ring);
+}
+
+::placeholder {
+  color: var(--faint);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* Moving by keyboard, a soft halo hugging what has focus, the one fields and switches have, rather than a hard line. */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 0;
+}
+
+a {
+  color: inherit;
+}
+
+/* Scrollbars as the Mac's: no track, a thin rounded thumb in the text's colour that darkens and widens under the
+ * pointer. The transparent border keeps it clear of the edge. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  min-width: 32px;
+  border: 3px solid transparent;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Increase contrast (macOS) or More contrast: the quiet greys nearer the text, lines and fills that show, and a halo
+ * of focus that can't be missed, in each theme. */
+@media (prefers-contrast: more) {
+  :root {
+    --hover: #e4e9ee;
+    --chip: #dde3e9;
+    --selected: #d3def6;
+    --line: #8d989f;
+    --muted: #323c43;
+    --faint: #3d4850;
+    --accent: #1b4cb4;
+    --accent-ring: rgba(27, 76, 180, 0.65);
+    --star: #7d5800;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --hover: #283139;
+    --chip: #2c363e;
+    --selected: #24395c;
+    --line: #6b7780;
+    --muted: #cdd5da;
+    --faint: #bcc6cc;
+    --accent: #a8c2fb;
+    --accent-ring: rgba(168, 194, 251, 0.7);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme='dark'] {
+    --hover: #283139;
+    --chip: #2c363e;
+    --selected: #24395c;
+    --line: #6b7780;
+    --muted: #cdd5da;
+    --faint: #bcc6cc;
+    --accent: #a8c2fb;
+    --accent-ring: rgba(168, 194, 251, 0.7);
+  }
+}
+
+/* Forced colors (Windows' contrast themes): the system paints every fill and drops every shadow, so what a fill or a
+ * shadow showed, the row the keys are on, what is picked, a switch on, a field's focus, shows in its colors instead. */
+@media (forced-colors: active) {
+  :is(.row, .task, .palette-item, .sidebar .item)[data-selected],
+  .sidebar .item.on,
+  .row[data-checked],
+  [role='option'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .row[data-selected]::before,
+  .task[data-selected]::before,
+  .message[data-focused]::before,
+  .unread .dot,
+  .row[data-checked] .box,
+  .switch input:checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .row[data-checked] .box {
+    color: HighlightText;
+  }
+
+  .switch input {
+    border: 1px solid CanvasText;
+  }
+
+  .switch input::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .switch input:checked::after {
+    background: HighlightText;
+  }
+
+  /* What a halo of shadow showed as focus. */
+  :focus-visible,
+  input:focus,
+  textarea:focus,
+  select:focus,
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+.app {
+  height: 100%;
+  display: flex;
+}
+
+/* Beside the sidebar: the header, the list or the reader, and the hints. */
+.content,
+.app > .empty {
+  flex: 1;
+  min-width: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: var(--text-sm);
+}
+
+kbd {
+  font: 600 10.5px/1.5 var(--font);
+  padding: 0 var(--s1);
+  min-width: 18px;
+  display: inline-block;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--hover);
+  color: var(--muted);
+}
+
+/*
+ * Header: a toolbar, as in Gmail, of what can be done to the conversations picked or selected in the list,
+ * or to the one being read; then search, commands and compose. Its box lines up with the list's.
+ */
+.top {
+  height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s5) 0 var(--s4);
+  -webkit-app-region: drag;
+}
+
+/* Without the sidebar, the header starts after the window's buttons. */
+.electron > .content:first-child .top {
+  padding-left: 92px;
+}
+
+.top button,
+.top input {
+  -webkit-app-region: no-drag;
+}
+
+.top .actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.top .group {
+  display: contents;
+}
+
+.top .icon,
+.pick-all,
+.compose {
+  flex: none;
+}
+
+/* The header's buttons are a size up from the rest of the app's. */
+.top .icon,
+.top .pick-all {
+  width: 36px;
+  height: 36px;
+}
+
+.top .icon.small {
+  width: 22px;
+  height: 22px;
+}
+
+.top .compose {
+  height: 36px;
+}
+
+/* A toolbar short of room leaves out what has a key, in turns, as useFitting in Toolbar.tsx measures. */
+.top[data-crowded='1'] .optional,
+.top[data-crowded='2'] :is(.optional, .dispensable),
+.top[data-crowded='3'] :is(.optional, .dispensable, .occasional) {
+  display: none;
+}
+
+.top:is([data-crowded='2'], [data-crowded='3']) .compose {
+  padding: var(--s2) 10px;
+}
+
+.top .icon:disabled,
+.pick-all:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+/* Where the list is, shown only when the sidebar is hidden. */
+.where,
+.where-in {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where {
+  margin: 0 0 0 var(--s1);
+  font: 600 var(--text-md) / 1.2 var(--font);
+}
+
+.where-in {
+  margin-right: var(--s2);
+}
+
+/* Read out, never seen. Put in the window's corner: at its own place, under a long conversation or list, it would lie
+   outside their scrollers and make the whole window scroll, which scrolling anything into view then does. */
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.picked,
+.position {
+  margin: 0 var(--s2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pick-all {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+}
+
+.pick-all:hover {
+  background: var(--hover);
+}
+
+.pick-all .box {
+  display: grid;
+}
+
+.pick-all[aria-checked='true'] .box,
+.pick-all[aria-checked='mixed'] .box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.count {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
