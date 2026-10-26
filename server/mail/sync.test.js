@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/electron.js'
-import { FakeHost, ImapFlow } from '../../test/fake-imap.js'
+import { FakeHost, GMAIL_FOLDERS, ImapFlow } from '../../test/fake-imap.js'
 import { saveAccount, setSecret, updateSettings } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
@@ -344,5 +344,43 @@ describe('a host with too many connections open', () => {
     vi.advanceTimersByTime(3 * 60_000)
     await sync.soon(account, 'INBOX')
     expect(cache.count(account.id, 'INBOX')).toBe(1)
+  })
+})
+
+describe('Gmail, where a message is in All Mail as well as its other folders', () => {
+  let gmail
+  let me
+
+  beforeEach(() => {
+    gmail = new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
+    me = saveAccount({ kind: 'password', name: 'Me', email: 'me@gmail.com', username: '', imap: { host: 'imap.gmail.com', port: 993 }, smtp: {} })
+    setSecret(me.id, 'secret')
+  })
+
+  afterEach(() => mail.forget(me.id))
+
+  // What a fetch asks for beyond the headers and flags: the message as it came, its text, or its parts.
+  const contents = (path) => gmail.called('fetchAll').filter((c) => c.path === path && (c.args[1].source || c.args[1].bodyStructure || c.args[1].bodyParts?.[0]?.maxLength === mail.BODY_MOST))
+
+  it('fetches what it holds once, for every folder it is in', async () => {
+    const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
+    gmail.put('[Gmail]/All Mail', hi)
+    await sync.soon(me, 'INBOX')
+    expect(contents('INBOX')).not.toHaveLength(0)
+    await sync.soon(me, '[Gmail]/All Mail')
+    expect(contents('[Gmail]/All Mail')).toEqual([])
+    const kept = cache.kept(me.id, '[Gmail]/All Mail', 1)
+    expect(kept.body).toContain('See you at eight')
+    expect(cache.keptSource(me.id, '[Gmail]/All Mail', 1)?.toString()).toContain('See you at eight')
+  })
+
+  it('and so where only its text is kept, not the message as it came', async () => {
+    updateSettings({ keepOriginals: 0 })
+    const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
+    gmail.put('[Gmail]/All Mail', hi)
+    await sync.soon(me, 'INBOX')
+    await sync.soon(me, '[Gmail]/All Mail')
+    expect(contents('[Gmail]/All Mail')).toEqual([])
+    expect(cache.kept(me.id, '[Gmail]/All Mail', 1).body).toContain('See you at eight')
   })
 })

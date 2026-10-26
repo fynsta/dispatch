@@ -41,6 +41,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       // The messages this one answers, nearest last; its conversation is found through them.
       parents: [...new Set([...references(m), m.envelope?.inReplyTo].filter(Boolean))],
       threadId: m.threadId ?? null,
+      emailId: m.emailId ?? null,
       from: m.envelope?.from?.[0] ?? {},
       to: m.envelope?.to ?? [],
       subject: m.envelope?.subject ?? '',

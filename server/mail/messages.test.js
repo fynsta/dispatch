@@ -70,6 +70,7 @@ describe('summaries', () => {
       messageId: '<3@example.com>',
       parents: ['<1@example.com>', '<2@example.com>'],
       threadId: null,
+      emailId: null,
       from: { name: 'Anna Schmidt', address: 'anna@example.com' },
       to: [
         { name: 'Me', address: 'me@example.com' },

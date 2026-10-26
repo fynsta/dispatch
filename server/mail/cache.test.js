@@ -305,6 +305,42 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
     expect(search('fresh')).toEqual(['Fresh'])
   })
+
+  it('keeps a copy made by the version before Gmail’s IDs, adding them to what it has', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; PRAGMA user_version = 15')
+    db.close()
+    cache.open(dir)
+    expect(search('kept')).toEqual(['Kept'])
+    expect(cache.wantingEmailIds('a', 'INBOX', 10)).toEqual([1])
+    cache.putEmailIds('a', 'INBOX', new Map([[1, '17']]))
+    expect(cache.wantingEmailIds('a', 'INBOX', 10)).toEqual([])
+  })
+})
+
+describe('a message in two folders, as on Gmail', () => {
+  it('takes what its copy in the other folder has, text, HTML, files, images and all, and nothing of another message', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, emailId: '17', attachment: true }), record({ uid: 2, emailId: '18' })])
+    cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true }), record({ uid: 12, emailId: '19' }), record({ uid: 13, emailId: '' })])
+    cache.putBodies('a', 'INBOX', new Map([[1, 'See you at eight'], [2, 'Other']]))
+    cache.putHtml('a', 'INBOX', new Map([[1, '<p>See you at <b>eight</b></p>']]))
+    cache.putFiles('a', 'INBOX', new Map([[1, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
+    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
+    cache.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))
+    expect(cache.shareKept('a', 'All')).toBeGreaterThan(0)
+    const kept = cache.kept('a', 'All', 11)
+    expect([kept.body, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, cache.kept('a', 'INBOX', 1).html])
+    expect(cache.wantingFiles('a', 'All', 10)).toEqual([])
+    expect(cache.keptSource('a', 'All', 11).toString()).toContain('See you at eight')
+    expect(cache.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])
+    expect(search('eight', [{ path: 'All' }])).toEqual(['Hello'])
+    // Another message, and one without an ID, take nothing.
+    expect(cache.wantingBodies('a', 'All', '2000-01-01', 10).sort()).toEqual([12, 13])
+    // Nothing more to take, nothing is written again.
+    expect(cache.shareKept('a', 'All')).toBe(0)
+  })
 })
 
 describe('folders renamed', () => {

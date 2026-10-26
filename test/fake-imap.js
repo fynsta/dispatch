@@ -135,6 +135,7 @@ export class FakeHost {
     this.down = false
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
+    this.emailIds = 0
     // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
     this.checkLogin = null
     // With ACL (RFC 4314): the user's rights in each folder, by its name as IMAP4rev1 sends it (modified UTF-7), which
@@ -173,6 +174,8 @@ export class FakeHost {
     const raw = Buffer.from(source ?? rawMessage(fields))
     const envelope = envelopeOf(raw)
     const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable }
+    // Gmail's X-GM-MSGID, the same in every folder a message is in; copies made with `put` keep it.
+    if (this.gmail) message.emailId = String(++this.emailIds)
     box.messages.push(message)
     return message
   }
@@ -332,6 +335,7 @@ export class FakeImapFlow extends EventEmitter {
     if (query.envelope) result.envelope = m.envelope
     if (query.internalDate) result.internalDate = m.internalDate
     if (query.threadId && m.threadId) result.threadId = m.threadId
+    if (query.emailId && m.emailId) result.emailId = m.emailId
     // Gmail leaves out the label of the folder open, as \Draft in Drafts, where it gives no \Draft flag either.
     if (query.labels && this.host.gmail) result.labels = new Set([...m.labels].filter((l) => !(l === '\\Draft' && this.host.box(this.mailbox.path).specialUse === '\\Drafts')))
     if (query.source) result.source = m.source

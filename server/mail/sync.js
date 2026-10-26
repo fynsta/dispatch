@@ -353,6 +353,9 @@ async function sync(account, syncer, path) {
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
+  // On Gmail, what its other folders have of the same message, before any of it is fetched again.
+  await emailIds(account, syncer, path)
+  const shared = cache.shareKept(account.id, path)
   // The newest mail whole, with its text, HTML, images and files from it; older mail's piece by piece.
   const sources = await recentSources(account, syncer, path)
   const bodies = await recentBodies(account, syncer, path)
@@ -363,9 +366,9 @@ async function sync(account, syncer, path) {
   // Messages that left the folder leave their files behind.
   if (gone.length || !found.state) cache.sweep()
   const changes = gone.length + wanted.length + flags
-  if (changes || bodies || html || images || files || zones || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones, sources })
+  if (changes || bodies || html || images || files || zones || sources || shared) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, shared, bodies, html, images, files, zones, sources })
   // New HTML can give rows a page to point to and a better preview.
-  if (changes || html) onChange?.(account.id)
+  if (changes || html || shared) onChange?.(account.id)
   if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || sources === SOURCES) soon(account, path)
   return changes
 }
@@ -545,6 +548,16 @@ async function senderZones(account, syncer, path) {
     done += uids.length
   }
   return done
+}
+
+/**
+ * Fetches Gmail's IDs of the messages kept from before the copy had them, which the headers of mail fetched since bring,
+ * all of a folder in one sync as they are small; '' for each where the host has none.
+ */
+async function emailIds(account, syncer, path) {
+  for (let uids; (uids = cache.wantingEmailIds(account.id, path, 5000)).length; ) {
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, emailId: true }), (m) => m.emailId ?? '', '', (ids) => cache.putEmailIds(account.id, path, ids))
+  }
 }
 
 /** Fetches what attachments messages with them have, up to FILES messages; returns how many. */

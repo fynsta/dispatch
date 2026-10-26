@@ -14,14 +14,15 @@ export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exc
 const PAGE = 50
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
 // the Date header for the sender's offset from UTC,
-// and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in,
-// and Gmail which labels it has.
+// and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in
+// and its ID in every folder, and Gmail which labels it has.
 export const SUMMARY = {
   uid: true,
   flags: true,
   envelope: true,
   internalDate: true,
   threadId: true,
+  emailId: true,
   labels: true,
   headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],

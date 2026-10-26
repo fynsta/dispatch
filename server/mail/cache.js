@@ -20,7 +20,9 @@ import { previewOf } from './preview.js'
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 15
+const VERSION = 16
+// Changes from the version before that only add, made in place so as not to sync all of it again.
+const ADDED = { 15: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''" }
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -80,6 +82,9 @@ const SCHEMA = `
     -- bytes it takes; empty for one too large to keep, null until fetched.
     source TEXT,
     source_bytes INTEGER,
+    -- Gmail's ID of the message, the same in every folder it is in, whose copies there share what is kept of it; empty
+    -- where the host gives none, null until fetched.
+    email_id TEXT,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -88,6 +93,7 @@ const SCHEMA = `
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
   CREATE INDEX messages_by_id ON messages (account, message_id);
   CREATE INDEX messages_by_thread ON messages (account, thread_id);
+  CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> '';
   -- What AI said a conversation is about (see summary.js), by its account and the Message-IDs it had then.
   CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key));
   CREATE TABLE refs (message INTEGER NOT NULL, account TEXT NOT NULL, ref TEXT NOT NULL);
@@ -109,7 +115,13 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
+  const was = db.prepare('PRAGMA user_version').get().user_version
+  if (was === VERSION - 1 && ADDED[was]) {
+    db.exec('BEGIN')
+    db.exec(ADDED[was])
+    db.exec(`PRAGMA user_version = ${VERSION}`)
+    db.exec('COMMIT')
+  } else if (was !== VERSION) {
     const tables = db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'text_%'").all()
     db.exec('BEGIN')
     for (const { name, type } of tables) db.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`)
@@ -278,14 +290,14 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
-       zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to)
+       zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -325,6 +337,7 @@ export function put(accountId, path, records) {
         m.labels ? JSON.stringify(m.labels) : null,
         m.zone ?? null,
         m.replyTo ? JSON.stringify(m.replyTo) : null,
+        m.emailId === undefined ? null : (m.emailId ?? ''),
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -521,6 +534,58 @@ export function putFiles(accountId, path, files) {
   inTransaction(() => files.forEach((list, uid) => set.run(JSON.stringify(list), accountId, path, uid)))
 }
 
+/** The UIDs of up to `limit` messages of a folder kept from before the copy had Gmail's IDs. */
+export function wantingEmailIds(accountId, path, limit) {
+  if (!db) return []
+  return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND email_id IS NULL LIMIT ?').all(accountId, path, limit).map((r) => r.uid)
+}
+
+/** Keeps Gmail's IDs of messages, `ids` mapping UIDs to one, or '' where the host gives none. */
+export function putEmailIds(accountId, path, ids) {
+  if (!db || !ids.size) return
+  const set = db.prepare('UPDATE messages SET email_id = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => ids.forEach((id, uid) => set.run(id, accountId, path, uid)))
+}
+
+// What a message's copy in one folder takes from its copy in another, on Gmail, where it is one message in each: what
+// was fetched of it, and what was worked out from that. The message as it came goes with the bytes it takes, its HTML
+// with the preview and the page worked out from it.
+const SHARED = ['body', 'files', 'zone', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
+
+/**
+ * Fills in what the copy has of a folder's messages from their copies in its other folders, where Gmail's ID says they
+ * are the same message, so that what was fetched in one is not fetched again in the next. Returns how many it filled.
+ */
+export function shareKept(accountId, path) {
+  if (!db) return 0
+  const other = (column) => `SELECT rowid FROM messages o WHERE o.account = messages.account AND o.email_id = messages.email_id AND o.rowid <> messages.rowid AND o.${column} IS NOT NULL ORDER BY o.rowid LIMIT 1`
+  // Aliased, as `messages` in `other` is the row being filled.
+  const from = (column, first) => `(SELECT d.${column} FROM messages d WHERE d.rowid = (${other(first)}))`
+  const sets = SHARED.map((group) => {
+    const [first, ...rest] = [group].flat()
+    return [first, ...rest].map((column) => `${column} = CASE WHEN ${first} IS NULL THEN coalesce(${from(column, first)}, ${column}) ELSE ${column} END`).join(', ')
+  })
+  // Only rows another copy has something for: others would be written, and their text indexed, again each sync for nothing.
+  const gains = SHARED.map((group) => [group].flat()[0])
+    .map((column) => `(messages.${column} IS NULL AND o.${column} IS NOT NULL)`)
+    .join(' OR ')
+  const filling = `EXISTS (SELECT 1 FROM messages o WHERE o.account = messages.account AND o.email_id = messages.email_id AND o.rowid <> messages.rowid AND (${gains}))`
+  let filled = 0
+  inTransaction(() => {
+    filled = db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE account = ? AND folder = ? AND email_id <> '' AND ${filling}`).run(accountId, path).changes
+    // The images its HTML shows from its own parts, which go by the row they belong to.
+    const wanting = db.prepare(`SELECT * FROM (SELECT rowid, (${other('images')}) AS donor FROM messages WHERE account = ? AND folder = ? AND email_id <> '' AND images IS NULL) WHERE donor IS NOT NULL`).all(accountId, path)
+    const pictures = db.prepare('INSERT OR REPLACE INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
+    const done = db.prepare('UPDATE messages SET images = (SELECT images FROM messages WHERE rowid = ?) WHERE rowid = ?')
+    for (const { rowid, donor } of wanting) {
+      pictures.run(rowid, donor)
+      done.run(donor, rowid)
+    }
+    filled += wanting.length
+  })
+  return filled
+}
+
 /**
  * The messages of an account from, to or copied to `address`, newest first, leaving out the folders `skip`; a message in
  * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known.
@@ -617,7 +682,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
