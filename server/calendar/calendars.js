@@ -11,6 +11,7 @@ import * as mscal from './mscal.js'
 import { NO_ALARM, seriesZone, untilFor } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import * as log from '../log.js'
+import { during, watch } from '../stalls.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { t } from '../words.js'
@@ -94,11 +95,11 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   if (db) return db
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'calendars.db')
-  db = new DatabaseSync(file)
+  db = watch(new DatabaseSync(file))
   if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
     db.close()
     for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
-    db = new DatabaseSync(file)
+    db = watch(new DatabaseSync(file))
     db.exec(SCHEMA)
     db.exec(`PRAGMA user_version = ${VERSION}`)
   }
@@ -681,8 +682,9 @@ export function start(onChange) {
       busy = false
     }
   }
-  round()
-  timer = setInterval(round, 60_000)
+  const marked = () => during('calendars', round)
+  marked()
+  timer = setInterval(marked, 60_000)
   timer.unref?.()
 }
 

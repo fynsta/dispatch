@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { listAccounts, settings } from './accounts/accounts.js'
 import * as cache from './mail/cache.js'
 import * as log from './log.js'
+import { during } from './stalls.js'
 import { linkOf } from './shortcuts.js'
 import { keptSince } from './mail/sync.js'
 import { t } from './words.js'
@@ -145,7 +146,7 @@ export function update() {
     again = true
     return running
   }
-  running = (async () => {
+  running = during('spotlight', async () => {
     let result
     do {
       again = false
@@ -153,7 +154,7 @@ export function update() {
     } while (again)
     running = null
     return result
-  })()
+  })
   return running
 }
 

@@ -39,6 +39,7 @@ import * as smtp from './mail/send.js'
 import { FEEDS, feedsOn } from './mail/sources.js'
 import { inboxOf, noisyOf, splitsOf } from './mail/splits.js'
 import * as spotlight from './spotlight.js'
+import * as stalls from './stalls.js'
 import * as sync from './mail/sync.js'
 import * as tasks from './tasks/tasks.js'
 import * as appleReminders from './tasks/reminders.js'
@@ -93,8 +94,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // An empty token would be what a request with none says, so it is no token.
   if (typeof token !== 'string' || !token.trim()) throw new Error(t('The server needs a token that is not empty.'))
   const app = express()
+  // What holds the app up is logged with the request it was for (see stalls.js).
+  app.use(stalls.requests)
   let listeningPort
-  if (keepLog) log.openLog()
+  if (keepLog) (log.openLog(), stalls.start())
   if (keepCache) cache.open()
   // Later lines name accounts by ID; these say which servers each one is.
   listAccounts().forEach((account) => log.info('account', servers(account)))
@@ -823,6 +826,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // counted against the account a while longer.
   const close = async () => {
     reputation().stop()
+    stalls.stop()
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }

@@ -10,6 +10,7 @@ import { fold as folded } from '../fold.js'
 import { matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { previewOf } from './preview.js'
+import { watch } from '../stalls.js'
 
 export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, shareKept, wantingEmailIds } from './cacheGmail.js'
 
@@ -113,7 +114,7 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   if (db) return
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'mail.db')
-  db = new DatabaseSync(file)
+  db = watch(new DatabaseSync(file))
   db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')

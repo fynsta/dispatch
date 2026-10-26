@@ -3,6 +3,7 @@ import * as cache from './cache.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
+import { during } from '../stalls.js'
 import { t } from '../words.js'
 
 /*
@@ -112,7 +113,7 @@ export function soon(account, path, { heard = false } = {}) {
     try {
       // What the user did offline goes to the server first, or the sync would bring back what was there before.
       await outbox.ready(account.id)
-      const changes = await sync(account, syncer, path)
+      const changes = await during('sync', () => sync(account, syncer, path))
       log.recovered(`sync ${account.id} ${path}`)
       return changes
     } catch (error) {

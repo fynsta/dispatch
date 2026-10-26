@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fold as folded, variants } from '../fold.js'
 import * as log from '../log.js'
+import { during, watch } from '../stalls.js'
 import { ago, clauses, day } from '../mail/query.js'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import { t } from '../words.js'
@@ -167,7 +168,7 @@ export function open(dir = app.getPath('userData')) {
   if (db) return db
   mkdirSync(dir, { recursive: true })
   const file = join(dir, 'feeds.db')
-  db = new DatabaseSync(file)
+  db = watch(new DatabaseSync(file))
   chmodSync(file, 0o600)
   db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
@@ -556,9 +557,10 @@ export function start(onNew) {
       busy = false
     }
   }
-  timer = setInterval(round, 60_000)
+  const marked = () => during('feeds', round)
+  timer = setInterval(marked, 60_000)
   timer.unref?.()
-  setTimeout(round, 5_000).unref?.()
+  setTimeout(marked, 5_000).unref?.()
 }
 
 export function stop() {

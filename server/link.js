@@ -20,6 +20,7 @@ import {
   updateSettings,
 } from './accounts/accounts.js'
 import * as log from './log.js'
+import { during } from './stalls.js'
 import { computer } from './system.js'
 import { t } from './words.js'
 
@@ -344,7 +345,7 @@ function tick() {
     again = true
     return ticking
   }
-  ticking = handOver()
+  ticking = during('link', handOver)
     .then(() => (state = { reachable: true, error: null, at: new Date().toISOString() }))
     .catch((error) => {
       if (state.error !== error.message) log.warn('link: could not hand over to the Dispatch server', { error })

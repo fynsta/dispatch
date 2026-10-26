@@ -8,6 +8,7 @@ import * as caldav from '../calendar/caldav.js'
 import * as gtasks from './gtasks.js'
 import { calendarOf, isDay, readTodo, repeatOf } from '../calendar/ical.js'
 import * as log from '../log.js'
+import { during, watch } from '../stalls.js'
 import * as mstodo from './mstodo.js'
 import { unreachable } from '../mail/reach.js'
 import * as reminders from './reminders.js'
@@ -118,7 +119,7 @@ export function open(dir = app.getPath('userData')) {
   if (db) return db
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'tasks.db')
-  db = new DatabaseSync(file)
+  db = watch(new DatabaseSync(file))
   // The Mac's own tasks are in here, so another version takes the file over rather than making it again.
   if (db.prepare('PRAGMA user_version').get().user_version === 0) {
     db.exec(SCHEMA)
@@ -587,8 +588,9 @@ export function start(onChange) {
       busy = false
     }
   }
-  round()
-  timer = setInterval(round, 60_000)
+  const marked = () => during('tasks', round)
+  marked()
+  timer = setInterval(marked, 60_000)
   timer.unref?.()
   watchReminders()
 }
