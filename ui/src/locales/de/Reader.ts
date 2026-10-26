@@ -14,6 +14,8 @@ export default {
   'Delete draft': 'Entwurf löschen',
   Send: 'Senden',
   'to {people}': 'an {people}',
+  'cc {people}': 'Kopie an {people}',
+  'bcc {people}': 'Blindkopie an {people}',
   'you': 'dir',
   'by {name}': 'von {name}',
   'From {name}, {date}': 'Von {name}, {date}',

@@ -197,6 +197,19 @@ describe('the conversation', () => {
     expect(screen.getByText('to undisclosed recipients')).toBeInTheDocument()
   })
 
+  it('shows whom a message was copied to, and blind copied to', async () => {
+    const carol = { name: 'Carol Diaz', address: 'carol@example.com' }
+    const dan = { name: 'Dan Lee', address: 'dan@example.com' }
+    open([mail({ messageId: '<cc@test>', to: [anna] })], {}, { '<cc@test>': { cc: [carol], bcc: [dan] } })
+    await waitFor(() => expect([...document.querySelectorAll('.copied')].map((e) => e.textContent)).toEqual(['cc Carol Diaz', 'bcc Dan Lee']))
+  })
+
+  it('shows no copy line for a message nobody was copied on', async () => {
+    const { server } = open([mail({ messageId: '<plain@test>', to: [anna] })])
+    await waitFor(() => expect(fetched(server)).toHaveLength(1))
+    expect(document.querySelector('.copied')).toBeNull()
+  })
+
   it('names the subject of a conversation without one', () => {
     open([mail({ subject: '' })])
     expect(screen.getByRole('heading', { name: '(no subject)' })).toBeInTheDocument()

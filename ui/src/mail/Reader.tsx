@@ -492,19 +492,11 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                         {m.accountId !== FEEDS && (
                           <div className="muted small">
                             {tx('to {people}', {
-                              people: m.to.length
-                                ? m.to.map((p, i) => (
-                                    <span key={`${p.address}${i}`}>
-                                      {i > 0 && ', '}
-                                      <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu}>
-                                        {displayName(p)}
-                                      </Named>
-                                    </span>
-                                  ))
-                                : t('undisclosed recipients'),
+                              people: m.to.length ? <PeopleList people={m.to} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} /> : t('undisclosed recipients'),
                             })}
                           </div>
                         )}
+                        {m.accountId !== FEEDS && <Copied summary={m} bodies={bodies} version={safetyVersion} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} />}
                       </div>
                       <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
                       {/* In a conversation of more than one, each message can be answered or passed on by itself. Pressing a
@@ -598,6 +590,43 @@ export function SignedMark({ summary, bodies, version }: { summary: Summary; bod
     <span className="signed-mark" role="img" title={label} aria-label={label}>
       <ShieldCheck size={13} />
     </span>
+  )
+}
+
+/** The names in a header's line, each opening its person. */
+function PeopleList({ people, own, onPerson, onPersonMenu }: { people: Person[]; own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }) {
+  return (
+    <>
+      {people.map((p, i) => (
+        <span key={`${p.address}${i}`}>
+          {i > 0 && ', '}
+          <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu}>
+            {displayName(p)}
+          </Named>
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** The lines under a message's recipients saying whom it was copied to and blind copied to, once its header is loaded. */
+function Copied({ summary, bodies, version, own, onPerson, onPersonMenu }: { summary: Summary; bodies: Bodies; version?: Props['safetyVersion']; own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }) {
+  const [copied, setCopied] = useState(() => {
+    const m = bodies.ready(summary)
+    return { cc: m?.cc ?? [], bcc: m?.bcc ?? [] }
+  })
+  useEffect(() => {
+    let current = true
+    bodies.get(summary).then((m) => current && setCopied({ cc: m.cc ?? [], bcc: m.bcc ?? [] }), () => {})
+    return () => {
+      current = false
+    }
+  }, [summary.id, version])
+  return (
+    <>
+      {copied.cc.length > 0 && <div className="muted small copied">{tx('cc {people}', { people: <PeopleList people={copied.cc} own={own} onPerson={onPerson} onPersonMenu={onPersonMenu} /> })}</div>}
+      {copied.bcc.length > 0 && <div className="muted small copied">{tx('bcc {people}', { people: <PeopleList people={copied.bcc} own={own} onPerson={onPerson} onPersonMenu={onPersonMenu} /> })}</div>}
+    </>
   )
 }
 

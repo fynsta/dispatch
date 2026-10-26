@@ -146,6 +146,7 @@ function mailSource(account) {
         replyTo: people(parsed.replyTo),
         to: people(parsed.to),
         cc: people(parsed.cc),
+        bcc: people(parsed.bcc),
         date: parsed.date,
         messageId: parsed.messageId,
         references: [parsed.references].flat().filter(Boolean),

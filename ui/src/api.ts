@@ -206,6 +206,8 @@ export type Message = {
   replyTo: Person[]
   to: Person[]
   cc: Person[]
+  /** Whom it was blind copied to, which only the sender's own copy tells. */
+  bcc?: Person[]
   date: string
   messageId?: string
   references: string[]
