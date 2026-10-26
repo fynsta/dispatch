@@ -1,0 +1,23 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Northwind Bank <no-reply@northwind.test>",
+      "subject": "Ihr Anmeldecode",
+      "text": "Hallo Mila,\n\nIhr Anmeldecode lautet 5821.\n\nEr ist 5 Minuten gültig. Geben Sie ihn niemandem weiter.\n\nNorthwind Bank, Kundenservice +49 69 123456",
+      "minutesAgo": 30
+    },
+    {
+      "from": "Acme Accounts <accounts@acme.test>",
+      "subject": "Your sign-in code",
+      "html": "<div style='font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:auto;color:#222'><h2>Sign in to Acme</h2><p>Use this code to finish signing in. It expires in 10 minutes.</p><p style='font-size:32px;letter-spacing:8px;font-weight:bold;background:#f2f4f7;padding:16px;text-align:center'>724403</p><p>If you didn’t try to sign in, you can ignore this email.</p><p style='color:#888;font-size:12px'>© 2026 Acme Inc. · <a href='https://acme.test/help/724403'>Help</a></p></div>",
+      "minutesAgo": 2
+    }
+  ]
+}

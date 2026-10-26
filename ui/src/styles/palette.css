@@ -462,6 +462,29 @@
   height: 12px;
 }
 
+/* A one-time code, a character to a box, as it is typed. */
+.code-chars {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s1);
+  user-select: all;
+}
+
+.code-chars span {
+  display: grid;
+  place-items: center;
+  min-width: 1.6em;
+  padding: var(--s1) 0;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--tone) 8%, var(--bg));
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
 /* A meeting called off, struck through. */
 .invite.cancelled .note-title strong {
   text-decoration: line-through;

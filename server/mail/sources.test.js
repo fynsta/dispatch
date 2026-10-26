@@ -46,6 +46,16 @@ describe('a message sent on behalf of another address', () => {
   })
 })
 
+describe('a message that brings a one-time code', () => {
+  it('says its code, from its HTML where it has no text', async () => {
+    host.add('INBOX', { from: 'Acme <accounts@acme.de>', subject: 'Your sign-in code', contentType: 'text/html; charset=utf-8', body: '<h2>Sign in</h2><p>Use this code to finish signing in.</p><p style="font-size:32px">724403</p><p>© 2026 Acme</p>' })
+    host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', subject: 'Offsite', body: 'Room 4021 at 1400.' })
+    const [code, none] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    expect(code.code).toBe('724403')
+    expect(none.code).toBeUndefined()
+  })
+})
+
 describe('a message to groups of addresses', () => {
   it('lists the members of a group as the people it went to, and none for one that names nobody', async () => {
     host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })

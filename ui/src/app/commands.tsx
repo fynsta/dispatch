@@ -1,11 +1,12 @@
 // ⌘K’s commands: every one the palette lists, by what is shown and what can be done to it, as App hands them its state.
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { accountName, CONTACTS, FEEDS, mboxUrl, type Account, type Folder, type KeptDraft, type ListOrder, type Person, type Reminder, type Scheduled, type Settings } from '../api'
+import { accountName, CONTACTS, FEEDS, mboxUrl, type Account, type Folder, type KeptDraft, type ListOrder, type Person, type Reminder, type Scheduled, type Settings, type Summary } from '../api'
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
 import { TOURS, type TourName } from '../components/Tour'
 import { t, tn } from '../i18n'
 import type { Bodies } from '../mail/bodies'
+import { copyCode } from '../mail/Code'
 import { folderName, roleName } from '../mail/folders'
 import type { ReaderControl } from '../mail/Reader'
 import { TOGETHER, type View } from '../mail/Sidebar'
@@ -38,8 +39,13 @@ export function appCommands(scope: CommandScope): Command[] {
     listCommands, showOriginal, openConversationLength, refresh, saveSettings, feedOfView, sidebar, toggleSidebar,
     rail, personThread, personVisible, shownPerson, pane, updateDispatch, makeDefaultMailApp, together, show,
     desktop, settings, exposed, setBccRequest, bodies, setOverlay, setTouring, keptDrafts, scheduled, reminders,
-    setView, folders, accounts, reader, waitingCommands, cancelReminder
+    setView, folders, accounts, reader, waitingCommands, cancelReminder, notify
   } = scope
+  // The one-time code of the message read, or else the newest in the conversation that brings one.
+  const code = () => {
+    const of = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
+    return of(reader.current?.focused()) ?? reader.current?.printable().messages.map(of).findLast(Boolean)
+  }
   return withWords([
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
     ...(openThread && mailOnly ? [{ id: 'forward-all', label: t('Forward the whole conversation'), group: t('Actions'), keys: k('forward-all'), run: forwardAll }] : []),
@@ -117,6 +123,9 @@ export function appCommands(scope: CommandScope): Command[] {
       : []),
     ...(mailOnly && openThread
       ? [{ id: 'save-eml', label: openConversationLength > 1 ? t('Save this message as .eml') : t('Save as .eml'), group: t('Actions'), keys: k('save-eml'), run: saveEml }]
+      : []),
+    ...(mailOnly && openThread && code()
+      ? [{ id: 'copy-code', label: t('Copy code'), group: t('Actions'), run: () => void copyCode(code()!).then((copied) => copied && notify(t('Copied the code'))) }]
       : []),
     ...(mailOnly && openThread && withFiles()
       ? [
@@ -374,4 +383,5 @@ export type CommandScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'forw
   reader: RefObject<ReaderControl | null>
   waitingCommands: () => (Command & { accountId?: string; })[]
   cancelReminder: (id: string) => void
+  notify: (text: string) => void
 }

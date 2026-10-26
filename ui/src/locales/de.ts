@@ -5,6 +5,7 @@ import AddressBooks from './de/AddressBooks'
 import Availability from './de/Availability'
 import BookingSettings from './de/BookingSettings'
 import Bounce from './de/Bounce'
+import Code from './de/Code'
 import Receipt from './de/Receipt'
 import AccountSettings from './de/AccountSettings'
 import Accounts from './de/Accounts'
@@ -67,6 +68,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Availability: Availability,
   BookingSettings: BookingSettings,
   Bounce: Bounce,
+  Code: Code,
   Receipt: Receipt,
   Access: Access,
   About: About,

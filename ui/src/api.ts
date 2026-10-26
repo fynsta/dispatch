@@ -251,6 +251,8 @@ export type Message = {
   external?: string | null
   /** The page on its sender's site it points to, as Gmail's buttons do, with the sender's name for it (or ''). */
   action?: { name: string; url: string } | null
+  /** The one-time code it brings, as a sign-in's or a verification's, to copy. */
+  code?: string
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
 }

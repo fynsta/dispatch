@@ -1027,7 +1027,7 @@ export function App() {
     listCommands, showOriginal, openConversationLength, refresh, saveSettings, feedOfView, sidebar, toggleSidebar,
     rail, personThread, personVisible, shownPerson, pane, updateDispatch, makeDefaultMailApp, together, show,
     desktop, settings, exposed, setBccRequest, bodies, setOverlay, setTouring, keptDrafts, scheduled, reminders,
-    setView, folders, accounts, reader, waitingCommands, cancelReminder,
+    setView, folders, accounts, reader, waitingCommands, cancelReminder, notify,
   })
   commandsRef.current = commands
 

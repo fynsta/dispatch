@@ -8,6 +8,7 @@ import { ContextMenu } from '../components/ContextMenu'
 import { darken } from './dark'
 import type { Command } from '../components/Palette'
 import { BounceCard } from './Bounce'
+import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
 import { t, tn, tx } from '../i18n'
@@ -281,6 +282,7 @@ export function MessageBody({
       {message.security && <SecurityNote security={message.security} />}
       {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
+      {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
