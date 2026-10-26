@@ -33,7 +33,6 @@ const type = (element: Element, value: string) => fireEvent.change(element, { ta
 
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
 
-// Saving to Drafts says so only by a faint mark, named for screen readers.
 // What became of the draft the composer closed, which it hands over as it closes.
 const stored = (onClose: { mock: { calls: unknown[][] } }) => {
   expect(onClose.mock.calls).toHaveLength(1)

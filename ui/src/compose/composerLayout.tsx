@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, ChangeEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { AddressInput } from './AddressInput'
@@ -48,7 +48,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
     refused, removeLargest, backTo, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
     setPicking, toggleReceipt, attach, bookingLink, setSharing, keyHere, attachedKey, toggleKey, onSaveTemplate,
-    setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, inDrafts, discard, picking,
+    setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, discard, picking,
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding
   } = scope
   return (
@@ -536,11 +536,6 @@ export function composerLayout(scope: ComposerLayoutScope) {
           )}
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? (uploading.length ? t('Waiting for your {cloud}…', { cloud }) : t('Waiting for the attachments…')) : status}</span>}
-          {inDrafts && !queued && !status && (
-            <span className="draft-mark" role="img" aria-label={inDrafts === 'saving' ? t('Saving…') : t('Saved')} title={inDrafts === 'saving' ? t('Saving to Drafts…') : t('Saved to Drafts')}>
-              {inDrafts === 'saving' ? <span className="spinner" /> : <Check size={13} />}
-            </span>
-          )}
           <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} onClick={discard} />
         </div>
       </div>
@@ -702,7 +697,6 @@ export type ComposerLayoutScope = {
   toggleEncrypt: () => void | false
   queued: Queued | null
   status: string
-  inDrafts: "saved" | "saving" | null
   discard: () => Promise<void> | undefined
   picking: "later" | "remind" | null
   sendLater: (at: Date) => void

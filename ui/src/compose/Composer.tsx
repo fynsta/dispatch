@@ -10,7 +10,6 @@ import { type RichText } from './Editor'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn } from '../i18n'
-import { computer } from '../platform'
 import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
 import { composerSnippets } from './snippets'
@@ -114,8 +113,6 @@ export function Composer(props: Props) {
   // What is wrong with the recipients, as sending found; gone as they change.
   const [addressError, setAddressError] = useState('')
   const [status, setStatus] = useState('')
-  // Saving to Drafts shows as a faint mark, not in words: turning while it saves, a check once it has.
-  const [inDrafts, setInDrafts] = useState<'saving' | 'saved' | null>(initial.saved ? 'saved' : null)
   // Which time is being picked: when to send, or when the message comes back if nobody answers.
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
@@ -146,6 +143,8 @@ export function Composer(props: Props) {
   // with text newer than its copy in Drafts. A forward nobody has touched stays out until it is.
   const lastSaved = useRef((initial.saved && !initial.newer) || attaching ? contentOf(initial) : '')
   const saving = useRef(Promise.resolve())
+  // Whether a save to Drafts is under way, whose copy Drafts may soon have.
+  const savingNow = useRef(false)
   const done = useRef(false)
   const latest = useRef(draft)
   latest.current = draft
@@ -477,7 +476,7 @@ export function Composer(props: Props) {
   }, [draft])
 
   /** Whether Drafts has older text of `d` than it is, or may have a save under way that does: told to whoever takes it up again. */
-  const newerThanSaved = (d: Draft) => ((saved.current || inDrafts === 'saving') && contentOf(d) !== lastSaved.current) || undefined
+  const newerThanSaved = (d: Draft) => ((saved.current || savingNow.current) && contentOf(d) !== lastSaved.current) || undefined
 
   // As in Drafts, its password isn't kept.
   const keep = (d: Draft, open = true) => {
@@ -500,7 +499,6 @@ export function Composer(props: Props) {
       await api('drafts/discard', { ...saved.current, ...(kept && { kept }) })
       saved.current = undefined
       lastSaved.current = ''
-      setInDrafts(null)
       setStatus('')
     } catch {}
   }
@@ -512,18 +510,18 @@ export function Composer(props: Props) {
       if (isEmpty(d)) return unsave()
       const content = contentOf(d)
       if (content === lastSaved.current) return
-      setInDrafts('saving')
+      savingNow.current = true
       try {
         // Encrypted only where the account has a certificate for the address it is from, as sending would be.
         // Its password is never saved: a draft is kept as it was written.
         saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
-        setInDrafts('saved')
         setStatus('')
       } catch (e) {
-        const error = (e as Error).message
-        setInDrafts(null)
-        setStatus(kept ? computer(t('Kept on this Mac, not in Drafts: {error}', { error })) : t('Not saved: {error}', { error }))
+        // One kept on this Mac goes to Drafts from there once it can, so nothing is said.
+        if (!kept) setStatus(t('Not saved: {error}', { error: (e as Error).message }))
+      } finally {
+        savingNow.current = false
       }
     })
     return saving.current
@@ -961,7 +959,7 @@ export function Composer(props: Props) {
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
     refused, removeLargest, backTo, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
     setPicking, toggleReceipt, attach, bookingLink, setSharing, keyHere, attachedKey, toggleKey, onSaveTemplate,
-    setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, inDrafts, discard, picking,
+    setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, discard, picking,
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding,
   })
 }

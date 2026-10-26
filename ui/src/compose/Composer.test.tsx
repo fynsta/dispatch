@@ -73,13 +73,11 @@ const field = (name: string) =>
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
-// Saving to Drafts says so only by a faint mark, named for screen readers.
 // What became of the draft the composer closed, which it hands over as it closes.
 const stored = (onClose: { mock: { calls: unknown[][] } }) => {
   expect(onClose.mock.calls).toHaveLength(1)
   return onClose.mock.calls[0][0] as Promise<unknown>
 }
-const mark = () => document.querySelector('.composer-foot .draft-mark')?.getAttribute('aria-label')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -96,7 +94,7 @@ describe('saving', () => {
     await act(() => vi.advanceTimersByTimeAsync(500))
     expect(server.requests('POST drafts')).toHaveLength(1)
     expect(server.requests('POST drafts')[0].body).toEqual({ ...blank, subject: 'Hello' })
-    await waitFor(() => expect(mark()).toBe('Saved'))
+    await waitFor(() => expect(server.requests('POST drafts')[0].result).toBeTruthy())
 
     type(field('Subject')!, 'Hello again')
     await act(() => vi.advanceTimersByTimeAsync(2000))
@@ -114,18 +112,17 @@ describe('saving', () => {
     expect(server.requests('POST drafts').map((c) => c.body.subject)).toEqual(['Hello'])
   })
 
-  it('marks that it is saving, and says when saving failed', async () => {
+  it('says nothing while it saves, and when saving failed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open()
     let fail = () => {}
     server.on('POST drafts', () => new Promise((_, reject) => (fail = () => reject(new Refusal('me@example.com has no Drafts folder.')))))
     type(field('Subject')!, 'Hello')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(mark()).toBe('Saving…')
+    expect(server.requests('POST drafts')).toHaveLength(1)
     expect(status()).toBeUndefined()
     await act(async () => fail())
     await waitFor(() => expect(status()).toBe('Not saved: me@example.com has no Drafts folder.'))
-    expect(mark()).toBeUndefined()
   })
 
   it('saves nothing while there is nothing but the signature', async () => {
@@ -135,7 +132,6 @@ describe('saving', () => {
     type(body(), `  ${signature}  `)
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST drafts')).toHaveLength(0)
-    expect(mark()).toBeUndefined()
   })
 
   it('deletes the copy in Drafts once all that was written is taken out again, rather than save it empty', async () => {
@@ -233,11 +229,6 @@ describe('saving', () => {
       { ...blank, subject: 'Hello' },
     ])
   })
-
-  it('marks a draft it carries on with as saved', () => {
-    open({ subject: 'Packing list', saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } })
-    expect(mark()).toBe('Saved')
-  })
 })
 
 describe('spelling', () => {
@@ -259,7 +250,6 @@ describe('sending', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(onSend).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', subject: 'Plans' }, expect.any(Promise))
     expect(server.requests('POST drafts')).toHaveLength(0)
-    expect(mark()).toBeUndefined()
   })
 
   it('hands over the copy in Drafts that a save under way makes, for the app to remove once sent', async () => {
@@ -269,7 +259,7 @@ describe('sending', () => {
     server.on('POST drafts', () => new Promise((resolve) => (finish = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 9 }))))
     type(field('Subject')!, 'Plans')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(mark()).toBe('Saving…')
+    expect(server.requests('POST drafts')).toHaveLength(1)
     type(field('Subject')!, 'Plans for Friday')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(onSend).toHaveBeenCalledTimes(1)
@@ -627,7 +617,7 @@ describe('kept on this Mac', () => {
     expect(server.requests('DELETE kept/k1')).toHaveLength(1)
   })
 
-  it('says a draft Drafts refused is kept here', async () => {
+  it('says nothing of a draft Drafts refused, as it is kept here to go there later', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open({ kept: 'k1' })
     server.on('POST drafts', () => {
@@ -635,7 +625,9 @@ describe('kept on this Mac', () => {
     })
     type(field('Subject')!, 'Hello')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    await waitFor(() => expect(status()).toBe('Kept on this Mac, not in Drafts: me@example.com has no Drafts folder.'))
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1))
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(status()).toBeUndefined()
   })
 })
 
@@ -659,7 +651,7 @@ describe('closing', () => {
     server.on('POST drafts', () => new Promise((resolve) => (finish = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 9 }))))
     type(field('Subject')!, 'Hello')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(mark()).toBe('Saving…')
+    expect(server.requests('POST drafts')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
     expect(onClose).toHaveBeenCalledWith()

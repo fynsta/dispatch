@@ -1,7 +1,6 @@
-// Send, Esc and Discard close the composer at once, and saving to Drafts shows only as a faint mark beside Discard.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top, pointAt }) => {
+// Send, Esc and Discard close the composer at once, and saving to Drafts shows nothing.
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
   const seen = []
-  const mark = () => $('.composer-foot .draft-mark')?.getAttribute('aria-label') ?? 'no mark'
   const words = () => $('.composer-foot .muted')?.textContent ?? 'no words'
   const open = () => ($('.composer') ? 'composer open' : 'composer closed')
   const toast = () => $('[role=status]')?.textContent ?? 'no toast'
@@ -22,14 +21,8 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
 
   await say('Writing a message', 1400)
   await write('Lunch on Friday?', 'Hi Anna,\n\nshall we try the new place on Friday?')
-  await say('Saving to Drafts shows as a faint mark, no words', 1600)
-  await until('saving', () => mark() !== 'no mark')
-  seen.push(`while saving: ${mark()}, ${words()}`)
-  await until('saved', () => mark() === 'Saved')
-  seen.push(`once saved: ${mark()}, ${words()}`)
-  await pointAt($('.composer-foot .draft-mark'))
-  await say('Its tip says where it went', 1800)
-  await pointAt(null)
+  await say('It saves to Drafts without a word', 2600)
+  seen.push(`once saved: ${words()}`)
 
   await typeIn(field('Subject'), ' Around one', 40)
   await say('Send, straight after typing more', 1400)

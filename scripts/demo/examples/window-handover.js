@@ -22,9 +22,9 @@ async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, s
     await press('↵', () => keydown(w.field('To'), 'Enter'))
     await typeIn(w.field('Subject'), subject)
     await typeIn(w.top(), text, 30)
-    const mark = () => win.document.querySelector('.composer-foot .draft-mark')?.getAttribute('aria-label') ?? 'no mark'
-    await until(() => mark() !== 'no mark')
-    return { id, win, w, mark }
+    // A save starts two seconds after the last change.
+    await sleep(2200)
+    return { id, win, w }
   }
   const closesIn = async (id) => {
     const start = performance.now()
@@ -36,26 +36,24 @@ async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, s
   const one = await write('Lunch on Friday?', 'Hi Anna,\n\nshall we try the new place on Friday?')
   await say('Send', 1000)
   one.w.body().focus()
-  let at = ''
-  await press('⌘↵', () => ((at = one.mark()), one.w.keyHere('Enter', { metaKey: true })))
-  seen.push(`Send, the mark saying ${at}: ${await closesIn(one.id)}`)
+  await press('⌘↵', () => one.w.keyHere('Enter', { metaKey: true }))
+  seen.push(`Send: ${await closesIn(one.id)}`)
   await say('The window closes at once; the main window sends it', 2400)
   await sleep(6500)
 
   await say('Esc closes at once too, and the draft goes to Drafts', 1600)
   const two = await write('Notes for Monday', 'A few thoughts before the meeting.')
   two.w.body().focus()
-  await press('Esc', () => ((at = two.mark()), two.w.keyHere('Escape')))
-  seen.push(`Esc, the mark saying ${at}: ${await closesIn(two.id)}`)
+  await press('Esc', () => two.w.keyHere('Escape'))
+  seen.push(`Esc: ${await closesIn(two.id)}`)
   await sleep(1800)
 
   await say('So does Discard', 1400)
   const three = await write('Never mind', 'Scratch that.')
   await click(three.win.document.querySelector('.composer-foot button[aria-label="Discard"]'))
   await sleep(500)
-  at = three.mark()
   await click([...three.win.document.querySelectorAll('[role=alertdialog] button')].find((b) => /Discard/.test(b.textContent)))
-  seen.push(`Discard, the mark saying ${at}: ${await closesIn(three.id)}`)
+  seen.push(`Discard: ${await closesIn(three.id)}`)
   await sleep(1500)
 
   await say('Drafts holds only the one kept', 1600)
