@@ -47,7 +47,9 @@ The UI's files are named by their folder in `ui/src/` in the same way:
   `/book` pages. The `/api/…` routes are in `server/routes/`, a file per area (`mail.js`, `compose.js`, `later.js`,
   `files.js`, `accounts.js`, `trust.js`, `calendar.js`, `tasks.js`, `people.js`, `feeds.js`, `link.js`, `desktop.js`,
   `settings.js`, `ai.js`, `voice.js`), each handed what it shares of `startServer` (`ctx`); `routes/shared.js` has
-  what more than one of them uses. Find a feature's route with `grep -rn "'/api/<name>" server/routes`.
+  what more than one of them uses. Find a feature's route with `grep -rn "'/api/<name>" server/routes`. Its tests are
+  `server/index*.test.js`, by what they test, each importing first `test/backend.js` (the server they start, and
+  `api`, `events`, `account`), whose `test/backend-mocks.js` has what stands in for its modules.
 - `server/standalone.js`: the same server on a server of its own, in plain Node, as `Dockerfile` and `compose.yaml` run
   it, bundled by `server/rolldown.config.js`; `server/no-electron.js` stands in for Electron there (the data folder, and
   secrets sealed with `DISPATCH_KEY`). It serves the UI only with `DISPATCH_UI=1`. Without Docker: `deploy/` (the systemd

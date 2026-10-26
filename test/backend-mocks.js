@@ -1,0 +1,103 @@
+// What server/index*.test.js stand in for the backend's modules with: imported before anything that imports those,
+// so the server they start uses these.
+import { vi } from 'vitest'
+
+export const mocks = (() => {
+  const { fn } = vi
+  const search = fn(async () => [])
+  return {
+    mail: {
+      watch: fn(),
+      forget: fn(async () => {}),
+      verify: fn(async () => {}),
+      folders: fn(async () => []),
+      page: fn(async () => ({ messages: [], next: null })),
+      search,
+      // A page of the server's search, as `search` finds it.
+      searchPage: fn(async (account, path, query, at, own, most) => ({ messages: await search(account, path, query, own, most), next: null, left: 0 })),
+      message: fn(),
+      conversation: fn(async () => []),
+      inConversation: fn(async () => []),
+      discardDraft: fn(async () => {}),
+      saveDraft: fn(async () => ({ folder: 'Drafts', uid: 1 })),
+      listHeaders: fn(async () => ''),
+      refresh: fn(async () => {}),
+      setFlag: fn(async () => {}),
+      move: fn(async () => null),
+      restore: fn(async () => []),
+      unread: fn(async () => 0),
+      draftCount: fn(async () => 0),
+      draftReplies: fn(async () => []),
+      source: fn(async () => 'Subject: Hi\r\n\r\nHello\r\n'),
+      contacts: fn(async () => []),
+      makeFolder: fn(),
+      renameFolder: fn(),
+      folderSize: fn(),
+      folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
+      emptyFolder: fn(async () => 0),
+      deleteFolder: fn(),
+      reconnect: fn(async () => {}),
+      sources: fn(),
+      closeAll: fn(async () => {}),
+    },
+    smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },
+    schedule: {
+      start: fn(),
+      answered: fn(),
+      forget: fn(),
+      list: fn(() => ({ snoozed: [], sends: [] })),
+      snooze: fn(async () => []),
+      // Nothing is snoozed for the user alone unless a test says so.
+      snoozedHere: fn(() => () => false),
+      unsnoozeHere: fn(),
+      sendLater: fn(() => 'job-1'),
+      unschedule: fn(() => null),
+      resume: fn(),
+      messageIdFor: fn(() => '<chosen@example.com>'),
+      remind: fn(),
+      hold: fn(async () => ({ messageId: '<chosen@example.com>' })),
+      release: fn(),
+      leaving: fn(async () => {}),
+      holding: fn(() => false),
+    },
+    oauth: {
+      finishSignIn: fn(async () => ({})),
+      // As oauth.js has them, as far as which signing in asks for.
+      PERMISSIONS: {
+        google: [{ id: 'settings', atSignIn: true }, { id: 'contacts', atSignIn: true }, { id: 'calendars', atSignIn: true }],
+        microsoft: [{ id: 'send', atSignIn: true }, { id: 'settings', atSignIn: true }, { id: 'pictures', admin: true }, { id: 'calendars' }],
+      },
+      permissions: fn(async () => []),
+      signInStatus: fn(() => ({ status: 'unknown' })),
+      startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
+    },
+    discover: { discover: fn(async () => ({ kind: 'password' })) },
+    pictures: { pictureOf: fn(async () => undefined), forget: fn() },
+    identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
+    unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
+    caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onRead: fn(), onAlert: fn() },
+    // Whether an account allows its calendars, tasks and contacts, which no test may ask a real server.
+    calendarAccess: { find: fn(), google: fn(), microsoft: fn(), googleTasks: fn(), microsoftTasks: fn(), contacts: fn() },
+  }
+})()
+
+vi.mock('../server/mail/mail.js', () => mocks.mail)
+vi.mock('../server/mail/send.js', () => mocks.smtp)
+// Which failed sends may have gone stays as it is.
+vi.mock('../server/mail/schedule.js', async (importOriginal) => ({ mayHaveGone: (await importOriginal()).mayHaveGone, ...mocks.schedule }))
+vi.mock('../server/accounts/oauth.js', () => mocks.oauth)
+// Only looking an address up is mocked; what a refused sign-in is called stays as it is.
+vi.mock('../server/accounts/discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
+vi.mock('../server/contacts/pictures.js', () => mocks.pictures)
+vi.mock('../server/accounts/identities.js', () => mocks.identities)
+vi.mock('../server/mail/unsubscribe.js', () => mocks.unsubscribe)
+vi.mock('../server/calendar/caldav.js', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
+vi.mock('../server/calendar/gcal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
+vi.mock('../server/calendar/mscal.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
+vi.mock('../server/tasks/gtasks.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.googleTasks }))
+vi.mock('../server/tasks/mstodo.js', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoftTasks }))
+// Adding an address book for an account is mocked; adding one with its own sign-in stays as it is.
+vi.mock('../server/contacts/addressbooks.js', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : real.add(book)) }
+})
