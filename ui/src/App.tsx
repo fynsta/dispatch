@@ -4,8 +4,7 @@ import {
   SquarePen,
   UserPlus,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import type { AccountChanges } from './settings/AccountSettings'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { Accounts } from './settings/Accounts'
 import { applyAppearance } from './mail/appearance'
 import { setLanguage, t, useLanguage } from './i18n'
@@ -17,10 +16,7 @@ import {
   events,
   FEEDS,
   hueOf,
-  itemOf,
-  shortName,
   type Account,
-  type Updates,
   type Draft,
   type Folder,
   type Identity, type Invite,
@@ -38,33 +34,24 @@ import {
   focusedWindow,
 } from './api'
 import { carriesFiles } from './compose/Composer'
-import { unreadIn, withRecent } from './mail/searches'
-import { SplitBanner, SplitTabs } from './mail/Splits'
-import { emptyKindOf } from './components/EmptyArt'
-import type { Found } from './settings/Ai'
 import { folderName, inOrder, roleName } from './mail/folders'
-import { askGroupAddressesAgain } from './people/groups'
 import { parseLink, resolveLink } from './links'
-import { msOf, type Occurrence } from './calendar/calendar'
-import { FoundEvents } from './calendar/FoundEvents'
+import type { Occurrence } from './calendar/calendar'
 import { focusBack } from './focusBack'
-import { MessageList } from './mail/MessageList'
 import { named, type Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
 import type { Section } from './settings/Settings'
-import { TOGETHER, type View } from './mail/Sidebar'
+import type { View } from './mail/Sidebar'
 import { draggingMail, droppedMail } from './mail/mailfiles'
-import { asCommand, commanded, keymapOf, keyOf, lookup, shown, type Place } from './keys'
-import { system } from './platform'
+import { keymapOf, shown } from './keys'
 import { hideSplash } from './splash'
 import type { Thread } from './mail/threads'
 import type { TourName } from './components/Tour'
-import { taskMark } from './tasks/tasks'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { appCommands } from './app/commands'
-import { labelsOn, sizeKey, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
+import { sizeKey, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
 import { shortcut } from './app/shortcuts'
 import {
   clamp,
@@ -90,40 +77,10 @@ import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
 import { settingsActions } from './app/settings'
 import { appNavigation } from './app/navigation'
+import { useServerEvents } from './app/useServerEvents'
+import { useKeyboard } from './app/useKeyboard'
+import { appList } from './app/list'
 
-type ServerEvent =
-  | { type: 'link-safety' }
-  | { type: 'mail'; accountId: string }
-  // A notification clicked: its message, and the split of the inbox it went to, if any.
-  | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
-  | { type: 'scheduled' }
-  | { type: 'outbox' }
-  // An account changed by itself, as a shared mailbox when sending from it was refused.
-  | { type: 'accounts' }
-  | { type: 'notice'; text: string }
-  // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
-  | { type: 'server' }
-  | { type: 'update'; update: Updates }
-  | { type: 'calendar' }
-  | { type: 'address-books' }
-  | { type: 'tasks' }
-  // A task's notification clicked: that task in Tasks, or without one, Today.
-  | { type: 'task'; id?: string }
-  | { type: 'event'; id: string; start: string }
-  // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
-  | { type: 'send'; draft: Draft; at?: string }
-  | { type: 'drafts' }
-  // Drafts kept on this Mac changed: one went to Drafts, or could not.
-  | { type: 'kept' }
-  // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
-  | { type: 'mailto'; url: string }
-  | { type: 'link'; url: string }
-  | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
-  | { type: 'command'; id: string }
-/** What keys act on conversations with, which a held key doesn't repeat. */
-const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
-// How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
-const SETTLING = 600
 export function App() {
   const [unordered, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
@@ -339,6 +296,8 @@ export function App() {
   const peopleOn = settings.people !== false
   // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
+  /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
+  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
   /** The account a message would be written from: the one shown, or the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
@@ -571,90 +530,13 @@ export function App() {
     return () => clearInterval(timer)
   }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
 
-  // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
-  const waiting = useRef<ServerEvent[]>([])
-  const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
-  const onEvent = useRef<(event: ServerEvent) => void>(() => {})
-  onEvent.current = (event) => {
-    if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send') && !ready) {
-      waiting.current.push(event)
-    } else if (event.type === 'mailto') {
-      writeTo(event.url)
-    } else if (event.type === 'link') {
-      openLink(event.url)
-    } else if (event.type === 'reply') {
-      replyFromNotification(event.item, event.text)
-    } else if (event.type === 'command') {
-      runCommand(event.id)
-    } else if (event.type === 'send') {
-      // Undone, or not sent, it goes back to a window of its own.
-      if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
-      else send(event.draft, openWindow)
-    } else if (event.type === 'drafts') {
-      if (viewRole === 'drafts') load()
-    } else if (event.type === 'update') {
-      setDesktop((d) => ({ ...d, updates: event.update }))
-      if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
-      else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
-      else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
-    } else if (event.type === 'link-safety') {
-      bodies.forgetSafety()
-      setSafetyVersion((n) => n + 1)
-    } else if (event.type === 'mail') {
-      refreshUnread()
-      // New mail may show a group it came through.
-      askGroupAddressesAgain()
-      // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
-      if (reading) setConversationAsked((n) => n + 1)
-      if ((!reading || listKept) && !search) load('merge')
-    } else if (event.type === 'open') {
-      // A notification was clicked: its message, found by itself, as a dispatch: link finds one, over its account's inbox
-      // or the split it went to, whatever list shows and in whichever order.
-      setOverlay(null)
-      setReading(false)
-      const accountId = event.accountId ?? event.id.split(':')[0]
-      if (event.messageId) return openMail(event.messageId, accountId, event.split)
-      calendar.close()
-      tasks.close()
-      const where = inboxFor(accountId)
-      pendingOpen.current = { id: event.id, where: listKey(where, '') }
-      setSearch('')
-      setSearchText(null)
-      setView(where)
-    } else if (event.type === 'calendar') {
-      calendar.refreshCalendars()
-    } else if (event.type === 'tasks') {
-      tasks.refreshTasks()
-    } else if (event.type === 'address-books') {
-      people.addressBooksChanged()
-    } else if (event.type === 'task') {
-      setOverlay(null)
-      if (event.id) tasks.showTask(event.id)
-      else tasks.showMode('today')
-    } else if (event.type === 'event') {
-      // A reminder was clicked: its event, in the calendar.
-      calendar.showEvent(new Date(event.start), event.id)
-    } else if (event.type === 'scheduled' || event.type === 'kept') {
-      refreshScheduled()
-      if (event.type === 'kept' && viewRole === 'drafts') load()
-    } else if (event.type === 'outbox') {
-      refreshOutbox()
-    } else if (event.type === 'accounts') {
-      refreshAccounts()
-    } else if (event.type === 'notice') {
-      notify(event.text, false, 6000)
-    } else if (event.type === 'server') {
-      booking.refreshBooking()
-    }
-  }
-  useEffect(() => {
-    const source = events()
-    source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
-    return () => source.close()
-  }, [])
-  useEffect(() => {
-    if (ready) waiting.current.splice(0).forEach((event) => onEvent.current(event))
-  }, [ready])
+  useServerEvents({
+    accounts, settingsLoaded, foldersLoaded, writeTo, openLink, replyFromNotification, runCommand, sendLater,
+    openWindow, send, viewRole, load, setDesktop, notify, bodies, setSafetyVersion, refreshUnread, reading,
+    setConversationAsked, listKept, search, setOverlay, setReading, openMail, calendar, tasks, inboxFor,
+    pendingOpen, setSearch, setSearchText, setView, people, refreshScheduled, refreshOutbox, refreshAccounts,
+    booking,
+  })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
   // one thing is named after it.
@@ -1027,7 +909,7 @@ export function App() {
     markDone,
   })
 
-  const { inboxFor, showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox } = appNavigation({
+  const { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox } = appNavigation({
     together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings,
@@ -1053,96 +935,10 @@ export function App() {
   const folderOps = folderActions({ ...shared, folders, refreshFolders, view, setView, show, load, feedMenu: (path) => feedOps.feedMenu(path), importFolder, importInput, download })
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, askFolderName: folderOps.askFolderName, sidebar, saveSidebar, view, setView, show, load, bodies })
 
-  // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
-  useLayoutEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      const pressed = keyOf(e)
-      if (!pressed) return
-      // The second key of a sequence, such as I after G, finishes it, whatever it is.
-      const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
-      sequence.current = null
-      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : 'list'
-      const ctrl = asCommand(key)
-      // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) work too, after those of reading.
-      const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
-      const found = keyIn(place) ?? (place === 'reading' && besideList ? keyIn('list') : undefined)
-      const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
-      // With ⌘ or ⌃, the palette opens over anything, settings over anything but the composer, and the sidebar from a field too.
-      if (found === 'palette' && (commanded(key) || !(composing || inField))) {
-        e.preventDefault()
-        runShortcut(found)
-        return
-      }
-      // The composer and dialogs handle their own keys.
-      if (composing || !accounts?.length) return
-      if (found === 'settings' && commanded(key)) {
-        e.preventDefault()
-        runShortcut(found)
-        return
-      }
-      if (overlay || calendar.dialogs.open || tasks.dialogs.open) {
-        if (e.key === 'Escape') setOverlay(null)
-        return
-      }
-      // ⌘S saves the search typed, from its field too.
-      if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
-      // Where Tab does nothing of Dispatch's, as in an open conversation, it moves the focus as anywhere else.
-      if (key === 'Tab' || key === '⇧Tab') {
-        if (tasksOpen && key === 'Tab') {
-          e.preventDefault()
-          tasksView.current?.act('task-step')
-        } else if (!tasksOpen && !openThread && !calendarOpen) {
-          e.preventDefault()
-          cycleInbox(e.shiftKey ? -1 : 1)
-        }
-        return
-      }
-      if (found === 'sequence') {
-        e.preventDefault()
-        sequence.current = key
-        setTimeout(() => sequence.current === key && (sequence.current = null), 1500)
-        return
-      }
-      if (key.includes(' ')) {
-        e.preventDefault()
-        if (found) runShortcut(found)
-        return
-      }
-      if (calendarOpen) {
-        if (key === 'Esc' ? calendarView.current?.act('calendar-close') : found && runShortcut(found)) e.preventDefault()
-        return
-      }
-      if (tasksOpen) {
-        if (key === 'Esc' ? tasksView.current?.act('task-close') : found && runShortcut(found)) e.preventDefault()
-        return
-      }
-      // In the person panel, after ⇧I, its keys come first.
-      const typed = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
-      if (personThread && people.personRow !== null && people.onPersonKey(typed)) {
-        e.preventDefault()
-        return
-      }
-      if (personThread && people.personOver && key === 'Esc') {
-        e.preventDefault()
-        people.setPersonOver(false)
-        return
-      }
-      // In People, its own keys come first.
-      if (inContacts && !openThread && people.onContactsKey(typed)) {
-        e.preventDefault()
-        return
-      }
-      if (key === 'Esc') {
-        if (checked.size && !openThread) setChecked(new Set())
-        else if (!runShortcut('back')) return
-        e.preventDefault()
-        return
-      }
-      if (found && ONCE.has(found) && (e.repeat || Date.now() - movedUnder.current < SETTLING)) return e.preventDefault()
-      if (found && runShortcut(found)) e.preventDefault()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+  useKeyboard({
+    sequence, calendarOpen, tasksOpen, openThread, keymap, besideList, composing, runShortcut, accounts, overlay,
+    calendar, tasks, setOverlay, tasksView, cycleInbox, calendarView, personThread, people, inContacts, checked,
+    setChecked, movedUnder,
   })
 
   // The events the search finds too, over the mail it finds; none for feeds and people, which have none.
@@ -1232,89 +1028,14 @@ export function App() {
   })
   commandsRef.current = commands
 
-  // The list, in place of the reader, or beside it where mail opens to its right or below it; over it, the splits of an
-  // inbox as tabs, which stay while a split is empty or loads.
-  const messageList = (
-    <>
-    {splits.length > 0 && splitsShown === 'tabs' && !search && (
-      <SplitTabs
-        splits={splits}
-        current={splitShown?.id}
-        unread={(split) => unreadIn(splitUnread, inboxView, split, unread)}
-        keyOf={(n) => k(`split-${n}`) && shown(k(`split-${n}`)!)}
-        onPick={showSplit}
-        onAdd={() => splitOff()}
-      />
-    )}
-    <MessageList
-      threads={threads}
-      index={index}
-      checked={(t) => checked.has(t.id)}
-      selecting={picked > 0}
-      isOwn={isOwn}
-      accountTag={accounts.length > 1 && !view.account ? (id) => {
-            // A row of the feeds, still shown as the view changes, belongs to no account.
-            const account = accounts.find((a) => a.id === id)
-            return account ? tagOf(account) : undefined
-          } : undefined}
-      folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
-      labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
-      onLabel={(t, path) => showLabel(t.accountId, path)}
-      feedIcon={inFeeds ? (t) => feedIcons.get(t.latest.feed ?? '') : undefined}
-      wake={viewRole === 'snoozed' ? wakeOf : undefined}
-      drafted={hasDraft}
-      doneless={isDoneless}
-      answered={hasAnswer}
-      forwarded={hasForward}
-      size={(t) => sizes[sizeKey(t)]}
-      openedOut={{
-        isOpen: openedOut.isOpen,
-        messagesOf: openedOut.messagesOf,
-        onToggle: openedOut.toggle,
-        onOpenAt: (i, m) => open(i, m.id),
-      }}
-      task={(t) => {
-        const task = tasks.taskOf(t)
-        return task && taskMark(task)
-      }}
-      loading={loading}
-      hasMore={hasMore}
-      // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
-      empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
-      emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
-      found={searching && foundEvents.length > 0 && <FoundEvents events={foundEvents} calendars={calendar.calendars} onOpen={openEvent} />}
-      banner={
-        <>
-          {splitShown && !search && (
-            <SplitBanner
-              split={splitShown}
-              onDone={() => doneWithAll().catch((e) => notify(e.message))}
-              onEdit={() => setOverlay({ name: 'settings', section: 'searches' })}
-            />
-          )}
-          {trashesOfView.length > 0 && (
-            <div className="list-banner">
-              <span>{view.role ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
-              <button className="link" onClick={() => folderOps.clearTrash(trashesOfView)}>
-                {view.role ? t('Clear Trash of all accounts') : t('Clear Trash')}
-              </button>
-            </div>
-          )}
-        </>
-      }
-      onOpen={clickRow}
-      onMenu={openRowMenu}
-      onHover={(t) => ((hovered.current = t), fetchAhead())}
-      onCheck={onCheck}
-      onDrag={dragRows}
-      onDragEnd={dragEnd}
-      onMore={loadMore}
-      onDone={(t) => markDone([t])}
-      onStar={(t) => star([t])}
-      onDelete={(thread) => remove([thread], t('Deleted'))}
-    />
-    </>
-  )
+  const messageList = appList({
+    splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
+    index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
+    feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
+    loading, hasMore, title, searching, foundEvents, calendar, openEvent, doneWithAll, notify, setOverlay,
+    trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
+    markDone, star, remove,
+  })
   // What a tour's steps ask as they are watched, the newest each time.
   tourState.current = {
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,

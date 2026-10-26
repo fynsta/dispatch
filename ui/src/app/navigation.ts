@@ -18,9 +18,6 @@ export function appNavigation(scope: AppNavigationScope) {
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings
   } = scope
-  /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
-  const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
-
   /** A label clicked in the list or the reader: its list, as the sidebar shows it. */
   function showLabel(accountId: string, path: string) {
     setReading(false)
@@ -123,7 +120,7 @@ export function appNavigation(scope: AppNavigationScope) {
     const at = inboxes.findIndex((v) => v.account === view.account)
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
-  return { inboxFor, showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox }
+  return { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox }
 }
 
 export type AppNavigationScope = {
