@@ -80,8 +80,11 @@ export function accountsRoutes(app, { broadcast, forgetAccount, listening, openE
   // The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: added from a .p12 file and
   // its password, signing new mail or not by default, and removed.
   app.get('/api/accounts/:id/largest', async (req, res) => res.json({ largest: await smtp.largest(getAccount(req.params.id)) }))
-  app.delete('/api/accounts/:id', async (req, res) => {
-    await forgetAccount(req.params.id)
+  // Answers once the account is out of the settings, and tells every window; its sync stops and its mail goes behind.
+  app.delete('/api/accounts/:id', (req, res) => {
+    getAccount(req.params.id)
+    forgetAccount(req.params.id).catch((error) => log.warn('accounts: could not drop all of an account removed', { account: req.params.id, error }))
+    broadcast({ type: 'accounts' })
     res.json({})
   })
 

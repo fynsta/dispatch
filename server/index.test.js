@@ -1,5 +1,5 @@
 // The backend: who may ask it, signing in, accounts and send-as addresses, and the Shortcuts actions.
-import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, withHost, account, summary, mocks } from '../test/backend.js'
+import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, mocks } from '../test/backend.js'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -405,6 +405,41 @@ describe('accounts', () => {
     expect(identities.forget).toHaveBeenCalledWith(one.id)
     expect(listAccounts()).toEqual([two])
     expect(() => getSecret(one.id)).toThrow()
+  })
+
+  it('removes an account at once, and its mail from this Mac once its connections have closed', async () => {
+    const one = account('one@example.com')
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-remove-'))
+    cache.open(dir)
+    try {
+      cache.put(one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
+      let closed
+      mail.forget.mockReturnValueOnce(new Promise((resolve) => (closed = resolve)))
+      const stream = await events()
+      expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
+      expect(await stream.next()).toEqual({ type: 'accounts' })
+      stream.close()
+      expect(listAccounts()).toEqual([])
+      // A sync under way would put it back.
+      expect(cache.keptAccounts()).toEqual([one.id])
+      closed()
+      await vi.waitFor(() => expect(cache.keptAccounts()).toEqual([]))
+    } finally {
+      cache.close()
+    }
+  })
+
+  it('drops at start the mail of an account removed as Dispatch quit', async () => {
+    // Where startServer opens it.
+    cache.open()
+    cache.put('gone', 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
+    cache.close()
+    const started = await startServer({ port: 0, token: 'other-token', keepCache: true })
+    try {
+      expect(cache.keptAccounts()).toEqual([])
+    } finally {
+      await started.close()
+    }
   })
 })
 

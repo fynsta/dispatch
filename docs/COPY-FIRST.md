@@ -1,7 +1,7 @@
 # The copy first, the server behind
 
 A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail and
-calendars, people and tasks are built (see each, below); accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
+calendars, people, tasks and accounts are built (see each, below). It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
 seconds), with one rule for mail, calendars, tasks and people.
 
 ## Why
@@ -211,6 +211,11 @@ from the address books.
 
 Removing an account answers once it is out of the settings and the windows are told (`accounts`); stopping its sync,
 logging out and dropping its copy go on behind.
+
+**Built**, in October 2026, in `forgetAccount` ([index.js](../server/index.js)), as above. What waits for the account (its
+outbox, calendars' and tasks' queues), its calendars, tasks and address books go at once with it, as they are this
+Mac's alone and quick to drop; its mail goes once its connections have closed, or a sync under way would put some back.
+Quit before that, the mail of an account no longer there goes at the next start.
 
 ## What the user sees
 

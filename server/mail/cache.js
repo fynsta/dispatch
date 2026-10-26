@@ -209,6 +209,9 @@ export function renameFolder(accountId, from, to, delimiter) {
   })
 }
 
+/** The accounts the copy keeps folders or mail of, by ID. */
+export const keptAccounts = () => db?.prepare('SELECT account FROM folders UNION SELECT account FROM messages').all().map((r) => r.account) ?? []
+
 /** Everything kept of an account, removed with it. */
 export function forget(accountId) {
   if (!db) return

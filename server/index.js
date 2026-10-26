@@ -100,6 +100,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   let listeningPort
   if (keepLog) (log.openLog(), stalls.start())
   if (keepCache) cache.open()
+  // The mail of an account removed as Dispatch quit, before its copy went (see forgetAccount), goes now.
+  for (const id of cache.keptAccounts()) if (!listAccounts().some((a) => a.id === id)) cache.forget(id)
   // Later lines name accounts by ID; these say which servers each one is.
   listAccounts().forEach((account) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
@@ -648,26 +650,33 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     req.on('close', () => (listeners.delete(res), main && mains.get(main) === res && mains.delete(main)))
   })
 
-  async function forgetAccount(id) {
-    // Its shared mailboxes open through it, and go with it.
-    for (const shared of sharedOf(id)) await forgetAccount(shared.id)
-    await mail.forget(id)
-    await sync.stop(id)
-    synced.delete(id)
-    swept.delete(id)
-    // Its mail goes from this Mac with it.
-    cache.forget(id)
+  /**
+   * Removes an account (see COPY-FIRST.md): at once it is out of the settings, and what waits for it, its calendars,
+   * tasks and address books go; behind, its connections and sync stop, and then its mail goes from this Mac with it.
+   * Returns a promise of that. Its shared mailboxes open through it, and go with it.
+   */
+  function forgetAccount(id) {
+    const shared = sharedOf(id).map((s) => forgetAccount(s.id))
+    removeAccount(id)
+    outbox.forget(id)
+    calendars.forget(id)
+    tasks.forget(id)
+    addressBooks.removeFor(id)
     pictures.forget(id)
     identities.forget(id)
     forgetGroupAddresses()
     mailbox.forget(id)
-    calendars.forget(id)
-    tasks.forget(id)
-    outbox.forget(id)
-    addressBooks.removeFor(id)
-    removeAccount(id)
     log.info('accounts: removed', { account: id })
-    spotlight.soon(0)
+    return (async () => {
+      await Promise.all(shared)
+      await mail.forget(id)
+      await sync.stop(id)
+      synced.delete(id)
+      swept.delete(id)
+      // A sync under way would put back what went while it ran.
+      cache.forget(id)
+      spotlight.soon(0)
+    })()
   }
 
   // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }, and returns how to undo it.

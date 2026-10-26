@@ -388,7 +388,8 @@ describe('the copy of mail against Dovecot', () => {
     await sync.everything(other)
     expect(cache.folder(other.id, 'INBOX')).not.toBeNull()
     await fetch(`${base}/api/accounts/${other.id}`, { method: 'DELETE', headers: { 'x-dispatch-token': TOKEN } })
-    expect(cache.folder(other.id, 'INBOX')).toBeNull()
+    // Once its connections have closed, behind the answer.
+    await vi.waitFor(() => expect(cache.folder(other.id, 'INBOX')).toBeNull())
     expect(cache.folderList(other.id)).toBeNull()
   })
 })
