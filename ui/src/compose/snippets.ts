@@ -14,25 +14,34 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     typing, snippets, templates, setTyping, setChoice, draft, setDraft, d, caret, setError, latest, setCopies,
     onSaveTemplate, setNaming, body, saved, signatures, setStatus
   } = scope
-  const startsWith = (name: string) => typing && fold(name).startsWith(fold(typing.name))
-  const offered: Offer[] = typing
-    ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
-    : []
+  const offersFor = (typed: Typing | null): Offer[] => {
+    const startsWith = (name: string) => typed && fold(name).startsWith(fold(typed.name))
+    return typed
+      ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
+      : []
+  }
+  const offered = offersFor(typing)
 
-  function notice(area: RichText) {
+  /** The `;` and start of a name typed before the caret in `area`, if any. */
+  function typedIn(area: RichText): Typing | null {
     const at = area.selectionStart
     const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
-    setTyping(typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null)
-    if (typed?.[1] !== typing?.name) setChoice(0)
+    return typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null
   }
 
-  function insert(offer: Offer) {
-    if (!typing) return
-    if ('template' in offer) return applyTemplate(offer.template.id, typing)
+  function notice(area: RichText) {
+    const typed = typedIn(area)
+    setTyping(typed)
+    if (typed?.name !== typing?.name) setChoice(0)
+  }
+
+  function insert(offer: Offer, at = typing) {
+    if (!at) return
+    if ('template' in offer) return applyTemplate(offer.template.id, at)
     // {first_name} waits for a recipient, if there is none yet, as a template's does.
     const text = draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
-    setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
-    caret.current = [typing.start + text.length, typing.start + text.length]
+    setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
+    caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)
   }
 
@@ -84,7 +93,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     area.focus()
     area.apply(edit)
   }
-  return { offered, notice, insert, saveTemplate, apply }
+  return { offered, offersFor, typedIn, notice, insert, saveTemplate, apply }
 }
 
 export type ComposerSnippetsScope = {

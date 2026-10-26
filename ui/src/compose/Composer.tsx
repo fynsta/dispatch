@@ -773,7 +773,7 @@ export function Composer(props: Props) {
     onPopOut({ ...draft, saved: saved.current })
   }
 
-  const { offered, notice, insert, saveTemplate, apply } = composerSnippets({
+  const { offered, offersFor, typedIn, notice, insert, saveTemplate, apply } = composerSnippets({
     typing, snippets, templates, setTyping, setChoice, draft, setDraft, d, caret, setError, latest, setCopies,
     onSaveTemplate, setNaming, body, saved, signatures, setStatus,
   })
@@ -783,7 +783,7 @@ export function Composer(props: Props) {
   })
 
   /** Keys in the text, before the editor's own (which format it: Editor.tsx). */
-  function onBodyKey(e: globalThis.KeyboardEvent) {
+  function onBodyKey(e: globalThis.KeyboardEvent, area: RichText) {
     // ⌘Z once dictation has stopped takes back all it wrote, while the text is still as it left it.
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && d.phase === 'idle' && undictate.current?.after === draft.text) {
       e.preventDefault()
@@ -801,10 +801,13 @@ export function Composer(props: Props) {
       unwrite.current = null
       return setDraft((d) => ({ ...d, text: before }))
     }
-    if (!offered.length || e.metaKey || e.ctrlKey) return
-    if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offered.length)
-    else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offered.length) % offered.length)
-    else if (e.key === 'Enter' || e.key === 'Tab') insert(offered[choice] ?? offered[0])
+    // What is typed as the key comes, which a quick hand can have typed before the offers show it.
+    const now = typedIn(area)
+    const offers = offersFor(now)
+    if (!offers.length || e.metaKey || e.ctrlKey) return
+    if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offers.length)
+    else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offers.length) % offers.length)
+    else if (e.key === 'Enter' || e.key === 'Tab') insert(offers[now?.name === typing?.name ? choice : 0] ?? offers[0], now)
     else if (e.key === 'Escape') setTyping(null)
     else return
     e.preventDefault()

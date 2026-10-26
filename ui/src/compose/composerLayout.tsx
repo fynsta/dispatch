@@ -618,7 +618,7 @@ export type ComposerLayoutScope = {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   d: ReturnType<typeof useDictation>
   notice: (area: RichText) => void
-  onBodyKey: (e: globalThis.KeyboardEvent) => void
+  onBodyKey: (e: globalThis.KeyboardEvent, area: RichText) => void
   found: { ranges: Match[]; current: number; } | null
   imageSrc: (src: string) => string | undefined
   documentName: (url: string) => Promise<string | null>

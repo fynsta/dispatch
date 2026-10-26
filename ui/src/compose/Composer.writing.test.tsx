@@ -164,6 +164,19 @@ describe('templates', () => {
     expect(onSend.mock.calls[0][0].attachments).toEqual([pdf])
   })
 
+  it('puts in what is offered for all that is typed, though ↵ comes before the last letter shows', async () => {
+    withTemplate({ to: 'max.weber@example.com' })
+    await userEvent.click(body())
+    await userEvent.keyboard(';pr')
+    expect(offered()).toEqual([';pr', ';prices'])
+    // The i and ↵ come at once, as from a quick hand: dispatched as they are rather than through fireEvent, which would
+    // show the i first. A real keyboard's ↵ carries keyCode 13.
+    body().value = ';pri'
+    body().dispatchEvent(new Event('input', { bubbles: true }))
+    body().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }))
+    await waitFor(() => expect(body()).toHaveValue('Hi Max,\n\nhere are our prices.'))
+  })
+
   it('keeps the recipients and subject already written', async () => {
     withTemplate({ to: 'max.weber@example.com', subject: 'Prices for Max' })
     await userEvent.click(body())
