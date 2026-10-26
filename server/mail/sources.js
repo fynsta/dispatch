@@ -98,6 +98,9 @@ function mailSource(account) {
       // The copy this cursor belongs to is gone, as when the folder was made anew and is synced again: the list ends here.
       if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, path)?.complete) return { messages: [], next: null, left: 0 }
       if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, await onServer(account, split), oldest, size)
+      // Listed by the server, as while the copy is first made, what waits in the outbox is done there first, or what the
+      // user just did would show undone. Offline, the server's list fails as it would.
+      await outbox.ready(account.id).catch(() => {})
       if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
       return mail.page(account, path, at, oldest, size)
     },

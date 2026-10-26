@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.js'
 import * as mail from './mail.js'
 import * as mute from './mute.js'
+import * as outbox from './outbox.js'
 
 let account
 let client
@@ -21,7 +22,8 @@ const put = async (subject, fields = {}, flags = []) => {
   await client.append('INBOX', raw({ to: account.email, subject, ...fields }), flags)
   return (await mail.page(account, 'INBOX')).messages.find((m) => m.subject === subject)
 }
-const subjectsIn = async (folder) => (await mail.page(account, folder)).messages.map((m) => m.subject).sort()
+// What the server has, once what waits in the outbox is done there.
+const subjectsIn = async (folder) => (await outbox.ready(account.id), (await mail.page(account, folder)).messages.map((m) => m.subject).sort())
 const itemOf = (m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
 describe('mute against Dovecot', () => {

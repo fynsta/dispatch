@@ -91,6 +91,7 @@ describe('the outbox against Dovecot', () => {
     await mail.folderFor(account, 'archive')
 
     proxy.cut()
+    await expect(mail.reconnect(account)).rejects.toThrow()
     const undo = await outbox.move(account, 'INBOX', [{ uid: lunch.uid, messageId: lunch.messageId }], { role: 'archive' })
     await outbox.flag(account, 'INBOX', [invoice.uid], '\\Flagged', true)
     expect(reach.isDown(account.id)).toBe(true)

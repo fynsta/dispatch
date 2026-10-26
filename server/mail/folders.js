@@ -75,7 +75,13 @@ export async function rightsIn(client, path) {
   return rights
 }
 
+// Whether folders made, renamed or deleted wait in the outbox for an account, as outbox.js says (holdFolders).
+let foldersWait = () => false
+export const holdFolders = (waiting) => (foldersWait = waiting)
+
 export async function folders(account) {
+  // Folders made, renamed or deleted that wait in the outbox are listed as it changed them, until the server has them.
+  if (foldersWait(account.id) && (folderCache.has(account.id) || cache.folderList(account.id))) return keptFolders(account)
   let list
   let client
   try {

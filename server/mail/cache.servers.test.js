@@ -8,6 +8,7 @@ import { eventually, raw, seeder, serversReady, testAccount } from '../../test/m
 import * as cache from './cache.js'
 import { startServer } from '../index.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 import * as sync from './sync.js'
 
 const TOKEN = 'test-token'
@@ -359,6 +360,8 @@ describe('the copy of mail against Dovecot', () => {
   it('moves the copy of a folder that is renamed with those in it, and drops a deleted one’s', async () => {
     const clients = await api('folders', { accountId: account.id, name: 'Clients' })
     const acme = await api('folders', { accountId: account.id, name: 'Acme', parent: clients.path })
+    // Mail put in them as another app would, once the server has them.
+    await outbox.ready(account.id)
     await put(clients.path, { subject: 'Retainer' })
     await put(acme.path, { subject: 'Acme quote', body: 'Twelve widgets.' })
     await sync.soon(account, clients.path)

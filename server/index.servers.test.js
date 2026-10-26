@@ -96,8 +96,9 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await folder('Archive')).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
 
     const { restored } = await api('restore', { moves: undo })
+    // Its UID back in the inbox is a stand-in until the server has moved it (outbox.js).
     expect(restored).toEqual([{ accountId: account.id, folder: 'INBOX', was: message.uid, uid: expect.any(Number) }])
-    expect((await inbox()).map((m) => m.uid)).toEqual([restored[0].uid])
+    expect((await inbox()).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
     expect(await folder('Archive')).toEqual([])
   })
 

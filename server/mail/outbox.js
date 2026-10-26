@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, outbox as kept, saveOutbox } from '../accounts/accounts.js'
 import * as cache from './cache.js'
+import { holdFolders } from './folders.js'
 import * as gmailCopy from './gmail-copy.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
@@ -333,6 +334,10 @@ function told(action) {
 
 /** The actions that change the folder list. */
 const FOLDER_KINDS = ['make', 'rename', 'delete', 'color']
+
+/** Whether folders made, renamed or deleted wait for an account's server, which lists them as they were until it has them. */
+export const foldersWait = (accountId) => kept().some((a) => a.accountId === accountId && ['make', 'rename', 'delete'].includes(a.kind))
+holdFolders(foldersWait)
 
 /**
  * Puts the copy back as it was before an action that will not be done, called off or refused. Returns, for a move, each
