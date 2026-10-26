@@ -1,46 +1,17 @@
 import { ImapFlow } from 'imapflow'
-import { encodePath } from 'imapflow/lib/tools.js'
-import { simpleParser } from 'mailparser'
-import { getSecret, pgpIdentities, smimeIdentities, woken } from '../accounts/accounts.js'
-import { graphFolders } from '../accounts/apis.js'
+import { getSecret } from '../accounts/accounts.js'
 import * as cache from './cache.js'
-import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.js'
-import { listIdOf } from './lists.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'
 import { accessToken } from '../accounts/oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
-import * as pgp from '../trust/pgp.js'
-import * as smime from '../trust/smime.js'
-import { phrase, t } from '../words.js'
+import { t } from '../words.js'
+import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'
+import { bodyText, htmlOf, summaries } from './messages.js'
+export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, message, ownLabels, source, sourceText, sources, summaries, zoneIn } from './messages.js'
+export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.js'
 
 const PAGE = 50
-const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
-const IMAGE_MOST = 512 * 1024 // the most an image of a message's own parts may be, as encoded, to be kept
-const IMAGES_MOST = 2 * 1024 * 1024 // and all of one message's, as encoded
-const ROLES = {
-  '\\Inbox': 'inbox',
-  '\\Flagged': 'starred',
-  '\\Sent': 'sent',
-  '\\Drafts': 'drafts',
-  '\\Archive': 'archive',
-  '\\All': 'all',
-  '\\Junk': 'spam',
-  '\\Trash': 'trash',
-}
-// What another user's folders are by their names, for servers that mark them for their owner alone (Dovecot marks a shared
-// folder's special use for no one): as the folder's last part is called, without case.
-const NAMED_ROLES = {
-  sent: ['sent', 'sent items', 'sent messages', 'gesendet', 'gesendete elemente', 'gesendete objekte'],
-  drafts: ['drafts', 'entwürfe'],
-  archive: ['archive', 'archives', 'archiv'],
-  spam: ['junk', 'spam', 'junk e-mail', 'junk email', 'junk-e-mail'],
-  trash: ['trash', 'deleted items', 'deleted messages', 'papierkorb', 'gelöschte elemente', 'gelöschte objekte'],
-}
-const roleByName = (name) => Object.keys(NAMED_ROLES).find((role) => NAMED_ROLES[role].includes(name.toLowerCase())) ?? null
-
-// The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
-const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
 // the Date header for the sender's offset from UTC,
 // and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in,
@@ -59,14 +30,11 @@ export const SUMMARY = {
 export const BODY_MOST = 64 * 1024
 export const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }
 
-// Mail that came through a list or that a machine sent, which the split inbox puts under Other.
-const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b|^auto-submitted:\s*(?!no\b)\S/im
-
 /** Plain text is allowed only to this Mac, where a local bridge or test server listens. */
 export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host)
 
 /** How log lines name an account: by ID and server, not by address. */
-const about = (account) => ({ account: account.id, host: account.imap?.host })
+export const about = (account) => ({ account: account.id, host: account.imap?.host })
 
 /**
  * Why the server would not send a message, in words, from what it answered, rather than ImapFlow's "Command failed"; the
@@ -85,12 +53,6 @@ export function failedWhy(account, error) {
   if (said) return words(t('{host} wouldn’t send this message: “{said}.”', { host: who, said: said.replace(/[.\s]+$/, '') }))
   return error
 }
-
-/** The folders mail goes to by itself, by their roles, as the sidebar names them. */
-const ROLE_NAMES = { inbox: phrase('Inbox'), archive: phrase('Archive'), trash: phrase('Trash'), spam: phrase('Spam'), sent: phrase('Sent'), drafts: phrase('Drafts'), all: phrase('All Mail') }
-
-/** The error for an account without a folder of the `role`. */
-export const noFolder = (account, role) => new Error(t('{account} has no {folder} folder.', { account: account.email, folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
 
 async function credentials(account) {
   return account.kind === 'password'
@@ -133,9 +95,9 @@ export async function verify(account, pass) {
   await client.logout()
 }
 
-const clients = new Map() // account id → Promise<ImapFlow>
+export const clients = new Map() // account id → Promise<ImapFlow>
 
-async function imap(account) {
+export async function imap(account) {
   const pending = clients.get(account.id)
   if (pending) {
     const client = await pending.catch(() => null)
@@ -182,7 +144,7 @@ export async function forget(id) {
   await client?.logout().catch(() => {})
 }
 
-async function inMailbox(account, path, work) {
+export async function inMailbox(account, path, work) {
   const client = await imap(account)
   const lock = await client.getMailboxLock(path)
   try {
@@ -190,196 +152,6 @@ async function inMailbox(account, path, work) {
   } finally {
     lock.release()
   }
-}
-
-const folderCache = new Map() // account id → folders
-
-/**
- * Whose a folder is, if another's: in the server's namespace of other users' folders (RFC 2342), as Dovecot and others
- * share them, `owner` the user it is under and `inbox` whether it is their inbox; in a namespace of public folders, no
- * one's (`owner` null).
- */
-export function sharedOf(client, path) {
-  const within = (namespaces) => (namespaces || []).find((n) => n.prefix && path.startsWith(n.prefix))
-  const other = within(client?.namespaces?.other)
-  if (other) {
-    const [owner, ...rest] = path.slice(other.prefix.length).split(other.delimiter || '/')
-    return { owner, inbox: rest.length === 0 }
-  }
-  if (within(client?.namespaces?.shared)) return { owner: null, inbox: false }
-  return null
-}
-
-/**
- * What the user may do in a shared folder, as RFC 4314's MYRIGHTS letters (`lrs`: see it, read it, keep what was read),
- * or null where the server doesn't say.
- */
-async function rightsIn(client, path) {
-  if (!client.capabilities?.has('ACL')) return null
-  let rights = null
-  try {
-    // A command sent as is takes the folder's name as the host has it, which ImapFlow's own commands encode for it:
-    // in modified UTF-7 on an IMAP4rev1 host.
-    const response = await client.exec('MYRIGHTS', [{ type: 'STRING', value: encodePath(client, path) }], { untagged: { MYRIGHTS: async (u) => void (rights = String(u.attributes?.[1]?.value ?? '')) } })
-    // As ImapFlow's own commands do: until the answer is let go, no other command goes.
-    response.next()
-  } catch {}
-  return rights
-}
-
-export async function folders(account) {
-  let list
-  let client
-  try {
-    client = await imap(account)
-    list = await client.list()
-  } catch (error) {
-    // Without the server, the folders the copy of its mail has, as they were last listed.
-    const kept = cache.folderList(account.id)
-    if (!kept) throw error
-    folderCache.set(account.id, kept)
-    return kept
-  }
-  const result = list
-    .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
-    .map((f) => {
-      const shared = sharedOf(client, f.path)
-      const role = f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null))
-      return {
-        path: f.path,
-        name: f.name,
-        // Another's Sent or Trash is no folder of the user's own: its role is theirs, where Done and Delete take their mail.
-        role: shared ? null : role,
-        // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
-        parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
-        ...(shared && { shared: { ...shared, role: shared.inbox ? 'inbox' : (ROLES[f.specialUse] ?? roleByName(f.name)) } }),
-      }
-    })
-  for (const f of result) if (f.shared) f.rights = await rightsIn(client, f.path)
-  const shown = await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result)
-  folderCache.set(account.id, shown)
-  cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
-  return shown
-}
-
-const graphMissing = new Map() // account id → when Graph last couldn't list its folders
-const notMail = new Map() // account id → the paths of folders Graph didn't list, when it was last asked
-
-// Outlook's own folders, which Exchange keeps from being deleted or renamed, by Graph's names for them: the role each has,
-// for those IMAP may not mark, and null for those Outlook shows only in its list of every folder, which Dispatch leaves out
-// too. Exchange's Outbox holds only what Outlook itself has yet to send.
-const OUTLOOK_ROLES = {
-  inbox: 'inbox',
-  drafts: 'drafts',
-  sentitems: 'sent',
-  deleteditems: 'trash',
-  junkemail: 'spam',
-  archive: 'archive',
-  conversationhistory: 'history',
-  outbox: null,
-  syncissues: null,
-  conflicts: null,
-  localfailures: null,
-  serverfailures: null,
-}
-
-// The folders Exchange makes in every mailbox, by Graph's names for them, under the names IMAP lists them by in English
-// and German mailboxes, so they show in the language Dispatch shows rather than the mailbox's. Some are in another
-// of them, as Conflicts is in Sync Issues.
-const EXCHANGE_NAMES = {
-  drafts: ['Drafts', 'Entwürfe'],
-  sentitems: ['Sent Items', 'Gesendete Elemente'],
-  deleteditems: ['Deleted Items', 'Gelöschte Elemente'],
-  junkemail: ['Junk Email', 'Junk E-mail', 'Junk-E-Mail'],
-  archive: ['Archive', 'Archiv'],
-  outbox: ['Outbox', 'Postausgang'],
-  conversationhistory: ['Conversation History', 'Unterhaltungsverlauf'],
-  syncissues: ['Sync Issues', 'Synchronisierungsprobleme'],
-  conflicts: ['Conflicts', 'Konflikte'],
-  localfailures: ['Local Failures', 'Lokale Fehler'],
-  serverfailures: ['Server Failures', 'Serverfehler'],
-  rssfeeds: ['RSS Feeds', 'RSS-Feeds'],
-  calendar: ['Calendar', 'Kalender'],
-  contacts: ['Contacts', 'Kontakte'],
-  tasks: ['Tasks', 'Aufgaben'],
-  notes: ['Notes', 'Notizen'],
-  journal: ['Journal'],
-}
-const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
-
-/** Whether the account's mailbox is Exchange's: a Microsoft account's, or one whose server greets as Exchange does, as on premises. */
-export const isExchange = (account, client) => account.kind === 'microsoft' || /\bMicrosoft Exchange\b/i.test(client?.greeting ?? '')
-
-/**
- * Exchange's own folders marked with Graph's names for them (`builtIn`), and the role Outlook gives each where IMAP
- * gives none, in a mailbox `isExchange` says is Exchange's.
- */
-export function exchangeOwn(folders) {
-  const named = (f) => Object.keys(EXCHANGE_NAMES).find((key) => EXCHANGE_NAMES[key].includes(f.name))
-  const syncIssues = folders.find((f) => !f.parent && named(f) === 'syncissues')?.path
-  return folders.map((f) => {
-    const builtIn = named(f)
-    const placed = IN_SYNC_ISSUES.includes(builtIn) ? syncIssues && f.parent === syncIssues : !f.parent
-    if (!builtIn || !placed || f.role === 'inbox') return f
-    return { ...f, builtIn, role: f.role ?? OUTLOOK_ROLES[builtIn] ?? null }
-  })
-}
-
-/**
- * Outlook's IMAP lists every folder of the mailbox, its calendars, contacts, tasks, notes and journal too, with nothing
- * to tell them from mail; Microsoft Graph lists only the mail folders, so those are the ones Dispatch shows, with a role
- * for Outlook's own. Folders with a role stay whatever Graph says. A folder Graph hasn't seen yet, such as one just made,
- * has it asked again. Until Graph answers (the account's admin may not have allowed it), all of them.
- */
-async function mailFoldersOnly(account, folders) {
-  if (account.kind !== 'microsoft' || graphMissing.get(account.id) > Date.now() - 10 * 60_000) return folders
-  try {
-    const known = notMail.get(account.id)
-    let graphed = await graphFolders(account, { fresh: !known })
-    const unlisted = () => folders.filter((f) => !f.role && !graphed.byPath.has(f.path.toLowerCase()))
-    if (known && unlisted().some((f) => !known.has(f.path))) graphed = await graphFolders(account, { fresh: true })
-    graphMissing.delete(account.id)
-    const hidden = new Set(unlisted().map((f) => f.path))
-    notMail.set(account.id, hidden)
-    return folders.flatMap((f) => {
-      if (hidden.has(f.path)) return []
-      const name = graphed.builtIn.get(graphed.byPath.get(f.path.toLowerCase()))
-      if (!name) return [f]
-      const role = OUTLOOK_ROLES[name]
-      return role === null ? [] : [{ ...f, builtIn: name, role: f.role ?? role }]
-    })
-  } catch (error) {
-    graphMissing.set(account.id, Date.now())
-    log.warn('graph: could not list the mail folders', { ...about(account), error })
-    return folders
-  }
-}
-
-/** Whether `path` is a folder another user shares with the account. */
-export async function isShared(account, path) {
-  const list = folderCache.get(account.id) ?? (await folders(account).catch(() => []))
-  return Boolean(list.find((f) => f.path === path)?.shared)
-}
-
-export async function folderFor(account, role) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
-  return list.find((f) => f.role === role)?.path
-}
-
-// What Done, Delete and Spam call the folders they move to, in what is said when another user shares none.
-const ROLE_WORDS = { inbox: phrase('inbox'), archive: phrase('Done folder'), trash: phrase('Trash'), spam: phrase('Spam folder') }
-
-/**
- * Where mail in `path` goes for `role`: for mail in a folder another user shares, their folder of that role, which they
- * must share too, so it stays theirs; else the account's own.
- */
-export async function destinationFor(account, path, role) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
-  const from = list.find((f) => f.path === path)
-  if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
-  const theirs = list.find((f) => f.shared && f.shared.owner === from.shared.owner && f.shared.role === role)?.path
-  if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: from.shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
-  return theirs
 }
 
 /** How many messages the account's Drafts has: from the copy once all of it is in, else as the server counts them; 0 with no Drafts. */
@@ -404,209 +176,6 @@ export async function draftReplies(account) {
     .page(account.id, path, 0, 500)
     .filter((m) => m.parents.length || (google && m.threadId))
     .map((m) => ({ threadId: m.threadId, ids: m.parents }))
-}
-
-/** The account's Snoozed folder, made the first time a conversation is snoozed. */
-export async function snoozeFolder(account) {
-  const known = await folderFor(account, 'snoozed')
-  if (known) return known
-  const client = await imap(account)
-  for (const name of SNOOZED) {
-    const made = await client.mailboxCreate(name).catch((error) => {
-      // Offline, outbox.js makes it once the server answers.
-      if (reach.unreachable(error)) throw error
-      log.warn('imap: could not make a folder', { ...about(account), name, error })
-      return null
-    })
-    if (made) {
-      await folders(account)
-      return made.path
-    }
-  }
-  throw new Error(t('{account} would not let Dispatch make a Snoozed folder.', { account: account.email }))
-}
-
-/** Whether `path` is the folder `folder` or one inside it, folders being separated by `delimiter`. */
-const within = (path, folder, delimiter) => path === folder || path.startsWith(folder + delimiter)
-
-/**
- * The account's folders, as listed now, and the character the server puts between a folder and the one it is in; while
- * its server cannot be reached, as last listed.
- */
-export async function folderTree(account) {
-  const list = await folders(account)
-  const client = await clients.get(account.id)?.catch(() => null)
-  const delimiter =
-    (client?.usable && client.namespace?.delimiter) ||
-    cache.folderDelimiter(account.id) ||
-    (client?.usable && (await client.list()).find((f) => f.delimiter)?.delimiter) ||
-    '/'
-  return { list, delimiter }
-}
-
-/** The account's folders as last listed, or as changed since while its server could not be reached. */
-export const keptFolders = (account) => folderCache.get(account.id) ?? cache.folderList(account.id) ?? []
-
-/** Keeps a folder list changed while the server cannot be reached, as outbox.js changes it, until it is listed again. */
-export function keepFolders(account, list) {
-  folderCache.set(account.id, list)
-  cache.saveFolderList(account.id, list)
-}
-
-/** A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. */
-function nameOf(name, delimiter) {
-  const clean = String(name ?? '').trim()
-  if (!clean) throw new Error(t('A folder needs a name.'))
-  if (clean.includes(delimiter)) throw new Error(t('A folder’s name can’t have “{delimiter}” in it.', { delimiter }))
-  return clean
-}
-
-/**
- * A folder of the user's own, which may be renamed, moved and deleted: not Inbox, Sent, Drafts, Trash, Spam, Archive,
- * All Mail or Snoozed, nor a folder that holds one of them.
- */
-function ownFolder(account, { list, delimiter }, path) {
-  const folder = list.find((f) => f.path === path)
-  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: path }))
-  if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(t('{folder} is one of the folders mail goes to by itself, so it stays as it is.', { folder: folder.name }))
-  return folder
-}
-
-/** Where a folder can be made or moved to: at the top (null), in the inbox, except on Gmail, or in a folder of the user's own. */
-function parentOf(account, { list }, parent) {
-  if (parent == null || parent === '') return null
-  const folder = list.find((f) => f.path === parent)
-  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: parent }))
-  if (folder.role && (folder.role !== 'inbox' || account.kind === 'google'))
-    throw new Error(folder.role === 'inbox' ? t('Folders can’t go in the inbox here.') : t('Folders can’t go in {folder}.', { folder: folder.name }))
-  return folder.path
-}
-
-/** The folder a new one named `name` would be, in the folder `parent` or at the top, as the list shows it: { path, name, role, parent }. */
-export function newFolder(account, tree, name, parent = null) {
-  const inside = parentOf(account, tree, parent)
-  const clean = nameOf(name, tree.delimiter)
-  const path = [inside, clean].filter(Boolean).join(tree.delimiter)
-  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(t('There is a folder “{folder}” already.', { folder: path }))
-  return { path, name: clean, role: null, parent: inside }
-}
-
-/** Makes a folder named `name`, in the folder `parent` or at the top; returns its path. */
-export async function makeFolder(account, name, parent = null) {
-  return makeFolderOnServer(account, newFolder(account, await folderTree(account), name, parent).path)
-}
-
-/** Makes the folder `path`, as newFolder says it, on the server; returns its path there. */
-export async function makeFolderOnServer(account, path) {
-  const made = await (await imap(account)).mailboxCreate(path)
-  await folders(account)
-  log.info('imap: made a folder', about(account))
-  return made?.path ?? path
-}
-
-/**
- * What renaming a folder of the user's own to `name`, and with `parent` moving it into that folder or with `parent` null
- * to the top, would make of it: its new path, name and the folder it is in, and the paths of it and the folders in it
- * before and after, [{ from, to }], as IMAP renames those too.
- */
-export function renamedFolder(account, tree, path, { name, parent } = {}) {
-  const { list, delimiter } = tree
-  const folder = ownFolder(account, tree, path)
-  const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
-  if (inside && within(inside, path, delimiter)) throw new Error(t('A folder can’t go inside itself.'))
-  const clean = nameOf(name ?? folder.name, delimiter)
-  const to = [inside, clean].filter(Boolean).join(delimiter)
-  if (to === path) return { path, name: folder.name, parent: folder.parent ?? null, moved: [] }
-  // Only the case may change, as when “clients” becomes “Clients”.
-  if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(t('There is a folder “{folder}” already.', { folder: to }))
-  const moved = list.filter((f) => within(f.path, path, delimiter)).map((f) => ({ from: f.path, to: to + f.path.slice(path.length) }))
-  return { path: to, name: clean, parent: inside, moved }
-}
-
-/**
- * Renames a folder of the user's own, as renamedFolder says; the copy on this Mac moves their messages with them.
- * Returns the folder's new path, and the folders' paths before and after, [{ from, to }].
- */
-export async function renameFolder(account, path, change = {}) {
-  const tree = await folderTree(account)
-  const { path: to, moved } = renamedFolder(account, tree, path, change)
-  if (to === path) return { path, moved: [] }
-  await renameFolderOnServer(account, path, to)
-  cache.renameFolder(account.id, path, to, tree.delimiter)
-  await folders(account)
-  log.info('imap: renamed a folder', { ...about(account), folders: moved.length })
-  return { path: to, moved }
-}
-
-/** Renames the folder `from` to `to` on the server only, as when the copy was renamed while it could not be reached. */
-export async function renameFolderOnServer(account, from, to) {
-  // With the inbox open, no request has the folder open on this connection while it goes.
-  await inMailbox(account, 'INBOX', (client) => client.mailboxRename(from, to))
-}
-
-/** The folders in `path`, itself first, deepest last. */
-const subtree = ({ list, delimiter }, path) =>
-  list
-    .filter((f) => within(f.path, path, delimiter))
-    .map((f) => f.path)
-    .sort((a, b) => a.split(delimiter).length - b.split(delimiter).length)
-
-/**
- * The folder and those in it: how many there are, and how many messages they hold; offline, as many as the copy has.
- * A folder of the user's own, or with `own` false any, such as Trash before Clear Trash.
- */
-export async function folderSize(account, path, { own = true } = {}) {
-  const tree = await folderTree(account)
-  if (own) ownFolder(account, tree, path)
-  const inside = subtree(tree, path)
-  const kept = () => ({ folders: inside.length, messages: inside.reduce((sum, p) => sum + cache.count(account.id, p), 0) })
-  if (reach.isDown(account.id)) return kept()
-  try {
-    const client = await imap(account)
-    let messages = 0
-    for (const p of inside) messages += (await client.status(p, { messages: true }))?.messages ?? 0
-    return { folders: inside.length, messages }
-  } catch (error) {
-    if (!reach.unreachable(error)) throw error
-    return kept()
-  }
-}
-
-/** The paths deleting a folder of the user's own takes, it and those in it, the deepest first. */
-export function doomedFolders(account, tree, path) {
-  ownFolder(account, tree, path)
-  return subtree(tree, path).reverse()
-}
-
-/**
- * Deletes a folder of the user's own and those in it, the deepest first, as some hosts won't delete a folder that has others
- * in it. Their messages go with them, but on Gmail, where a folder is a label, they stay in All Mail. Returns the paths deleted.
- */
-export async function deleteFolder(account, path) {
-  const doomed = doomedFolders(account, await folderTree(account), path)
-  await deleteFoldersOnServer(account, doomed, (p) => cache.dropFolder(account.id, p))
-  log.info('imap: deleted a folder', { ...about(account), folders: doomed.length })
-  return doomed
-}
-
-/** Deletes the folders `paths` on the server, in that order, telling `gone` of each. */
-export async function deleteFoldersOnServer(account, paths, gone = () => {}) {
-  await inMailbox(account, 'INBOX', async (client) => {
-    for (const p of paths) {
-      await client.mailboxDelete(p).catch((error) => {
-        // Exchange answers so for a folder with others in it that it doesn't list, such as Teams' in its own folders.
-        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(t('{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.', { account: account.email, folder: p }))
-        throw error
-      })
-      gone(p)
-    }
-  })
-  await folders(account)
-}
-
-async function roleOf(account, path) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
-  return list.find((f) => f.path === path)?.role ?? null
 }
 
 /**
@@ -792,291 +361,9 @@ export function arrivedSince(account, uidvalidity, uid) {
   })
 }
 
-/**
- * Messages as the list shows them. With `full`, as the copy on this Mac keeps them, also with whom they were copied to,
- * and whether they have attachments: a message with attachments is, nearly always, multipart/mixed.
- */
-export function summaries(account, folder, fetched, { full = false } = {}) {
-  const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
-  return Promise.all(
-    fetched.map(async (m) => ({
-      id: `${account.id}:${folder}:${m.uid}`,
-      accountId: account.id,
-      folder,
-      uid: m.uid,
-      messageId: m.envelope?.messageId ?? null,
-      // The messages this one answers, nearest last; its conversation is found through them.
-      parents: [...new Set([...references(m), m.envelope?.inReplyTo].filter(Boolean))],
-      threadId: m.threadId ?? null,
-      from: m.envelope?.from?.[0] ?? {},
-      to: m.envelope?.to ?? [],
-      subject: m.envelope?.subject ?? '',
-      // Arrival time, as Gmail shows it: it agrees with the order pages are fetched in, which a sender's Date header need not.
-      date: arrivedAt(m),
-      // A message back from snoozing sorts by when it came back, as new mail would; it keeps its own date.
-      woke: wokeAt.get(m.envelope?.messageId) ?? null,
-      seen: m.flags?.has('\\Seen') ?? false,
-      starred: m.flags?.has('\\Flagged') ?? false,
-      draft: flagsOf(m).has('\\Draft'),
-      answered: m.flags?.has('\\Answered') ?? false,
-      forwarded: m.flags?.has('$Forwarded') ?? false,
-      ...(m.labels && { labels: ownLabels(m.labels) }),
-      bulk: isBulk(account, m),
-      // The list it came through, by its List-Id, which a muted list is known by.
-      ...withList(m),
-      snippet: await snippet(m),
-      ...(full && {
-        cc: m.envelope?.cc ?? [],
-        bcc: m.envelope?.bcc ?? [],
-        replyTo: m.envelope?.replyTo ?? [],
-        attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
-        zone: zoneIn(m.headers?.toString() ?? ''),
-      }),
-    })),
-  )
-}
-
-/**
- * When a message arrived, as ISO text: the server's INTERNALDATE, which ImapFlow hands on as it came when it is no date it can read,
- * else the Date header, else the start of 1970, so that one such message does not fail the whole fetch it is in.
- */
-const arrivedAt = (m) => {
-  for (const when of [m.internalDate, m.envelope?.date]) {
-    const date = new Date(when ?? NaN)
-    if (!Number.isNaN(date.getTime())) return date.toISOString()
-  }
-  return new Date(0).toISOString()
-}
-
-const withList = (m) => {
-  const list = listIdOf(m.headers?.toString() ?? '')
-  return list ? { list } : {}
-}
-
-/**
- * A message's flags, with \\Draft for a draft Gmail labels so: in All Mail, where a conversation's messages are found,
- * Gmail gives a draft no \\Draft flag, only its label.
- */
-export function flagsOf(m) {
-  const flags = new Set(m.flags ?? [])
-  if ([...(m.labels ?? [])].some((l) => l === '\\Draft' || l === '\\Drafts')) flags.add('\\Draft')
-  return flags
-}
-
-/** The labels of the user's own of a Gmail message, by their folders' paths: not Gmail's \\Inbox, \\Important and the like. */
-export const ownLabels = (labels) => [...labels].filter((l) => !l.startsWith('\\')).sort()
-
-function isBulk(account, m) {
-  const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
-  return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || ROBOT.test(from))
-}
-
-/**
- * The sender's offset from UTC as their Date header gives it, "+0200", or '' where it gives none: "-0000" says it is
- * unknown, and of the zone names RFC 822 allowed only UT and GMT are still sent, both "+0000".
- */
-export function zoneIn(headers) {
-  const zone = headers.match(/^date:.*\s([+-]\d{4}|UTC?|GMT)\s*(?:\([^)]*\)\s*)?$/im)?.[1]?.toUpperCase() ?? ''
-  return zone === '-0000' ? '' : /^[+-]/.test(zone) ? zone : zone && '+0000'
-}
-
-function references(m) {
+export function references(m) {
   const header = m.headers?.toString().match(/^references:(.*(?:\r?\n[ \t].*)*)/im)?.[1] ?? ''
   return header.match(/<[^<>\s]+>/g) ?? []
-}
-
-const snippet = async (m) => (await bodyText(m)).replace(/\s+/g, ' ').trim().slice(0, 240)
-
-/**
- * The files a message carries, from its BODYSTRUCTURE: [{ name, size, type }], as the reader lists them, so without
- * the images an HTML part shows inline (the parts of multipart/related after its first) and an invitation's calendar part.
- */
-export function filesIn(part, inline = false) {
-  if (!part) return []
-  if (part.childNodes) return part.childNodes.flatMap((child, i) => filesIn(child, inline || (part.type === 'multipart/related' && i > 0)))
-  const name = part.dispositionParameters?.filename ?? part.parameters?.name
-  // Apple Mail sends files as inline parts with a name, which the reader lists too.
-  const attached = part.disposition === 'attachment' || (!inline && Boolean(name))
-  if (!attached || (!name && part.type === 'text/calendar')) return []
-  // A part's size is that of its encoding; base64 takes four bytes for three.
-  const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
-  return [{ name: name ?? 'attachment', size, type: part.type }]
-}
-
-/** The part of a message that is its HTML, from its BODYSTRUCTURE, or null: in multipart/alternative the HTML one, never an attachment. */
-export function htmlPart(part) {
-  if (!part || part.disposition === 'attachment') return null
-  if (part.childNodes) {
-    for (const child of part.childNodes) {
-      const found = htmlPart(child)
-      if (found) return found
-    }
-    return null
-  }
-  // A message that is one part has it as part 1.
-  return part.type === 'text/html' ? { ...part, part: part.part ?? '1' } : null
-}
-
-/**
- * The HTML of messages on a connection with their folder open, by UID: decoded, without the images it shows from its
- * other parts, and '' for a message without HTML or with more than HTML_MOST of it.
- */
-export async function htmlOf(client, uids) {
-  const html = new Map(uids.map((uid) => [uid, '']))
-  const parts = new Map()
-  for (const m of await client.fetchAll(pack(uids), { uid: true, bodyStructure: true }, { uid: true })) {
-    const part = htmlPart(m.bodyStructure)
-    if (part && (part.size ?? 0) <= HTML_MOST) parts.set(m.uid, part)
-  }
-  // Messages whose HTML is the same part are fetched together.
-  const byPart = Map.groupBy(parts.keys(), (uid) => parts.get(uid).part)
-  for (const [key, list] of byPart) {
-    for (const m of await client.fetchAll(pack(list), { uid: true, bodyParts: [{ key, maxLength: HTML_MOST }] }, { uid: true })) {
-      const body = m.bodyParts?.values().next().value
-      const part = parts.get(m.uid)
-      if (!body || !part) continue
-      const headers = `Content-Type: text/html; charset="${part.parameters?.charset ?? 'utf-8'}"\r\nContent-Transfer-Encoding: ${part.encoding ?? '7bit'}\r\n\r\n`
-      const parsed = await simpleParser(Buffer.concat([Buffer.from(headers), body])).catch(() => null)
-      html.set(m.uid, parsed?.html || '')
-    }
-  }
-  return html
-}
-
-/** The Content-ID of a part without its angle brackets, in lower case, as `cid:` names it. */
-const contentId = (part) => part.id?.replace(/^<|>$/g, '').trim().toLowerCase() || null
-
-/** The image parts of a message that its HTML names by `cid:` and mailparser shows (image/png and the like, not image/svg+xml), from its BODYSTRUCTURE, within IMAGE_MOST each and IMAGES_MOST all told. */
-export function imageParts(part, html) {
-  const lower = html.toLowerCase()
-  const found = []
-  const walk = (p) => {
-    if (p.childNodes) return p.childNodes.forEach(walk)
-    const cid = contentId(p)
-    if (!cid || !/^image\/\w+$/i.test(p.type ?? '') || (p.size ?? 0) > IMAGE_MOST) return
-    if (found.some((f) => f.cid === cid) || !(lower.includes(`cid:${cid}`) || lower.includes(`cid:${encodeURIComponent(cid)}`))) return
-    found.push({ cid, part: p.part ?? '1', type: p.type, encoding: p.encoding ?? '7bit', size: p.size ?? 0 })
-  }
-  if (part) walk(part)
-  let total = 0
-  return found.filter((f) => (total += f.size) <= IMAGES_MOST)
-}
-
-/**
- * The images the HTML of messages shows from their own parts, on a connection with their folder open: `wanting` is
- * [{ uid, html }], and the answer maps each UID to [{ cid, type, data }], decoded; empty for a message with none.
- * Remote images are not fetched: only parts of the message itself.
- */
-export async function imagesOf(client, wanting) {
-  const images = new Map(wanting.map((w) => [w.uid, []]))
-  const html = new Map(wanting.map((w) => [w.uid, w.html]))
-  const parts = new Map()
-  for (const m of await client.fetchAll(pack(wanting.map((w) => w.uid)), { uid: true, bodyStructure: true }, { uid: true })) {
-    const found = imageParts(m.bodyStructure, html.get(m.uid) ?? '')
-    if (found.length) parts.set(m.uid, found)
-  }
-  // Messages with the same parts are fetched together.
-  const byParts = Map.groupBy(parts.keys(), (uid) => parts.get(uid).map((p) => p.part).join(','))
-  for (const [keys, list] of byParts) {
-    const bodyParts = keys.split(',').map((key) => ({ key }))
-    for (const m of await client.fetchAll(pack(list), { uid: true, bodyParts }, { uid: true })) {
-      for (const p of parts.get(m.uid) ?? []) {
-        const body = m.bodyParts?.get(p.part)
-        if (!body) continue
-        const data = p.encoding.toLowerCase() === 'base64' ? Buffer.from(body.toString('latin1'), 'base64') : body
-        if (data.length <= IMAGE_MOST) images.get(m.uid).push({ cid: p.cid, type: p.type, data })
-      }
-    }
-  }
-  return images
-}
-
-/** The plain text of a message fetched with the start of its body, as SUMMARY and BODY fetch it. */
-export async function bodyText(m) {
-  const text = m.bodyParts?.values().next().value
-  if (!text) return ''
-  // The content-type headers tell the parser how the truncated body is encoded and split into parts.
-  // Some servers leave out the blank line that ends them, without which the body would read as more headers.
-  const headers = (m.headers?.toString() ?? '').trimEnd()
-  const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text]), PARSING).catch(() => null)
-  // HTML mail's text names its images and links in brackets, which say nothing; a mailto link's is the bare address.
-  return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
-}
-
-// A delivery report's part stays an attachment, for bounce.js, rather than showing as text at the end of the message.
-const PARSING = { keepDeliveryStatus: true }
-
-/**
- * The full message, parsed, with its `flags`, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
- * or encrypted with S/MIME or PGP is parsed as it reads inside, and `security` says what smime.js or pgp.js found; null
- * for other mail.
- */
-export function message(account, path, uid, { peek = false } = {}) {
-  return inMailbox(account, path, async (client) => {
-    const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
-    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
-    if (!peek && !fetched.flags?.has('\\Seen')) {
-      await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
-      cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
-    }
-    const keys = smimeIdentities()
-    const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
-    // A signature that holds brings the certificate to encrypt mail to its signer with.
-    if (opened.signer) learn(opened.signer)
-    // Its flags go with it, which say whether a read receipt was sent for it.
-    const { flags } = fetched
-    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security, flags }))
-    const own = pgpIdentities()
-    const { source, security, autocrypt, gossip } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
-    // So does an Autocrypt header, for PGP.
-    if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
-    // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
-    for (const { address, key } of gossip) await learnGossip(address, key)
-    return withKeys(Object.assign(await simpleParser(source, PARSING), { security, flags }))
-  })
-}
-
-/** The message, having kept the key a file attached to it, a .asc, brings for its sender. */
-async function withKeys(parsed) {
-  await learnKeyFiles(parsed.from?.value?.[0]?.address?.toLowerCase(), parsed.attachments)
-  return parsed
-}
-
-/** The message as it came, headers and all, without marking it read. */
-export function source(account, path, uid) {
-  return inMailbox(account, path, async (client) => {
-    const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
-    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
-    return sourceText(fetched.source)
-  })
-}
-
-/** A message's bytes as text to read: UTF-8, or where they are not, as 8-bit mail in an older charset is, Windows-1252, which has ä and é where UTF-8 shows �. */
-export function sourceText(bytes) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes)
-  }
-}
-
-/**
- * Every message in `path`, or those with `uids`, as it came, with `internalDate` and `flags`, without marking them read: over a
- * connection of its own, so that reading out a large folder holds up nothing else.
- */
-export async function* sources(account, path, uids) {
-  const client = await connection(account)
-  try {
-    const lock = await client.getMailboxLock(path, { readOnly: true })
-    try {
-      if (!client.mailbox.exists || uids?.length === 0) return
-      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true }, { uid: Boolean(uids) })
-    } finally {
-      lock.release()
-    }
-  } finally {
-    await client.logout().catch(() => {})
-  }
 }
 
 /**
@@ -1451,7 +738,7 @@ export async function discardDraft(account, { folder, uid, uidvalidity }) {
 }
 
 const contactCache = new Map() // account id → { at, people }
-const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
+export const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
 
 /** The people in the newest 500 messages of Sent, whom the account wrote to, and of the inbox, who wrote to it, with how often. */
 export async function contacts(account) {
