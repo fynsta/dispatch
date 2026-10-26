@@ -23,14 +23,6 @@ beforeEach(() => {
 
 afterEach(() => cache.close())
 
-// What version 8 added, taken away: the images of the newest mail, and the trigger that drops them with a message.
-const WITHOUT_IMAGES = `DROP TRIGGER messages_removed;
-  CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
-    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-    DELETE FROM refs WHERE message = old.rowid;
-  END;
-  DROP TABLE images; ALTER TABLE messages DROP COLUMN images;`
-
 describe('the copy of mail', () => {
   it('keeps nothing until it is open', () => {
     cache.close()
@@ -269,41 +261,6 @@ describe('the copy of mail', () => {
     ])
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
     expect(cache.page('a', 'Archive', 0, 50)[0].action).toEqual({ name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' })
-    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
-  })
-
-  it('works out the pages of HTML kept before the copy kept them, a few at a time', () => {
-    const github = { name: 'GitHub', address: 'notifications@github.com' }
-    cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2, from: github }), record({ uid: 3 })])
-    cache.putHtml('a', 'INBOX', new Map([[1, '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/x"}</script>'], [2, '<p>Hi</p>']]))
-    cache.close()
-    // Version 6 kept HTML, without the action.
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 6`)
-    db.close()
-    cache.open(dir)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.action)).toEqual([undefined, undefined, undefined])
-    expect(cache.fillActions('a', 'INBOX', 1)).toBe(1)
-    expect(cache.fillActions('a', 'INBOX', 10)).toBe(1)
-    // A message without HTML kept waits for it.
-    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
-    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 1).action).toEqual({ name: '', url: 'https://github.com/x' })
-  })
-
-  it('makes the preview of HTML kept before the copy made it from the HTML, a few at a time', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1, snippet: '' }), record({ uid: 2, snippet: 'From: Google Search Console' })])
-    cache.putHtml('a', 'INBOX', new Map([[1, '<html><body><style>.a { color: red }</style><p>Booking 42</p></body></html>'], [2, '<p>New reasons preventing your pages from being indexed</p>']]))
-    cache.close()
-    // Version 13 kept the preview of the text alone.
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec("UPDATE messages SET snippet = CASE uid WHEN 1 THEN '' ELSE 'From: Google Search Console' END; PRAGMA user_version = 13")
-    db.close()
-    cache.open(dir)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet)).toEqual(['From: Google Search Console', ''])
-    expect(cache.fillActions('a', 'INBOX', 1)).toBe(1)
-    expect(cache.fillActions('a', 'INBOX', 10)).toBe(1)
-    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet)).toEqual(['New reasons preventing your pages from being indexed', 'Booking 42'])
   })
 
   it('remembers what separates folders on each account', () => {
@@ -333,46 +290,16 @@ describe('the copy of mail', () => {
     expect([...cache.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
   })
 
-  it('makes the index again for a copy whose index kept text as written, so ß is found by ss', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Die Straße', body: 'Größe' }), record({ uid: 2, subject: 'Other' })])
-    cache.close()
-    // Version 12 indexed text as written.
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed; DROP TABLE text;
-      CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
-      CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
-        INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
-      END;
-      CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
-        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-        DELETE FROM refs WHERE message = old.rowid;
-        DELETE FROM images WHERE message = old.rowid;
-      END;
-      CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
-        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-        INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
-      END;
-      INSERT INTO text (rowid, subject, people, body) SELECT rowid, subject, people, body FROM messages;
-      PRAGMA user_version = 12`)
-    db.close()
-    cache.open(dir)
-    expect(search('strasse')).toEqual(['Die Straße'])
-    expect(search('grosse')).toEqual(['Die Straße'])
-    // And it goes on being kept in step as messages change and go.
-    cache.put('a', 'INBOX', [record({ uid: 3, subject: 'Maß' })])
-    expect(search('mass')).toEqual(['Maß'])
-    cache.remove('a', 'INBOX', [3])
-    expect(search('mass')).toEqual([])
-  })
-
-  it('starts again when the copy was made by another version', () => {
-    cache.put('a', 'INBOX', [record({ uid: 1 })])
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('PRAGMA user_version = 999')
-    db.close()
-    cache.open(dir)
-    expect(cache.uids('a', 'INBOX')).toEqual([])
+  it('starts again when the copy was made by another version, older or newer', () => {
+    for (const version of [13, 999]) {
+      cache.put('a', 'INBOX', [record({ uid: 1 })])
+      cache.close()
+      const db = new DatabaseSync(join(dir, 'mail.db'))
+      db.exec(`PRAGMA user_version = ${version}`)
+      db.close()
+      cache.open(dir)
+      expect(cache.uids('a', 'INBOX')).toEqual([])
+    }
     cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
     expect(search('fresh')).toEqual(['Fresh'])
   })
@@ -625,27 +552,6 @@ describe('attachments in the copy', () => {
       ['a:INBOX:1', []],
     ])
   })
-
-  it('takes over a copy of an older version, without syncing it again', () => {
-    cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
-    cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '9', complete: true })
-    cache.close()
-    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, what version 5 added, the senders' offsets nor the pages mail points to.
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
-      ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
-      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 1`)
-    db.close()
-    cache.open(dir)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
-    expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
-    expect(cache.wantingHtml('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
-    expect(cache.wantingZones('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
-    expect(cache.imageBytes()).toBe(0)
-    expect(cache.folder('a', 'INBOX')).toMatchObject({ complete: true, modseq: '1', uidnext: null, flagsChecked: null })
-    cache.saveSummary('a', 'k', 'About lunch.')
-    expect(cache.summaryOf('a', 'k')).toBe('About lunch.')
-  })
 })
 
 describe('senders’ offsets from UTC', () => {
@@ -714,20 +620,6 @@ describe('Gmail labels in the copy', () => {
   it('keeps the labels of a message moved or copied', () => {
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 5 }])
     expect(labels('Archive')).toEqual([['Work']])
-  })
-
-  it('takes over a copy of the version before, and fetches all flags and labels at the next sync', () => {
-    cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '900', complete: true })
-    cache.saveFolder('a', 'Sent', { uidvalidity: '1', modseq: null, complete: true })
-    cache.close()
-    const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
-      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; ALTER TABLE messages DROP COLUMN forwarded; ALTER TABLE messages DROP COLUMN reply_to; PRAGMA user_version = 2`)
-    db.close()
-    cache.open(dir)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])
-    expect(cache.folder('a', 'INBOX').modseq).toBe('1')
-    expect(cache.folder('a', 'Sent').modseq).toBeNull()
   })
 })
 

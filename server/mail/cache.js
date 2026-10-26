@@ -17,7 +17,8 @@ import { previewOf } from './preview.js'
  * from the servers, and mail.js changes it as it changes the servers; until `open`, as in most tests, nothing is kept.
  */
 
-// A copy of another version is dropped and synced again: all of it comes back from the servers.
+// A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
+// change to what is kept, or to how it is worked out, counts it up.
 const VERSION = 14
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
@@ -35,41 +36,6 @@ const TEXT_INDEX = `
     INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, fold(old.subject), fold(old.people), fold(old.body));
     INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, fold(new.subject), fold(new.people), fold(new.body));
   END;`
-// What changes a copy of an older version into this one without syncing it again, by the version it changes.
-const MIGRATIONS = {
-  1: 'ALTER TABLE messages ADD COLUMN files TEXT',
-  // Gmail's labels: the next sync of each folder with CONDSTORE fetches the flags, and labels, of all its messages again.
-  2: "ALTER TABLE messages ADD COLUMN labels TEXT; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
-  3: 'CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key))',
-  4: `ALTER TABLE folders ADD COLUMN uidnext INTEGER; ALTER TABLE folders ADD COLUMN flags_checked TEXT;
-      ALTER TABLE lists ADD COLUMN delimiter TEXT; ALTER TABLE messages ADD COLUMN html BLOB`,
-  5: 'ALTER TABLE messages ADD COLUMN zone TEXT',
-  // Worked out from the HTML kept, a folder's sync at a time; see fillActions.
-  6: 'ALTER TABLE messages ADD COLUMN action TEXT',
-  // The images of the newest HTML mail; see putImages. Null until looked at, as the html column is.
-  7: `ALTER TABLE messages ADD COLUMN images INTEGER;
-      CREATE TABLE images (message INTEGER NOT NULL, cid TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (message, cid));
-      DROP TRIGGER messages_removed;
-      CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
-        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
-        DELETE FROM refs WHERE message = old.rowid;
-        DELETE FROM images WHERE message = old.rowid;
-      END`,
-  // Gmail's drafts in All Mail, which it marks by label rather than flag: their flags and labels are fetched again, as for 2.
-  8: "UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
-  // Whether the user has answered a message, its \\Answered: the flags of all are fetched again, as for 2.
-  9: "ALTER TABLE messages ADD COLUMN answered INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
-  // And whether they have forwarded it, its $Forwarded.
-  10: "ALTER TABLE messages ADD COLUMN forwarded INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
-  // Whom to answer, for a reply written while the server can't be reached; null for mail kept before, which is answered as before.
-  11: 'ALTER TABLE messages ADD COLUMN reply_to TEXT',
-  // The index holds folded text, ß as ss and the like: made again from the messages kept.
-  12: `DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed; DROP TABLE text;
-      ${TEXT_INDEX}
-      INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), fold(body) FROM messages`,
-  // The preview comes from the HTML kept, as for 6: worked out again by fillActions, a folder's sync at a time.
-  13: 'UPDATE messages SET action = NULL WHERE html IS NOT NULL',
-}
 const SCHEMA = `
   CREATE TABLE folders (
     account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
@@ -138,12 +104,7 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  let version = db.prepare('PRAGMA user_version').get().user_version
-  while (MIGRATIONS[version]) {
-    db.exec(MIGRATIONS[version++])
-    db.exec(`PRAGMA user_version = ${version}`)
-  }
-  if (version !== VERSION) {
+  if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
     const tables = db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'text_%'").all()
     db.exec('BEGIN')
     for (const { name, type } of tables) db.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`)
@@ -466,23 +427,6 @@ const safely = (text) => {
   } catch {
     return text
   }
-}
-
-/**
- * Works out the page, and the preview, of up to `limit` messages of a folder from their HTML, of those whose HTML was kept
- * before the copy made them from it; returns how many.
- */
-export function fillActions(accountId, path, limit) {
-  if (!db) return 0
-  const rows = db.prepare('SELECT uid, sender, snippet, html FROM messages WHERE account = ? AND folder = ? AND html IS NOT NULL AND action IS NULL LIMIT ?').all(accountId, path, limit)
-  const set = db.prepare('UPDATE messages SET action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() =>
-    rows.forEach((row) => {
-      const html = row.html.length ? gunzipSync(row.html).toString('utf8') : ''
-      set.run(actionText(html, row.sender), previewOf(row.snippet, html), accountId, path, row.uid)
-    }),
-  )
-  return rows.length
 }
 
 /** What the action column keeps for a message's HTML and its sender, as kept. */

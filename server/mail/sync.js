@@ -24,9 +24,6 @@ const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless 
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
 const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
-// Messages per sync of a folder whose kept HTML is read for the page it points to and the preview, on this Mac; a few ms
-// each, which hold up the backend, so a copy kept before it read them is read a little at a time.
-const ACTIONS = 100
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
 const EVERY = 5 * 60_000
@@ -341,13 +338,11 @@ async function sync(account, syncer, path) {
   const images = await recentImages(account, syncer, path)
   const files = await attachedFiles(account, syncer, path)
   const zones = await senderZones(account, syncer, path)
-  // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
-  const actions = cache.fillActions(account.id, path, ACTIONS)
   const changes = gone.length + wanted.length + flags
-  if (changes || bodies || html || images || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones, actions })
-  // New HTML, or what was worked out from HTML kept, can give rows a page to point to.
-  if (changes || html || actions) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || actions === ACTIONS) soon(account, path)
+  if (changes || bodies || html || images || files || zones) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones })
+  // New HTML can give rows a page to point to and a better preview.
+  if (changes || html) onChange?.(account.id)
+  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES) soon(account, path)
   return changes
 }
 
