@@ -33,6 +33,8 @@ export type ServerEvent =
   // `renamed`: the IDs events made had while their server made them, and those they have now.
   | { type: 'calendar'; renamed?: Record<string, string> }
   | { type: 'address-books' }
+  // Someone blocked or unblocked, saved to contacts or put in a group, or the server refused one of these.
+  | { type: 'people' }
   | { type: 'tasks' }
   // A task's notification clicked: that task in Tasks, or without one, Today.
   | { type: 'task'; id?: string }
@@ -113,6 +115,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
       tasks.refreshTasks()
     } else if (event.type === 'address-books') {
       people.addressBooksChanged()
+    } else if (event.type === 'people') {
+      people.peopleChanged()
     } else if (event.type === 'task') {
       setOverlay(null)
       if (event.id) tasks.showTask(event.id)

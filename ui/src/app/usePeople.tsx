@@ -84,7 +84,6 @@ export function usePeople({
   trust,
   dropMail,
   reload,
-  nameOf,
 }: Shared & {
   identities: Record<string, Identity[]>
   /** Which accounts there are, as a string that changes as they do; null before they are listed. */
@@ -110,7 +109,6 @@ export function usePeople({
   /** Takes messages out of the list, and the reader off a conversation with any of them. */
   dropMail: (ids: Set<string>) => void
   reload: () => void
-  nameOf: (accountId?: string) => string
 }) {
   // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
   // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
@@ -523,10 +521,9 @@ export function usePeople({
    */
   async function blockPerson(address: string, name: string) {
     try {
-      const { blocked, failed } = await api<{ blocked: boolean; failed: { email: string; error: string }[] }>('block', { address })
+      // An account that won't take the filter says so in a notice, from the server, a moment later.
+      await api('block', { address })
       await refreshBlocked()
-      failed.forEach((f) => notify(`${f.email}: ${f.error}`, false, 6000))
-      if (!blocked) return
       // All of what they sent, not only the first page of it.
       const found: Summary[] = []
       let at: Cursor | null = null
@@ -556,9 +553,8 @@ export function usePeople({
 
   async function unblockPerson(address: string, tell = true) {
     try {
-      const { failed } = await api<{ failed: { accountId: string; error: string }[] }>('unblock', { address })
+      await api('unblock', { address })
       await refreshBlocked()
-      failed.forEach((f) => notify(`${nameOf(f.accountId)}: ${f.error}`, false, 6000))
       if (tell) notify(t('{name} is no longer blocked', { name: address }))
     } catch (e) {
       notify((e as Error).message)
@@ -715,6 +711,16 @@ export function usePeople({
     quickLookPersonFile,
     copyAddress,
     addressBooksChanged,
+    /** Someone was blocked, saved or put in a group, here or in another window: what shows of people is read again. */
+    peopleChanged: () => {
+      refreshBlocked().catch(() => {})
+      groupsChanged()
+      setAskedAgain((n) => n + 1)
+      if (inContacts)
+        api<Correspondent[]>('people')
+          .then(setContacts)
+          .catch(() => {})
+    },
     contacts: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
     writeToGroup,
     contactFilter,

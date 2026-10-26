@@ -7,6 +7,7 @@ import * as books from './addressbooks.js'
 import { pictureOf, profileOf, savedContacts } from './pictures.js'
 import { changeGroup, contactGroups, newGroup } from './groups.js'
 import { saveContact } from './save-contact.js'
+import { current, onWrite, settled } from './writing.js'
 
 beforeAll(() => serversReady())
 
@@ -128,13 +129,21 @@ describe('CardDAV', () => {
     expect((await contactGroups()).find((g) => g.id === id)).toMatchObject({ name: 'Book club', members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Mara Klein', address: 'mara@example.test' }] })
     await changeGroup(place, id, { remove: 'anna@acme.de' })
     expect((await contactGroups()).find((g) => g.id === id).members).toEqual([{ name: 'Mara Klein', address: 'mara@example.test' }])
-    // On the server: the group as Apple's Contacts keeps one, naming Mara's new card, and Anna's card still there.
+    // On the server, once the book has it: the group as Apple's Contacts keeps one, naming Mara's new card, and Anna's
+    // card still there.
+    await settled()
+    const made = current(id)
+    expect((await contactGroups()).find((g) => g.id === made).members).toEqual([{ name: 'Mara Klein', address: 'mara@example.test' }])
     const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()
     expect(listing.match(/\.vcf/g)).toHaveLength(3)
-    const groupCard = await (await dav(`${path}${id.split(' ')[1]}.vcf`, 'GET')).text()
+    const groupCard = await (await dav(`${path}${made.split(' ')[1]}.vcf`, 'GET')).text()
     expect(groupCard).toMatch(/X-ADDRESSBOOKSERVER-KIND:group/)
     expect(groupCard.match(/X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:/g)).toHaveLength(1)
-    await expect(changeGroup(place, `${book.id} gone`, { remove: 'mara@example.test' })).rejects.toThrow('That group is no longer there.')
+    const notices = []
+    onWrite({ notice: (text) => notices.push(text) })
+    changeGroup(place, `${book.id} gone`, { remove: 'mara@example.test' })
+    await settled()
+    expect(notices).toEqual([expect.stringMatching(/That group is no longer there\.$/)])
   })
 
   it('says so when the server has no address books for the sign-in, and keeps nothing', async () => {
@@ -146,6 +155,7 @@ describe('CardDAV', () => {
     const path = await makeBook('Contacts')
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
     await saveContact({ book: book.id }, { address: 'New@Example.com', name: 'Nora Neu', organization: 'Neu AG' })
+    await settled()
     expect((await savedContacts()).get('new@example.com')).toMatchObject({ name: 'Nora Neu', organization: 'Neu AG' })
     // On the server, as any other app reads it.
     const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()

@@ -227,6 +227,16 @@ export const GERMAN = {
   'Change “{title}”': '„{title}“ ändern',
   'Delete “{title}”': '„{title}“ löschen',
   'The last list on this Mac can’t be deleted.': 'Die letzte Liste auf diesem Mac kann nicht gelöscht werden.',
+  // contacts/writing.js, block.js, save-contact.js and groups.js: blocking, saving and groups, done behind the windows.
+  '{place} can’t be reached. Dispatch makes your change once it can.': '{place} ist nicht erreichbar. Dispatch nimmt deine Änderung vor, sobald es geht.',
+  '{place} is back. What you changed meanwhile is done.': '{place} ist wieder da. Was du inzwischen geändert hast, ist erledigt.',
+  '{account} would not block {name}: {error}': '{account} hat das Blockieren von {name} nicht angenommen: {error}',
+  '{account} would not unblock {name}: {error}': '{account} blockiert {name} weiter: {error}',
+  'Could not block {name}: {error}': '{name} konnte nicht blockiert werden: {error}',
+  'Could not unblock {name}: {error}': '{name} konnte nicht freigegeben werden: {error}',
+  'Could not save {name} to {place}: {error}': '{name} konnte nicht in {place} gesichert werden: {error}',
+  'Could not make the group {group} in {place}: {error}': 'Die Gruppe {group} konnte in {place} nicht angelegt werden: {error}',
+  'Could not change who is in a group in {place}: {error}': 'Wer in einer Gruppe in {place} ist, konnte nicht geändert werden: {error}',
   // writing.js: changes to events, done at their server behind the copy.
   'A calendar': 'Ein Kalender',
   '{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.': '{owner} ist nicht erreichbar. Dispatch nimmt deine Änderungen am Kalender vor, sobald es geht.',

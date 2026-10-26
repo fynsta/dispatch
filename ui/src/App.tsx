@@ -377,7 +377,6 @@ export function App() {
       if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
     },
     reload: () => latestLoad.current('merge'),
-    nameOf,
   })
   const { isMe, personThread, shownPerson, personVisible } = people
 

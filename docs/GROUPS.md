@@ -15,7 +15,9 @@ together. What is built is in *Today*; the rest is designed, not built.
   in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
   Written too: ⌘K *New group*, *Add Name to group…* and *Remove Name from Group* (`groups.js` `newGroup`, `changeGroup`;
   Google labels in `save-contact.js`, CardDAV group cards in `addressbooks.js` and `carddav.js`, Apple's kind, as iCloud
-  writes them). A group of no one yet is listed, to put people in. More than ten of one in To and Cc say so in the composer, with *Move to Bcc* (also in ⌘K): `Composer.tsx`
+  writes them). A group of no one yet is listed, to put people in. A group made, and who is put in or taken out, show at
+  once, in every window, and the account or book does it behind (`writing.js`, see [COPY-FIRST.md](COPY-FIRST.md)); a new
+  group has a stand-in ID (`waiting:…`) until then. More than ten of one in To and Cc say so in the composer, with *Move to Bcc* (also in ⌘K): `Composer.tsx`
   (`exposed`, `moveToBcc`).
 - **Group addresses** ([server/contacts/groups.js](../server/contacts/groups.js), `/api/group-addresses`, `/api/group-members`): Microsoft's
   groups and distribution lists from Graph's `/me/people` (the *groups* permission, `People.Read`) and directories'

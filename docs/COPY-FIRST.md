@@ -1,7 +1,7 @@
 # The copy first, the server behind
 
 A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail and
-calendars are built (see Mail and Calendar, below); tasks, people and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
+calendars and people are built (see Mail, Calendar and People, below); tasks and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
 seconds), with one rule for mail, calendars, tasks and people.
 
 ## Why
@@ -175,6 +175,23 @@ from the address books.
   address books' copy is, until the provider has it; a refusal says so and reads the address book again.
 - Each emits `people`, which windows listen to by reading the person panel, groups and address books again. Today none
   of these routes tells another window.
+
+**Built**, in October 2026, in [contacts/writing.js](../server/contacts/writing.js), as above, with these differences:
+
+- What waits is kept on disk, as the other areas' queues are, in settings' `peopleWaiting`, rather than in memory: each
+  action on a line of its own place (an address's blocks, an account's or an address book's contacts and groups), so a
+  block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.js`,
+  `save-contact.js`, `groups.js`.
+- Blocking while an unblock still waits calls it off, and the other way round; a filter made after the user unblocked,
+  as the block was being made, is taken away by the unblock. An account that can't be reached is tried again a minute
+  later and at the next start, the notice naming it; one that refuses isn't asked again. Taken by no account, the
+  address isn't blocked.
+- A filter that won't go shows the address blocked again, with an alert, to unblock again.
+- Saving still asks for a permission the account hasn't given before it answers, as the sheet that asks for it opens on
+  the answer.
+- A new group is listed at once with a stand-in ID (`waiting:…`), which what is put in it meanwhile names; once made,
+  what waits names the group made, after a restart too. Refused, the changes to it go with it.
+- Adding, reading again and removing address books tell `address-books`.
 
 ## Accounts
 

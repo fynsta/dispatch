@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { saveAccount } from '../accounts/accounts.js'
 import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.js'
+import { settled } from '../contacts/writing.js'
 import { block, unblock } from './block.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
@@ -73,7 +74,8 @@ describe('Sieve on Dovecot', () => {
   })
 
   it('blocks one sender exactly, not others whose addresses have theirs in them, and unblocks them', async () => {
-    expect(await block('Anne@Company.com')).toEqual({ blocked: true, failed: [] })
+    expect(block('Anne@Company.com')).toEqual({ blocked: true })
+    await settled()
     expect((await mailbox.filters(account)).rules).toContainEqual({ id: expect.any(String), when: { sender: 'anne@company.com' }, then: { trash: true, read: true } })
     await deliver(account, raw({ from: 'Anne <ANNE@company.com>', to: account.email, subject: 'From Anne' }))
     await deliver(account, raw({ from: 'Marianne <marianne@company.com>', to: account.email, subject: 'From Marianne' }))
@@ -82,7 +84,8 @@ describe('Sieve on Dovecot', () => {
     expect((await inFolder('Trash')).map((m) => m.subject)).toEqual(['From Anne'])
     expect((await inFolder('INBOX')).map((m) => m.subject)).toEqual(expect.arrayContaining(['From Marianne', 'From Australia']))
 
-    expect(await unblock('anne@company.com')).toEqual({ failed: [] })
+    unblock('anne@company.com')
+    await settled()
     expect((await mailbox.filters(account)).rules.filter((r) => r.then.trash)).toEqual([])
   })
 

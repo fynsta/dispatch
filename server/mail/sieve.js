@@ -3,6 +3,7 @@ import { connect as tls } from 'node:tls'
 import { getSecret } from '../accounts/accounts.js'
 import * as log from '../log.js'
 import { isLocal } from './mail.js'
+import { isDown, unreachable } from './reach.js'
 import { t } from '../words.js'
 
 /*
@@ -34,6 +35,8 @@ export async function available(account) {
     probes.set(account.id, { extensions, at: Date.now() })
     return { extensions }
   } catch (error) {
+    // While the account can't be reached at all, its host isn't one without Sieve: asked later, it may well have it.
+    if (isDown(account.id) && unreachable(error)) throw error
     probes.set(account.id, { extensions: null, at: Date.now() })
     log.info('sieve: the host takes no Sieve scripts', { account: account.id, host: serverOf(account).host, error })
     return null

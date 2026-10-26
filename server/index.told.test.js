@@ -1,4 +1,4 @@
-// Every route that changes mail or calendars tells every window, so that none shows it as it was (docs/COPY-FIRST.md):
+// Every route that changes mail, calendars or people tells every window, so that none shows it as it was (docs/COPY-FIRST.md):
 // each either emits, as checked here, or is named with why it changes nothing another window shows.
 import { mail, smtp, api, events, account, settled } from '../test/backend.js'
 import { readFileSync } from 'node:fs'
@@ -6,9 +6,13 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as calendars from './calendar/calendars.js'
+import { doer, settled as peopleSettled } from './contacts/writing.js'
 import * as kept from './mail/kept.js'
 
-const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js', 'routes/calendar.js']
+const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js', 'routes/calendar.js', 'routes/people.js']
+
+// No account or address book is asked to block, save or keep a group: what they do there is tested with their modules.
+for (const kind of ['block', 'unblock', 'save', 'group', 'members']) doer(kind, { where: () => '', run: async () => 'made', refused: () => {} })
 
 /** The routes of FILES that change something: `POST /api/flag` and the like. */
 const writes = () =>
@@ -38,6 +42,8 @@ const QUIET = {
   'POST /api/kept/:id/open': 'tells `kept`, as `POST /api/kept` does',
   'POST /api/accounts/:id/calendar': 'tells `calendar` once the account’s calendars are found (showCalendars in index.js)',
   'POST /api/calendars/refresh': 'tells `calendar` when the fetch brought a change, as each round of fetches does',
+  'POST /api/address-books': 'tells `address-books` once the book is read, which needs its server (addressbooks.servers.test.js)',
+  'POST /api/address-books/:id/refresh': 'tells `address-books` once the book is read again, which needs its server',
 }
 
 // A calendar of the account's that events can be made in, its server answering at once; and one to follow by its address.
@@ -112,7 +118,17 @@ const TELLS = {
   'PATCH /api/calendars/:id': async () => (await withCalendar(), [{ name: 'House' }, 'calendar', `calendars/${home()}`]),
   'DELETE /api/calendars/:id': async () => (await withCalendar(), [undefined, 'calendar', `calendars/${home()}`]),
   'DELETE /api/accounts/:id/calendar': () => [undefined, 'calendar', `accounts/${one.id}/calendar`],
+  'POST /api/block': () => [{ address: 'spam@pushy.example' }, 'people'],
+  'POST /api/unblock': () => [{ address: 'spam@pushy.example' }, 'people'],
+  'POST /api/contacts/save': () => [{ accountId: gmail().id, address: 'ben@example.com', name: 'Ben' }, 'people'],
+  'POST /api/groups': () => [{ place: { account: gmail().id }, name: 'Club' }, 'people'],
+  'POST /api/groups/members': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', add: { address: 'ben@example.com', name: 'Ben' } }, 'people'],
+  'POST /api/account-contacts/:id/refresh': () => [{}, 'address-books', `account-contacts/${gmail().id}/refresh`],
+  'DELETE /api/address-books/:id': () => [undefined, 'address-books', 'address-books/gone'],
 }
+
+/** A Google account, whose contacts and groups Dispatch may write to. */
+const gmail = () => account('me@gmail.com', { kind: 'google' })
 
 /** The next event of `type` the stream tells, or null if none comes within a second. */
 async function next(stream, type) {
@@ -147,5 +163,6 @@ describe('telling the windows', () => {
     stream.close()
     await settled()
     await calendars.settled()
+    await peopleSettled()
   })
 })

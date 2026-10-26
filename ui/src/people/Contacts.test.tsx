@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
-import { account, day, FakeServer, mail } from '../../../test/fake-backend'
+import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
 import type { ContactGroup, Correspondent, PersonInfo } from '../api'
 import { App } from '../App'
 import { filterContacts, groupRows } from './Contacts'
@@ -484,8 +484,8 @@ describe('blocking someone', () => {
     const server = await start()
     const hello = server.mail[0]
     let blocked: Record<string, unknown> = {}
-    server.on('POST block', ({ body }) => ((blocked = { [body.address]: [{ accountId: 'a1', id: 'f1' }] }), { blocked: true, failed: [] }))
-    server.on('POST unblock', () => ((blocked = {}), { failed: [] }))
+    server.on('POST block', ({ body }) => ((blocked = { [body.address]: [] }), { blocked: true }))
+    server.on('POST unblock', () => ((blocked = {}), {}))
     server.on('GET settings', () => ({ blocked }))
     // The fake finds by subject and text; from: finds Anna's one message here.
     server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello] : [], cursor: null, errors: [] }))
@@ -508,12 +508,30 @@ describe('blocking someone', () => {
   })
 })
 
+describe('blocking someone in another window', () => {
+  it('shows them blocked here once the server tells', async () => {
+    const server = await start()
+    let blocked: Record<string, unknown> = {}
+    server.on('GET settings', () => ({ blocked }))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('.')
+    expect(menu().at(-1)).toBe('Block')
+    fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
+    blocked = { 'anna@acme.example': [] }
+    act(() => emit({ type: 'people' }))
+    await waitFor(() => expect(server.requests('GET settings').length).toBeGreaterThan(1))
+    press('.')
+    await waitFor(() => expect(menu().at(-1)).toBe('Unblock'))
+  })
+})
+
 describe('blocking someone with more mail than a page holds', () => {
   it('moves what is on every page of it to Trash', async () => {
     const server = await start()
     const hello = server.mail[0]
     const later = { ...hello, id: 'later', subject: 'Later' }
-    server.on('POST block', () => ({ blocked: true, failed: [] }))
+    server.on('POST block', () => ({ blocked: true }))
     server.on('GET settings', () => ({ blocked: {} }))
     // The first page has a cursor to the second.
     server.on('GET messages', ({ params }) => (params.get('q') !== 'from:anna@acme.example' ? { messages: [], cursor: null, errors: [] } : params.get('cursor') ? { messages: [later], cursor: null, errors: [] } : { messages: [hello], cursor: { a1: 'more' }, errors: [] }))

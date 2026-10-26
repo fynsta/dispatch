@@ -11,7 +11,7 @@ import { t } from '../words.js'
 import { perAccount } from './shared.js'
 
 /** People: contacts, pictures, the person panel, groups, blocking, address books and directories. */
-export function peopleRoutes(app) {
+export function peopleRoutes(app, { broadcast }) {
   // People to suggest as recipients, the most written to first.
   // Accounts whose inbox is all in the copy suggest from all their mail there; the rest from their newest 500 messages, over IMAP.
   app.get('/api/contacts', async (req, res) => {
@@ -48,10 +48,11 @@ export function peopleRoutes(app) {
     res.json(await personOf(address))
   })
 
-  // Blocking someone sends their mail to Trash in every account, by a filter; see block.js.
-  app.post('/api/block', async (req, res) => res.json(await block(String(req.body.address ?? ''))))
+  // Blocking someone sends their mail to Trash in every account, by a filter; see block.js. Both answer at once, and the
+  // filters are made and taken away behind (contacts/writing.js), which tells every window, as saving and groups do.
+  app.post('/api/block', (req, res) => res.json(block(String(req.body.address ?? ''))))
 
-  app.post('/api/unblock', async (req, res) => res.json(await unblock(String(req.body.address ?? ''))))
+  app.post('/api/unblock', (req, res) => res.json(unblock(String(req.body.address ?? ''))))
 
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
@@ -63,8 +64,8 @@ export function peopleRoutes(app) {
   // who is in one where a directory says; see groups.js.
   app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
   // A new contact group, and who is in one changed; see groups.js.
-  app.post('/api/groups', async (req, res) => res.json({ id: await newGroup(req.body.place, req.body.name) }))
-  app.post('/api/groups/members', async (req, res) => (await changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
+  app.post('/api/groups', (req, res) => res.json({ id: newGroup(req.body.place, req.body.name) }))
+  app.post('/api/groups/members', (req, res) => (changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
   // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
@@ -82,14 +83,18 @@ export function peopleRoutes(app) {
   // or that the account hasn't allowed them; and reading an account's again.
   app.get('/api/account-contacts', async (req, res) => res.json(await pictures.accountContacts()))
 
-  app.post('/api/account-contacts/:id/refresh', async (req, res) => res.json(await pictures.readContactsAgain(getAccount(req.params.id))))
+  // Each of these tells every window, which reads the address books, People and the person panel again.
+  const changed = () => broadcast({ type: 'address-books' })
+
+  app.post('/api/account-contacts/:id/refresh', async (req, res) => (res.json(await pictures.readContactsAgain(getAccount(req.params.id))), changed()))
 
   app.post('/api/address-books', async (req, res) => {
     const { kind, url, username, password, base, account } = req.body
     res.json(await addressBooks.add({ kind, url, username, password, base, account }))
+    changed()
   })
 
-  app.post('/api/address-books/:id/refresh', async (req, res) => res.json(await addressBooks.refresh(req.params.id)))
+  app.post('/api/address-books/:id/refresh', async (req, res) => (res.json(await addressBooks.refresh(req.params.id)), changed()))
 
   // An IMAP account's own, once removed, isn't read again on its own.
   app.delete('/api/address-books/:id', (req, res) => {
@@ -97,6 +102,7 @@ export function peopleRoutes(app) {
     addressBooks.remove(req.params.id)
     if (owner && listAccounts().some((a) => a.id === owner)) saveAccount({ ...getAccount(owner), contacts: null })
     res.json({})
+    changed()
   })
 
   // The people in the LDAP directories whose name or address has every word typed, for suggestions and People's filter.

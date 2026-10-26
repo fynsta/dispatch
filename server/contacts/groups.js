@@ -7,7 +7,8 @@ import * as log from '../log.js'
 import { t } from '../words.js'
 import { accessToken, mayUse } from '../accounts/oauth.js'
 import { googleGroups } from './pictures.js'
-import { changeGoogleGroup, newGoogleGroup } from './save-contact.js'
+import { changeGoogleGroup, lineOf, nameOf, newGoogleGroup } from './save-contact.js'
+import { callOff, current, doer, rewrite, say, standIn, standsIn, told, wait, waitingOf } from './writing.js'
 
 /*
  * Contact groups (see GROUPS.md): the groups people keep among their contacts, Google's labels and CardDAV books' groups,
@@ -21,29 +22,51 @@ export async function contactGroups() {
   const accounts = new Map(listAccounts().map((a) => [a.id, a]))
   const books = new Map(addressBooks.list().map((b) => [b.id, b]))
   const [google, cards] = await Promise.all([googleGroups().catch(() => []), addressBooks.groups().catch(() => [])])
-  return [
+  const found = [
     ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '', place: { account } })),
     ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '', place: { book } })),
+    // What waits to be made, and to be changed, shows as done.
+    ...waitingOf('group').map((a) => ({ id: a.made, name: a.name, members: [], where: nameOf(a.place), place: a.place })),
   ]
-    .map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  for (const { group, add, remove } of waitingOf('members')) {
+    const changed = found.find((g) => g.id === current(group))
+    if (!changed) continue
+    if (remove) changed.members = changed.members.filter((m) => m.address !== remove)
+    if (add) changed.members = [...changed.members, { name: add.name ?? '', address: add.address }]
+  }
+  return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /**
  * Makes a contact group of no one yet named `name` where `place` says: a Google account's labels ({ account }) or a
- * CardDAV book ({ book }), as Save to contacts saves there; returns its ID.
+ * CardDAV book ({ book }), as Save to contacts saves there; returns its ID, a stand-in until it is made (see writing.js).
  */
-export async function newGroup(place, name) {
+export function newGroup(place, name) {
   name = String(name ?? '').trim()
   if (!name) throw new Error(t('A group needs a name.'))
-  return place?.book ? addressBooks.newGroup(String(place.book), name) : newGoogleGroup(googleAccount(place), name)
+  place = placeOf(place)
+  const made = standIn()
+  wait({ kind: 'group', line: lineOf(place), place, name, made })
+  told()
+  return made
 }
 
 /** Puts someone in a contact group (`add`, { address, name }) or takes whoever has an address out of it (`remove`). */
-export async function changeGroup(place, id, change) {
-  const address = change.add?.address ?? change.remove
-  if (!/^[^\s@]+@[^\s@]+$/.test(String(address ?? '').trim())) throw new Error(t('That isn’t an address.'))
-  return place?.book ? addressBooks.changeGroup(String(place.book), String(id), change) : changeGoogleGroup(googleAccount(place), String(id), change)
+export function changeGroup(place, id, change) {
+  const address = String(change.add?.address ?? change.remove ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error(t('That isn’t an address.'))
+  place = placeOf(place)
+  wait({ kind: 'members', line: lineOf(place), place, group: current(String(id)), ...(change.add ? { add: { address, name: String(change.add.name ?? '') } } : { remove: address }) })
+  told()
+}
+
+/** A place groups may be kept in, as { account } or { book }; throws for one that can't keep them. */
+function placeOf(place) {
+  if (place?.book) {
+    if (!addressBooks.list().some((b) => b.id === String(place.book))) throw new Error(t('That address book is no longer there.'))
+    return { book: String(place.book) }
+  }
+  return { account: googleAccount(place).id }
 }
 
 function googleAccount(place) {
@@ -51,6 +74,30 @@ function googleAccount(place) {
   if (account.kind !== 'google') throw new Error(t('Only Google accounts and CardDAV address books keep groups Dispatch can change.'))
   return account
 }
+
+doer('group', {
+  where: (action) => nameOf(action.place),
+  async run({ place, name, made }) {
+    const id = place.book ? await addressBooks.newGroup(place.book, name) : await newGoogleGroup(googleAccount(place), name)
+    // What waits to change the group changes the one made, after a restart too.
+    rewrite((a) => (a.kind === 'members' && a.group === made ? { ...a, group: id } : a))
+    return id
+  },
+  refused({ place, name, made }, error) {
+    callOff((a) => a.kind === 'members' && a.group === made)
+    say(t('Could not make the group {group} in {place}: {error}', { group: name, place: nameOf(place), error: error.message }))
+  },
+})
+
+doer('members', {
+  where: (action) => nameOf(action.place),
+  async run({ place, group, add, remove }) {
+    if (standsIn(group)) throw new Error(t('That group is no longer there.'))
+    if (place.book) await addressBooks.changeGroup(place.book, group, { add, remove })
+    else await changeGoogleGroup(googleAccount(place), group, { add, remove })
+  },
+  refused: ({ place, add, remove }, error) => say(t('Could not change who is in a group in {place}: {error}', { place: nameOf(place), error: error.message }), Boolean(remove && !add)),
+})
 
 /*
  * Group addresses: addresses the mail server sends on to many, an Exchange distribution list, a Microsoft 365 group or a

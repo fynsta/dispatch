@@ -30,6 +30,7 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus } from './accounts
 import { contactGroups, forgetGroupAddresses, mailChanged } from './contacts/groups.js'
 import { sharedOf } from './accounts/shared.js'
 import * as pictures from './contacts/pictures.js'
+import * as peopleWriting from './contacts/writing.js'
 import { withGroups, withTasks } from './mail/query.js'
 import * as reach from './mail/reach.js'
 import { reputation } from './trust/reputation.js'
@@ -185,6 +186,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     },
     mailGuests,
   })
+  // Blocking, Save to contacts and contact groups show at once, and wait for their accounts and address books (see
+  // contacts/writing.js); what waited when Dispatch quit is done now.
+  peopleWriting.onWrite({
+    changed: broadcast,
+    notice: (text, alert) => {
+      broadcast({ type: 'notice', text, ...(alert && { alert }) })
+      if (alert) onAlert?.(text)
+    },
+  })
+  peopleWriting.resume()
   const calendarNews = (accountId) =>
     calendarOn() &&
     calendars
@@ -477,7 +488,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     if (event.alert) onAlert?.(event.text)
   })
-  reach.onChange((accountId, up) => up && schedule.resume(accountId))
+  // An account back may take what waited for it: what was scheduled, and blocks.
+  reach.onChange((accountId, up) => up && (schedule.resume(accountId), peopleWriting.resume()))
 
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   // A server of its own (standalone.js) answers to its own name, behind the token.
