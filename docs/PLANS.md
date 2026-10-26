@@ -71,6 +71,12 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 **Built** (the first version, phases 1 and 2 of [AVAILABILITY.md](AVAILABILITY.md)). Later: a page for the guest to move
 a booking, several kinds of meeting on one link, and questions the booker answers.
 
+## The copy first, the server behind
+
+**Designed, not built:** [COPY-FIRST.md](COPY-FIRST.md). Everything the user does changes the copy on this Mac, tells
+every window and answers at once; the server does it behind, as offline does now, and a refusal comes as a notice. Mail
+first, then calendar, people, tasks and accounts.
+
 ## Checks not yet made against the real thing
 
 **When:** with a Mac and accounts that can be tried on without harm.
