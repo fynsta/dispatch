@@ -215,6 +215,21 @@ describe('the conversation', () => {
     expect(screen.getByRole('heading', { name: '(no subject)' })).toBeInTheDocument()
   })
 
+  it('selects the title, and nothing below it, at a double-click beside it', () => {
+    open([mail({ subject: 'WG: Team Weekly' })])
+    const title = screen.getByRole('heading', { name: 'WG: Team Weekly' })
+    // jsdom lays nothing out, so it selects nothing at a double-click: given here is what Chromium selects at one in the
+    // space right of the title, from the title's end to the start of the message below, which copies as two newlines.
+    const gap = document.createRange()
+    gap.setStart(title.firstChild!, 'WG: Team Weekly'.length)
+    gap.setEnd(opened()[0].querySelector('.avatar')!, 0)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(gap)
+    fireEvent.doubleClick(title)
+    expect(getSelection()!.getRangeAt(0).toString()).toBe('WG: Team Weekly')
+    expect(title.contains(getSelection()!.getRangeAt(0).endContainer)).toBe(true)
+  })
+
   it('shows the sender’s initials, covered by their picture once it loads', () => {
     open([mail({ from: anna, seen: true })])
     const avatar = opened()[0].querySelector('.avatar')!

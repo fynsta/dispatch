@@ -358,7 +358,15 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   return (
     <div className="reader" ref={root}>
       <article className="page">
-        <h1>
+        <h1
+          // A double-click beside the title selects it, where Chromium would select the gap to the message below.
+          onDoubleClick={(e) => {
+            const selection = getSelection()
+            const range = selection?.rangeCount ? selection.getRangeAt(0) : null
+            if (!range || (e.currentTarget.contains(range.startContainer) && e.currentTarget.contains(range.endContainer))) return
+            range.selectNodeContents(e.currentTarget.firstChild!)
+          }}
+        >
           {/* A feed's item's title links to its page, as in a feed reader. */}
           {thread.latest.link ? (
             <a
