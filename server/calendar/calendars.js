@@ -6,15 +6,16 @@ import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from '../accounts/accounts.js'
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
-import { addressesOf, identities } from '../accounts/identities.js'
+import { addressesOf } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
-import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, NO_ALARM, organizes, seriesZone, splitEvent, untilFor, withoutOccurrence } from './events.js'
+import { NO_ALARM, seriesZone, untilFor } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
-import { replyTo, requestFor } from './invite.js'
 import * as log from '../log.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { t } from '../words.js'
+import { addressOf, fromFile, get, hostOf, subscriptionCalendars, subscriptionChanges } from './subscriptions.js'
+import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
@@ -70,9 +71,6 @@ const AHEAD = 18 * MONTH
 // A subscription is fetched every hour and an account's calendars every five minutes; after failing, twice as long each time, up to a day.
 const EVERY = { subscription: 3600_000, account: 5 * 60_000 }
 const LONGEST = 24 * 3600_000
-const TIMEOUT = 20_000
-const LARGEST = 10 * 1024 * 1024
-const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 export const SUBSCRIPTION = 'subscription'
 
 let db = null
@@ -703,70 +701,6 @@ export function stop() {
   timer = null
 }
 
-// --- Subscriptions
-
-function subscriptionCalendars(subscription) {
-  return [{ remote: subscription.url, name: hostOf(subscription.url), writable: false }]
-}
-
-async function subscriptionChanges(subscription, calendar) {
-  const fetched = await get(subscription.url, { etag: calendar.cursor })
-  if (fetched.unchanged) return { cursor: calendar.cursor }
-  const read = calendarOf(fetched.body)
-  if (!read) throw new Error(t('{host} no longer sends a calendar.', { host: hostOf(subscription.url) }))
-  return { ...fromFile(fetched, read), cursor: fetched.etag }
-}
-
-/** A subscription's calendar is one resource, whose own name and color it may give. */
-function fromFile(fetched, { calendar }) {
-  const color = text(calendar, 'X-APPLE-CALENDAR-COLOR').match(/^#[0-9a-f]{6}/i)?.[0] ?? null
-  return { name: text(calendar, 'X-WR-CALNAME') || null, color, all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
-}
-
-/** An address as typed: webcal:// is https://, and one without a scheme is https too. */
-function addressOf(address) {
-  const typed = String(address ?? '').trim().replace(/^webcals?:\/\//i, 'https://')
-  let url
-  try {
-    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`)
-  } catch {
-    throw new Error(t('That is not a web address.'))
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error(t('Calendars come from https, http and webcal addresses only.'))
-  if (!url.hostname.includes('.') && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') throw new Error(t('That is not a web address.'))
-  return url.href
-}
-
-const hostOf = (url) => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
-
-/** Fetches a calendar as text; with the ETag it last had, `unchanged` when it has not changed. */
-async function get(url, { etag } = {}) {
-  const res = await fetch(url, {
-    headers: { 'user-agent': AGENT, accept: 'text/calendar, */*;q=0.1', ...(etag && { 'if-none-match': etag }) },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) }))
-  })
-  if (res.status === 304) return { unchanged: true }
-  if (!res.ok) throw new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
-  if (Number(res.headers.get('content-length')) > LARGEST) throw new Error(t('The calendar is too large.'))
-  const chunks = []
-  let size = 0
-  for await (const chunk of res.body ?? []) {
-    size += chunk.length
-    if (size > LARGEST) throw new Error(t('The calendar is too large.'))
-    chunks.push(chunk)
-  }
-  return { body: new TextDecoder().decode(Buffer.concat(chunks)), etag: res.headers.get('etag') }
-}
-
 // --- Writing
 
 /*
@@ -955,86 +889,6 @@ export function inCalendar(accountId, uid) {
     )
     .get(accountId, uid)
   return row && writerOf(kindOf(accountId)) ? idOf(row) : null
-}
-
-// CalDAV: the resource is written whole, and guests are mailed unless the server tells them itself.
-
-const meOf = (account) => ({ name: account.name ?? '', address: account.email })
-const absoluteHref = (calendar, href) => new URL(href, calendar.remote).href
-
-async function davCreate(account, calendar, draft) {
-  const { uid, ics } = newEvent(draft, { organizer: meOf(account) })
-  await caldav.put(account, caldav.hrefFor(calendar.remote, uid), ics)
-  return { uid, mail: await invitations(account, calendar, ics, uid, { guests: guestsOf(ics, uid, account.email) }) }
-}
-
-async function davUpdate(account, calendar, resource, patch, { which }) {
-  // From an occurrence on, the event ends before it and another takes over, made beside it, whose guests are asked to it.
-  const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
-  if (split) {
-    await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
-    await caldav.put(account, caldav.hrefFor(calendar.remote, split.made.uid), split.made.ics)
-    const made = { uid: split.made.uid }
-    if (!organizes(split.ics, resource.uid, account.email)) return { mail: [], made }
-    return {
-      made,
-      mail: [
-        ...(await invitations(account, calendar, split.ics, resource.uid, { guests: guestsOf(split.ics, resource.uid, account.email) })),
-        ...(await invitations(account, calendar, split.made.ics, split.made.uid, { guests: guestsOf(split.made.ics, split.made.uid, account.email) })),
-      ],
-    }
-  }
-  if (which === 'following') which = 'all'
-  const before = guestsOf(resource.ics, resource.uid, account.email)
-  const { ics, moved } = changeEvent(resource.ics, resource, patch, { which, organizer: meOf(account) })
-  await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
-  if (!organizes(ics, resource.uid, account.email)) return { mail: [] }
-  const guests = guestsOf(ics, resource.uid, account.email)
-  const gone = before.filter((b) => !guests.some((g) => g.address === b.address))
-  const added = guests.filter((g) => !before.some((b) => b.address === g.address))
-  const told = moved || Array.isArray(patch.guests) || typeof patch.summary === 'string' ? guests : added
-  return { mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: told })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
-}
-
-async function davRemove(account, calendar, resource, { which, untold = [] }) {
-  // From an occurrence on, the event ends before it; guests hear of it as a change to the event, as it is.
-  const ended = which === 'following' && endingBefore(resource.ics, resource)
-  if (ended) {
-    await caldav.put(account, absoluteHref(calendar, resource.href), ended, { etag: resource.etag, create: false })
-    if (!organizes(ended, resource.uid, account.email)) return { mail: [] }
-    return { mail: await invitations(account, calendar, ended, resource.uid, { guests: guestsOf(ended, resource.uid, account.email).filter((g) => !untold.includes(g.address)) }) }
-  }
-  const ics = resource.repeats && which === 'one' ? withoutOccurrence(resource.ics, resource) : null
-  if (ics) await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
-  else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag, create: false })
-  if (!organizes(resource.ics, resource.uid, account.email)) return { mail: [] }
-  const guests = guestsOf(resource.ics, resource.uid, account.email).filter((g) => !untold.includes(g.address))
-  if (!guests.length) return { mail: [] }
-  return { mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
-}
-
-async function davRespond(account, calendar, resource, answer) {
-  const mine = new Set(addressesOf(account))
-  const ics = answerIn(resource.ics, resource.uid, mine, answer)
-  if (!ics) throw new Error(t('You are not invited to that event.'))
-  await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
-  const read = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)
-  const organizer = read?.organizer
-  if (!organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [] }
-  // The answer is from the address invited, which may be another of the account's than its own.
-  const invited = read.attendees.find((a) => mine.has(a.address))
-  const alias = invited && invited.address !== account.email.toLowerCase() && invited
-  const named = alias && (await identities(account).catch(() => [])).find((i) => i.email === alias.address)?.name
-  const me = alias ? { name: named || alias.name || account.name || '', address: alias.address } : meOf(account)
-  return { mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer), to: [organizer], summary: text(calendarOf(ics).events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
-}
-
-/** What to mail `guests` of an event of one's own: its invitation, or that it is called off, unless the server mails them. */
-async function invitations(account, calendar, ics, uid, { guests, method = 'REQUEST', key = null }) {
-  if (!guests.length || (await caldav.schedules(account, calendar.remote))) return []
-  const read = calendarOf(ics)
-  const summary = text(read.events.find((e) => text(e, 'UID') === uid) ?? read.events[0], 'SUMMARY')
-  return [{ method, ics: requestFor(ics, uid, { method, key }), to: guests, summary }]
 }
 
 // --- Reminders
