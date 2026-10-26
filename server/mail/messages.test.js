@@ -150,6 +150,12 @@ describe('summaries', () => {
     expect(summary.snippet).toBe('Plain words.')
   })
 
+  it('previews plain text that holds a stray HTML tag without it', async () => {
+    host.add('INBOX', { body: '<link rel=stylesheet href=https://example.com/font.css>\r\nThe Economist\r\n\r\nWrite to <jo@example.com> or 2 < 3' })
+    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    expect(summary.snippet).toBe('The Economist Write to <jo@example.com> or 2 < 3')
+  })
+
   it('keeps the preview to 240 characters on one line', async () => {
     host.add('INBOX', { body: `${'word '.repeat(100)}\r\n\r\n${'more '.repeat(100)}` })
     const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages

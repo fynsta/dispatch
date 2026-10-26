@@ -214,6 +214,15 @@ describe('the copy of mail', () => {
     expect(cache.kept('a', 'Archive', 9).html).toBe(html)
   })
 
+  it('previews a message by the hidden line its HTML opens with, as Outlook does, once the HTML is kept', () => {
+    const junk = '<link rel=stylesheet href=https://example.com/font.css> The Economist'
+    cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
+    cache.putHtml('a', 'INBOX', new Map([[1, '<div class="preheader" style="display: none !important;">Also: Germany’s chancellor goes East</div><p>Hi</p>'], [2, '<p>Plain words.</p>']]))
+    // Fetched again with the start of its text, it keeps the line.
+    cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet).sort()).toEqual(['Also: Germany’s chancellor goes East', 'Plain words.'])
+  })
+
   it('lets go of the text, HTML and images of older messages, which are not wanted again', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-01-01T00:00:00.000Z' })])
     cache.putHtml('a', 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
@@ -279,6 +288,22 @@ describe('the copy of mail', () => {
     // A message without HTML kept waits for it.
     expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
     expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 1).action).toEqual({ name: '', url: 'https://github.com/x' })
+  })
+
+  it('makes the preview of HTML kept before the copy made it from the HTML, a few at a time', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, snippet: '' }), record({ uid: 2, snippet: 'From: Google Search Console' })])
+    cache.putHtml('a', 'INBOX', new Map([[1, '<html><body><style>.a { color: red }</style><p>Booking 42</p></body></html>'], [2, '<p>New reasons preventing your pages from being indexed</p>']]))
+    cache.close()
+    // Version 13 kept the preview of the text alone.
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec("UPDATE messages SET snippet = CASE uid WHEN 1 THEN '' ELSE 'From: Google Search Console' END; PRAGMA user_version = 13")
+    db.close()
+    cache.open(dir)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet)).toEqual(['From: Google Search Console', ''])
+    expect(cache.fillActions('a', 'INBOX', 1)).toBe(1)
+    expect(cache.fillActions('a', 'INBOX', 10)).toBe(1)
+    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet)).toEqual(['New reasons preventing your pages from being indexed', 'Booking 42'])
   })
 
   it('remembers what separates folders on each account', () => {

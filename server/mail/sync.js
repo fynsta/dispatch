@@ -24,7 +24,9 @@ const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless 
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
 const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
-const ACTIONS = 500 // messages per sync of a folder whose kept HTML is read for the page it points to, on this Mac
+// Messages per sync of a folder whose kept HTML is read for the page it points to and the preview, on this Mac; a few ms
+// each, which hold up the backend, so a copy kept before it read them is read a little at a time.
+const ACTIONS = 100
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
 const EVERY = 5 * 60_000

@@ -8,6 +8,7 @@ import { listAccounts, woken } from '../accounts/accounts.js'
 import { actionOf } from './actions.js'
 import { fold as folded } from '../fold.js'
 import { matching } from './cacheQuery.js'
+import { previewOf } from './preview.js'
 
 /*
  * The copy of mail kept on this Mac, in cache/mail.db in the app data folder (see CACHE.md): per account, folder and UID,
@@ -17,7 +18,7 @@ import { matching } from './cacheQuery.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 13
+const VERSION = 14
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -66,6 +67,8 @@ const MIGRATIONS = {
   12: `DROP TRIGGER messages_added; DROP TRIGGER messages_removed; DROP TRIGGER messages_changed; DROP TABLE text;
       ${TEXT_INDEX}
       INSERT INTO text (rowid, subject, people, body) SELECT rowid, fold(subject), fold(people), fold(body) FROM messages`,
+  // The preview comes from the HTML kept, as for 6: worked out again by fillActions, a folder's sync at a time.
+  13: 'UPDATE messages SET action = NULL WHERE html IS NOT NULL',
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -299,7 +302,8 @@ const people = (list = []) => list.map((p) => [p.name, p.address && `<${p.addres
 
 /**
  * Keeps messages of a folder, as mail.js summarises them with their cc, bcc and whether they have attachments,
- * and with `body` their plain text. A message kept already is brought up to date; its plain text stays unless given.
+ * and with `body` their plain text. A message kept already is brought up to date; its plain text stays unless given, and
+ * its preview once its HTML is kept, which may have made a better one (see putHtml).
  */
 export function put(accountId, path, records) {
   if (!db || !records.length) return
@@ -310,7 +314,7 @@ export function put(accountId, path, records) {
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
-       starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
+       starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
        zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to)
      RETURNING rowid`,
@@ -399,12 +403,12 @@ export function dropOld(since) {
 /** Keeps the HTML of messages, `html` mapping UIDs to it, and the page each points to; a message without any keeps ''. */
 export function putHtml(accountId, path, html) {
   if (!db || !html.size) return
-  const sender = db.prepare('SELECT sender FROM messages WHERE account = ? AND folder = ? AND uid = ?')
-  const set = db.prepare('UPDATE messages SET html = ?, action = ? WHERE account = ? AND folder = ? AND uid = ?')
+  const sender = db.prepare('SELECT sender, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const set = db.prepare('UPDATE messages SET html = ?, action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
   inTransaction(() =>
     html.forEach((text, uid) => {
       const row = sender.get(accountId, path, uid)
-      set.run(text ? gzipSync(text) : new Uint8Array(), row ? actionText(text, row.sender) : null, accountId, path, uid)
+      if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row.sender), previewOf(row.snippet, text), accountId, path, uid)
     }),
   )
 }
@@ -464,12 +468,20 @@ const safely = (text) => {
   }
 }
 
-/** Works out the page up to `limit` messages of a folder point to, of those whose HTML was kept before the copy kept that; returns how many. */
+/**
+ * Works out the page, and the preview, of up to `limit` messages of a folder from their HTML, of those whose HTML was kept
+ * before the copy made them from it; returns how many.
+ */
 export function fillActions(accountId, path, limit) {
   if (!db) return 0
-  const rows = db.prepare('SELECT uid, sender, html FROM messages WHERE account = ? AND folder = ? AND html IS NOT NULL AND action IS NULL LIMIT ?').all(accountId, path, limit)
-  const set = db.prepare('UPDATE messages SET action = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => rows.forEach((row) => set.run(actionText(row.html.length ? gunzipSync(row.html).toString('utf8') : '', row.sender), accountId, path, row.uid)))
+  const rows = db.prepare('SELECT uid, sender, snippet, html FROM messages WHERE account = ? AND folder = ? AND html IS NOT NULL AND action IS NULL LIMIT ?').all(accountId, path, limit)
+  const set = db.prepare('UPDATE messages SET action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() =>
+    rows.forEach((row) => {
+      const html = row.html.length ? gunzipSync(row.html).toString('utf8') : ''
+      set.run(actionText(html, row.sender), previewOf(row.snippet, html), accountId, path, row.uid)
+    }),
+  )
   return rows.length
 }
 

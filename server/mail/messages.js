@@ -5,6 +5,7 @@ import * as cache from './cache.js'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.js'
 import { listIdOf } from './lists.js'
 import * as pgp from '../trust/pgp.js'
+import { previewOf } from './preview.js'
 import * as smime from '../trust/smime.js'
 import { t } from '../words.js'
 import { ROBOT, connection, inMailbox, pack, references } from './mail.js'
@@ -106,7 +107,7 @@ export function zoneIn(headers) {
   return zone === '-0000' ? '' : /^[+-]/.test(zone) ? zone : zone && '+0000'
 }
 
-export const snippet = async (m) => (await bodyText(m)).replace(/\s+/g, ' ').trim().slice(0, 240)
+export const snippet = async (m) => previewOf(await bodyText(m))
 
 /**
  * The files a message carries, from its BODYSTRUCTURE: [{ name, size, type }], as the reader lists them, so without
