@@ -336,9 +336,10 @@ export function claimedSender(name, domain) {
   const words = nearBrand(all)
   if (!words) return null
   const claims = []
+  const runs = runsOf(words), looks = remembered(skeleton)
   for (const entity of catalogue) {
     const names = entity.names
-    const found = brandIn(words, names)
+    const found = brandIn(words, runs, namesOf(entity), looks)
     if (!found) continue
     const own = new Set(names.flatMap((n) => wordsOf(n)))
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
@@ -379,15 +380,47 @@ function nearBrand(words) {
 /** A name's words as they look, without the signs between them: "HM Revenue & Customs" → hm, revenue, customs. */
 const wordsOf = (text) => look(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
-/** Where one of a brand's names is among `words`, also run together or split up ("Pay Pal", "P a y P a l"): { said, from, to }. */
-function brandIn(words, names) {
-  for (const mode of ['words', 'joined', 'fuzzy']) for (const said of names.toSorted((a, b) => wordsOf(b).join('').length - wordsOf(a).join('').length)) {
-    const pieces = wordsOf(said), whole = pieces.join('')
+// Each brand's names, longest first, with their words and letters: worked out once, not for every name read.
+let brandNames, brandLongest
+const namesOf = (entity) => {
+  brandNames ??= new Map(catalogue.map((e) => [e, e.names.map((said) => ({ said, pieces: wordsOf(said), whole: wordsOf(said).join('') })).toSorted((a, b) => b.whole.length - a.whole.length)]))
+  return brandNames.get(entity)
+}
+
+/** From each of `words`, the words after it run together, { to, joined }, until they are as long as the longest brand. */
+function runsOf(words) {
+  brandLongest ??= Math.max(...catalogue.flatMap((e) => namesOf(e).map((n) => n.whole.length)))
+  return words.map((_, from) => {
+    const runs = []
+    for (let to = from + 1, joined = ''; to <= words.length && joined.length < brandLongest; to++) runs.push({ to, joined: (joined += words[to - 1]) })
+    return runs
+  })
+}
+
+/** `fn` remembering what it gave for each text, for a name whose words run together the same way for every brand. */
+const remembered = (fn) => {
+  const seen = new Map()
+  return (text) => {
+    if (!seen.has(text)) seen.set(text, fn(text))
+    return seen.get(text)
+  }
+}
+
+/**
+ * Where one of a brand's names is among `words`, also run together or split up ("Pay Pal", "P a y P a l"): { said, from, to }.
+ * `runs` are `words`' own, from `runsOf`; `looks` gives a text's skeleton.
+ */
+function brandIn(words, runs, names, looks) {
+  for (const mode of ['words', 'joined', 'fuzzy']) for (const { said, pieces, whole } of names) {
+    if (!whole) continue
     for (let from = 0; from < words.length; from++) {
-      let joined = ''
-      for (let to = from + 1; to <= words.length && joined.length < whole.length; to++) {
-        joined += words[to - 1]
-        if (mode === 'words' ? pieces.join(' ') === words.slice(from, to).join(' ') : mode === 'joined' ? joined === whole : whole.length >= 5 && joined.length >= whole.length - 1 && looksLike(joined, whole)) return { said, from, to }
+      if (mode === 'words') {
+        if (pieces.every((piece, i) => words[from + i] === piece)) return { said, from, to: from + pieces.length }
+        continue
+      }
+      for (const { to, joined } of runs[from]) {
+        if (mode === 'joined' ? joined === whole : whole.length >= 5 && joined.length >= whole.length - 1 && looksLike(joined, whole, looks)) return { said, from, to }
+        if (joined.length >= whole.length) break
       }
     }
   }
@@ -456,14 +489,21 @@ function brandOf(label, domain) {
 /**
  * Whether one name passes for another at a glance: written with letters that look alike ("paypa1", "rnicrosoft", a Cyrillic "а"),
  * two letters swapped, one letter more or less in a longer name, or a hyphen. Other changes of a letter read as another name,
- * as "tu-berlin" beside "hu-berlin" does.
+ * as "tu-berlin" beside "hu-berlin" does. `looks` gives a name's skeleton.
  */
-export function looksLike(a, b) {
-  if (skeleton(a) === skeleton(b) || a.replace(/-/g, '') === b.replace(/-/g, '')) return true
+export function looksLike(a, b, looks = skeleton) {
+  if (a === b || looks(a) === looks(b) || ((a.includes('-') || b.includes('-')) && a.replace(/-/g, '') === b.replace(/-/g, ''))) return true
   const [short, long] = a.length <= b.length ? [a, b] : [b, a]
-  if (long.length - short.length === 1) return short.length >= 5 && [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short)
+  if (long.length - short.length === 1) {
+    if (short.length < 5) return false
+    // The letter more is where they first differ.
+    let i = 0
+    while (i < short.length && short[i] === long[i]) i++
+    return long.slice(i + 1) === short.slice(i)
+  }
   if (a.length !== b.length || a.length < 5) return false
-  const differ = [...a].flatMap((c, i) => (c === b[i] ? [] : [i]))
+  const differ = []
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && differ.push(i) > 2) return false
   return differ.length === 2 && differ[1] === differ[0] + 1 && a[differ[0]] === b[differ[1]] && a[differ[1]] === b[differ[0]]
 }
 
