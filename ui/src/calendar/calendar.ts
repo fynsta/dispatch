@@ -1,7 +1,14 @@
+import type { CSSProperties } from 'react'
 import { locale, phrase, t, tn } from '../i18n'
 
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
 // are days (YYYY-MM-DD), its end the day after its last, as iCalendar has them.
+
+// An hour of the grid is this tall, in pixels.
+export const HOUR = 48
+
+/** An event's colour, for its styles to draw it in. */
+export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
 export type Occurrence = {
   id: string

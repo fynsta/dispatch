@@ -1,0 +1,264 @@
+import { AlignLeft, MapPin, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { api, query, type CalendarEvent } from '../api'
+import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
+import type { EventActions } from './Events'
+import { locale, phrase, t, tn } from '../i18n'
+import { ContextMenu } from '../components/ContextMenu'
+import { named } from '../components/Palette'
+import { titled, useKey } from '../keys'
+import { linkify } from '../mail/MessageBody'
+
+export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
+
+/** One occurrence in full, beside the calendar or in the day panel. */
+export function EventDetail({ id, color, version, actions, onClose }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void }) {
+  const [event, setEvent] = useState<CalendarEvent | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const key = useKey()
+  useEffect(() => {
+    setEvent(null)
+    setError(null)
+  }, [id])
+  useEffect(() => {
+    api<CalendarEvent>(`event?${query({ id })}`)
+      .then((e) => (setEvent(e), setError(null)))
+      .catch((e) => setError(e.message))
+  }, [id, version])
+  const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
+  const at = event && new Date(msOf(event.start))
+  const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address) ?? []
+  const going = guests.filter((a) => a.status === 'accepted').length
+  // The link given on a Join line is the Join button already.
+  const notes = (event?.description ?? '')
+    .split(/\r?\n/)
+    .filter((line) => !(event?.meeting && line.trim() === `Join: ${event.meeting}`))
+    .join('\n')
+    .trim()
+  return (
+    <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
+      <div className="event-detail-tools">
+        {actions && event?.writable && event.mine && (
+          <button className="icon" aria-label={t('Edit')} title={titled(t('Edit'), key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
+            <Pencil size={15} />
+          </button>
+        )}
+        {actions && event?.writable && (event.mine || event.cancelled) && (
+          <button className="icon" aria-label={t('Delete')} title={titled(t('Delete'), key('calendar-delete'))} onClick={() => actions.remove(event)}>
+            <Trash2 size={15} />
+          </button>
+        )}
+        <button className="icon" aria-label={t('Close')} onClick={onClose} title={t('Close  Esc')}>
+          <X size={16} />
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {!event && !error && <span className="spinner" />}
+      {event && at && (
+        <>
+          <header className="event-detail-head">
+            {event.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
+            <h2 className={event.cancelled ? 'cancelled' : undefined}>{event.summary || t('Untitled event')}</h2>
+            <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
+            <p className="event-detail-time">
+              {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
+              {event.repeats && (
+                <span className="event-detail-repeats">
+                  <Repeat size={12} /> {event.repeat ? ruleText(event.repeat, at, event.timeZone) : t('Repeats')}
+                </span>
+              )}
+            </p>
+            <p className="calendar-name">
+              <span className="dot" /> {event.calendarName}
+            </p>
+          </header>
+          {/* Called off, it is no meeting to join but one to remove, at once, as Outlook does. */}
+          {actions && event.cancelled && event.writable && (
+            <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>
+              <Trash2 size={15} /> {t('Remove from calendar')}
+            </button>
+          )}
+          {event.meeting && !event.cancelled && (
+            <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
+              <Video size={15} /> {t('Join {meeting}', { meeting: meetingName(event.meeting) })}
+            </a>
+          )}
+          {actions && invited && (
+            <div className="event-going">
+              <span>{t('Going?')}</span>
+              <div className="segmented" role="group" aria-label={t('Going?')}>
+                {(
+                  [
+                    ['accepted', phrase('Yes'), 'calendar-yes'],
+                    ['tentative', phrase('Maybe'), 'calendar-maybe'],
+                    ['declined', phrase('No'), 'calendar-no'],
+                  ] as const
+                ).map(([value, label, shortcut]) => (
+                  <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={() => actions.answer(event, value)}>
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <dl className="event-facts">
+            {event.location && (
+              <div>
+                <dt aria-label={t('Where')}>
+                  <MapPin size={15} />
+                </dt>
+                <dd>{linkify(event.location)}</dd>
+              </div>
+            )}
+            {event.organizer && (
+              <div>
+                <dt aria-label={t('Organizer')}>
+                  <UserRound size={15} />
+                </dt>
+                <dd>
+                  {event.organizer.name || event.organizer.address}
+                  <span className="muted"> · {t('Organizer')}</span>
+                </dd>
+              </div>
+            )}
+            {guests.length > 0 && (
+              <div>
+                <dt aria-label={t('Guests')}>
+                  <Users size={15} />
+                </dt>
+                <dd>
+                  <span className="event-guests-count">
+                    {tn(guests.length, '{n} guest', '{n} guests')}
+                    <span className="muted"> · {t('{n} going', { n: going })}</span>
+                  </span>
+                  <ul className="attendees">
+                    {guests.map((a) => (
+                      <li key={a.address} className={`answer-${a.status}`}>
+                        <span className="initials" aria-hidden>
+                          {initialsOf(a.name || a.address || '?')}
+                        </span>
+                        <span className="attendee-name">{a.name || a.address}</span>
+                        <span className="attendee-answer">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {notes && (
+              <div>
+                <dt aria-label={t('Notes')}>
+                  <AlignLeft size={15} />
+                </dt>
+                <dd className="description">{linkify(notes)}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      )}
+    </aside>
+  )
+}
+
+/** Up to two initials of a name, or an address's first letter. */
+export const initialsOf = (name: string) =>
+  (name.includes('@')
+    ? name[0]
+    : name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join('')
+  ).toUpperCase()
+
+/**
+ * What to do with an event, as a right-click on it offers: open it, edit, duplicate or delete it, join its meeting, and
+ * answer it when it is an invitation. What it offers waits for the event, which says whether it is one's own.
+ */
+export function EventMenu({
+  occurrence,
+  x,
+  y,
+  writable,
+  actions,
+  onOpen,
+  onClose,
+}: {
+  occurrence: Occurrence
+  x: number
+  y: number
+  writable: boolean
+  actions: EventActions
+  onOpen: (o: Occurrence) => void
+  onClose: () => void
+}) {
+  const [event, setEvent] = useState<CalendarEvent | null>(null)
+  useEffect(() => {
+    api<CalendarEvent>(`event?${query({ id: occurrence.id })}`)
+      .then(setEvent)
+      .catch(onClose)
+  }, [occurrence.id])
+  if (!event) return null
+  const items = [
+    {
+      id: 'event-open',
+      label: t('Open'),
+      group: 'Event',
+      run: () => onOpen(occurrence),
+    },
+    ...(event.meeting
+      ? [
+          {
+            id: 'event-join',
+            ...named('Join {meeting}', { meeting: meetingName(event.meeting) }),
+            group: 'Event',
+            run: () => void window.open(event.meeting!, '_blank', 'noreferrer'),
+          },
+        ]
+      : []),
+    ...(writable && event.mine
+      ? [
+          {
+            id: 'event-edit',
+            label: t('Edit…'),
+            group: 'Event',
+            run: () => actions.edit(event.id),
+          },
+        ]
+      : []),
+    {
+      id: 'event-duplicate',
+      label: t('Duplicate…'),
+      group: 'Event',
+      run: () => actions.duplicate(event.id),
+    },
+    ...(writable && !event.mine && event.answer && !event.cancelled
+      ? (
+          [
+            ['accepted', phrase('Going: Yes')],
+            ['tentative', phrase('Going: Maybe')],
+            ['declined', phrase('Going: No')],
+          ] as const
+        )
+          .filter(([value]) => value !== event.answer)
+          .map(([value, label]) => ({
+            id: `event-${value}`,
+            label: t(label),
+            group: 'Event',
+            run: () => actions.answer(event, value),
+          }))
+      : []),
+    ...(writable && (event.mine || event.cancelled)
+      ? [
+          {
+            id: 'event-delete',
+            label: t('Delete…'),
+            group: 'Event',
+            run: () => actions.remove(event),
+          },
+        ]
+      : []),
+  ]
+  return <ContextMenu x={x} y={y} items={items} onClose={onClose} />
+}

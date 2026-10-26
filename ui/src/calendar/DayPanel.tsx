@@ -4,11 +4,13 @@ import type { Account, CalendarInfo } from '../api'
 import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
-import { DayColumn, EventDetail, Hours, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
+import { Hours, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
 import { locale, t } from '../i18n'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
+import { DayColumn } from './DayColumn'
+import { EventDetail } from './EventDetail'
 
 const HOUR = 48
 
