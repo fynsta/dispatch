@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount, jobs, listAccounts } from '../accounts/accounts.js'
 import * as cache from '../mail/cache.js'
-import { quoteOf } from '../mail/format.js'
+import { draftOfHtml, quoteOf } from '../mail/format.js'
 import * as kept from '../mail/kept.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
@@ -48,6 +48,8 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
     const person = ({ name, address }) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
     const list = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v]).filter((v) => v.address).map(person).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
+    // One Gmail or another program wrote on is read from its HTML; see format.js.
+    const elsewhere = draftOfHtml(parsed.html)
     res.json({
       accountId: account,
       // Written from another of the account's identities, it stays from that one.
@@ -56,7 +58,7 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
       cc: list(parsed.cc),
       bcc: list(parsed.bcc),
       subject: parsed.subject ?? '',
-      text: (parsed.text ?? '').replace(/\n$/, ''),
+      text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
       inReplyTo: parsed.inReplyTo,
       references: [parsed.references].flat().filter(Boolean),
       // A forward says which message it passes on, as Apple Mail's do.
@@ -77,6 +79,7 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
           ...(a.related && { cid: a.cid }),
         })),
       ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
+      ...(elsewhere?.quote && { quote: elsewhere.quote }),
       // Encrypted when it was saved, it goes on being so.
       ...(parsed.security?.encrypted?.ok && { encrypt: true }),
       saved: { accountId: account, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },

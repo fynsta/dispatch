@@ -547,6 +547,57 @@ describe('drafts', () => {
     expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.from).toBe('team@example.com')
   })
 
+  it('opens a draft written in Gmail with what was written as Markdown and the original it quotes apart', async () => {
+    // As Gmail saves a reply begun in Dispatch and written on there: its plain text starts with two blank lines, is
+    // wrapped, and runs the original into it unmarked; only its HTML says where the quote begins.
+    const raw = [
+      'From: Me <me@example.com>',
+      'To: Anna <anna@example.com>',
+      'Subject: Re: The flat',
+      'In-Reply-To: <1@x>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/alternative; boundary="b"',
+      '',
+      '--b',
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      '',
+      '',
+      'Good day,',
+      '',
+      'Thanks for handling it. As my notice said, my flatmate would like to ',
+      'apply for the flat.',
+      '',
+      'On Oct 26, 2026, 11:03 AM, Anna <anna@example.com> wrote:',
+      '',
+      'We have your notice.',
+      '',
+      '--b',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<div dir="ltr"><div dir="auto" style="font-family:-apple-system,&#39;Helvetica Neue&#39;,Arial,sans-serif"><p>Good day,</p>',
+      '<p>Thanks for <b>handling</b> it. As my notice said, my flatmate would like to apply for the flat.</p></div>',
+      '<div><p>On Oct 26, 2026, 11:03 AM, Anna &lt;<a href="mailto:anna@example.com">anna@example.com</a>&gt; wrote:</p>',
+      '<blockquote type="cite" style="margin:0 0 0 .8ex"><p>We have your notice.</p></blockquote></div></div>',
+      '--b--',
+      '',
+    ].join('\r\n')
+    mail.message.mockResolvedValue(await simpleParser(raw))
+    const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
+    expect(body.text).toBe('Good day,\n\nThanks for **handling** it. As my notice said, my flatmate would like to apply for the flat.')
+    expect(body.quote).toBe(
+      '<p>On Oct 26, 2026, 11:03 AM, Anna &lt;<a href="mailto:anna@example.com">anna@example.com</a>&gt; wrote:</p>\n<blockquote type="cite" style="margin:0 0 0 .8ex"><p>We have your notice.</p></blockquote>',
+    )
+  })
+
+  it('opens a draft written in Gmail without a quote from its HTML, unwrapped', async () => {
+    const raw = 'From: Me <me@example.com>\r\nTo: a@example.com\r\nSubject: Hi\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nA long line that Gmail\r\nwrapped.\r\n--b\r\nContent-Type: text/html\r\n\r\n<div dir="ltr">A long line that Gmail wrapped.</div>\r\n--b--\r\n'
+    mail.message.mockResolvedValue(await simpleParser(raw))
+    const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
+    expect(body.text).toBe('A long line that Gmail wrapped.')
+    expect(body).not.toHaveProperty('quote')
+  })
+
   it('saves a draft with its Bcc, in place of the version before', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 13 })
     const draft = { accountId: one.id, to: 'a@example.com', bcc: 'b@example.com', subject: 'Hi', text: 'Hello', attachments: [] }

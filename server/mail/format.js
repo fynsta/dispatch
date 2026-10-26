@@ -3,6 +3,7 @@
  * lists, > quotes, # headings and ![images](cid:…), as markdown.js reads it. It goes out as HTML, beside a plain-text part made from that HTML.
  */
 import { convert } from 'html-to-text'
+import { parseHTML } from 'linkedom'
 import { markdownToHtml } from './markdown.js'
 
 export { inline, markdownToHtml } from './markdown.js'
@@ -25,16 +26,45 @@ export const plainOf = (markdown) => (markdown ?? '').replace(/(https?:\/\/[^\s<
 
 // A reply's or forward's quoted original follows what was written, marked so a saved draft gives it back.
 const QUOTE_START = '<div data-dispatch-quote>'
+const WRITTEN_START = `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">`
 
 /** The message as HTML: what was written, then the original it quotes, if any. */
-export const messageHtml = (markdown, quote) =>
-  `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`
+export const messageHtml = (markdown, quote) => `${WRITTEN_START}${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`
 
 /** The quoted original in the HTML of a saved draft; mailparser gives `false` for a draft without HTML. */
 export function quoteOf(html) {
   const at = typeof html === 'string' ? html.indexOf(QUOTE_START) : -1
   if (at < 0) return undefined
   return html.slice(at + QUOTE_START.length, html.lastIndexOf('</div>'))
+}
+
+// Where other mail programs start their quote, as the reader finds it (quotes.ts).
+const QUOTES = '.gmail_quote_container, .gmail_quote, #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .yahoo_quoted, blockquote[type="cite"]'
+
+/**
+ * A draft another mail program wrote, or wrote on, as the composer takes it: what was written as Markdown, from its HTML,
+ * and the original it quotes at its end. Its plain text is no Markdown, as Dispatch's is: Gmail's is wrapped, and runs
+ * the quote into what was written. Null for a draft Dispatch saved, or one without HTML.
+ */
+export function draftOfHtml(html) {
+  if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
+  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
+  const quote = document.body.querySelector(QUOTES)
+  let start = quote
+  // Its attribution goes with it, as "On Monday, Anna <anna@example.com> wrote:"; for Outlook, the line drawn above its header.
+  const before = quote?.previousElementSibling
+  if (before && (quote.matches('#appendonsend, #divRplyFwdMsg') ? before.matches('hr') : /^.{1,300}:$/s.test(before.textContent.trim()))) start = before
+  // The quote is the rest of the message from where it starts.
+  const quoted = []
+  for (let from = start, parent = start?.parentNode; parent; from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode) {
+    for (let next = from; next; ) {
+      const after = next.nextSibling
+      if (next.nodeType === 1 || next.textContent.trim()) quoted.push(next)
+      next.remove()
+      next = after
+    }
+  }
+  return { text: htmlToMarkdown(document.body.innerHTML).trim(), quote: quoted.map((n) => n.outerHTML ?? n.textContent).join('\n') || undefined }
 }
 
 /** The plain-text part, from the HTML: links with their addresses, images by their names, quotes behind `>`. */
