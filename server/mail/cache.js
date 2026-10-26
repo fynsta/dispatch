@@ -10,9 +10,10 @@ import { fold as folded } from '../fold.js'
 import { matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { previewOf } from './preview.js'
+import { share } from './cacheGmail.js'
 import { watch } from '../stalls.js'
 
-export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, shareKept, wantingEmailIds } from './cacheGmail.js'
+export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from './cacheGmail.js'
 
 /*
  * The copy of mail kept on this Mac, in cache/mail.db in the app data folder (see CACHE.md): per account, folder and UID,
@@ -347,6 +348,7 @@ export function put(accountId, path, records) {
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
     }
+    share(accountId, path, records.map((m) => m.uid))
   })
 }
 
@@ -363,7 +365,10 @@ export function wantingBodies(accountId, path, since, limit) {
 export function putBodies(accountId, path, bodies) {
   if (!db || !bodies.size) return
   const set = db.prepare('UPDATE messages SET body = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => bodies.forEach((body, uid) => set.run(body, accountId, path, uid)))
+  inTransaction(() => {
+    bodies.forEach((body, uid) => set.run(body, accountId, path, uid))
+    share(accountId, path, [...bodies.keys()])
+  })
 }
 
 /** The messages of a folder since `since` whose HTML is not kept yet, newest first, by UID. */
@@ -392,12 +397,13 @@ export function putHtml(accountId, path, html) {
   if (!db || !html.size) return
   const sender = db.prepare('SELECT sender, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const set = db.prepare('UPDATE messages SET html = ?, action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() =>
+  inTransaction(() => {
     html.forEach((text, uid) => {
       const row = sender.get(accountId, path, uid)
       if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row.sender), previewOf(row.snippet, text), accountId, path, uid)
-    }),
-  )
+    })
+    share(accountId, path, [...html.keys()])
+  })
 }
 
 /**
@@ -433,6 +439,7 @@ export function putImages(accountId, path, images) {
       for (const { cid, type, data } of list) add.run(row.rowid, cid, type, data)
       done.run(row.rowid)
     })
+    share(accountId, path, [...images.keys()])
   })
 }
 
@@ -449,12 +456,13 @@ export function wantingSources(accountId, path, since, limit) {
 export function putSources(accountId, path, sources) {
   if (!db || !sources.size) return
   const set = db.prepare('UPDATE messages SET source = ?, source_bytes = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() =>
+  inTransaction(() => {
     sources.forEach((bytes, uid) => {
       const kept = bytes ? writeSource(bytes) : { name: '', bytes: null }
       set.run(kept.name, kept.bytes, accountId, path, uid)
-    }),
-  )
+    })
+    share(accountId, path, [...sources.keys()])
+  })
 }
 
 /** Whether the copy keeps a message as it came. */
@@ -529,14 +537,20 @@ export function wantingZones(accountId, path, since, limit) {
 export function putZones(accountId, path, zones) {
   if (!db || !zones.size) return
   const set = db.prepare('UPDATE messages SET zone = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => zones.forEach((zone, uid) => set.run(zone, accountId, path, uid)))
+  inTransaction(() => {
+    zones.forEach((zone, uid) => set.run(zone, accountId, path, uid))
+    share(accountId, path, [...zones.keys()])
+  })
 }
 
 /** Keeps the attachments of messages, `files` mapping UIDs to [{ name, size, type }]. */
 export function putFiles(accountId, path, files) {
   if (!db || !files.size) return
   const set = db.prepare('UPDATE messages SET files = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => files.forEach((list, uid) => set.run(JSON.stringify(list), accountId, path, uid)))
+  inTransaction(() => {
+    files.forEach((list, uid) => set.run(JSON.stringify(list), accountId, path, uid))
+    share(accountId, path, [...files.keys()])
+  })
 }
 
 /**

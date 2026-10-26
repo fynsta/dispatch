@@ -14,7 +14,10 @@ export function putEmailIds(accountId, path, ids) {
   const db = database()
   if (!db || !ids.size) return
   const set = db.prepare('UPDATE messages SET email_id = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => ids.forEach((id, uid) => set.run(id, accountId, path, uid)))
+  inTransaction(() => {
+    ids.forEach((id, uid) => set.run(id, accountId, path, uid))
+    share(accountId, path, [...ids.keys()])
+  })
 }
 
 // What a message's copy in one folder takes from its copy in another, on Gmail, where it is one message in each: what
@@ -23,45 +26,47 @@ export function putEmailIds(accountId, path, ids) {
 const SHARED = ['body', 'files', 'zone', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
 
 /**
- * Fills in what the copy has of a folder's messages from their copies in its other folders, where Gmail's ID says they
- * are the same message, so that what was fetched in one is not fetched again in the next. Returns how many it filled.
+ * Shares what the copy has of the messages at `uids` in a folder, just kept or given Gmail's ID, with their copies in other
+ * folders, both ways, where Gmail's ID says they are the same message, so that what was fetched in one is not fetched
+ * again in the next. Called in the transaction that kept it, so nothing is left to share later.
  */
-export function shareKept(accountId, path) {
+export function share(accountId, path, uids) {
   const db = database()
-  if (!db) return 0
-  const other = (column) => `SELECT rowid FROM messages o WHERE o.account = messages.account AND o.email_id = messages.email_id AND o.rowid <> messages.rowid AND o.${column} IS NOT NULL ORDER BY o.rowid LIMIT 1`
+  if (!db || !uids.length) return
+  // Another copy of the row being filled. `o.email_id <> ''` lets SQLite find it by messages_by_email, which leaves out
+  // messages without an ID, rather than among every message of the account.
+  const same = "o.account = messages.account AND o.email_id = messages.email_id AND o.email_id <> '' AND o.rowid <> messages.rowid"
+  // The rows kept and every copy of them.
+  const copies = "account = ? AND email_id <> '' AND email_id IN (SELECT k.email_id FROM messages k WHERE k.account = ? AND k.folder = ? AND k.uid IN (SELECT value FROM json_each(?)) AND k.email_id <> '')"
+  const asked = [accountId, accountId, path, JSON.stringify(uids)]
+  const other = (column) => `SELECT rowid FROM messages o WHERE ${same} AND o.${column} IS NOT NULL ORDER BY o.rowid LIMIT 1`
   // Aliased, as `messages` in `other` is the row being filled.
   const from = (column, first) => `(SELECT d.${column} FROM messages d WHERE d.rowid = (${other(first)}))`
   const sets = SHARED.map((group) => {
     const [first, ...rest] = [group].flat()
     return [first, ...rest].map((column) => `${column} = CASE WHEN ${first} IS NULL THEN coalesce(${from(column, first)}, ${column}) ELSE ${column} END`).join(', ')
   })
-  // Only rows another copy has something for: others would be written, and their text indexed, again each sync for nothing.
+  // Only rows another copy has something for: others would be written, and their text indexed, again for nothing.
   const gains = SHARED.map((group) => [group].flat()[0])
     .map((column) => `(messages.${column} IS NULL AND o.${column} IS NOT NULL)`)
     .join(' OR ')
-  const filling = `EXISTS (SELECT 1 FROM messages o WHERE o.account = messages.account AND o.email_id = messages.email_id AND o.rowid <> messages.rowid AND (${gains}))`
-  let filled = 0
-  inTransaction(() => {
-    filled = db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE account = ? AND folder = ? AND email_id <> '' AND ${filling}`).run(accountId, path).changes
-    // The images its HTML shows from its own parts, which go by the row they belong to.
-    const wanting = db.prepare(`SELECT * FROM (SELECT rowid, (${other('images')}) AS donor FROM messages WHERE account = ? AND folder = ? AND email_id <> '' AND images IS NULL) WHERE donor IS NOT NULL`).all(accountId, path)
-    const pictures = db.prepare('INSERT OR REPLACE INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
-    const done = db.prepare('UPDATE messages SET images = (SELECT images FROM messages WHERE rowid = ?) WHERE rowid = ?')
-    for (const { rowid, donor } of wanting) {
-      pictures.run(rowid, donor)
-      done.run(donor, rowid)
-    }
-    filled += wanting.length
-  })
-  return filled
+  const filling = `EXISTS (SELECT 1 FROM messages o WHERE ${same} AND (${gains}))`
+  db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE ${copies} AND ${filling}`).run(...asked)
+  // The images its HTML shows from its own parts, which go by the row they belong to.
+  const wanting = db.prepare(`SELECT * FROM (SELECT rowid, (${other('images')}) AS donor FROM messages WHERE ${copies} AND images IS NULL) WHERE donor IS NOT NULL`).all(...asked)
+  const pictures = db.prepare('INSERT OR REPLACE INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
+  const done = db.prepare('UPDATE messages SET images = (SELECT images FROM messages WHERE rowid = ?) WHERE rowid = ?')
+  for (const { rowid, donor } of wanting) {
+    pictures.run(rowid, donor)
+    done.run(donor, rowid)
+  }
 }
 
 /** Every copy of the messages Gmail's IDs name, as gmail-copy.js reads them: by folder and UID, with their flags and labels. */
 export function gmailCopies(accountId, emailIds) {
   const db = database()
   if (!db || !emailIds.length) return []
-  const rows = db.prepare(`SELECT folder, uid, email_id, seen, starred, draft, answered, forwarded, labels FROM messages WHERE account = ? AND email_id IN (${emailIds.map(() => '?').join(',')})`)
+  const rows = db.prepare(`SELECT folder, uid, email_id, seen, starred, draft, answered, forwarded, labels FROM messages WHERE account = ? AND email_id <> '' AND email_id IN (${emailIds.map(() => '?').join(',')})`)
   return rows.all(accountId, ...emailIds).map((r) => ({ folder: r.folder, uid: r.uid, emailId: r.email_id, seen: Boolean(r.seen), starred: Boolean(r.starred), draft: Boolean(r.draft), answered: Boolean(r.answered), forwarded: Boolean(r.forwarded), labels: JSON.parse(r.labels ?? '[]') }))
 }
 

@@ -321,25 +321,77 @@ describe('the copy of mail', () => {
 })
 
 describe('a message in two folders, as on Gmail', () => {
-  it('takes what its copy in the other folder has, text, HTML, files, images and all, and nothing of another message', () => {
+  /** Text, HTML, files, images and the message as it came, kept for the message at `uid` in the inbox. */
+  function fetched(uid) {
+    cache.putBodies('a', 'INBOX', new Map([[uid, 'See you at eight']]))
+    cache.putHtml('a', 'INBOX', new Map([[uid, '<p>See you at <b>eight</b></p>']]))
+    cache.putFiles('a', 'INBOX', new Map([[uid, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
+    cache.putImages('a', 'INBOX', new Map([[uid, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
+    cache.putSources('a', 'INBOX', new Map([[uid, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))
+  }
+
+  /** Whether the message at `uid` in All Mail, titled `subject`, has all that `fetched` kept of its copy in the inbox. */
+  function hasAll(uid, subject = 'Hello') {
+    const kept = cache.kept('a', 'All', uid)
+    expect([kept.body, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, cache.kept('a', 'INBOX', 1).html])
+    expect(cache.wantingFiles('a', 'All', 10)).not.toContain(uid)
+    expect(cache.keptSource('a', 'All', uid).toString()).toContain('See you at eight')
+    expect(cache.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])
+    expect(search('eight', [{ path: 'All' }])).toContain(subject)
+  }
+
+  it('gives its copy in another folder what is fetched of it, and nothing to another message', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, emailId: '17', attachment: true }), record({ uid: 2, emailId: '18' })])
     cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true }), record({ uid: 12, emailId: '19' }), record({ uid: 13, emailId: '' })])
-    cache.putBodies('a', 'INBOX', new Map([[1, 'See you at eight'], [2, 'Other']]))
-    cache.putHtml('a', 'INBOX', new Map([[1, '<p>See you at <b>eight</b></p>']]))
-    cache.putFiles('a', 'INBOX', new Map([[1, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
-    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
-    cache.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Hello\r\n\r\nSee you at eight\r\n')]]))
-    expect(cache.shareKept('a', 'All')).toBeGreaterThan(0)
-    const kept = cache.kept('a', 'All', 11)
-    expect([kept.body, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, cache.kept('a', 'INBOX', 1).html])
-    expect(cache.wantingFiles('a', 'All', 10)).toEqual([])
-    expect(cache.keptSource('a', 'All', 11).toString()).toContain('See you at eight')
-    expect(cache.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])
-    expect(search('eight', [{ path: 'All' }])).toEqual(['Hello'])
+    fetched(1)
+    cache.putBodies('a', 'INBOX', new Map([[2, 'Other']]))
+    hasAll(11)
     // Another message, and one without an ID, take nothing.
     expect(cache.wantingBodies('a', 'All', '2000-01-01', 10).sort()).toEqual([12, 13])
-    // Nothing more to take, nothing is written again.
-    expect(cache.shareKept('a', 'All')).toBe(0)
+  })
+
+  it('takes what its copy in another folder has as it comes, or as Gmail’s ID for it does', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, emailId: '17', attachment: true })])
+    fetched(1)
+    cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true })])
+    hasAll(11)
+    cache.put('a', 'All', [record({ uid: 12, subject: 'Later', emailId: undefined, attachment: true })])
+    expect(cache.kept('a', 'All', 12).body).toBeNull()
+    cache.putEmailIds('a', 'All', new Map([[12, '17']]))
+    hasAll(12, 'Later')
+  })
+
+  it('finds the other copies by their ID, not among every message of the account', () => {
+    // Searched by the account alone, each message of a Gmail All Mail of thousands held the app up for seconds. The plan
+    // says how SQLite looks, which a test's few messages are too quick to show.
+    const db = cache.database()
+    const prepare = db.prepare
+    const asked = []
+    db.prepare = (sql) => (asked.push(sql), prepare(sql))
+    try {
+      cache.putBodies('a', 'INBOX', new Map([[1, 'See you at eight']]))
+    } finally {
+      db.prepare = prepare
+    }
+    const steps = asked
+      .filter((sql) => sql.includes('messages o'))
+      .flatMap((sql) => db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('a', 'a', 'INBOX', '[1]'))
+      .filter((step) => /^SEARCH (o|messages) /.test(step.detail))
+    expect(steps.length).toBeGreaterThan(0)
+    expect(steps.map((step) => step.detail)).toEqual(steps.map(() => expect.stringContaining('USING INDEX messages_by_email (account=? AND email_id=?)')))
+  })
+
+  it('finds the copies of messages by their IDs, not among every message of the account', () => {
+    const db = cache.database()
+    const prepare = db.prepare
+    let asked
+    db.prepare = (sql) => ((asked = sql), prepare(sql))
+    try {
+      cache.gmailCopies('a', ['17', '18'])
+    } finally {
+      db.prepare = prepare
+    }
+    expect(db.prepare(`EXPLAIN QUERY PLAN ${asked}`).all('a', '17', '18').map((step) => step.detail)).toEqual([expect.stringContaining('USING INDEX messages_by_email (account=? AND email_id=?)')])
   })
 })
 
