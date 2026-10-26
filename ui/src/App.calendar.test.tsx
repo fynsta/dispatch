@@ -380,9 +380,9 @@ describe('invitations', () => {
     const called = occurrence('Abgesagt: Mentoring', at(0, 16, 30), at(0, 17, 30), { calendar: 'c2', status: 'cancelled', answer: 'accepted', busy: false })
     server.occurrences.push(called)
     const [message] = server.mail
-    server.bodies.set(message.messageId!, { calledOff: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com', messageId: message.messageId! } })
+    server.bodies.set(message.messageId!, { meeting: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com', messageId: message.messageId! } })
     const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeats: false, cancelled: true, organizer: anna, attendees: [], answer: null }
-    server.on('GET called-off', () => ({ invite: server.occurrences.includes(called) ? { ...invite, event: called.id } : invite, calendars: true }))
+    server.on('GET meeting', () => ({ invite: server.occurrences.includes(called) ? { ...invite, event: called.id } : invite, calendars: true }))
     await start(server)
     press('Enter')
     fireEvent.click(await screen.findByRole('button', { name: 'Remove from calendar' }))

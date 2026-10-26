@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices, setSecret, updateSettings } from '../accounts/accounts.js'
 import * as calendars from './calendars.js'
-import { calledOff, calledOffAsk, invitationOf, inviteOf } from '../mail/sources.js'
+import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/sources.js'
 
 // What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
 const exchange = vi.hoisted(() => ({ meetings: {} }))
@@ -394,8 +394,8 @@ describe('accounts’ calendars', () => {
     })
 
     const found = async (m, of = account) => {
-      const ask = calledOffAsk(m, inviteOf(of, m))
-      return ask && (await calledOff(of, ask))
+      const ask = meetingAsk(m, inviteOf(of, m))
+      return ask && (await meetingIn(of, ask))
     }
     expect(await found(mail())).toMatchObject({
       method: 'CANCEL',
@@ -433,26 +433,64 @@ describe('accounts’ calendars', () => {
       headers: new Map([['thread-topic', 'Mentoring | Mila x Tomas']]),
       attachments: [],
     }
-    const ask = calledOffAsk(mail, null)
+    const ask = meetingAsk(mail, null)
     expect(ask).toEqual({ subject: mail.subject, topic: 'Mentoring | Mila x Tomas', organizer: 'hassan@northwind.test', name: 'Tomas Lindqvist', messageId: '<cancel@outlook.com>' })
     exchange.meetings['<cancel@outlook.com>'] = { type: 'meetingCancelled', subject: mail.subject, start: new Date(soon + 2 * HOUR).toISOString(), end: new Date(soon + 3 * HOUR).toISOString(), allDay: false, location: 'Teams' }
     const id = calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id
-    expect(await calledOff(outlook, ask)).toMatchObject({ method: 'CANCEL', summary: 'Mentoring | Mila x Tomas', location: 'Teams', start: new Date(soon + 2 * HOUR).toISOString(), organizer: { name: 'Tomas Lindqvist', address: 'hassan@northwind.test' }, event: id })
+    expect(await meetingIn(outlook, ask)).toMatchObject({ method: 'CANCEL', summary: 'Mentoring | Mila x Tomas', location: 'Teams', start: new Date(soon + 2 * HOUR).toISOString(), organizer: { name: 'Tomas Lindqvist', address: 'hassan@northwind.test' }, event: id })
 
     // Removed from the calendar, in Outlook or here: Exchange still says what was called off, without an event.
     events = [meeting('earlier', -20)]
     await calendars.refreshNow()
-    const left = await calledOff(outlook, ask)
+    const left = await meetingIn(outlook, ask)
     expect(left).toMatchObject({ cancelled: true, start: new Date(soon + 2 * HOUR).toISOString() })
     expect(left).not.toHaveProperty('event')
 
     // Exchange says it calls nothing off, and there is none; it can't say, and the calendar alone is asked.
     exchange.meetings['<cancel@outlook.com>'] = { type: 'meetingRequest', start: new Date(soon + 2 * HOUR).toISOString() }
-    expect(await calledOff(outlook, ask)).toBeNull()
+    expect(await meetingIn(outlook, ask)).toBeNull()
     delete exchange.meetings['<cancel@outlook.com>']
     events = [meeting('mentoring', 2)]
     await calendars.refreshNow()
-    expect(await calledOff(outlook, ask)).toMatchObject({ event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id })
+    expect(await meetingIn(outlook, ask)).toMatchObject({ event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id })
+  })
+
+  it('takes an Outlook mail inviting to a meeting, forwarded too, as the invitation Exchange put in the calendar', async () => {
+    const outlook = { ...account, kind: 'microsoft' }
+    saveAccount(outlook)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const meeting = (uid, h) => [`UID:${uid}`, `DTSTART:${stamp(soon + h * HOUR)}`, `DTEND:${stamp(soon + (h + 1) * HOUR)}`, 'SUMMARY:Team Weekly', 'LOCATION:Teams', 'ORGANIZER;CN=Darian:mailto:darian@northwind.test', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:norah@northwind.test']
+    // Two weeks' meetings of the same title: only the time Exchange gives tells which the mail is about.
+    changes = () => ({ cursor: '1', all: [{ href: '/now.ics', ics: ics([meeting('now', 2)], []) }, { href: '/later.ics', ics: ics([meeting('later', 170)], []) }] })
+    await calendars.refreshNow()
+    // As Outlook forwards it to its own accounts: no invitation, a link to the meeting, from whoever forwarded it.
+    const mail = (from = 'jan@northwind.test') => ({
+      subject: 'WG: Team Weekly',
+      messageId: '<forward@outlook.com>',
+      text: 'Microsoft Outlook Web Access: https://outlook.office365.com/owa/northwind.test/?itemid=AAMk&exvsurl=1&path=/calendar/item',
+      from: { value: [{ name: 'Jan', address: from }] },
+      headers: new Map([['thread-topic', 'Team Weekly']]),
+      attachments: [],
+    })
+    exchange.meetings['<forward@outlook.com>'] = { type: 'meetingRequest', subject: 'Team Weekly', start: new Date(soon + 2 * HOUR).toISOString(), end: new Date(soon + 3 * HOUR).toISOString(), allDay: false, location: 'Teams' }
+    const id = calendars.occurrenceOf(calendars.list()[0].id, 'now').id
+    expect(await meetingIn(outlook, meetingAsk(mail(), null))).toMatchObject({
+      method: 'REQUEST',
+      uid: 'now',
+      summary: 'Team Weekly',
+      location: 'Teams',
+      cancelled: false,
+      organizer: { address: 'darian@northwind.test' },
+      attendees: expect.arrayContaining([expect.objectContaining({ address: 'norah@northwind.test' })]),
+      answer: null,
+      event: id,
+    })
+    // Another meeting at that time, or none there; or Exchange can't say, and the calendar alone can't tell an invitation
+    // from mail calling the meeting off.
+    exchange.meetings['<forward@outlook.com>'].start = new Date(soon + 5 * HOUR).toISOString()
+    expect(await meetingIn(outlook, meetingAsk(mail(), null))).toBeNull()
+    delete exchange.meetings['<forward@outlook.com>']
+    expect(await meetingIn(outlook, meetingAsk(mail('darian@northwind.test'), null))).toBeNull()
   })
 
   it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {
@@ -462,12 +500,12 @@ describe('accounts’ calendars', () => {
     const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([called('CANCELLED')], ['METHOD:CANCEL'])) }] }
     changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([called('CONFIRMED')], []) }] })
     await calendars.refreshNow()
-    const ask = calledOffAsk(message, inviteOf(account, message))
+    const ask = meetingAsk(message, inviteOf(account, message))
     expect(ask).toEqual({ uid: 'lunch', start: expect.any(String) })
-    expect(await calledOff(account, ask)).toBeNull()
+    expect(await meetingIn(account, ask)).toBeNull()
     changes = () => ({ cursor: '2', all: [{ href: '/lunch.ics', ics: ics([called('CANCELLED')], []) }] })
     await calendars.refreshNow()
-    expect(await calledOff(account, ask)).toMatchObject({ cancelled: true, event: calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id })
+    expect(await meetingIn(account, ask)).toMatchObject({ cancelled: true, event: calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id })
   })
 
   it('drops a calendar deleted at the account’s host when it is fetched, by itself or with the rest', async () => {

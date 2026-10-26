@@ -96,6 +96,8 @@ export type Props = {
   opensBehind?: boolean
   /** An invitation's title clicked, to show its day in the calendar; without it, the title is only text. */
   onShowInvite?: (invite: Invite) => void
+  /** An invitation to a meeting Exchange tells of found for a message, which carries none, as `onLoaded` gives one it carries. */
+  onInvite?: (invite: Invite) => void
   /** Remove from calendar clicked on a called-off invitation whose event is still there. */
   onRemoveInvite?: (invite: Invite) => void
   /** Changes as the calendars do, for an invitation to see whether its event is still there. */
@@ -113,7 +115,7 @@ export type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -536,7 +538,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>

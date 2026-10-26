@@ -45,21 +45,21 @@ function useClashes(invite: Invite) {
   return asks ? clashes : []
 }
 
-type CalledOff = { invite: Invite | null; calendars: boolean; removed: boolean }
+type Meeting = { invite: Invite | null; calendars: boolean; removed: boolean }
 
 /**
- * The meeting a message says was called off, from Exchange or the account's calendar, asked again as the calendars
- * change (`version`): `calendars`, whether the account's are shown, and `removed` once its event was there and no longer
- * is; the meeting stays as it was last found.
+ * The meeting a message invites to or says was called off, from Exchange or the account's calendar, asked again as the
+ * calendars change (`version`): `calendars`, whether the account's are shown, and `removed` once its event was there and
+ * no longer is; the meeting stays as it was last found.
  */
-function useCalledOff(message: Message, accountId: string, version: number) {
-  const [found, setFound] = useState<CalledOff>({ invite: null, calendars: false, removed: false })
-  const ask = message.calledOff
+function useMeeting(message: Message, accountId: string, version: number) {
+  const [found, setFound] = useState<Meeting>({ invite: null, calendars: false, removed: false })
+  const ask = message.meeting
   const asked = JSON.stringify(ask ?? null)
   useEffect(() => {
     if (!ask) return
     let current = true
-    api<{ invite: Invite | null; calendars: boolean }>(`called-off?${query({ account: accountId, ...ask })}`)
+    api<{ invite: Invite | null; calendars: boolean }>(`meeting?${query({ account: accountId, ...ask })}`)
       .then(({ invite, calendars }) => {
         if (!current) return
         setFound((was) => {
@@ -77,14 +77,16 @@ function useCalledOff(message: Message, accountId: string, version: number) {
 }
 
 /**
- * A message's invitation, or the meeting it says was called off, which Outlook mails its own accounts without an
- * invitation and Exchange tells of; called off and still in the calendar, `onRemove` removes it from there.
+ * A message's invitation, or the meeting it invites to or says was called off, which Outlook mails its own accounts
+ * without an invitation and Exchange tells of; called off and still in the calendar, `onRemove` removes it from there.
+ * `onFound` hears of an invitation so found, which the message doesn't carry.
  */
 export function MessageInvite({
   message,
   summary,
   isOwn,
   onShow,
+  onFound,
   onRemove,
   version = 0,
 }: {
@@ -92,13 +94,19 @@ export function MessageInvite({
   summary: Summary
   isOwn: (p: Person) => boolean
   onShow?: (invite: Invite) => void
+  onFound?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
   version?: number
 }) {
-  const { invite: found, calendars, removed } = useCalledOff(message, summary.accountId, version)
+  const { invite: found, calendars, removed } = useMeeting(message, summary.accountId, version)
   const invite = message.invite ? { ...message.invite, ...(found?.event && { event: found.event }) } : found
+  const heard = !message.invite && found && !found.cancelled ? `${found.uid} ${found.start}` : null
+  useEffect(() => {
+    if (heard && found) onFound?.(found)
+    // `heard` stands for the meeting found, which is a new object each time it is asked again.
+  }, [heard])
   if (!invite) return null
-  const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.calledOff ? 'absent' : undefined
+  const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
   return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} gone={gone} />
 }
 

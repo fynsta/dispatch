@@ -6,20 +6,22 @@ import { ANSWER_WORDS, inviteText, readInvite, replyTo } from '../calendar/invit
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
 import * as smtp from '../mail/send.js'
-import { calledOff } from '../mail/sources.js'
+import { meetingAsk, meetingIn } from '../mail/sources.js'
 import * as tasks from '../tasks/tasks.js'
 import { t } from '../words.js'
 import { misfit, shown } from './shared.js'
 
 /** Calendars and events: showing, making and changing them, answering invitations. */
 export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOfCalendar, showCalendars }) {
-  // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar reads.
+  // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
+  // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.
   app.post('/api/rsvp', async (req, res) => {
     const { accountId, folder, uid, answer } = req.body
     const account = getAccount(accountId)
     const parsed = await mail.message(account, folder, uid)
     const ics = inviteText(parsed.attachments)
-    const invite = ics && readInvite(ics)
+    const ask = !ics && meetingAsk(parsed, null)
+    const invite = ics ? readInvite(ics) : ask && (await meetingIn(account, ask))
     if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
@@ -30,6 +32,7 @@ export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOf
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
     }
+    if (!ics) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     // Invited at another of the account's addresses, an alias or one it sends as, it answers from that one, as the
     // organizer asked it.
     const own = await identities.identities(account).catch(() => [{ name: account.name, email: account.email.toLowerCase() }])
@@ -110,13 +113,13 @@ export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOf
     res.json(event)
   })
 
-  // The meeting a mail says was called off (see calledOff): { invite, calendars }, `calendars` whether the account's
-  // calendars are shown, so that one not in them can say so.
-  app.get('/api/called-off', async (req, res) => {
+  // The meeting a mail is about (see meetingIn): { invite, calendars }, `calendars` whether the account's calendars are
+  // shown, so that one called off and not in them can say so.
+  app.get('/api/meeting', async (req, res) => {
     const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
     const known = listAccounts().find((a) => a.id === account)
     if (!known) return res.json({ invite: null, calendars: false })
-    const invite = await calledOff(known, { uid, start, subject, topic, organizer, name, messageId })
+    const invite = await meetingIn(known, { uid, start, subject, topic, organizer, name, messageId })
     res.json({ invite, calendars: calendars.list().some((c) => c.source === known.id) })
   })
 

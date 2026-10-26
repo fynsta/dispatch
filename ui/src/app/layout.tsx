@@ -335,6 +335,7 @@ export function appLayout(scope: AppLayoutScope) {
               onPerson={people.clicked}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && people.openPersonMenu(p, at)}
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
+              onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}
               onRemoveInvite={calendarOn ? removeInvite : undefined}
               calendarVersion={calendar.calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}

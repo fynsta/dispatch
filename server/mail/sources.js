@@ -121,7 +121,7 @@ function mailSource(account) {
       // A group, as `Board: anna@x, ben@x;`, is its members, and `undisclosed-recipients:;` nobody.
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v])
       const invite = inviteOf(account, parsed)
-      const called = calledOffAsk(parsed, invite)
+      const called = meetingAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = checked('who sent it', () => hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) }), [])
       // What holds still where the user trusts its sender, as one they write to: that their provider couldn't confirm it
@@ -160,8 +160,8 @@ function mailSource(account) {
         // The list it came through, with the address that writes to it; see lists.js.
         ...(list && { list }),
         ...(invite && { invite }),
-        // A meeting it says was called off, to ask the calendars for: see calledOff.
-        ...(called && { calledOff: called }),
+        // A meeting it invites to or says was called off, to ask Exchange and the calendars for: see meetingIn.
+        ...(called && { meeting: called }),
         // Mail that came back: to whom it couldn't go, why, and the message it was; see bounce.js.
         ...(bounce && { bounce }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
@@ -348,12 +348,13 @@ export function inviteOf(account, parsed) {
 const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\S*path=\/calendar\/item/i
 
 /**
- * What to ask about the meeting a mail says was called off, as `calledOff` takes it: an invitation that cancels names its
- * event; an Outlook mail without one, which Outlook sends its own accounts with a link in its place, is asked of Exchange
- * by its `messageId`, and names the meeting by its title, in its subject or Thread-Topic, and its organizer, who sent it.
- * Null for other mail. It is asked apart from the message, as the calendar may only learn of it after the mail has come.
+ * What to ask about the meeting a mail is about, as `meetingIn` takes it: an invitation that cancels names its event; an
+ * Outlook mail inviting to a meeting or calling one off without an invitation, which Outlook sends its own accounts with a
+ * link in its place, is asked of Exchange by its `messageId`, and names the meeting by its title, in its subject or
+ * Thread-Topic, and its organizer, who sent it. Null for other mail. It is asked apart from the message, as the calendar
+ * may only learn of it after the mail has come.
  */
-export function calledOffAsk(parsed, invite) {
+export function meetingAsk(parsed, invite) {
   if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
   if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
   const from = [parsed.from].flat().filter(Boolean).flatMap((a) => a.value)[0]
@@ -368,16 +369,20 @@ export function calledOffAsk(parsed, invite) {
 }
 
 /**
- * The meeting a mail says was called off, as an invitation that cancels it, with `event`, its occurrence in the account's
- * calendar while that holds it marked called off (see `cancelledIn`), to remove from there; null when it says none.
- * For a Microsoft account, Exchange says whether the mail calls a meeting off and when that was, kept with the message
- * whether or not the meeting is still anywhere (meetingmail.js), and the calendar is asked only for the occurrence then;
- * where Exchange can't say, only a meeting the calendar holds called off is found.
+ * The meeting a mail is about, as an invitation: one that cancels it, with `event`, its occurrence in the account's
+ * calendar while that holds it marked called off (see `cancelledIn`), to remove from there; or, for Outlook's mail inviting
+ * to it, the event Exchange put in the calendar (see `invitedIn`), answered there. Null when it is about none.
+ * For a Microsoft account, Exchange says whether the mail invites to a meeting or calls one off and when it is, kept with
+ * the message whether or not the meeting is still anywhere (meetingmail.js), and the calendar is asked only for the
+ * occurrence then; where Exchange can't say, only a meeting the calendar holds called off is found, as a mail calling one
+ * off would otherwise stand for it still in the calendar.
  */
-export async function calledOff(account, { uid, start, subject, topic, organizer, name, messageId } = {}) {
+export async function meetingIn(account, { uid, start, subject, topic, organizer, name, messageId } = {}) {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
-  if (!meeting) return fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic], organizer }), topic)
+  const titles = [subject, topic, meeting?.subject]
+  if (!meeting) return fromCalendar(calendars.cancelledIn(account.id, { titles, organizer }), topic)
+  if (meeting.type === 'meetingRequest' && meeting.start) return invited(calendars.invitedIn(account.id, { titles, start: meeting.start }))
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
   const found = calendars.cancelledIn(account.id, { titles: [subject, topic, meeting.subject], organizer, start: meeting.start })
   return {
@@ -395,6 +400,28 @@ export async function calledOff(account, { uid, start, subject, topic, organizer
     attendees: [],
     answer: null,
     ...(found && { event: found.id }),
+  }
+}
+
+/** A meeting the account is invited to in its calendar as an invitation to it, with `event`, its occurrence there. */
+function invited(found) {
+  const read = found && calendars.event(found.id)
+  if (!read) return null
+  return {
+    method: 'REQUEST',
+    uid: found.uid,
+    summary: found.summary,
+    location: found.location,
+    description: read.description ?? '',
+    start: found.start,
+    end: found.end,
+    allDay: found.allDay,
+    repeats: found.repeats,
+    cancelled: false,
+    organizer: read.organizer,
+    attendees: read.attendees,
+    answer: ANSWERED.includes(found.answer) ? found.answer : null,
+    event: found.id,
   }
 }
 

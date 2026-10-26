@@ -205,10 +205,13 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
 
   // Events deleted through Graph, by their IDs, which the delta leaves out from then on.
   const deleted = new Set()
+  // Invitations answered through Graph, by their IDs, as Graph's response, which the delta gives again.
+  const answered = new Map()
 
   // A Microsoft account's calendars through Graph, as the seed gives them. An event with `weeks` repeats weekly that many
   // times, and its occurrences come from the delta as Graph sends them: no more than their times and their series, which
-  // /me/events/<id> gives. One with an `organizer` ({ name, email }) invites the account, which said yes; `cancelled`, the
+  // /me/events/<id> gives. One with an `organizer` ({ name, email }) invites the account, which said yes, or as `answer`
+  // says, Graph's response ('notResponded', say), with the `guests` ({ name, email }) invited besides; `cancelled`, the
   // organizer called it off, and Graph marks it so, its title as Outlook puts it.
   function outlookCalendar(path, url, email, init) {
     const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
@@ -219,7 +222,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         const id = `${calendar.id}-e${i}`
         const owner = byEmail.get(email)?.name ?? shared.find((m) => m.email === email)?.name ?? ''
         const organizer = e.organizer ? { emailAddress: { name: e.organizer.name, address: e.organizer.email } } : { emailAddress: { name: owner, address: email } }
-        const invited = e.organizer && { attendees: [{ emailAddress: organizer.emailAddress, status: { response: 'organizer' } }], responseStatus: { response: 'accepted' } }
+        const guests = (e.guests ?? []).map((g) => ({ emailAddress: { name: g.name, address: g.email }, status: { response: 'accepted' } }))
+        const invited = e.organizer && { attendees: [{ emailAddress: organizer.emailAddress, status: { response: 'organizer' } }, ...guests], responseStatus: { response: answered.get(id) ?? e.answer ?? 'accepted' } }
         const whole = { id, iCalUId: `${id}@outlook`, subject: e.summary, location: { displayName: e.location ?? '' }, showAs: 'busy', isReminderOn: false, organizer, isOrganizer: !e.organizer, ...invited, ...(e.cancelled && { isCancelled: true }) }
         if (deleted.has(id)) return []
         if (!e.weeks) return [{ ...whole, type: 'singleInstance', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)) }]
@@ -228,11 +232,17 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       })
     const views = new Map(mine.map((c) => [c.id, viewOf(c)]))
     if (path === 'me/calendars') return answer({ value: mine.map((c) => ({ id: c.id, name: c.name, hexColor: c.color, canEdit: true })) })
-    // The delta link, asked again, says which of the calendar's events were deleted since.
+    // The delta link, asked again, says which of the calendar's events were deleted since, and gives those answered.
     if (path === 'me/calendars/delta') {
       const calendar = url.searchParams.get('calendar')
       const gone = calendar ? [...deleted].filter((id) => id.startsWith(`${decodeURIComponent(calendar)}-`)).map((id) => ({ id, '@removed': { reason: 'deleted' } })) : []
-      return answer({ value: gone, '@odata.deltaLink': url.href })
+      const changed = calendar ? (views.get(decodeURIComponent(calendar)) ?? []).filter((e) => answered.has(e.id)) : []
+      return answer({ value: [...gone, ...changed], '@odata.deltaLink': url.href })
+    }
+    const answering = path.match(/^me\/events\/([^/]+)\/(accept|tentativelyAccept|decline)$/)
+    if (answering && init?.method === 'POST') {
+      answered.set(decodeURIComponent(answering[1]), { accept: 'accepted', tentativelyAccept: 'tentativelyAccepted', decline: 'declined' }[answering[2]])
+      return new Response(null, { status: 202 })
     }
     const view = path.match(/^me\/calendars\/([^/]+)\/calendarView\/delta$/)
     if (view) return answer({ value: views.get(decodeURIComponent(view[1])) ?? [], '@odata.deltaLink': `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${view[1]}` })

@@ -1,0 +1,71 @@
+{
+  "account": {
+    "kind": "microsoft",
+    "name": "Mila Krause",
+    "email": "mila@fieldwork.test"
+  },
+  "signature": "Mila",
+  "allowed": {
+    "mila@fieldwork.test": [
+      "calendars"
+    ]
+  },
+  "calendars": {
+    "mila@fieldwork.test": [
+      {
+        "name": "Calendar",
+        "color": "#0078d4",
+        "events": [
+          {
+            "summary": "Team Weekly",
+            "day": 2,
+            "at": "11:00",
+            "minutes": 60,
+            "location": "Microsoft Teams-Besprechung",
+            "organizer": {
+              "name": "Dorian Weißmann",
+              "email": "dorian@fieldwork.test"
+            },
+            "guests": [
+              { "name": "Nora Gruber", "email": "nora@fieldwork.test" },
+              { "name": "Jonas Steiner", "email": "jan@fieldwork.test" }
+            ],
+            "answer": "notResponded"
+          },
+          {
+            "summary": "Founder Labs sync",
+            "day": 2,
+            "at": "10:30",
+            "minutes": 45,
+            "location": "Room 2.01"
+          }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@fieldwork.test>",
+      "subject": "Pitch Night rehearsal",
+      "text": "Hi Mila,\n\nsee you on Thursday for the rehearsal.\n\nLena",
+      "minutesAgo": 90
+    },
+    {
+      "from": "Dorian Weißmann <dorian@fieldwork.test>",
+      "subject": "WG: Team Weekly",
+      "headers": [
+        "Thread-Topic: Team Weekly"
+      ],
+      "messageId": "<team-weekly@fieldwork.test>",
+      "meeting": {
+        "type": "meetingRequest",
+        "day": 2,
+        "at": "11:00",
+        "minutes": 60,
+        "location": "Microsoft Teams-Besprechung"
+      },
+      "text": "Microsoft Outlook Web Access: https://outlook.office365.com/owa/fieldwork.test/?itemid=AAMkAGRlbW8tbWVldGluZw&exvsurl=1&path=/calendar/item\n\nTo receive meeting invitations as .iCalendar attachments instead of Outlook Web App links, go to https://outlook.office365.com/owa/fieldwork.test/?path=/options/popandimap and select Send meeting invitations in iCalendar format.\n\nVon: Dorian Weißmann\nBetreff: Team Weekly\nWann: Donnerstag 11:00-12:00",
+      "minutesAgo": 5
+    }
+  ]
+}

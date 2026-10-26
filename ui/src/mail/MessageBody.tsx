@@ -72,6 +72,7 @@ export function MessageBody({
   onOpenAs,
   opensBehind,
   onShowInvite,
+  onInvite,
   onRemoveInvite,
   calendarVersion,
   onFindMail,
@@ -99,6 +100,7 @@ export function MessageBody({
   onOpenAs: Props['onOpenAs']
   opensBehind: Props['opensBehind']
   onShowInvite: Props['onShowInvite']
+  onInvite: Props['onInvite']
   onRemoveInvite: Props['onRemoveInvite']
   calendarVersion: Props['calendarVersion']
   onFindMail: Props['onFindMail']
@@ -281,7 +283,7 @@ export function MessageBody({
       )}
       {message.security && <SecurityNote security={message.security} />}
       {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
