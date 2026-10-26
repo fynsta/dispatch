@@ -12,7 +12,7 @@ import { t } from '../words.js'
 import { misfit, shown } from './shared.js'
 
 /** Calendars and events: showing, making and changing them, answering invitations. */
-export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOfCalendar, showCalendars }) {
+export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
   // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.
   app.post('/api/rsvp', async (req, res) => {
@@ -26,9 +26,8 @@ export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOf
     // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar) {
-      await mailGuests(account, (await calendars.respond(inCalendar, answer)).mail)
+      await calendars.respond(inCalendar, answer)
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
-      broadcast({ type: 'calendar' })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
     }
@@ -50,6 +49,8 @@ export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOf
       icalEvent: { method: 'REPLY', content },
     })
     saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid) })
+    // Another window showing the invitation shows the answer.
+    broadcast({ type: 'calendar' })
     log.info('rsvp: answered', { account: account.id, answer })
     res.json(unsaved ? { answer, warning: t('Answered, but the answer could not be saved to Sent ({error}).', { error: unsaved.message }) } : { answer })
   })
@@ -131,40 +132,28 @@ export function calendarRoutes(app, { broadcast, calendarOn, mailGuests, ownerOf
   app.get('/api/calendars/writable', (req, res) => res.json(calendars.writable()))
   const WHICH = ['one', 'following', 'all']
 
+  // Each changes the copy and answers; the calendar's server has it behind, which tells the windows and mails the guests.
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body
-    const { mail } = await calendars.create(calendar, draftOf(fields))
-    await mailGuests(ownerOfCalendar(calendar), mail)
-    broadcast({ type: 'calendar' })
-    res.json({})
+    const { id } = await calendars.create(calendar, draftOf(fields))
+    res.json({ id })
   })
 
   app.patch('/api/event', async (req, res) => {
     const { id, which, ...fields } = req.body
-    // Moved, an occurrence goes by another ID.
-    const owner = ownerOfEvent(id)
-    const { mail } = await calendars.change(id, draftOf(fields), { which: WHICH.includes(which) ? which : 'all' })
-    await mailGuests(owner, mail)
-    broadcast({ type: 'calendar' })
+    await calendars.change(id, draftOf(fields), { which: WHICH.includes(which) ? which : 'all' })
     res.json({})
   })
 
   app.delete('/api/event', async (req, res) => {
     const { id, which } = req.query
-    const owner = ownerOfEvent(id)
-    const { mail } = await calendars.remove(String(id), { which: WHICH.includes(which) ? which : 'all' })
-    await mailGuests(owner, mail)
-    broadcast({ type: 'calendar' })
+    await calendars.remove(String(id), { which: WHICH.includes(which) ? which : 'all' })
     res.json({})
   })
 
   app.post('/api/event/answer', async (req, res) => {
     const { id, answer } = req.body
-    const owner = ownerOfEvent(id)
-    const { mail } = await calendars.respond(id, answer)
-    await mailGuests(owner, mail)
-    broadcast({ type: 'calendar' })
+    await calendars.respond(id, answer)
     res.json({ answer })
   })
-  const ownerOfEvent = (id) => ownerOfCalendar(calendars.event(String(id))?.calendar)
 }

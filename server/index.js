@@ -175,6 +175,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   const calendarOn = () => settings().calendar !== false
   const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
   fetchCalendars()
+  // Events made, changed, deleted and answered change the copy at once, and wait for their server (see writing.js), which
+  // has the guests mailed once it has them.
+  calendars.onWrite({
+    changed: broadcast,
+    notice: (text, alert) => {
+      broadcast({ type: 'notice', text, ...(alert && { alert }) })
+      if (alert) onAlert?.(text)
+    },
+    mailGuests,
+  })
   const calendarNews = (accountId) =>
     calendarOn() &&
     calendars
@@ -421,26 +431,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       for (const id of ids) await calendars.fetchNow(id)
       return ids.every(calendars.fetched)
     },
-    // The event is made whatever becomes of its invitation, which the Mac hears of if it couldn't go.
+    // Booked once its server has made the event, whose UID the booking keeps; the invitation goes from the queue, which
+    // tells the Mac if it couldn't.
     create: async (calendar, draft) => {
-      const { mail, uid } = await calendars.create(calendar, draftOf(draft))
-      try {
-        await mailGuests(ownerOfCalendar(calendar), mail)
-      } catch (error) {
-        log.warn('booking: could not send the invitation', { error })
-        broadcast({ type: 'notice', text: t('The invitation to “{event}” could not be sent: {error}', { event: draft.summary, error: error.message }), alert: true })
-      }
-      broadcast({ type: 'calendar' })
+      const { uid } = await (await calendars.create(calendar, draftOf(draft))).done
       return { uid }
     },
     occurrence: (calendar, uid) => calendars.occurrenceOf(calendar, uid),
     remove: async (calendar, uid, { untold } = {}) => {
       const occurrence = calendars.occurrenceOf(calendar, uid)
-      if (!occurrence) return
-      const owner = ownerOfCalendar(calendar)
-      const { mail } = await calendars.remove(occurrence.id, { untold })
-      await mailGuests(owner, mail)
-      broadcast({ type: 'calendar' })
+      if (occurrence) await (await calendars.remove(occurrence.id, { untold })).done
     },
     notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
     // A booking stands whether or not its mail goes; the Mac's news has said so already.
@@ -702,7 +702,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files share of this closure (routes/).
-  const ctx = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, filesKey, forgetAccount, held, host, listening: () => listeningPort, mailGuests, move, openExternal, ownerOfCalendar, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, filesKey, forgetAccount, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app, ctx)
   composeRoutes(app, ctx)

@@ -268,6 +268,8 @@ export const CalendarView = forwardRef<
     calendars: CalendarInfo[]
     accounts: Account[]
     version: number
+    /** The IDs events made had until their server made them, and those they have now, which one open or picked follows. */
+    renamed?: Record<string, string>
     actions: EventActions
     /** A new event's time, drawn until it shows (see useEventActions), which `onSettled` says. */
     pending?: Pending | null
@@ -280,7 +282,7 @@ export const CalendarView = forwardRef<
     /** What sizes the event opened beside the calendar by its edge (see `sash` in App). */
     eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, onBookingLink, tasks, eventSash }, ref) {
+>(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, onBookingLink, tasks, eventSash }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -298,6 +300,11 @@ export const CalendarView = forwardRef<
   const stepBy = (by: number) => setAnchorOnly((a) => step(mode, a, by, began.current))
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => {
+    if (!renamed) return
+    setOpen((id) => (id && renamed[id]) ?? id)
+    setSelected((id) => (id && renamed[id]) ?? id)
+  }, [renamed])
   const [menu, setMenu] = useState<{
     occurrence: Occurrence
     x: number

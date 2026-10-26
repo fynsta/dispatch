@@ -348,12 +348,14 @@ describe('writing to Google calendars', () => {
     events['me@gmail.com'] = events['me@gmail.com'].map((e) => (e.id === 'trip' ? { ...e, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] } } : e))
     changes['sync-1@me@gmail.com'] = events['me@gmail.com'].filter((e) => e.id === 'trip')
     await calendars.change(shown().id, { reminders: [-540, 900] })
+    await calendars.settled()
     expect(written.find((w) => w.method === 'PATCH').body.reminders).toEqual({ useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] })
     expect(calendars.event(shown().id).reminders).toEqual([900, -540])
     const nine = new Date(`${shown().start}T09:00:00`).getTime()
     expect(calendars.due(nine - 1, nine).map((o) => o.summary)).toEqual(['Trip'])
     // Taken away, Dispatch lets go of it too.
     await calendars.change(shown().id, { reminders: [900] })
+    await calendars.settled()
     expect(calendars.due(nine - 1, nine)).toEqual([])
   })
 

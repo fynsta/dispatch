@@ -197,6 +197,24 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).toContain('Dinner'))
   })
 
+  it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
+    const server = await start()
+    go('c')
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toContain('Planning'))
+    fireEvent.click(screen.getByText('Planning'))
+    await screen.findByRole('complementary', { name: 'Event' })
+    const was = server.occurrences.find((o) => o.summary === 'Planning')!
+    server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made' } : o))
+    server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
+    // Dinner shows once the calendar has loaded again.
+    server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
+    emit({ type: 'calendar', renamed: { [was.id]: 'made' } })
+    await waitFor(() => expect(agendaRows()).toContain('Dinner'))
+    await waitFor(() => expect(document.querySelector('.agenda-row.selected .agenda-what')?.textContent).toBe('Planning'))
+    expect(within(screen.getByRole('complementary', { name: 'Event' })).getByRole('heading', { name: 'Planning' })).toBeTruthy()
+  })
+
   it('offers to set calendars up when there are none', async () => {
     const server = withCalendar()
     server.calendars = []

@@ -24,7 +24,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the sidebar and toolbar.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
-- `calendar/`: calendars, iCalendar, invitations, availability and booking.
+- `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
+  first and queues them for their server.
 - `tasks/`: tasks, their providers and Apple's Reminders.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups.
 - `feeds/` (server): feeds.

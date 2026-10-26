@@ -212,8 +212,7 @@ export const GERMAN = {
   '{name}, still open when Dispatch quit, is in Drafts, not sent.': '{name}, beim Beenden von Dispatch noch offen, ist in „Entwürfe“, nicht gesendet.',
   '{name} is in Drafts now.': '{name} ist jetzt in „Entwürfe“.',
   'its account was removed from Dispatch': 'ihr Konto wurde aus Dispatch entfernt',
-  // index.js: an invitation, an import, a signature.
-  'The invitation to “{event}” could not be sent: {error}': 'Die Einladung zu „{event}“ konnte nicht gesendet werden: {error}',
+  // index.js: an import, a signature.
   'Importing… {n} messages so far': 'Import läuft … bisher {n} E-Mails',
   'Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.':
     'Google hat Dispatch nicht erlaubt, die Einstellungen von Gmail zu ändern; die Einstellungen des Kontos fragen noch einmal.',
@@ -228,6 +227,13 @@ export const GERMAN = {
   'Change “{title}”': '„{title}“ ändern',
   'Delete “{title}”': '„{title}“ löschen',
   'The last list on this Mac can’t be deleted.': 'Die letzte Liste auf diesem Mac kann nicht gelöscht werden.',
+  // writing.js: changes to events, done at their server behind the copy.
+  'A calendar': 'Ein Kalender',
+  '{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.': '{owner} ist nicht erreichbar. Dispatch nimmt deine Änderungen am Kalender vor, sobald es geht.',
+  '{owner} is back. What you changed in its calendar meanwhile is done.': '{owner} ist wieder da. Was du inzwischen am Kalender geändert hast, ist erledigt.',
+  '“{event}” is changed, but its mail could not be sent: {error}': '„{event}“ ist geändert, aber die E-Mail dazu konnte nicht gesendet werden: {error}',
+  'Answer “{title}”': '„{title}“ beantworten',
+  'it was never made': 'es wurde nie angelegt',
   // booking.js: a time booked or cancelled, told on the Mac.
   '{name} booked {when}: “{note}”': '{name} hat {when} gebucht: „{note}“',
   '{name} booked {when}.': '{name} hat {when} gebucht.',

@@ -30,7 +30,8 @@ export type ServerEvent =
   // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
   | { type: 'server' }
   | { type: 'update'; update: Updates }
-  | { type: 'calendar' }
+  // `renamed`: the IDs events made had while their server made them, and those they have now.
+  | { type: 'calendar'; renamed?: Record<string, string> }
   | { type: 'address-books' }
   | { type: 'tasks' }
   // A task's notification clicked: that task in Tasks, or without one, Today.
@@ -107,7 +108,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       setSearchText(null)
       setView(where)
     } else if (event.type === 'calendar') {
-      calendar.refreshCalendars()
+      calendar.refreshCalendars(event.renamed)
     } else if (event.type === 'tasks') {
       tasks.refreshTasks()
     } else if (event.type === 'address-books') {

@@ -1,12 +1,14 @@
-// Every route that changes mail tells every window, so that none shows it as it was (docs/COPY-FIRST.md): each either
-// emits, as checked here, or is named with why it changes nothing another window shows.
-import { mail, api, events, account, settled } from '../test/backend.js'
+// Every route that changes mail or calendars tells every window, so that none shows it as it was (docs/COPY-FIRST.md):
+// each either emits, as checked here, or is named with why it changes nothing another window shows.
+import { mail, smtp, api, events, account, settled } from '../test/backend.js'
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import * as calendars from './calendar/calendars.js'
 import * as kept from './mail/kept.js'
 
-const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js']
+const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js', 'routes/calendar.js']
 
 /** The routes of FILES that change something: `POST /api/flag` and the like. */
 const writes = () =>
@@ -34,6 +36,31 @@ const QUIET = {
   'POST /api/unschedule': 'hands the draft back to the window that asks; the schedule tells',
   'POST /api/unremind': 'the schedule tells `scheduled` (schedule.js)',
   'POST /api/kept/:id/open': 'tells `kept`, as `POST /api/kept` does',
+  'POST /api/accounts/:id/calendar': 'tells `calendar` once the account’s calendars are found (showCalendars in index.js)',
+  'POST /api/calendars/refresh': 'tells `calendar` when the fetch brought a change, as each round of fetches does',
+}
+
+// A calendar of the account's that events can be made in, its server answering at once; and one to follow by its address.
+const HOUR = 3600_000
+const soon = new Date(Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR)
+const stamp = (at) => at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(new Date(+soon + HOUR))}`, 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+const feed = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/calendar' }).end(lunch))
+beforeAll(() => new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve)))
+afterAll(() => feed.close())
+const walk = lunch.replace('UID:lunch', 'UID:walk').replace(/\r\nORGANIZER.*\r\nATTENDEE.*/, '')
+const occurrence = (uid = 'walk') => calendars.occurrenceOf(home(), uid).id
+const home = () => calendars.writable()[0].id
+async function withCalendar() {
+  calendars.addSource('told', (a) => a?.email === 'one@example.com', {
+    calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
+    changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: lunch }, { href: '/home/walk.ics', ics: walk }] }),
+    create: async () => ({}),
+    update: async () => ({}),
+    remove: async () => ({}),
+    respond: async () => ({}),
+  })
+  await calendars.refreshNow()
 }
 
 let one
@@ -72,6 +99,19 @@ const TELLS = {
   'POST /api/folders/delete': () => [{ accountId: one.id, path: 'Work' }, 'folders'],
   'POST /api/folders/empty': () => [{ accountId: one.id, path: 'Trash' }, 'mail'],
   'POST /api/folders/color': () => [{ accountId: one.id, path: 'Work', color: '#fb4c2f' }, 'folders'],
+  'POST /api/event': async () => (await withCalendar(), [{ calendar: home(), summary: 'Dentist', start: soon.toISOString(), end: new Date(+soon + HOUR).toISOString() }, 'calendar']),
+  'PATCH /api/event': async () => (await withCalendar(), [{ id: occurrence(), summary: 'Brunch' }, 'calendar']),
+  'DELETE /api/event': async () => (await withCalendar(), [undefined, 'calendar', `event?id=${occurrence()}`]),
+  'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
+  'POST /api/rsvp': () => {
+    mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })
+    smtp.send.mockResolvedValue(null)
+    return [{ accountId: one.id, folder: 'INBOX', uid: 1, answer: 'accepted' }, 'calendar']
+  },
+  'POST /api/calendars': () => [{ url: `http://127.0.0.1:${feed.address().port}/team.ics` }, 'calendar'],
+  'PATCH /api/calendars/:id': async () => (await withCalendar(), [{ name: 'House' }, 'calendar', `calendars/${home()}`]),
+  'DELETE /api/calendars/:id': async () => (await withCalendar(), [undefined, 'calendar', `calendars/${home()}`]),
+  'DELETE /api/accounts/:id/calendar': () => [undefined, 'calendar', `accounts/${one.id}/calendar`],
 }
 
 /** The next event of `type` the stream tells, or null if none comes within a second. */
@@ -106,5 +146,6 @@ describe('telling the windows', () => {
     expect(await next(stream, type)).toMatchObject({ type })
     stream.close()
     await settled()
+    await calendars.settled()
   })
 })

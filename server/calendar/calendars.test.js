@@ -604,6 +604,7 @@ describe('writing to an account’s calendar', () => {
     await calendars.change(secondStandup.id, { summary: 'Later' }, { which: 'one' })
     expect(done).toEqual([['update', '/cal/home/standup.ics', secondStandup.start, { start: secondStandup.start, end: secondStandup.end }, { summary: 'Later' }, 'one']])
     await calendars.remove(first.id, { which: 'all' })
+    await calendars.settled()
     expect(done.at(-1)).toEqual(['remove', '/cal/home/standup.ics', 'all'])
     expect(summaries(calendars.between(soon, soon + 48 * HOUR))).toEqual(['Lunch'])
   })
@@ -614,8 +615,10 @@ describe('writing to an account’s calendar', () => {
     expect(calendars.event(lunchShown.id)).toMatchObject({ repeats: false, repeat: null })
     await calendars.change(first.id, { summary: 'Later' }, { which: 'following' })
     await calendars.create(calendars.writable()[0].id, { summary: 'Dentist', start: new Date(soon + 6 * HOUR).toISOString(), end: new Date(soon + 7 * HOUR).toISOString(), repeat: 'FREQ=WEEKLY;UNTIL=20991231' })
+    await calendars.settled()
     const dentist = calendars.between(soon, soon + 24 * HOUR).find((o) => o.summary === 'Dentist')
     await calendars.change(dentist.id, { repeat: 'FREQ=MONTHLY;UNTIL=20991231' }, { which: 'following' })
+    await calendars.settled()
     expect(done).toEqual([
       ['update', '/cal/home/standup.ics', first.start, expect.anything(), { summary: 'Later' }, 'following'],
       // Without a zone given, a repeating event has this Mac's, so that it keeps its time of day when the clocks change.
@@ -638,6 +641,7 @@ describe('writing to an account’s calendar', () => {
     saveCalendarChoices({ reminders: { [home.id]: { standup: [60] } } })
     const [, , second] = calendars.between(soon, soon + 48 * HOUR)
     await calendars.change(second.id, { summary: 'Split' }, { which: 'following' })
+    await calendars.settled()
     expect(calendarChoices().reminders[home.id]).toEqual({ standup: [60], split: [60] })
   })
 

@@ -132,9 +132,11 @@ describe('writing', () => {
 
   const shown = () => calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).filter((o) => o.calendar === calendarId)
   const onServer = async (uid) => (await dav(`${path}${uid}.ics`, 'GET')).text()
+  // A write once the server has done it (see writing.js): what its guests were mailed.
+  const done = async (write) => (await write).done
 
   it('makes an event on the server, and leaves inviting its guests to Dispatch, as Radicale does not schedule', async () => {
-    const { mail } = await calendars.create(calendarId, { summary: 'Dentist', location: 'Praxis', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@test.local' }] })
+    const { mail } = await done(calendars.create(calendarId, { summary: 'Dentist', location: 'Praxis', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@test.local' }] }))
     expect(shown().map((o) => [o.summary, o.location, o.start])).toEqual([['Dentist', 'Praxis', new Date(soon).toISOString()]])
     expect(mail).toEqual([{ method: 'REQUEST', ics: expect.stringContaining('METHOD:REQUEST'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Dentist' }])
     expect(mail[0].ics.replace(/\r\n /g, '')).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN="Anna":mailto:anna@test.local')
@@ -144,28 +146,33 @@ describe('writing', () => {
     await put(path, 'standup', event('standup', 'Standup', soon, ['RRULE:FREQ=DAILY;COUNT=3']))
     await calendars.refreshNow(account.id)
     const [, second] = shown()
-    await calendars.change(second.id, { summary: 'Standup, later', start: new Date(soon + 26 * HOUR).toISOString(), end: new Date(soon + 27 * HOUR).toISOString() }, { which: 'one' })
-    expect(shown().map((o) => [o.summary, o.start])).toEqual([
+    const later = [
       ['Standup', new Date(soon).toISOString()],
       ['Standup, later', new Date(soon + 26 * HOUR).toISOString()],
       ['Standup', new Date(soon + 48 * HOUR).toISOString()],
-    ])
+    ]
+    const changing = calendars.change(second.id, { summary: 'Standup, later', start: new Date(soon + 26 * HOUR).toISOString(), end: new Date(soon + 27 * HOUR).toISOString() }, { which: 'one' })
+    // The copy has it before the server, as the server comes to have it.
+    await changing
+    expect(shown().map((o) => [o.summary, o.start])).toEqual(later)
+    await done(changing)
+    expect(shown().map((o) => [o.summary, o.start])).toEqual(later)
     expect(await onServer('standup')).toContain('RECURRENCE-ID')
-    await calendars.change(shown()[0].id, { location: 'Room 4' }, { which: 'all' })
+    await done(calendars.change(shown()[0].id, { location: 'Room 4' }, { which: 'all' }))
     expect(shown().map((o) => o.location)).toEqual(['Room 4', 'Room 4', 'Room 4'])
-    await calendars.remove(shown()[2].id, { which: 'one' })
+    await done(calendars.remove(shown()[2].id, { which: 'one' }))
     expect(shown().map((o) => o.summary)).toEqual(['Standup', 'Standup, later'])
-    await calendars.remove(shown()[0].id, { which: 'all' })
+    await done(calendars.remove(shown()[0].id, { which: 'all' }))
     expect(shown()).toEqual([])
     expect((await dav(`${path}standup.ics`, 'GET')).status).toBe(404)
   })
 
   it('makes a repeating event, then changes one occurrence and those after it, as an event of their own, and deletes those', async () => {
-    await calendars.create(calendarId, { summary: 'Yoga', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), repeat: 'FREQ=DAILY;COUNT=4' })
+    await done(calendars.create(calendarId, { summary: 'Yoga', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), repeat: 'FREQ=DAILY;COUNT=4' }))
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga', 'Yoga', 'Yoga'])
     const [first, , third] = shown()
     expect(calendars.event(first.id)).toMatchObject({ repeats: true, repeat: 'FREQ=DAILY;COUNT=4' })
-    await calendars.change(third.id, { summary: 'Yoga, later', start: new Date(soon + 49 * HOUR).toISOString(), end: new Date(soon + 50 * HOUR).toISOString() }, { which: 'following' })
+    await done(calendars.change(third.id, { summary: 'Yoga, later', start: new Date(soon + 49 * HOUR).toISOString(), end: new Date(soon + 50 * HOUR).toISOString() }, { which: 'following' }))
     expect(shown().map((o) => [o.summary, o.start])).toEqual([
       ['Yoga', new Date(soon).toISOString()],
       ['Yoga', new Date(soon + 24 * HOUR).toISOString()],
@@ -173,7 +180,7 @@ describe('writing', () => {
       ['Yoga, later', new Date(soon + 73 * HOUR).toISOString()],
     ])
     expect(calendars.event(shown()[2].id).repeat).toBe('FREQ=DAILY;COUNT=2')
-    await calendars.remove(shown()[1].id, { which: 'following' })
+    await done(calendars.remove(shown()[1].id, { which: 'following' }))
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga, later', 'Yoga, later'])
   })
 
@@ -181,9 +188,9 @@ describe('writing', () => {
     // 02:30 on 25 October 2026 is 00:30Z in summer time, then 01:30Z after the clocks go back.
     const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z', timeZone: 'Europe/Berlin' }
     const night = () => calendars.between(Date.parse('2026-10-24T00:00:00Z'), Date.parse('2026-11-10T00:00:00Z')).filter((o) => o.calendar === calendarId)
-    await calendars.create(calendarId, { summary: 'Once', ...second })
-    await calendars.create(calendarId, { summary: 'Weekly', ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
-    await calendars.change(night().find((o) => o.summary === 'Weekly').id, { location: 'Gate 3' }, { which: 'all' })
+    await done(calendars.create(calendarId, { summary: 'Once', ...second }))
+    await done(calendars.create(calendarId, { summary: 'Weekly', ...second, repeat: 'FREQ=WEEKLY;COUNT=3' }))
+    await done(calendars.change(night().find((o) => o.summary === 'Weekly').id, { location: 'Gate 3' }, { which: 'all' }))
     await calendars.refreshNow(account.id)
     expect(night().map((o) => [o.summary, o.start, o.end, o.location])).toEqual([
       ['Once', second.start, second.end, ''],
@@ -194,7 +201,7 @@ describe('writing', () => {
     // Its first dragged to 10:00, with all of them: the series moves, and nothing is left changed apart.
     const weekly = night().find((o) => o.summary === 'Weekly')
     const { uid } = calendars.event(weekly.id)
-    await calendars.change(weekly.id, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', timeZone: 'Europe/Berlin' }, { which: 'all' })
+    await done(calendars.change(weekly.id, { start: '2026-10-25T09:00:00.000Z', end: '2026-10-25T10:00:00.000Z', timeZone: 'Europe/Berlin' }, { which: 'all' }))
     expect(night().filter((o) => o.summary === 'Weekly').map((o) => o.start)).toEqual(['2026-10-25T09:00:00.000Z', '2026-11-01T09:00:00.000Z', '2026-11-08T09:00:00.000Z'])
     expect(await onServer(uid)).not.toContain('RECURRENCE-ID')
   })
@@ -203,7 +210,7 @@ describe('writing', () => {
     await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
     await calendars.refreshNow(account.id)
     const id = calendars.inCalendar(account.id, 'party')
-    const { mail } = await calendars.respond(id, 'tentative')
+    const { mail } = await done(calendars.respond(id, 'tentative'))
     expect(shown().map((o) => o.answer)).toEqual(['tentative'])
     expect(await onServer('party')).toContain(`ATTENDEE;PARTSTAT=TENTATIVE:mailto:${account.email}`)
     expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('METHOD:REPLY'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Party' }])
@@ -215,7 +222,7 @@ describe('writing', () => {
       await put(path, 'offsite', event('offsite', 'Offsite', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Me@Work.test']))
       await calendars.refreshNow(account.id)
       const id = calendars.inCalendar(account.id, 'offsite')
-      const { mail } = await calendars.respond(id, 'declined')
+      const { mail } = await done(calendars.respond(id, 'declined'))
       expect(shown().map((o) => o.answer)).toEqual(['declined'])
       expect(await onServer('offsite')).toContain('ATTENDEE;PARTSTAT=DECLINED:mailto:Me@Work.test')
       expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('ATTENDEE;PARTSTAT=DECLINED;CN="Me at Work":mailto:me@work.test'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Offsite', from: 'me@work.test' }])
@@ -224,12 +231,17 @@ describe('writing', () => {
     }
   })
 
-  it('refuses a change to an event changed elsewhere meanwhile', async () => {
+  it('refuses a change to an event changed elsewhere meanwhile, which then shows as it was changed there', async () => {
     await put(path, 'lunch', event('lunch', 'Lunch'))
     await calendars.refreshNow(account.id)
     const [lunch] = shown()
-    await put(path, 'lunch', event('lunch', 'Lunch, moved', soon + HOUR))
-    await expect(calendars.change(lunch.id, { summary: 'Mine' })).rejects.toThrow('changed elsewhere')
+    await put(path, 'lunch', event('lunch', 'Brunch', soon + HOUR))
+    const changing = calendars.change(lunch.id, { summary: 'Mine' })
+    await changing
+    expect(shown().map((o) => o.summary)).toEqual(['Mine'])
+    await expect(done(changing)).rejects.toThrow('changed elsewhere')
+    await calendars.settled()
+    expect(shown().map((o) => [o.summary, o.start])).toEqual([['Brunch', new Date(soon + HOUR).toISOString()]])
     void withCalendar
   })
 })

@@ -8,7 +8,7 @@ import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import { addressesOf } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
-import { NO_ALARM, seriesZone, untilFor } from './events.js'
+import { NO_ALARM, seriesZone } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import * as log from '../log.js'
 import { during, watch } from '../stalls.js'
@@ -17,6 +17,10 @@ import { expand } from './recur.js'
 import { t } from '../words.js'
 import { addressOf, fromFile, get, hostOf, subscriptionCalendars, subscriptionChanges } from './subscriptions.js'
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
+import { current, held, retry, standsIn, waitsIn } from './writing.js'
+import { onChange as onReach } from '../mail/reach.js'
+
+export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
@@ -65,6 +69,8 @@ const SCHEMA = `
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
+// What is to be done at a calendar's server, in order (see writing.js): the user's, so kept when the copy is made again.
+const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
 const MONTH = 30 * 86_400_000
 // Occurrences are kept from this long ago to this far ahead, and worked out again a month after.
 const BEHIND = 6 * MONTH
@@ -97,12 +103,16 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   const file = join(dir, 'calendars.db')
   db = watch(new DatabaseSync(file))
   if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
+    const waiting = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'waiting'").get() ? db.prepare('SELECT calendar, action FROM waiting ORDER BY seq').all() : []
     db.close()
     for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
     db = watch(new DatabaseSync(file))
     db.exec(SCHEMA)
+    db.exec(WAITING)
+    for (const w of waiting) db.prepare('INSERT INTO waiting (calendar, action) VALUES (?, ?)').run(w.calendar, w.action)
     db.exec(`PRAGMA user_version = ${VERSION}`)
   }
+  db.exec(WAITING)
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   return db
@@ -113,7 +123,7 @@ export function close() {
   db = null
 }
 
-const data = () => db ?? open()
+export const data = () => db ?? open()
 
 function inTransaction(work) {
   data().exec('BEGIN')
@@ -209,12 +219,12 @@ function drop(id) {
   const { [id]: _c, ...colors } = choices.colors
   saveCalendarChoices({ names, colors, hidden: choices.hidden.filter((h) => h !== id) })
   inTransaction(() => {
-    for (const table of ['occurrences', 'resources']) db.prepare(`DELETE FROM ${table} WHERE calendar = ?`).run(id)
+    for (const table of ['occurrences', 'resources', 'waiting']) db.prepare(`DELETE FROM ${table} WHERE calendar = ?`).run(id)
     db.prepare('DELETE FROM calendars WHERE id = ?').run(id)
   })
 }
 
-const calendarRow = (id) => data().prepare('SELECT * FROM calendars WHERE id = ?').get(id)
+export const calendarRow = (id) => data().prepare('SELECT * FROM calendars WHERE id = ?').get(id)
 const idFor = (source, remote) => `${source}:${createHash('sha1').update(remote).digest('hex').slice(0, 12)}`
 
 /** Keeps a row for each calendar a source has; with `prune`, drops those it no longer has. */
@@ -345,9 +355,9 @@ export function keptBy(kind, reminders) {
 }
 
 /** The reminders Dispatch keeps of an event itself, in minutes, as `keptBy` leaves them. */
-const ownReminders = (calendar, uid) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
+export const ownReminders = (calendar, uid) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
 
-function keepReminders(calendar, uid, minutes) {
+export function keepReminders(calendar, uid, minutes) {
   const all = calendarChoices().reminders ?? {}
   const kept = { ...all[calendar] }
   if (minutes.length) kept[uid] = minutes
@@ -366,8 +376,8 @@ function alarmsFor(o) {
 const msOf = (at) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 /** Names an occurrence for the UI, and reads that name back. */
-const idOf = (o) => Buffer.from(JSON.stringify([o.calendar, o.href, o.uid, o.key])).toString('base64url')
-function fromId(id) {
+export const idOf = (o) => Buffer.from(JSON.stringify([o.calendar, o.href, o.uid, o.key])).toString('base64url')
+export function fromId(id) {
   try {
     const [calendar, href, uid, key] = JSON.parse(Buffer.from(String(id), 'base64url').toString())
     return { calendar, href, uid, key }
@@ -523,6 +533,8 @@ export function meetingLink(event) {
 
 /** An occurrence as the event view shows it: what it says, who comes, and which calendar it is in; null once it has gone. */
 export function event(id) {
+  // A stand-in's, asked for once its server has made the event, is the event made.
+  id = current(id)
   const name = fromId(id)
   const resource = name && data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
   const read = resource && calendarOf(resource.ics)
@@ -570,23 +582,42 @@ export function event(id) {
 
 // --- Syncing
 
-/** Takes what a source says changed into a calendar: its resources, their occurrences, and its cursor for next time. */
-function apply(calendar, { cursor, name, color, all, changed = [], removed = [] }) {
+/** Takes a resource out of a calendar's copy, with its occurrences. */
+function unkeep(calendarId, href) {
+  db.prepare('DELETE FROM resources WHERE calendar = ? AND href = ?').run(calendarId, href)
+  db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
+}
+
+/** Keeps a resource in a calendar's copy, and works out its occurrences again; `etag` undefined keeps the one it had. */
+function keep(calendarId, { href, etag, ics }, window) {
+  db.prepare('INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' + (etag === undefined ? '' : ', etag = excluded.etag')).run(calendarId, href, etag ?? null, ics)
+  db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
+  store({ calendar: calendarId, href, ics }, window)
+}
+
+/**
+ * Changes a calendar's copy as a write will leave it at its server (see writing.js): resources `set`, { href, ics }, and
+ * those `dropped`, by href.
+ */
+export function putInCopy(calendarId, { set = [], dropped = [] }) {
   const window = kept()
   inTransaction(() => {
-    if (all) {
-      const hrefs = new Set(all.map((r) => r.href))
-      for (const { href } of db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id)) if (!hrefs.has(href)) removed.push(href)
-    }
-    for (const href of removed) {
-      db.prepare('DELETE FROM resources WHERE calendar = ? AND href = ?').run(calendar.id, href)
-      db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendar.id, href)
-    }
-    for (const resource of [...(all ?? []), ...changed]) {
-      db.prepare('INSERT OR REPLACE INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?)').run(calendar.id, resource.href, resource.etag ?? null, resource.ics)
-      db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendar.id, resource.href)
-      store({ calendar: calendar.id, href: resource.href, ics: resource.ics }, window)
-    }
+    for (const href of dropped) unkeep(calendarId, href)
+    for (const resource of set) keep(calendarId, { href: resource.href, ics: resource.ics }, window)
+  })
+}
+
+/**
+ * Takes what a source says changed into a calendar: its resources, their occurrences, and its cursor for next time. Those
+ * whose href `dropped` says (writing.js's stand-ins) go too.
+ */
+function apply(calendar, { cursor, name, color, all, changed = [], removed = [] }, dropped = () => false) {
+  const window = kept()
+  inTransaction(() => {
+    const hrefs = new Set(all?.map((r) => r.href))
+    for (const { href } of db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id)) if ((all && !hrefs.has(href)) || dropped(href)) removed.push(href)
+    for (const href of removed) unkeep(calendar.id, href)
+    for (const resource of [...(all ?? []), ...changed]) keep(calendar.id, { ...resource, etag: resource.etag ?? null }, window)
     db.prepare('UPDATE calendars SET cursor = ?, name = coalesce(?, name), color = coalesce(?, color), checked = ?, failures = 0, error = NULL WHERE id = ?').run(
       cursor ?? null,
       name || null,
@@ -599,17 +630,23 @@ function apply(calendar, { cursor, name, color, all, changed = [], removed = [] 
 }
 
 /** Who owns the calendars of a source: a subscription, or an account. */
-function ownerOf(source, id) {
+export function ownerOf(source, id) {
   if (source === SUBSCRIPTION) return calendarChoices().subscriptions.find((s) => s.id === id) ?? null
   return listAccounts().find((a) => a.id === source) ?? null
 }
 
-const kindOf = (source) => (source === SUBSCRIPTION ? SUBSCRIPTION : Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(ownerOf(source))))
+export const kindOf = (source) => (source === SUBSCRIPTION ? SUBSCRIPTION : Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(ownerOf(source))))
 
-/** Fetches what changed in one calendar; returns whether anything did. */
-export async function refresh(id) {
+/**
+ * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
+ * copy has it, but by the queue itself (`queue`), which has it fetched once they are done, `again` whole, and its stand-ins
+ * dropped for what the server made of them.
+ */
+export async function refresh(id, { queue = false, again = false } = {}) {
   const calendar = calendarRow(id)
   if (!calendar) return false
+  // What waits for its server is tried again instead, which has the calendar fetched after.
+  if (!queue && held(id)) return (await retry(id), false)
   const kind = kindOf(calendar.source)
   const owner = ownerOf(calendar.source, id)
   if (!kind || !owner) return false
@@ -617,9 +654,12 @@ export async function refresh(id) {
   // The addresses an answer counts for are read again, as one may have been added since.
   owners.delete(calendar.source)
   try {
-    const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
+    const etags = again ? {} : Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
     const stored = (href) => data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
-    const changed = apply(calendar, await kinds[kind].changes(owner, { ...calendar, etags, stored }))
+    const changes = await kinds[kind].changes(owner, { ...calendar, ...(again && { cursor: null }), etags, stored })
+    // Changed again meanwhile, it waits for the queue's next fetch.
+    if (queue && waitsIn(id)) return false
+    const changed = apply(calendar, changes, queue ? standsIn : undefined)
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed
   } catch (error) {
@@ -658,6 +698,8 @@ async function discover(source) {
 }
 
 let timer = null
+// Stops hearing of accounts' servers coming back (see start).
+let unheard = () => {}
 
 /** Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange) {
@@ -673,7 +715,7 @@ export function start(onChange) {
       for (const calendar of data().prepare('SELECT id, source, checked, failures FROM calendars').all()) {
         const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
         const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
-        if (!calendar.checked || Date.parse(calendar.checked) + wait <= Date.now()) changed = (await refresh(calendar.id)) || changed
+        if (waitsIn(calendar.id) || !calendar.checked || Date.parse(calendar.checked) + wait <= Date.now()) changed = (await refresh(calendar.id)) || changed
       }
       if (changed) onChange()
     } catch (error) {
@@ -686,6 +728,11 @@ export function start(onChange) {
   marked()
   timer = setInterval(marked, 60_000)
   timer.unref?.()
+  // An account whose mail server answers again likely has its calendars' back too: what waits for them is tried at once.
+  unheard = onReach((accountId, up) => {
+    if (!up) return
+    for (const { id } of data().prepare('SELECT id FROM calendars WHERE source = ?').all(accountId)) if (waitsIn(id)) retry(id)
+  })
 }
 
 /**
@@ -701,14 +748,15 @@ export async function refreshNow(source, { list = !source } = {}) {
 export function stop() {
   clearInterval(timer)
   timer = null
+  unheard()
 }
 
 // --- Writing
 
 /*
- * Events made, changed, deleted and answered in a calendar of an account, through its source; then the calendar is fetched
- * again, which brings back what the source made of it. A CalDAV server that does not schedule leaves telling guests to
- * Dispatch: what to mail is returned as `mail`, [{ method, ics, to: [{ name, address }], summary }], for the account to send.
+ * Events made, changed, deleted and answered in a calendar of an account, through its source (see writing.js, which keeps
+ * them in the copy first). A CalDAV server that does not schedule leaves telling guests to Dispatch: what to mail is
+ * returned as `mail`, [{ method, ics, to: [{ name, address }], summary }], for the account to send.
  */
 
 const writers = {
@@ -717,55 +765,7 @@ const writers = {
   microsoft: mscal,
 }
 // A source added by addSource writes with its own create, update, remove and respond, if it has them.
-const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[kind] : null)
-
-/** The account a calendar belongs to, and how to write to it; throws for one Dispatch cannot write to. */
-function writerFor(calendarId) {
-  const calendar = calendarRow(calendarId)
-  if (!calendar) throw new Error(t('That calendar no longer exists.'))
-  const kind = kindOf(calendar.source)
-  const account = calendar.source !== SUBSCRIPTION && ownerOf(calendar.source)
-  if (!account || !writerOf(kind) || !calendar.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: calendar.name }))
-  return { calendar, account, kind, writer: writerOf(kind) }
-}
-
-/** An occurrence by its ID, with the resource it is in: { href, uid, key, was: { start, end }, repeats, ics, etag }. */
-function resourceFor(id) {
-  const name = fromId(id)
-  const row = name && data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
-  const occurrence = row && event(id)
-  if (!occurrence) throw new Error(t('That event is no longer in the calendar.'))
-  return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
-}
-
-/** The calendars events can be made in, by name. */
-export const writable = () => list().filter((c) => c.writable && c.source !== SUBSCRIPTION && writerOf(kindOf(c.source)))
-
-/**
- * Makes an event from a draft (see events.js) in a calendar; returns { mail, uid }, `uid` the event's as it came back, or
- * null when the source names it by what it didn't say.
- */
-export async function create(calendarId, draft) {
-  const { calendar, account, kind, writer } = writerFor(calendarId)
-  const kept = Array.isArray(draft.reminders) ? keptBy(kind, draft.reminders) : null
-  const result = await writer.create(account, calendar, ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft))
-  log.info('calendars: event made', { calendar: calendarId })
-  await refresh(calendarId)
-  const made = madeIn(calendarId, result)
-  if (kept?.ours.length && made) keepReminders(calendarId, made.uid, kept.ours)
-  return { mail: result?.mail ?? [], uid: made?.uid ?? null }
-}
-
-/** The event a source made, `{ href }` or `{ uid }`, as the calendar has it once fetched: { uid }, or null if it isn't there. */
-function madeIn(calendarId, made) {
-  const found = data()
-    .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
-    .get(calendarId, made?.href ?? '', made?.uid ?? '')
-  if (found || !made?.href) return found ?? null
-  // A Microsoft series is the resources of its occurrences, each of which names it.
-  const occurrence = data().prepare('SELECT href FROM resources WHERE calendar = ? AND instr(ics, ?) > 0 LIMIT 1').get(calendarId, `${mscal.SERIES}:${made.href}`)
-  return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href)) ?? null
-}
+export const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[kind] : null)
 
 /**
  * The event whose invitation to `address` came back (bounce.js): the one `uid` names, when the report carries it, else of
@@ -793,72 +793,6 @@ export function occurrenceOf(calendarId, uid) {
 
 /** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
 export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
-
-/**
- * A draft whose rule ends as its times are given (see untilFor), those of `event` where the draft gives none. A timed event
- * that repeats is given a zone, this Mac's where it has none, or its occurrences would keep their UTC time through a change
- * to summer time and move on the clock.
- */
-function ruled(draft, event) {
-  if (!draft.repeat) return draft
-  const allDay = draft.allDay ?? event.allDay
-  const zone = draft.timeZone ?? event.timeZone ?? (allDay ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone)
-  return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(draft.repeat, { allDay, zone }) }
-}
-
-/**
- * Changes an occurrence: of a repeating event's, `which` 'one' changes it alone, 'following' it and those after it, 'all'
- * every one; returns { mail }.
- */
-export async function change(id, patch, { which = 'all' } = {}) {
-  const resource = resourceFor(id)
-  const read = event(id)
-  // As in Google and Outlook, only its organizer changes an event; a guest answers it.
-  if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
-  const { calendar, account, kind, writer } = writerFor(resource.calendar)
-  const kept = Array.isArray(patch.reminders) ? keptBy(kind, patch.reminders) : null
-  // The reminders Dispatch keeps are for the event the change leaves them with: the new one, for an occurrence and those after it.
-  const ours = kept ? kept.ours : ownReminders(calendar.id, resource.uid)
-  if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
-  const result = await writer.update(account, calendar, resource, ruled(kept ? { ...patch, reminders: kept.theirs } : patch, read), { which: resource.repeats ? which : 'all' })
-  log.info('calendars: event changed', { calendar: calendar.id, which })
-  await refresh(calendar.id)
-  if (which === 'following') {
-    const made = result?.made && madeIn(calendar.id, result.made)
-    if (made) keepReminders(calendar.id, made.uid, ours)
-    else if (kept) keepReminders(calendar.id, resource.uid, kept.ours)
-  }
-  return { mail: result?.mail ?? [] }
-}
-
-/** Deletes an occurrence; of a repeating event's, `which` as `change` has it; returns { mail }. */
-export async function remove(id, { which = 'all', untold = [] } = {}) {
-  const resource = resourceFor(id)
-  // An invitation is declined rather than deleted, as Google and Outlook do, unless it was called off.
-  const read = event(id)
-  if (!read.mine && !read.cancelled) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
-  const { calendar, account, writer } = writerFor(resource.calendar)
-  // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
-  const result = await writer.remove(account, calendar, resource, { which: resource.repeats ? which : 'all', untold })
-  if (which === 'all' || !resource.repeats) keepReminders(calendar.id, resource.uid, [])
-  log.info('calendars: event deleted', { calendar: calendar.id, which, untold: untold.length })
-  await refresh(calendar.id)
-  return { mail: result?.mail ?? [] }
-}
-
-/** Answers an invitation in a calendar: accepted, tentative or declined; returns { mail }. */
-export async function respond(id, answer) {
-  if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
-  const resource = resourceFor(id)
-  const calendar = calendarRow(resource.calendar)
-  const account = calendar && ownerOf(calendar.source)
-  const writer = writerOf(kindOf(calendar?.source))
-  if (!account || calendar.source === SUBSCRIPTION || !writer) throw new Error(t('That invitation cannot be answered from its calendar.'))
-  const result = await writer.respond(account, calendar, resource, answer)
-  log.info('calendars: invitation answered', { calendar: calendar.id, answer })
-  await refresh(calendar.id)
-  return { mail: result?.mail ?? [] }
-}
 
 /**
  * The occurrence a mail about a called-off event stands for, among those its calendar server has marked called off in

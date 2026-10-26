@@ -1,7 +1,7 @@
 # The copy first, the server behind
 
-A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail is built
-(see Mail, below); calendars, tasks, people and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
+A design for making what the user does show at once, in every window, whatever the server takes to do it. Mail and
+calendars are built (see Mail and Calendar, below); tasks, people and accounts are not yet. It replaces fixing each action as it is found, as deleting a draft was (its count and Draft mark stayed for
 seconds), with one rule for mail, calendars, tasks and people.
 
 ## Why
@@ -109,6 +109,9 @@ copy-first shows the model's guess far more often than offline does.
   the user's, and a refused wake has to be tried again rather than dropped, or the conversation would stay in Snoozed.
 - Folders' names are checked against Gmail's rules before the folder shows: no two spaces in a row, at most 225
   characters with the labels it is in, and a tab becomes a space.
+- A folder whose copy isn't complete yet, as while an account's first sync runs, is listed by the server: what waits in
+  the outbox is done first, or the list would show what the user just did undone. While folders made, renamed or deleted
+  wait, the folder list is the outbox's, not the server's, so a folder can be made in one just made.
 - `server/index.told.test.js` is the route test: every `POST`, `PUT`, `PATCH` and `DELETE` route of mail's three route
   files either tells the windows, checked against the event stream, or is named with why it needn't.
 
@@ -130,6 +133,22 @@ Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Ad
 - **The answer from an invitation in the reader** (`/api/rsvp`) answers once the copy has it; its mail to the organizer
   goes from the queue.
 - **Subscriptions** stay read only, and adding one still waits for its fetch, which is what it is.
+
+**Built**, in October 2026, in [writing.js](../server/calendar/writing.js), as above, with these differences:
+
+- The queue is per calendar rather than per account, and its stand-ins are hrefs (`waiting:…`) rather than event IDs: the
+  copy's guess is the resource as `events.js` would write it, for Google and Microsoft too, and the fetch once the queue
+  is done drops the stand-ins for what the provider made. A `calendar` event names both IDs (`renamed`), and an old ID
+  asked for later finds the event made.
+- What waits to change a resource is put with the ETag the change before it left, not the one it was read with, or
+  CalDAV would refuse the second of two quick changes.
+- A Microsoft series is a resource per occurrence: a change to all of them, or from one on, moves the others in the
+  copy by as much, and says what it says; deleting or answering takes them all.
+- Refused, a calendar is fetched whole, as an incremental fetch wouldn't bring back an event the copy deleted and the
+  server still has. Unreachable, what waits is tried at each round of fetches, once a minute, and the notice says so.
+- Booking still waits for the event to be made, as its page gives the booker the UID; it waits on the queue.
+- An answer to an invitation in mail, not in the calendar, tells the windows too, so another window's invitation shows it.
+- [index.told.test.js](../server/index.told.test.js) checks `routes/calendar.js`'s routes as it does mail's.
 
 ## Tasks
 

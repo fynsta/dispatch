@@ -24,10 +24,14 @@ export function useCalendar({ accounts, settings, notify, setOverlay, openSettin
   // Calendar is on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
 
-  const refreshCalendars = () =>
-    api<CalendarInfo[]>('calendars')
+  // The events a stand-in's ID became once their server made them (server/calendar/writing.js), for the one open to follow.
+  const [renamed, setRenamed] = useState<Record<string, string>>({})
+  const refreshCalendars = (moved?: Record<string, string>) => {
+    if (moved) setRenamed(moved)
+    return api<CalendarInfo[]>('calendars')
       .then((list) => (setCalendars(list), setCalendarVersion((v) => v + 1)))
       .catch(() => {})
+  }
   useEffect(() => {
     refreshCalendars()
   }, [])
@@ -114,6 +118,7 @@ export function useCalendar({ accounts, settings, notify, setOverlay, openSettin
     calendarVersion,
     calendarView,
     refreshCalendars,
+    renamed,
     dayShown,
     setDayShown,
     invitedIn,
