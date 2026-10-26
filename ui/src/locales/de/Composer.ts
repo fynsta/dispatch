@@ -138,6 +138,11 @@ export default {
   '{n} people from {group} will see each other’s addresses.': '{n} Personen aus {group} sehen gegenseitig ihre Adressen.',
   'Move to Bcc': 'In Bcc verschieben',
   'Leave them': 'So lassen',
+  'No-reply address': 'No-Reply-Adresse',
+  '{addresses} takes no replies.': '{addresses} nimmt keine Antworten an.',
+  '{addresses} take no replies.': '{addresses} nehmen keine Antworten an.',
+  'Remove it': 'Entfernen',
+  'Remove them': 'Entfernen',
   'Sending was refused': 'Senden wurde abgelehnt',
   'Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.':
     'Exchange hat deine letzte Nachricht von {address} abgelehnt: Deine Organisation hatte dir das Senden davon nicht erlaubt. Hat ein Admin es inzwischen erlaubt, geht sie raus.',

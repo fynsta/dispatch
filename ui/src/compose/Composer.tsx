@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { fold } from '../../../server/fold.js'
 import { AllowAccess } from '../settings/Access'
@@ -11,7 +11,7 @@ import { api, apiStream, type Account, type Attachment, type ContactGroup, type 
 import { Dictated, DictationStrip, useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
-import { isAddress, recipients, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
+import { isAddress, recipients, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { mentionsAttachment, ownText } from './forgotten'
@@ -93,7 +93,7 @@ type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'window' } | 
  * What to ask about before a message goes, and whether it was to go now or at a time still to be picked; `done` that its
  * conversation is to be marked done as it goes.
  */
-type Asking = { about: 'refused' | 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
+type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
@@ -238,6 +238,19 @@ export function Composer(props: Props) {
   useEffect(() => {
     if (bccRequest) moveToBcc()
   }, [bccRequest])
+
+  // Addresses nobody reads, as a reply to a shop's noreply@ has: asked about before sending.
+  const noReply = useMemo(
+    () => [...new Set([draft.to, draft.cc ?? '', draft.bcc ?? ''].flatMap(recipients).filter(isAddress).map(addressIn).filter(takesNoReplies))],
+    [draft.to, draft.cc, draft.bcc],
+  )
+  /** The no-reply addresses taken out, back to writing. */
+  function removeNoReply() {
+    setAsking(null)
+    const kept = (line = '') => recipients(line).filter((r) => !noReply.includes(addressIn(r))).join(', ')
+    setDraft((d) => ({ ...d, to: kept(d.to), cc: kept(d.cc), bcc: kept(d.bcc) }))
+    body.current?.focus()
+  }
 
   // {booking_link}, as a signature, snippet or template puts it in, is the user's booking link.
   useEffect(() => {
@@ -685,11 +698,12 @@ export function Composer(props: Props) {
   const refused = fromAccount?.sendRefused && (!draft.from || draft.from.toLowerCase() === fromAccount.email) ? fromAccount : undefined
 
   /**
-   * A shared mailbox that refused the last message, files more than the server takes, a file the text speaks of with none
-   * attached, then a missing subject: what to ask about before sending, if anything.
+   * A shared mailbox that refused the last message, an address nobody reads, files more than the server takes, a file the
+   * text speaks of with none attached, then a missing subject: what to ask about before sending, if anything.
    */
   function concern(): Asking['about'] | undefined {
     if (!waived.current.has('refused') && refused) return 'refused'
+    if (!waived.current.has('noreply') && noReply.length) return 'noreply'
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
     if (!waived.current.has('size') && tooLarge && !uploading.length) return 'size'
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
@@ -1429,6 +1443,8 @@ export function Composer(props: Props) {
             aria-label={
               asking.about === 'refused'
                 ? t('Sending was refused')
+                : asking.about === 'noreply'
+                  ? t('No-reply address')
                 : asking.about === 'attachment'
                   ? t('No attachment')
                   : asking.about === 'size'
@@ -1440,6 +1456,8 @@ export function Composer(props: Props) {
           >
             {asking.about === 'refused' ? (
               <ShieldOff size={15} />
+            ) : asking.about === 'noreply' ? (
+              <MailX size={15} />
             ) : asking.about === 'subject' ? (
               <TextCursorInput size={15} />
             ) : asking.about === 'documents' ? (
@@ -1450,6 +1468,8 @@ export function Composer(props: Props) {
             <span>
               {asking.about === 'refused'
                 ? t('Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.', { address: refused?.email ?? '' })
+                : asking.about === 'noreply'
+                ? tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: noReply.join(', ') })
                 : asking.about === 'attachment'
                 ? t('The message mentions an attachment, but nothing is attached.')
                 : asking.about === 'size'
@@ -1475,7 +1495,11 @@ export function Composer(props: Props) {
                 <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
                   <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
                 </button>
-              ) : asking.about === 'refused' ? null : asking.about === 'attachment' ? (
+              ) : asking.about === 'refused' ? null : asking.about === 'noreply' ? (
+                <button className="ghost" onClick={removeNoReply}>
+                  <X size={15} /> {tn(noReply.length, 'Remove it', 'Remove them')}
+                </button>
+              ) : asking.about === 'attachment' ? (
                 <button className="ghost" onClick={() => backTo('files')}>
                   <Paperclip size={15} /> {t('Add attachment')}
                 </button>

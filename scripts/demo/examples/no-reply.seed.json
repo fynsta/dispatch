@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Bike Shop <noreply@bikeshop.test>",
+      "cc": "Jonas Weber <jonas@test.local>",
+      "subject": "Your order has shipped",
+      "text": "Hi Mila,\n\nyour order #4821 is on its way and arrives on Thursday.\n\nYour Bike Shop",
+      "minutesAgo": 30
+    }
+  ]
+}

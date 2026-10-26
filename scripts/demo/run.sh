@@ -142,7 +142,7 @@ curl -s "http://127.0.0.1:$providers/created" | node -e '
 curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
   let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
     for (const m of JSON.parse(s).messages.reverse())
-      console.log(`  to ${m.To.map((t) => t.Address).join(", ")}: "${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
+      console.log(`  to ${[...(m.To ?? []), ...(m.Cc ?? [])].map((t) => t.Address).join(", ")}:"${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
   })'; }
 [[ -n $dispatch ]] && { echo "What the Dispatch server holds:"
 curl -s -H "x-dispatch-token: $servertoken" "http://127.0.0.1:$serverport/api/accounts" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(`  accounts: ${JSON.parse(s).map((a) => a.email).join(", ") || "none"}`))'

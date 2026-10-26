@@ -67,6 +67,7 @@ describe('a contact group’s people in To and Cc', () => {
   })
 })
 
+
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
@@ -1446,6 +1447,31 @@ describe('asking before sending', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(asked()).toBeNull()
+  })
+
+  it('asks before a reply goes to an address nobody reads, and takes it out, leaving the others', async () => {
+    const shop = { name: 'Shop', address: 'noreply@shop.example' }
+    const order = { id: 'm1', uid: 1, accountId: 'a1', folder: 'INBOX', subject: 'Your order', from: shop, replyTo: [], to: [{ name: 'Me', address: 'me@example.com' }], cc: [{ name: 'Anna', address: 'anna@example.com' }], date: '2026-10-20T10:00:00.000Z', text: 'Shipped.', messageId: '<1@shop>', references: [] } as unknown as Message
+    const { onSend } = open(replyDraft('all', order, me))
+    send()
+    expect(asked()).toHaveAccessibleName('No-reply address')
+    expect(asked()).toHaveTextContent('noreply@shop.example takes no replies.')
+    expect(onSend).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Remove it/ }))
+    expect(asked()).toBeNull()
+    expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@example.com'])
+    send()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0]).toMatchObject({ to: '', cc: 'Anna <anna@example.com>' })
+  })
+
+  it('names every no-reply address, and sends to them anyway on ↵', async () => {
+    const { onSend } = open({ to: 'Anna <anna@example.com>, do-not-reply@bank.example', bcc: 'no-reply@x.de', subject: 'Statement', text: 'Thanks.' })
+    send()
+    expect(asked()).toHaveTextContent('do-not-reply@bank.example, no-reply@x.de take no replies.')
+    expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
   })
 
   it('asks before sending from a shared mailbox Exchange last refused, and sends anyway on ↵', async () => {

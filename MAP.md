@@ -127,6 +127,7 @@ Source research and the proposed identity model for phishing detection: [PHISHIN
 | Feature | Server | UI |
 | --- | --- | --- |
 | Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `compose/Composer.tsx`, `compose/forgotten.ts` |
+| No-reply addresses among the recipients asked about before sending, with Remove it | | `compose/drafts.ts` (`takesNoReplies`), `compose/Composer.tsx` (`noReply`, `concern`, `removeNoReply`) |
 | Attachments too large: what they come to, the account's limit, asking before sending | `mail/send.js` (`largest`, `PROVIDER_LARGEST`: SMTP's EHLO SIZE), `/api/accounts/:id/largest` | `compose/largest.ts` (`filesSize`, `filesLimit`, `size`), `compose/Composer.tsx` (`tooLarge`, `concern`, `removeLargest`) |
 | Files too large shared as links: put in Drive's or OneDrive's Dispatch folder, linked to above the signature (the `uploads` permission) | `mail/cloudfiles.js` (`upload`), `/api/cloud/upload`, `accounts/oauth.js` (`PERMISSIONS`) | `compose/Composer.tsx` (`shareAsLinks`, `overLimit`, `uploading`, `unshared`) |
 | Find and replace in the composer: the bar, the matches marked in the text | | `compose/find.ts` (`matchesIn`), `compose/Composer.tsx` (`openFind`, `replace`), `compose/Editor.tsx` (`found`) |

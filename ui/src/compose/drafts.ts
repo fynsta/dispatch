@@ -65,6 +65,9 @@ export function recipients(line: string) {
 /** The addresses in a To, Cc or Bcc line, in lower case. */
 export const addressesIn = (line: string) => recipients(line).map((r) => (r.match(/<([^>]*)>\s*$/)?.[1] ?? r).trim().toLowerCase())
 
+/** An address nobody reads, as noreply@github.com or do-not-reply@shop.example (as `NO_REPLY` in server/contacts/person.js). */
+export const takesNoReplies = (address: string) => /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i.test(address)
+
 /** An address alone, or a name and its <address>. */
 export const isAddress = (entry: string) => /^[^\s@<>",]+@[^\s@<>",]+$/.test(entry.match(/<([^>]*)>\s*$/)?.[1].trim() ?? entry)
 

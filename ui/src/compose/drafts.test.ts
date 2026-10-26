@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from '../api'
 import { markdownToHtml } from '../../../server/mail/markdown.js'
-import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -316,6 +316,11 @@ describe('recipients', () => {
   it('splits at semicolons too, as Outlook writes a list of addresses', () => {
     expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
     expect(recipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <jonas@example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
+  })
+
+  it('knows the addresses nobody reads', () => {
+    expect(['noreply@github.com', 'no-reply@shop.example', 'donotreply@bank.example', 'do-not-reply@x.de', 'rubocop@noreply.github.com', 'billing+noreply@x.de'].every(takesNoReplies)).toBe(true)
+    expect(['anna@example.com', 'noreplyanna@example.com', 'replies@example.com'].some(takesNoReplies)).toBe(false)
   })
 
   it('takes an address alone or after a name, and nothing else', () => {
