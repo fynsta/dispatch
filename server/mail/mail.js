@@ -8,7 +8,7 @@ import { forGmail, criteria as toCriteria, scope } from './query.js'
 import { t } from '../words.js'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'
 import { bodyText, htmlOf, summaries } from './messages.js'
-export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, message, ownLabels, source, sourceText, sources, summaries, zoneIn } from './messages.js'
+export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, message, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.js'
 
 const PAGE = 50

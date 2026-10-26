@@ -213,11 +213,24 @@ describe('settings', () => {
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }))
-    expect(screen.getByRole('radio', { name: '12 months' })).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(screen.getByRole('radio', { name: '2 years' }))
+    const mail = within(screen.getByRole('radiogroup', { name: 'Keep the text and HTML of mail for' }))
+    expect(mail.getByRole('radio', { name: '12 months' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(mail.getByRole('radio', { name: '2 years' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepMail: 730 })
-    fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+    fireEvent.click(mail.getByRole('radio', { name: 'All' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepMail: 0 })
+  })
+
+  it('keeps whole messages, with attachments, as long as Settings → Advanced says, or none', async () => {
+    const server = await start()
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }))
+    const whole = within(screen.getByRole('radiogroup', { name: 'Keep whole messages, with attachments, for' }))
+    expect(whole.getByRole('radio', { name: '3 months' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(whole.getByRole('radio', { name: '12 months' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepOriginals: 365 })
+    fireEvent.click(whole.getByRole('radio', { name: 'Off' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepOriginals: 0 })
   })
 
   it('gives Undo as long for a send as set', async () => {

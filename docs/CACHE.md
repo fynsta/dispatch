@@ -11,12 +11,15 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `folders`: per account and folder, the UIDVALIDITY, HIGHESTMODSEQ and UIDNEXT last synced, whether all its headers are here, and when the flags of all its messages were last fetched.
 - `lists`: each account's folders as last listed, and the character between a folder and the one it is in, for when its server cannot be reached.
 - `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, its plain text where it is recent, and its HTML, gzipped, where it is newer still.
+- `messages.source`: of recent mail, the file in `cache/sources` that keeps it as it came, and the bytes that takes.
 - `images`: the images the HTML of recent messages shows from the message's own parts, by Content-ID, decoded, one row each; they go with their message (a trigger), are carried with it when it moves, and leave with its account.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text, folded by `fold.js` as it goes in (accents and case off, ß as ss, ø as o) and as what is looked for is, kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped and synced again, since all of it can be fetched again: there are no migrations, and a change to what is kept, or how it is worked out, counts the version up.
+Beside the database, `cache/sources` holds recent mail as it came, a gzipped file each, which a message's `source` column names (`cacheSources.js`): gigabytes of it, which a database wouldn't give back to the disk once let go of. Several rows may name one file, as a message moved keeps it; a file no row names goes when the copy opens and after a sync that saw messages go (`cache.sweep`).
+
+The schema has a version (`PRAGMA user_version`). A copy of any other version is dropped, files and all, and synced again, since all of it can be fetched again: there are no migrations, and a change to what is kept, or how it is worked out, counts the version up.
 
 ## What is kept
 
@@ -27,7 +30,17 @@ The schema has a version (`PRAGMA user_version`). A copy of any other version is
 - **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
 - **The page a message points to**, the schema.org ViewAction its HTML names on its sender's site (`actions.js`), for the list to show as Gmail does: worked out on this Mac as its HTML is kept, with the line the list shows under the subject (`preview.js`).
 - **The sender's offset from UTC**, from the Date header ("+0200"), for the time where they are in the person panel. Mail fetched since comes with it; of a copy from before, the last 12 months' messages get it over the next syncs, 2,000 a folder at a time.
-- **Not** attachments or sources: opening a message still fetches it from the server.
+- **Recent mail as it came**, attachments and all, so that offline it opens in full: its attachments, Save all, .eml and Show original read it as they read the server's (`orKept` in messages.js). For Settings → Advanced's `keepOriginals`: 1, 3 (to begin with) or 12 months, or none, and never further back than `keepMail` (`originalsSince`, `ORIGINALS_DAYS`), as Outlook keeps whole messages for the time it keeps mail offline. First in each sync round, up to 200 messages a folder, newest first, fetched with their BODYSTRUCTURE a few MB at a time; the text, HTML, images and attachments' names are worked out from them (`piecesOf`), as the fetches of each would give them, so those fetches then find them kept and the message is fetched once. One over 50 MB isn't kept, and all of them stop at 5 GB gzipped (`SOURCES`, `SOURCES_TOTAL`, `SOURCE_MOST`); such mail, and mail older than the window, gets its pieces fetched one by one. Made shorter or off, `trimOriginals` lets go of what is older at once. Mail older than the window still opens from the server, offline from its text and HTML, and saves as .eml only online.
+
+### Why originals sit beside the text and HTML
+
+Decided in October 2026. The copy keeps text, HTML and images apart from the originals, though the originals hold them too, rather than working them out from the originals as they are read:
+
+- Text and HTML are cheap and kept for a year; originals are expensive (attachments are most of a mailbox) and kept for months. Were the original the only store, a year of text would mean a year of whole messages.
+- The list, search and offline reading read small pieces at once, rather than parsing whole messages, attachments and all, each time.
+- What it costs: recent mail's text and HTML are kept twice, some tens of MB for three months of mail. It is fetched once all the same, as the pieces are worked out from the original.
+
+Worth asking again if text and HTML no longer need to be kept longer than originals (then the original alone could be the store, and the `body`, `html` and `images` columns go), or if keeping them twice comes to matter on disk.
 
 ## Syncing
 
@@ -39,7 +52,7 @@ A folder syncs when Dispatch starts or an account is added (the inbox first, the
 2. with **QRESYNC** (Dovecot, Fastmail; the sync connection ENABLEs it), the SELECT names the UIDVALIDITY and HIGHESTMODSEQ last synced, and the server answers with what went since (VANISHED (EARLIER)) and the flags that changed (FETCH); what is new is `UID SEARCH UIDNEXT:*` from the UIDNEXT the last sync saw. Should the copy then not have as many messages as the folder, the sync goes on as without it;
 3. without QRESYNC (Gmail, Outlook), it compares `UID SEARCH ALL` with the UIDs kept: what went is dropped; and brings flags up to date: with **CONDSTORE** (Gmail) `FETCH 1:* (FLAGS) (CHANGEDSINCE …)` from the HIGHESTMODSEQ last synced, and nothing at all when it has not moved; without it (Outlook) the flags of the newest 2,000 messages, and once a day those of all, so that a message read elsewhere long ago shows read here too;
 4. fetches what is new, newest first, 200 and then 1,000 at a time;
-5. fetches the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the same, the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and the Date header of up to 2,000 of the last year's kept without their sender's offset, and queues the folder again for the rest.
+5. fetches up to 200 of the newest messages whole, with their text, HTML, images and files from them (above); then the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the same, the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and the Date header of up to 2,000 of the last year's kept without their sender's offset, and queues the folder again for the rest.
 
 A server that fails or hangs up on a fetch, as Gmail does on some messages (`* BYE System Error`), fails it for every message asked for with the one it can't read. So each fetch of steps 4 and 5 that fails is halved, on a new connection, until that message is alone, and the rest comes as usual, each part kept as it comes. Gmail signs nobody in for a while after a few hang-ups in a row (`NO Temporary system problem`), so each new connection waits longer than the one before, and after six in one sync of a folder the rest waits for the next sync, which fetches the messages the last failed fetch asked for apart from the others and goes on halving them. Its headers are then asked for without the start of its text, then without the header fields; one the server fails on even then is left out until Dispatch starts again, and one whose text, HTML, images, attachments or Date it fails on keeps none. Each is logged with its UID (`sync: the server failed on a message`). Servers count every open connection against the account until it closes or times out (Gmail allows 15, for all apps together), so none is left open that isn't used: a sync that fails closes its connection, the sync connection is logged out a minute after the last sync and connects again for the next, the idling one is closed when it signed in but could not open the inbox, and quitting Dispatch, or stopping a server of its own, logs out of every one.
 

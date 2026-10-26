@@ -497,6 +497,7 @@ export function GeneralSettings({
 
 /** How long the text and HTML of mail are kept in the copy on this Mac, in days; 0 is all of it. */
 const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
+const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 month')], [90, phrase('3 months')], [365, phrase('12 months')]]
 
 /**
  * Advanced: what the copy of mail on this Mac keeps, which costs disk space for reading and searching mail offline; and
@@ -527,6 +528,12 @@ export function AdvancedSettings({
         onChange={(keepMail) => onSave({ keepMail })}
       />
       <Hint>{t('Older mail is searched on the server.')}</Hint>
+      <Choice
+        label={t('Keep whole messages, with attachments, for')}
+        value={settings.keepOriginals ?? 90}
+        options={KEEP_ORIGINALS.map(([days, text]) => [days, t(text)])}
+        onChange={(keepOriginals) => onSave({ keepOriginals })}
+      />
 
       <SettingsFile onImported={onImported} />
       <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />

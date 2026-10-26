@@ -431,6 +431,11 @@ export type Settings = {
   spellcheck?: boolean
   /** How many days the copy on this Mac keeps the text and HTML of mail, and the images in its parts: Settings → Advanced. 365 unless set; 0 is all of it. */
   keepMail?: number
+  /**
+   * How many days the copy keeps mail as it came, attachments and all, so it opens offline in full: Settings → Advanced.
+   * 90 unless set, and no more than keepMail; 0 is none.
+   */
+  keepOriginals?: number
   /** How many seconds Z can take a message back after Send; 5 unless set. */
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */

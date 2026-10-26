@@ -6,15 +6,20 @@ import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/ke
 import { listIdOf } from './lists.js'
 import * as pgp from '../trust/pgp.js'
 import { previewOf } from './preview.js'
+import * as reach from './reach.js'
 import * as smime from '../trust/smime.js'
 import { t } from '../words.js'
-import { ROBOT, connection, inMailbox, pack, references } from './mail.js'
+import { BODY_MOST, ROBOT, connection, inMailbox, pack, references } from './mail.js'
 
 export const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
 
 export const IMAGE_MOST = 512 * 1024 // the most an image of a message's own parts may be, as encoded, to be kept
 
 export const IMAGES_MOST = 2 * 1024 * 1024 // and all of one message's, as encoded
+
+export const SOURCE_MOST = 50 * 1024 * 1024 // the most a message may be to be kept as it came
+
+const SOURCES_AT_ONCE = 8 * 1024 * 1024 // the most of them fetched together
 
 // Mail that came through a list or that a machine sent, which the split inbox puts under Other.
 export const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b|^auto-submitted:\s*(?!no\b)\S/im
@@ -185,6 +190,45 @@ export function imageParts(part, html) {
 }
 
 /**
+ * Messages as they came, by UID, with their BODYSTRUCTURE, on a connection with their folder open, for the copy to keep:
+ * { source, bodyStructure }. One larger than SOURCE_MOST is left out, and they are fetched a few MB at a time, as each may be large.
+ */
+export async function sourcesOf(client, uids) {
+  const sources = new Map()
+  const sized = (await client.fetchAll(pack(uids), { uid: true, size: true, bodyStructure: true }, { uid: true })).filter((m) => m.size <= SOURCE_MOST)
+  const structures = new Map(sized.map((m) => [m.uid, m.bodyStructure]))
+  const batches = []
+  for (const m of sized) {
+    const last = batches.at(-1)
+    if (last && last.bytes + m.size <= SOURCES_AT_ONCE) (last.uids.push(m.uid), (last.bytes += m.size))
+    else batches.push({ uids: [m.uid], bytes: m.size })
+  }
+  for (const { uids: batch } of batches) {
+    for (const m of await client.fetchAll(pack(batch), { uid: true, source: true }, { uid: true })) {
+      if (m.source) sources.set(m.uid, { source: m.source, bodyStructure: structures.get(m.uid) })
+    }
+  }
+  return sources
+}
+
+/**
+ * What the copy keeps of a message apart from it, worked out from it as it came, as the fetches of each would give it:
+ * `body`, its plain text (bodyText, within BODY_MOST); `html`, without the images of its own parts (htmlOf); `images`,
+ * those (imagesOf); and `files`, the names of its attachments (filesIn).
+ */
+export async function piecesOf({ source, bodyStructure }) {
+  const parsed = await simpleParser(source, { ...PARSING, keepCidLinks: true }).catch(() => null)
+  const part = htmlPart(bodyStructure)
+  const html = part && (part.size ?? 0) <= HTML_MOST ? parsed?.html || '' : ''
+  const byCid = new Map((parsed?.attachments ?? []).filter((a) => a.cid).map((a) => [a.cid.replace(/^<|>$/g, '').trim().toLowerCase(), a]))
+  const images = imageParts(bodyStructure, html).flatMap((p) => {
+    const found = byCid.get(p.cid)
+    return found ? [{ cid: p.cid, type: p.type, data: found.content }] : []
+  })
+  return { body: textOf(parsed).slice(0, BODY_MOST), html, images, files: filesIn(bodyStructure) }
+}
+
+/**
  * The images the HTML of messages shows from their own parts, on a connection with their folder open: `wanting` is
  * [{ uid, html }], and the answer maps each UID to [{ cid, type, data }], decoded; empty for a message with none.
  * Remote images are not fetched: only parts of the message itself.
@@ -220,10 +264,11 @@ export async function bodyText(m) {
   // The content-type headers tell the parser how the truncated body is encoded and split into parts.
   // Some servers leave out the blank line that ends them, without which the body would read as more headers.
   const headers = (m.headers?.toString() ?? '').trimEnd()
-  const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text]), PARSING).catch(() => null)
-  // HTML mail's text names its images and links in brackets, which say nothing; a mailto link's is the bare address.
-  return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
+  return textOf(await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text]), PARSING).catch(() => null))
 }
+
+// HTML mail's text names its images and links in brackets, which say nothing; a mailto link's is the bare address.
+const textOf = (parsed) => (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 
 // A delivery report's part stays an attachment, for bounce.js, rather than showing as text at the end of the message.
 export const PARSING = { keepDeliveryStatus: true }
@@ -231,31 +276,56 @@ export const PARSING = { keepDeliveryStatus: true }
 /**
  * The full message, parsed, with its `flags`, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
  * or encrypted with S/MIME or PGP is parsed as it reads inside, and `security` says what smime.js or pgp.js found; null
- * for other mail.
+ * for other mail. While the server can't be reached, the message as the copy keeps it, if it does, `offline` and without flags,
+ * which the outbox marks read.
  */
 export function message(account, path, uid, { peek = false } = {}) {
-  return inMailbox(account, path, async (client) => {
-    const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
-    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
-    if (!peek && !fetched.flags?.has('\\Seen')) {
-      await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
-      cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
-    }
-    const keys = smimeIdentities()
-    const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
-    // A signature that holds brings the certificate to encrypt mail to its signer with.
-    if (opened.signer) learn(opened.signer)
-    // Its flags go with it, which say whether a read receipt was sent for it.
-    const { flags } = fetched
-    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security, flags }))
-    const own = pgpIdentities()
-    const { source, security, autocrypt, gossip } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
-    // So does an Autocrypt header, for PGP.
-    if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
-    // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
-    for (const { address, key } of gossip) await learnGossip(address, key)
-    return withKeys(Object.assign(await simpleParser(source, PARSING), { security, flags }))
-  })
+  const offline = async (bytes) => Object.assign(await parsed(bytes), { offline: true })
+  return orKept(account, path, uid, offline, () =>
+    inMailbox(account, path, async (client) => {
+      const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
+      if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
+      if (!peek && !fetched.flags?.has('\\Seen')) {
+        await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+        cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
+      }
+      // Its flags go with it, which say whether a read receipt was sent for it.
+      return parsed(fetched.source, fetched.flags)
+    }),
+  )
+}
+
+/** A message's bytes parsed, as `message` gives it, with `flags`. */
+async function parsed(bytes, flags) {
+  const keys = smimeIdentities()
+  const opened = await smime.open(bytes, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+  // A signature that holds brings the certificate to encrypt mail to its signer with.
+  if (opened.signer) learn(opened.signer)
+  if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security, flags }))
+  const own = pgpIdentities()
+  const { source, security, autocrypt, gossip } = await pgp.open(bytes, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
+  // So does an Autocrypt header, for PGP.
+  if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
+  // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
+  for (const { address, key } of gossip) await learnGossip(address, key)
+  return withKeys(Object.assign(await simpleParser(source, PARSING), { security, flags }))
+}
+
+/**
+ * What `fromServer()` gives, or while the server can't be reached, `fromKept(bytes)` of the message as the copy keeps it,
+ * if it does; without trying the server while it is known to be down.
+ */
+async function orKept(account, path, uid, fromKept, fromServer) {
+  const kept = () => cache.keptSource(account.id, path, Number(uid))
+  const known = reach.isDown(account.id) && kept()
+  if (known) return fromKept(known)
+  try {
+    return await fromServer()
+  } catch (error) {
+    const bytes = reach.unreachable(error) && kept()
+    if (!bytes) throw error
+    return fromKept(bytes)
+  }
 }
 
 /** The message, having kept the key a file attached to it, a .asc, brings for its sender. */
@@ -264,13 +334,15 @@ export async function withKeys(parsed) {
   return parsed
 }
 
-/** The message as it came, headers and all, without marking it read. */
+/** The message as it came, headers and all, without marking it read; as the copy keeps it while the server can't be reached. */
 export function source(account, path, uid) {
-  return inMailbox(account, path, async (client) => {
-    const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
-    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
-    return sourceText(fetched.source)
-  })
+  return orKept(account, path, uid, sourceText, () =>
+    inMailbox(account, path, async (client) => {
+      const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
+      if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
+      return sourceText(fetched.source)
+    }),
+  )
 }
 
 /** A message's bytes as text to read: UTF-8, or where they are not, as 8-bit mail in an older charset is, Windows-1252, which has ä and é where UTF-8 shows �. */

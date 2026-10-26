@@ -105,9 +105,11 @@ function mailSource(account) {
     async message(path, uid, { peek, writtenTo = () => new Set() } = {}) {
       let parsed
       try {
-        // A stand-in for a message moved offline has no UID on the server yet.
-        if (reach.isDown(account.id) || Number(uid) < 0) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
+        // A stand-in for a message moved offline has no UID on the server yet. While the server is down, a message the copy
+        // keeps as it came opens from it in full, attachments and all.
+        if (Number(uid) < 0 || (reach.isDown(account.id) && !cache.hasSource(account.id, path, Number(uid)))) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
         parsed = await mail.message(account, path, uid, { peek })
+        if (parsed.offline && !peek && !cache.kept(account.id, path, Number(uid))?.seen) outbox.flag(account, path, [Number(uid)], '\\Seen', true).catch(() => {})
       } catch (error) {
         // The copy, while the server can't be reached, or answers with an error but the copy has the message's text or HTML.
         const kept = cache.kept(account.id, path, Number(uid))
@@ -130,7 +132,8 @@ function mailSource(account) {
       const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
       const action = !hints.length && !deceptive.length && !unsafeLinks.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const receipt = await receiptOf(parsed)
-      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })
+      // Offline, its flags aren't known, which say whether a receipt was sent.
+      const asksReceipt = !parsed.offline && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from = people(parsed.from)[0] ?? {}
       // Whoever sent it for the address it is from, as a member of a shared mailbox does on its behalf (Sender:).
@@ -169,6 +172,8 @@ function mailSource(account) {
         ...(receipt && { receipt }),
         // Where it asks for a read receipt, one not yet sent or refused, and whether to send it without asking.
         ...(asksReceipt && { asksReceipt }),
+        // As the copy keeps it, not to be kept in place of the message as the server has it, as for fromCopy.
+        ...(parsed.offline && { offline: true }),
         // The page it points to, as Gmail's buttons do; never beside reasons to distrust it. See actions.js.
         ...(action && { action }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.

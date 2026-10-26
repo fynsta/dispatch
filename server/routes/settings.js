@@ -26,6 +26,7 @@ export function settingsRoutes(app, { broadcast, calendarOn, desktop, fetchCalen
     if ('language' in changes) speak(changes.language)
     // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
+    if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
     if ('feeds' in changes) fetchFeeds()
     if ('linkSafety' in changes) fetchReputation()

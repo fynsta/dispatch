@@ -216,6 +216,36 @@ describe('the copy of mail against Dovecot', () => {
     expect(cache.kept(account.id, 'INBOX', cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
 
+  it('works out a whole message’s text, HTML, images and files as fetching each of them gives them', async () => {
+    await client.mailboxCreate('Pieces')
+    await put('Pieces', { subject: 'Plain', body: 'Just words, and a [link](https://example.com).' })
+    await put('Pieces', {
+      subject: 'Newsletter',
+      contentType: 'multipart/alternative; boundary="alt"',
+      body: ['--alt', 'Content-Type: text/plain; charset=utf-8', '', 'Grüße aus Hamburg', '--alt', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: quoted-printable', '', '<p>Gr=C3=BC=C3=9Fe aus <b>Hamburg</b></p>', '--alt--'].join('\r\n'),
+    })
+    const [shared] = cache.page(account.id, 'Shared files', 0, 50)
+    for (const [folder, uids] of [['Pieces', [1, 2]], ['Shared files', [shared.uid]]]) {
+      const lock = await client.getMailboxLock(folder)
+      try {
+        const whole = await mail.sourcesOf(client, uids)
+        for (const uid of uids) {
+          const html = (await mail.htmlOf(client, [uid])).get(uid)
+          const [text] = await client.fetchAll(String(uid), mail.BODY, { uid: true })
+          const [structure] = await client.fetchAll(String(uid), { uid: true, bodyStructure: true }, { uid: true })
+          expect(await mail.piecesOf(whole.get(uid))).toEqual({
+            body: (await mail.bodyText(text)).slice(0, mail.BODY_MOST),
+            html,
+            images: (await mail.imagesOf(client, [{ uid, html }])).get(uid),
+            files: mail.filesIn(structure.bodyStructure),
+          })
+        }
+      } finally {
+        lock.release()
+      }
+    }
+  })
+
   it('counts unread mail from the copy', async () => {
     const unread = await api('unread')
     expect(unread.accounts[account.id]).toBe(cache.unseen(account.id, 'INBOX'))

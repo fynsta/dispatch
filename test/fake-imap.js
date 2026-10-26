@@ -334,6 +334,7 @@ export class FakeImapFlow extends EventEmitter {
     if (query.threadId && m.threadId) result.threadId = m.threadId
     if (query.labels && this.host.gmail) result.labels = new Set(m.labels)
     if (query.source) result.source = m.source
+    if (query.size) result.size = m.source.length
     // A message of one part, as rawMessage makes them.
     if (query.bodyStructure) result.bodyStructure = { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
     if (query.headers) {

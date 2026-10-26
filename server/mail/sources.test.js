@@ -7,9 +7,10 @@ import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/electron.js'
 import { FakeHost } from '../../test/fake-imap.js'
-import { saveAccount, setSecret } from '../accounts/accounts.js'
+import { saveAccount, setSecret, updateSettings } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
+import * as reach from './reach.js'
 import { filesOf, restOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 
@@ -50,6 +51,64 @@ describe('a message to groups of addresses', () => {
     host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })
     const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
     expect(message.cc.map((p) => p.address)).toEqual(['anna@acme.de', 'ben@acme.de', 'carl@acme.de'])
+  })
+})
+
+describe('recent mail with attachments, offline', () => {
+  const ticket = (subject) =>
+    [
+      `From: Trip.com <noreply@trip.com>`,
+      'To: me@example.com',
+      `Subject: ${subject}`,
+      `Date: ${new Date().toUTCString()}`,
+      `Message-ID: <${subject}@trip.com>`,
+      'Content-Type: multipart/mixed; boundary=b',
+      '',
+      '--b',
+      'Content-Type: text/plain',
+      '',
+      'Your ticket is attached.',
+      '--b',
+      'Content-Type: application/pdf; name=ticket.pdf',
+      'Content-Disposition: attachment; filename=ticket.pdf',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from('%PDF-1.4 ticket').toString('base64'),
+      '--b--',
+      '',
+    ].join('\r\n')
+  const synced = async () => {
+    sync.start(() => {})
+    try {
+      await sync.soon(account, 'INBOX')
+    } finally {
+      await sync.stopAll()
+    }
+    await mail.forget(account.id)
+  }
+
+  it('opens in full from the copy, attachments and all, and shows the original as it came', async () => {
+    const source = ticket('Ticket')
+    host.add('INBOX', { source })
+    await synced()
+    host.down = true
+    reach.wentDown(account.id)
+    try {
+      const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+      expect(message).toMatchObject({ subject: 'Ticket', offline: true, attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
+      // What /api/attachment, Save all and Show original read.
+      expect((await mail.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
+      expect(await mail.source(account, 'INBOX', 1)).toBe(source)
+    } finally {
+      reach.reset()
+    }
+  })
+
+  it('isn’t kept where Settings → Advanced keeps none', async () => {
+    updateSettings({ keepOriginals: 0 })
+    host.add('INBOX', { source: ticket('Ticket') })
+    await synced()
+    expect(cache.hasSource(account.id, 'INBOX', 1)).toBe(false)
   })
 })
 

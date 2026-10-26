@@ -8,6 +8,7 @@ import { listAccounts, woken } from '../accounts/accounts.js'
 import { actionOf } from './actions.js'
 import { fold as folded } from '../fold.js'
 import { matching } from './cacheQuery.js'
+import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { previewOf } from './preview.js'
 
 /*
@@ -19,7 +20,7 @@ import { previewOf } from './preview.js'
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 14
+const VERSION = 15
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -75,6 +76,10 @@ const SCHEMA = `
     forwarded INTEGER NOT NULL DEFAULT 0,
     -- Whom to answer, its Reply-To, as JSON; null until fetched.
     reply_to TEXT,
+    -- Of recent mail, the file in cache/sources that keeps it as it came (see cacheSources.js), and the
+    -- bytes it takes; empty for one too large to keep, null until fetched.
+    source TEXT,
+    source_bytes INTEGER,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -112,6 +117,8 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
     db.exec(`PRAGMA user_version = ${VERSION}`)
     db.exec('COMMIT')
   }
+  openSources(dir)
+  sweep()
   // Everything here comes back from the servers, so it stays out of Time Machine.
   if (process.platform === 'darwin') execFile('tmutil', ['addexclusion', dir], () => {})
 }
@@ -120,6 +127,7 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
 export function close() {
   db?.close()
   db = null
+  closeSources()
 }
 
 export const isOpen = () => Boolean(db)
@@ -410,6 +418,52 @@ export function putImages(accountId, path, images) {
   })
 }
 
+/** The UIDs of up to `limit` messages of a folder since `since` not yet kept as they came, newest first. */
+export function wantingSources(accountId, path, since, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND source IS NULL AND date >= ? ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, since, limit)
+    .map((r) => r.uid)
+}
+
+/** Keeps messages as they came, `sources` mapping UIDs to their bytes, or to null for one not to keep, which isn't asked for again. */
+export function putSources(accountId, path, sources) {
+  if (!db || !sources.size) return
+  const set = db.prepare('UPDATE messages SET source = ?, source_bytes = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() =>
+    sources.forEach((bytes, uid) => {
+      const kept = bytes ? writeSource(bytes) : { name: '', bytes: null }
+      set.run(kept.name, kept.bytes, accountId, path, uid)
+    }),
+  )
+}
+
+/** Whether the copy keeps a message as it came. */
+export const hasSource = (accountId, path, uid) => Boolean(db?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)?.source)
+
+/** A message as it came, as the copy keeps it; null where it doesn't. */
+export function keptSource(accountId, path, uid) {
+  const name = db?.prepare('SELECT source FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)?.source
+  return name ? readSource(name) : null
+}
+
+/** The bytes the messages kept as they came take, to keep them within what the copy may use; a file several rows name counts once. */
+export const sourceBytes = () => db?.prepare("SELECT coalesce(sum(source_bytes), 0) AS n FROM (SELECT DISTINCT source, source_bytes FROM messages WHERE source <> '')").get().n ?? 0
+
+/** Lets go of the messages kept as they came of mail older than `since`, which are then not wanted again. */
+export function dropOldSources(since) {
+  if (!db) return
+  db.prepare('UPDATE messages SET source = NULL, source_bytes = NULL WHERE date < ? AND source IS NOT NULL').run(since)
+  sweep()
+}
+
+/** Lets go of the files of messages kept as they came that no message names any more, as when it left the folder; returns how many. */
+export function sweep() {
+  if (!db) return 0
+  return sweepSources(new Set(db.prepare("SELECT DISTINCT source FROM messages WHERE source <> ''").all().map((r) => r.source)))
+}
+
 /** The images kept of a message, by Content-ID. */
 const imagesOf = (rowid) => new Map(db.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid).map((r) => [r.cid, r]))
 
@@ -563,7 +617,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;

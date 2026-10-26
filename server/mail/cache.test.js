@@ -1,4 +1,4 @@
-import { mkdtempSync, statSync } from 'node:fs'
+import { mkdtempSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -290,15 +290,17 @@ describe('the copy of mail', () => {
     expect([...cache.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
   })
 
-  it('starts again when the copy was made by another version, older or newer', () => {
-    for (const version of [13, 999]) {
-      cache.put('a', 'INBOX', [record({ uid: 1 })])
+  it('starts again when the copy was made by another version, older or newer, and lets go of the messages it kept as they came', () => {
+    for (const version of [14, 999]) {
+      cache.put('a', 'INBOX', [record({ uid: 1, attachment: true })])
+      cache.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Kept\r\n\r\nHi\r\n')]]))
       cache.close()
       const db = new DatabaseSync(join(dir, 'mail.db'))
       db.exec(`PRAGMA user_version = ${version}`)
       db.close()
       cache.open(dir)
       expect(cache.uids('a', 'INBOX')).toEqual([])
+      expect(readdirSync(join(dir, 'sources'))).toEqual([])
     }
     cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
     expect(search('fresh')).toEqual(['Fresh'])
@@ -551,6 +553,35 @@ describe('attachments in the copy', () => {
       ['a:INBOX:3', []],
       ['a:INBOX:1', []],
     ])
+  })
+
+  it('keeps recent mail as it came, carried with it when it moves, and lets go of it once old or gone', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, attachment: true, date: '2026-10-01T10:00:00.000Z' }),
+      record({ uid: 2, attachment: true, date: '2026-10-02T10:00:00.000Z' }),
+      record({ uid: 3, attachment: true, date: '2026-01-01T10:00:00.000Z' }),
+      record({ uid: 4, date: '2026-10-03T10:00:00.000Z' }),
+    ])
+    expect(cache.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4, 2, 1])
+    const plan = Buffer.from('Subject: Plan\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nSee attached.\r\n--b--\r\n')
+    // One too large to keep isn't asked for again.
+    cache.putSources('a', 'INBOX', new Map([[2, plan], [1, null]]))
+    expect(cache.wantingSources('a', 'INBOX', '2026-09-01T00:00:00.000Z', 10)).toEqual([4])
+    expect([cache.keptSource('a', 'INBOX', 2)?.equals(plan), cache.hasSource('a', 'INBOX', 1), cache.keptSource('a', 'INBOX', 4)]).toEqual([true, false, null])
+    expect(cache.sourceBytes()).toBeGreaterThan(0)
+    // Moved, the file goes with it, and counts once while both name it.
+    const bytes = cache.sourceBytes()
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 8 }], { keep: true })
+    expect([cache.keptSource('a', 'Archive', 8)?.equals(plan), cache.sourceBytes()]).toEqual([true, bytes])
+    cache.remove('a', 'INBOX', [2])
+    expect(cache.sweep()).toBe(0)
+    cache.remove('a', 'Archive', [8])
+    expect([cache.sweep(), readdirSync(join(dir, 'sources'))]).toEqual([1, []])
+    // Older than kept, it goes.
+    cache.put('a', 'INBOX', [record({ uid: 5, attachment: true, date: '2026-10-05T10:00:00.000Z' })])
+    cache.putSources('a', 'INBOX', new Map([[5, plan]]))
+    cache.dropOldSources('2026-10-06T00:00:00.000Z')
+    expect([cache.keptSource('a', 'INBOX', 5), readdirSync(join(dir, 'sources')), cache.sourceBytes()]).toEqual([null, [], 0])
   })
 })
 

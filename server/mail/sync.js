@@ -24,6 +24,9 @@ const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless 
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
 const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
+const SOURCES = 200 // messages per sync of a folder kept as they came, as for HTML
+const SOURCES_TOTAL = 5 * 1024 * 1024 * 1024 // the most all of them may come to, gzipped; past it no more are fetched
+const ORIGINALS_DAYS = 90 // how far back mail is kept as it came unless Settings → Advanced says otherwise
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
 const EVERY = 5 * 60_000
@@ -154,6 +157,22 @@ export function keptSince(now = Date.now()) {
 
 /** Lets go of the text, HTML and images kept of mail older than Settings → Advanced keeps, as when it was made shorter. */
 export const trimMail = () => cache.dropOld(keptSince())
+
+/**
+ * The moment from which on mail is kept as it came, so it opens offline in full, attachments and all: Settings →
+ * Advanced's days, else ORIGINALS_DAYS, and no further back than text and HTML are kept, which are worked out from it;
+ * null where it says 0, to keep none.
+ */
+export function originalsSince(now = Date.now()) {
+  const days = Number(settings().keepOriginals ?? ORIGINALS_DAYS)
+  if (days === 0) return null
+  const since = new Date(now - (Number.isFinite(days) && days > 0 ? days : ORIGINALS_DAYS) * 24 * 3600_000).toISOString()
+  const kept = keptSince(now)
+  return since > kept ? since : kept
+}
+
+/** Lets go of the mail kept as it came older than Settings → Advanced keeps, or all of it where it keeps none. */
+export const trimOriginals = () => cache.dropOldSources(originalsSince() ?? new Date(8.64e15).toISOString())
 
 /** The day from which on plain text is kept, as search reads one: older mail's words are the server's to find. */
 export function textSince(now = new Date()) {
@@ -289,6 +308,7 @@ async function unchanged(account, syncer, client, path) {
   if (cache.wantingBodies(account.id, path, keptSince(), 1).length) return false
   if (cache.wantingHtml(account.id, path, keptSince(), 1).length) return false
   if (cache.imageBytes() < IMAGES_TOTAL && cache.wantingImages(account.id, path, keptSince(), 1).length) return false
+  if (originalsSince() && cache.sourceBytes() < SOURCES_TOTAL && cache.wantingSources(account.id, path, originalsSince(), 1).length) return false
   if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
   // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
@@ -333,16 +353,20 @@ async function sync(account, syncer, path) {
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
+  // The newest mail whole, with its text, HTML, images and files from it; older mail's piece by piece.
+  const sources = await recentSources(account, syncer, path)
   const bodies = await recentBodies(account, syncer, path)
   const html = await recentHtml(account, syncer, path)
   const images = await recentImages(account, syncer, path)
   const files = await attachedFiles(account, syncer, path)
   const zones = await senderZones(account, syncer, path)
+  // Messages that left the folder leave their files behind.
+  if (gone.length || !found.state) cache.sweep()
   const changes = gone.length + wanted.length + flags
-  if (changes || bodies || html || images || files || zones) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones })
+  if (changes || bodies || html || images || files || zones || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones, sources })
   // New HTML can give rows a page to point to and a better preview.
   if (changes || html) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES) soon(account, path)
+  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || sources === SOURCES) soon(account, path)
   return changes
 }
 
@@ -461,6 +485,32 @@ async function recentImages(account, syncer, path) {
     const fetch = (client, uids) => mail.imagesOf(client, uids.map((uid) => of.get(uid)))
     await eachKept(account, syncer, path, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(account.id, path, images))
     done += wanting.length
+  }
+  return done
+}
+
+/**
+ * Fetches recent messages as they came, up to SOURCES of them, for them to open offline in full, and keeps their text,
+ * HTML, images and attachments' names worked out from them, which the fetches of each then find kept; returns how many.
+ * They come first in a sync round, for the days Settings → Advanced says, and stop at SOURCES_TOTAL; a message too large
+ * to keep gets its pieces the other way.
+ */
+async function recentSources(account, syncer, path) {
+  const since = originalsSince()
+  let done = 0
+  while (since && done < SOURCES && cache.sourceBytes() < SOURCES_TOTAL) {
+    const uids = cache.wantingSources(account.id, path, since, Math.min(50, SOURCES - done))
+    if (!uids.length) break
+    const whole = async (m) => ({ source: m.source, ...(await mail.piecesOf(m)) })
+    await eachKept(account, syncer, path, uids, mail.sourcesOf, whole, null, (kept) => {
+      cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
+      const of = (piece) => new Map([...kept].filter(([, m]) => m).map(([uid, m]) => [uid, m[piece]]))
+      cache.putBodies(account.id, path, of('body'))
+      cache.putHtml(account.id, path, of('html'))
+      cache.putImages(account.id, path, of('images'))
+      cache.putFiles(account.id, path, of('files'))
+    })
+    done += uids.length
   }
   return done
 }

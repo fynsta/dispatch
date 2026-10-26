@@ -1,0 +1,22 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Rail Tickets <tickets@test.local>",
+      "subject": "Your ticket to Hamburg",
+      "text": "Hello Mila,\n\nyour ticket and seat reservation for Friday are attached. Show the ticket on board.\n\nHave a good trip.",
+      "minutesAgo": 30,
+      "attachments": [
+        { "filename": "Ticket Frankfurt-Hamburg.pdf", "text": "ICE 578, Friday, coach 7, seat 64" },
+        { "filename": "Seat reservation.pdf", "text": "Coach 7, seat 64" }
+      ]
+    }
+  ]
+}
