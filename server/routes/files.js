@@ -13,7 +13,7 @@ import { language, t } from '../words.js'
 
 /**
  * Mail as files: a message’s source, .eml, mbox, importing, attachments, printing and PDFs.
- * @param {any} app
+ * @param {import('../api/files.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function filesRoutes(app, { broadcast, desktop, page }) {

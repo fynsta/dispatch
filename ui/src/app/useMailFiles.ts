@@ -65,7 +65,7 @@ export function useMailFiles({
     try {
       const messages = await Promise.all(printable.messages.map((m) => bodies.get(m)))
       const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: printable.images(summary, messages[i]) })))
-      if (as === 'print') return void (await api('print', { ...page, title: subject }))
+      if (as === 'print') return void (await call('POST /api/print', { ...page, title: subject }))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(await apiFile('pdf', page))
       link.download = pdfName(subject)
@@ -138,7 +138,7 @@ export function useMailFiles({
         }
         return
       }
-      const saved = await api<{ folder?: string; files: string[] }>('attachments/save', { account: summary.accountId, folder: summary.folder, uid: summary.uid })
+      const saved = await call('POST /api/attachments/save', { account: summary.accountId, folder: summary.folder, uid: summary.uid })
       if (saved.folder) notify(tn(saved.files.length, 'Saved {n} file to {folder}', 'Saved {n} files to {folder}', { folder: saved.folder }))
     } catch (e) {
       notify((e as Error).message)

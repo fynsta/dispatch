@@ -1,6 +1,6 @@
 import { Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, query, type Summary } from '../api'
+import { call, type Summary } from '../api'
 import { t } from '../i18n'
 
 // More than this is cut short on screen; Copy takes all of it.
@@ -13,7 +13,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    api<{ source: string }>(`source?${query({ account: summary.accountId, folder: summary.folder, uid: summary.uid })}`)
+    call('GET /api/source', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
       .then((r) => setText(r.source))
       .catch((e) => setError(e.message))
   }, [summary.id])

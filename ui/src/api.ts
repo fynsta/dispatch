@@ -220,7 +220,7 @@ export const mboxUrl = (of: { account: string; folder: string; name: string }, k
  */
 export function mboxOf(messages: Summary[], name: string, key?: string) {
   const selection = crypto.randomUUID()
-  const ready = api('mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
+  const ready = call('POST /api/mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
   return { url: `${key ? location.origin : ''}/api/mbox?${query({ selection, name, ...(key ? { key } : { token }) })}`, ready }
 }
 
@@ -228,7 +228,7 @@ export function mboxOf(messages: Summary[], name: string, key?: string) {
  * Imports a file of mail, .eml, .emlx, mbox, or Outlook's .pst or .olm, into a folder; says how many messages went in,
  * were there already or were refused, and for Outlook's, the folder made for it and the one in it that took the most.
  */
-export async function importMail(account: string, folder: string, file: File): Promise<{ imported: number; skipped: number; failed: number; folder?: string; shown?: string }> {
+export async function importMail(account: string, folder: string, file: File): Promise<Answer<'POST /api/import'>> {
   const response = await fetch(`/api/import?${query({ account, folder, name: file.name })}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: file })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`)
