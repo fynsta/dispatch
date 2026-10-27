@@ -84,7 +84,7 @@ describe('words', () => {
     // A sync of an account taken away ends with it, caught in the syncer, and never shown.
     'mail/sync.js: The sync was stopped.',
     // The page people book through asks for its times; bookpage.js speaks to them, in their browser's language.
-    'index.js: This link is closed.',
+    'calendar/bookingapp.js: This link is closed.',
   ])
   it('words every error the server gives through t', () => {
     const bare = SOURCES.flatMap(([file, source]) =>
