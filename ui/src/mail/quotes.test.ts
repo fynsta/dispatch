@@ -20,6 +20,15 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(html))).toBe('Approved.')
   })
 
+  it('hides an Outlook reply with an unmarked German header and a nested older quote', () => {
+    const html = `<div class="WordSection1"><p>Vielen Dank für die Rückmeldung.</p><p>Freundliche Grüsse</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p><b><span lang="DE">Von:</span></b><span lang="DE"> Anna &lt;anna@example.org&gt;<br><b>Gesendet:</b> Montag, 26. Oktober 2026 14:11<br><b>An:</b> Team<br><b>Betreff:</b> Re: Wohnung</span></p></div><p>Danke für die Bearbeitung.</p><p>On Mon, Team wrote:</p><blockquote style="border-left:solid #CCC 1.0pt">The original message.</blockquote></div>`
+    expect(shown(trimQuote(html))).toBe('Vielen Dank für die Rückmeldung.Freundliche Grüsse')
+    const japanese = html.replace('Von:', '差出人:').replace('Gesendet:', '送信日時:').replace('An:', '宛先:').replace('Betreff:', '件名:')
+    expect(shown(trimQuote(japanese))).toBe('Vielen Dank für die Rückmeldung.Freundliche Grüsse')
+    expect(trimQuote(html, 'WG: Wohnung')).toBeNull()
+    expect(trimQuote(html.replace('<p>Vielen Dank für die Rückmeldung.</p><p>Freundliche Grüsse</p>', ''))).toBeNull()
+  })
+
   it('keeps a reply written between the lines of its quote, or below it', () => {
     expect(trimQuote(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toBeNull()
     expect(trimQuote(`<blockquote type="cite">Lunch?</blockquote><p>Yes, at noon.</p>`)).toBeNull()
@@ -33,6 +42,8 @@ describe('trimQuote', () => {
 
   it('leaves mail without a quote alone', () => {
     expect(trimQuote('<p>Hello <b>there</b></p>')).toBeNull()
+    expect(trimQuote('<p>Details:</p><div style="border-top:1px solid"><b>From:</b> Anna<br><b>Subject:</b> Budget</div><p>More details.</p>')).toBeNull()
+    expect(trimQuote('<p>Details:</p><div style="border-top:1px solid"><b>One:</b> A <b>Two:</b> B <b>Three:</b> C <b>Four:</b> D</div><p>More details.</p>')).toBeNull()
   })
 })
 

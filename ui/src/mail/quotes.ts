@@ -15,22 +15,29 @@ const FORWARD_SUBJECT = /^\s*(?:fwd?|wg|tr|rv|enc)\s*:/i
 // The line before a quote that says whose it is, as "On Tue, Anna <anna@example.org> wrote:".
 const ATTRIBUTION = /:\s*$/
 const LONGEST_ATTRIBUTION = 300
+// Outlook sometimes drops the header's ID but keeps its ruled div, four bold labels and line breaks.
+const outlookHeader = (element: Element) => {
+  if (!/border-top\s*:/i.test(element.getAttribute('style') ?? '')) return false
+  const labels = [...element.querySelectorAll('b, strong')]
+  return labels.length === 4 && element.querySelectorAll('br').length >= 3 && labels.every((label) => /^[^:：\n]{1,30}[:：]$/.test(label.textContent?.trim() ?? ''))
+}
 
 /** HTML mail without the quote at its end, or null where it has none to hide. */
 export function trimQuote(html: string, subject = ''): string | null {
-  if (FORWARD_SUBJECT.test(subject) || !/gmail_quote|appendonsend|divRplyFwdMsg|moz-cite-prefix|yahoo_quoted|type=["']?cite/i.test(html)) return null
+  if (FORWARD_SUBJECT.test(subject) || !/gmail_quote|appendonsend|divRplyFwdMsg|moz-cite-prefix|yahoo_quoted|type=["']?cite|border-top\s*:/i.test(html)) return null
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const quote = doc.body.querySelector(QUOTES)
+  const quote = [...doc.body.querySelectorAll(`${QUOTES}, div[style]`)].find((element) => element.matches(QUOTES) || outlookHeader(element))
   if (!quote || FORWARDED.test(quote.textContent?.slice(0, LONGEST_ATTRIBUTION) ?? '')) return null
   let start: Element = quote
   // Its attribution goes with it; for Outlook, the line drawn above its header.
   const before = quote.previousElementSibling
-  if (before && (quote.matches(TO_THE_END) ? before.matches('hr, #appendonsend') : isAttribution(before))) start = before
+  const toTheEnd = quote.matches(TO_THE_END) || outlookHeader(quote)
+  if (before && (toTheEnd ? before.matches('hr, #appendonsend') : isAttribution(before))) start = before
   if (FORWARDED.test(start.textContent ?? '')) return null
   const range = doc.createRange()
   range.setStartBefore(start)
   range.setEndAfter(doc.body.lastChild!)
-  if (!quote.matches(TO_THE_END)) {
+  if (!toTheEnd) {
     const after = doc.createRange()
     after.setStartAfter(quote)
     after.setEndAfter(doc.body.lastChild!)
