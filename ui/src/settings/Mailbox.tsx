@@ -315,7 +315,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
     const { id, ...rule } = draft
     change(() => (id ? call('PUT /api/filters/:id', { id }, { accountId: account.id, rule }) : call('POST /api/filters', { accountId: account.id, rule })))
   }
-  const remove = (id: string) => change(() => call('DELETE /api/filters/:id', { id }, undefined, { account: account.id }))
+  const remove = (id: string) => change(() => call('DELETE /api/filters/:id', { id }, { account: account.id }))
 
   return (
     <section className="account-filters">

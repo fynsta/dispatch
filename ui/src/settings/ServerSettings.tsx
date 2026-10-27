@@ -47,7 +47,7 @@ export function ServerSettings() {
     setBusy(true)
     setError(null)
     try {
-      setState(await call('DELETE /api/server', {}, { anyway: anyway ? '1' : undefined }))
+      setState(await call('DELETE /api/server', { anyway }))
       setStuck(false)
     } catch (e) {
       setError((e as Error).message)

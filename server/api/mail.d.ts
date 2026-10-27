@@ -220,8 +220,7 @@ export type Routes = {
   'GET /api/filters': { query: { account: string }; answer: Filters }
   'POST /api/filters': { body: { accountId: string; rule: Pick<Filter, 'when' | 'then'> }; answer: Filters }
   'PUT /api/filters/:id': { body: { accountId: string; rule: Pick<Filter, 'when' | 'then'> }; answer: Filters }
-  // No body, but its place comes before the query's in `call`.
-  'DELETE /api/filters/:id': { body: Record<string, never>; query: { account: string }; answer: Filters }
+  'DELETE /api/filters/:id': { body: { account: string }; answer: Filters }
   // `cursor`, a page's Cursor as JSON; `deep: '1'` asks the servers where the copy found all it could (Page's `deeper`).
   'GET /api/messages': { query: View & { order?: ListOrder; deep?: string; cursor?: string }; answer: Page }
   // `more` where an account has more than the most it gives.

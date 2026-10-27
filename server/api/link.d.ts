@@ -64,7 +64,7 @@ export type Routes = {
   // On the Mac, for Settings → Dispatch server. Linking and unlinking are refused in words, unlinking with `anyway` not.
   'GET /api/server': { answer: ServerState }
   'POST /api/server': { body: { url: string; token: string }; answer: ServerState }
-  'DELETE /api/server': { body: Record<string, never>; query: { anyway?: '1' }; answer: ServerState }
+  'DELETE /api/server': { body: { anyway?: boolean }; answer: ServerState }
   // '' takes the public address away; `answers`: whether a Dispatch server's booking pages answered at it.
   'PUT /api/server/public': { body: { address: string }; answer: { public: string | null; answers: boolean | null } }
   'GET /api/booking': { answer: BookingState }

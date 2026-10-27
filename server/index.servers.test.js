@@ -374,7 +374,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(moved.start).toBe(later(2))
     await eventually(async () => (await delivered(`to:${guest}`)).length === 2)
 
-    await api(`event?${query({ id: moved.id })}`, undefined, 'DELETE')
+    await api('event', { id: moved.id }, 'DELETE')
     expect((await api(`occurrences?${span}`)).filter((o) => o.calendar === home.id)).toEqual([])
     const cancelled = await eventually(async () => (await delivered(`to:${guest}`)).find((m) => m.Subject === 'Cancelled: Planning'))
     expect(await deliveredRaw(cancelled.ID)).toMatch(/method=CANCEL/i)

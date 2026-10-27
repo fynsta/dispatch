@@ -831,7 +831,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           }
           const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
           const go = (w: Which) =>
-            call('DELETE /api/event', {}, { id: o.id, which: w })
+            call('DELETE /api/event', { id: o.id, which: w })
               .then(() => {
                 notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
                 how?.then?.()

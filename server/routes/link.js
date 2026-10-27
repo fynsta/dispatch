@@ -29,7 +29,7 @@ export function linkRoutes(app, { broadcast, calendarOn, forgetAccount, host, sy
   })
   app.delete('/api/server', async (req, res) => {
     try {
-      await link.unlink({ anyway: req.query.anyway === '1' })
+      await link.unlink({ anyway: req.body.anyway === true })
       res.json(link.status())
     } catch (error) {
       res.status(502).json({ error: error.message })

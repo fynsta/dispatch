@@ -120,14 +120,15 @@ async function api<T = unknown>(path: string, body?: unknown, method = body === 
 
 /**
  * Calls a route by its name as the server has it, 'PATCH /api/tasks/:id' (server/api/routes.d.ts), with what its path's
- * parts are, if it has some, then its body, or for a GET its query; resolves to what it answers.
+ * parts are, if it has some, then for a GET its query, else its body; resolves to what it answers.
  */
 export function call<K extends keyof All>(route: K, ...args: Args<K>): Promise<Answer<K>> {
   const [method] = route.split(' ')
   const given: unknown[] = [...args]
   const at = where(route, (/:\w/.test(route) ? given.shift() : {}) as Record<string, string>)
-  const [body, asked] = (method === 'GET' ? [undefined, given[0]] : [given[0] ?? {}, given[1]]) as [unknown, Record<string, string | number | undefined> | undefined]
-  return api(asked ? `${at}?${query(asked)}` : at, body, method)
+  if (method !== 'GET') return api(at, given[0] ?? {}, method)
+  const asked = given[0] as Record<string, string | number | undefined> | undefined
+  return api(asked ? `${at}?${query(asked)}` : at, undefined, method)
 }
 
 /** A route's address under /api/, its path's parts filled in. */

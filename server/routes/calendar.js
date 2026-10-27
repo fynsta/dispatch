@@ -150,7 +150,7 @@ export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
   })
 
   app.delete('/api/event', async (req, res) => {
-    const { id, which } = req.query
+    const { id, which } = req.body
     await calendars.remove(String(id), { which: WHICH.includes(which) ? which : 'all' })
     res.json({})
   })

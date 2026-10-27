@@ -742,9 +742,9 @@ export class FakeServer {
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }) } : o))
       return {}
     },
-    'DELETE event': ({ params }) => {
-      this.changed.push({ deleted: params.get('id'), which: params.get('which') })
-      this.occurrences = this.occurrences.filter((o) => o.id !== params.get('id'))
+    'DELETE event': ({ body }) => {
+      this.changed.push({ deleted: body.id, which: body.which ?? null })
+      this.occurrences = this.occurrences.filter((o) => o.id !== body.id)
       return {}
     },
     'POST event/answer': ({ body }) => {

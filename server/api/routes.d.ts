@@ -25,7 +25,8 @@ import type { Routes as Voice } from './voice.js'
 export type All = Accounts & Ai & Calendar & Compose & Desktop & Feeds & Files & Later & Link & Mail & People & Settings & Tasks & Trust & Voice
 
 /**
- * A route: `body`, what is posted to it as JSON; `query`, what its address asks, each a string; `answer`, the JSON it
+ * A route: `body`, what is posted to it as JSON; `query`, what a GET's address asks, each a string (another method takes
+ * a body, but for a route posted as bytes, such as POST /api/import); `answer`, the JSON it
  * answers with, or for one that answers otherwise (a file, a stream), what `call` can't read: `Elsewhere`; `lines`, for
  * one that answers lines of JSON as they come, what each is, as `apiStream` and `apiLines` read them.
  */
@@ -73,9 +74,9 @@ export type Body<K extends keyof All> = All[K] extends { body: infer B } ? B : n
 /** The routes that answer lines as they come, and what each line is. */
 export type Streams = { [K in keyof All]: All[K] extends { lines: unknown } ? K : never }[keyof All]
 export type Lines<K extends keyof All> = All[K] extends { lines: infer L } ? L : never
-/** What `call` is given after a route's name: what its path's parts are, if it has some, then its body or its query. */
+/** What `call` is given after a route's name: what its path's parts are, if it has some, then a GET's query or its body. */
 export type Args<K extends keyof All> = [
   ...(Names<K> extends never ? [] : [params: Params<K>]),
-  ...(All[K] extends { body: infer B } ? (Record<string, never> extends B ? [body?: B] : [body: B]) : []),
-  ...(All[K] extends { query: infer Q } ? (Record<string, never> extends Q ? [query?: Q] : [query: Q]) : []),
+  ...(K extends `GET ${string}` ? Given<All[K], 'query'> : Given<All[K], 'body'>),
 ]
+type Given<T, F extends string> = T extends { [P in F]: infer I } ? (Record<string, never> extends I ? [I?] : [I]) : []

@@ -119,7 +119,7 @@ export type Routes = {
   // `id`: the occurrence it shows as at once, null when it shows in no span kept.
   'POST /api/event': { body: Partial<EventDraft> & { calendar: string }; answer: { id: string | null } }
   'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which }; answer: {} }
-  'DELETE /api/event': { body: Record<string, never>; query: { id: string; which?: Which }; answer: {} }
+  'DELETE /api/event': { body: { id: string; which?: Which }; answer: {} }
   'POST /api/event/answer': { body: { id: string; answer: Rsvp }; answer: { answer: Rsvp } }
 }
 export type App = AppOf<Routes>

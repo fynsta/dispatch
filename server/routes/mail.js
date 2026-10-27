@@ -97,7 +97,7 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
 
   app.put('/api/filters/:id', async (req, res) => res.json(await mailbox.saveFilter(getAccount(req.body.accountId), req.body.rule, req.params.id)))
 
-  app.delete('/api/filters/:id', async (req, res) => res.json(await mailbox.deleteFilter(getAccount(req.query.account), req.params.id)))
+  app.delete('/api/filters/:id', async (req, res) => res.json(await mailbox.deleteFilter(getAccount(req.body.account), req.params.id)))
 
   // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
