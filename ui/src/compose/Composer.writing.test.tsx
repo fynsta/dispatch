@@ -609,6 +609,25 @@ describe('write with AI', () => {
     expect(asked.replying).toBe(false)
   })
 
+  // The server refuses to write with mail of an account left out of AI, which it knows by these; without them a reply
+  // from another account sent that mail's quote to the model.
+  it('names the mail a reply answers and a forward passes on, for the server to keep mail left out of AI from the model', async () => {
+    const { server } = open({ text: '', inReplyTo: '<m1@work.org>', quote: '<p>The budget is 5 million</p>' }, { ai: true })
+    server.on('POST ai/write', () => new Response('{"text":"Thanks."}\n'))
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
+    expect(server.requests('POST ai/write')[0].body).toMatchObject({ inReplyTo: '<m1@work.org>' })
+    cleanup()
+
+    const forward = open({ text: '', forwarding: '<m2@work.org>', forward: true, quote: '<p>The budget is 5 million</p>' }, { ai: true })
+    forward.server.on('POST ai/write', () => new Response('{"text":"See below."}\n'))
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(forward.server.requests('POST ai/write')).toHaveLength(1))
+    expect(forward.server.requests('POST ai/write')[0].body).toMatchObject({ forwarding: '<m2@work.org>' })
+  })
+
   it('says so when the model wrote nothing, keeping the line open and the text as it was', async () => {
     const { server } = open({ text: 'Hello Anna.' }, { ai: true })
     server.on('POST ai/write', () => new Response('{"text":"  "}\n'))

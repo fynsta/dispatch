@@ -297,9 +297,10 @@ export function Composer(props: Props) {
     setRunning(true)
     setWriteError(null)
     try {
-      const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
-      const original = quote || !(inReplyTo || draft.forwarding || draft.forward) ? '' : quotedBelow(before)
-      const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding } = draft
+      const original = quote || !(inReplyTo || forwarding || draft.forward) ? '' : quotedBelow(before)
+      // The mail it answers or passes on, by which the server keeps mail of an account left out of AI from the model.
+      const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), ...(inReplyTo && { inReplyTo }), ...(forwarding && { forwarding }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('POST /api/ai/write', asked, stop.signal, (text) => {
         if (!text) return
         written += text
