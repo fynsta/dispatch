@@ -8,6 +8,8 @@ export const ROLE_NAMES: Record<string, string> = {
   sent: phrase('Sent'),
   drafts: phrase('Drafts'),
   snoozed: phrase('Snoozed'),
+  // Gmail's, what it sorts as important by itself.
+  important: phrase('Important'),
   archive: phrase('Done'),
   all: phrase('All mail'),
   spam: phrase('Spam'),
@@ -35,7 +37,7 @@ const BUILT_IN_NAMES: Record<string, string> = {
 /** A role's name in the language shown, such as Sent for every account's sent mail. */
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // The order the sidebar lists them in, as Gmail and Outlook do.
-const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
+const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
 export { GMAIL_OWN } from '../../../server/mail/foldernames.js'
 

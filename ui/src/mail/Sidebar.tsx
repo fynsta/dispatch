@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { Bookmark, CalendarDays, Check,ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
@@ -25,6 +25,7 @@ const ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
   starred: Star,
   snoozed: Clock,
+  important: Bookmark,
   drafts: FileText,
   sent: Send,
   archive: Check,

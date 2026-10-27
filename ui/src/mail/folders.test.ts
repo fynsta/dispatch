@@ -32,8 +32,13 @@ describe('sidebarFolders', () => {
   })
 
   it('starts a tree with a folder in one that is not listed, or that has a role', () => {
-    const list = [folder('INBOX', 'inbox'), folder('INBOX.Receipts', null, 'INBOX'), folder('[Gmail]/Important', null, '[Gmail]')]
-    expect(listed(list)).toEqual(['Inbox', 'Important', 'Receipts'])
+    const list = [folder('INBOX', 'inbox'), folder('INBOX.Receipts', null, 'INBOX'), folder('Clients/Acme', null, 'Clients')]
+    expect(listed(list)).toEqual(['Inbox', 'Acme', 'Receipts'])
+  })
+
+  it('lists Gmail’s Important among the folders with a role, after Snoozed, named in the language shown', () => {
+    const list = [folder('INBOX', 'inbox'), folder('[Gmail]/Sent Mail', 'sent', '[Gmail]'), folder('[Gmail]/Wichtig', 'important', '[Gmail]'), folder('Clients'), folder('[Gmail]/Starred', 'starred', '[Gmail]'), folder('[Gmail]/Zurückgestellt', 'snoozed', '[Gmail]')]
+    expect(listed(list)).toEqual(['Inbox', 'Starred', 'Snoozed', 'Important', 'Sent', 'Clients'])
   })
 
   it('keeps the order folders were dragged into among those beside them, with new ones after', () => {

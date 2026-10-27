@@ -72,9 +72,10 @@ if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 // it, and in Starred when starred. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
 // `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `ics` (an invitation: { summary, start,
 // minutes, location, organizer }), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
-// `draft` and `sent` (the account's own, in Drafts or Sent).
+// `draft` and `sent` (the account's own, in Drafts or Sent), `important` (in Gmail's Important).
 const hostsOf = {
-  google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, ...labels.map((l) => ({ path: l.name }))] }),
+  // Gmail marks Important \Important, which ImapFlow gives no special use.
+  google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, { path: '[Gmail]/Important', flags: ['\\HasNoChildren', '\\Important'] }, ...labels.map((l) => ({ path: l.name }))] }),
   microsoft: accounts.some((a) => a.kind === 'microsoft') ? new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS }) : null,
 }
 // Outlook opens a mailbox for whoever signs in as its own address, and a shared mailbox for its members; any other
@@ -122,8 +123,8 @@ for (const m of seed.messages ?? []) {
   }
   const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']
   // As Gmail does, a draft has its label but no \\Draft flag.
-  const all = host.add('[Gmail]/All Mail', { source, flags: flags.filter((f) => f !== '\\Draft'), labels: [...own, ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
-  for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : [])]) host.put(path, all)
+  const all = host.add('[Gmail]/All Mail', { source, flags: flags.filter((f) => f !== '\\Draft'), labels: [...own, ...(m.important ? ['\\Important'] : []), ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
+  for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : []), ...(m.important ? ['[Gmail]/Important'] : [])]) host.put(path, all)
 }
 
 // The tests' platform (test/platform.js): a throwaway data folder, given to the server before the accounts are saved there.

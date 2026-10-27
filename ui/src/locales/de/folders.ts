@@ -4,6 +4,7 @@ export default {
   Sent: 'Gesendet',
   Drafts: 'Entwürfe',
   Snoozed: 'Zurückgestellt',
+  Important: 'Wichtig',
   Done: 'Erledigt',
   'All mail': 'Alle Nachrichten',
   Spam: 'Spam',
