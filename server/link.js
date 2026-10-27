@@ -51,7 +51,9 @@ let timer = null
 let ticking = null
 let again = false
 let events = null // the stream of the server's news, while linked
+/** @type {import('./api/link.js').Job[]} */
 let remote = [] // the server's jobs, as last fetched
+/** @type {{ reachable: boolean | null, error: string | null, at: string | null }} */
 let state = { reachable: null, error: null, at: null }
 
 export const linked = () => Boolean(settings().server?.url) && hasSecret(TOKEN)
@@ -185,7 +187,10 @@ export function bookingDefaults() {
   }
 }
 
-/** What the server is handed of Settings → Booking: the settings with the defaults and this Mac's time zone, the link and the address. */
+/**
+ * What the server is handed of Settings → Booking: the settings with the defaults and this Mac's time zone, the link and the address.
+ * @returns {import('./api/link.js').BookingHanded}
+ */
 function bookingHanded() {
   if (!bookable()) return { settings: null }
   const { settings: own = {}, personal } = bookingSettings()
@@ -283,7 +288,10 @@ export async function unlink({ anyway = false } = {}) {
   emit({ type: 'scheduled' })
 }
 
-/** For Settings: the server, whether it answers, and what still waits on this Mac for it. */
+/**
+ * For Settings: the server, whether it answers, and what still waits on this Mac for it.
+ * @returns {import('./api/link.js').ServerState}
+ */
 export function status() {
   if (!linked()) return { linked: false }
   return {

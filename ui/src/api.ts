@@ -15,7 +15,7 @@ export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Tem
 export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
 export type { Feed, Imported } from '../../server/api/feeds.js'
 export type { Reminder, Scheduled } from '../../server/api/later.js'
-export type { BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'
+export type { BookingChanges, BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'
 export type {
   Audience,
   AutoReply,

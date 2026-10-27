@@ -13,7 +13,7 @@ import { misfit, servers } from './shared.js'
 
 /**
  * A Dispatch server of the user’s own: linking to it from the Mac, what it is handed on the server, booking.
- * @param {any} app
+ * @param {import('../api/link.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function linkRoutes(app, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }) {

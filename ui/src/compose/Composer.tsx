@@ -858,7 +858,7 @@ export function Composer(props: Props) {
   async function discarded() {
     done.current = true
     const copy = kept ? call('POST /api/drafts/discard', { ...saved.current, kept }) : saving.current.then(() => saved.current && call('POST /api/drafts/discard', saved.current))
-    const links = shared.current.map((id) => api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE'))
+    const links = shared.current.map((id) => call('DELETE /api/booking/links/:id', { id }))
     // In a window of its own, which closes with it, once the server has them.
     const asked = Promise.all([copy, ...links, unkeep()]).catch(() => {})
     if (windowed) await asked

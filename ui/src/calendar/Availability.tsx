@@ -43,7 +43,7 @@ export function Availability({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([api<BookingState>('booking'), call('GET /api/calendars/writable')])
+    Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable')])
       .then(([state, writable]) => {
         if (!state.available) return setError(t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.'))
         setCalendars(writable)
@@ -56,7 +56,7 @@ export function Availability({
   useEffect(() => {
     if (!lengths) return
     setTimes(null)
-    api<FreeTimes>(`booking/free?length=${length}${calendar ? `&calendar=${encodeURIComponent(calendar)}` : ''}`)
+    call('GET /api/booking/free', { length: String(length), calendar: calendar ?? undefined })
       .then(setTimes)
       .catch((e) => setError(e.message))
   }, [length, lengths, calendar])
@@ -96,7 +96,7 @@ export function Availability({
     setBusy(true)
     setError(null)
     try {
-      const link = await api<BookingLink>('booking/links', { length, days: offered.map((d) => d.key), to, calendar })
+      const link = await call('POST /api/booking/links', { length, days: offered.map((d) => d.key), to, calendar })
       // Copied alone, the link is what goes wherever it is pasted; with the times, a line to go with them.
       const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
       if (asText) {

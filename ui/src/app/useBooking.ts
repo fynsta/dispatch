@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type BookingLink, type BookingState } from '../api'
+import { call, type BookingLink, type BookingState } from '../api'
 import { locale, t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
@@ -12,7 +12,7 @@ export function useBooking({ notify, setOverlay, openSettings }: Pick<Shared, 'n
   const [booking, setBooking] = useState<BookingState | null>(null)
   const [shareRequest, setShareRequest] = useState(0)
   const refreshBooking = () =>
-    api<BookingState>('booking')
+    call('GET /api/booking')
       .then((state) => setBooking((was) => (JSON.stringify(was) === JSON.stringify(state) ? was : state)))
       .catch(() => {})
   useEffect(() => {
@@ -32,7 +32,7 @@ export function useBooking({ notify, setOverlay, openSettings }: Pick<Shared, 'n
   async function showBookingLinks() {
     let links: BookingLink[]
     try {
-      links = await api<BookingLink[]>('booking/links')
+      links = await call('GET /api/booking/links')
     } catch (e) {
       return notify((e as Error).message)
     }
@@ -46,7 +46,7 @@ export function useBooking({ notify, setOverlay, openSettings }: Pick<Shared, 'n
         ...named('Close the link to {who}, open until {until}', { who: link.to.join(', ') || link.id }, { until: until(link.until) }),
         group: t('Booking links'),
         run: () =>
-          api(`booking/links/${encodeURIComponent(link.id)}`, undefined, 'DELETE')
+          call('DELETE /api/booking/links/:id', { id: link.id })
             .then(() => notify(t('Closed the booking link')))
             .catch((e) => notify(e.message)),
       })),

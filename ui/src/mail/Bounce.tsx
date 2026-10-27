@@ -1,6 +1,6 @@
 import { MailX } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, type Bounce } from '../api'
+import { call, type Bounce } from '../api'
 import { phrase, t, tn } from '../i18n'
 import { when } from '../calendar/Invite'
 import { Note } from '../components/Note'
@@ -36,7 +36,7 @@ function useInvitation(bounce: Bounce, at?: string) {
   const asked = JSON.stringify({ recipients: bounce.recipients.map((r) => ({ address: r.address })), original: { uid: bounce.original?.uid ?? null }, at })
   useEffect(() => {
     let current = true
-    api<Bounce['invitation']>('bounce/invitation', JSON.parse(asked))
+    call('POST /api/bounce/invitation', JSON.parse(asked))
       .then((found) => current && setInvitation(found))
       .catch(() => {})
     return () => {
@@ -84,7 +84,7 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
     setCancelling(true)
     setError('')
     try {
-      await api('booking/cancel', { token: invitation!.booking, untold: bounce.recipients.map((r) => r.address) })
+      await call('POST /api/booking/cancel', { token: invitation!.booking!, untold: bounce.recipients.map((r) => r.address) })
       setCancelled(true)
     } catch (e) {
       setError((e as Error).message)

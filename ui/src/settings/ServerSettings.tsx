@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { api, type ServerState } from '../api'
+import { call, type ServerState } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { Hint } from './Settings'
@@ -22,7 +22,7 @@ export function ServerSettings() {
 
   // What it says changes as the Mac hands over and the server answers, so it is asked again while it shows.
   useEffect(() => {
-    const ask = () => api<ServerState>('server').then(setState).catch(() => {})
+    const ask = () => call('GET /api/server').then(setState).catch(() => {})
     ask()
     const timer = setInterval(ask, 5_000)
     return () => clearInterval(timer)
@@ -33,7 +33,7 @@ export function ServerSettings() {
     setBusy(true)
     setError(null)
     try {
-      setState(await api<ServerState>('server', { url, token }))
+      setState(await call('POST /api/server', { url, token }))
       setUrl('')
       setToken('')
     } catch (e) {
@@ -47,7 +47,7 @@ export function ServerSettings() {
     setBusy(true)
     setError(null)
     try {
-      setState(await api<ServerState>(`server${anyway ? '?anyway=1' : ''}`, undefined, 'DELETE'))
+      setState(await call('DELETE /api/server', {}, { anyway: anyway ? '1' : undefined }))
       setStuck(false)
     } catch (e) {
       setError((e as Error).message)
@@ -62,7 +62,7 @@ export function ServerSettings() {
     setBusy(true)
     setError(null)
     try {
-      const saved = await api<{ public: string | null; answers: boolean | null }>('server/public', { address: value }, 'PUT')
+      const saved = await call('PUT /api/server/public', { address: value })
       setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
       setAnswers(saved.answers)
       setAddress(null)

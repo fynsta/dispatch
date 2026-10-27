@@ -1,6 +1,6 @@
 import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, call, type BookingSettings as Settings, type BookingState, type CalendarInfo } from '../api'
+import { api, call, type BookingChanges, type BookingSettings as Settings, type BookingState, type CalendarInfo } from '../api'
 import { locale, t, tn } from '../i18n'
 import { Choice, Hint, Switch } from '../settings/Settings'
 
@@ -18,7 +18,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
   const [dayOff, setDayOff] = useState({ from: '', to: '' })
 
   const reload = () =>
-    api<BookingState>('booking')
+    call('GET /api/booking')
       .then(setState)
       .catch((e) => setError(e.message))
   useEffect(() => {
@@ -37,11 +37,11 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
     )
 
   const s = state.settings
-  async function save(changes: Partial<Settings> & { personal?: { open: boolean } }) {
+  async function save(changes: BookingChanges) {
     setError(null)
     setState((st) => (st?.available ? { ...st, settings: { ...st.settings, ...changes }, ...(changes.personal && { personal: { ...st.personal, ...changes.personal } }) } : st))
     try {
-      await api('booking', changes, 'PUT')
+      await call('PUT /api/booking', changes)
     } catch (e) {
       setError((e as Error).message)
       reload()
@@ -49,7 +49,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
   }
   async function renew() {
     setRenewing(false)
-    await api('booking/renew', {}).catch((e) => setError(e.message))
+    await call('POST /api/booking/renew').catch((e) => setError(e.message))
     reload()
   }
 
