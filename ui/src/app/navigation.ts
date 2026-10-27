@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { api, call, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
+import { call, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { msOf, type Occurrence } from '../calendar/calendar'

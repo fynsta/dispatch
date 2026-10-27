@@ -3,7 +3,7 @@ import { phrase } from './i18n'
 import type { Account } from '../../server/api/accounts.js'
 import type { StreamPart } from '../../server/api/ai.js'
 import type { Person, Summary } from '../../server/api/mail.js'
-import type { All, Answer, Args } from '../../server/api/routes.js'
+import type { All, Answer, Args, Body, Lines, Params, Streams } from '../../server/api/routes.js'
 
 // What the routes are given and answer, as server/api/ has them, for the window's code to name.
 export type { Updates } from '../../server/events.js'
@@ -98,7 +98,8 @@ history.replaceState(
       : location.pathname,
 )
 
-export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+/** Asks the server at `path`, under /api/, as `call` names it. */
+async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
     headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
@@ -122,21 +123,27 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
  * parts are, if it has some, then its body, or for a GET its query; resolves to what it answers.
  */
 export function call<K extends keyof All>(route: K, ...args: Args<K>): Promise<Answer<K>> {
-  const [method, path] = route.split(' ')
+  const [method] = route.split(' ')
   const given: unknown[] = [...args]
-  const params = (/:\w/.test(path) ? given.shift() : {}) as Record<string, string>
-  const at = path.replace(/^\/api\//, '').replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
+  const at = where(route, (/:\w/.test(route) ? given.shift() : {}) as Record<string, string>)
   const [body, asked] = (method === 'GET' ? [undefined, given[0]] : [given[0] ?? {}, given[1]]) as [unknown, Record<string, string | number | undefined> | undefined]
   return api(asked ? `${at}?${query(asked)}` : at, body, method)
 }
+
+/** A route's address under /api/, its path's parts filled in. */
+const where = (route: keyof All, params: Record<string, string> = {}) =>
+  route
+    .split(' ')[1]
+    .replace(/^\/api\//, '')
+    .replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
 
 /**
  * What the server writes as it comes, a line of JSON each, as /api/ai/write and the other AI routes answer: `onText` gets
  * each piece of text, and with it the whole line, which may say more; { error } throws. Aborting `signal` stops it, and the
  * server stops the model.
  */
-export async function apiStream(path: string, body: unknown, signal: AbortSignal, onText: (text: string, part: StreamPart) => void): Promise<void> {
-  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+export async function apiStream<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onText: (text: string, part: Lines<K>) => void): Promise<void> {
+  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
@@ -150,7 +157,7 @@ export async function apiStream(path: string, body: unknown, signal: AbortSignal
     for (const line of lines.filter((l) => l.trim())) {
       const part = JSON.parse(line) as StreamPart
       if (part.error) throw new Error(part.error)
-      onText(part.text ?? '', part)
+      onText(part.text ?? '', part as Lines<K>)
     }
     if (done) return
   }
@@ -160,8 +167,8 @@ export async function apiStream(path: string, body: unknown, signal: AbortSignal
  * Each line of JSON the server writes as it comes, as dictation's routes answer, to `onLine`, errors among them: a session
  * goes on after a phrase that wasn't heard. A refusal throws, with what must happen first as `needs`.
  */
-export async function apiLines<T>(path: string, body: unknown, signal: AbortSignal, onLine: (line: T) => void): Promise<void> {
-  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+export async function apiLines<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onLine: (line: Lines<K>) => void): Promise<void> {
+  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
   if (!response.ok) {
     const refused = await response.json().catch(() => ({}))
     throw Object.assign(new Error(refused.error ?? `${response.status} ${response.statusText}`), { needs: refused.needs })
@@ -175,20 +182,20 @@ export async function apiLines<T>(path: string, body: unknown, signal: AbortSign
     buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
     buffer = done ? '' : lines.pop()!
-    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as T)
+    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as Lines<K>)
     if (done) return
   }
 }
 
-/** Posts bytes as they are, such as a piece of dictation's audio. */
-export async function apiBytes(path: string, bytes: ArrayBuffer): Promise<void> {
-  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: bytes })
+/** Posts bytes as they are, such as a piece of dictation's audio, to the route with those parts of its path. */
+export async function apiBytes<K extends keyof All>(route: K, params: Params<K>, bytes: ArrayBuffer): Promise<void> {
+  const response = await fetch(`/api/${where(route, params)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: bytes })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
 }
 
 /** A file the server makes, such as a PDF, from what is posted. */
-export async function apiFile(path: string, body: unknown): Promise<Blob> {
-  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Promise<Blob> {
+  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
   return response.blob()
 }

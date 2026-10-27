@@ -11,7 +11,6 @@ import { setLanguage, t, useLanguage } from './i18n'
 import { bodyStore } from './mail/bodies'
 import {
   accountName,
-  api,
   call,
   CONTACTS,
   events,

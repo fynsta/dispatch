@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { api, call, type BookingLink, type BookingState, type CalendarInfo, type FreeTimes } from '../api'
+import { call, type BookingLink, type CalendarInfo, type FreeTimes } from '../api'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
 import { Switch } from '../settings/Settings'

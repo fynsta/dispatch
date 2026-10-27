@@ -1,4 +1,4 @@
-import { apiBytes, apiLines, call, type DownloadLine, type Heard, type ListenLine, type ListenRequest, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceSession } from '../api'
+import { apiBytes, apiLines, call, type Heard, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceSession } from '../api'
 import { t } from '../i18n'
 // A file of its own, never inlined as a data: address, which the page's script-src 'self' would refuse.
 import worklet from './pcm-worklet.js?url&no-inline'
@@ -69,7 +69,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
   let opened!: (line: VoiceSession) => void
   let refused!: (error: Error) => void
   const started = new Promise<VoiceSession>((resolve, reject) => ((opened = resolve), (refused = reject)))
-  const done = apiLines<ListenLine>('voice/listen', { language, names } satisfies ListenRequest, dropped.signal, (line) => {
+  const done = apiLines('POST /api/voice/listen', { language, names }, dropped.signal, (line) => {
     if (line.id) opened(line as VoiceSession)
     else onLine(line)
   }).catch((e: Error & { needs?: string }) => {
@@ -103,7 +103,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
     const all = new Int16Array(pieces.reduce((n, p) => n + p.length, 0))
     let at = 0
     for (const p of pieces) (all.set(p, at), (at += p.length))
-    sending = sending.then(() => apiBytes(`voice/${session.id}/audio`, all.buffer).catch(() => {}))
+    sending = sending.then(() => apiBytes('POST /api/voice/:id/audio', { id: session.id }, all.buffer).catch(() => {}))
   }
   pcm.port.onmessage = ({ data }: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
     if (ended) return
@@ -139,7 +139,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
 /** Downloads Whisper's model or Apple's for a language, telling `onProgress(fraction)`; throws in words if it fails. */
 export async function download(what: VoiceDownload, onProgress: (fraction: number) => void, signal: AbortSignal) {
   let failed: string | null = null
-  await apiLines<DownloadLine>('voice/download', what, signal, (line) => {
+  await apiLines('POST /api/voice/download', what, signal, (line) => {
     if (line.progress !== undefined) onProgress(line.progress)
     if (line.error) failed = line.error
   })

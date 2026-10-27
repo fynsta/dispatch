@@ -1,6 +1,6 @@
 import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, call, type BookingChanges, type BookingSettings as Settings, type BookingState, type CalendarInfo } from '../api'
+import { call, type BookingChanges, type BookingState, type CalendarInfo } from '../api'
 import { locale, t, tn } from '../i18n'
 import { Choice, Hint, Switch } from '../settings/Settings'
 

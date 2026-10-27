@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { api, call, itemOf, query, type Draft, type Identity, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
+import { call, itemOf, type Draft, type Identity, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'

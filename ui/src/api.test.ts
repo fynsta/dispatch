@@ -61,7 +61,7 @@ describe('the token', () => {
   })
 })
 
-describe('api', () => {
+describe('call', () => {
   let api: Api
 
   beforeEach(async () => {
@@ -71,7 +71,7 @@ describe('api', () => {
   it('asks with the token and reads JSON', async () => {
     const fetch = respond(200, [{ id: '1' }])
     vi.stubGlobal('fetch', fetch)
-    await expect(api.api('accounts')).resolves.toEqual([{ id: '1' }])
+    await expect(api.call('GET /api/accounts')).resolves.toEqual([{ id: '1' }])
     expect(fetch).toHaveBeenCalledWith('/api/accounts', {
       method: 'GET',
       headers: { 'x-dispatch-token': 'abc', 'content-type': 'application/json' },
@@ -82,30 +82,37 @@ describe('api', () => {
   it('posts a body as JSON', async () => {
     const fetch = respond(200, {})
     vi.stubGlobal('fetch', fetch)
-    await api.api('flag', { flag: 'seen', value: true })
-    expect(fetch).toHaveBeenCalledWith('/api/flag', expect.objectContaining({ method: 'POST', body: '{"flag":"seen","value":true}' }))
+    await api.call('POST /api/tasks/order', { ids: ['1', '2'] })
+    expect(fetch).toHaveBeenCalledWith('/api/tasks/order', expect.objectContaining({ method: 'POST', body: '{"ids":["1","2"]}' }))
   })
 
-  it('takes another method when told', async () => {
+  it('fills in the path’s parts, and takes the route’s method', async () => {
     const fetch = respond(200, {})
     vi.stubGlobal('fetch', fetch)
-    await api.api('accounts/1', undefined, 'DELETE')
-    expect(fetch).toHaveBeenCalledWith('/api/accounts/1', expect.objectContaining({ method: 'DELETE', body: undefined }))
+    await api.call('DELETE /api/tasks/:id/files/:file', { id: 'a/b', file: 'c d' })
+    expect(fetch).toHaveBeenCalledWith('/api/tasks/a%2Fb/files/c%20d', expect.objectContaining({ method: 'DELETE', body: '{}' }))
+  })
+
+  it('asks a GET’s query in the address', async () => {
+    const fetch = respond(200, [])
+    vi.stubGlobal('fetch', fetch)
+    await api.call('GET /api/occurrences/search', { q: 'a b&c' })
+    expect(fetch).toHaveBeenCalledWith('/api/occurrences/search?q=a+b%26c', expect.objectContaining({ method: 'GET', body: undefined }))
   })
 
   it('throws the error the server gives', async () => {
     vi.stubGlobal('fetch', respond(500, { error: 'The server would not move the messages.' }))
-    await expect(api.api('move', {})).rejects.toThrow('The server would not move the messages.')
+    await expect(api.call('POST /api/tasks/refresh')).rejects.toThrow('The server would not move the messages.')
   })
 
   it('throws the status when the answer is not JSON', async () => {
     vi.stubGlobal('fetch', respond(502, new Error('not JSON'), 'Bad Gateway'))
-    await expect(api.api('messages')).rejects.toThrow('502 Bad Gateway')
+    await expect(api.call('GET /api/accounts')).rejects.toThrow('502 Bad Gateway')
   })
 
   it('reads an empty answer as an empty object', async () => {
     vi.stubGlobal('fetch', respond(200, new Error('empty')))
-    await expect(api.api('settings', {})).resolves.toEqual({})
+    await expect(api.call('POST /api/tasks/refresh')).resolves.toEqual({})
   })
 
   it('builds a query without the parameters left out', () => {

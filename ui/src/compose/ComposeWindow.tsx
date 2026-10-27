@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, call, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from '../api'
+import { call, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { setLanguage, t, useLanguage } from '../i18n'
 import { Composer } from './Composer'

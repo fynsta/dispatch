@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { api, apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
+import { apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
@@ -67,7 +67,7 @@ export function useMailFiles({
       const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: printable.images(summary, messages[i]) })))
       if (as === 'print') return void (await call('POST /api/print', { ...page, title: subject }))
       const link = document.createElement('a')
-      link.href = URL.createObjectURL(await apiFile('pdf', page))
+      link.href = URL.createObjectURL(await apiFile('POST /api/pdf', page))
       link.download = pdfName(subject)
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000)

@@ -1,6 +1,6 @@
 import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Plus, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { api, call, settingsFileUrl, type Account, type LinkSafety, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
+import { call, settingsFileUrl, type Account, type LinkSafety, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'

@@ -8,12 +8,9 @@ import {
   type AiChanges,
   type AiProvider,
   type AiState,
-  type AskRequest,
   type Found,
   type Summary,
-  type SummaryRequest,
   type TaskSuggestion,
-  type TranslateRequest,
   type VoiceState,
 } from '../api'
 import { msOf } from '../calendar/calendar'
@@ -600,7 +597,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
     const change = (fields: Partial<Exchange>) => setExchanges((list) => list.map((e, i) => (i === at ? { ...e, ...fields } : e)))
     setExchanges((list) => [...list, { question: asked, answer: '', running: true, error: null }])
     try {
-      await apiStream('ai/summary', { items, subject, question: asked, before } satisfies SummaryRequest, stop.signal, (text, part) =>
+      await apiStream('POST /api/ai/summary', { items, subject, question: asked, before }, stop.signal, (text, part) =>
         setExchanges((list) => list.map((e, i) => (i === at ? { ...e, answer: e.answer + text, kept: part.kept || e.kept } : e))),
       )
       change({ running: false })
@@ -673,7 +670,7 @@ export function Translation({ summary, onOriginal, children }: { summary: Summar
     if (translations.has(kept)) return
     const stop = new AbortController()
     let whole = ''
-    apiStream('ai/translate', { item: summary, subject: summary.subject, language } satisfies TranslateRequest, stop.signal, (part) => setText((whole += part)))
+    apiStream('POST /api/ai/translate', { item: summary, subject: summary.subject, language }, stop.signal, (part) => setText((whole += part)))
       .then(() => (setRunning(false), stop.signal.aborted || translations.set(kept, whole)))
       .catch((e) => stop.signal.aborted || (setRunning(false), setError((e as Error).message)))
     return () => stop.abort()
@@ -821,7 +818,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
     setError(null)
     setRunning(true)
     try {
-      await apiStream('ai/ask', { question: said.trim() } satisfies AskRequest, stop.signal, (text, part) => {
+      await apiStream('POST /api/ai/ask', { question: said.trim() }, stop.signal, (text, part) => {
         if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []), setFollowed(part.followed ?? []))
         if (text) setAnswer((a) => a + text)
       })

@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   accountName,
-  api,
   call,
   displayName,
   FEEDS,
   formatPerson,
   itemOf,
-  query,
   type Account,
   type AddressBook,
   type ContactGroup,

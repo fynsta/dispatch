@@ -1,4 +1,4 @@
-import { api, call, type Outbox, type Scheduled } from '../api'
+import { call, type Outbox, type Scheduled } from '../api'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'

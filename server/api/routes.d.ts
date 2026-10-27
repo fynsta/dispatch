@@ -26,9 +26,10 @@ export type All = Accounts & Ai & Calendar & Compose & Desktop & Feeds & Files &
 
 /**
  * A route: `body`, what is posted to it as JSON; `query`, what its address asks, each a string; `answer`, the JSON it
- * answers with, or for one that answers otherwise (a file, a stream), what `call` can't read: `Elsewhere`.
+ * answers with, or for one that answers otherwise (a file, a stream), what `call` can't read: `Elsewhere`; `lines`, for
+ * one that answers lines of JSON as they come, what each is, as `apiStream` and `apiLines` read them.
  */
-export type Route = { body?: unknown; query?: unknown; answer: unknown }
+export type Route = { body?: unknown; query?: unknown; answer: unknown; lines?: unknown }
 /** What a route answers that isn't JSON to read, such as a file or a stream; the window fetches it in its own way. */
 export type Elsewhere = { elsewhere: true }
 
@@ -67,6 +68,11 @@ export type App<R> = {
 
 /** What a route of the API answers. */
 export type Answer<K extends keyof All> = All[K]['answer']
+/** What is posted to a route. */
+export type Body<K extends keyof All> = All[K] extends { body: infer B } ? B : never
+/** The routes that answer lines as they come, and what each line is. */
+export type Streams = { [K in keyof All]: All[K] extends { lines: unknown } ? K : never }[keyof All]
+export type Lines<K extends keyof All> = All[K] extends { lines: infer L } ? L : never
 /** What `call` is given after a route's name: what its path's parts are, if it has some, then its body or its query. */
 export type Args<K extends keyof All> = [
   ...(Names<K> extends never ? [] : [params: Params<K>]),

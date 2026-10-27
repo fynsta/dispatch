@@ -72,12 +72,12 @@ export type AskRequest = { question: string }
 export type Routes = {
   'PUT /api/ai': { body: AiChanges; answer: AiState }
   'POST /api/ai/check': { answer: AiCatalog }
-  // The AI routes that write as the model does answer with lines of StreamPart, read by apiStream.
-  'POST /api/ai/write': { body: WriteRequest; answer: Elsewhere }
-  'POST /api/ai/summary': { body: SummaryRequest; answer: Elsewhere }
-  'POST /api/ai/translate': { body: TranslateRequest; answer: Elsewhere }
+  // The AI routes that write as the model does answer with lines, read by apiStream.
+  'POST /api/ai/write': { body: WriteRequest; answer: Elsewhere; lines: StreamPart }
+  'POST /api/ai/summary': { body: SummaryRequest; answer: Elsewhere; lines: StreamPart }
+  'POST /api/ai/translate': { body: TranslateRequest; answer: Elsewhere; lines: StreamPart }
   'POST /api/ai/tasks': { body: Conversation; answer: { suggestions: TaskSuggestion[] } }
-  'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere }
+  'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere; lines: StreamPart }
   // Search as you'd say it: the search, and whether the model or the words on this Mac made it.
   'POST /api/ai/query': { body: { text: string }; answer: { query: string; by: 'ai' | 'words' } }
 }

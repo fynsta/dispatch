@@ -58,10 +58,9 @@ export type Routes = {
   'POST /api/voice/microphone': { answer: { microphone: string; recognition: string | null } }
   'POST /api/voice/system-settings': { body: { what?: 'microphone' | 'recognition' }; answer: {} }
   'DELETE /api/voice/models/:model': { answer: VoiceState }
-  // Lines of DownloadLine, read by apiLines.
-  'POST /api/voice/download': { body: VoiceDownload; answer: Elsewhere }
-  // Lines of ListenLine, read by apiLines; refused with `needs`, what must happen first.
-  'POST /api/voice/listen': { body: ListenRequest; answer: Elsewhere }
+  'POST /api/voice/download': { body: VoiceDownload; answer: Elsewhere; lines: DownloadLine }
+  // Refused with `needs`, what must happen first.
+  'POST /api/voice/listen': { body: ListenRequest; answer: Elsewhere; lines: ListenLine }
   // The session's audio, as bytes (apiBytes), not JSON.
   'POST /api/voice/:id/audio': { body: Uint8Array; answer: {} }
   'POST /api/voice/:id/stop': { body: { reason?: 'stopped' | 'silence' }; answer: {} }
