@@ -144,6 +144,15 @@ describe('Google calendars', () => {
     expect(calendars.between(Date.parse('2026-10-18'), Date.parse('2026-11-01')).map((o) => o.start)).toEqual(['2026-10-19T08:00:00.000Z', '2026-10-26T09:00:00.000Z'])
   })
 
+  it('keeps the zones Google gives an event that does not repeat, which the editor shows', async () => {
+    const flight = { id: 'tp238', iCalUID: 'tp238@google.com', status: 'confirmed', summary: 'Flight to Lisbon (TP 350)', start: { dateTime: iso(soon), timeZone: 'Europe/Berlin' }, end: { dateTime: iso(soon + 11 * HOUR), timeZone: 'Asia/Tokyo' } }
+    events['me@gmail.com'] = [flight, lunch]
+    await calendars.refreshNow()
+    const [shown, plain] = calendars.between(soon - HOUR, soon + 12 * HOUR).map((o) => calendars.event(o.id))
+    expect(shown).toMatchObject({ start: iso(soon), end: iso(soon + 11 * HOUR), timeZone: 'Europe/Berlin', endTimeZone: 'Asia/Tokyo' })
+    expect(plain).toMatchObject({ start: iso(soon + 3 * HOUR), timeZone: null, endTimeZone: null })
+  })
+
   it('takes in what changed since its sync token: a new occurrence changed into the event it belongs to, and one deleted', async () => {
     await calendars.refreshNow()
     const renamed = { ...moved, id: 'standup_4', summary: 'Standup, short', originalStartTime: { dateTime: iso(soon + 21 * 24 * HOUR), timeZone: 'UTC' }, start: { dateTime: iso(soon + 21 * 24 * HOUR) }, end: { dateTime: iso(soon + 21 * 24 * HOUR + HOUR / 12) } }

@@ -35,7 +35,7 @@ const isSecond = (instant, zone) => knownZone(zone) && instantOf(wallMs(wallIn(i
  * A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC; and in UTC too the
  * second time a clock shows twice, which in the zone would be the first.
  */
-function timeLine(name, at, { allDay, zone }) {
+export function timeLine(name, at, { allDay, zone }) {
   if (allDay) return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
   const wall = knownZone(zone) && !isSecond(Date.parse(at), zone) && wallIn(Date.parse(at), zone)
   return wall ? `${name};TZID=${zone}:${wall}` : `${name}:${stamp(new Date(at))}`

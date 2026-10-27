@@ -1,6 +1,6 @@
 import { needsAccess } from '../accounts/apis.js'
 import { block, calendarOf, components, DAY, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
-import { NO_ALARM, splitRule } from './events.js'
+import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from '../accounts/oauth.js'
 import { movedRule } from './recur.js'
@@ -131,18 +131,18 @@ const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').r
 const name = (person) => (person.displayName ? `;CN="${person.displayName.replace(/"/g, "'")}"` : '')
 const PARTSTAT = { needsAction: 'NEEDS-ACTION', accepted: 'ACCEPTED', declined: 'DECLINED', tentative: 'TENTATIVE' }
 
-/**
- * A start, end or original start as an iCalendar line: a day; or, for an event that repeats, a wall time in its zone, so
- * that its rule keeps the time of day; or else the instant, in UTC.
- */
+/** A start or end as an iCalendar line: a day, or a wall time in the zone Google gives, so the editor shows that zone. */
 function timeLine(field, time, repeats) {
   if (time.date) return `${field};VALUE=DATE:${time.date.replace(/-/g, '')}`
-  const wall = repeats && time.timeZone && wallIn(time.dateTime, time.timeZone)
+  if (!repeats) return zonedLine(field, time.dateTime, { zone: time.timeZone })
+  const wall = time.timeZone && wallIn(time.dateTime, time.timeZone)
   return wall ? `${field};TZID=${time.timeZone}:${wall}` : `${field}:${stamp(new Date(time.dateTime))}`
 }
 
 /** The RECURRENCE-ID of an occurrence Google lists apart: when its event's rule has it start, in UTC or as a day. */
-const recurrenceOf = (event) => timeLine('RECURRENCE-ID', event.originalStartTime, false)
+function recurrenceOf({ originalStartTime: time }) {
+  return time.date ? `RECURRENCE-ID;VALUE=DATE:${time.date.replace(/-/g, '')}` : `RECURRENCE-ID:${stamp(new Date(time.dateTime))}`
+}
 
 /** A Google event as the lines of a VEVENT. */
 function veventOf(event) {

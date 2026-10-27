@@ -244,6 +244,17 @@ describe('Microsoft calendars', () => {
   })
 })
 
+describe('the zones of Microsoft events', () => {
+  it('keeps the zones Outlook gives an event, by their Windows or IANA names, which the editor shows', async () => {
+    const flight = { ...lunch, id: 'flight', iCalUId: 'flight@outlook', subject: 'Flight to Tokyo', start: graphTime(soon), end: graphTime(soon + 12 * HOUR), originalStartTimeZone: 'W. Europe Standard Time', originalEndTimeZone: 'Asia/Tokyo' }
+    occurrences['AAMk-cal'] = [flight, { ...lunch, originalStartTimeZone: 'Somewhere Standard Time', originalEndTimeZone: 'Somewhere Standard Time' }]
+    await calendars.refreshNow()
+    const [shown, plain] = calendars.between(soon - HOUR, soon + 13 * HOUR).map((o) => calendars.event(o.id))
+    expect(shown).toMatchObject({ start: new Date(soon).toISOString(), end: new Date(soon + 12 * HOUR).toISOString(), timeZone: 'Europe/Berlin', endTimeZone: 'Asia/Tokyo' })
+    expect(plain).toMatchObject({ start: new Date(soon + 3 * HOUR).toISOString(), timeZone: null, endTimeZone: null })
+  })
+})
+
 describe('writing to Microsoft calendars', () => {
   const calendar = { remote: 'AAMk-cal' }
   const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'X-DISPATCH-SERIES:standup-series\r\n' })

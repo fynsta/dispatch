@@ -1,6 +1,7 @@
 import { needsAccess } from '../accounts/apis.js'
 import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from '../accounts/graph.js'
-import { NO_ALARM } from './events.js'
+import { windowsZones } from './data/windows-zones.js'
+import { NO_ALARM, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { htmlToText } from '../mail/format.js'
 import { calendarOf, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
@@ -172,13 +173,17 @@ function valueOf(time, allDay) {
   return { params: '', value: stamp(new Date(`${at}Z`)) }
 }
 
+/** The IANA zone of one Outlook names, as "Europe/Berlin" or "W. Europe Standard Time"; null for one not known. */
+const zoneOf = (name) => (knownZone(name) ? name : (windowsZones[name] ?? null))
+
 /** An occurrence from Graph as a calendar of one VEVENT; one of a series names, as its RECURRENCE-ID, when it would have started. */
 function icsOf(account, event) {
   const start = valueOf(event.start, event.isAllDay)
   const end = valueOf(event.end, event.isAllDay)
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
-  if (start) lines.push(`DTSTART${start.params}:${start.value}`)
-  if (end) lines.push(`DTEND${end.params}:${end.value}`)
+  const zoned = (name, time, zone) => zonedLine(name, `${time.dateTime.replace(/\.\d+$/, '')}Z`, { zone: zoneOf(zone) })
+  if (start) lines.push(event.isAllDay ? `DTSTART${start.params}:${start.value}` : zoned('DTSTART', event.start, event.originalStartTimeZone))
+  if (end) lines.push(event.isAllDay ? `DTEND${end.params}:${end.value}` : zoned('DTEND', event.end, event.originalEndTimeZone))
   if (event.type === 'occurrence' || event.type === 'exception') {
     const original = event.originalStart ? { params: event.isAllDay ? ';VALUE=DATE' : '', value: event.isAllDay ? event.originalStart.slice(0, 10).replace(/-/g, '') : stamp(new Date(event.originalStart)) } : start
     if (original) lines.push(`RECURRENCE-ID${original.params}:${original.value}`)
