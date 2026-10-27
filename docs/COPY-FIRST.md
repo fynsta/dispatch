@@ -197,7 +197,7 @@ from the address books.
   block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.js`,
   `save-contact.js`, `groups.js`.
 - Blocking while an unblock still waits calls it off, and the other way round; a filter made after the user unblocked,
-  as the block was being made, is taken away by the unblock. An account that can't be reached is tried again a minute
+  as the block was being made, is taken away by the unblock. An account that can't be reached is tried again a little
   later and at the next start, the notice naming it; one that refuses isn't asked again. Taken by no account, the
   address isn't blocked.
 - A filter that won't go shows the address blocked again, with an alert, to unblock again.
