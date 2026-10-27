@@ -954,7 +954,7 @@ export function cancelledIn(accountId, { uid, start, titles = [], organizer } = 
 /**
  * The occurrence an Outlook mail inviting to a meeting stands for, as Exchange puts the meeting in the calendar when it
  * comes: one the account is invited to, not called off, titled one of `titles` and starting at `start`, when Exchange
- * says it is. Null unless exactly one fits.
+ * says it is. Copies with the same UID and occurrence key name the same meeting; null when different meetings fit.
  */
 export function invitedIn(accountId, { titles = [], start } = {}) {
   const named = new Set(titles.map((t) => String(t ?? '').trim()).filter(Boolean))
@@ -964,7 +964,8 @@ export function invitedIn(accountId, { titles = [], start } = {}) {
     )
     .all(accountId, Date.parse(start))
     .filter((r) => named.has(r.summary.trim()))
-  return found.length === 1 ? shape(found[0]) : null
+  const first = found[0]
+  return first && found.every((r) => r.uid === first.uid && r.key === first.key) ? shape(first) : null
 }
 
 /**

@@ -864,6 +864,37 @@ describe('accounts’ calendars', () => {
     expect(await meetingIn(outlook, meetingAsk(mail('darian@northwind.test'), null))).toBeNull()
   })
 
+  it('finds an Outlook invitation when a series and its occurrence both hold the same meeting', async () => {
+    const outlook = { ...account, kind: 'microsoft' }
+    saveAccount(outlook)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const event = (uid) => [
+      `UID:${uid}`,
+      `DTSTART:${stamp(soon)}`,
+      `DTEND:${stamp(soon + HOUR)}`,
+      'SUMMARY:Townhall Meeting',
+      'ORGANIZER:mailto:organizer@example.com',
+      'ATTENDEE;PARTSTAT=TENTATIVE:mailto:me@example.com',
+    ]
+    let second = 'townhall'
+    changes = () => ({
+      cursor: second,
+      all: [
+        { href: '/series.ics', ics: ics([event('townhall')], []) },
+        { href: '/occurrence.ics', ics: ics([[...event(second), `RECURRENCE-ID:${stamp(soon)}`]], []) },
+      ],
+    })
+    await calendars.refreshNow()
+    const ask = { topic: 'Townhall Meeting', messageId: '<townhall@example.com>' }
+    exchange.meetings[ask.messageId] = { type: 'meetingRequest', start: new Date(soon).toISOString() }
+    expect(await meetingIn(outlook, ask)).toMatchObject({ uid: 'townhall', summary: 'Townhall Meeting' })
+
+    // A different meeting at the same time is ambiguous, even when it has the same title.
+    second = 'other'
+    await calendars.refreshNow()
+    expect(await meetingIn(outlook, ask)).toBeNull()
+  })
+
   it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
