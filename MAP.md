@@ -36,7 +36,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `settings/` (UI): Settings and its sections, the welcome, About.
 - `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips.
 
-What the app as a whole runs on stays at the top of `server/` and `ui/src/`.
+What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.js`, which opens
+every SQLite file and brings it to its version.
 
 ## Tests
 

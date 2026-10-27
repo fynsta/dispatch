@@ -1,8 +1,6 @@
 import { app } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from '../accounts/accounts.js'
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
@@ -11,7 +9,8 @@ import * as mscal from './mscal.js'
 import { NO_ALARM, seriesZone } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import * as log from '../log.js'
-import { during, watch } from '../stalls.js'
+import { during } from '../stalls.js'
+import { openStore } from '../store.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { t } from '../words.js'
@@ -41,8 +40,9 @@ export { change, create, onWrite, remove, respond, settled, writable } from './w
 
 // 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
 // the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
-// without summer time; 8 for every reminder an event has, where only the first was kept.
-const VERSION = 8
+// without summer time; 8 for every reminder an event has, where only the first was kept. 9 only adds `waiting`, which a
+// file of 8 may have already.
+const VERSION = 9
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -96,25 +96,10 @@ export function addSource(kind, of, source) {
   kinds[kind] = { ...source, of }
 }
 
-/** Opens calendars.db, in `dir` or the copy's folder, making it again when it was made by another version. */
+/** Opens calendars.db, in `dir` or the copy's folder, making it again but `waiting` when it was made by another version. */
 export function open(dir = join(app.getPath('userData'), 'cache')) {
   if (db) return db
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const file = join(dir, 'calendars.db')
-  db = watch(new DatabaseSync(file))
-  if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
-    const waiting = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'waiting'").get() ? db.prepare('SELECT calendar, action FROM waiting ORDER BY seq').all() : []
-    db.close()
-    for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
-    db = watch(new DatabaseSync(file))
-    db.exec(SCHEMA)
-    db.exec(WAITING)
-    for (const w of waiting) db.prepare('INSERT INTO waiting (calendar, action) VALUES (?, ?)').run(w.calendar, w.action)
-    db.exec(`PRAGMA user_version = ${VERSION}`)
-  }
-  db.exec(WAITING)
-  chmodSync(file, 0o600)
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
+  db = openStore(join(dir, 'calendars.db'), { version: VERSION, schema: `${SCHEMA}${WAITING};`, migrations: { 9: WAITING }, rebuildable: true, keep: ['waiting'] })
   return db
 }
 

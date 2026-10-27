@@ -1,8 +1,6 @@
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
-import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { listAccounts, woken } from '../accounts/accounts.js'
 import { actionOf } from './actions.js'
@@ -11,7 +9,7 @@ import { matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { previewOf } from './preview.js'
 import { share } from './cacheGmail.js'
-import { watch } from '../stalls.js'
+import { openStore } from '../store.js'
 
 export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from './cacheGmail.js'
 
@@ -25,8 +23,8 @@ export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
 const VERSION = 16
-// Changes from the version before that only add, made in place so as not to sync all of it again.
-const ADDED = { 15: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''" }
+// Changes that only add, by the version each makes, made in place so as not to sync all of it again.
+const ADDED = { 16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''" }
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -113,26 +111,7 @@ let db = null
 /** Opens the copy, in `dir` or the app data folder, making it the first time. */
 export function open(dir = join(app.getPath('userData'), 'cache')) {
   if (db) return
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const file = join(dir, 'mail.db')
-  db = watch(new DatabaseSync(file))
-  db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
-  chmodSync(file, 0o600)
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  const was = db.prepare('PRAGMA user_version').get().user_version
-  if (was === VERSION - 1 && ADDED[was]) {
-    db.exec('BEGIN')
-    db.exec(ADDED[was])
-    db.exec(`PRAGMA user_version = ${VERSION}`)
-    db.exec('COMMIT')
-  } else if (was !== VERSION) {
-    const tables = db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'text_%'").all()
-    db.exec('BEGIN')
-    for (const { name, type } of tables) db.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`)
-    db.exec(SCHEMA)
-    db.exec(`PRAGMA user_version = ${VERSION}`)
-    db.exec('COMMIT')
-  }
+  db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, fold: true })
   openSources(dir)
   sweep()
   // Everything here comes back from the servers, so it stays out of Time Machine.

@@ -1,14 +1,13 @@
 import { app } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { listAccounts } from '../accounts/accounts.js'
 import * as caldav from '../calendar/caldav.js'
 import * as gtasks from './gtasks.js'
 import { calendarOf, isDay, readTodo, repeatOf } from '../calendar/ical.js'
 import * as log from '../log.js'
-import { during, watch } from '../stalls.js'
+import { during } from '../stalls.js'
+import { openStore } from '../store.js'
 import * as mstodo from './mstodo.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
@@ -39,7 +38,7 @@ export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when
  * `mail` the conversation it was made from, { messageId, accountId, subject, from, date }, or null.
  */
 
-const VERSION = 1
+const VERSION = 2
 const SCHEMA = `
   CREATE TABLE lists (
     id TEXT PRIMARY KEY,
@@ -69,8 +68,7 @@ const SCHEMA = `
   CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT);
   CREATE INDEX links_by_message ON links (message_id);
 `
-// A task's files, in a table of their own so that a database made before them takes it up when opened: on this Mac and on
-// CalDAV they are kept whole (`content`), as CalDAV's ATTACH lines are read; To Do's are fetched when one is opened.
+// A task's files: on this Mac and on CalDAV they are kept whole (`content`), as CalDAV's ATTACH lines are read; To Do's are fetched when one is opened.
 const FILES = `
   CREATE TABLE IF NOT EXISTS files (
     id TEXT PRIMARY KEY, task TEXT NOT NULL,
@@ -98,9 +96,16 @@ const POSITIONS = `
 const TYPED = `
   CREATE TABLE IF NOT EXISTS typed (task TEXT PRIMARY KEY, due TEXT, remind TEXT);
 `
-// A Google task assigned to the account in Docs or Chat, which is deleted there too and has no steps: added to a database
-// made before them when opened.
+// A Google task assigned to the account in Docs or Chat, which is deleted there too and has no steps.
 const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
+// The changes to a database of an older version, by the version each makes (see store.js).
+const MIGRATIONS = {
+  // 2: what version 1 took up as it was opened, which a file of it may have some of already.
+  2: (db) => {
+    db.exec(`${FILES}${WAITING}${POSITIONS}${TYPED}`)
+    if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
+  },
+}
 /** The most a task can be given in one file, in bytes; a source may take less. */
 export const LARGEST = 25_000_000
 export const LOCAL = 'local'
@@ -117,23 +122,10 @@ export let db = null
 /** Opens tasks.db, in `dir` or the app data folder, with the list on this Mac in it. */
 export function open(dir = app.getPath('userData')) {
   if (db) return db
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const file = join(dir, 'tasks.db')
-  db = watch(new DatabaseSync(file))
-  // The Mac's own tasks are in here, so another version takes the file over rather than making it again.
-  if (db.prepare('PRAGMA user_version').get().user_version === 0) {
-    db.exec(SCHEMA)
-    db.exec(`PRAGMA user_version = ${VERSION}`)
-  }
-  db.exec(FILES)
-  db.exec(WAITING)
-  db.exec(POSITIONS)
-  db.exec(TYPED)
-  if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
+  // The Mac's own tasks and the changes waiting for servers are in here, so it is never made again.
+  db = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
   db.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   db.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
-  chmodSync(file, 0o600)
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   // The first list on this Mac, unless there is another: one that was deleted stays so.
   db.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'On this Mac', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
   return db

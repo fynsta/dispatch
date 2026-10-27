@@ -1,11 +1,10 @@
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
-import { fold as folded, variants } from '../fold.js'
+import { variants } from '../fold.js'
 import * as log from '../log.js'
-import { during, watch } from '../stalls.js'
+import { during } from '../stalls.js'
+import { openStore } from '../store.js'
 import { ago, clauses, day } from '../mail/query.js'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import { t } from '../words.js'
@@ -166,24 +165,8 @@ let db = null
 /** Opens feeds.db, in `dir` or the app data folder, making it the first time and bringing an older one up to date. */
 export function open(dir = app.getPath('userData')) {
   if (db) return db
-  mkdirSync(dir, { recursive: true })
-  const file = join(dir, 'feeds.db')
-  db = watch(new DatabaseSync(file))
-  chmodSync(file, 0o600)
-  db.function('fold', { deterministic: true }, (text) => (text == null ? null : folded(text)))
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  const version = db.prepare('PRAGMA user_version').get().user_version
-  if (version > VERSION) {
-    close()
-    throw new Error(t('The feeds were saved by a newer Dispatch.'))
-  }
-  if (version < VERSION) {
-    inTransaction(() => {
-      if (version === 0) db.exec(SCHEMA)
-      else MIGRATIONS.slice(version - 1, VERSION - 1).forEach((change) => (typeof change === 'function' ? change(db) : db.exec(change)))
-      db.exec(`PRAGMA user_version = ${VERSION}`)
-    })
-  }
+  const migrations = Object.fromEntries(MIGRATIONS.map((change, i) => [i + 2, change]))
+  db = openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, fold: true, newer: t('The feeds were saved by a newer Dispatch.') })
   return db
 }
 

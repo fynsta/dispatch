@@ -1,6 +1,7 @@
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarOf, readTodo } from '../calendar/ical.js'
 import * as tasks from './tasks.js'
@@ -29,6 +30,31 @@ describe('the list on this Mac', () => {
     tasks.close()
     tasks.open(dir)
     expect(tasks.all()).toEqual([made])
+  })
+
+  it('keeps the tasks and the changes waiting for a server in a file of the first version, and takes up what came after', async () => {
+    const made = await tasks.create('local', { title: 'Renew the passport' })
+    tasks.close()
+    const old = new DatabaseSync(join(dir, 'tasks.db'))
+    old.exec(`DROP TRIGGER files_gone; DROP TABLE files; DROP TABLE positions; DROP TABLE typed; ALTER TABLE tasks DROP COLUMN assigned;
+      INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
+    old.close()
+    tasks.open(dir)
+    expect(tasks.all()).toEqual([made])
+    expect(tasks.data().prepare('SELECT count(*) AS n FROM waiting').get().n).toBe(1)
+    expect(tasks.data().prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)).toContain('assigned')
+  })
+
+  it('is not made again from a newer Dispatch’s file, which this one cannot read', async () => {
+    await tasks.create('local', { title: 'Renew the passport' })
+    tasks.close()
+    const newer = new DatabaseSync(join(dir, 'tasks.db'))
+    newer.exec('PRAGMA user_version = 99')
+    newer.close()
+    expect(() => tasks.open(dir)).toThrow('The tasks were saved by a newer Dispatch.')
+    const kept = new DatabaseSync(join(dir, 'tasks.db'))
+    expect(kept.prepare('SELECT title FROM tasks').get().title).toBe('Renew the passport')
+    kept.close()
   })
 
   it('keeps a due time as an instant', async () => {

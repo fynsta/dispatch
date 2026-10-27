@@ -393,6 +393,7 @@ export const GERMAN = {
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
   // feeds.js and rss.js
   'The feeds were saved by a newer Dispatch.': 'Die Feeds wurden von einem neueren Dispatch gesichert.',
+  'The tasks were saved by a newer Dispatch.': 'Die Aufgaben wurden von einem neueren Dispatch gesichert.',
   'A feed needs a name.': 'Ein Feed braucht einen Namen.',
   'There is already a folder named {name}.': 'Es gibt schon einen Ordner namens {name}.',
   'There is no folder named {name}.': 'Es gibt keinen Ordner namens {name}.',

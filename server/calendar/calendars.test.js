@@ -55,6 +55,18 @@ const standup = ['UID:standup', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + 
 const lunch = ['UID:lunch', `DTSTART:${stamp(soon + 3 * HOUR)}`, `DTEND:${stamp(soon + 4 * HOUR)}`, 'SUMMARY:Lunch', 'LOCATION:Café Rosa']
 const summaries = (list) => list.map((o) => o.summary)
 
+describe('the copy', () => {
+  it('is made again from another version’s file, but for the changes waiting for a server', () => {
+    const db = calendars.data()
+    db.exec(`INSERT INTO calendars (id, source, remote, name) VALUES ('old', 'subscription', '/old.ics', 'Old');
+      INSERT INTO waiting (calendar, action) VALUES ('home', '{"kind":"create"}'); PRAGMA user_version = 7`)
+    calendars.close()
+    calendars.open(dir)
+    expect(calendars.data().prepare('SELECT count(*) AS n FROM calendars').get().n).toBe(0)
+    expect(calendars.data().prepare('SELECT calendar, action FROM waiting').all().map((r) => ({ ...r }))).toEqual([{ calendar: 'home', action: '{"kind":"create"}' }])
+  })
+})
+
 describe('subscriptions', () => {
   it('follows a calendar by its address, with the name and color it gives itself, and keeps it in the user’s own file', async () => {
     pages['/team.ics'] = { body: ics([standup, lunch]), etag: '"1"' }
