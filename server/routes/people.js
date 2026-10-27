@@ -8,7 +8,7 @@ import { changeGroup, contactGroups, groupAddresses, groupMembers, newGroup } fr
 import * as pictures from '../contacts/pictures.js'
 import { saveContact } from '../contacts/save-contact.js'
 import { t } from '../words.js'
-import { perAccount } from './shared.js'
+import { perAccount } from '../accounts/peraccount.js'
 
 /**
  * People: contacts, pictures, the person panel, groups, blocking, address books and directories.

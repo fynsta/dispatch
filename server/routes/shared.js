@@ -52,26 +52,6 @@ export const misfit = () => Object.assign(new Error(t('That isn’t something Di
 export const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
 /**
- * Runs `work` for every account, or source, at once; one that fails reports its error and leaves the others' results.
- * The UI asks again every minute, so an account that keeps failing the same way is logged when it starts and when it stops.
- */
-export function perAccount(what, accounts, work) {
-  return Promise.all(
-    accounts.map(async (account) => {
-      const key = `${what} ${account.id}`
-      try {
-        const result = await work(account)
-        if (log.recovered(key)) log.info(`${what}: working again`, { account: account.id })
-        return result
-      } catch (e) {
-        log.failing(key, `${what}: failed`, { account: account.id, error: e })
-        return { accountId: account.id, email: account.email, error: e.message }
-      }
-    }),
-  )
-}
-
-/**
  * Saves a draft in its account's Drafts folder, in place of the version saved before (`saved`), and says where it is now.
  * A draft moved to another account by its From line leaves the old account's Drafts once it is safe in the new one's.
  */

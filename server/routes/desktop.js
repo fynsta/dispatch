@@ -6,7 +6,7 @@ import { attachmentName, sourceOf } from '../mail/sources.js'
 import * as spotlight from '../spotlight.js'
 import { activityOf, webpageOf } from '../handoff.js'
 import { t } from '../words.js'
-import { perAccount } from './shared.js'
+import { perAccount } from '../accounts/peraccount.js'
 
 /**
  * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.

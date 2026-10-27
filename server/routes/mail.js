@@ -14,7 +14,8 @@ import { inboxOf } from '../mail/splits.js'
 import * as sync from '../mail/sync.js'
 import { unsubscribe } from '../mail/unsubscribe.js'
 import { t } from '../words.js'
-import { byFolder, misfit, perAccount, withRest, writtenTo } from './shared.js'
+import { perAccount } from '../accounts/peraccount.js'
+import { byFolder, misfit, withRest, writtenTo } from './shared.js'
 
 /**
  * Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute).
