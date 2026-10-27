@@ -417,9 +417,11 @@ export const TasksView = forwardRef<
   }, [mode, all, lists, finding])
   // The rows the keys go through: each group's tasks, and its done ones while unfolded.
   const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
-  const at = rows.findIndex((t) => t.id === selected)
+  // A task picked as it was made stays picked once its server made it, under the ID it has there: as the tasks come with
+  // the new IDs, so the screen never shows them with none picked.
+  const pickedId = (selected && renamed?.[selected]) || selected
+  const at = rows.findIndex((t) => t.id === pickedId)
   const picked = at >= 0 ? rows[at] : null
-  // A task picked as it was made stays picked once its server made it, under the ID it has there.
   useEffect(() => {
     if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
   }, [renamed])
@@ -634,7 +636,7 @@ export const TasksView = forwardRef<
                   </div>
                 )}
                 {g.tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} drag={dragFor(g, t)} />
+                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === pickedId} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} drag={dragFor(g, t)} />
                 ))}
                 {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
@@ -644,7 +646,7 @@ export const TasksView = forwardRef<
                   </button>
                 )}
                 {(unfolded.has(g.key) || finding?.trim()) &&
-                  g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />)}
+                  g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === pickedId} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />)}
               </div>
             ))}
             {mode === 'lists' && !finding && (

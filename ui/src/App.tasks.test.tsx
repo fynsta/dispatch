@@ -200,6 +200,24 @@ describe('a task made in an account’s list', () => {
     expect(picked()).toBe('Book the room')
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Book the room')
   })
+
+  it('never shows the list without a task picked as its server makes it', async () => {
+    const server = withTasks()
+    server.tasks = [...server.tasks.filter((t) => t.id !== 't1'), task('w1', 'Book the room', { due: dayOf(0) })]
+    await openTasks(server)
+    server.tasks = [...server.tasks.filter((t) => t.id !== 'w1'), task('t9', 'Book the room', { due: dayOf(0), created: '2026-10-09T09:00:00.000Z' })]
+    // As the screen changes, before effects have run: a mutation observer's callback comes between a commit and its effects.
+    const seen: (string | null | undefined)[] = []
+    const watch = new MutationObserver(() => {
+      if (rows()[0] === '!Make the passport appointment') seen.push(picked())
+    })
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true })
+    act(() => emit({ type: 'tasks', renamed: { w1: 't9' } }))
+    await waitFor(() => expect(picked()).toBe('Book the room'))
+    watch.disconnect()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen).not.toContain(undefined)
+  })
 })
 
 describe('putting tasks in order', () => {
