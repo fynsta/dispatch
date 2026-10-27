@@ -1,6 +1,6 @@
 // Dispatch's server on a server of its own, in plain Node, as the Docker image runs it: the same server the app starts,
-// with its sync, IDLE, snooze and send later, mute and filters, and the booking pages. Electron is stood in for by
-// no-electron.js. Set in the environment:
+// with its sync, IDLE, snooze and send later, mute and filters, and the booking pages, its secrets sealed by sealing.js.
+// Set in the environment:
 //   DISPATCH_DATA      the app data folder (/data)
 //   DISPATCH_KEY       32 random bytes in base64 that seal the passwords, or DISPATCH_KEY_FILE, a file holding them
 //   DISPATCH_TOKEN     what the linked Mac, or a browser, must say to use it; made and kept in the data folder if not given
@@ -9,30 +9,28 @@
 //                      and the booking pages answer
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-const standIn = new URL('./no-electron.js', import.meta.url).href
-registerHooks({ resolve: (specifier, context, next) => (specifier === 'electron' ? { url: standIn, shortCircuit: true } : next(specifier, context)) })
-
-const { app, keyOf } = await import('./no-electron.js')
-const { startServer } = await import('./index.js')
+import { startServer } from './index.js'
+import { keyOf, sealer } from './sealing.js'
 
 // Without the key nothing can be added or read, so say so now rather than at the first account.
+let key
 try {
-  keyOf()
+  key = keyOf()
 } catch (error) {
   console.error(error.message)
   process.exit(1)
 }
 
-const data = app.getPath('userData')
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const data = process.env.DISPATCH_DATA || '/data'
 mkdirSync(data, { recursive: true })
 const token = process.env.DISPATCH_TOKEN || kept(join(data, 'token'))
 const port = Number(process.env.DISPATCH_PORT) || 4517
 
 const server = await startServer({
+  platform: { dataDir: data, secrets: sealer(key), version, packaged: false },
   host: process.env.DISPATCH_HOST || '0.0.0.0',
   anyHost: true,
   // The booking pages people outside book time through (booking.js), never on the app's own server.

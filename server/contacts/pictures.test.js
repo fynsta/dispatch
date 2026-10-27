@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { saveAccount } from '../accounts/accounts.js'
 import { CONTACTS_SCOPE } from '../accounts/graph.js'
 import { accountContacts, forget, googleGroups, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'

@@ -73,8 +73,10 @@ describe('words', () => {
   // (`{ error: 'taken' }`). The few left in English are listed here, with why.
   const INTERNAL = new Set([
     // Startup errors of the Docker image's server, for whoever runs it, in its log.
-    'no-electron.js: No key to seal passwords with',
-    'no-electron.js: The key is ${bytes.length} bytes',
+    'sealing.js: No key to seal passwords with',
+    'sealing.js: The key is ${bytes.length} bytes',
+    // A server started without what runs it, a mistake in Dispatch's own code.
+    'platform.js: The server was started without its platform',
     // What ImapFlow says for a connection gone, which reach.js knows it by.
     'mail/mail.js: Connection not available',
     // Caught where it is thrown.

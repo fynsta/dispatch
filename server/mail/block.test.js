@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { removeAccount, saveAccount, settings, updateSettings } from '../accounts/accounts.js'
 import { onWrite, reset, settled } from '../contacts/writing.js'
 import { block, unblock } from './block.js'

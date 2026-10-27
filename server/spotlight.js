@@ -1,11 +1,10 @@
-import { app } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { listAccounts, settings } from './accounts/accounts.js'
 import * as cache from './mail/cache.js'
 import * as log from './log.js'
+import { dataDir, helperPath } from './platform.js'
 import { during } from './stalls.js'
 import { linkOf } from './shortcuts.js'
 import { keptSince } from './mail/sync.js'
@@ -29,12 +28,8 @@ const TIMEOUT = 60_000
 const MOST = 20_000
 const BATCH = 500
 const SKIPPED = ['drafts', 'spam', 'trash']
-const HERE = dirname(fileURLToPath(import.meta.url))
 
-function helper() {
-  if (process.env.DISPATCH_SPOTLIGHT_HELPER) return process.env.DISPATCH_SPOTLIGHT_HELPER
-  return app?.isPackaged ? join(process.resourcesPath, 'dispatch-spotlight') : join(HERE, '..', 'dist', 'helper', 'dispatch-spotlight')
-}
+const helper = () => process.env.DISPATCH_SPOTLIGHT_HELPER || helperPath('dispatch-spotlight')
 
 /** Whether mail can go into Spotlight here: on a Mac, with the helper there. */
 export const available = () => (process.env.DISPATCH_SPOTLIGHT_HELPER ? process.env.DISPATCH_SPOTLIGHT_HELPER !== 'none' : process.platform === 'darwin' && existsSync(helper()))
@@ -76,7 +71,7 @@ export function run(command, given) {
   })
 }
 
-const stateFile = () => join(app.getPath('userData'), 'spotlight.json')
+const stateFile = () => join(dataDir(), 'spotlight.json')
 
 /** What is in Spotlight: link → what it was indexed as. */
 function indexed() {

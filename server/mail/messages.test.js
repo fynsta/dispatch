@@ -1,7 +1,7 @@
 // Messages as the server gives them: summaries, a message opened, the sender's offset from UTC, images from its own parts, and its source.
 import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { FakeHost, GMAIL_FOLDERS } from '../../test/fake-imap.js'
 import { addWoken, peopleKeys, savePgp, setSecret } from '../accounts/accounts.js'
 import * as pgp from '../trust/pgp.js'

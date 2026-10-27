@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { calendarChoices, listAccounts, saveCalendarChoices } from '../accounts/accounts.js'
@@ -9,6 +8,7 @@ import * as mscal from './mscal.js'
 import { NO_ALARM, seriesZone } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import * as log from '../log.js'
+import { dataDir } from '../platform.js'
 import { during } from '../stalls.js'
 import { openStore } from '../store.js'
 import { matchesEvent } from '../mail/query.js'
@@ -97,7 +97,7 @@ export function addSource(kind, of, source) {
 }
 
 /** Opens calendars.db, in `dir` or the copy's folder, making it again but `waiting` when it was made by another version. */
-export function open(dir = join(app.getPath('userData'), 'cache')) {
+export function open(dir = join(dataDir(), 'cache')) {
   if (db) return db
   db = openStore(join(dir, 'calendars.db'), { version: VERSION, schema: `${SCHEMA}${WAITING};`, migrations: { 9: WAITING }, rebuildable: true, keep: ['waiting'] })
   return db

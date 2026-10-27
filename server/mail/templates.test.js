@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dataFile, resetData } from '../../test/electron.js'
+import { dataFile, resetData } from '../../test/platform.js'
 import * as templates from './templates.js'
 
 const pdf = { filename: 'price-list.pdf', contentType: 'application/pdf', size: 5, content: 'JVBERg==' }

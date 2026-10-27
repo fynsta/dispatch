@@ -1,9 +1,7 @@
-import { app } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { repeatOf } from '../calendar/ical.js'
+import { helperPath } from '../platform.js'
 import { t } from '../words.js'
 
 /*
@@ -22,7 +20,6 @@ import { t } from '../words.js'
 
 const TIMEOUT = 30_000
 const DONE_SHOWN = 30 * 86_400_000
-const HERE = dirname(fileURLToPath(import.meta.url))
 
 /** What a Reminders list keeps of a task beside its title, notes and whether it is done. */
 export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
@@ -33,10 +30,7 @@ export const available = () => Boolean(process.env.DISPATCH_REMINDERS_HELPER) ||
 /** Whether the stand-in account's tasks come from here: Reminders, while shown. */
 export const of = (account) => account?.kind === 'reminders' && account.tasks === true
 
-function helper() {
-  if (process.env.DISPATCH_REMINDERS_HELPER) return process.env.DISPATCH_REMINDERS_HELPER
-  return app?.isPackaged ? join(process.resourcesPath, 'dispatch-reminders') : join(HERE, '..', '..', 'dist', 'helper', 'dispatch-reminders')
-}
+const helper = () => process.env.DISPATCH_REMINDERS_HELPER || helperPath('dispatch-reminders')
 
 /** Starts the helper for `command`. A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang. */
 function launch(command, options) {

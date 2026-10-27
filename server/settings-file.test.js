@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { resetData } from '../test/electron.js'
+import { resetData } from '../test/platform.js'
 import { calendarChoices, listAccounts, localRules, saveAccount, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts/accounts.js'
 import { exportSettings, importSettings } from './settings-file.js'
 

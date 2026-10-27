@@ -1,10 +1,10 @@
-import { app } from 'electron'
 import { readFileSync, statSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { parseHTML } from 'linkedom'
 import { settings } from '../accounts/accounts.js'
+import { dataDir } from '../platform.js'
 import { destinationOf } from './phishing.js'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
@@ -162,5 +162,5 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
 }
 
 let current
-export const reputation = () => current ??= createReputation({ file: join(app.getPath('userData'), 'phishtank.json'), key: process.env.DISPATCH_PHISHTANK_KEY ?? '' })
+export const reputation = () => current ??= createReputation({ file: join(dataDir(), 'phishtank.json'), key: process.env.DISPATCH_PHISHTANK_KEY ?? '' })
 export const listedLinks = (parsed) => settings().linkSafety === true ? reputation().match(parsed) : []

@@ -1,8 +1,8 @@
-import { app, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import * as log from '../log.js'
+import { dataDir, secrets } from '../platform.js'
 import { t } from '../words.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } },
@@ -11,7 +11,11 @@ import { t } from '../words.js'
 // false) once stopped or, for an IMAP account, not found, and an IMAP account's contacts: null once removed or not found,
 // and as set in Dispatch, its label (what Dispatch calls it, else its address or domain) and color (a hue, else one from its ID).
 // Its password or OAuth refresh token is stored apart, encrypted with a key macOS keeps in the Keychain.
-const file = (name) => join(app.getPath('userData'), name)
+const file = (name) => join(dataDir(), name)
+
+/** A secret sealed with the platform's key, in base64, as the files keep it; and opened again. */
+const seal = (text) => secrets().encryptString(text).toString('base64')
+const unseal = (sealed) => secrets().decryptString(Buffer.from(sealed, 'base64'))
 
 /**
  * A file of the app data, parsed; `fallback` when there is none yet. One that does not parse is moved aside, to
@@ -44,7 +48,7 @@ function read(name, fallback) {
 
 /** Writes a file of the app data whole or not at all: to another file beside it, the user's alone, then renamed over it. */
 function write(name, value) {
-  mkdirSync(app.getPath('userData'), { recursive: true })
+  mkdirSync(dataDir(), { recursive: true })
   const temporary = file(`.${name}.${process.pid}.${randomUUID()}.tmp`)
   const fd = openSync(temporary, 'w', 0o600)
   try {
@@ -109,11 +113,11 @@ export function removeAccount(id) {
 export function getSecret(id) {
   const sealed = read('secrets.json', {})[id]
   if (!sealed) throw new Error(t('No password or sign-in is saved for this account.'))
-  return safeStorage.decryptString(Buffer.from(sealed, 'base64'))
+  return unseal(sealed)
 }
 
 export function setSecret(id, secret) {
-  write('secrets.json', { ...read('secrets.json', {}), [id]: safeStorage.encryptString(secret).toString('base64') })
+  write('secrets.json', { ...read('secrets.json', {}), [id]: seal(secret) })
 }
 
 /** Whether a secret is kept under `id`, an account's or another, such as an AI provider's key (see ai.js). */
@@ -144,7 +148,7 @@ export function smimeIdentity(id) {
   return {
     ...saved,
     certificates: saved.certificates.map((c) => Buffer.from(c, 'base64')),
-    key: saved.key ? Buffer.from(safeStorage.decryptString(Buffer.from(saved.key, 'base64')), 'base64') : null,
+    key: saved.key ? Buffer.from(unseal(saved.key), 'base64') : null,
   }
 }
 
@@ -153,7 +157,7 @@ export const smimeIdentities = () => Object.keys(certificates()).map(smimeIdenti
 
 /** Keeps the identity, its key sealed here, or left in the Keychain where `key` is null. */
 export function saveSmime(id, { certificates: certs, key, addresses, name, issuer, expires }) {
-  const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), ...(key ? { key: safeStorage.encryptString(key.toString('base64')).toString('base64') } : { keychain: true }) }
+  const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), ...(key ? { key: seal(key.toString('base64')) } : { keychain: true }) }
   write('smime.json', { ...certificates(), [id]: saved })
   return smimeInfo(id)
 }
@@ -186,14 +190,14 @@ export function pgpInfo(id) {
 /** The account's PGP key, with its private key unsealed, as pgp.js signs and decrypts with it, or null. */
 export function pgpIdentity(id) {
   const saved = pgpKeys()[id]
-  return saved ? { ...saved, key: safeStorage.decryptString(Buffer.from(saved.key, 'base64')) } : null
+  return saved ? { ...saved, key: unseal(saved.key) } : null
 }
 
 /** Every account's PGP key, which mail encrypted to any of them opens with. */
 export const pgpIdentities = () => Object.keys(pgpKeys()).map(pgpIdentity)
 
 export function savePgp(id, { fingerprint, addresses, name, created, expires, publicKey, key }) {
-  const saved = { fingerprint, addresses, name, created, expires, sign: true, publicKey, key: safeStorage.encryptString(key).toString('base64') }
+  const saved = { fingerprint, addresses, name, created, expires, sign: true, publicKey, key: seal(key) }
   write('pgp.json', { ...pgpKeys(), [id]: saved })
   return pgpInfo(id)
 }

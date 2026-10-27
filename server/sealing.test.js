@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { keyOf, sealer } from './sealing.js'
 
-process.env.DISPATCH_KEY = randomBytes(32).toString('base64')
-const { keyOf, safeStorage } = await import('./no-electron.js')
+const safeStorage = sealer(randomBytes(32))
 
 describe('the key', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-key-'))

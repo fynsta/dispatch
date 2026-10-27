@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { listAccounts, saveAccount } from '../accounts/accounts.js'
 import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groups.js'
 

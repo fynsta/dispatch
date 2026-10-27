@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dataFile, resetData, userData } from '../../test/electron.js'
+import { dataFile, resetData, userData } from '../../test/platform.js'
 import * as accounts from './accounts.js'
 
 const account = (fields = {}) => ({

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { localRules, saveAccount, settings, updateSettings } from '../accounts/accounts.js'
 import { GMAIL_SETTINGS_SCOPE } from '../accounts/oauth.js'
 

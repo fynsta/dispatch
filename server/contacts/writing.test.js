@@ -1,7 +1,7 @@
 // Contact groups change at once, and their account behind (docs/COPY-FIRST.md); blocking and saving are tested with their
 // own modules (block.test.js, save-contact.test.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { saveAccount, settings, updateSettings } from '../accounts/accounts.js'
 import { changeGroup, contactGroups, newGroup } from './groups.js'
 import { onWrite, reset, resume, settled, standsIn } from './writing.js'

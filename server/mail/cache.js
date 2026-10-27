@@ -1,10 +1,10 @@
-import { app } from 'electron'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { listAccounts, woken } from '../accounts/accounts.js'
 import { actionOf } from './actions.js'
 import { fold as folded } from '../fold.js'
+import { dataDir } from '../platform.js'
 import { matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { previewOf } from './preview.js'
@@ -109,7 +109,7 @@ const FOUND = 200
 let db = null
 
 /** Opens the copy, in `dir` or the app data folder, making it the first time. */
-export function open(dir = join(app.getPath('userData'), 'cache')) {
+export function open(dir = join(dataDir(), 'cache')) {
   if (db) return
   db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, fold: true })
   openSources(dir)

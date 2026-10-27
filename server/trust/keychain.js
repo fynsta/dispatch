@@ -1,8 +1,6 @@
-import { app } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { helperPath } from '../platform.js'
 import { t } from '../words.js'
 
 /*
@@ -16,12 +14,8 @@ import { t } from '../words.js'
  */
 
 const TIMEOUT = 120_000
-const HERE = dirname(fileURLToPath(import.meta.url))
 
-function helper() {
-  if (process.env.DISPATCH_KEYCHAIN_HELPER) return process.env.DISPATCH_KEYCHAIN_HELPER
-  return app?.isPackaged ? join(process.resourcesPath, 'dispatch-keychain') : join(HERE, '..', '..', 'dist', 'helper', 'dispatch-keychain')
-}
+const helper = () => process.env.DISPATCH_KEYCHAIN_HELPER || helperPath('dispatch-keychain')
 
 /** Whether the Keychain's identities can be used here: on a Mac, with the helper there. */
 export const available = () => Boolean(process.env.DISPATCH_KEYCHAIN_HELPER) || (process.platform === 'darwin' && existsSync(helper()))

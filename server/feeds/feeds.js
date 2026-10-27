@@ -1,8 +1,8 @@
-import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { variants } from '../fold.js'
 import * as log from '../log.js'
+import { dataDir } from '../platform.js'
 import { during } from '../stalls.js'
 import { openStore } from '../store.js'
 import { ago, clauses, day } from '../mail/query.js'
@@ -163,7 +163,7 @@ const LONGER = 1.2
 let db = null
 
 /** Opens feeds.db, in `dir` or the app data folder, making it the first time and bringing an older one up to date. */
-export function open(dir = app.getPath('userData')) {
+export function open(dir = dataDir()) {
   if (db) return db
   const migrations = Object.fromEntries(MIGRATIONS.map((change, i) => [i + 2, change]))
   db = openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, fold: true, newer: t('The feeds were saved by a newer Dispatch.') })

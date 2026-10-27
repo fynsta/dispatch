@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import { ImapFlow } from 'imapflow'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -7,6 +6,7 @@ import { join } from 'node:path'
 import nodemailer from 'nodemailer'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as log from './log.js'
+import { platform } from '../test/platform.js'
 
 const build = vi.hoisted(() => ({ builtFrom: vi.fn(() => null) }))
 vi.mock('./build.js', () => build)
@@ -14,7 +14,7 @@ vi.mock('./build.js', () => build)
 const dir = mkdtempSync(join(tmpdir(), 'dispatch-log-'))
 const file = join(dir, 'dispatch.log')
 const account = { id: 'acc-1', imap: { host: 'imap.example.com' } }
-app.getVersion = () => '1.2.3'
+platform.version = '1.2.3'
 
 /** The log's lines, without their time. */
 const lines = () => (existsSync(file) ? readFileSync(file, 'utf8') : '').split('\n').filter(Boolean).map((line) => line.replace(/^\S+ /, ''))
@@ -160,7 +160,7 @@ describe('the IMAP trace', () => {
 })
 
 describe('the AI search trace', () => {
-  afterEach(() => (app.isPackaged = false))
+  afterEach(() => (platform.packaged = false))
 
   it('writes what was asked and searched in a build that is not packaged', () => {
     fresh()
@@ -170,7 +170,7 @@ describe('the AI search trace', () => {
 
   it('writes nothing in a packaged build unless DISPATCH_DEBUG names ai', () => {
     fresh()
-    app.isPackaged = true
+    platform.packaged = true
     log.aiTrace('asked', { question: 'When is my flight?' })
     process.env.DISPATCH_DEBUG = 'imap,ai'
     log.aiTrace('kept', { searches: ['flight SFO'] })

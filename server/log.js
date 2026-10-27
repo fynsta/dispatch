@@ -1,9 +1,9 @@
-import { app } from 'electron'
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import { format } from 'node:util'
 import { builtFrom } from './build.js'
+import { dataDir, packaged, version } from './platform.js'
 
 /*
  * What Dispatch does in the background and what goes wrong there, a line each, in logs/dispatch.log in the app data folder:
@@ -18,7 +18,7 @@ let file = null
 let size = 0
 
 /** Starts writing the log, in `dir` or the app data folder; until it is open, as in tests, lines go nowhere. */
-export function openLog(dir = join(app.getPath('userData'), 'logs')) {
+export function openLog(dir = join(dataDir(), 'logs')) {
   const first = !file
   mkdirSync(dir, { recursive: true })
   file = join(dir, 'dispatch.log')
@@ -33,7 +33,7 @@ export function openLog(dir = join(app.getPath('userData'), 'logs')) {
     // Written before the process ends, as it then would anyway.
     process.on('uncaughtExceptionMonitor', (error, origin) => write('ERROR', 'uncaught exception', { origin, error }))
   }
-  info('Dispatch started', { version: app.getVersion(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
+  info('Dispatch started', { version: version(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
 }
 
 export const info = (text, fields) => write('INFO', text, fields)
@@ -101,7 +101,7 @@ const traced = (what) => (process.env.DISPATCH_DEBUG ?? '').split(',').some((nam
  * searches it tried and kept, with how much each found, but nothing of what the mail found says.
  */
 export function aiTrace(text, fields) {
-  if (traced('ai') || !app?.isPackaged) write('TRACE', `ai: ${text}`, fields)
+  if (traced('ai') || !packaged()) write('TRACE', `ai: ${text}`, fields)
 }
 
 /** ImapFlow's logger option: false, or with DISPATCH_DEBUG=imap a logger that writes the account's IMAP conversation. */

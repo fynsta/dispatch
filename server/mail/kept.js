@@ -1,8 +1,8 @@
-import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import * as log from '../log.js'
+import { dataDir } from '../platform.js'
 import * as reach from './reach.js'
 import { t } from '../words.js'
 
@@ -18,7 +18,7 @@ import { t } from '../words.js'
  */
 
 const RETRY = 30_000
-const dir = () => join(app.getPath('userData'), 'kept')
+const dir = () => join(dataDir(), 'kept')
 const file = (id) => join(dir(), `${id}.json`)
 const valid = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)
 

@@ -5,8 +5,8 @@ import { createServer } from 'node:net'
 import { cpus } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app } from 'electron'
 import * as log from '../log.js'
+import { dataDir } from '../platform.js'
 import { t } from '../words.js'
 
 /*
@@ -23,7 +23,7 @@ export const MODELS = {
 const SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main'
 const IDLE = 5 * 60_000
 
-const folder = () => join(app.getPath('userData'), 'models')
+const folder = () => join(dataDir(), 'models')
 const exe = process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server'
 
 /**

@@ -19,6 +19,7 @@ import { draftOf } from './calendar/events.js'
 import { ANSWER_WORDS } from './calendar/invite.js'
 import * as link from './link.js'
 import * as log from './log.js'
+import { setPlatform } from './platform.js'
 import * as mail from './mail/mail.js'
 import * as mailbox from './mail/mailbox.js'
 import * as mute from './mail/mute.js'
@@ -90,10 +91,13 @@ import { byFolder, couldNotDiscard, newestCopy, perAccount, saveDraft, servers, 
  * link `link`; with one, the window shows that alone, and its size suits it.
  * The UI is served from `staticDir`; without it, as a server of its own has unless DISPATCH_UI says otherwise, only the API
  * and the booking pages answer.
+ * `platform` is the app data folder and the secrets' key of what runs it (see platform.js); tests give theirs once, in
+ * test/server-setup.js.
  */
-export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, trustProxy, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ platform, host = '127.0.0.1', anyHost = false, booking: bookingPages = false, trustProxy, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   // An empty token would be what a request with none says, so it is no token.
   if (typeof token !== 'string' || !token.trim()) throw new Error(t('The server needs a token that is not empty.'))
+  if (platform) setPlatform(platform)
   const app = express()
   // What holds the app up is logged with the request it was for (see stalls.js).
   app.use(stalls.requests)

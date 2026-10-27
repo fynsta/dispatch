@@ -603,7 +603,7 @@ export const GERMAN = {
   'The Sieve server answered {status}.': 'Der Sieve-Server hat mit {status} geantwortet.',
   'The Sieve server did not answer.': 'Der Sieve-Server hat nicht geantwortet.',
   '{account} can’t be reached.': '{account} ist nicht erreichbar.',
-  // no-electron.js: a Dispatch server, as the Docker image runs it.
+  // sealing.js: a Dispatch server, as the Docker image runs it.
   'A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.':
     'Ein Passwort wurde anderswo versiegelt, etwa auf einem Mac, und öffnet sich hier nicht: Füg das Konto noch einmal hinzu.',
   // oauth.js: signing in with Google or Microsoft.

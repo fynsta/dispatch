@@ -1,7 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { createServer } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import { anchor, authority } from '../../test/smime.js'
 import { listAccounts, saveAccount, savePgp, saveSmime, setSecret, updateSettings } from '../accounts/accounts.js'
 import { learn, learnKey } from '../trust/keys.js'

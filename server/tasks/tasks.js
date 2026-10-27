@@ -1,7 +1,7 @@
-import { app } from 'electron'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { listAccounts } from '../accounts/accounts.js'
+import { dataDir } from '../platform.js'
 import * as caldav from '../calendar/caldav.js'
 import * as gtasks from './gtasks.js'
 import { calendarOf, isDay, readTodo, repeatOf } from '../calendar/ical.js'
@@ -120,7 +120,7 @@ const DONE_SHOWN = 30 * 86_400_000
 export let db = null
 
 /** Opens tasks.db, in `dir` or the app data folder, with the list on this Mac in it. */
-export function open(dir = app.getPath('userData')) {
+export function open(dir = dataDir()) {
   if (db) return db
   // The Mac's own tasks and the changes waiting for servers are in here, so it is never made again.
   db = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })

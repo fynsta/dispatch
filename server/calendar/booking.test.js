@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../../test/electron.js'
+import { resetData } from '../../test/platform.js'
 import * as booking from './booking.js'
 import { linkPage } from './bookpage.js'
 import { setLanguage } from '../words.js'

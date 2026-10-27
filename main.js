@@ -789,6 +789,7 @@ app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
   updates = await updating()
   server = await startServer({
+    platform: { dataDir: app.getPath('userData'), secrets: safeStorage, version: app.getVersion(), packaged: app.isPackaged },
     // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
     port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
     token: process.env.DISPATCH_TOKEN || undefined,

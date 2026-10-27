@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dataFile, resetData } from '../../test/electron.js'
+import { dataFile, resetData } from '../../test/platform.js'
 import { jobs, saveAccount, saveJobs } from '../accounts/accounts.js'
 
 const { mail, smtp } = vi.hoisted(() => ({

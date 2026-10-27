@@ -1,22 +1,21 @@
-// Electron as the server sees it in tests: app data in a fresh folder per test file, and a stand-in for the Keychain.
+// The platform the server runs on in tests (server/platform.js): app data in a fresh folder per test file, and a stand-in
+// for the Keychain. test/server-setup.js gives it to the server.
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export const userData = mkdtempSync(join(tmpdir(), 'dispatch-test-'))
 
-export const app = { getPath: () => userData, setName() {}, whenReady: () => new Promise(() => {}), on() {}, dock: { setBadge() {}, hide() {} } }
-
-// Sealed secrets must not read as the secret, so tests can tell they were sealed.
-export const safeStorage = {
-  encryptString: (text) => Buffer.from(`sealed:${Buffer.from(text).toString('hex')}`),
-  decryptString: (sealed) => Buffer.from(sealed.toString().replace(/^sealed:/, ''), 'hex').toString(),
+export const platform = {
+  dataDir: userData,
+  // Sealed secrets must not read as the secret, so tests can tell they were sealed.
+  secrets: {
+    encryptString: (text) => Buffer.from(`sealed:${Buffer.from(text).toString('hex')}`),
+    decryptString: (sealed) => Buffer.from(sealed.toString().replace(/^sealed:/, ''), 'hex').toString(),
+  },
+  version: '0.0.0',
+  packaged: false,
 }
-
-export const shell = { openExternal() {} }
-export const nativeTheme = { shouldUseDarkColors: false }
-export class BrowserWindow {}
-export class Notification {}
 
 /**
  * Removes `path`, all but the files the server still has open: Windows won't delete those, and elsewhere they would go
@@ -44,5 +43,3 @@ export function dataFile(name) {
     return undefined
   }
 }
-
-export default { app, safeStorage, shell, nativeTheme, BrowserWindow, Notification }
