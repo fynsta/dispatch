@@ -102,6 +102,14 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(200)
   })
 
+  it('takes a megabyte of JSON from most routes and a draft’s files’ worth from those that carry them', async () => {
+    const post = (path) =>
+      fetch(`${base}/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ text: 'x'.repeat(2_000_000) }) })
+    expect((await post('folders')).status).toBe(413)
+    expect((await post('templates')).status).not.toBe(413)
+    expect((await post('tasks/any/files')).status).not.toBe(413)
+  })
+
   it('does not start with an empty token, which a request with none would match', async () => {
     await expect(startServer({ port: 0, token: '' })).rejects.toThrow('token')
     await expect(startServer({ port: 0, token: '  ' })).rejects.toThrow('token')

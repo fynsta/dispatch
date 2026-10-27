@@ -627,8 +627,11 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     isToken(req.get('x-dispatch-token') ?? req.query.token) || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
   )
   // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
-  // says so rather than this.
-  app.use(express.json({ limit: '200mb' }))
+  // says so rather than this. Only the routes that carry drafts, templates or a task's files take that much.
+  const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files)$/
+  const smallJson = express.json({ limit: '1mb' })
+  const bigJson = express.json({ limit: '200mb' })
+  app.use('/api', (req, res, next) => (withFiles.test(req.path) ? bigJson : smallJson)(req, res, next))
   // Linked to a Dispatch server, whatever changes here may change what it was handed: it goes once the change is made.
   // Messages chosen to save as mbox change nothing.
   app.use('/api', (req, res, next) => {
