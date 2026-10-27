@@ -74,15 +74,22 @@ export async function restOf(threads, only = (t) => t.items.map((i) => i.folder)
     const known = new Set(thread.items.map((i) => `${i.accountId}\n${i.folder}\n${i.uid}`))
     for (const folder of new Set(only(thread))) {
       const accountId = thread.items[0].accountId
-      const messages = await sourceOf(accountId).inFolder(folder, { threadId: thread.threadId, ids: thread.ids ?? [] }).catch(() => [])
-      for (const m of messages) if (!known.has(`${accountId}\n${folder}\n${m.uid}`) && !m.draft) found.push({ accountId, folder, uid: m.uid, messageId: m.messageId })
+      const messages = await sourceOf(accountId)
+        .inFolder(folder, { threadId: thread.threadId, ids: thread.ids ?? [] })
+        .catch(() => [])
+      for (const m of messages)
+        if (!known.has(`${accountId}\n${folder}\n${m.uid}`) && !m.draft)
+          found.push({ accountId, folder, uid: m.uid, messageId: m.messageId })
     }
   }
   return found
 }
 
 /** Every address the user's mail is from: the accounts' own, and those typed in to send from. */
-export const ownAddresses = () => [...listAccounts().map((a) => a.email), ...Object.values(settings().identities ?? {}).flatMap((list) => list.map((i) => i.email))]
+export const ownAddresses = () => [
+  ...listAccounts().map((a) => a.email),
+  ...Object.values(settings().identities ?? {}).flatMap((list) => list.map((i) => i.email)),
+]
 const FLAGS = { seen: '\\Seen', starred: '\\Flagged' }
 
 function mailSource(account) {
@@ -99,12 +106,21 @@ function mailSource(account) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
       // The copy this cursor belongs to is gone, as when the folder was made anew and is synced again: the list ends here.
-      if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, path)?.complete) return { messages: [], next: null, left: 0 }
-      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, await onServer(account, split), oldest, size)
+      if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, path)?.complete)
+        return { messages: [], next: null, left: 0 }
+      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:')))
+        return kept(account, path, at, await onServer(account, split), oldest, size)
       // Listed by the server, as while the copy is first made, what waits in the outbox is done there first, or what the
       // user just did would show undone. Offline, the server's list fails as it would.
       await outbox.ready(account.id).catch(() => {})
-      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size) : [], next: null }
+      if (split && !split.homes.includes(-1))
+        return {
+          messages:
+            at == null
+              ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size)
+              : [],
+          next: null,
+        }
       return mail.page(account, path, at, oldest, size)
     },
     search: (path, q, deep, at, most) => find(account, path, q, deep, at, most),
@@ -114,9 +130,13 @@ function mailSource(account) {
       try {
         // A stand-in for a message moved offline has no UID on the server yet. While the server is down, a message the copy
         // keeps as it came opens from it in full, attachments and all.
-        if (Number(uid) < 0 || (reach.isDown(account.id) && !cache.hasSource(account.id, path, Number(uid)))) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
+        if (Number(uid) < 0 || (reach.isDown(account.id) && !cache.hasSource(account.id, path, Number(uid))))
+          throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), {
+            code: 'ENOTFOUND',
+          })
         parsed = await mail.message(account, path, uid, { peek })
-        if (parsed.offline && !peek && !cache.kept(account.id, path, Number(uid))?.seen) outbox.flag(account, path, [Number(uid)], '\\Seen', true).catch(() => {})
+        if (parsed.offline && !peek && !cache.kept(account.id, path, Number(uid))?.seen)
+          outbox.flag(account, path, [Number(uid)], '\\Seen', true).catch(() => {})
       } catch (error) {
         // The copy, while the server can't be reached, or answers with an error but the copy has the message's text or HTML.
         const kept = cache.kept(account.id, path, Number(uid))
@@ -125,34 +145,86 @@ function mailSource(account) {
         throw reach.unreachable(error) ? error : mail.failedWhy(account, error)
       }
       // A group, as `Board: anna@x, ben@x;`, is its members, and `undisclosed-recipients:;` nobody.
-      const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v])
+      const people = (field) =>
+        [field]
+          .flat()
+          .filter(Boolean)
+          .flatMap((a) => a.value)
+          .flatMap((v) => v.group ?? [v])
       const invite = inviteOf(account, parsed)
       const called = meetingAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
-      const hints = checked('who sent it', () => hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) }), [])
+      const hints = checked(
+        'who sent it',
+        () => hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) }),
+        [],
+      )
       // What holds still where the user trusts its sender, as one they write to: that their provider couldn't confirm it
       // came from them, and what a message they forwarded claims.
       const sender = people(parsed.from)[0]?.address?.toLowerCase()
-      const whenTrusted = hints.length && sender ? checked('who sent it', () => hintsOf(parsed, { account, known: new Set([...writtenTo(), sender]), own: listAccounts().map((a) => a.email) }), []) : []
+      const whenTrusted =
+        hints.length && sender
+          ? checked(
+              'who sent it',
+              () =>
+                hintsOf(parsed, {
+                  account,
+                  known: new Set([...writtenTo(), sender]),
+                  own: listAccounts().map((a) => a.email),
+                }),
+              [],
+            )
+          : []
       const deceptive = checked('its links', () => deceptiveLinks(parsed), [])
       const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
       const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
-      const action = !hints.length && !deceptive.length && !unsafeLinks.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
+      const action =
+        !hints.length &&
+        !deceptive.length &&
+        !unsafeLinks.length &&
+        actionOf(parsed.html, people(parsed.from)[0]?.address)
       const code = !hints.length && !deceptive.length && !unsafeLinks.length && codeOf(parsed)
       const trusted = !hints.length && !deceptive.length && !unsafeLinks.length
       const passes = trusted ? await passesOf(parsed.attachments) : []
       const flights = trusted
-        ? checked('its flights', () => flightsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes }, (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to)), [])
+        ? checked(
+            'its flights',
+            () =>
+              flightsIn(
+                { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes },
+                (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to),
+              ),
+            [],
+          )
         : []
-      const hotels = trusted ? checked('its hotels', () => hotelsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }, (from, to) => calendars.stayEvents(account.id, from, to)), []) : []
+      const hotels = trusted
+        ? checked(
+            'its hotels',
+            () =>
+              hotelsIn(
+                { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date },
+                (from, to, stays) => calendars.stayEvents(account.id, from, to, stays),
+              ),
+            [],
+          )
+        : []
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
-      const asksReceipt = !parsed.offline && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })
+      const asksReceipt =
+        !parsed.offline &&
+        receiptAsked(parsed, {
+          flags: parsed.flags,
+          own: ownAddresses(),
+          careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0,
+        })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from = people(parsed.from)[0] ?? {}
       // Whoever sent it for the address it is from, as a member of a shared mailbox does on its behalf (Sender:).
       const onBehalf = people(parsed.headers.get('sender'))[0]
-      const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
+      const by =
+        onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase()
+          ? onBehalf
+          : null
       return {
         subject: parsed.subject ?? '',
         from,
@@ -200,23 +272,27 @@ function mailSource(account) {
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.
-        attachments: filesOf(parsed, invite, bounce, receipt).map(({ index, filename, contentType, size, content }) => ({
-          index,
-          filename,
-          contentType,
-          size,
-          ...(isLocked(content, filename) && { locked: true }),
-        })),
+        attachments: filesOf(parsed, invite, bounce, receipt).map(
+          ({ index, filename, contentType, size, content }) => ({
+            index,
+            filename,
+            contentType,
+            size,
+            ...(isLocked(content, filename) && { locked: true }),
+          }),
+        ),
       }
     },
     async conversation(path, { threadId, ids }) {
       const folders = cache.isOpen() ? await mail.conversationFolders(account, path) : []
-      if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete)) return cache.conversation(account.id, folders, { threadId, ids })
+      if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete))
+        return cache.conversation(account.id, folders, { threadId, ids })
       return mail.conversation(account, path, { threadId, ids })
     },
     // The messages of a conversation that are in `path` itself, from the copy where it has the whole folder.
     async inFolder(path, { threadId, ids }) {
-      if (cache.isOpen() && cache.folder(account.id, path)?.complete) return cache.conversation(account.id, [path], { threadId, ids })
+      if (cache.isOpen() && cache.folder(account.id, path)?.complete)
+        return cache.conversation(account.id, [path], { threadId, ids })
       return mail.inConversation(account, path, { threadId, ids })
     },
     // What the server cannot be told now waits in the outbox, and shows done in the copy.
@@ -257,7 +333,10 @@ function fromCopy(account, path, uid, peek) {
   const m = cache.kept(account.id, path, Number(uid))
   if (!m) return null
   if (!peek && !m.seen) outbox.flag(account, path, [m.uid], '\\Seen', true).catch(() => {})
-  const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name?.trim() || undefined, address }))
+  const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({
+    name: name?.trim() || undefined,
+    address,
+  }))
   // Its links still go where they go while its server can't be reached, so the reader still asks before opening them.
   const deceptive = checked('its links', () => deceptiveLinks({ html: m.html, from: { value: [m.from] } }), [])
   return {
@@ -292,7 +371,12 @@ async function onServer(account, split) {
     split.queries.map(async (q) => {
       if (!serversOnly(q, { labels })) return q
       const found = await mail.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
-      return found.filter((m) => m.messageId).map((m) => `rfc822msgid:${m.messageId.replace(/^<|>$/g, '')}`).join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
+      return (
+        found
+          .filter((m) => m.messageId)
+          .map((m) => `rfc822msgid:${m.messageId.replace(/^<|>$/g, '')}`)
+          .join(' OR ') || 'rfc822msgid:none@dispatch.invalid'
+      )
     }),
   )
   return { ...split, queries }
@@ -305,7 +389,9 @@ const SPLIT_MOST = 500
  */
 function kept(account, path, at, split, oldest, size = PAGE) {
   const key = at ? String(at).slice('cache:'.length) : null
-  const after = key ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) } : null
+  const after = key
+    ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) }
+    : null
   const { messages, left } = cache.pageAfter(account.id, path, after, size, split, oldest)
   const last = messages.at(-1)
   return { messages, next: left ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
@@ -320,11 +406,19 @@ function kept(account, path, at, split, oldest, size = PAGE) {
  */
 async function find(account, path, q, deep, at, most) {
   // `me`, as in from:me, is any of the account's addresses.
-  const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me') ? (await identities(account)).map((i) => i.email) : []
+  const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me')
+    ? (await identities(account)).map((i) => i.email)
+    : []
   // As for a folder's list: a cursor of a copy that is gone ends the search.
-  if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, 'INBOX')?.complete) return { messages: [], next: null, left: 0 }
+  if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, 'INBOX')?.complete)
+    return { messages: [], next: null, left: 0 }
   const server = () => mail.searchPage(account, path, q, at, own, most)
-  if (!cache.folder(account.id, 'INBOX')?.complete || serversOnly(q, { labels: account.kind === 'google' }) || (!deep && String(at ?? '').startsWith('imap:'))) return server()
+  if (
+    !cache.folder(account.id, 'INBOX')?.complete ||
+    serversOnly(q, { labels: account.kind === 'google' }) ||
+    (!deep && String(at ?? '').startsWith('imap:'))
+  )
+    return server()
   const places = await mail.searchFolders(account, path, q, { wide: true })
   const known = places.filter((p) => cache.folder(account.id, p.path))
   // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
@@ -335,7 +429,9 @@ async function find(account, path, q, deep, at, most) {
   const last = messages.at(-1)
   return {
     messages,
-    next: left ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}` : null,
+    next: left
+      ? `cache:${JSON.stringify({ date: last.date, uid: last.uid, folder: last.folder, id: last.messageId })}`
+      : null,
     left,
     ...(!at && { deeper: everywhere || tokens(q).some((t) => !t.key) }),
   }
@@ -356,7 +452,10 @@ export function inviteOf(account, parsed) {
   const calendar = calendars.answerOf(account.id, invite.uid)
   const mine = addressesOf(account)
   const own = invite.attendees.find((a) => mine.includes(a.address))?.status
-  const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) => ANSWERED.includes(a)) ?? null
+  const answer =
+    [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) =>
+      ANSWERED.includes(a),
+    ) ?? null
   return { ...invite, answer }
 }
 
@@ -373,7 +472,10 @@ const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\
 export function meetingAsk(parsed, invite) {
   if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
   if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
-  const from = [parsed.from].flat().filter(Boolean).flatMap((a) => a.value)[0]
+  const from = [parsed.from]
+    .flat()
+    .filter(Boolean)
+    .flatMap((a) => a.value)[0]
   if (!from?.address) return null
   return {
     subject: parsed.subject ?? '',
@@ -398,9 +500,14 @@ export async function meetingIn(account, { uid, start, subject, topic, organizer
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
   const titles = [subject, topic, meeting?.subject]
   if (!meeting) return fromCalendar(calendars.cancelledIn(account.id, { titles, organizer }), topic)
-  if (meeting.type === 'meetingRequest' && meeting.start) return invited(calendars.invitedIn(account.id, { titles, start: meeting.start }))
+  if (meeting.type === 'meetingRequest' && meeting.start)
+    return invited(calendars.invitedIn(account.id, { titles, start: meeting.start }))
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
-  const found = calendars.cancelledIn(account.id, { titles: [subject, topic, meeting.subject], organizer, start: meeting.start })
+  const found = calendars.cancelledIn(account.id, {
+    titles: [subject, topic, meeting.subject],
+    organizer,
+    start: meeting.start,
+  })
   return {
     method: 'CANCEL',
     uid: found?.uid ?? '',
@@ -490,15 +597,31 @@ export function invitationOf(bounce, at) {
 export function filesOf(parsed, invite, bounce, receipt) {
   return parsed.attachments
     .map((a, index) => ({ ...a, index }))
-    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a) && !(receipt && isReceiptPart(a)))
-    .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : attachmentName(a, a.index)) }))
+    .filter(
+      (a) =>
+        !a.related &&
+        !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) &&
+        !isReport(a) &&
+        !(receipt && isReceiptPart(a)),
+    )
+    .map((a) => ({
+      ...a,
+      filename:
+        a.filename ??
+        (bounce && isOriginal(a)
+          ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml')
+          : attachmentName(a, a.index)),
+    }))
 }
 
 /** A file's name where its message gives none: an attached message is named after its subject, as an .eml file; the rest by their place. */
 export function attachmentName(a, index) {
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
-    const head = a.content.toString('utf8').split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ')
+    const head = a.content
+      .toString('utf8')
+      .split(/\r?\n\r?\n/)[0]
+      .replace(/\r?\n[ \t]+/g, ' ')
     const subject = head.match(/^subject:[ \t]*(.*)$/im)?.[1]
     return fileName(subject && libmime.decodeWords(subject), 'eml')
   }

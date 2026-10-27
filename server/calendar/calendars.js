@@ -19,6 +19,8 @@ import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
 import { current, held, retry, standsIn, waitsIn } from './writing.js'
 import { onChange as onReach } from '../mail/reach.js'
 import * as scheduler from '../scheduler.js'
+import { languagesOf, patternsFor } from '../mail/languages.js'
+import { matchesStay } from '../mail/hotels.js'
 
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
 
@@ -71,7 +73,8 @@ const SCHEMA = `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 // What is to be done at a calendar's server, in order (see writing.js): the user's, so kept when the copy is made again.
-const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
+const WAITING =
+  'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
 const MONTH = 30 * 86_400_000
 // Occurrences are kept from this long ago to this far ahead, and worked out again a month after.
 const BEHIND = 6 * MONTH
@@ -100,7 +103,13 @@ export function addSource(kind, of, source) {
 /** Opens calendars.db, in `dir` or the copy's folder, making it again but `waiting` when it was made by another version. */
 export function open(dir = join(dataDir(), 'cache')) {
   if (db) return db
-  db = openStore(join(dir, 'calendars.db'), { version: VERSION, schema: `${SCHEMA}${WAITING};`, migrations: { 9: WAITING }, rebuildable: true, keep: ['waiting'] })
+  db = openStore(join(dir, 'calendars.db'), {
+    version: VERSION,
+    schema: `${SCHEMA}${WAITING};`,
+    migrations: { 9: WAITING },
+    rebuildable: true,
+    keep: ['waiting'],
+  })
   return db
 }
 
@@ -151,7 +160,8 @@ export function list() {
 
 /** Names, colors or hides a calendar, in Dispatch alone: `name` '' gives back the server's name, `color` null its color. */
 export function update(id, { name, color, hidden }) {
-  if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id)) throw new Error(t('That calendar no longer exists.'))
+  if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id))
+    throw new Error(t('That calendar no longer exists.'))
   const choices = calendarChoices()
   const changes = {}
   if (typeof name === 'string') {
@@ -173,7 +183,10 @@ export async function subscribe(address, { name } = {}) {
   const { subscriptions } = calendarChoices()
   const known = subscriptions.find((s) => s.url === url)
   const followed = list().find((c) => c.id === known?.id)?.name
-  if (known) throw new Error(followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'))
+  if (known)
+    throw new Error(
+      followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'),
+    )
   const fetched = await get(url)
   const read = calendarOf(fetched.body)
   if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(url) }))
@@ -205,7 +218,8 @@ function drop(id) {
   const { [id]: _c, ...colors } = choices.colors
   saveCalendarChoices({ names, colors, hidden: choices.hidden.filter((h) => h !== id) })
   inTransaction(() => {
-    for (const table of ['occurrences', 'resources', 'waiting']) db.prepare(`DELETE FROM ${table} WHERE calendar = ?`).run(id)
+    for (const table of ['occurrences', 'resources', 'waiting'])
+      db.prepare(`DELETE FROM ${table} WHERE calendar = ?`).run(id)
     db.prepare('DELETE FROM calendars WHERE id = ?').run(id)
   })
 }
@@ -218,7 +232,12 @@ const idFor = (source, remote) => `${source}:${createHash('sha1').update(remote)
 function ensureRows(source, found, { id = (c) => idFor(source, c.remote), prune = false } = {}) {
   return inTransaction(() => {
     const ids = new Set()
-    const before = new Set(db.prepare('SELECT id FROM calendars WHERE source = ?').all(source).map((c) => c.id))
+    const before = new Set(
+      db
+        .prepare('SELECT id FROM calendars WHERE source = ?')
+        .all(source)
+        .map((c) => c.id),
+    )
     for (const calendar of found) {
       const calendarId = id(calendar)
       ids.add(calendarId)
@@ -228,13 +247,19 @@ function ensureRows(source, found, { id = (c) => idFor(source, c.remote), prune 
       ).run(calendarId, source, calendar.remote, calendar.name, calendar.color ?? null, calendar.writable ? 1 : 0)
     }
     const gone = prune ? [...before].filter((old) => !ids.has(old)) : []
-    for (const old of gone) for (const table of ['occurrences', 'resources', 'calendars']) db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
+    for (const old of gone)
+      for (const table of ['occurrences', 'resources', 'calendars'])
+        db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
     return gone.length > 0 || [...ids].some((i) => !before.has(i))
   })
 }
 
 const subscriptionRows = (subscriptions) =>
-  ensureRows(SUBSCRIPTION, subscriptions.flatMap((s) => subscriptionCalendars(s).map((c) => ({ ...c, id: s.id }))), { id: (c) => c.id, prune: true })
+  ensureRows(
+    SUBSCRIPTION,
+    subscriptions.flatMap((s) => subscriptionCalendars(s).map((c) => ({ ...c, id: s.id }))),
+    { id: (c) => c.id, prune: true },
+  )
 
 // --- Occurrences
 
@@ -245,7 +270,9 @@ function kept(now = Date.now()) {
   if (window && now - BEHIND - window.from < MONTH && now - BEHIND >= window.from) return window
   const fresh = { from: now - BEHIND, to: now + AHEAD }
   inTransaction(() => {
-    db.prepare("INSERT INTO meta (key, value) VALUES ('window', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(JSON.stringify(fresh))
+    db.prepare(
+      "INSERT INTO meta (key, value) VALUES ('window', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    ).run(JSON.stringify(fresh))
     db.exec('DELETE FROM occurrences')
     for (const resource of db.prepare('SELECT calendar, href, ics FROM resources').all()) store(resource, fresh)
   })
@@ -268,7 +295,26 @@ function store({ calendar, href, ics }, window) {
   const source = data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
   for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source), source === SUBSCRIPTION)) {
-    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.alarms && JSON.stringify(o.alarms), o.alarms?.length ? Math.max(...o.alarms) : null, o.mine ? 1 : 0)
+    insert.run(
+      calendar,
+      href,
+      o.uid,
+      o.key,
+      o.start,
+      o.end,
+      o.allDay ? 1 : 0,
+      o.startMs,
+      o.endMs,
+      o.summary,
+      o.location,
+      o.status,
+      o.busy ? 1 : 0,
+      o.answer,
+      o.repeats ? 1 : 0,
+      o.alarms && JSON.stringify(o.alarms),
+      o.alarms?.length ? Math.max(...o.alarms) : null,
+      o.mine ? 1 : 0,
+    )
   }
 }
 
@@ -279,7 +325,9 @@ function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
-    const mine = o.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
+    const mine = o.event.lines.find(
+      (l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
+    )
     const answer = mine ? (mine.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
     return {
       uid: o.uid,
@@ -398,14 +446,25 @@ export function between(from, to, { hidden = false } = {}) {
   let found
   if (from >= window.from && to <= window.to) {
     found = data()
-      .prepare('SELECT * FROM occurrences WHERE start_ms < ? AND max(end_ms, start_ms + 1) > ? ORDER BY start_ms, all_day DESC, end_ms')
+      .prepare(
+        'SELECT * FROM occurrences WHERE start_ms < ? AND max(end_ms, start_ms + 1) > ? ORDER BY start_ms, all_day DESC, end_ms',
+      )
       .all(to, from)
   } else {
-    const sources = Object.fromEntries(data().prepare('SELECT id, source FROM calendars').all().map((c) => [c.id, c.source]))
+    const sources = Object.fromEntries(
+      data()
+        .prepare('SELECT id, source FROM calendars')
+        .all()
+        .map((c) => [c.id, c.source]),
+    )
     found = data()
       .prepare('SELECT calendar, href, ics FROM resources')
       .all()
-      .flatMap((r) => occurrencesIn(r.ics, from, to, ownersOf(sources[r.calendar]), sources[r.calendar] === SUBSCRIPTION).map((o) => ({ ...o, calendar: r.calendar, href: r.href })))
+      .flatMap((r) =>
+        occurrencesIn(r.ics, from, to, ownersOf(sources[r.calendar]), sources[r.calendar] === SUBSCRIPTION).map(
+          (o) => ({ ...o, calendar: r.calendar, href: r.href }),
+        ),
+      )
       .sort((a, b) => a.startMs - b.startMs || Number(b.allDay) - Number(a.allDay) || a.endMs - b.endMs)
   }
   return found.filter((o) => !skip.has(o.calendar)).map(shape)
@@ -415,7 +474,9 @@ export function between(from, to, { hidden = false } = {}) {
 export function clashes(start, end, { uid } = {}) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
-  return between(from, to).filter((o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from)
+  return between(from, to).filter(
+    (o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from,
+  )
 }
 
 // --- Searching
@@ -425,7 +486,10 @@ const FOUND = 20
 const LOOKED = 5 * 12 * MONTH
 
 /** Who an ORGANIZER or ATTENDEE line names, as { name, address }. */
-const personOf = (line) => ({ name: line.params.CN?.replace(/^"|"$/g, '') ?? '', address: line.value.replace(/^mailto:/i, '') })
+const personOf = (line) => ({
+  name: line.params.CN?.replace(/^"|"$/g, '') ?? '',
+  address: line.value.replace(/^mailto:/i, ''),
+})
 
 // What each resource's events say, read once for as long as the resource stays the same.
 const described = new Map()
@@ -436,7 +500,14 @@ function eventsOf({ calendar, href, ics }) {
   for (const e of calendarOf(ics)?.events ?? []) {
     const uid = text(e, 'UID')
     const organizer = first(e, 'ORGANIZER')
-    const one = byUid.get(uid) ?? { uid, summary: [], location: [], description: [], organizer: organizer ? personOf(organizer) : null, attendees: [] }
+    const one = byUid.get(uid) ?? {
+      uid,
+      summary: [],
+      location: [],
+      description: [],
+      organizer: organizer ? personOf(organizer) : null,
+      attendees: [],
+    }
     one.summary.push(text(e, 'SUMMARY'))
     one.location.push(text(e, 'LOCATION'))
     one.description.push(text(e, 'DESCRIPTION'))
@@ -445,7 +516,12 @@ function eventsOf({ calendar, href, ics }) {
   }
   // A repeating event's changed occurrences count with it: what any of them says finds it.
   const joined = (list) => [...new Set(list)].join(' ')
-  const events = [...byUid.values()].map((e) => ({ ...e, summary: joined(e.summary), location: joined(e.location), description: joined(e.description) }))
+  const events = [...byUid.values()].map((e) => ({
+    ...e,
+    summary: joined(e.summary),
+    location: joined(e.location),
+    description: joined(e.description),
+  }))
   described.set(`${calendar}\n${href}`, { ics, events })
   return events
 }
@@ -462,9 +538,18 @@ export function search(query, now = new Date(), { except = [] } = {}) {
   if (!query.trim()) return []
   const window = kept(now.getTime())
   const skip = new Set(calendarChoices().hidden)
-  const occurrences = Map.groupBy(data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all(), (o) => `${o.calendar}\n${o.href}\n${o.uid}`)
-  const sources = Object.fromEntries(data().prepare('SELECT id, source FROM calendars').all().map((c) => [c.id, c.source]))
-  const finds = (event, o) => matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
+  const occurrences = Map.groupBy(
+    data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all(),
+    (o) => `${o.calendar}\n${o.href}\n${o.uid}`,
+  )
+  const sources = Object.fromEntries(
+    data()
+      .prepare('SELECT id, source FROM calendars')
+      .all()
+      .map((c) => [c.id, c.source]),
+  )
+  const finds = (event, o) =>
+    matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
   const coming = []
   const past = []
   for (const resource of data().prepare('SELECT calendar, href, ics FROM resources').all()) {
@@ -473,7 +558,13 @@ export function search(query, now = new Date(), { except = [] } = {}) {
       // Those outside the kept span, worked out a few years either side.
       const all =
         occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
-        occurrencesIn(resource.ics, Math.min(window.from, now.getTime() - LOOKED), Math.max(window.to, now.getTime() + LOOKED), ownersOf(sources[resource.calendar]), sources[resource.calendar] === SUBSCRIPTION)
+        occurrencesIn(
+          resource.ics,
+          Math.min(window.from, now.getTime() - LOOKED),
+          Math.max(window.to, now.getTime() + LOOKED),
+          ownersOf(sources[resource.calendar]),
+          sources[resource.calendar] === SUBSCRIPTION,
+        )
           .filter((o) => o.uid === event.uid)
           .map((o) => ({ ...o, calendar: resource.calendar, href: resource.href }))
       if (!all.length) continue
@@ -485,7 +576,9 @@ export function search(query, now = new Date(), { except = [] } = {}) {
     }
   }
   const startOf = (o) => o.start_ms ?? o.startMs
-  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))].slice(0, FOUND).map(shape)
+  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))]
+    .slice(0, FOUND)
+    .map(shape)
 }
 
 /**
@@ -503,7 +596,8 @@ export function answerOf(accountId, uid) {
 }
 
 // Where meetings are held online, by the hosts their links go to.
-const MEETINGS = /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
+const MEETINGS =
+  /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
 
 /**
  * The link to join a meeting online, from what an event says: a "Join:" line at the start of a line of its description,
@@ -513,7 +607,10 @@ const MEETINGS = /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.micro
 export function meetingLink(event) {
   const given = text(event, 'DESCRIPTION').match(/^Join: (https?:\/\/\S+)/im)?.[1]
   if (given) return given
-  const links = [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')].join(' ').match(/https:\/\/[^\s<>"')\]]+/g) ?? []
+  const links =
+    [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')]
+      .join(' ')
+      .match(/https:\/\/[^\s<>"')\]]+/g) ?? []
   return links.find((l) => MEETINGS.test(l)) ?? null
 }
 
@@ -525,7 +622,8 @@ export function event(id) {
   // A stand-in's, asked for once its server has made the event, is the event made.
   id = current(id)
   const name = fromId(id)
-  const resource = name && data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
+  const resource =
+    name && data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
   const read = resource && calendarOf(resource.ics)
   if (!read) return null
   const at = msOf(name.key)
@@ -539,7 +637,9 @@ export function event(id) {
   const calendar = list().find((c) => c.id === name.calendar)
   const source = calendarRow(name.calendar)?.source
   const me = ownersOf(source)
-  const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
+  const own = occurrence.event.lines.find(
+    (l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
+  )
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
@@ -579,7 +679,10 @@ function unkeep(calendarId, href) {
 
 /** Keeps a resource in a calendar's copy, and works out its occurrences again; `etag` undefined keeps the one it had. */
 function keep(calendarId, { href, etag, ics }, window) {
-  db.prepare('INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' + (etag === undefined ? '' : ', etag = excluded.etag')).run(calendarId, href, etag ?? null, ics)
+  db.prepare(
+    'INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' +
+      (etag === undefined ? '' : ', etag = excluded.etag'),
+  ).run(calendarId, href, etag ?? null, ics)
   db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
   store({ calendar: calendarId, href, ics }, window)
 }
@@ -604,16 +707,14 @@ function apply(calendar, { cursor, name, color, all, changed = [], removed = [] 
   const window = kept()
   inTransaction(() => {
     const hrefs = new Set(all?.map((r) => r.href))
-    for (const { href } of db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id)) if ((all && !hrefs.has(href)) || dropped(href)) removed.push(href)
+    for (const { href } of db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id))
+      if ((all && !hrefs.has(href)) || dropped(href)) removed.push(href)
     for (const href of removed) unkeep(calendar.id, href)
-    for (const resource of [...(all ?? []), ...changed]) keep(calendar.id, { ...resource, etag: resource.etag ?? null }, window)
-    db.prepare('UPDATE calendars SET cursor = ?, name = coalesce(?, name), color = coalesce(?, color), checked = ?, failures = 0, error = NULL WHERE id = ?').run(
-      cursor ?? null,
-      name || null,
-      color ?? null,
-      new Date().toISOString(),
-      calendar.id,
-    )
+    for (const resource of [...(all ?? []), ...changed])
+      keep(calendar.id, { ...resource, etag: resource.etag ?? null }, window)
+    db.prepare(
+      'UPDATE calendars SET cursor = ?, name = coalesce(?, name), color = coalesce(?, color), checked = ?, failures = 0, error = NULL WHERE id = ?',
+    ).run(cursor ?? null, name || null, color ?? null, new Date().toISOString(), calendar.id)
   })
   return Boolean(all || changed.length || removed.length)
 }
@@ -624,7 +725,10 @@ export function ownerOf(source, id) {
   return listAccounts().find((a) => a.id === source) ?? null
 }
 
-export const kindOf = (source) => (source === SUBSCRIPTION ? SUBSCRIPTION : Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(ownerOf(source))))
+export const kindOf = (source) =>
+  source === SUBSCRIPTION
+    ? SUBSCRIPTION
+    : Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(ownerOf(source)))
 
 /**
  * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
@@ -643,8 +747,16 @@ export async function refresh(id, { queue = false, again = false } = {}) {
   // The addresses an answer counts for are read again, as one may have been added since.
   owners.delete(calendar.source)
   try {
-    const etags = again ? {} : Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
-    const stored = (href) => data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
+    const etags = again
+      ? {}
+      : Object.fromEntries(
+          data()
+            .prepare('SELECT href, etag FROM resources WHERE calendar = ?')
+            .all(id)
+            .map((r) => [r.href, r.etag]),
+        )
+    const stored = (href) =>
+      data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
     const changes = await kinds[kind].changes(owner, { ...calendar, ...(again && { cursor: null }), etags, stored })
     // Changed again meanwhile, it waits for the queue's next fetch.
     if (queue && waitsIn(id)) return false
@@ -653,8 +765,16 @@ export async function refresh(id, { queue = false, again = false } = {}) {
     return changed
   } catch (error) {
     // A calendar deleted at the account's host is not found there any more: ask the account which ones it still has.
-    if ([404, 410].includes(error.status) && calendar.source !== SUBSCRIPTION && (await discover(calendar.source)) && !calendarRow(id)) return true
-    data().prepare('UPDATE calendars SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), error.message, id)
+    if (
+      [404, 410].includes(error.status) &&
+      calendar.source !== SUBSCRIPTION &&
+      (await discover(calendar.source)) &&
+      !calendarRow(id)
+    )
+      return true
+    data()
+      .prepare('UPDATE calendars SET checked = ?, failures = failures + 1, error = ? WHERE id = ?')
+      .run(new Date().toISOString(), error.message, id)
     log.failing(key, 'calendars: could not fetch', { calendar: id, error })
     return false
   }
@@ -680,7 +800,10 @@ async function discover(source) {
     try {
       changed = ensureRows(account.id, await kinds[kind].calendars(account), { prune: true }) || changed
     } catch (error) {
-      log.failing(`calendars ${account.id}`, 'calendars: could not list an account’s calendars', { account: account.id, error })
+      log.failing(`calendars ${account.id}`, 'calendars: could not list an account’s calendars', {
+        account: account.id,
+        error,
+      })
     }
   }
   return changed
@@ -700,11 +823,12 @@ export function start(onChange) {
     busy = true
     try {
       let changed = false
-      if (Date.now() - listed > LONGEST / 4) (changed = await discover()), (listed = Date.now())
+      if (Date.now() - listed > LONGEST / 4) ((changed = await discover()), (listed = Date.now()))
       for (const calendar of data().prepare('SELECT id, source, checked, failures FROM calendars').all()) {
         const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
         const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
-        if (waitsIn(calendar.id) || !calendar.checked || Date.parse(calendar.checked) + wait <= Date.now()) changed = (await refresh(calendar.id)) || changed
+        if (waitsIn(calendar.id) || !calendar.checked || Date.parse(calendar.checked) + wait <= Date.now())
+          changed = (await refresh(calendar.id)) || changed
       }
       if (changed) onChange()
     } catch (error) {
@@ -719,7 +843,8 @@ export function start(onChange) {
   // An account whose mail server answers again likely has its calendars' back too: what waits for them is tried at once.
   unheard = onReach((accountId, up) => {
     if (!up) return
-    for (const { id } of data().prepare('SELECT id FROM calendars WHERE source = ?').all(accountId)) if (waitsIn(id)) retry(id)
+    for (const { id } of data().prepare('SELECT id FROM calendars WHERE source = ?').all(accountId))
+      if (waitsIn(id)) retry(id)
   })
 }
 
@@ -729,7 +854,10 @@ export function start(onChange) {
  */
 export async function refreshNow(source, { list = !source } = {}) {
   let changed = list ? await discover(source) : false
-  for (const { id } of data().prepare(`SELECT id FROM calendars${source ? ' WHERE source = ?' : ''}`).all(...(source ? [source] : []))) changed = (await refresh(id)) || changed
+  for (const { id } of data()
+    .prepare(`SELECT id FROM calendars${source ? ' WHERE source = ?' : ''}`)
+    .all(...(source ? [source] : [])))
+    changed = (await refresh(id)) || changed
   return changed
 }
 
@@ -764,18 +892,30 @@ export function invitationTo(address, { uid, at = Date.now() } = {}) {
   const found = data()
     .prepare('SELECT calendar, ics FROM resources WHERE instr(lower(ics), ?) > 0')
     .all(address.toLowerCase())
-    .flatMap((r) => (calendarOf(r.ics)?.events ?? []).filter((e) => !first(e, 'RECURRENCE-ID')).map((e) => ({ calendar: r.calendar, read: readEvent(e, calendarOf(r.ics).zones) })))
-    .filter(({ read }) => read && (uid ? read.uid === uid : read.attendees.some((g) => g.address?.toLowerCase() === address.toLowerCase())))
+    .flatMap((r) =>
+      (calendarOf(r.ics)?.events ?? [])
+        .filter((e) => !first(e, 'RECURRENCE-ID'))
+        .map((e) => ({ calendar: r.calendar, read: readEvent(e, calendarOf(r.ics).zones) })),
+    )
+    .filter(
+      ({ read }) =>
+        read &&
+        (uid ? read.uid === uid : read.attendees.some((g) => g.address?.toLowerCase() === address.toLowerCase())),
+    )
     .map(({ calendar, read }) => ({ occurrence: occurrenceOf(calendar, read.uid), description: read.description }))
     .filter((f) => f.occurrence)
-  const ahead = found.filter((f) => Date.parse(f.occurrence.start) >= at).sort((a, b) => Date.parse(a.occurrence.start) - Date.parse(b.occurrence.start))
+  const ahead = found
+    .filter((f) => Date.parse(f.occurrence.start) >= at)
+    .sort((a, b) => Date.parse(a.occurrence.start) - Date.parse(b.occurrence.start))
   const best = ahead[0] ?? found.sort((a, b) => Date.parse(b.occurrence.start) - Date.parse(a.occurrence.start))[0]
   return best ? { ...best.occurrence, description: best.description } : null
 }
 
 /** The first occurrence of the event `uid` in a calendar, as `between` gives it; null once it has gone. */
 export function occurrenceOf(calendarId, uid) {
-  const row = data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1').get(calendarId, uid)
+  const row = data()
+    .prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1')
+    .get(calendarId, uid)
   return row ? shape(row) : null
 }
 
@@ -791,7 +931,9 @@ export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow
  */
 export function cancelledIn(accountId, { uid, start, titles = [], organizer } = {}) {
   const rows = data()
-    .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status = 'cancelled'`)
+    .prepare(
+      `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status = 'cancelled'`,
+    )
     .all(accountId)
   let found = []
   if (uid) {
@@ -799,7 +941,12 @@ export function cancelledIn(accountId, { uid, start, titles = [], organizer } = 
     if (found.length > 1 && start) found = found.filter((r) => r.start === start || r.start_ms === Date.parse(start))
   } else if (organizer) {
     const named = new Set(titles.map((t) => String(t ?? '').trim()).filter(Boolean))
-    found = rows.filter((r) => named.has(r.summary.trim()) && (!start || r.start_ms === Date.parse(start)) && event(idOf(r))?.organizer?.address?.toLowerCase() === organizer.toLowerCase())
+    found = rows.filter(
+      (r) =>
+        named.has(r.summary.trim()) &&
+        (!start || r.start_ms === Date.parse(start)) &&
+        event(idOf(r))?.organizer?.address?.toLowerCase() === organizer.toLowerCase(),
+    )
   }
   return found.length === 1 ? shape(found[0]) : null
 }
@@ -812,7 +959,9 @@ export function cancelledIn(accountId, { uid, start, titles = [], organizer } = 
 export function invitedIn(accountId, { titles = [], start } = {}) {
   const named = new Set(titles.map((t) => String(t ?? '').trim()).filter(Boolean))
   const found = data()
-    .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.answer IS NOT NULL AND o.start_ms = ?`)
+    .prepare(
+      `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.answer IS NOT NULL AND o.start_ms = ?`,
+    )
     .all(accountId, Date.parse(start))
     .filter((r) => named.has(r.summary.trim()))
   return found.length === 1 ? shape(found[0]) : null
@@ -826,11 +975,10 @@ export function invitedIn(accountId, { titles = [], start } = {}) {
 export function flightEvents(accountId, numbers, from, to) {
   if (!numbers.length) return []
   const wanted = new Set(numbers)
-  return titled(accountId, '%(%)%', from, to)
-    .flatMap((row) => {
-      const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
-      return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
-    })
+  return titled(accountId, '%(%)%', from, to).flatMap((row) => {
+    const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
+    return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
+  })
 }
 
 /**
@@ -838,8 +986,17 @@ export function flightEvents(accountId, numbers, from, to) {
  * mail it reads there: all day from the day in to the day out, titled "Stay at Maple Inn", each with the hotel's name. Those
  * called off are left out.
  */
-export function stayEvents(accountId, from, to) {
-  return titled(accountId, 'Stay at %', from, to).map((row) => ({ name: row.summary.replace(/^Stay at /, '').trim(), event: shape(row) }))
+export function stayEvents(accountId, from, to, stays = []) {
+  return titled(accountId, '%', from, to).flatMap((row) => {
+    const event = shape(row)
+    if (!event.allDay) return []
+    // An exact hotel and date match needs no translated title prefix.
+    if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event }]
+    const name = patternsFor('stay', languagesOf({ text: event.summary }))
+      .map((p) => event.summary.match(p)?.[1])
+      .find(Boolean)
+    return name ? [{ name: name.trim(), event }] : []
+  })
 }
 
 /**
@@ -851,14 +1008,20 @@ function titled(accountId, like, from, to) {
   const window = kept()
   if (from >= window.from && to <= window.to) {
     return data()
-      .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE ? ORDER BY o.start_ms`)
+      .prepare(
+        `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE ? ORDER BY o.start_ms`,
+      )
       .all(accountId, from, to, like)
   }
   const pattern = new RegExp(`^${like.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('%', '.*')}$`, 'is')
   return data()
-    .prepare(`SELECT r.calendar, r.href, r.ics FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ?`)
+    .prepare(
+      `SELECT r.calendar, r.href, r.ics FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ?`,
+    )
     .all(accountId, `%SUMMARY:${like}`)
-    .flatMap((r) => occurrencesIn(r.ics, from, to, ownersOf(accountId)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })))
+    .flatMap((r) =>
+      occurrencesIn(r.ics, from, to, ownersOf(accountId)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })),
+    )
     .filter((o) => o.status !== 'cancelled' && o.startMs >= from && o.startMs <= to && pattern.test(o.summary))
     .sort((a, b) => a.startMs - b.startMs)
 }
@@ -903,7 +1066,9 @@ export function due(since, until) {
     `SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND end_ms > ? AND start_ms <= ? AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined')`,
   )
   const ours = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
-    Object.entries(uids).flatMap(([uid, minutes]) => askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * 60_000 + 3_600_000)),
+    Object.entries(uids).flatMap(([uid, minutes]) =>
+      askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * 60_000 + 3_600_000),
+    ),
   )
   const seen = new Set()
   return [...ask.all(until, REMINDER, until), ...ours]

@@ -1,6 +1,19 @@
 import { getAccount, listAccounts, settings } from '../accounts/accounts.js'
 import * as ai from '../ai/ai.js'
-import { FOLLOWS, MORE, MORE_EVENTS, answering, contextOf, eventsFound, followUps, following, found, querying, queriesIn, refining } from '../ai/ask.js'
+import {
+  FOLLOWS,
+  MORE,
+  MORE_EVENTS,
+  answering,
+  contextOf,
+  eventsFound,
+  followUps,
+  following,
+  found,
+  querying,
+  queriesIn,
+  refining,
+} from '../ai/ask.js'
 import { understood } from '../ai/said.js'
 import * as cache from '../mail/cache.js'
 import * as calendars from '../calendar/calendars.js'
@@ -72,14 +85,20 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
       if (id && !draft.quote && !draft.original) {
         const holder = cache.accountsWith(String(id)).find((a) => !left.has(a))
         const found = holder && cache.withMessageId(holder, String(id))
-        if (found) draft.original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
+        if (found)
+          draft.original = await textOf(
+            sourceOf(holder),
+            { accountId: holder, folder: found.folder, uid: found.uid },
+            20_000,
+          ).catch(() => '')
       }
     } catch (error) {
       return refuse(res, error)
     }
     const me = { name: account.name, email: draft.from || account.email }
     await streamed(res, 'write', async (signal, say) => {
-      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, signal)) say({ text })
+      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, signal))
+        say({ text })
     })
   })
 
@@ -98,9 +117,18 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
     await streamed(res, 'summarize', async (signal, say) => {
       const kept = !question.trim() && cache.summaryOf(owner.id, key)
       if (kept) return say({ text: kept, kept: true })
-      const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })))
+      const messages = await Promise.all(
+        items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })),
+      )
       let text = ''
-      for await (const part of ai.ask({ ...summarizing({ subject, messages, question, before }, owner), feature: question.trim() ? 'ask about a conversation' : 'summarize', quick: !question.trim() }, signal)) {
+      for await (const part of ai.ask(
+        {
+          ...summarizing({ subject, messages, question, before }, owner),
+          feature: question.trim() ? 'ask about a conversation' : 'summarize',
+          quick: !question.trim(),
+        },
+        signal,
+      )) {
         text += part
         say({ text: part })
       }
@@ -121,7 +149,11 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
     await streamed(res, 'translate', async (signal, say) => {
       const text = await textOf(sourceOf(item.accountId), item, TRANSLATE_LIMIT)
       if (!text.trim()) return say({ error: t('This message has no text to translate.') })
-      for await (const part of ai.ask({ ...translating({ text, subject, language }), feature: 'translate', quick: true }, signal)) say({ text: part })
+      for await (const part of ai.ask(
+        { ...translating({ text, subject, language }), feature: 'translate', quick: true },
+        signal,
+      ))
+        say({ text: part })
     })
   })
 
@@ -135,8 +167,15 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
       return refuse(res, error)
     }
     const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? forAi()[0] ?? { email: '' }
-    const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })))
-    const text = await ai.answer({ ...suggestingTasks({ subject, messages }, owner), feature: 'suggest tasks', quick: true, maxTokens: 1000 })
+    const messages = await Promise.all(
+      items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })),
+    )
+    const text = await ai.answer({
+      ...suggestingTasks({ subject, messages }, owner),
+      feature: 'suggest tasks',
+      quick: true,
+      maxTokens: 1000,
+    })
     res.json({ suggestions: tasksIn(text) })
   })
 
@@ -152,31 +191,57 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
       return refuse(res, error)
     }
     const accounts = forAi()
+    const languages = req.acceptsLanguages()
     const me = accounts[0] ?? { email: '' }
     const search = (query) => searchMail(accounts, query)
     const searchEvents = (query) => calendars.search(query, new Date(), { except: ai.state().left })
-    const read = (list) => Promise.all(list.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))
+    const read = (list) =>
+      Promise.all(
+        list.map(async (h) => ({
+          summary: h.summary,
+          text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet),
+        })),
+      )
     await streamed(res, 'ask', async (signal, say) => {
-      const queries = await searchesFor(question, accounts, { many: true, signal })
+      const queries = await searchesFor(question, accounts, { many: true, signal, languages })
       const hits = await found(queries, search)
       // The events the same searches find, after the mail, as the answer numbers them.
       const events = calendarOn() ? eventsFound(queries, searchEvents) : []
       const followed = []
-      const listed = () => [...hits.map((h) => ({ summary: h.summary, query: h.query })), ...events.map((e) => ({ event: e.event, query: e.query }))]
+      const listed = () => [
+        ...hits.map((h) => ({ summary: h.summary, query: h.query })),
+        ...events.map((e) => ({ event: e.event, query: e.query })),
+      ]
       say({ queries, sources: listed() })
       if (!hits.length && !events.length) return
       const messages = await read(hits)
       const sources = () => [...messages, ...events.map((e) => ({ event: calendars.event(e.event.id) ?? e.event }))]
       // What they say may point to more, such as a booking's code: searches that follow, while they find something new.
-      const context = searchContext(accounts)
+      const context = searchContext(accounts, languages)
       for (let round = 0; round < FOLLOWS; round++) {
         const made = [...queries, ...followed]
-        const more = followUps(await ai.answer({ ...following(question, made, sources(), { context }), quick: true, maxTokens: 4000, feature: 'ask: follow' }, signal), made)
+        const more = followUps(
+          await ai.answer(
+            {
+              ...following(question, made, sources(), { context }),
+              quick: true,
+              maxTokens: 4000,
+              feature: 'ask: follow',
+            },
+            signal,
+          ),
+          made,
+        )
         if (!more.length) break
         followed.push(...more)
         const newHits = await found(more, search, { before: hits, most: MORE })
         const newEvents = calendarOn() ? eventsFound(more, searchEvents, { before: events, most: MORE_EVENTS }) : []
-        for (const query of more) log.aiTrace('followed', { query, messages: newHits.filter((h) => h.query === query).length, events: newEvents.filter((e) => e.query === query).length })
+        for (const query of more)
+          log.aiTrace('followed', {
+            query,
+            messages: newHits.filter((h) => h.query === query).length,
+            events: newEvents.filter((e) => e.query === query).length,
+          })
         if (!newHits.length && !newEvents.length) break
         hits.push(...newHits)
         events.push(...newEvents)
@@ -197,7 +262,18 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
   /** The mail a search finds in `accounts`, every folder but Spam and Trash unless it says in:, newest first. */
   const searchMail = async (accounts, query) => {
     const expanded = await withTaskMail(query)
-    return (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', expanded, false).then((r) => r.messages ?? [], () => []))))
+    return (
+      await Promise.all(
+        accounts.map((a) =>
+          sourceOf(a.id)
+            .search('INBOX', expanded, false)
+            .then(
+              (r) => r.messages ?? [],
+              () => [],
+            ),
+        ),
+      )
+    )
       .flat()
       .sort((a, b) => b.date.localeCompare(a.date))
   }
@@ -206,7 +282,7 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
    * What the model is told of the mail in `accounts` to search it (ask.js `contextOf`): whom they have most mail with,
    * from the copy on this Mac, but in Spam, Trash and Drafts; their own folders; the calendars shown; the saved searches.
    */
-  function searchContext(accounts) {
+  function searchContext(accounts, preferred = []) {
     const own = new Set(accounts.map((a) => a.email.toLowerCase()))
     const people = new Map()
     const count = (p) => {
@@ -222,13 +298,22 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
       const listed = cache.folderList(account.id) ?? []
       folders.push(...listed.filter((f) => !f.role).map((f) => f.path))
       const skip = listed.filter((f) => ['spam', 'trash', 'drafts'].includes(f.role)).map((f) => f.path)
-      for (const m of cache.correspondence(account.id, skip)) own.has(m.from?.address?.toLowerCase()) ? m.to.forEach(count) : count(m.from)
+      for (const m of cache.correspondence(account.id, skip))
+        own.has(m.from?.address?.toLowerCase()) ? m.to.forEach(count) : count(m.from)
     }
     return contextOf({
       me: accounts.map((a) => ({ name: a.name, email: a.email })),
+      languages: [settings().language, ...(settings().voice?.languages ?? []), ...preferred].filter(
+        (tag) => tag && tag !== 'system',
+      ),
       people: [...people.values()].sort((a, b) => b.count - a.count),
       folders,
-      calendars: calendarOn() ? calendars.list().filter((c) => !c.hidden && !ai.state().left.includes(c.source)).map((c) => c.name) : [],
+      calendars: calendarOn()
+        ? calendars
+            .list()
+            .filter((c) => !c.hidden && !ai.state().left.includes(c.source))
+            .map((c) => c.name)
+        : [],
       searches: (settings().searches ?? []).map((s) => ({ name: s.name, query: s.query })),
     })
   }
@@ -237,17 +322,43 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
    * The searches for what someone wants, in two rounds with the quick model (see ask.js): searches to try, which run on
    * the mail of `accounts` and the calendars, and then, from what they found, the ones to keep: one, or with `many` up to three.
    */
-  async function searchesFor(question, accounts, { many = false, signal } = {}) {
-    const context = searchContext(accounts)
+  async function searchesFor(question, accounts, { many = false, signal, languages = [] } = {}) {
+    const context = searchContext(accounts, languages)
     // A few lines of searches, but models that think first (Claude 5's, Gemini's, OpenAI's reasoning ones) count their
     // thinking against this too, and with too little write nothing.
     const asked = { quick: true, maxTokens: 4000 }
-    const tries = queriesIn(await ai.answer({ ...querying(question, { context, reading: understood(question).query }), ...asked, feature: many ? 'ask: search' : 'search' }, signal))
+    const tries = queriesIn(
+      await ai.answer(
+        {
+          ...querying(question, { context, reading: understood(question).query }),
+          ...asked,
+          feature: many ? 'ask: search' : 'search',
+        },
+        signal,
+      ),
+    )
     log.aiTrace(many ? 'asked' : 'searched', { question })
     if (!tries.length) return []
-    const tried = await Promise.all(tries.map(async (query) => ({ query, mail: await searchMail(accounts, query), events: calendarOn() ? calendars.search(query, new Date(), { except: ai.state().left }) : [] })))
-    for (const { query, mail, events } of tried) log.aiTrace('tried', { query, messages: mail.length, events: events.length })
-    const kept = queriesIn(await ai.answer({ ...refining(question, tried, { many, context }), ...asked, feature: many ? 'ask: search again' : 'search again' }, signal), many)
+    const tried = await Promise.all(
+      tries.map(async (query) => ({
+        query,
+        mail: await searchMail(accounts, query),
+        events: calendarOn() ? calendars.search(query, new Date(), { except: ai.state().left }) : [],
+      })),
+    )
+    for (const { query, mail, events } of tried)
+      log.aiTrace('tried', { query, messages: mail.length, events: events.length })
+    const kept = queriesIn(
+      await ai.answer(
+        {
+          ...refining(question, tried, { many, context }),
+          ...asked,
+          feature: many ? 'ask: search again' : 'search again',
+        },
+        signal,
+      ),
+      many,
+    )
     const searches = kept.length ? kept : tries.slice(0, many ? 3 : 1)
     log.aiTrace('kept', { searches })
     return searches
@@ -260,7 +371,7 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
     const text = String(req.body?.text ?? '')
     if (!ai.state().ready) return res.json({ query: understood(text).query, by: 'words' })
     try {
-      const [query] = await searchesFor(text, forAi())
+      const [query] = await searchesFor(text, forAi(), { languages: req.acceptsLanguages() })
       res.json({ query: query ?? understood(text).query, by: 'ai' })
     } catch (error) {
       log.warn('ai: could not turn words into a search', { error })

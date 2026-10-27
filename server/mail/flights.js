@@ -3,6 +3,7 @@ import { airlines, airports } from './data/flight-data.js'
 import { fromText, numbersIn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
 import { fromPass } from './passes.js'
+import { languagesOf, patternsFor } from './languages.js'
 
 /*
  * The flights a message books, to show as Gmail does in a card: from the schema.org markup airlines and agencies hide in
@@ -28,17 +29,29 @@ const LONGEST = 80
  * leave out (see itineraries.js).
  */
 export function flightsOf({ html, text, date, passes = [] }) {
-  const marked = [...(html && /FlightReservation/i.test(html) ? fromMarkup(html) : []), ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))]
+  const marked = [
+    ...(html && /FlightReservation/i.test(html) ? fromMarkup(html) : []),
+    ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now())),
+  ]
   const read = fromText({ html, text, date: date ? new Date(date) : new Date() })
   // Markup may leave out when, as SWISS's boarding passes do, and a pass's barcode gives the day alone, which the text
   // then gives.
   const filled = marked.map((m) => {
-    const same = String(m.departs ?? '').length < 16 && read.find((r) => String(r.airline).toUpperCase() === String(m.airline).toUpperCase() && Number(r.number) === Number(m.number) && r.departs.startsWith(m.departs ?? ''))
+    const same =
+      String(m.departs ?? '').length < 16 &&
+      read.find(
+        (r) =>
+          String(r.airline).toUpperCase() === String(m.airline).toUpperCase() &&
+          Number(r.number) === Number(m.number) &&
+          r.departs.startsWith(m.departs ?? ''),
+      )
     return same ? merge(m, same) : m
   })
   // What the markup says outright is kept over what the text seems to say of the same flight.
   const marks = new Set(filled.map((m) => `${String(m.airline).toUpperCase()}${Number(m.number)}`))
-  return dedupe([...filled, ...read.filter((r) => !marks.has(`${r.airline}${Number(r.number)}`))].map(clean).filter(Boolean))
+  return dedupe(
+    [...filled, ...read.filter((r) => !marks.has(`${r.airline}${Number(r.number)}`))].map(clean).filter(Boolean),
+  )
 }
 
 const DAY_MS = 86_400_000
@@ -59,7 +72,9 @@ export function flightsIn({ html, text, subject, date, passes }, eventsFor = () 
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used = new Set()
   const linked = read.map((flight) => {
-    const found = events.find((e) => !used.has(e) && e.number === `${flight.airline}${flight.number}` && sameDay(flight, e.event))
+    const found = events.find(
+      (e) => !used.has(e) && e.number === `${flight.airline}${flight.number}` && sameDay(flight, e.event),
+    )
     if (!found) return flight
     used.add(found)
     return { ...flight, event: eventOf(found.event) }
@@ -93,8 +108,18 @@ function flightOfEvent({ number, event }) {
   const code = event.location.match(/(?:^|\s)([A-Z]{3})$/)?.[1]
   const tz = airports[code]?.[3]
   if (!tz || event.allDay) return null
-  const to = event.summary.match(/^(?:Flight to|Flug nach|Vol pour|Volo per|Vuelo a|Vlucht naar) (.+?) \(/)?.[1]
-  const flight = clean({ airline, number: digits, from: { code, name: event.location.replace(/\s*[A-Z]{3}$/, '') }, to: { name: to }, departs: wallIn(event.start, tz) })
+  const languages = languagesOf({ text: event.summary })
+  // Known words supply the destination when the event gives no code for it.
+  const to = patternsFor('flightTo', languages)
+    .map((p) => event.summary.match(p)?.[1])
+    .find(Boolean)
+  const flight = clean({
+    airline,
+    number: digits,
+    from: { code, name: event.location.replace(/\s*[A-Z]{3}$/, '') },
+    to: { name: to },
+    departs: wallIn(event.start, tz),
+  })
   return flight && { ...flight, event: eventOf(event) }
 }
 
@@ -132,8 +157,12 @@ function merge(a, b) {
 
 /** A flight as found, checked and in one shape, or null where its airline, number or day isn't clear. */
 function clean(flight) {
-  const airline = String(flight.airline ?? '').trim().toUpperCase()
-  const number = String(flight.number ?? '').trim().replace(/^0+(?=\d)/, '')
+  const airline = String(flight.airline ?? '')
+    .trim()
+    .toUpperCase()
+  const number = String(flight.number ?? '')
+    .trim()
+    .replace(/^0+(?=\d)/, '')
   if (!CODE.test(airline) || !NUMBER.test(number) || !DAY.test(flight.departs ?? '')) return null
   const departs = wall(flight.departs)
   const arrives = flight.arrives && DAY.test(flight.arrives) ? wall(flight.arrives) : null
@@ -152,17 +181,24 @@ function clean(flight) {
     departs,
     ...(lands && { arrives: lands }),
     ...(minutes && { minutes }),
-    ...(short(flight.reference) && /^[A-Z0-9]{5,8}$/.test(short(flight.reference)) && { reference: short(flight.reference) }),
+    ...(short(flight.reference) &&
+      /^[A-Z0-9]{5,8}$/.test(short(flight.reference)) && { reference: short(flight.reference) }),
     ...(short(flight.seat) && /^\d{1,3}[A-K]$/.test(short(flight.seat)) && { seat: short(flight.seat) }),
   }
 }
 
 /** An airport as a flight names it, with the city it serves where its code is known, as a card's title says it. */
 function place(value = {}) {
-  const code = String(value.code ?? '').trim().toUpperCase()
+  const code = String(value.code ?? '')
+    .trim()
+    .toUpperCase()
   const name = short(value.name)
   const city = AIRPORT.test(code) && airports[code]?.[1]
-  return { ...(AIRPORT.test(code) && { code }), ...(name && name.toUpperCase() !== code && { name }), ...(city && { city }) }
+  return {
+    ...(AIRPORT.test(code) && { code }),
+    ...(name && name.toUpperCase() !== code && { name }),
+    ...(city && { city }),
+  }
 }
 
 // The longest a flight is taken to be, as a day and a day's time over airports' clocks are easily mistaken.
@@ -180,7 +216,9 @@ function duration(departs, from, arrives, to) {
 const instantOf = (at, tz) => instantIn(Date.parse(`${at}Z`), tz)
 
 const short = (value) => {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
   return text && text.length <= LONGEST ? text : ''
 }
 
@@ -216,4 +254,7 @@ function reservation(item) {
     })
 }
 
-const airportOf = (airport) => (airport && typeof airport === 'object' ? { code: first(airport.iataCode), name: first(airport.name) } : { name: airport })
+const airportOf = (airport) =>
+  airport && typeof airport === 'object'
+    ? { code: first(airport.iataCode), name: first(airport.name) }
+    : { name: airport }

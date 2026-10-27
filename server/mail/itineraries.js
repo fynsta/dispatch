@@ -1,5 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { airlines, airports } from './data/flight-data.js'
+import { languagesOf, wordsFor } from './languages.js'
+import { monthKey, monthsFor } from './dates.js'
 
 /*
  * The flights a mail's text books, for mail without schema.org markup (see flights.js), read the same way from every
@@ -15,12 +17,16 @@ import { airlines, airports } from './data/flight-data.js'
 const NEAR = 14
 // A flight number: an airline's code and two to four digits, as "LX 1902", "UA415" or "CX0288", not inside a longer word or
 // number, nor a measure. One digit is more often something else, as "CO2", than a flight.
-const FLIGHT = /(?<![\p{L}\p{N}])([A-Z]{2}|[A-Z]\d|\d[A-Z]) ?(\d{2,4})(?![\p{L}\p{N}]|[.,:/]\d| ?(?:kg|cm|mm|km|min|%))/gu
+const FLIGHT =
+  /(?<![\p{L}\p{N}])([A-Z]{2}|[A-Z]\d|\d[A-Z]) ?(\d{2,4})(?![\p{L}\p{N}]|[.,:/]\d| ?(?:kg|cm|mm|km|min|%))/gu
 // Aircraft, as "A380" or "B787", which read like flights of Aegean or Uni Air.
-const AIRCRAFT = /^(?:A3(?:18|19|20|21|30|32|33|38|39|40|43|45|46|50|51|59|80|88)|B7(?:07|17|27|37|38|39|47|48|57|67|77|78|79|87|89))$/
+const AIRCRAFT =
+  /^(?:A3(?:18|19|20|21|30|32|33|38|39|40|43|45|46|50|51|59|80|88)|B7(?:07|17|27|37|38|39|47|48|57|67|77|78|79|87|89))$/
 // Words in travel mail that are also airports' codes: fares' and tickets' terms, currencies, time zones, words.
 const STOP = new Set(
-  'NVA NVB NVD ADT CHD INF PNR CHF GBP HKD EUR USD VAT TAX API ETD ETA STD STA OUT INT DOM MIN MAX PAX NEW OLD ARR DEP BAG CAB BUS VIA AND THE FOR ARE NOT OKY OK RES SSR OSI TKT FLY AIR PDF FAQ CEO VIP GMT UTC CET CEST EST MEZ HRS PER BIS UND DER DIE DAS MIT AUF SIE TEL REQ NON PCS LBS EMD MCO ONE ALL CAN HAS WAS'.split(' '),
+  'NVA NVB NVD ADT CHD INF PNR CHF GBP HKD EUR USD VAT TAX API ETD ETA STD STA OUT INT DOM MIN MAX PAX NEW OLD ARR DEP BAG CAB BUS VIA AND THE FOR ARE NOT OKY OK RES SSR OSI TKT FLY AIR PDF FAQ CEO VIP GMT UTC CET CEST EST MEZ HRS PER BIS UND DER DIE DAS MIT AUF SIE TEL REQ NON PCS LBS EMD MCO ONE ALL CAN HAS WAS'.split(
+    ' ',
+  ),
 )
 // A line longer than this is prose, whose words in brackets are no itinerary's airports.
 const LONGEST_LINE = 160
@@ -32,45 +38,54 @@ const LEADING = /^([A-Z]{3}) ?[·•|]/
 const TIMED = /^([A-Z]{3}) (?:[01]?\d|2[0-3]):[0-5]\d$/
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
 const TIME = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?: ?([ap])\.?m\.?)?/gi
-// What a time is for when it isn't the flight's: boarding, the gate closing, the last time to check in or drop bags.
-const NOT_FLIGHT_TIME = /boarding|gate|closes|schlie|until|bis |latest|check-?in|fecho|chiusura|drop|abgabe|imbarco|embarque/i
-// What a day is for when it isn't the flight's: a fare's not valid before or after (NVB, NVA), when it was bought or issued.
-const NOT_FLIGHT_DAY = /\bNV[AB]\b|valid|gültig|purchase|issued|issue date|ausgestellt|gekauft|emissione|emisión|booked on|gebucht am/i
-// Months by their first three or four letters, in the languages airlines write in.
-const MONTHS = {
-  jan: 1, feb: 2, fév: 2, fev: 2, mar: 3, mär: 3, mrt: 3, maa: 3, apr: 4, avr: 4, abr: 4, may: 5, mai: 5, mag: 5, mei: 5,
-  jun: 6, giu: 6, juin: 6, jul: 7, lug: 7, juil: 7, aug: 8, ago: 8, aoû: 8, aou: 8, sep: 9, set: 9, oct: 10, okt: 10, ott: 10,
-  out: 10, nov: 11, dec: 12, dez: 12, dic: 12, déc: 12,
-}
-const MONTH = '(\\p{L}{3,9})\\.?'
+const MONTH = '(\\p{L}{3,20})\\.?'
 const DATES = [
   // 2026-04-03
   [/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/gu, (m) => ({ y: +m[1], m: +m[2], d: +m[3] })],
+  [
+    /(?<!\d)(\d{4})\s*(?:年|년|\/)\s*(\d{1,2})\s*(?:月|월|\/)\s*(\d{1,2})(?:日|일)?(?!\d)/gu,
+    (m) => ({ y: +m[1], m: +m[2], d: +m[3] }),
+  ],
   // 03.04.2026
   [/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/gu, (m) => ({ y: +m[3], m: +m[2], d: +m[1] })],
   // 19/06/2023, only where which is the day can't be mistaken: one of the two is past 12
-  [/(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/gu, (m) => (+m[1] > 12 && +m[2] <= 12 ? { y: +m[3], m: +m[2], d: +m[1] } : +m[2] > 12 && +m[1] <= 12 ? { y: +m[3], m: +m[1], d: +m[2] } : null)],
+  [
+    /(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/gu,
+    (m) =>
+      +m[1] > 12 && +m[2] <= 12
+        ? { y: +m[3], m: +m[2], d: +m[1] }
+        : +m[2] > 12 && +m[1] <= 12
+          ? { y: +m[3], m: +m[1], d: +m[2] }
+          : null,
+  ],
   // 03APR26, 09Dec2026, 01May
-  [/(?<![\p{L}\p{N}])(\d{2})(\p{L}{3})(\d{4}|\d{2})?(?![\p{L}\p{N}])/gu, (m) => named(m[1], m[2], m[3])],
+  [
+    /(?<![\p{L}\p{N}])(\d{2})(\p{L}{3})(\d{4}|\d{2})?(?![\p{L}\p{N}])/gu,
+    (m, languages) => named(m[1], m[2], m[3], languages),
+  ],
   // 3 Apr 2026, 3. April, 23 November 25, 11 Nov. 2026, 6th Oct 2024
-  [new RegExp(`(?<![\\p{L}\\p{N}])(\\d{1,2})(?:\\.|st|nd|rd|th)? ${MONTH},? ?(\\d{4}|\\d{2}(?![\\d:]))?`, 'gu'), (m) => named(m[1], m[2], m[3])],
+  [
+    new RegExp(`(?<![\\p{L}\\p{N}])(\\d{1,2})(?:\\.|st|nd|rd|th)? ${MONTH},? ?(\\d{4}|\\d{2}(?![\\d:]))?`, 'gu'),
+    (m, languages) => named(m[1], m[2], m[3], languages),
+  ],
   // Dec 03, 2026, April 3, Sep 13
-  [new RegExp(`(?<![\\p{L}\\p{N}])${MONTH} (\\d{1,2})(?:st|nd|rd|th)?(?![\\d:.])(?:,? (\\d{4}))?`, 'gu'), (m) => named(m[2], m[1], m[3])],
+  [
+    new RegExp(`(?<![\\p{L}\\p{N}])${MONTH} (\\d{1,2})(?:st|nd|rd|th)?(?![\\d:.])(?:,? (\\d{4}))?`, 'gu'),
+    (m, languages) => named(m[2], m[1], m[3], languages),
+  ],
 ]
 
-function named(day, month, year) {
-  const word = month.toLowerCase()
-  const m = MONTHS[word.slice(0, 4)] ?? MONTHS[word.slice(0, 3)]
-  // A month's name in full or cut short, never another word that starts like one.
-  if (!m || (word.length > 4 && !FULL.test(word))) return null
+function named(day, month, year, languages) {
+  const m = monthsFor(languages).get(monthKey(month))
+  if (!m) return null
   const y = year == null ? null : year.length === 2 ? 2000 + +year : +year
   return { y, m, d: +day }
 }
-const FULL = /^(january|januar|janvier|januari|gennaio|enero|janeiro|february|februar|février|februari|febbraio|febrero|fevereiro|march|märz|maerz|mars|maart|marzo|março|april|avril|aprile|abril|june|juni|juin|giugno|junio|junho|july|juli|juillet|luglio|julio|julho|august|août|augustus|agosto|september|septembre|settembre|septiembre|setembro|october|oktober|octobre|ottobre|octubre|outubro|november|novembre|noviembre|novembro|december|dezember|décembre|dicembre|diciembre|dezembro|mai|mei|mayo|maggio|maio)$/
 
 /** The flights in a mail's `html` (or `text` without any), sent at `date`; [] for none. */
 export function fromText({ html, text, date }) {
   const lines = linesOf(html, text)
+  const languages = languagesOf({ html, text: lines.join('\n') })
   const all = numbersOn(lines)
   // Two flights on one line, as "QR124, QR 306", share what is near them, which says which is whose.
   const at = all.filter((a, k) => !all.some((b, j) => j !== k && b.i === a.i && b.key !== a.key))
@@ -83,10 +98,30 @@ export function fromText({ html, text, date }) {
       const others = at.filter((a) => a.key !== token.key)
       const previous = Math.max(-Infinity, ...others.filter((o) => o.i < token.i).map((o) => o.i))
       const next = Math.min(Infinity, ...others.filter((o) => o.i > token.i).map((o) => o.i))
-      if (way === 'astride') return astride(lines, token, Math.max(previous + 1, token.i - NEAR, 0), Math.min(next - 1, token.i + NEAR, lines.length - 1), date) ?? []
-      const lo = way === 'after' ? token.i : way === 'before' ? Math.max(previous + 1, token.i - NEAR) : Math.max(Math.floor((previous + token.i) / 2) + 1, token.i - NEAR, 0)
-      const hi = way === 'before' ? token.i : way === 'after' ? Math.min(next - 1, token.i + NEAR) : Math.min(Math.ceil((token.i + next) / 2) - 1, token.i + NEAR, lines.length - 1)
-      return segment(lines, token, Math.max(lo, 0), Math.min(hi, lines.length - 1), date) ?? []
+      if (way === 'astride')
+        return (
+          astride(
+            lines,
+            token,
+            Math.max(previous + 1, token.i - NEAR, 0),
+            Math.min(next - 1, token.i + NEAR, lines.length - 1),
+            date,
+            languages,
+          ) ?? []
+        )
+      const lo =
+        way === 'after'
+          ? token.i
+          : way === 'before'
+            ? Math.max(previous + 1, token.i - NEAR)
+            : Math.max(Math.floor((previous + token.i) / 2) + 1, token.i - NEAR, 0)
+      const hi =
+        way === 'before'
+          ? token.i
+          : way === 'after'
+            ? Math.min(next - 1, token.i + NEAR)
+            : Math.min(Math.ceil((token.i + next) / 2) - 1, token.i + NEAR, lines.length - 1)
+      return segment(lines, token, Math.max(lo, 0), Math.min(hi, lines.length - 1), date, languages) ?? []
     }),
   )
   ways[3] = onTheirDays(ways[3])
@@ -96,7 +131,11 @@ export function fromText({ html, text, date }) {
   const alike = ways.filter((flights) => flights.length && new Set(flights.map((f) => f.layout)).size === 1)
   const most = (list) => list.reduce((best, flights) => (flights.length > best.length ? flights : best), [])
   const what = (f) => `${f.departs.slice(0, 10)} ${f.from.code} ${f.to.code}`
-  const read = alike.length ? most(alike) : most(ways).filter((f) => ways.flat().every((g) => g.airline + g.number !== f.airline + f.number || what(g) === what(f)))
+  const read = alike.length
+    ? most(alike)
+    : most(ways).filter((f) =>
+        ways.flat().every((g) => g.airline + g.number !== f.airline + f.number || what(g) === what(f)),
+      )
   // Several flights between the same airports on one day are flights to choose from, as a travel desk lists them, and the
   // mail no booking: an itinerary never flies one way twice in a day.
   const routes = read.map((f) => `${f.from.code} ${f.to.code} ${f.departs.slice(0, 10)}`)
@@ -104,7 +143,9 @@ export function fromText({ html, text, date }) {
 }
 
 /** The flights a mail's `html` (or `text`) and `subject` name by their numbers, as "QR124", however little else it says of them. */
-export const numbersIn = ({ html, text, subject = '' }) => [...new Set(numbersOn([subject, ...linesOf(html, text)]).map((n) => n.key))]
+export const numbersIn = ({ html, text, subject = '' }) => [
+  ...new Set(numbersOn([subject, ...linesOf(html, text)]).map((n) => n.key)),
+]
 
 /** Each flight number on `lines`, with the line it is on. */
 function numbersOn(lines) {
@@ -113,7 +154,8 @@ function numbersOn(lines) {
     for (const m of line.matchAll(FLIGHT)) {
       // "EN 2021" is more likely a year than a flight.
       const year = m[0].includes(' ') && /^(?:199\d|20[0-3]\d)$/.test(m[2])
-      if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`)) found.push({ i, key: `${m[1]}${+m[2]}`, airline: m[1], number: String(+m[2]) })
+      if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`))
+        found.push({ i, key: `${m[1]}${+m[2]}`, airline: m[1], number: String(+m[2]) })
     }
   })
   return found
@@ -123,16 +165,28 @@ function numbersOn(lines) {
  * The flight `token` names, from lines `lo` to `hi` around it: its airports, day and times, and its `layout`, where they
  * are from its number; null without all of those.
  */
-function segment(lines, token, lo, hi, sent) {
+function segment(lines, token, lo, hi, sent, languages) {
   const near = []
   for (let i = lo; i <= hi; i++) near.push({ i, line: lines[i] })
   const found = airportsIn(near, token.i)
   if (!found) return null
   const [from, to] = found.pair
   // The first day near it, as a flight's comes before the day it lands; never a fare's, a purchase's or prose's.
-  const day = near.filter(({ line }) => line.length <= LONGEST_LINE && !NOT_FLIGHT_DAY.test(line)).flatMap(({ i, line }) => datesIn(line, sent).map((d) => ({ i, ...d })))[0]
+  const days = near
+    .filter(({ line }) => line.length <= LONGEST_LINE && !wordsFor('issued', languages).test(line))
+    .flatMap(({ i, line }) => datesIn(line, sent, languages).map((d) => ({ i, ...d })))
+  const explicit = days.find((d) => wordsFor('departure', languages).test(lines[d.i]))
+  const day = explicit ?? days[0]
   if (!day) return null
-  const [departs, arrives] = timesIn(near, day)
+  // A date under an unfamiliar prose label could be the purchase date. With conflicting days and no departure label,
+  // layout alone cannot tell: leave the card out instead of taking the first labelled date.
+  if (
+    !explicit &&
+    new Set(days.map((d) => d.iso)).size > 1 &&
+    /^[\p{L}\s’'().-]+[:：]\s*$/u.test(lines[day.i].slice(0, day.index))
+  )
+    return null
+  const [departs, arrives] = timesIn(near, day, languages)
   return {
     airline: token.airline,
     number: token.number,
@@ -151,22 +205,31 @@ function segment(lines, token, lo, hi, sent) {
  * lists the day's flights; the last time between that day and the number, and the first below it, by its airport, with a
  * day of its own where one comes first. Null without the two airports and the day.
  */
-function astride(lines, token, lo, hi, sent) {
+function astride(lines, token, lo, hi, sent, languages) {
   const known = (code) => Boolean(airports[code]) && !STOP.has(code)
-  const codeOn = (line) => [line.trim().match(ALONE)?.[1], line.trim().match(LEADING)?.[1], line.trim().match(TIMED)?.[1]].find((c) => c && known(c))
+  const codeOn = (line) =>
+    [line.trim().match(ALONE)?.[1], line.trim().match(LEADING)?.[1], line.trim().match(TIMED)?.[1]].find(
+      (c) => c && known(c),
+    )
   const nearest = (from, to, step, find) => {
-    for (let i = from; step > 0 ? i <= to : i >= to; i += step) if (lines[i].length <= LONGEST_LINE && find(lines[i])) return { i, code: find(lines[i]) }
+    for (let i = from; step > 0 ? i <= to : i >= to; i += step)
+      if (lines[i].length <= LONGEST_LINE && find(lines[i])) return { i, code: find(lines[i]) }
     return null
   }
   let [from, to] = [nearest(token.i - 1, lo, -1, codeOn), nearest(token.i + 1, hi, 1, codeOn)]
   if (!from && !to) [from, to] = [nearest(token.i - 1, lo, -1, airportNamed), nearest(token.i + 1, hi, 1, airportNamed)]
   if (!from || !to || from.code === to.code) return null
-  const dayOn = (i) => (lines[i].length <= LONGEST_LINE && !NOT_FLIGHT_DAY.test(lines[i]) && datesIn(lines[i], sent).at(-1)) || null
+  const dayOn = (i) =>
+    (lines[i].length <= LONGEST_LINE &&
+      !wordsFor('issued', languages).test(lines[i]) &&
+      datesIn(lines[i], sent, languages).at(-1)) ||
+    null
   let dayAt = token.i - 1
   while (dayAt >= 0 && !dayOn(dayAt)) dayAt--
   if (dayAt < 0) return null
   const day = dayOn(dayAt).iso
-  const timesOn = (i) => (NOT_FLIGHT_TIME.test(lines[i]) ? [] : [...lines[i].matchAll(TIME)].map(clock))
+  const timesOn = (i) =>
+    wordsFor('otherTime', languages).test(lines[i]) ? [] : [...lines[i].matchAll(TIME)].map(clock)
   let departs = null
   for (let i = Math.max(dayAt, lo); i < token.i; i++) departs = timesOn(i).at(-1) ?? departs
   let arrives = null
@@ -194,12 +257,18 @@ function astride(lines, token, lo, hi, sent) {
  * the next: an itinerary lists a night's flight under the day it began, as Opodo does a connection at 00:05.
  */
 function onTheirDays(flights) {
-  const next = (at) => new Date(Date.parse(`${at.slice(0, 10)}T00:00Z`) + 86_400_000).toISOString().slice(0, 10) + at.slice(10)
+  const next = (at) =>
+    new Date(Date.parse(`${at.slice(0, 10)}T00:00Z`) + 86_400_000).toISOString().slice(0, 10) + at.slice(10)
   return flights.map((flight, k) => {
     const { dayAt, ...rest } = flight
     const before = flights[k - 1]
     if (!before || before.dayAt !== dayAt || flight.departs.length < 16 || flight.departs >= before.departs) return rest
-    return { ...rest, departs: next(flight.departs), ...(flight.arrives && flight.arrives.slice(0, 10) === flight.departs.slice(0, 10) && { arrives: next(flight.arrives) }) }
+    return {
+      ...rest,
+      departs: next(flight.departs),
+      ...(flight.arrives &&
+        flight.arrives.slice(0, 10) === flight.departs.slice(0, 10) && { arrives: next(flight.arrives) }),
+    }
   })
 }
 
@@ -210,23 +279,37 @@ function onTheirDays(flights) {
 function airportsIn(near, at) {
   const known = (code) => Boolean(airports[code]) && !STOP.has(code)
   const short = near.filter(({ line }) => line.length <= LONGEST_LINE)
-  const pairs = short.flatMap(({ i, line }) => [...line.matchAll(PAIR)].filter((m) => known(m[1]) && known(m[2]) && m[1] !== m[2]).map((m) => ({ i, pair: [m[1], m[2]], at: [i, i] })))
+  const pairs = short.flatMap(({ i, line }) =>
+    [...line.matchAll(PAIR)]
+      .filter((m) => known(m[1]) && known(m[2]) && m[1] !== m[2])
+      .map((m) => ({ i, pair: [m[1], m[2]], at: [i, i] })),
+  )
   const codes = []
   for (const { i, line } of short) {
     const trimmed = line.trim()
-    const found = [trimmed.match(ALONE)?.[1], trimmed.match(LEADING)?.[1], trimmed.match(TIMED)?.[1], ...[...trimmed.matchAll(BRACKETED)].map((m) => m[1])].filter((c) => c && known(c))
+    const found = [
+      trimmed.match(ALONE)?.[1],
+      trimmed.match(LEADING)?.[1],
+      trimmed.match(TIMED)?.[1],
+      ...[...trimmed.matchAll(BRACKETED)].map((m) => m[1]),
+    ].filter((c) => c && known(c))
     // An airport written out, as "SAN FRANCISCO INTL" or "Frankfurt/Main", where its line has no code.
     if (!found.length) found.push(...[airportNamed(trimmed)].filter(Boolean))
     for (const code of found) if (codes.at(-1)?.code !== code) codes.push({ i, code })
   }
-  const apart = new Set(codes.map((c) => c.code)).size === 2 ? [{ i: codes[0].i, pair: [codes[0].code, codes[1].code], at: [codes[0].i, codes[1].i] }] : []
+  const apart =
+    new Set(codes.map((c) => c.code)).size === 2
+      ? [{ i: codes[0].i, pair: [codes[0].code, codes[1].code], at: [codes[0].i, codes[1].i] }]
+      : []
   // Of a pair said together and two said apart, the nearer: "TPE-SFO" in a list of seats is no flight's.
   return closest([...pairs, ...apart], at)
 }
 
 // Words of airports' names that say nothing of which: "Airport", "International", "Flughafen", and the like.
 const GENERIC = new Set(
-  'airport airports aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani international internacional internazionale internationale intl int intern terminal regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(' '),
+  'airport airports aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani international internacional internazionale internationale intl int intern terminal regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(
+    ' ',
+  ),
 )
 // A line naming an airport is short, and is the name alone.
 const NAME_LONGEST = 50
@@ -260,7 +343,8 @@ function byWord() {
   byWords = new Map()
   for (const [code, [name, city, , , , served, also]] of Object.entries(airports)) {
     if (!served || STOP.has(code)) continue
-    for (const word of new Set(wordsOf(`${name} ${city} ${also}`))) byWords.set(word, [...(byWords.get(word) ?? []), code])
+    for (const word of new Set(wordsOf(`${name} ${city} ${also}`)))
+      byWords.set(word, [...(byWords.get(word) ?? []), code])
   }
   return byWords
 }
@@ -276,7 +360,8 @@ export function airportNamed(text) {
   // An aside in brackets, as "(China)" after "Shanghai", names no airport.
   if (line.length > NAME_LONGEST || /\d/.test(line) || line.startsWith('(')) return null
   const said = [...new Set(wordsOf(line))]
-  if (!said.length || said.length > NAME_WORDS || said.join('').length < 4 || countries().has(said.join(' '))) return null
+  if (!said.length || said.length > NAME_WORDS || said.join('').length < 4 || countries().has(said.join(' ')))
+    return null
   let found = said.map((w) => byWord().get(w) ?? []).reduce((a, b) => a.filter((c) => b.includes(c)))
   if (found.length > 1) {
     const inTown = found.filter((c) => wordsOf(airports[c][1]).some((w) => said.includes(w)))
@@ -291,15 +376,23 @@ export function airportNamed(text) {
 
 /** Of things found on lines, the one nearest line `at`; one before it where two are as near. */
 function closest(found, at) {
-  return found.reduce((best, f) => (!best || Math.abs(f.i - at) < Math.abs(best.i - at) || (Math.abs(f.i - at) === Math.abs(best.i - at) && f.i < best.i) ? f : best), null)
+  return found.reduce(
+    (best, f) =>
+      !best ||
+      Math.abs(f.i - at) < Math.abs(best.i - at) ||
+      (Math.abs(f.i - at) === Math.abs(best.i - at) && f.i < best.i)
+        ? f
+        : best,
+    null,
+  )
 }
 
 /** The days a line names, with the year a day without one has: the first from a few days before `sent` on. */
-export function datesIn(line, sent) {
+export function datesIn(line, sent, languages = languagesOf({ text: line })) {
   const found = []
   for (const [pattern, read] of DATES) {
     for (const m of line.matchAll(pattern)) {
-      const d = read(m)
+      const d = read(m, languages)
       if (!d || d.m < 1 || d.m > 12 || d.d < 1 || d.d > 31) continue
       const y = d.y ?? yearAfter(d, sent)
       const at = new Date(Date.UTC(y, d.m - 1, d.d))
@@ -319,25 +412,36 @@ function yearAfter({ m, d }, sent) {
  * When a flight leaves and lands, as the airport's clocks say: the times on its day's line, or else the first two near it
  * that aren't for boarding or the like. A landing on another day comes with that day, where a line gives it.
  */
-function timesIn(near, day) {
+function timesIn(near, day, languages) {
   const on = timesOn
   const dayLine = near.find((n) => n.i === day.i)
   const inDayLine = on(dayLine.line)
   if (inDayLine.length >= 2) return [inDayLine[0], { time: inDayLine[1] }]
   if (inDayLine.length === 1) {
     // The landing on a line of its own with its day, as ITA gives them.
-    const next = near.find((n) => n.i > day.i && n.i <= day.i + 3 && on(n.line).length === 1 && datesIn(n.line, new Date(day.iso)).length)
-    return [inDayLine[0], next && { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso))[0].iso }]
+    const next = near.find(
+      (n) =>
+        n.i > day.i &&
+        n.i <= day.i + 3 &&
+        on(n.line).length === 1 &&
+        datesIn(n.line, new Date(day.iso), languages).length,
+    )
+    return [
+      inDayLine[0],
+      next && { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso), languages)[0].iso },
+    ]
   }
   const times = []
   near.forEach(({ i, line }, k) => {
-    if (NOT_FLIGHT_TIME.test(line) || NOT_FLIGHT_TIME.test(near[k - 1]?.line ?? '')) return
+    if (wordsFor('otherTime', languages).test(line) || wordsFor('otherTime', languages).test(near[k - 1]?.line ?? ''))
+      return
     for (const time of on(line)) times.push({ i, time, k })
   })
   // Each time with the day on the line beside it, as TAP gives them: "16:35", "09Dec2026", "11:30", "10Dec2026". Two such
   // say when it leaves and lands, whatever other times there are.
   const stamped = times.flatMap(({ time, k }) => {
-    const beside = near[k + 1] && !on(near[k + 1].line).length && datesIn(near[k + 1].line, new Date(day.iso))[0]
+    const beside =
+      near[k + 1] && !on(near[k + 1].line).length && datesIn(near[k + 1].line, new Date(day.iso), languages)[0]
     return beside ? [{ time, day: beside.iso }] : []
   })
   if (stamped.length >= 2 && stamped[0].day === day.iso) return [stamped[0].time, stamped[1]]
@@ -349,7 +453,7 @@ function timesIn(near, day) {
   // one above the other ("Do 1 Mai 2025", "Fr 2 Mai 2025"); else unknown.
   if (!arrives || arrives.time > departs.time) return [departs.time, arrives && { time: arrives.time }]
   const after = near.find((n) => n.i === day.i + 1)
-  const lands = after && !on(after.line).length && datesIn(after.line, new Date(day.iso))[0]?.iso
+  const lands = after && !on(after.line).length && datesIn(after.line, new Date(day.iso), languages)[0]?.iso
   return [departs.time, lands > day.iso && { time: arrives.time, day: lands }]
 }
 
@@ -365,10 +469,20 @@ export const timesOn = (line) => [...line.matchAll(TIME)].map((m) => clock(m))
 
 /** A message's text a cell, paragraph or line break to a line, without empty ones. */
 export function linesOf(html, text) {
-  if (!html) return String(text ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  if (!html)
+    return String(text ?? '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
   const { document } = parseHTML(`<html><body>${html}</body></html>`)
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
-  for (const element of document.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, h5, h6, table, td, th')) element.after(document.createTextNode('\n'))
+  // A sender's machine-readable date takes precedence over its translated rendering.
+  for (const element of document.querySelectorAll('time[datetime]')) {
+    const at = element.getAttribute('datetime')
+    if (/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?/.test(at)) element.textContent = at
+  }
+  for (const element of document.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, h5, h6, table, td, th'))
+    element.after(document.createTextNode('\n'))
   return document.body.textContent
     .replace(/[   ]/g, ' ')
     .replace(/[​-‍⁠﻿͏­]/g, '')

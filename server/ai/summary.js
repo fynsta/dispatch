@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import * as cache from '../mail/cache.js'
 import { htmlToText } from '../mail/format.js'
 import { isDay } from '../calendar/ical.js'
+import { parseHTML } from 'linkedom'
+import { forwardSubject, quotedStart, trimQuoteDocument } from '../mail/quoting.js'
 
 /*
  * Summaries, ⌘J while reading: what a conversation is about, where it stands and what is asked of the user, in three lines,
@@ -20,29 +22,34 @@ const CONVERSATION_LIMIT = 120_000
  */
 export async function textOf(source, { accountId, folder, uid }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
+  if (kept?.html) return ownHtml(kept.html, kept.subject, limit)
   if (kept?.body) return own(kept.body, limit)
   const message = await source.message(folder, uid, { peek: true })
+  if (message.html) return ownHtml(message.html, message.subject, limit)
   return own(message.text?.trim() ? message.text : htmlToText(message.html ?? ''), limit)
 }
 
-// Where a reply's quote of the message before starts, in English, German, Outlook's and Apple Mail's words.
-// Outlook's rule above a quoted header is a quote's start; a line of underscores alone, a divider in the message, is not.
-const QUOTE_START = /^(On .{4,200}wrote:|Am .{4,200}schrieb .{1,200}:|-{2,} ?Original Message ?-{2,}|-{2,} ?Ursprüngliche Nachricht ?-{2,}|_{10,}(?=[ \t]*\r?\n\s*(?:From|Von):)|(?:From|Von): .+\n(?:Sent|Date|Gesendet|Datum): .+)\s*$/im
-// What a forward says above the message it passes on, whose header is not a quote's.
-const FORWARDED = /^[ \t>-]*(?:forwarded message|begin forwarded message|weitergeleitete nachricht|anfang der weitergeleiteten nachricht)\b/im
+/** HTML keeps the quote's structure available before conversion to plain text. */
+export function ownHtml(html, subject = '', limit = MESSAGE_LIMIT) {
+  const { document } = parseHTML(`<html><body>${html}</body></html>`)
+  trimQuoteDocument(document, subject)
+  const text = htmlToText(document.body.innerHTML)
+  return forwardSubject(subject) ? bounded(text.trim(), limit) : own(text, limit)
+}
+
+const bounded = (text, limit) => (text.length > limit ? `${text.slice(0, limit)} […]` : text)
 
 /** The text a message adds, without the quote of earlier ones and its lines that start with >; at most `limit` of it. */
 export function own(text, limit = MESSAGE_LIMIT) {
   // A forwarded message is what is being sent: only what is written above it can quote.
-  const forwarded = text.search(FORWARDED)
-  const at = (forwarded < 0 ? text : text.slice(0, forwarded)).search(QUOTE_START)
+  const at = quotedStart(text)
   const kept = (at > 0 ? text.slice(0, at) : text)
     .split('\n')
     .filter((line) => !line.startsWith('>'))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-  return kept.length > limit ? `${kept.slice(0, limit)} […]` : kept
+  return bounded(kept, limit)
 }
 
 /** What a conversation is kept by: its account and the Message-IDs, or else UIDs, of its messages. */
@@ -56,11 +63,15 @@ const person = (p) => (p?.name ? `${p.name} <${p.address}>` : (p?.address ?? 'so
 /** The messages, oldest first, each with who wrote it to whom and when: as many of the newest as fit. */
 export function transcript(messages) {
   const parts = messages.map(
-    (m) => `<message from="${person(m.from)}" to="${(m.to ?? []).map(person).join(', ')}" date="${m.date}">\n${m.text || '(no text)'}\n</message>`,
+    (m) =>
+      `<message from="${person(m.from)}" to="${(m.to ?? []).map(person).join(', ')}" date="${m.date}">\n${m.text || '(no text)'}\n</message>`,
   )
   let size = 0
   const fits = parts.toReversed().filter((part) => (size += part.length) <= CONVERSATION_LIMIT)
-  return [...(fits.length < parts.length ? [`[${parts.length - fits.length} older messages left out]`] : []), ...fits.toReversed()].join('\n\n')
+  return [
+    ...(fits.length < parts.length ? [`[${parts.length - fits.length} older messages left out]`] : []),
+    ...fits.toReversed(),
+  ].join('\n\n')
 }
 
 /**
@@ -85,7 +96,9 @@ export function summarizing({ subject = '', messages, question = '', before = []
         '2. where it stands now,',
         `3. what is asked of ${me.name?.split(' ')[0] || 'the user'}, and by when, if anything; else leave this line out.`,
       ].join('\n')
-  const earlier = before.map((b) => `<question>\n${b.question}\n</question>\n<answer>\n${b.answer}\n</answer>`).join('\n')
+  const earlier = before
+    .map((b) => `<question>\n${b.question}\n</question>\n<answer>\n${b.answer}\n</answer>`)
+    .join('\n')
   const prompt = [
     subject && `Subject: ${subject}`,
     `<conversation>\n${transcript(messages)}\n</conversation>`,

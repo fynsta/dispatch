@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { flightsIn, flightsOf } from './flights.js'
 
 // Mail laid out as airlines and agencies lay theirs out, with their names and codes changed.
-const cells = (...rows) => `<table>${rows.map((row) => `<tr>${[row].flat().map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</table>`
+const cells = (...rows) =>
+  `<table>${rows
+    .map(
+      (row) =>
+        `<tr>${[row]
+          .flat()
+          .map((cell) => `<td>${cell}</td>`)
+          .join('')}</tr>`,
+    )
+    .join('')}</table>`
 const sent = '2026-10-14T10:00:00Z'
 
 // As Booking.com sends it: JSON-LD with line breaks inside its strings, and the clock at each airport.
@@ -26,19 +35,51 @@ describe('flightsOf, from markup', () => {
   it('reads a FlightReservation in JSON-LD, though its strings break lines', () => {
     expect(flightsOf({ html: bookingJson, from: 'noreply@booking.com', date: sent })).toEqual([
       // Five hours and forty minutes, from Zurich's clock, an hour ahead of UTC, to Doha's, three ahead.
-      { airline: 'QR', number: '96', name: 'Qatar Airways', from: { code: 'ZRH', name: 'Zurich Airport', city: 'Zurich' }, to: { code: 'DOH', name: 'Hamad International Airport', city: 'Doha' }, departs: '2026-11-11T15:10', arrives: '2026-11-11T22:50', minutes: 340 },
+      {
+        airline: 'QR',
+        number: '96',
+        name: 'Qatar Airways',
+        from: { code: 'ZRH', name: 'Zurich Airport', city: 'Zurich' },
+        to: { code: 'DOH', name: 'Hamad International Airport', city: 'Doha' },
+        departs: '2026-11-11T15:10',
+        arrives: '2026-11-11T22:50',
+        minutes: 340,
+      },
     ])
   })
 
   it('reads one in microdata, with the times its text gives', () => {
-    expect(flightsOf({ html: swissPass, from: 'service@boardingpass.swiss.com', date: '2026-04-02T11:00:00Z' })).toEqual([
-      { airline: 'LX', number: '1736', name: 'SWISS', from: { code: 'ZRH', name: 'Zurich', city: 'Zurich' }, to: { code: 'FCO', name: 'Rome Fiumicino', city: 'Rome' }, departs: '2026-04-03T12:45', arrives: '2026-04-03T14:20', minutes: 95, reference: 'WBNMTD', seat: '5C' },
+    expect(
+      flightsOf({ html: swissPass, from: 'service@boardingpass.swiss.com', date: '2026-04-02T11:00:00Z' }),
+    ).toEqual([
+      {
+        airline: 'LX',
+        number: '1736',
+        name: 'SWISS',
+        from: { code: 'ZRH', name: 'Zurich', city: 'Zurich' },
+        to: { code: 'FCO', name: 'Rome Fiumicino', city: 'Rome' },
+        departs: '2026-04-03T12:45',
+        arrives: '2026-04-03T14:20',
+        minutes: 95,
+        reference: 'WBNMTD',
+        seat: '5C',
+      },
     ])
   })
 
   it('reads a number given with its airline’s code, and drops the offset of a time', () => {
     const html = `<script type="application/ld+json">{"@type":"FlightReservation","reservationId":"RKTVNX","reservationFor":{"@type":"Flight","flightNumber":"AS612","departureTime":"2026-12-04T19:33:00-08:00","departureAirport":{"@type":"Airport","iataCode":"LAX"},"arrivalAirport":{"@type":"Airport","iataCode":"SFO"}}}</script>`
-    expect(flightsOf({ html, date: sent })).toEqual([{ airline: 'AS', number: '350', name: 'Alaska Airlines', from: { code: 'LAX', city: 'Los Angeles' }, to: { code: 'SFO', city: 'San Francisco' }, departs: '2026-12-04T19:33', reference: 'RKTVNX' }])
+    expect(flightsOf({ html, date: sent })).toEqual([
+      {
+        airline: 'AS',
+        number: '612',
+        name: 'Alaska Airlines',
+        from: { code: 'LAX', city: 'Los Angeles' },
+        to: { code: 'SFO', city: 'San Francisco' },
+        departs: '2026-12-04T19:33',
+        reference: 'RKTVNX',
+      },
+    ])
   })
 
   it('leaves out a reservation without a day', () => {
@@ -48,6 +89,30 @@ describe('flightsOf, from markup', () => {
 })
 
 describe('flightsOf, from text', () => {
+  it('uses the departure date rather than a French ticket issue date', () => {
+    const text = 'LX 1902\nZRH\nFCO\nDate d’émission: 2026-11-01\nDépart: 2026-11-20'
+    expect(flightsOf({ text, date: sent })).toMatchObject([{ departs: '2026-11-20' }])
+  })
+
+  it('does not choose between conflicting labelled dates it cannot identify', () => {
+    const text = 'LX 1902\nZRH\nFCO\nNgày xuất vé: 2026-11-01\nNgày khởi hành: 2026-11-20'
+    expect(flightsOf({ text, date: sent })).toEqual([])
+  })
+
+  it('reads local dates and machine-readable dates before the translated visible text', () => {
+    expect(flightsOf({ text: 'LX 1902\nZRH\nFCO\n2026年11月20日', date: sent })).toMatchObject([
+      { departs: '2026-11-20' },
+    ])
+    const html = `<div lang="pl">${cells('LX 1902', 'ZRH', 'FCO', '20 listopada 2026')}</div>`
+    expect(flightsOf({ html, date: sent })).toMatchObject([{ departs: '2026-11-20' }])
+    expect(flightsOf({ text: 'LX 1902\nZRH\nFCO\n20 novembre 2026', date: sent })).toMatchObject([
+      { departs: '2026-11-20' },
+    ])
+    expect(
+      flightsOf({ html: cells('LX 1902', 'ZRH', 'FCO', '<time datetime="2026-11-20">旅の日</time>'), date: sent }),
+    ).toMatchObject([{ departs: '2026-11-20' }])
+  })
+
   it('reads details that follow each flight’s number, as United lays out an eTicket', () => {
     const html = cells(
       'Wed, Oct 14, 2026',
@@ -61,7 +126,15 @@ describe('flightsOf, from text', () => {
       ['San Francisco, CA, US (SFO)', 'Los Angeles, CA, US (LAX)'],
       'eTicket number: 0162148618495 Seats: TPE-SFO -----',
     )
-    expect(flightsOf({ html, date: sent }).map(({ airline, number, from, to, departs, arrives }) => [airline + number, from.code, to.code, departs, arrives])).toEqual([
+    expect(
+      flightsOf({ html, date: sent }).map(({ airline, number, from, to, departs, arrives }) => [
+        airline + number,
+        from.code,
+        to.code,
+        departs,
+        arrives,
+      ]),
+    ).toEqual([
       // A landing before the leaving is on a day the line doesn't say.
       ['UA415', 'TPE', 'SFO', '2026-12-03T11:10', undefined],
       ['UA1457', 'SFO', 'LAX', '2026-12-03T08:45', '2026-12-03T10:21'],
@@ -70,40 +143,111 @@ describe('flightsOf, from text', () => {
 
   it('reads details around each number, as Expedia lists a changed itinerary, with the time as it is now', () => {
     // A changed time is listed after the one it replaces, which only the day's line leaves out.
-    const flight = (from, to, day, at, number, departs, arrives) => [`${from[0]} nach ${to[0]}`, `${day} at ${at}`, 'Flugdetails', `Flugnummer: ${number}`, `Von: ${from[0]} (${from[1]})`, `Nach: ${to[0]} (${to[1]})`, 'Abflug:', ...departs, 'Ankunft:', ...arrives]
+    const flight = (from, to, day, at, number, departs, arrives) => [
+      `${from[0]} nach ${to[0]}`,
+      `${day} at ${at}`,
+      'Flugdetails',
+      `Flugnummer: ${number}`,
+      `Von: ${from[0]} (${from[1]})`,
+      `Nach: ${to[0]} (${to[1]})`,
+      'Abflug:',
+      ...departs,
+      'Ankunft:',
+      ...arrives,
+    ]
     const html = cells(
-      ...flight(['Rome', 'FCO-Leonardo Da Vinci'], ['Palermo', 'PMO-Punta Raisi'], 'Freitag, 03 April, 2026', '18:40', 'AZ1767', ['18:40'], ['19:45']),
-      ...flight(['Catania', 'CTA-Fontanarossa'], ['Rome', 'FCO-Leonardo Da Vinci'], 'Sonntag, 12 April, 2026', '14:35', 'AZ1730', ['14:10', '14:35', '(änderung)'], ['15:30', '15:55', '(änderung)']),
+      ...flight(
+        ['Rome', 'FCO-Leonardo Da Vinci'],
+        ['Palermo', 'PMO-Punta Raisi'],
+        'Freitag, 03 April, 2026',
+        '18:40',
+        'AZ1767',
+        ['18:40'],
+        ['19:45'],
+      ),
+      ...flight(
+        ['Catania', 'CTA-Fontanarossa'],
+        ['Rome', 'FCO-Leonardo Da Vinci'],
+        'Sonntag, 12 April, 2026',
+        '14:35',
+        'AZ1730',
+        ['14:10', '14:35', '(änderung)'],
+        ['15:30', '15:55', '(änderung)'],
+      ),
     )
-    expect(flightsOf({ html, date: '2026-01-22T10:00:00Z' }).map(({ airline, number, from, to, departs }) => [airline + number, from.code, to.code, departs])).toEqual([
+    expect(
+      flightsOf({ html, date: '2026-01-22T10:00:00Z' }).map(({ airline, number, from, to, departs }) => [
+        airline + number,
+        from.code,
+        to.code,
+        departs,
+      ]),
+    ).toEqual([
       ['AZ1767', 'FCO', 'PMO', '2026-04-03T18:40'],
       ['AZ1730', 'CTA', 'FCO', '2026-04-12T14:35'],
     ])
   })
 
   it('reads a boarding pass whose times stand with their days, as ITA’s', () => {
-    const html = cells('Your flight', 'FCO', 'PMO', '18:40 - 03 Apr 2026', 'AZ1767', '19:45 - 03 Apr 2026', 'ROME', 'PALERMO', 'Boarding', '18:10')
-    expect(flightsOf({ html, date: '2026-04-02T10:00:00Z' })).toMatchObject([{ airline: 'AZ', number: '1767', from: { code: 'FCO' }, to: { code: 'PMO' }, departs: '2026-04-03T18:40', arrives: '2026-04-03T19:45' }])
+    const html = cells(
+      'Your flight',
+      'FCO',
+      'PMO',
+      '18:40 - 03 Apr 2026',
+      'AZ1767',
+      '19:45 - 03 Apr 2026',
+      'ROME',
+      'PALERMO',
+      'Boarding',
+      '18:10',
+    )
+    expect(flightsOf({ html, date: '2026-04-02T10:00:00Z' })).toMatchObject([
+      {
+        airline: 'AZ',
+        number: '1767',
+        from: { code: 'FCO' },
+        to: { code: 'PMO' },
+        departs: '2026-04-03T18:40',
+        arrives: '2026-04-03T19:45',
+      },
+    ])
   })
 
   it('gives a day without a year the one ahead of the mail', () => {
     const html = cells('Sun 23 November - 14:15', 'Frankfurt (FRA)', 'KL1820', 'Amsterdam (AMS)')
-    expect(flightsOf({ html, date: '2025-11-22T08:00:00Z' })).toMatchObject([{ airline: 'KL', number: '1820', from: { code: 'FRA' }, to: { code: 'AMS' }, departs: '2025-11-23T14:15' }])
+    expect(flightsOf({ html, date: '2025-11-22T08:00:00Z' })).toMatchObject([
+      { airline: 'KL', number: '1820', from: { code: 'FRA' }, to: { code: 'AMS' }, departs: '2025-11-23T14:15' },
+    ])
   })
 
   it('leaves out times where there are more than a flight’s two', () => {
     const html = cells('MU 8633', '08 May 2025', 'PVG ·', '07:15', '11:40', 'HND ·', '15:50')
-    expect(flightsOf({ html, date: '2025-03-19T08:00:00Z' })).toMatchObject([{ airline: 'MU', number: '8633', departs: '2025-05-08' }])
+    expect(flightsOf({ html, date: '2025-03-19T08:00:00Z' })).toMatchObject([
+      { airline: 'MU', number: '8633', departs: '2025-05-08' },
+    ])
   })
 
   it('reads nothing without both airports and a day', () => {
     // An airline's notice, with its flight and where to, but not when.
-    expect(flightsOf({ html: cells('We would like to inform you that flight AZ1767 to Palermo PMO is nearly full.'), date: sent })).toEqual([])
+    expect(
+      flightsOf({
+        html: cells('We would like to inform you that flight AZ1767 to Palermo PMO is nearly full.'),
+        date: sent,
+      }),
+    ).toEqual([])
     expect(flightsOf({ html: cells('LX 1902', '03 Apr 2026', 'ZRH'), date: sent })).toEqual([])
   })
 
   it('takes no aircraft, year or prose for a flight or an airport', () => {
-    const html = cells('Transport: Airbus A380', '01 Apr 2022', 'FRA', 'JFK', 'Founded EN 2021', '12 May 2026', 'Travel on a Vaccinated Travel Lane (VTL) flight or to a VTL country from Singapore should adhere to the eligibility requirements set out here before you leave.')
+    const html = cells(
+      'Transport: Airbus A380',
+      '01 Apr 2022',
+      'FRA',
+      'JFK',
+      'Founded EN 2021',
+      '12 May 2026',
+      'Travel on a Vaccinated Travel Lane (VTL) flight or to a VTL country from Singapore should adhere to the eligibility requirements set out here before you leave.',
+    )
     expect(flightsOf({ html, date: sent })).toEqual([])
   })
 
@@ -114,19 +258,49 @@ describe('flightsOf, from text', () => {
   })
 
   it('reads two flights on one line as neither', () => {
-    const html = cells('Von Zürich (ZRH) nach Hong Kong (HKG)', 'Mi., 11. Nov. · 15:10 - Do., 12. Nov. · 14:50', 'Qatar Airways · QR124, QR 306')
+    const html = cells(
+      'Von Zürich (ZRH) nach Hong Kong (HKG)',
+      'Mi., 11. Nov. · 15:10 - Do., 12. Nov. · 14:50',
+      'Qatar Airways · QR124, QR 306',
+    )
     expect(flightsOf({ html, date: sent })).toEqual([])
   })
 
   it('keeps the markup’s flight over what the text seems to say of it, and its order in the mail', () => {
-    const html = bookingJson + cells('Von Zürich (ZRH) nach Hong Kong (HKG)', 'Mi., 11. Nov. · 15:10', 'Qatar Airways · QR124')
+    const html =
+      bookingJson + cells('Von Zürich (ZRH) nach Hong Kong (HKG)', 'Mi., 11. Nov. · 15:10', 'Qatar Airways · QR124')
     expect(flightsOf({ html, date: sent })).toMatchObject([{ airline: 'QR', number: '96', to: { code: 'DOH' } }])
   })
 
   it('reads airports written out, each time with the day beside it, and no fare’s day for the flight’s, as TAP’s ticket', () => {
-    const leg = (from, to, number, departs, day, arrives, landing) => [`${from}`, 'Terminal / Terminal: 1', `${to}`, 'Terminal / Terminal: 1', number, departs, day, arrives, landing, '15:35', 'NVA', 'NVB (2): 09Dec2026', 'NVA (3): 09Dec2026']
-    const html = cells(...leg('SAN FRANCISCO SAN FRANCISCO INTL', 'LISBON AIRPORT', 'TP350', '16:35', '09Dec2026', '11:30', '10Dec2026'), ...leg('LISBON AIRPORT', 'MILAN MALPENSA', 'TP826', '13:10', '10Dec2026', '16:55', '10Dec2026'))
-    expect(flightsOf({ html, date: '2026-10-26T21:00:00Z' }).map(({ airline, number, from, to, departs, arrives }) => [airline + number, from.code, to.code, departs, arrives])).toEqual([
+    const leg = (from, to, number, departs, day, arrives, landing) => [
+      `${from}`,
+      'Terminal / Terminal: 1',
+      `${to}`,
+      'Terminal / Terminal: 1',
+      number,
+      departs,
+      day,
+      arrives,
+      landing,
+      '15:35',
+      'NVA',
+      'NVB (2): 09Dec2026',
+      'NVA (3): 09Dec2026',
+    ]
+    const html = cells(
+      ...leg('SAN FRANCISCO SAN FRANCISCO INTL', 'LISBON AIRPORT', 'TP350', '16:35', '09Dec2026', '11:30', '10Dec2026'),
+      ...leg('LISBON AIRPORT', 'MILAN MALPENSA', 'TP826', '13:10', '10Dec2026', '16:55', '10Dec2026'),
+    )
+    expect(
+      flightsOf({ html, date: '2026-10-26T21:00:00Z' }).map(({ airline, number, from, to, departs, arrives }) => [
+        airline + number,
+        from.code,
+        to.code,
+        departs,
+        arrives,
+      ]),
+    ).toEqual([
       ['TP350', 'SFO', 'LIS', '2026-12-09T16:35', '2026-12-10T11:30'],
       ['TP826', 'LIS', 'MXP', '2026-12-10T13:10', '2026-12-10T16:55'],
     ])
@@ -134,30 +308,85 @@ describe('flightsOf, from text', () => {
 
   it('takes a city for its airport only where it has one airlines fly to, or its own: Frankfurt, not Frankfurt-Hahn', () => {
     const html = (from, to) => cells('Flight', 'CX0288', from, to, '01May', '13:45')
-    expect(flightsOf({ html: html('FRANKFURT FRANKFURT INTL', 'HONG KONG INTERNATIONAL'), date: '2025-03-18T08:00:00Z' })).toMatchObject([{ from: { code: 'FRA' }, to: { code: 'HKG' }, departs: '2025-05-01T13:45' }])
-    expect(flightsOf({ html: html('TOKYO TOKYO INTL HANEDA', 'Seoul Incheon International'), date: '2025-03-18T08:00:00Z' })).toMatchObject([{ from: { code: 'HND' }, to: { code: 'ICN' } }])
+    expect(
+      flightsOf({ html: html('FRANKFURT FRANKFURT INTL', 'HONG KONG INTERNATIONAL'), date: '2025-03-18T08:00:00Z' }),
+    ).toMatchObject([{ from: { code: 'FRA' }, to: { code: 'HKG' }, departs: '2025-05-01T13:45' }])
+    expect(
+      flightsOf({ html: html('TOKYO TOKYO INTL HANEDA', 'Seoul Incheon International'), date: '2025-03-18T08:00:00Z' }),
+    ).toMatchObject([{ from: { code: 'HND' }, to: { code: 'ICN' } }])
     // London and Paris have several airports, and a country in brackets names none.
     expect(flightsOf({ html: html('London', 'Paris'), date: '2025-03-18T08:00:00Z' })).toEqual([])
     expect(flightsOf({ html: html('Shanghai', '(China)'), date: '2025-03-18T08:00:00Z' })).toEqual([])
   })
 
   it('reads a day with slashes only where its day can’t be taken for its month', () => {
-    const html = (day) => cells('Flight:', 'OZ542 - ECONOMY', 'From:', 'FRANKFURT INTL', `${day} - 18:30`, 'To:', 'SEOUL INCHEON INTERNATIONAL')
-    expect(flightsOf({ html: html('19/06/2023'), date: '2023-06-17T08:00:00Z' })).toMatchObject([{ airline: 'OZ', number: '542', from: { code: 'FRA' }, to: { code: 'ICN' }, departs: '2023-06-19T18:30' }])
+    const html = (day) =>
+      cells(
+        'Flight:',
+        'OZ542 - ECONOMY',
+        'From:',
+        'FRANKFURT INTL',
+        `${day} - 18:30`,
+        'To:',
+        'SEOUL INCHEON INTERNATIONAL',
+      )
+    expect(flightsOf({ html: html('19/06/2023'), date: '2023-06-17T08:00:00Z' })).toMatchObject([
+      { airline: 'OZ', number: '542', from: { code: 'FRA' }, to: { code: 'ICN' }, departs: '2023-06-19T18:30' },
+    ])
     expect(flightsOf({ html: html('06/07/2023'), date: '2023-06-17T08:00:00Z' })).toEqual([])
   })
 
   it('reads every flight from the same places beside its number, as an itinerary lays each out alike', () => {
     // ITA's: each flight's day and airports before its number, so that read after it, each would take the next one's.
-    const html = cells('03 APR 2026', 'Zurich (ZRH) Rome (FCO)', 'AZ 7187', '03 APR 2026', 'Rome (FCO) Palermo (PMO)', 'AZ 1767', '12 APR 2026', 'Catania (CTA) Rome (FCO)', 'AZ 1730')
-    expect(flightsOf({ html, date: '2026-03-27T16:00:00Z' }).map((f) => [f.airline + f.number, f.from.code, f.to.code, f.departs])).toEqual([
+    const html = cells(
+      '03 APR 2026',
+      'Zurich (ZRH) Rome (FCO)',
+      'AZ 7187',
+      '03 APR 2026',
+      'Rome (FCO) Palermo (PMO)',
+      'AZ 1767',
+      '12 APR 2026',
+      'Catania (CTA) Rome (FCO)',
+      'AZ 1730',
+    )
+    expect(
+      flightsOf({ html, date: '2026-03-27T16:00:00Z' }).map((f) => [
+        f.airline + f.number,
+        f.from.code,
+        f.to.code,
+        f.departs,
+      ]),
+    ).toEqual([
       ['AZ7187', 'ZRH', 'FCO', '2026-04-03'],
       ['AZ1767', 'FCO', 'PMO', '2026-04-03'],
       ['AZ1730', 'CTA', 'FCO', '2026-04-12'],
     ])
     // A forwarded ticket's: airports before, day and times after, with the tonnes of CO2 no flight of Continental's.
-    const ticket = cells('Tons CO2', 'Frankfurt T2', 'Amsterdam', 'KL 1820', 'Su 23 Nov', '14:15', '15:30', 'Economy', 'Amsterdam', 'Zurich', 'KL 1927', 'Mo 24 Nov', '21:00', '22:25')
-    expect(flightsOf({ html: ticket, date: '2025-11-19T13:00:00Z' }).map((f) => [f.airline + f.number, f.from.code, f.to.code, f.departs, f.arrives])).toEqual([
+    const ticket = cells(
+      'Tons CO2',
+      'Frankfurt T2',
+      'Amsterdam',
+      'KL 1820',
+      'Su 23 Nov',
+      '14:15',
+      '15:30',
+      'Economy',
+      'Amsterdam',
+      'Zurich',
+      'KL 1927',
+      'Mo 24 Nov',
+      '21:00',
+      '22:25',
+    )
+    expect(
+      flightsOf({ html: ticket, date: '2025-11-19T13:00:00Z' }).map((f) => [
+        f.airline + f.number,
+        f.from.code,
+        f.to.code,
+        f.departs,
+        f.arrives,
+      ]),
+    ).toEqual([
       ['KL1820', 'FRA', 'AMS', '2025-11-23T14:15', '2025-11-23T15:30'],
       ['KL1927', 'AMS', 'ZRH', '2025-11-24T21:00', '2025-11-24T22:25'],
     ])
@@ -165,28 +394,72 @@ describe('flightsOf, from text', () => {
 
   it('reads none of a list of flights to choose from, which flies one way more than once a day', () => {
     const option = (number, at) => ['Su 23 Nov', number, 'Frankfurt', 'Amsterdam', at]
-    const html = cells(...option('KL 1814', '07:10'), ...option('KL 1816', '09:30'), ...option('LH 992', '12:30'), 'Mo 24 Nov', 'LX 735', 'Amsterdam', 'Zurich', '20:00')
+    const html = cells(
+      ...option('KL 1814', '07:10'),
+      ...option('KL 1816', '09:30'),
+      ...option('LH 992', '12:30'),
+      'Mo 24 Nov',
+      'LX 735',
+      'Amsterdam',
+      'Zurich',
+      '20:00',
+    )
     expect(flightsOf({ html, date: '2025-11-10T10:00:00Z' })).toEqual([])
   })
 })
 
 describe('flightsIn', () => {
   // Gmail's events, as calendars.flightEvents gives them.
-  const event = (number, summary, start, location) => ({ number, event: { id: `id-${number}`, start, end: start, summary, location, allDay: false } })
-  const gmail = [event('QR124', 'Flight to Doha (QR 124)', '2026-11-11T14:10:00.000Z', 'Zürich ZRH'), event('TP350', 'Flight to Lisbon (TP 350)', '2026-12-10T00:35:00.000Z', 'San Francisco SFO')]
+  const event = (number, summary, start, location) => ({
+    number,
+    event: { id: `id-${number}`, start, end: start, summary, location, allDay: false },
+  })
+  const gmail = [
+    event('QR124', 'Flight to Doha (QR 124)', '2026-11-11T14:10:00.000Z', 'Zürich ZRH'),
+    event('TP350', 'Flight to Lisbon (TP 350)', '2026-12-10T00:35:00.000Z', 'San Francisco SFO'),
+  ]
   const asked = []
-  const eventsFor = (numbers, from, to) => (asked.push([numbers, new Date(from).toISOString(), new Date(to).toISOString()]), gmail.filter((e) => numbers.includes(e.number)))
+  const eventsFor = (numbers, from, to) => (
+    asked.push([numbers, new Date(from).toISOString(), new Date(to).toISOString()]),
+    gmail.filter((e) => numbers.includes(e.number))
+  )
 
   it('gives a flight read its event, on its day by the clock where it leaves', () => {
     const [flight] = flightsIn({ html: bookingJson, date: sent }, eventsFor)
-    expect(flight).toMatchObject({ airline: 'QR', number: '96', departs: '2026-11-11T15:10', event: { id: 'id-QR124', start: '2026-11-11T14:10:00.000Z' } })
+    expect(flight).toMatchObject({
+      airline: 'QR',
+      number: '96',
+      departs: '2026-11-11T15:10',
+      event: { id: 'id-QR124', start: '2026-11-11T14:10:00.000Z' },
+    })
     expect(asked.at(-1)).toEqual([['QR124'], '2026-10-11T10:00:00.000Z', '2027-11-18T10:00:00.000Z'])
   })
 
   it('takes a flight the mail names only by its number from its event, at the time it leaves by the clock there', () => {
-    const html = cells('FYNN / MEIER 09DEC2026 SFO LIS', 'SAN FRANCISCO INTL', 'TP350', '16:35', '09Dec2026', 'NVB', 'NVA')
+    const html = cells(
+      'FYNN / MEIER 09DEC2026 SFO LIS',
+      'SAN FRANCISCO INTL',
+      'TP350',
+      '16:35',
+      '09Dec2026',
+      'NVB',
+      'NVA',
+    )
     expect(flightsIn({ html, subject: 'Ticket receipt', date: '2026-10-26T21:00:00Z' }, eventsFor)).toEqual([
-      { airline: 'TP', number: '238', name: 'TAP Air Portugal', from: { code: 'SFO', name: 'San Francisco', city: 'San Francisco' }, to: { name: 'Lisbon' }, departs: '2026-12-09T16:35', event: { id: 'id-TP350', start: '2026-12-10T00:35:00.000Z', end: '2026-12-10T00:35:00.000Z', summary: 'Flight to Lisbon (TP 350)' } },
+      {
+        airline: 'TP',
+        number: '238',
+        name: 'TAP Air Portugal',
+        from: { code: 'SFO', name: 'San Francisco', city: 'San Francisco' },
+        to: { name: 'Lisbon' },
+        departs: '2026-12-09T16:35',
+        event: {
+          id: 'id-TP350',
+          start: '2026-12-10T00:35:00.000Z',
+          end: '2026-12-10T00:35:00.000Z',
+          summary: 'Flight to Lisbon (TP 350)',
+        },
+      },
     ])
   })
 

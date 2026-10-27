@@ -22,6 +22,15 @@ const message = (fields: Partial<Message> = {}): Message => ({
 })
 
 describe('mentionsAttachment', () => {
+  it('uses the language of the draft, and ignores a translated forwarded attachment mention', () => {
+    expect(mentionsAttachment('Vous trouverez le document en pièce jointe.')).toBe(true)
+    expect(mentionsAttachment('Segue o documento em anexo.')).toBe(true)
+    expect(mentionsAttachment('ファイルを添付しました。')).toBe(true)
+    expect(
+      mentionsAttachment('FYI\n\n---------- Message transféré ----------\nVous trouverez le document en pièce jointe.'),
+    ).toBe(false)
+  })
+
   it.each([
     'I have attached the slides.',
     "I've attached the slides.",

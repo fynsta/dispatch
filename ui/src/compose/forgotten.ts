@@ -1,22 +1,5 @@
-/**
- * The words that say a message comes with a file, in English and German. One place for all of them: the composer asks
- * before sending when the text written mentions one of these and nothing is attached.
- */
-export const ATTACHMENT_WORDS = [
-  // English: attach, attached, attaching, attachment(s), I've attached, see attached, enclosed, enclosure.
-  'attach(?:ed|es|ing|ments?)?',
-  'enclos(?:ed|ing|ures?)',
-  // German: anbei, im Anhang, Anhänge, angehängt, anhängen, beigefügt, beiliegend, in der Anlage, als Anlage.
-  'anbei',
-  'anh[äa]ng(?:e|en|s)?',
-  'angeh[äa]ngt(?:e|en)?',
-  'beigef[üu]gt(?:e|en)?',
-  'beiliegend(?:e|en)?',
-  '(?:in der|als|siehe|laut) anlagen?',
-  'anlagen?:',
-]
-
-const mention = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ATTACHMENT_WORDS.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+import { languagesOf, wordsFor } from '../../../server/mail/languages.js'
+import { forwardedStart } from '../../../server/mail/quoting.js'
 
 /**
  * What the user wrote themselves: the text above the signature (after `-- `) and above a forwarded message, without
@@ -24,14 +7,22 @@ const mention = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ATTACHMENT_WORDS.join('|')})
  */
 export function ownText(text: string) {
   const lines = text.split('\n')
-  const end = lines.findIndex((line) => /^--\s*$/.test(line) || /^-{3,}\s*(?:Forwarded (?:message|conversation)|Weitergeleitete (?:Nachricht|Konversation))\s*-{3,}$/i.test(line.trim()))
-  const above = end === -1 ? lines : lines.slice(0, end)
+  const forward = forwardedStart(text)
+  const aboveForward = forward < 0 ? text : text.slice(0, forward)
+  const end = lines.findIndex((line) => /^--\s*$/.test(line))
+  const above = aboveForward.split('\n').slice(0, end < 0 ? undefined : end)
   const quoted = (line?: string) => line?.trimStart().startsWith('>')
   return above
-    .filter((line, i) => !quoted(line) && !(line.trim().endsWith(':') && quoted(above.slice(i + 1).find((next) => next.trim()))))
+    .filter(
+      (line, i) =>
+        !quoted(line) && !(line.trim().endsWith(':') && quoted(above.slice(i + 1).find((next) => next.trim()))),
+    )
     .join('\n')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
 }
 
 /** Whether what the user wrote says something is attached. */
-export const mentionsAttachment = (text: string) => mention.test(ownText(text))
+export const mentionsAttachment = (text: string) => {
+  const own = ownText(text)
+  return wordsFor('attachment', languagesOf({ text: own })).test(own)
+}

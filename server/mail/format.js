@@ -5,6 +5,7 @@
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
 import { markdownToHtml } from './markdown.js'
+import { quoteIn, TO_THE_END, isAttribution, outlookHeader } from './quoting.js'
 
 export { inline, markdownToHtml } from './markdown.js'
 
@@ -22,14 +23,19 @@ export function isFormatted(markdown, quote) {
  * Markdown that formats nothing as the plain text it reads as: without the backslashes that keep marks from formatting,
  * but those in a web address, which goes out as written.
  */
-export const plainOf = (markdown) => (markdown ?? '').replace(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g, (whole, address, escaped) => address ?? escaped)
+export const plainOf = (markdown) =>
+  (markdown ?? '').replace(
+    /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g,
+    (whole, address, escaped) => address ?? escaped,
+  )
 
 // A reply's or forward's quoted original follows what was written, marked so a saved draft gives it back.
 const QUOTE_START = '<div data-dispatch-quote>'
 const WRITTEN_START = `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">`
 
 /** The message as HTML: what was written, then the original it quotes, if any. */
-export const messageHtml = (markdown, quote) => `${WRITTEN_START}${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`
+export const messageHtml = (markdown, quote) =>
+  `${WRITTEN_START}${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`
 
 /** The quoted original in the HTML of a saved draft; mailparser gives `false` for a draft without HTML. */
 export function quoteOf(html) {
@@ -37,9 +43,6 @@ export function quoteOf(html) {
   if (at < 0) return undefined
   return html.slice(at + QUOTE_START.length, html.lastIndexOf('</div>'))
 }
-
-// Where other mail programs start their quote, as the reader finds it (quotes.ts).
-const QUOTES = '.gmail_quote_container, .gmail_quote, #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .yahoo_quoted, blockquote[type="cite"]'
 
 /**
  * A draft another mail program wrote, or wrote on, as the composer takes it: what was written as Markdown, from its HTML,
@@ -49,22 +52,30 @@ const QUOTES = '.gmail_quote_container, .gmail_quote, #appendonsend, #divRplyFwd
 export function draftOfHtml(html) {
   if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
-  const quote = document.body.querySelector(QUOTES)
+  const quote = quoteIn(document)
   let start = quote
   // Its attribution goes with it, as "On Monday, Anna <anna@example.com> wrote:"; for Outlook, the line drawn above its header.
   const before = quote?.previousElementSibling
-  if (before && (quote.matches('#appendonsend, #divRplyFwdMsg') ? before.matches('hr') : /^.{1,300}:$/s.test(before.textContent.trim()))) start = before
+  if (before && (quote.matches(TO_THE_END) || outlookHeader(quote) ? before.matches('hr') : isAttribution(before)))
+    start = before
   // The quote is the rest of the message from where it starts.
   const quoted = []
-  for (let from = start, parent = start?.parentNode; parent; from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode) {
-    for (let next = from; next; ) {
+  for (
+    let from = start, parent = start?.parentNode;
+    parent;
+    from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode
+  ) {
+    for (let next = from; next;) {
       const after = next.nextSibling
       if (next.nodeType === 1 || next.textContent.trim()) quoted.push(next)
       next.remove()
       next = after
     }
   }
-  return { text: htmlToMarkdown(document.body.innerHTML).trim(), quote: quoted.map((n) => n.outerHTML ?? n.textContent).join('\n') || undefined }
+  return {
+    text: htmlToMarkdown(document.body.innerHTML).trim(),
+    quote: quoted.map((n) => n.outerHTML ?? n.textContent).join('\n') || undefined,
+  }
 }
 
 /** The plain-text part, from the HTML: links with their addresses, images by their names, quotes behind `>`. */
@@ -80,7 +91,10 @@ export function htmlToText(html) {
 
 /** Text a reply or forward quotes as it was written, in a pre-wrap div (`asHtml`), with its lines as breaks, which the conversion to text reads. */
 const withBreaks = (html) =>
-  String(html ?? '').replace(/(<div style="white-space:pre-wrap">)([\s\S]*?)<\/div>/g, (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`)
+  String(html ?? '').replace(
+    /(<div style="white-space:pre-wrap">)([\s\S]*?)<\/div>/g,
+    (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`,
+  )
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
@@ -111,7 +125,8 @@ const convertToText = (html) =>
       { selector: 'h3', options: { uppercase: false } },
     ],
     formatters: {
-      image: (element, walk, builder) => builder.addInline(element.attribs.alt ? `[${element.attribs.alt}]` : '[image]'),
+      image: (element, walk, builder) =>
+        builder.addInline(element.attribs.alt ? `[${element.attribs.alt}]` : '[image]'),
     },
     // The line that starts a signature is `-- ` with its space, which the conversion trims.
   })
@@ -145,7 +160,8 @@ export function htmlToMarkdown(html) {
         builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${kept})`)
       },
       markdownImage: (element, walk, builder) => {
-        if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
+        if (/^https?:/i.test(element.attribs.src ?? ''))
+          builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
       },
       // Marked with stand-ins, so that space just inside a mark can go outside it afterwards, as **this ** wouldn't be bold.
       markdownMark: (element, walk, builder, { mark }) => {
@@ -157,7 +173,10 @@ export function htmlToMarkdown(html) {
   })
   return (
     converted
-      .replace(new RegExp(`${OPEN}(\\*+)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'), (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`))
+      .replace(
+        new RegExp(`${OPEN}(\\*+)${SHUT}(\\s*)([\\s\\S]*?)(\\s*)${CLOSE}\\1${SHUT}`, 'g'),
+        (_, mark, lead, inside, trail) => (inside ? `${lead}${mark}${inside}${mark}${trail}` : `${lead}${trail}`),
+      )
       // Marks that did not pair up stay as they were.
       .replace(new RegExp(`[${OPEN}${CLOSE}](\\*+)${SHUT}`, 'g'), '$1')
       // A line of text that starts like a list, quote or heading is text, as it was in the HTML.

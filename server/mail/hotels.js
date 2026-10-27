@@ -1,5 +1,7 @@
 import { datesIn, linesOf, timesOn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
+import { languagesOf, patternsFor, wordsFor } from './languages.js'
+import { fold } from '../fold.js'
 
 /*
  * The hotel stays a message books, to show as Gmail does in a card: from the schema.org markup hotels and agencies hide
@@ -41,12 +43,33 @@ export function hotelsIn({ html, text, subject, date }, eventsFor = () => []) {
   const stays = hotelsOf({ html, text, subject, date })
   if (!stays.length) return stays
   const sent = date ? Date.parse(date) : Date.now()
-  const events = eventsFor(sent - BEFORE, sent + AFTER)
-  const plain = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const events = eventsFor(sent - BEFORE, sent + AFTER, stays)
   return stays.map((stay) => {
-    const found = events.find((e) => e.event.start.slice(0, 10) === stay.checkIn.slice(0, 10) && (plain(e.name).includes(plain(stay.name)) || plain(stay.name).includes(plain(e.name))))
-    return found ? { ...stay, event: { id: found.event.id, start: found.event.start, end: found.event.end, summary: found.event.summary } } : stay
+    const matches = events.filter((e) => matchesStay(stay, e.name, e.event))
+    const found = matches.length === 1 ? matches[0] : null
+    return found
+      ? {
+          ...stay,
+          event: { id: found.event.id, start: found.event.start, end: found.event.end, summary: found.event.summary },
+        }
+      : stay
   })
+}
+
+/** A calendar event's dates and hotel identify this stay; an unclassified title must name the hotel exactly. */
+export function matchesStay(stay, name, event, exactName = false) {
+  const plain = (value) =>
+    fold(value)
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+  const a = plain(stay.name)
+  const b = plain(name)
+  return (
+    Boolean(a && b) &&
+    event.start.slice(0, 10) === stay.checkIn.slice(0, 10) &&
+    event.end.slice(0, 10) === stay.checkOut.slice(0, 10) &&
+    (exactName ? a === b : a.includes(b) || b.includes(a))
+  )
 }
 
 const sameStay = (a, b) => String(a.checkIn ?? '').slice(0, 10) === String(b.checkIn ?? '').slice(0, 10)
@@ -57,7 +80,12 @@ const sameStay = (a, b) => String(a.checkIn ?? '').slice(0, 10) === String(b.che
  */
 function fill(marked, read) {
   const timed = (a, b) => (String(b).length > 10 && String(b).slice(0, 10) === String(a ?? '').slice(0, 10) ? b : a)
-  return { ...read, ...Object.fromEntries(Object.entries(marked).filter(([, v]) => v)), checkIn: timed(marked.checkIn, read.checkIn), checkOut: timed(marked.checkOut, read.checkOut) }
+  return {
+    ...read,
+    ...Object.fromEntries(Object.entries(marked).filter(([, v]) => v)),
+    checkIn: timed(marked.checkIn, read.checkIn),
+    checkOut: timed(marked.checkOut, read.checkOut),
+  }
 }
 
 /** A stay as found, checked and in one shape, or null where its hotel or days aren't clear. */
@@ -83,7 +111,9 @@ function clean(stay) {
 }
 
 const short = (value) => {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
   return text && text.length <= LONGEST ? text : ''
 }
 
@@ -103,7 +133,10 @@ function reservation(item) {
 }
 
 /** A time as markup gives it, or its day alone where it gives midnight, as a date written as a time. */
-const dayOrTime = (value) => (/^\d{4}-\d{2}-\d{2}T00:00(?::00)?(?:\.0+)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(String(value ?? '')) ? String(value).slice(0, 10) : value)
+const dayOrTime = (value) =>
+  /^\d{4}-\d{2}-\d{2}T00:00(?::00)?(?:\.0+)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(String(value ?? ''))
+    ? String(value).slice(0, 10)
+    : value
 
 /**
  * A PostalAddress in one line, as a letter would give it: "Los Angeles, CA 90301" where it has a region, else
@@ -111,37 +144,24 @@ const dayOrTime = (value) => (/^\d{4}-\d{2}-\d{2}T00:00(?::00)?(?:\.0+)?(?:Z|[+-
  */
 function addressOf(address) {
   if (!address || typeof address !== 'object') return address
-  const [street, city, region, code, country] = ['streetAddress', 'addressLocality', 'addressRegion', 'postalCode', 'addressCountry'].map((k) => first(address[k]))
-  const place = region ? [city, [region, code].filter(Boolean).join(' ')].filter(Boolean).join(', ') : [code, city].filter(Boolean).join(' ')
+  const [street, city, region, code, country] = [
+    'streetAddress',
+    'addressLocality',
+    'addressRegion',
+    'postalCode',
+    'addressCountry',
+  ].map((k) => first(address[k]))
+  const place = region
+    ? [city, [region, code].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : [code, city].filter(Boolean).join(' ')
   return [street, place, typeof country === 'object' ? first(country?.name) : country].filter(Boolean).join(', ')
 }
 
 // --- Text
 
-// What stands before the day one arrives or leaves, alone on its line or before the day, in the languages hotels write in.
-const CHECK_IN = /^(?:check[- ]?in|anreise|arrivée|llegada|arrivo|aankomst|inchecken)\b(?: date)?\s*:?\s*/i
-const CHECK_OUT = /^(?:check[- ]?out|abreise|départ|salida|partenza|vertrek|uitchecken)\b(?: date)?\s*:?\s*/i
-// What stands before the hotel's address, its phone, and the booking's number.
-// Each a whole word, so that "Tel." isn't read in "Telefon"; Trip.com runs "Anrufen" and the number together.
-const ADDRESS = /^(?:address|location|adresse|anschrift|lage|dirección|indirizzo|adres)(?![\p{L}])\s*:?\s*/iu
-const PHONE = /^(?:phone|telephone|telefon|téléphone|teléfono|telefono|telefoon|tel\.?|call|anrufen)(?![\p{L}])\s*:?\s*/iu
-// A line of times alone under a day, as "(14:00 - 22:30)", "(until 11:00)" or "from 06:30 to 10:00": not another label's,
-// as "Arrival Time: 00:00".
-const SPAN = /^\(?(?:(?:from|until|till|by|before|after|ab|bis|vor|nach)\s+)?\d{1,2}[:.]\d{2}(?:\s*[ap]\.?m\.?)?(?:\s*(?:[-–]|to|bis)\s*\d{1,2}[:.]\d{2}(?:\s*[ap]\.?m\.?)?)?\)?$/i
 // What a phone number and a booking's number look like.
 const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
 const A_REFERENCE = /^[A-Z0-9][A-Z0-9.\-]{3,23}$/i
-const REFERENCE = /^(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|no\.?)|reservation number|reference number|buchungsnummer|buchungsnr\.?|bestätigungsnummer|reservierungsnummer|numéro de confirmation|número de confirmación)(?![\p{L}])\s*:?\s*/iu
-// The hotel as the mail names it: in a subject that says the booking is at it, or in a line that says it expects you,
-// without what Booking.com says before it in some languages ("Die Unterkunft …").
-const BOOKED_AT = [
-  /\b(?:confirmed|booking|reservation|stay) at (.+?)[.!]?$/i,
-  /\b(?:confirmed|bestätigt|confirmée?): (.+?)[.!]?$/i,
-  /\b(?:Buchung|Aufenthalt) (?:im|in der|in|bei) (.+?) (?:wurde|ist) bestätigt/i,
-  // Hostelworld's, without the city after the hostel: "Confirmed booking from hostelworld.com - St Christopher's Vienna, Vienna".
-  /\bconfirmed booking from \S+ [-–] (.+?)(?:, [^,]+)?$/i,
-]
-const EXPECTS = [/^(?:(?:die unterkunft|the property|l[’']établissement|la struttura|la propiedad) )?(.+?) (?:is expecting you|erwartet (?:Sie|dich)|vous attend|le espera|ti aspetta|verwacht je)\b/i]
 
 /**
  * The stay a mail's text books, or null where it gives no day in or out. Its hotel is '' where the text doesn't name it,
@@ -149,12 +169,18 @@ const EXPECTS = [/^(?:(?:die unterkunft|the property|l[’']établissement|la st
  */
 function fromText({ html, text, subject, date }) {
   const lines = linesOf(html, text)
-  const [checkIn, checkOut] = stacked(lines, date) ?? (() => {
-    const checkIn = labelled(lines, CHECK_IN, date)
-    return [checkIn, checkIn && labelled(lines.slice(checkIn.i + 1), CHECK_OUT, date)]
-  })()
+  const languages = languagesOf({ html, text: lines.join('\n'), subject })
+  const incoming = wordsFor('checkIn', languages)
+  const outgoing = wordsFor('checkOut', languages)
+  const [checkIn, checkOut] =
+    stacked(lines, date, languages, incoming, outgoing) ??
+    (() => {
+      const checkIn = labelled(lines, incoming, date, languages)
+      return [checkIn, checkIn && labelled(lines.slice(checkIn.i + 1), outgoing, date, languages)]
+    })()
   if (!checkIn || !checkOut) return null
-  const name = named(lines, String(subject ?? ''))
+  const hotel = html && itemsOf(html, '(?:Hotel|LodgingBusiness)').find((item) => first(item.name))
+  const name = hotel ? first(hotel.name) : named(lines, String(subject ?? ''), languages)
   // The day in from when, the day out by when, where the hotel gives a span: "(16:00 - 00:00)", "(10:30 - 11:00)".
   const inAt = checkIn.times[0]
   const outAt = checkOut.times.at(-1)
@@ -162,9 +188,9 @@ function fromText({ html, text, subject, date }) {
     name,
     checkIn: inAt ? `${checkIn.day}T${inAt}` : checkIn.day,
     checkOut: outAt ? `${checkOut.day}T${outAt}` : checkOut.day,
-    address: valueAfter(lines, ADDRESS),
-    phone: valueAfter(lines, PHONE, A_PHONE),
-    reference: valueAfter(lines, REFERENCE, A_REFERENCE),
+    address: valueAfter(lines, wordsFor('address', languages)),
+    phone: valueAfter(lines, wordsFor('phone', languages), A_PHONE),
+    reference: valueAfter(lines, wordsFor('reference', languages), A_REFERENCE),
   }
 }
 
@@ -172,12 +198,12 @@ function fromText({ html, text, subject, date }) {
  * The day after a label, as "Check-in Thursday, 3 December 2026 (16:00 - 00:00)", or on the line below it alone, as
  * "Check-in" over "Thursday, 3 December 2026", with the times on that day's line.
  */
-function labelled(lines, label, sent) {
+function labelled(lines, label, sent, languages) {
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(label)
     if (!m) continue
     const rest = lines[i].slice(m[0].length)
-    const found = dayOn(rest ? [rest, lines[i + 1]] : [lines[i + 1], lines[i + 2]], sent)
+    const found = dayOn(rest ? [rest, lines[i + 1]] : [lines[i + 1], lines[i + 2]], sent, languages)
     if (found) return { i: rest ? i : i + 1, ...found }
   }
   return null
@@ -187,23 +213,39 @@ function labelled(lines, label, sent) {
  * The days in and out where both labels stand one above the other and the days follow in their order, as Booking.com laid
  * them out until 2023: "Check-in Date:", "Check-out Date:", "Wed 28 Sept 2022 -", "from 15:00 to 21:00", "Thu 29 Sept…".
  */
-function stacked(lines, sent) {
-  const i = lines.findIndex((line, k) => CHECK_IN.test(line) && !line.replace(CHECK_IN, '') && CHECK_OUT.test(lines[k + 1] ?? '') && !lines[k + 1].replace(CHECK_OUT, ''))
+function stacked(lines, sent, languages, incoming, outgoing) {
+  const i = lines.findIndex(
+    (line, k) =>
+      incoming.test(line) &&
+      !line.replace(incoming, '') &&
+      outgoing.test(lines[k + 1] ?? '') &&
+      !lines[k + 1].replace(outgoing, ''),
+  )
   if (i < 0) return null
   const days = []
   for (let k = i + 2; k < Math.min(lines.length, i + 8) && days.length < 2; k++) {
-    const found = dayOn([lines[k], lines[k + 1]], sent)
+    const found = dayOn([lines[k], lines[k + 1]], sent, languages)
     if (found) days.push(found)
   }
   return days.length === 2 ? days : null
 }
 
 /** The day on a line, with the times after it there, or on the line below it alone, as "(until 11:00)" under the day. */
-function dayOn([line = '', below = ''], sent) {
-  const day = datesIn(line, sent)[0]
+function dayOn([line = '', below = ''], sent, languages) {
+  const day = datesIn(line, sent, languages)[0]
   if (!day) return null
   const times = timesOn(line.slice(day.index))
-  return { day: day.iso, times: times.length || !SPAN.test(below) ? times : timesOn(below) }
+  return { day: day.iso, times: times.length || !timeSpan(below, languages) ? times : timesOn(below) }
+}
+
+// A short span under a day may contain times, punctuation and the language's connectors, but not another field's label.
+function timeSpan(line, languages) {
+  const times = timesOn(line)
+  if (!times.length || times.length > 2 || line.length > 80) return false
+  const rest = line
+    .replace(/\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?/gi, '')
+    .replace(new RegExp(wordsFor('timeSpan', languages).source, 'giu'), '')
+  return /^[\s()\-–—]*$/.test(rest)
 }
 
 /**
@@ -223,16 +265,24 @@ function valueAfter(lines, label, like = /./) {
   return ''
 }
 
-function named(lines, subject) {
+function named(lines, subject, languages) {
   // Without what is before it in brackets ("[Buchungsbestätigung]") and after a dash ("-NoReply").
-  const plain = subject.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^\[[^\]]*\]\s*/, '').replace(/\s*-\s*NoReply$/i, '')
-  for (const pattern of BOOKED_AT) {
+  const plain = subject
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/^\[[^\]]*\]\s*/, '')
+    .replace(/\s*-\s*NoReply$/i, '')
+  for (const pattern of [
+    ...patternsFor('bookedAt', languages),
+    ...patternsFor('confirmed', languages),
+    ...patternsFor('hostel', languages),
+  ]) {
     const name = plain.match(pattern)?.[1]
     if (name) return name
   }
-  for (const line of lines) for (const pattern of EXPECTS) {
-    const name = line.match(pattern)?.[1]
-    if (name) return name
-  }
+  for (const line of lines)
+    for (const pattern of patternsFor('expects', languages)) {
+      const name = line.match(pattern)?.[1]
+      if (name) return name
+    }
   return ''
 }
