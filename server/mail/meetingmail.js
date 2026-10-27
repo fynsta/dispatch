@@ -21,7 +21,7 @@ const timeOf = (time, allDay) => {
 }
 
 /**
- * The meeting a Microsoft account's message is about, as Exchange has it: { type, subject, start, end, allDay, location },
+ * The meeting a Microsoft account's message is about, as Exchange has it: { type, subject, start, end, allDay, location, eventId },
  * `type` being Graph's meetingMessageType ('meetingCancelled' for a cancelling, 'meetingRequest', …, or 'none' for a
  * message not about a meeting); null when Graph can't say, as when the account's admin hasn't allowed Mail.ReadBasic.
  */
@@ -47,9 +47,16 @@ export async function meetingOf(account, messageId) {
         allDay,
         location: message.location?.displayName ?? '',
       }
+      if (meeting.type === 'meetingRequest') {
+        const expanded = await graph(account, `me/messages/${encodeURIComponent(id)}?$expand=microsoft.graph.eventMessage/event`, { headers: { prefer: 'outlook.timezone="UTC"' } })
+        meeting.eventId = expanded?.event?.id ?? null
+        // A calendar event may be added or removed after the message arrived.
+        until = Date.now() + FAILED_FOR
+      }
     }
   } catch (error) {
     log.info('meetingmail: Exchange could not say', { account: account.id, error: error.message })
+    meeting = null
     until = Date.now() + FAILED_FOR
   }
   if (kept.size >= LARGEST) kept.delete(kept.keys().next().value)

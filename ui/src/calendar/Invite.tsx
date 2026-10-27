@@ -64,7 +64,7 @@ function useMeeting(message: Message, accountId: string, version: number) {
         if (!current) return
         setFound((was) => {
           const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
-          return { invite: invite ?? was.invite, calendars, removed }
+          return { invite: invite ?? (was.invite?.cancelled ? was.invite : null), calendars, removed }
         })
       })
       .catch(() => {})

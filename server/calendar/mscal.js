@@ -114,7 +114,7 @@ export async function changes(account, calendar) {
 const parse = (cursor) => {
   try {
     const read = JSON.parse(cursor)
-    return read?.deltaLink ? read : null
+    return read?.version === 2 && read.deltaLink ? read : null
   } catch {
     return null
   }
@@ -129,13 +129,13 @@ async function sync(account, start, from, everything) {
     const page = await graph(account, url)
     for (const event of page.value ?? []) {
       // A meeting its organizer called off stays in a guest's calendar, as Outlook keeps it, until they remove it.
-      if (event['@removed']) removed.push(event.id)
+      if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
       else changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, await filledIn(account, event, series)) })
     }
     url = page['@odata.nextLink']
     deltaLink = page['@odata.deltaLink'] ?? deltaLink
   }
-  const cursor = deltaLink && JSON.stringify({ deltaLink, from })
+  const cursor = deltaLink && JSON.stringify({ version: 2, deltaLink, from })
   return everything ? { cursor, all: changed } : { cursor, changed, removed }
 }
 
@@ -530,8 +530,10 @@ export async function remove(account, calendar, resource, { which = 'all' } = {}
   await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-/** Answers an invitation in the calendar, all of a series: accepted, tentative or declined; Graph tells the organizer. */
+/** Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses. */
 export async function respond(account, calendar, resource, answer) {
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
-  await graph(account, `me/events/${encodeURIComponent(seriesOf(resource))}/${action}`, { method: 'POST', body: { sendResponse: true } })
+  const event = `me/events/${encodeURIComponent(seriesOf(resource))}`
+  const { responseRequested } = await graph(account, event)
+  await graph(account, `${event}/${action}`, { method: 'POST', body: { sendResponse: responseRequested !== false } })
 }

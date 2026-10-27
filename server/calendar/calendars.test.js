@@ -790,7 +790,7 @@ describe('accounts’ calendars', () => {
     expect(left).toMatchObject({ cancelled: true, start: new Date(soon + 2 * HOUR).toISOString() })
     expect(left).not.toHaveProperty('event')
 
-    // Exchange says it calls nothing off, and there is none; it can't say, and the calendar alone is asked.
+    // Exchange says it calls nothing off, or cannot say: neither identifies this message's meeting.
     exchange.meetings['<cancel@outlook.com>'] = {
       type: 'meetingRequest',
       start: new Date(soon + 2 * HOUR).toISOString(),
@@ -799,9 +799,7 @@ describe('accounts’ calendars', () => {
     delete exchange.meetings['<cancel@outlook.com>']
     events = [meeting('mentoring', 2)]
     await calendars.refreshNow()
-    expect(await meetingIn(outlook, ask)).toMatchObject({
-      event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id,
-    })
+    expect(await meetingIn(outlook, ask)).toBeNull()
   })
 
   it('takes an Outlook mail inviting to a meeting, forwarded too, as the invitation Exchange put in the calendar', async () => {
@@ -839,6 +837,7 @@ describe('accounts’ calendars', () => {
     exchange.meetings['<forward@outlook.com>'] = {
       type: 'meetingRequest',
       subject: 'Team Weekly',
+      eventId: '/now.ics',
       start: new Date(soon + 2 * HOUR).toISOString(),
       end: new Date(soon + 3 * HOUR).toISOString(),
       allDay: false,
@@ -856,15 +855,14 @@ describe('accounts’ calendars', () => {
       answer: null,
       event: id,
     })
-    // Another meeting at that time, or none there; or Exchange can't say, and the calendar alone can't tell an invitation
-    // from mail calling the meeting off.
-    exchange.meetings['<forward@outlook.com>'].start = new Date(soon + 5 * HOUR).toISOString()
+    // A missing relationship cannot identify a different meeting with the same title and time.
+    exchange.meetings['<forward@outlook.com>'].eventId = null
     expect(await meetingIn(outlook, meetingAsk(mail(), null))).toBeNull()
     delete exchange.meetings['<forward@outlook.com>']
     expect(await meetingIn(outlook, meetingAsk(mail('darian@northwind.test'), null))).toBeNull()
   })
 
-  it('finds an Outlook invitation when a series and its occurrence both hold the same meeting', async () => {
+  it('finds an Outlook invitation by its series and occurrence time', async () => {
     const outlook = { ...account, kind: 'microsoft' }
     saveAccount(outlook)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -876,23 +874,23 @@ describe('accounts’ calendars', () => {
       'ORGANIZER:mailto:organizer@example.com',
       'ATTENDEE;PARTSTAT=TENTATIVE:mailto:me@example.com',
     ]
-    let second = 'townhall'
     changes = () => ({
-      cursor: second,
+      cursor: '1',
       all: [
-        { href: '/series.ics', ics: ics([event('townhall')], []) },
-        { href: '/occurrence.ics', ics: ics([[...event(second), `RECURRENCE-ID:${stamp(soon)}`]], []) },
+        { href: '/occurrence.ics', ics: ics([[...event('townhall'), `RECURRENCE-ID:${stamp(soon)}`, 'X-DISPATCH-SERIES:series']], []) },
+        { href: '/other.ics', ics: ics([event('other')], []) },
       ],
     })
     await calendars.refreshNow()
     const ask = { topic: 'Townhall Meeting', messageId: '<townhall@example.com>' }
-    exchange.meetings[ask.messageId] = { type: 'meetingRequest', start: new Date(soon).toISOString() }
-    expect(await meetingIn(outlook, ask)).toMatchObject({ uid: 'townhall', summary: 'Townhall Meeting' })
-
-    // A different meeting at the same time is ambiguous, even when it has the same title.
-    second = 'other'
-    await calendars.refreshNow()
+    exchange.meetings[ask.messageId] = { type: 'meetingRequest', eventId: 'series', start: new Date(soon).toISOString() }
+    expect(await meetingIn(outlook, ask)).toMatchObject({ uid: 'townhall', summary: 'Townhall Meeting', repeats: true })
+    const start = new Date(soon).toISOString()
+    const end = new Date(soon + HOUR).toISOString()
+    expect(calendars.clashes(start, end, { uid: 'townhall' })).toHaveLength(1)
+    exchange.meetings[ask.messageId].eventId = null
     expect(await meetingIn(outlook, ask)).toBeNull()
+    expect(calendars.clashes(start, end, { uid: 'another-invitation' })).toHaveLength(2)
   })
 
   it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {

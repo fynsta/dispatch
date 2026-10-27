@@ -36,6 +36,8 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req) text += chunk
     written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null })
     if (req.method === failing) return send(500, { error: { code: 'ErrorInternalServerError', message: 'Something went wrong.' } })
+    if (url.pathname.match(/\/(accept|decline|tentativelyAccept)$/) && stored['standup-series']?.responseRequested === false && JSON.parse(text).sendResponse)
+      return send(400, { error: { code: 'ErrorInvalidRequest', message: "Your request can't be completed. The meeting organizer hasn't requested a response." } })
     if (req.method === 'DELETE' || url.pathname.match(/\/(accept|decline|tentativelyAccept)$/)) return res.writeHead(202).end()
     return send(req.method === 'POST' ? 201 : 200, req.method === 'POST' ? { id: 'made' } : {})
   }
@@ -174,6 +176,29 @@ describe('Microsoft calendars', () => {
     expect(asked.filter((a) => a.path === '/me/events/planning-1')).toHaveLength(1)
   })
 
+  it('keeps only the occurrence when the delta also returns its series master', async () => {
+    stored['standup-series'] = { ...weekly(0, { id: 'standup-series', type: 'seriesMaster' }), recurrence: { pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday'] }, range: { type: 'noEnd', startDate: day(soon) } } }
+    occurrences['AAMk-cal'] = [stored['standup-series'], { id: 'standup-0', type: 'occurrence', seriesMasterId: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4) }]
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Standup'])
+    expect(calendars.data().prepare('SELECT count(*) AS n FROM resources WHERE calendar = ?').get(found()[0].calendar).n).toBe(1)
+    expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon).toISOString())).toMatchObject({ uid: 'standup@outlook', repeats: true })
+    expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon + HOUR).toISOString())).toBeNull()
+  })
+
+  it('fetches a fresh view for a cursor from before series masters were excluded', async () => {
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ deltaLink: `${base}/delta?delta=old`, from: Date.now() }) })
+    expect(result.all).toBeDefined()
+    expect(asked.some((a) => a.path.endsWith('/calendarView/delta'))).toBe(true)
+  })
+
+  it('removes a series master if a later delta reports it', async () => {
+    changes.next = [weekly(0, { id: 'standup-series', type: 'seriesMaster' })]
+    const result = await mscal.changes(account, { remote: 'AAMk-cal', cursor: JSON.stringify({ version: 2, deltaLink: `${base}/delta?delta=next`, from: Date.now() }) })
+    expect(result.changed).toEqual([])
+    expect(result.removed).toEqual(['standup-series'])
+  })
+
   it('reads all of an event’s notes, not the preview of them, as text from HTML too', async () => {
     const long = `${'Agenda. '.repeat(40)}\r\nJoin: https://teams.microsoft.com/l/meetup-join/1`
     occurrences['AAMk-cal'] = [
@@ -290,6 +315,12 @@ describe('writing to Microsoft calendars', () => {
       { method: 'DELETE', path: '/me/events/standup-series', body: null },
       { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
     ])
+  })
+
+  it('answers without sending a response when the organizer did not request one', async () => {
+    stored['standup-series'] = { responseRequested: false }
+    for (const answer of ['accepted', 'tentative', 'declined']) await mscal.respond(account, calendar, occurrence(2), answer)
+    expect(written.map(({ body }) => body)).toEqual([{ sendResponse: false }, { sendResponse: false }, { sendResponse: false }])
   })
 
   it('makes a series from a rule, and gives a series’ rule back as one', () => {

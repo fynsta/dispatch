@@ -21,16 +21,19 @@ const cancelling = {
 let messages
 let asked
 let refuse
+let refuseExpansion
 beforeEach(() => {
   forget()
   messages = { '<AM0PR00MB0001@outlook.com>': cancelling }
   asked = []
   refuse = false
+  refuseExpansion = false
   vi.stubGlobal('fetch', async (url, init) => {
     const { pathname, searchParams } = new URL(url)
-    asked.push({ path: pathname, filter: searchParams.get('$filter'), prefer: init.headers.prefer, auth: init.headers.authorization })
+    asked.push({ path: pathname, filter: searchParams.get('$filter'), expand: searchParams.get('$expand'), prefer: init.headers.prefer, auth: init.headers.authorization })
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (refuse) return json({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+    if (refuseExpansion && searchParams.has('$expand')) return json({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
     if (pathname === '/v1.0/me/messages') {
       const id = searchParams.get('$filter').match(/^internetMessageId eq '(.*)'$/)[1].replace(/''/g, "'")
       return json({ value: messages[id] ? [{ id: messages[id].id }] : [] })
@@ -73,6 +76,26 @@ describe('meetingOf', () => {
     expect(asked).toHaveLength(1)
     vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
     expect(await meetingOf(account, '<AM0PR00MB0001@outlook.com>')).toMatchObject({ type: 'meetingCancelled' })
+    vi.useRealTimers()
+  })
+
+  it('reads the event Exchange associates with an invitation, including when it has gone', async () => {
+    messages['<invite@outlook.com>'] = { ...cancelling, id: 'invite', meetingMessageType: 'meetingRequest', event: { id: 'calendar-event', iCalUId: 'event-uid' } }
+    expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: 'calendar-event' })
+    expect(asked.at(-1).expand).toBe('microsoft.graph.eventMessage/event')
+    forget()
+    messages['<invite@outlook.com>'].event = {}
+    expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: null })
+  })
+
+  it('does not mistake a failed event lookup for a missing event and retries later', async () => {
+    messages['<invite@outlook.com>'] = { ...cancelling, id: 'invite', meetingMessageType: 'meetingRequest', event: { id: 'calendar-event' } }
+    refuseExpansion = true
+    expect(await meetingOf(account, '<invite@outlook.com>')).toBeNull()
+    refuseExpansion = false
+    expect(await meetingOf(account, '<invite@outlook.com>')).toBeNull()
+    vi.useFakeTimers({ now: Date.now() + 11 * 60_000, toFake: ['Date'] })
+    expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ eventId: 'calendar-event' })
     vi.useRealTimers()
   })
 

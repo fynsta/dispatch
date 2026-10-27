@@ -489,19 +489,16 @@ export function meetingAsk(parsed, invite) {
 /**
  * The meeting a mail is about, as an invitation: one that cancels it, with `event`, its occurrence in the account's
  * calendar while that holds it marked called off (see `cancelledIn`), to remove from there; or, for Outlook's mail inviting
- * to it, the event Exchange put in the calendar (see `invitedIn`), answered there. Null when it is about none.
+ * to it, the event Exchange links to the message (see `invitedIn`), answered there. Null when it is about none.
  * For a Microsoft account, Exchange says whether the mail invites to a meeting or calls one off and when it is, kept with
  * the message whether or not the meeting is still anywhere (meetingmail.js), and the calendar is asked only for the
- * occurrence then; where Exchange can't say, only a meeting the calendar holds called off is found, as a mail calling one
- * off would otherwise stand for it still in the calendar.
+ * occurrence then; where Exchange can't say, a Microsoft message with an ID is not matched by guesswork.
  */
 export async function meetingIn(account, { uid, start, subject, topic, organizer, name, messageId } = {}) {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
-  const titles = [subject, topic, meeting?.subject]
-  if (!meeting) return fromCalendar(calendars.cancelledIn(account.id, { titles, organizer }), topic)
-  if (meeting.type === 'meetingRequest' && meeting.start)
-    return invited(calendars.invitedIn(account.id, { titles, start: meeting.start }))
+  if (!meeting) return account.kind === 'microsoft' && messageId ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic], organizer }), topic)
+  if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start))
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
   const found = calendars.cancelledIn(account.id, {
     titles: [subject, topic, meeting.subject],

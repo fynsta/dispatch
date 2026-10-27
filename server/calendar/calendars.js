@@ -952,20 +952,27 @@ export function cancelledIn(accountId, { uid, start, titles = [], organizer } = 
 }
 
 /**
- * The occurrence an Outlook mail inviting to a meeting stands for, as Exchange puts the meeting in the calendar when it
- * comes: one the account is invited to, not called off, titled one of `titles` and starting at `start`, when Exchange
- * says it is. Copies with the same UID and occurrence key name the same meeting; null when different meetings fit.
+ * The occurrence Exchange links to an Outlook invitation, in the account's calendar. When it links to a series master,
+ * find the occurrence at the invitation's time by the series ID kept with it.
  */
-export function invitedIn(accountId, { titles = [], start } = {}) {
-  const named = new Set(titles.map((t) => String(t ?? '').trim()).filter(Boolean))
-  const found = data()
+export function invitedIn(accountId, eventId, start) {
+  if (!eventId) return null
+  const linked = data()
     .prepare(
-      `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.answer IS NOT NULL AND o.start_ms = ?`,
+      `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.href = ? AND o.status != 'cancelled' AND o.answer IS NOT NULL`,
     )
-    .all(accountId, Date.parse(start))
-    .filter((r) => named.has(r.summary.trim()))
-  const first = found[0]
-  return first && found.every((r) => r.uid === first.uid && r.key === first.key) ? shape(first) : null
+    .all(accountId, eventId)
+  if (linked.length === 1) return shape(linked[0])
+  if (linked.length || !start) return null
+  const occurrences = data().prepare(
+    `SELECT o.*, r.ics FROM occurrences o JOIN calendars c ON c.id = o.calendar
+     JOIN resources r ON r.calendar = o.calendar AND r.href = o.href
+     WHERE c.source = ? AND o.start_ms = ? AND o.status != 'cancelled' AND o.answer IS NOT NULL`,
+  ).all(accountId, Date.parse(start)).filter((o) => {
+    const event = calendarOf(o.ics)?.events[0]
+    return event && text(event, mscal.SERIES) === eventId
+  })
+  return occurrences.length === 1 ? shape(occurrences[0]) : null
 }
 
 /**

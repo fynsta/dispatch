@@ -108,7 +108,8 @@ describe('InviteCard', () => {
   it('shows the meeting an Outlook mail invites to, which Exchange tells of, to answer, and tells of it once', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const meeting = invite({ uid: 'board', summary: 'Team Weekly', event: 'cal-1 /board' })
-    server.on('GET meeting', () => ({ invite: meeting, calendars: true }))
+    let found: Invite | null = meeting
+    server.on('GET meeting', () => ({ invite: found, calendars: true }))
     server.on('POST rsvp', () => ({ answer: 'accepted', calendar: true }))
     const onFound = vi.fn()
     const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
@@ -125,6 +126,9 @@ describe('InviteCard', () => {
     await waitFor(() => expect(server.requests('GET meeting')).toHaveLength(2))
     expect(onFound).toHaveBeenCalledTimes(1)
     expect(onFound).toHaveBeenCalledWith(expect.objectContaining({ uid: 'board', start: meeting.start }))
+    found = null
+    rerender(shown(3))
+    await waitFor(() => expect(screen.queryByText('Team Weekly')).toBeNull())
   })
 
   it('says nothing of the calendar for an account whose calendars are not shown', async () => {
