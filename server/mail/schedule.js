@@ -4,6 +4,7 @@ import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 import * as reach from './reach.js'
+import * as scheduler from '../scheduler.js'
 import * as smtp from './send.js'
 import { t } from '../words.js'
 
@@ -34,6 +35,7 @@ import { t } from '../words.js'
 
 const RETRY = 60_000
 /** @type {import('../events.js').Broadcast} */
+let timer = null
 let emit = () => {}
 // How a held message is sent, as /api/send sends one at once: what it answers, the app hears.
 let deliver = null
@@ -58,7 +60,8 @@ export function start(onEvent, { leave, send: sender } = {}) {
   deliver = sender ?? null
   outbox.onSettled(settled)
   outbox.onCancelled(cancelled)
-  setInterval(run, 20_000)
+  timer?.stop()
+  timer = scheduler.every(20_000, run)
   run()
 }
 

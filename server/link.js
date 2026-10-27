@@ -21,6 +21,7 @@ import {
 } from './accounts/accounts.js'
 import * as log from './log.js'
 import { during } from './stalls.js'
+import * as scheduler from './scheduler.js'
 import { computer } from './system.js'
 import { t } from './words.js'
 
@@ -330,9 +331,8 @@ export function forget(accountId, folder, items) {
 /** Starts handing over, every 20 seconds and whenever `soon` is called; `onEvent` hears the server's news. */
 export function start(onEvent) {
   emit = onEvent
-  clearInterval(timer)
-  timer = setInterval(() => tick(), EVERY)
-  timer.unref?.()
+  timer?.stop()
+  timer = scheduler.every(EVERY, () => tick())
   if (linked()) {
     listen()
     tick()

@@ -8,6 +8,7 @@ import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as reach from './reach.js'
 import { queue } from '../queue.js'
+import * as scheduler from '../scheduler.js'
 import { phrase, t, tn } from '../words.js'
 
 /*
@@ -115,9 +116,8 @@ export function start(onEvent) {
     changed()
     if (up && waits(accountId)) flush(accountId).catch(() => {})
   })
-  const timer = setInterval(probe, PROBE)
-  timer.unref?.()
-  stop = () => (unlisten(), clearInterval(timer))
+  const timer = scheduler.every(PROBE, probe)
+  stop = () => (unlisten(), timer.stop())
   probe()
 }
 

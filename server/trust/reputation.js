@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { parseHTML } from 'linkedom'
 import { settings } from '../accounts/accounts.js'
 import { dataDir } from '../platform.js'
+import * as scheduler from '../scheduler.js'
 import { destinationOf } from './phishing.js'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
@@ -123,7 +124,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
   function stop() {
     enabled = false
     epoch++
-    clearInterval(timer)
+    timer?.stop()
     timer = null
     controller?.abort()
   }
@@ -137,8 +138,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     changed()
     if (usable()) lastAttempt = snapshot.updated
     void refresh()
-    timer = setInterval(() => void refresh(), interval)
-    timer.unref?.()
+    timer = scheduler.every(interval, () => void refresh())
   }
   function match(parsed) {
     if (!enabled || !usable()) return []

@@ -24,7 +24,7 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
-- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader,
+- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
   the sidebar and toolbar.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
@@ -42,7 +42,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.js`, which opens
 every SQLite file and brings it to its version. `server/queue.js` is the one queue every area's copy-first changes wait
-in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy.
+in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.js` starts every
+loop that runs while the server does (`every`), so closing it is one `stopAll`; use it in place of `setInterval`.
 
 ## Tests
 

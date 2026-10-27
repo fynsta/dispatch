@@ -6,6 +6,7 @@
  * Not on a Mac yet, where an update only installs if the app is signed with a Developer ID, and not for a .deb, which
  * the system's package manager owns. main.js passes no updater there, and Settings shows nothing of it.
  */
+import * as scheduler from './scheduler.js'
 
 const SIX_HOURS = 6 * 3600_000
 const AT_START = 30_000
@@ -75,9 +76,9 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
   /** Looks a little after Dispatch opens, and every six hours it stays open. */
   function start() {
     setTimeout(() => check(), AT_START).unref?.()
-    timer = setInterval(() => check(), SIX_HOURS)
-    timer.unref?.()
+    timer?.stop()
+    timer = scheduler.every(SIX_HOURS, () => check())
   }
 
-  return { state: () => state, check, install, start, stop: () => clearInterval(timer) }
+  return { state: () => state, check, install, start, stop: () => timer?.stop() }
 }

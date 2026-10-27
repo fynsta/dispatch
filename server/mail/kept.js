@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import * as log from '../log.js'
 import { dataDir } from '../platform.js'
 import * as reach from './reach.js'
+import * as scheduler from '../scheduler.js'
 import { t } from '../words.js'
 
 /*
@@ -85,12 +86,12 @@ export function start(save, saved) {
   for (const kept of list()) if (kept.open) writeWhole(file(kept.id), JSON.stringify({ ...kept, open: false, quit: true }))
   reach.onChange((accountId, up) => up && list().some((k) => !k.open && k.draft.accountId === accountId) && settleSoon())
   settleSoon()
-  timer = setInterval(settle, RETRY)
-  timer.unref?.()
+  timer?.stop()
+  timer = scheduler.every(RETRY, settle)
 }
 
 export function stop() {
-  clearInterval(timer)
+  timer?.stop()
   timer = null
   store = null
 }

@@ -7,6 +7,7 @@ import { during } from '../stalls.js'
 import { openStore } from '../store.js'
 import { ago, clauses, day } from '../mail/query.js'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import * as scheduler from '../scheduler.js'
 import { t } from '../words.js'
 import { get, getImage } from './fetch.js'
 
@@ -520,7 +521,7 @@ let told = () => {}
 
 /** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought something. */
 export function start(onNew) {
-  if (timer) return
+  if (timer?.running) return
   told = onNew
   let busy = false
   const round = async () => {
@@ -541,13 +542,12 @@ export function start(onNew) {
     }
   }
   const marked = () => during('feeds', round)
-  timer = setInterval(marked, 60_000)
-  timer.unref?.()
+  timer = scheduler.every(60_000, marked)
   setTimeout(marked, 5_000).unref?.()
 }
 
 export function stop() {
-  clearInterval(timer)
+  timer?.stop()
   timer = null
   told = () => {}
 }

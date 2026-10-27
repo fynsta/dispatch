@@ -3,6 +3,7 @@ import * as cache from './cache.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
+import * as scheduler from '../scheduler.js'
 import { during } from '../stalls.js'
 import { t } from '../words.js'
 
@@ -58,16 +59,15 @@ let timer = null
 /** Starts syncing every account now and every five minutes; `changed(accountId)` hears when a sync changed the copy. */
 export function start(changed) {
   onChange = changed
-  clearInterval(timer)
-  timer = setInterval(() => listAccounts().forEach(everything), EVERY)
-  timer.unref?.()
+  timer?.stop()
+  timer = scheduler.every(EVERY, () => listAccounts().forEach(everything))
   listAccounts().forEach(everything)
 }
 
 /** Stops syncing, and closes the connections. */
 export async function stopAll() {
   onChange = null
-  clearInterval(timer)
+  timer?.stop()
   await Promise.all([...syncers.keys()].map(stop))
 }
 

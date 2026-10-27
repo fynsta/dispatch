@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { performance } from 'node:perf_hooks'
 import * as log from './log.js'
+import * as scheduler from './scheduler.js'
 
 /*
  * What holds Dispatch up. The server runs in the app's main process, so work that keeps it busy for seconds freezes the
@@ -85,17 +86,16 @@ let timer = null
 
 /** Starts looking every `limits.every` whether the main process was held up for `limits.held` or longer. */
 export function start() {
-  clearInterval(timer)
+  timer?.stop()
   let last = performance.now()
-  timer = setInterval(() => {
+  timer = scheduler.every(limits.every, () => {
     const now = performance.now()
     const held = now - last - limits.every
     if (held >= limits.held) log.warn('stall: Dispatch was held up', { seconds: (held / 1000).toFixed(1), during: named([...underway, ...ended].filter((e) => e.from <= now - held)) })
     ended = []
     last = now
-  }, limits.every)
-  timer.unref?.()
+  })
 }
 
 /** Stops looking, as when the server closes. */
-export const stop = () => clearInterval(timer)
+export const stop = () => timer?.stop()

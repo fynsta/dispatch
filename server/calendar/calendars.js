@@ -18,6 +18,7 @@ import { addressOf, fromFile, get, hostOf, subscriptionCalendars, subscriptionCh
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
 import { current, held, retry, standsIn, waitsIn } from './writing.js'
 import { onChange as onReach } from '../mail/reach.js'
+import * as scheduler from '../scheduler.js'
 
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
 
@@ -691,7 +692,7 @@ let unheard = () => {}
 
 /** Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange) {
-  if (timer) return
+  if (timer?.running) return
   let busy = false
   let listed = 0
   const round = async () => {
@@ -714,8 +715,7 @@ export function start(onChange) {
   }
   const marked = () => during('calendars', round)
   marked()
-  timer = setInterval(marked, 60_000)
-  timer.unref?.()
+  timer = scheduler.every(60_000, marked)
   // An account whose mail server answers again likely has its calendars' back too: what waits for them is tried at once.
   unheard = onReach((accountId, up) => {
     if (!up) return
@@ -734,7 +734,7 @@ export async function refreshNow(source, { list = !source } = {}) {
 }
 
 export function stop() {
-  clearInterval(timer)
+  timer?.stop()
   timer = null
   unheard()
 }

@@ -24,7 +24,7 @@ import * as mail from './mail/mail.js'
 import * as mailbox from './mail/mailbox.js'
 import * as mute from './mail/mute.js'
 import { notice } from './accounts/notice.js'
-import { badgeOf, isVip, previewOf, snoozeUntil, toNotify } from './notifications.js'
+import { isVip, previewOf, snoozeUntil, toNotify } from './notifications.js'
 import * as notifiedMail from './notified.js'
 import * as outbox from './mail/outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus } from './accounts/oauth.js'
@@ -37,12 +37,13 @@ import * as reach from './mail/reach.js'
 import { reputation } from './trust/reputation.js'
 import * as rules from './mail/rules.js'
 import * as schedule from './mail/schedule.js'
+import * as scheduler from './scheduler.js'
 import * as smtp from './mail/send.js'
 import { FEEDS, feedsOn } from './mail/sources.js'
-import { inboxOf, noisyOf, splitsOf } from './mail/splits.js'
 import * as spotlight from './spotlight.js'
 import * as stalls from './stalls.js'
 import * as sync from './mail/sync.js'
+import * as unread from './mail/unread.js'
 import * as tasks from './tasks/tasks.js'
 import * as appleReminders from './tasks/reminders.js'
 import { setLanguage, t } from './words.js'
@@ -61,7 +62,7 @@ import { peopleRoutes } from './routes/people.js'
 import { settingsRoutes } from './routes/settings.js'
 import { aiRoutes } from './routes/ai.js'
 import { voiceRoutes } from './routes/voice.js'
-import { byFolder, couldNotDiscard, newestCopy, perAccount, saveDraft, servers, writtenChanged, writtenTo } from './routes/shared.js'
+import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged, writtenTo } from './routes/shared.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1, or on `host` where a server of its own says (standalone.js); every API call carries the token handed to the window that opens the UI.
@@ -139,39 +140,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     heldFor.set(to, [...(heldFor.get(to) ?? []), event])
   }
 
-  async function unreadCounts() {
-    const { notifications } = settings()
-    const searches = await withSplitMail(settings().searches)
-    const counts = await perAccount('unread', listAccounts(), async (account) => {
-      const unread = await mail.unread(account)
-      // Once the inbox is all in the copy, each split of it counts its own (splits.js), '' the inbox's own list, and
-      // the Dock leaves out the quiet splits'.
-      if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
-      const splits = Object.fromEntries(
-        [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
-      )
-      const noisy = noisyOf(searches, account.id, identities.addressesOf(account))
-      return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
-    })
-    // A shared mailbox left out of notifications is left out of the Dock's count too: its mail is the team's.
-    const quiet = new Set(listAccounts().filter((a) => a.via && notifications?.left?.includes(a.id)).map((a) => a.id))
-    const total = counts.reduce((sum, c) => sum + (quiet.has(c.accountId) ? 0 : (c.loud ?? 0)), 0)
-    onBadge?.(badgeOf(settings(), total))
-    withdrawRead()
-    // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
-    const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftCount(a).catch(() => 0)])))
-    // The conversations a draft answers, which the list marks as Gmail does.
-    const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftReplies(a).catch(() => [])])))
-    // The feeds count apart, in all of them and in each: the Dock's count is mail's.
-    return {
-      total,
-      accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),
-      splits: Object.fromEntries(counts.filter((c) => c.splits).map((c) => [c.accountId, c.splits])),
-      drafts,
-      replies,
-      feeds: feedsOn() ? feeds.unread() : {},
-    }
-  }
+  const unreadCounts = () => unread.unreadCounts({ withSplitMail, onBadge, withdrawRead })
 
   // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
   const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
@@ -238,7 +207,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   let remindedTo = Date.now()
   let snoozedReminders = []
   const snoozeReminder = (occurrence, minutes = 5) => snoozedReminders.push({ occurrence, at: Date.now() + minutes * 60_000 })
-  const reminders = setInterval(() => {
+  scheduler.every(20_000, () => {
     const now = Date.now()
     const since = remindedTo
     remindedTo = now
@@ -266,8 +235,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     } catch (error) {
       log.warn('tasks: could not look for reminders', { error })
     }
-  }, 20_000)
-  reminders.unref?.()
+  })
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy, and the
   // unread counts, which come from it. It may have brought mail the user sent, so whom they have written to is worked out again.
@@ -857,7 +825,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   // counted against the account a while longer.
   const close = async () => {
     reputation().stop()
-    stalls.stop()
+    scheduler.stopAll()
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }

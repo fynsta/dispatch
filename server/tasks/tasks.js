@@ -13,6 +13,7 @@ import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 import { computer } from '../system.js'
 import { t } from '../words.js'
+import * as scheduler from '../scheduler.js'
 import { current, deleteLater, flush, putLater, reaching, remoteOf, soon, sourcesWaiting, unwait, unwaitTask, wait, waitingIn, waitsFor, waitsUnreached } from './waiting.js'
 import { dayKey, due, nextOf } from './when.js'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.js'
@@ -545,7 +546,7 @@ export async function showReminders(shown) {
 function watchReminders() {
   unwatch?.()
   unwatch = null
-  if (!remindersShown || !timer) return
+  if (!remindersShown || !timer?.running) return
   let busy = null
   unwatch = reminders.watch(() => {
     busy ??= refreshNow(REMINDERS)
@@ -563,7 +564,7 @@ export function onNotice(listener) {
 /** Fetches each list when it is due, one at a time, after doing what waits for its account, and calls `onChange` when any changed. */
 export function start(onChange) {
   notify = onChange
-  if (timer) return
+  if (timer?.running) return
   let busy = false
   let listed = 0
   const round = async () => {
@@ -586,13 +587,12 @@ export function start(onChange) {
   }
   const marked = () => during('tasks', round)
   marked()
-  timer = setInterval(marked, 60_000)
-  timer.unref?.()
+  timer = scheduler.every(60_000, marked)
   watchReminders()
 }
 
 export function stop() {
-  clearInterval(timer)
+  timer?.stop()
   timer = null
   unwatch?.()
   unwatch = null
