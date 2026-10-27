@@ -7,16 +7,18 @@ or component by name. A new area or a folder that moves updates this map in the 
 
 - `main.js`: the Electron app: windows, the menu, notifications, `mailto:` and `dispatch:` links, printing.
 - `server/`: the local HTTP server (`index.js`, `startServer`), which holds the accounts, talks to the mail, calendar
-  and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream, whose events are typed once,
-  in `events.d.ts`, for both (`scripts/check-events.mjs` checks the server's senders). `standalone.js` runs the
-  same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It imports nothing of Electron's: what
-  runs it gives `startServer` its data folder and secrets (`platform.js`).
+  and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. What the API carries is
+  typed once, for both: the events in `events.d.ts`, and each area's routes, what they are given and answer, in
+  `api/<area>.d.ts` (`api/routes.d.ts` says how); `scripts/check-api.mjs`, in `npm run typecheck`, checks the server's
+  side. `standalone.js` runs the same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It
+  imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.js`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
-  (the list, triage, the composer, keys, the palette's commands, server events); `api.ts` has the types shared with the
-  server and one function per route; `styles.css` and `styles/` style it; `locales/` holds the translations.
+  (the list, triage, the composer, keys, the palette's commands, server events); `api.ts` calls the routes (`call`) and
+  names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
 
-A feature usually spans a route in `server/routes/` (a file per area; `grep -rn "'/api/<name>" server/routes`), a
-module in its area's folder in `server/`, a call in `ui/src/api.ts`, and a component or a hook in `ui/src/app/`.
+A feature usually spans a route in `server/routes/` (a file per area) and its line in `server/api/<area>.d.ts`, a
+module in its area's folder in `server/`, a `call` from the UI, and a component or a hook in `ui/src/app/`. A route's
+name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it.
 
 ## By area
 

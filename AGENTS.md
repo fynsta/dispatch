@@ -29,6 +29,11 @@ is and use it. What both the server and the window need, such as what a folder's
 and each side says them through its own `t`. To check something in the window before the server would, import the
 server's rule; don't copy it.
 
+The same goes for what the API carries. A route is listed once, with what it is given and answers, in its area's
+`server/api/<area>.d.ts`; its route file takes `app` as that area's `App`, and the window calls it with `call('PATCH
+/api/tasks/:id', …)`, never with a type written at the call. An event the server sends is one of `server/events.d.ts`'s.
+`npm run typecheck` checks both sides.
+
 ## Text in the app
 
 The same holds for hints, notices and tour steps in the app: one short sentence, or none, that tells the user
@@ -65,7 +70,7 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Testing
 
-- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and the events the server sends it, `npm run test:servers` the tests
+- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers), `npm run test:servers` the tests
   against Dovecot and Mailpit in Docker.
 - Several agents share this Mac, and a full run starves when they all start one: each file is a jsdom or node worker,
   and under load tests time out that pass alone. So run the test files of what you changed first, such as
