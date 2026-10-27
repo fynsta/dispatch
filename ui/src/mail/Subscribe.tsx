@@ -1,6 +1,6 @@
 import { Rss } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { api, type Feed } from '../api'
+import { call, type Feed } from '../api'
 import { t } from '../i18n'
 
 /** Follows a feed: its address, or a site's, which Dispatch looks for its feed on. */
@@ -15,7 +15,7 @@ export function Subscribe({ onDone, onClose }: { onDone: (feed: Feed) => void; o
     setBusy(true)
     setError(null)
     try {
-      const feed = await api<Feed>('feeds', { url: url.trim() })
+      const feed = await call('POST /api/feeds', { url: url.trim() })
       onClose()
       onDone(feed)
     } catch (e) {

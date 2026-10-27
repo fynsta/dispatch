@@ -1,6 +1,6 @@
 import { Download, Plus, Rss, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
-import { api, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
+import { call, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { Choice, Hint, Switch } from './Settings'
@@ -106,7 +106,7 @@ function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChan
     setError(null)
     setBusy(true)
     try {
-      setImported(await api<Imported>('feeds/opml', { text: await chosen.text() }))
+      setImported(await call('POST /api/feeds/opml', { text: await chosen.text() }))
       onChanged()
     } catch (e) {
       setError((e as Error).message)

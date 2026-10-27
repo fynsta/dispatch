@@ -85,7 +85,7 @@ export function feedActions({
     const name = nameOf(path)
     let uids: number[]
     try {
-      uids = (await api<{ uids: number[] }>('feeds/read', { path })).uids
+      uids = (await call('POST /api/feeds/read', { path })).uids
     } catch (e) {
       return notify((e as Error).message)
     }
@@ -125,7 +125,7 @@ export function feedActions({
   /** Whether a feed's items show the whole article from their pages, or only what the feed sends. */
   async function setArticles(feed: Folder, on: boolean) {
     try {
-      await api(`feeds/${feed.path}`, { articles: on }, 'PATCH')
+      await call('PATCH /api/feeds/:id', { id: feed.path }, { articles: on })
       bodies.forgetFeed(feed.path)
       await refreshFolders()
       if (inFeeds) load()
@@ -139,7 +139,7 @@ export function feedActions({
   function newFeedFolder() {
     askFolderName(t('Name of the new folder of feeds…'), '', (name) => named('New folder {name}', { name }), async (name) => {
       try {
-        const made = await api<{ name: string }>('feeds/folders', { name })
+        const made = await call('POST /api/feeds/folders', { name })
         await refreshFolders()
         notify(t('Made the folder {name}', { name: made.name }))
       } catch (e) {
@@ -152,7 +152,7 @@ export function feedActions({
   function renameFeedFolder(from: string) {
     askFolderName(t('New name for {folder}…', { folder: from }), from, (name) => named('Rename {folder} to {name}', { folder: from, name }), async (name) => {
       try {
-        const now = (await api<{ name: string }>('feeds/folders/rename', { from, name })).name
+        const now = (await call('POST /api/feeds/folders/rename', { from, name })).name
         const was = `folder:${from}`
         const shut = sidebar.collapsed ?? []
         if (shut.includes(`${FEEDS}:${was}`)) saveSidebar({ collapsed: shut.map((c) => (c === `${FEEDS}:${was}` ? `${FEEDS}:folder:${now}` : c)) })
@@ -169,7 +169,7 @@ export function feedActions({
   /** Deletes a folder of feeds; its feeds stay, out of any folder. */
   async function deleteFeedFolder(name: string) {
     try {
-      await api('feeds/folders/delete', { name })
+      await call('POST /api/feeds/folders/delete', { name })
       await refreshFolders()
       refreshUnread()
       notify(t('Deleted {folder}; its feeds are in no folder now', { folder: name }))
@@ -190,7 +190,7 @@ export function feedActions({
         group: t('Feed'),
         run: async () => {
           try {
-            await api(`feeds/${feed.path}`, { title: name }, 'PATCH')
+            await call('PATCH /api/feeds/:id', { id: feed.path }, { title: name })
             await refreshFolders()
             notify(t('Renamed {feed} to {name}', { feed: feed.name, name }))
           } catch (e) {
@@ -206,7 +206,7 @@ export function feedActions({
     const feed = folders[FEEDS]?.find((f) => f.path === id)
     const from = folders[FEEDS]?.find((f) => f.path === feed?.parent)?.name
     try {
-      await api(`feeds/${id}`, { folder }, 'PATCH')
+      await call('PATCH /api/feeds/:id', { id }, { folder })
       await refreshFolders()
       refreshUnread()
       const name = feed?.name ?? t('the feed')
@@ -236,7 +236,7 @@ export function feedActions({
 
   async function refreshFeed(feed: Folder) {
     try {
-      await api('feeds/refresh', { id: feed.path })
+      await call('POST /api/feeds/refresh', { id: feed.path })
       await refreshFolders()
       refreshUnread()
       if (inFeeds) load()
@@ -283,7 +283,7 @@ export function feedActions({
     if (!ids.length) return
     const names = ids.map((id) => folders[FEEDS]?.find((f) => f.path === id)?.name ?? t('the feed'))
     try {
-      for (const id of ids) await api(`feeds/${id}`, undefined, 'DELETE')
+      for (const id of ids) await call('DELETE /api/feeds/:id', { id })
     } catch (e) {
       return notify((e as Error).message)
     }

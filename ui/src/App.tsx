@@ -828,7 +828,7 @@ export function App() {
 
   /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
   async function refresh() {
-    if (inFeeds) await api('feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
+    if (inFeeds) await call('POST /api/feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
     load()
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})

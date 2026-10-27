@@ -4,7 +4,7 @@ import { misfit } from './shared.js'
 
 /**
  * Feeds: following, folders, OPML, icons and fetching.
- * @param {any} app
+ * @param {import('../api/feeds.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function feedsRoutes(app, { broadcast }) {
