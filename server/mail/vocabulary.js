@@ -3,8 +3,10 @@
  */
 export const VOCABULARY = {
   en: {
-    code: /\b(?:verification|verify|security|login|log-in|sign-in|signin|sign in|confirmation|access|one[- ]time|single-use|authentication|auth|2fa|two-factor|2-step|mfa|activation|recovery|reset|your)\s+code\b|\byour\s[^\n.]{0,30}?\bcode\b|\b(?:use|enter)\s+(?:this|the following|the|the code below|this one-time)\s+code\b|\b(?:the\s+)?code\s+(?:below|is)\b|\b(?:passcode|pass code|one-time password|one-time pin)\b/iu,
+    code: /\b(?:verification|verify|security|login|log-in|sign-in|signin|sign in|confirmation|access|one[- ]time|single-use|authentication|auth|2fa|two-factor|2-step|mfa|activation|recovery|reset|your)\s+code\b|\byour\s[^\n.]{0,30}?\bcode\b|\b(?:use|enter)\s+(?:this|the following|the)\s+(?:[\w-]+\s+){0,2}code\b|\b(?:the\s+)?code\s+(?:below|is)\b|\b(?:passcode|pass code|one-time password|one-time pin)\b/iu,
     notCode: /\b(?:order|invoice|phone|customer|zip)\s*:?\s*$/iu,
+    otherCode:
+      /\b(?:postal|post|zip|company|registration|authori[sz]ation|booking|discount|promo|coupon|voucher|gift|referral|tax|qr)(?:\s+|-)?(?:code|pin)\b/iu,
     attachment:
       /(?<![\p{L}\p{N}])(?:attach(?:ed|es|ing|ments?)?|enclos(?:ed|ing|ures?)|attached file)(?![\p{L}\p{N}])/iu,
     checkIn: /^check[- ]?in\b(?: date)?\s*:?\s*/iu,
@@ -33,6 +35,7 @@ export const VOCABULARY = {
   de: {
     code: /(?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|einmal|login|zugangs|aktivierungs|prüf|authentifizierungs|bestätigung|freigabe)-?code\b|\b(?:ihr|dein|deinen|ihren|den|der)\s+code\b|\bcode\s*(?:lautet|ist)\b|\beinmal-?passwort\b/iu,
     notCode: /\b(?:rechnung|bestellung|telefon|kundennummer|plz)\s*:?\s*$/iu,
+    otherCode: /(?:rabatt|gutschein|buchungs|aktions|empfehlungs|post|steuer|qr)-?code\b/iu,
     attachment:
       /(?<![\p{L}\p{N}])(?:anbei|anh[äa]ng(?:e|en|s)?|angeh[äa]ngt(?:e|en)?|beigef[üu]gt(?:e|en)?|beiliegend(?:e|en)?|(?:in der|als|siehe|laut) anlagen?|anlagen?:)(?![\p{L}\p{N}])/iu,
     checkIn: /^anreise\b\s*:?\s*/iu,
@@ -272,7 +275,10 @@ export const VOCABULARY = {
 // Standard abbreviations and labels used unchanged in mail of many languages.
 export const SHARED = {
   code: /\b(?:otp|totp|pin|tan|mtan)\b|\bcode\s*[:：]/iu,
-  notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$/iu,
+  // A code listed under a number belongs to it, as a meeting's under its ID ("Meeting ID: 665 6355 2181 Passcode: 102488").
+  notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code)\s*:?\s*$/iu,
+  // A meeting's passcode, as Zoom's and Webex's invitations give it below the meeting's link and ID.
+  otherCode: /(?<=\b(?:meeting|zoom|webex)\b[^]{0,400})\b(?:pass-?code|kenncode)\b/iu,
   checkIn: VOCABULARY.en.checkIn,
   checkOut: VOCABULARY.en.checkOut,
   phone: /^tel\.?(?!\p{L})\s*:?\s*/iu,

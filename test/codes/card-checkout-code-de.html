@@ -1,0 +1,223 @@
+<!DOCTYPE HTML>
+<html lang="uk-UA" <head="">
+ <title>Marlowe</title>
+ <style type="text/css">
+ .opensans { font-family: "Segoe UI", Helvetica, Arial, sans-serif !important; }
+ /* No longer using any web fons, so this just makes sure the latest font stack works */
+ b, strong { font-weight: 700 !important; }
+ * { -webkit-text-size-adjust: none; } /* prevent iOS font upsizing */
+ .ExternalClass * { line-height: 100%; } /* force Outlook.com to honor line-height */
+ td { mso-line-height-rule: exactly; }
+ /** Prevent Outlook Purple Links **/
+ .greyActive, .greyActive:visited, .greyActive:active { color: #999999 !important; }
+ .greyActive2, .greyActive2:visited, .greyActive2:active { color: #5c5c5c !important; }
+ .whiteLink a:link, .topnav a:link, .footernavcaptop a:link, .footernav a:link, .footernavcapbot a:link { color: #ffffff; }
+ .whtLink a:link { color: #ffffff; } /** Update Hex to match design **/
+ .blueActive, .blueActive:visited, .blueActive:active { color: #1A1F71 !important; }
+ .whiteActive, .whiteActive:visited, .whiteActive:active { color: #FFFFFF !important; }
+ /* prevent iOS auto-linking */
+ .applefix a { color: #666666; text-decoration: none; } /* use on a span around the copy */
+ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+ table td { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+ /*** Responsive CSS ***/
+ @media only screen and (max-width: 414px) {
+ body { width: 100%; min-width: 100%; position: relative; top: 0; left: 0; right: 0; margin: 0; padding: 0; }
+ .marginFix { position: relative; top: 0; left: 0; right: 0; }
+ .full-width-container { width: 100% !important; min-width: 320px !important; }
+ .hide { width: 0px !important; height: 0px !important; display: none !important; }
+ .full-width { width: 100% !important; min-width: 100% !important; }
+ .socialTable { width: 100% !important; min-width: 100% !important; margin: 25px 0 0 0; }
+ .stackTbl { width: 100% !important; display: table !important; }
+ .stackTblMarginTop { width: 100% !important; display: table !important; margin-top: 2px !important; }
+ .center { margin: 0px auto !important; }
+ td.smcell { display: table-cell !important; width: 100% !important; height: auto !important; max-height: inherit !important; overflow: visible !important; float: none !important; }
+ img.smcell { width: 280px; display: block !important; height: auto; }
+ img.smcell2 { width: 180px; display: block !important; height: auto; }
+ img.smcell3 { width: 130px; display: block !important; height: auto; }
+ .smTable { width: 300px !important; }
+ /*** Padding Styles ***/
+ .mobilePadding { padding: 20px 20px 20px 20px !important }
+ .mobilePadding1 { padding: 40px 20px 40px 20px !important; height: auto !important; }
+ .mobilePadding2 { padding: 20px 20px 40px 20px !important; }
+ .mobilePadding3 { padding: 20px 20px 0px 20px !important }
+ .topPadding0 { padding-top: 0px !important }
+ .topPadding10 { padding-top: 10px !important; }
+ .topPadding20 { padding-top: 20px !important; }
+ .topPadding40 { padding-top: 40px !important; }
+ .bottomPadding0 { padding-bottom: 0px !important }
+ .bottomPadding10 { padding-bottom: 10px !important; }
+ .bottomPadding20 { padding-bottom: 20px !important; }
+ .bottomPadding40 { padding-bottom: 40px !important; }
+ .padding0 { padding: 0px !important }
+ /*** Text/Divider/Image Styles ***/
+ .header { border-bottom: 1px solid #1A1F71; padding-bottom: 20px !important; }
+ .noBackground { background: none !important; background-color: #1B2A5B !important; height: auto !important; }
+ .divider { width: 88% !important; height: 10% !important; }
+ .dividerFull { width: 100% !important; }
+ .dividerThin { font-size: 2px !important; line-height: 2px !important; height: 2px !important; }
+ .borderAppear { background-color: #f7b600 !important; }
+ .fullSizeImg { width: auto !important; height: auto !important; }
+ .fullWidthImg { width: 100% !important; height: auto !important; min-width: 100% !important; }
+ .fullWidthBackground { background-size: cover !important; background-position: center top; }
+ .headline { font-size: 28px !important; line-height: 34px !important; }
+ .headlineMobile { font-size: 36px !important; line-height: 40px !important; }
+ .headlineOver { font-size: 28px !important; line-height: 32px !important; padding: 15px 15px 7px 15px !important; }
+ .headlineOverBody { font-size: 16px !important; line-height: 22px !important; padding: 0px 15px 15px 15px !important; }
+ /*** 3 Across Styling ***/
+ tr.inline { display: inline !important; }
+ /*** navigation ***/
+ .footernavcaptop { display: block !important; width: 100% !important; text-align: center !important;
+ border-bottom: 1px solid #FFFFFF !important; font-size: 18px !important; line-height: 21px !important; padding: 0px 0px 15px 0px !important;
+ }
+ .footernav { display: block !important; width: 100% !important; text-align: center !important;
+ border-bottom: 1px solid #FFFFFF !important; font-size: 18px !important; line-height: 21px !important;
+ padding: 15px 0px 15px 0px !important;
+ }
+ .footernavcapbot { display: block !important; width: 100% !important; text-align: center !important;
+ font-size: 18px !important; line-height: 21px !important; padding: 15px 0px 0px 0px !important;
+ }
+ }
+ </style>
+<body style="margin:0px; padding:0px;" id="body">
+<div style="display: none; max-height: 0px; overflow: hidden;">
+Bitte bestätigen Sie Ihre Identität&#160;
+</div>
+<div style="display: none; max-height: 0px; overflow: hidden;">
+͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;͏‌&#160;
+</div>
+<table cellpadding="0" cellspacing="0" border="0" width="100%" class="marginFix" bgcolor="#f7f7f7">
+ <tr><td align="center">
+ <p align="center">
+ <font style="font-family: Verdana, Arial; font-size: 10px">
+ If you are unable to view this message correctly,
+ <a _label="Mirror Page" _type="mirrorPage">click here</a>
+ </font>
+</p>
+	<table cellpadding="0" cellspacing="0" border="0" width="100%" class="marginFix" bgcolor="#f0f0f0">
+ <tr><td align="center">
+ <table cellpadding="0" cellspacing="0" border="0" width="640" class="full-width-container" bgcolor="#1a1e5a" style="background-image: linear-gradient(45deg, #1a1e5a, #122d98); width:640px;">
+ <tr><td width="640" align="center" style="min-width:640px;" class="full-width-container">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr><td class="hide">
+ <table width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr><td align="left" style="font-family:Arial, Helvetica, sans serif; font-size:1px; line-height:14px;color:#1a1e5a;display: none;" class="preheader">
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table cellpadding="0" cellspacing="0" border="0" width="640" class="full-width-container" bgcolor="#1a1e5a" style="background-image: linear-gradient(45deg, #1a1e5a, #122d98); width:640px;">
+ <tr><td width="640" align="center" class="full-width-container">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr><td align="left" valign="top" style="padding:20px 20px 25px 20px;">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr><td><a name="VCOLogo_Top" target="_blank"><img width="125" border="0" style="display:block;width: 125px;color:#ffffff;font-weight:bold;font-size:15px;font-family: Arial, Helvetica, serif;" alt="Marlowe"></a>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table cellpadding="0" cellspacing="0" border="0" width="640" class="full-width-container" bgcolor="#1a1e5a" style="background-image: linear-gradient(45deg, #1a1e5a, #122d98); width:640px;">
+ <tr><td width="640" align="center" class="full-width-container">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" class="marginFix" bgcolor="#f0f0f0">
+ <tr><td align="center" style="padding:0 0 0 0; line-height:6px;" height="6">
+ <table cellpadding="0" cellspacing="0" border="0" width="640" class="full-width-container" bgcolor="#F7B600" style="background-image: linear-gradient(45deg, #fa9b01, #f2ca13); width:640px;">
+ <tr><td width="640" align="center" style="min-width:640px; line-height:6px;" class="full-width-container">
+ <img height="6" width="100%" style="display:block;">
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+	</table>
+ <table cellpadding="0" cellspacing="0" border="0" width="640" class="full-width-container" bgcolor="#FFFFFF" style="width: 640px;">
+ <tr><td width="640" align="center" class="full-width-container">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#FFFFFF">
+ <tr><td align="left" style="padding:30px 30px 30px 30px;" class="mobilePadding">
+ <table cellpadding="0" cellspacing="0" border="0">
+ <tr><td align="left" dir="ltr" valign="top" class="opensans headlineMobile" style="font-family: Arial, Helvetica, sans-serif ; font-weight:300; color:#1a1f71; font-size:34px; line-height:42px; padding:0px 0px 20px 0px;">
+ Ihr einmaliger Bestätigungscode für Quick Checkout: <b>450316</b>
+ </td>
+ </tr>
+ <tr><td align="left" dir="ltr" valign="top" class="opensans" style="font-family:Arial, Helvetica, sans serif; color:#5c5c5c; font-size:18px; line-height:22px; font-weight:300; padding:0px 0px 10px 0px;">
+ Alex, Sie haben vor kurzem Quick Checkout mit Marlowe verwendet. Zu Ihrer eigenen Sicherheit bestätigen Sie bitte, dass Sie es sind.<br>Verwenden Sie Ihren Bestätigungscode 450316, um Ihren Einkauf mit Quick Checkout fortzusetzen.<br> Die Gültigkeit des Codes läuft in fünf Minuten ab.
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f5f5f5">
+ <tr><td height="20" bgcolor="#f5f5f5" style="font-size:20px; line-height:20px;" class="dividerThin">&#160; </td></tr>
+ </table>
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#FFFFFF">
+ <tr><td align="center" style="padding:30px 30px 30px 30px;" class="mobilePadding1">
+ <table width="100%" align="center" cellpadding="0" cellspacing="0" border="0">
+ <tr><td align="left" dir="ltr" valign="top" style="font-family:Arial, Helvetica, sans serif; color:#1a1f71; font-size:34px; line-height:42px; font-weight:300; padding:0px 0px 20px 0px;" class="opensans">
+ </td>
+ </tr>
+ <tr><td align="left" dir="ltr" class="opensans" style="font-family:Arial, Helvetica, sans serif; font-size:16px; line-height:18px; color:#5c5c5c; border: 0px; font-weight:300;">
+ Sie haben den Bestätigungscode nicht angefordert? Dann informieren Sie bitte den <a target="_blank" style="color:#1A1F71; text-decoration:underline;">Marlowe Kundenservice</a>.
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f5f5f5">
+ <tr><td height="20" bgcolor="#f5f5f5" style="font-size:20px; line-height:20px;" class="dividerThin">&#160;</td></tr>
+ </table>
+<table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#FFFFFF">
+	<tr><td align="center" style="padding:30px 30px 30px 30px;" class="mobilePadding1">
+ <table width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr><td>
+ <table width="241" align="left" cellpadding="0" cellspacing="0" border="0" class="stackTbl">
+ <tr><td align="center" valign="top" style="padding:0px 15px 0px 0px">
+ <a target="_blank" name="Marlowe_Logo_Bottom"><img border="0" width="214" height="35" alt="MARLOWE | everywhere you want to be" style="display:block" class="fullSizeImg"></a>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+	</tr>
+</table>
+<table cellpadding="0" cellspacing="0" border="0" width="100%" class="footer" bgcolor="#f5f5f5">
+ <tr><td align="left" dir="ltr" valign="top" style="font-family:Arial, Helvetica, sans serif; font-size:12px; color: #999999; line-height:14px; padding:30px 30px 30px 30px;" class="mobilePadding1">
+ Dies ist eine Service-E-Mail von Marlowe. Bitte beachten Sie, dass Sie Service-E-Mails gemäß den <a name="Terms" style="color: #999999; text-decoration:none;">Nutzungsbedingungen</a> und der <a name="Privacy" style="color: #999999; text-decoration:none;">Datenschutzerklärung</a> von Marlowe erhalten können, und zwar unabhängig von Ihren Einstellungen für Werbe-E-Mails.
+ <br>
+ <br>
+ Diese E-Mail wurde von einer E-Mail-Adresse gesendet, die keine eingehenden Nachrichten annehmen kann. Wenn Sie der Meinung sind, dass Sie diese E-Mail irrtümlich erhalten haben, ignorieren Sie sie bitte oder teilen Sie uns dies unter <a style="color:#999999; text-decoration:none;">alex@example.com</a> mit.
+ <br>
+ <br>
+ <img height="9" style="border:0; height: 9px; display: inline;">&#160;&#160;ist eine Marke im Eigentum von Marlowe Standards, LLC, die mit Genehmigung von Marlowe Standards, LLC verwendet wird.
+ <br>
+ <br>
+ © 2025 Marlowe. Alle Rechte vorbehalten. <a style="color: #999999; text-decoration: none; cursor: default;"><span class="applefix">Marlowe Card Services Inc. 88 Cobalt Plaza, Redwood Heights, CA 99591-2436</span></a>
+ </td>
+ </tr>
+</table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+</table>
+<img height="0" width="0" alt=""></body>
+</html>
+

@@ -1,0 +1,5 @@
+{
+  "subject": "Bestätigen Sie Ihre E-Mail-Adresse",
+  "code": "406129",
+  "text": "Guten Tag Alex Morgan\n\nSie erhalten diese E-Mail, da Sie ein Alpenid Konto registriert haben, welches die E-Mail-Adresse alex@example.com verwendet. Um die Konto-Aktivierung abzuschliessen, geben Sie bitte den folgenden Verifizierungscode ein:\n\n406129\n\noder öffnen Sie den folgenden Link:\n\nhttps://example.com/63406129\n\nDer obige Link ist nur während 7 Tagen gültig. Wenn der Link während dieser Zeit nicht verwendet wird, ist die Konto-Aktivierung nicht abgeschlossen und das Konto wird automatisch gelöscht.\n\nFreundliche Grüsse\nIhr Alpenid Team\n\nBitte antworten Sie nicht auf diese E-Mail. Wenn Sie Hilfe benötigen, besuchen Sie bitte https://example.com/"
+}

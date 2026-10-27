@@ -1,0 +1,469 @@
+<!DOCTYPE html> 
+<html>
+ <head>
+ <title>Ticketmaster
+ </title>
+ <style type="text/css">
+ @font-face {
+ font-family: 'Averta-Regular';
+ src: url() format('eot');
+ src: url() format('woff'),
+ url() format('woff2'),
+ url() format('opentype'),
+ url() format('truetype');
+ font-weight: 300 !important;
+ font-style: normal;
+ }
+ @font-face {
+ font-family: 'Averta-Semibold';
+ src: url() format('eot');
+ src: url() format('woff'),
+ url() format('woff2'),
+ url() format('opentype'),
+ url() format('truetype');
+ font-weight: bold;
+ font-style: normal;
+ }
+ @font-face {
+ font-family: 'TMSans';
+ src: url();
+ src: url() format('woff'),
+ url() format('woff2'),
+ url() format('opentype'),
+ url() format('truetype');
+ font-weight: normal;
+ }
+ @font-face {
+ font-family: 'TMSans-Bold';
+ src: url();
+ src: url() format('woff'),
+ url() format('woff2'),
+ url() format('opentype'),
+ url() format('truetype');
+ font-weight: bold;
+ }
+ .tmsans {
+ font-family: 'TMSans', 'Futura', Arial, Helvetica, sans-serif !important;
+ }
+ .font-averta {
+ font-family: 'Averta-Regular', Arial, Helvetica, sans-serif !important;
+ }
+ .font-avertasemibold {
+ font-family: 'Averta-Semibold', Arial, Helvetica, sans-serif !important;
+ }
+ /* Fix gap on Outlook.com and Outlook 365 */
+ [owa] div,button {
+ margin:0 !important;
+ padding:0 !important;
+ display:block !important;
+ }
+ /* prevent iOS font upsizing */
+ * {
+ -webkit-text-size-adjust: none;
+ }
+ /* force Outlook.com to honor line-height */
+ .ExternalClass * {
+ line-height: 100%;
+ }
+ td {
+ mso-line-height-rule: exactly;
+ }
+ /* prevent iOS auto-linking */
+ a[x-apple-data-detectors] {
+ color: inherit !important;
+ text-decoration: none !important;
+ font-size: inherit !important;
+ font-family: inherit !important;
+ font-weight: inherit !important;
+ line-height: inherit !important;
+ }
+ /** Prevent Outlook Purple Links on CTAs **/
+ .white-text-link a:link {
+ color: #ffffff;
+ }
+ .blue-text-link a:link {
+ color: #026cdf;
+ }
+ /*** Responsive CSS ***/
+ @media only screen and (max-width:599px) {
+ /*** Layout ***/
+ body {
+ width: 100%;
+ min-width: 100%;
+ position: relative;
+ top: 0;
+ left: 0;
+ right: 0;
+ margin: 0;
+ padding: 0;
+ }
+ .marginFix {
+ position: relative;
+ top: 0;
+ left: 0;
+ right: 0;
+ }
+ .font-averta {
+ font-weight: normal !important;
+ }
+ .full-width-container {
+ width: 100% !important;
+ min-width: 280px !important;
+ }
+ .hide {
+ width: 0px !important;
+ height: 0px !important;
+ display: none !important;
+ }
+ .show-mobile {
+ float:none !important;
+ display:table-row !important;
+ margin: 0;
+ padding:0;
+ overflow : visible !important;
+ width:auto !important;
+ height: auto !important;
+ max-height:inherit !important;
+ visibility: visible !important;
+ font-size: inherit !important;
+ }
+ .full-width {
+ width: 100% !important;
+ min-width: 100% !important;
+ }
+ .stackTbl {
+ width: 100% !important;
+ display: table !important;
+ }
+ .center {
+ margin: 0px auto !important;
+ }
+ .autoHeight {
+ height:auto !important;
+ }
+ /*** Padding Styles ***/
+ .mobile-padding0 {
+ padding: 0px !important;
+ }
+ .mobile-padding16 {
+ padding:16px !important;
+ }
+ .mobile-padding16H {
+ padding-top:16px !important;
+ padding-bottom:16px !important;
+ }
+ .mobile-padding16W {
+ padding-left:16px !important;
+ padding-right:16px !important;
+ }
+ .mobile-padding16T {
+ padding-top:16px !important;
+ }
+ .mobile-padding16B {
+ padding-bottom:16px !important;
+ }
+ .mobile-padding20 {
+ padding:20px !important;
+ }
+ .mobile-padding20H {
+ padding-top:20px !important;
+ padding-bottom:20px !important;
+ }
+ .mobile-padding20W {
+ padding-left:20px !important;
+ padding-right:20px !important;
+ }
+ .mobile-padding20T {
+ padding-top:20px !important;
+ }
+ .mobile-padding20B {
+ padding-bottom:20px !important;
+ }
+ .mobile-padding25 {
+ padding:25px !important;
+ }
+ .mobile-padding25H {
+ padding-top:25px !important;
+ padding-bottom:25px !important;
+ }
+ .mobile-padding25W {
+ padding-left:25px !important;
+ padding-right:25px !important}
+ .mobile-padding25T {
+ padding-top:25px !important;
+ }
+ .mobile-padding25B {
+ padding-bottom:25px !important;
+ }
+ .ad-on {
+ padding:16px 16px 16px 14px !important;
+ }
+ /*** Dividers ***/
+ .divider {
+ width: 100% !important;
+ }
+ .sideRails {
+ width: 20px !important;
+ }
+ /*** Image Styles ***/
+ img.fullWidthImg {
+ width: 100% !important;
+ height: auto !important;
+ min-width: 100% !important;
+ }
+ .tmLogo {
+ width: 142px !important;
+ height: auto !important;
+ }
+ /*** Text Styles ***/
+ .centerText {
+ text-align: center !important;
+ }
+ .largeHeadlne {
+ font-size: 32px !important;
+ line-height: 40px !important;
+ padding: 20px 20px 8px 20px !important;
+ }
+ .text10px {
+ font-size: 10px !important;
+ line-height: 16px !important;
+ }
+ .text12px {
+ font-size: 12px !important;
+ line-height: 16px !important;
+ }
+ .text14px {
+ font-size: 14px !important;
+ line-height: 19px !important;
+ }
+ .text16px {
+ font-size: 16px !important;
+ line-height: 22px !important;
+ }
+ .text20px {
+ font-size: 20px !important;
+ line-height: 24px !important;
+ }
+ .text22px {
+ font-size: 22px !important;
+ line-height: 26px !important;
+ }
+ .text24px {
+ font-size: 24px !important;
+ line-height: 28px !important;
+ }
+ .text28px {
+ font-size: 28px !important;
+ line-height: 32px !important;
+ }
+ /*** App Store Buttons ***/
+ .width284 {
+ width: 284px !important;
+ }
+ .buttonLeft {
+ float: left !important;
+ }
+ .buttonRight {
+ float: right !important;
+ }
+ /*** Footer ***/
+ .footerSocial {
+ padding-right: 10px !important;
+ width: 50px !important;
+ }
+ .footerSocial img {
+ height: 20px !important;
+ width: auto !important;
+ }
+ .footerText {
+ padding-top: 10px !important;
+ font-size: 12px !important;
+ line-height: 16px !important;
+ text-align:center !important;
+ padding:0px 5px 0px 5px;
+ }
+ .footerNavLeft {
+ width: 80% !important;
+ display: table !important;
+ }
+ .footerNavRight {
+ width: 60% !important;
+ display: table !important;
+ }
+ /*** END Responsive CSS ***/
+ }
+ </style>
+</head>
+<body style="margin:0px; padding:0px; background-color:#FFFFFF;" bgcolor="#FFFFFF">
+ <table cellpadding="0" cellspacing="0" border="0" width="100%" class="marginFix font-averta" bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+ <tr>
+ <td align="center">
+ <table cellpadding="0" cellspacing="0" border="0" width="650" class="full-width-container">
+ <tr> 
+ <td width="650" align="center" style="min-width:650px;" class="full-width-container">
+ <table width="100%" border="0" align="center" cellpadding="0" cellspacing="0">
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="min-width: 100%; " class="stylingblock-content-wrapper"><tr><td class="stylingblock-content-wrapper camarker-inner"><table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="min-width: 100%; " class="stylingblock-content-wrapper"><tr><td class="stylingblock-content-wrapper camarker-inner"><style type="text/css">
+/* iOS only */
+ @supports (-webkit-overflow-scrolling: touch) {
+ .my-account-icon { padding-top: 7px !important; }
+ }</style><table align="center" border="0" cellpadding="0" cellspacing="0" class="header-logo-wrapper full-width" style="min-width: 100%;" width="650">
+ <tr>
+ <td align="center" class="mobile-padding16W" style="border-top: solid 4px #026cdf; padding:10px 24px 10px 24px;" valign="top">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" class="header-logo" valign="top" width="100%">
+ <tr>
+ <td align="left" width="143">
+ <a target="_blank"><img alt="Ticketmaster" border="0" style="height: auto;" width="143"></a></td><td>
+ &#160;</td><td align="right" valign="middle">
+ <table align="right" border="0" cellpadding="0" cellspacing="0" class="my-account" valign="middle" width="121">
+ <tr>
+ <td class="my-account-icon" height="44" style="padding-right:10px;">
+ <a target="_blank"><img alt="Ticketmaster" border="0" class="icon-user" style="height: auto;" width="20"></a></td><td align="left" class="dgrey-text-link" height="44" style="font-family: 'Averta-Semibold', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 20px; color: #262626; white-space: nowrap;">
+ <a style="text-decoration: none; white-space: nowrap; color:#262626;" target="_blank"><strong>My Account</strong></a></td></tr></table></td></tr></table></td></tr></table></td></tr></table> </td></tr></table>
+ </td>
+ </tr>
+ <tr>
+ <td height="1" style="max-height:1px;line-height:1px; mso-line-height-rule:exactly; font-size: 1px;">
+ <img width="1" height="1" alt="">
+ </td>
+ </tr> 
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" class="stylingblock-content-wrapper" style="min-width: 100%; "><tr><td class="stylingblock-content-margin-cell" style="padding: 16px; "><table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color: transparent; min-width: 100%; " class="stylingblock-content-wrapper"><tr><td style="padding: 0px; " class="stylingblock-content-wrapper camarker-inner"><div style="padding: 0 8px 0 8px;">
+ <span style="font-size:24px; font-weight: 600; color: #000000;">Let's Update Your Password</span><br>
+ <br>
+ <span style="font-size:16px; line-height: 22px; font-weight: 350; color: #000000; ">We received a request to reset your Ticketmaster account password. </span></div></td></tr></table></td></tr></table>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color: transparent; min-width: 100%; " class="stylingblock-content-wrapper"><tr><td style="padding: 0px 16px; " class="stylingblock-content-wrapper camarker-inner"><div style="padding: 0 8px 0 8px;">
+ <table border="0" cellspacing="0" cellpadding="0">
+ <tr>
+ <td style="padding-bottom: 8px;font-size:16px; line-height: 22px; color: #000000;">
+ Your Reset Code:
+ </td>
+ </tr>
+ <tr>
+ <td class="innertd buttonblock" style="border-radius: 3px; -moz-border-radius: 3px; -webkit-border-radius: 3px; margin-left: 16px; font-weight: bold; letter-spacing: 0.5em; font-size: 110%; color: #000000;">
+ 640528
+ </td>
+ </tr>
+</table>
+<br>
+<span style="font-size:16px; line-height: 22px; font-weight: 350; color: #000000;">
+ If you didn't make this request, please <a style="color: #026CDF; text-decoration: none;">reset your password</a>.<br><br>
+ <a style="color: #026CDF; text-decoration: none; ">Contact us</a> for further assistance to protect your account.<br><br>
+ Thanks, <br>
+ Ticketmaster Fan Support
+</span>
+</div></td></tr></table>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color: transparent; min-width: 100%; " class="stylingblock-content-wrapper"><tr><td style="padding: 35px; " class="stylingblock-content-wrapper camarker-inner"><table align="center" border="0" cellpadding="0" cellspacing="0" class="spacing_small" width="100%">
+ <tr>
+ <td height="8" style="font-size:1px; line-height:8px; mso-line-height-rule: exactly;">
+ &#160;</td></tr></table></td></tr></table>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="min-width: 100%; " class="stylingblock-content-wrapper"><tr><td class="stylingblock-content-wrapper camarker-inner"><table align="center" bgcolor="#1f262d" border="0" cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td align="center" class="mobile-padding16W" style="padding:25px 0 34px 0;" valign="middle">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" class="full-width" width="650">
+ <tr>
+ <td align="center" style="font-family: 'Averta-Semibold', Arial, Helvetica, sans-serif; font-size: 12px; line-height: 30px; color: #ffffff; padding-bottom:8px;" valign="middle">
+ Stay Connected</td></tr><tr>
+ <td align="center">
+ <table align="center" border="0" cellpadding="0" cellspacing="0">
+ <tr>
+ <td align="left" height="20" style="padding-right: 40px;" valign="middle" width="9">
+ <a><img alt="Facebook" border="0" height="17" style="display: block;" width="9"></a></td><td align="left" height="20" style="padding-right: 40px;" valign="middle" width="17">
+ <a><img alt="Instagram" border="0" height="17" style="display: block;" width="17"></a></td><td align="left" height="20" style="padding-right: 40px;" valign="middle" width="20">
+ <a><img alt="Twitter" border="0" height="17" style="display: block;" width="20"></a></td><td align="left" height="20" style="padding: 0px;" valign="middle" width="25">
+ <a><img alt="YouTube" border="0" height="17" style="display: block;" width="25"></a></td></tr></table></td></tr></table></td></tr></table></td></tr></table>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="min-width: 100%; " class="stylingblock-content-wrapper"><tr><td class="stylingblock-content-wrapper camarker-inner"><table cellpadding="0" cellspacing="0" width="100%" role="presentation" style="min-width: 100%; " class="stylingblock-content-wrapper"><tr><td class="stylingblock-content-wrapper camarker-inner"><table align="center" bgcolor="#1f262d" border="0" cellpadding="0" cellspacing="0" class="footernav-wrapper" width="100%">
+ <tr>
+ <td align="center">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" class="full-width" width="650">
+ <tr>
+ <td align="center" class="mobile-padding16W" style="padding-bottom:50px;" valign="middle">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td align="center" valign="top">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" class="footer-nav">
+ <tr>
+ <td align="center" style="text-align:center;" valign="top">
+ <table align="center" border="0" cellpadding="0" cellspacing="0" class="stackTbl" style="display: inline-table;">
+ <tr>
+ <td align="center" valign="top">
+ <table align="center" border="0" cellpadding="0" cellspacing="0">
+ <tr>
+ <td align="center" class="white-text-link" style="font-family: 'Averta-Semibold', Arial, Helvetica, sans-serif; color: #FFFFFF; font-size: 12px; line-height: 20px; padding: 0px;font-weight: 600;" valign="top">
+ <a style="color: #FFFFFF; text-decoration: none;" target="_blank">Ticketmaster</a> &#160;&#160;|&#160;&#160; <a style="color: #FFFFFF; text-decoration: none;" target="_blank">About</a> &#160;&#160;|&#160;&#160; <a style="color: #FFFFFF; text-decoration: none;" target="_blank">Terms of Use</a> <span class="hide"> &#160;&#160;|</span></td></tr>
+</table></td></tr></table><table align="center" border="0" cellpadding="0" cellspacing="0" class="stackTbl" style="display: inline-table;">
+ <tr>
+ <td align="center" valign="top">
+ <table align="center" border="0" cellpadding="0" cellspacing="0">
+ <tr>
+ <td align="center" class="white-text-link" style="font-family: 'Averta-Semibold', Arial, Helvetica, sans-serif; color: #FFFFFF; font-size: 12px; line-height: 20px; font-weight: 600; text-align: center; padding: 0px 0px 0px 8px;" valign="top">
+ <a style="color: #FFFFFF; text-decoration: none;" target="_blank">Privacy</a></td></tr></table></td></tr></table></td></tr></table></td></tr><tr>
+ <td align="center" class="white-text-link" style="font-family:'Averta-Regular', Arial, Helvetica, sans-serif; color: #FFFFFF; font-size: 12px; line-height: 20px; font-weight: normal; padding-top: 16px;">
+ 848 Virginia Street East, Suite 757, Charleston, WV 80945<br>
+ © 2026 Ticketmaster. All rights reserved.</td></tr></table></td></tr></table></td></tr></table></td></tr></table> </td></tr></table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </body>
+ </html>
+

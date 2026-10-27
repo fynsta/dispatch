@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+/* Hier Desktop-Stile hinzufügen. */
+/* Button fix Outlook */
+.button-scale-ol .mso_button_td {
+width: 188pt !important;
+height: 23pt !important;
+font-size: 11pt !important;
+}
+/* Fonts */
+@font-face {
+font-display: swap;
+font-family: 'Swiss Post Sans';
+font-weight: 700;
+src: url() format('woff2'),
+url() format('woff');
+}
+@font-face {
+font-display: swap;
+font-family: 'Swiss Post Sans';
+font-weight: 400;
+src: url() format('woff2'),
+url() format('woff');
+}
+@font-face {
+font-display: swap;
+font-family: 'Swiss Post Sans';
+font-weight: 300;
+src: url() format('woff2'),
+url() format('woff');
+}
+/* Font-Family */
+html,
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+span,
+strong,
+b {
+font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif;
+}
+p span {
+font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif;
+}
+p strong {
+font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif;
+}
+p strong span {
+font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif;
+}
+/* Font-Sizes */
+.fonttiny p {
+font-size: 13px !important;
+line-height: 19.5px !important;
+}
+.fonttiny p span {
+font-size: 13px !important;
+line-height: 19.5px !important;
+}
+.fontsmall p {
+font-size: 15px !important;
+line-height: 22.5px !important;
+}
+.fontsmall p span {
+font-size: 15px !important;
+line-height: 22.5px !important;
+}
+.fontregular p {
+font-size: 16px !important;
+line-height: 24px !important;
+}
+.fontregular p span {
+font-size: 16px !important;
+line-height: 24px !important;
+}
+.fontbiggerregular p {
+font-size: 17px !important;
+line-height: 24px !important;
+}
+.fontbiggerregular p span {
+font-size: 17px !important;
+line-height: 24px !important;
+}
+.fontmedium p {
+font-size: 20px !important;
+line-height: 28px !important;
+}
+.fontmedium p span {
+font-size: 20px !important;
+line-height: 28px !important;
+}
+.fontlarge p {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontlarge p span {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontsmallbig p {
+font-size: 28px !important;
+line-height: 34px !important;
+}
+.fontsmallbig p span {
+font-size: 28px !important;
+line-height: 34px !important;
+}
+.fontbig p {
+font-size: 32px !important;
+line-height: 36px !important;
+}
+.fontbig p span {
+font-size: 32px !important;
+line-height: 36px !important;
+}
+.bold p {
+font-weight: 700 !important;
+}
+.bold p span {
+font-weight: 700 !important;
+}
+.normal p {
+font-weight: 400 !important;
+}
+.normal p span {
+font-weight: 400 !important;
+}
+.light p {
+font-weight: 300 !important;
+}
+.light p span {
+font-weight: 300 !important;
+}
+.lighter p {
+font-weight: 200 !important;
+}
+.lighter p span {
+font-weight: 200 !important;
+}
+li {
+height: auto !important;
+}
+.font-button a {
+font-size: 11pt !important;
+}
+/* Colors */
+.col-white p {
+color: #ffffff !important;
+}
+.col-black p {
+color: #000000 !important;
+}
+.footerlink a {
+color: #666666 !important;
+text-decoration: none !important;
+}
+.footerlink a span {
+color: #666666 !important;
+text-decoration: none !important;
+}
+.fontunderline a {
+text-decoration: underline !important;
+}
+/* Margins & Paddings */
+.xremove-padding td {
+padding-left: 0 !important;
+padding-right: 0 !important;
+}
+.xmargin-20 td {
+margin-left: 20px !important;
+}
+/* Spacer */
+.smallhuge {
+height: 48px;
+width: 100%;
+}
+.big {
+height: 32px;
+width: 100%;
+}
+.large {
+height: 24px;
+width: 100%;
+}
+/* Layout */
+/* Layout */
+.emailCenteringTable {
+width: 488pt;
+background-color: #f4f3f1 !important;
+}
+.emailWrapperTable {
+background: none !important;
+}
+.emailEditorBlockTable-multiColumn {
+width: 450pt !important;
+}
+.show-s {
+display: none !important;
+}
+/* Fixes */
+/* mso visited link fix */
+a {
+color: #000000;
+}
+a:link {
+color: #000000;
+}
+a:visited {
+color: #000000;
+}
+a:active {
+color: #000000;
+}
+a:hover {
+color: #000000;
+}
+a:focus {
+display: inline-block;
+padding: 5px;
+background-color: #FFCC00 !important;
+}
+/* outlook.com line-height fix */
+.ExternalClass * {
+line-height: 100%
+}
+.remove-white-lines {
+line-height: 0px !important;
+font-size: 0px !important;
+}
+/*iOS Fix - set color for auto links in text*/
+.removeIosLinks a {
+color: #000000 !important;
+text-decoration: none !important;
+}
+/* iOS BLUE LINKS */
+a[x-apple-data-detectors] {
+color: inherit !important;
+text-decoration: none !important;
+font-size: inherit !important;
+font-family: inherit !important;
+font-weight: inherit !important;
+line-height: inherit !important;
+}
+@media only screen and (max-width: 600px) {
+/* Hier Handheld-Stile hinzufügen. */
+.emailEditorBlockTable {
+width: 440px !important;
+padding: 0 !important;
+}
+.mobile-table {
+width: 440px !important;
+padding: 0 !important;
+}
+.group-element {
+width: 100% !important;
+padding: 0 !important;
+}
+.multicolumnBlockTd {
+padding: 0 !important
+}
+.emailEditorBlockTable-multiColumn {
+width: 440px !important;
+padding: 0 !important;
+}
+.group-element .emailEditorBlockTable-multiColumn {
+width: 100% !important;
+padding: 0 !important;
+}
+.mobile-table {
+float: none !important;
+}
+.emailEditorBlockTable-multiColumn {
+text-align: left;
+}
+.button {
+padding-bottom: 25px !important
+}
+.emailCenteringTable {
+width: 100% !important;
+}
+.emailWrapperTable {
+width: 100% !important;
+}
+.emailEditorBlockTable {
+width: 100% !important;
+}
+.emailImg {
+width: 100% !important;
+height: auto !important
+}
+div {
+width: 100% !important;
+}
+/* Layout */
+.responsive-logo img {
+width: 162px !important;
+}
+}
+@media only screen and (max-width: 479px) {
+/* Hier Handheld-Stile hinzufügen. */
+.emailEditorBlockTable {
+width: 280px !important;
+padding: 0 !important;
+}
+.mobile-table {
+width: 280px !important;
+padding: 0 !important;
+}
+.group-element {
+width: 100% !important;
+padding: 0 !important;
+}
+.multicolumnBlockTd {
+padding: 0 !important
+}
+.emailEditorBlockTable-multiColumn {
+width: 280px !important;
+padding: 0 !important;
+}
+.group-element .emailEditorBlockTable-multiColumn {
+width: 100% !important;
+padding: 0 !important;
+}
+.mobile-table {
+float: none !important;
+}
+.emailEditorBlockTable-multiColumn {
+text-align: left !important
+}
+.button {
+padding-bottom: 24px !important
+}
+.emailCenteringTable {
+width: 100% !important;
+}
+.emailWrapperTable {
+width: 100% !important;
+}
+.emailEditorBlockTable {
+width: 100% !important;
+}
+.emailImg {
+width: 100% !important;
+height: auto !important
+}
+div {
+width: 100% !important;
+}
+/* Font-Sizes */
+.fontmedium p {
+font-size: 17px !important;
+line-height: 24px !important;
+}
+.fontmedium p span {
+font-size: 17px !important;
+line-height: 24px !important;
+}
+.fontlarge p {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontlarge p span {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontlarge p strong span {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontsmallbig p {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontsmallbig p span {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontbig {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontbig p {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+.fontbig p span {
+font-size: 24px !important;
+line-height: 31.2px !important;
+}
+/* Margins & Paddings */
+/* Layout */
+.mobile-div-yellow {
+width: 162px !important;
+}
+.responsive-logo img {
+width: 162px !important;
+}
+.online-mobile img {
+margin-right: 5px !important;
+}
+.button-spacing-top td {
+height: 24px !important;
+}
+.hide-s {
+display: none !important;
+}
+.show-s {
+display: inline-block !important;
+}
+.footericon {
+width: 56px !important;
+height: 56px !important;
+}
+.icon-width {
+width: 25% !important;
+}
+/* Table */
+.image-header-hight {
+height: 220px !important;
+}
+.image-header-text-mobile {
+width: 100% !important;
+}
+.mobile-footer {
+width: 100% !important;
+max-width: 100% !important;
+}
+.mobile-padding {
+padding-right: 32px !important;
+}
+}
+</style>
+ <title>Geben Sie Ihren Bestätigungscode ein</title>
+</head>
+<body>
+<div class="emailPreviewText" style="display: none; mso-hide: all; max-height: 0px; overflow: hidden;">Sie haben kürzlich einen Brief mit dem Code erhalten
+</div>
+<div>
+<table class="emailCenteringTable" width="100%" style="border-collapse: collapse; border-spacing: 0; Margin-left: auto;Margin-right: auto; background-color: #F4F3F1">
+<tr>
+<td>
+<center>
+<table class="emailWrapperTable" width="602" style="border-collapse: collapse; border-spacing: 0; Margin-left: auto; Margin-right: auto;background-color: #F4F3F1">
+<tbody>
+<tr>
+<td>
+<table class="emailEditorBlockTable multi-column element-group" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; Margin: 0px; border-spacing: 0; border-collapse:collapse; mso-table-lspace:0pt; mso-table-rspace:0pt;">
+<tbody>
+<tr>
+<td class="multicolumnBlockTd" bgcolor="transparent" align="center" style="height: 40px; word-wrap: break-word; padding-left: 0px; padding-right: 0px; padding-top: 0px; padding-bottom: 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border:0px;Margin:0;">
+<table align="left" border="0" cellpadding="0" cellspacing="0" width="600" style="float:left;mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;border:0px;Margin:0px;" class="mobile-table group-element">
+<tbody>
+<tr>
+<td align="center" class="multiColumn1" valign="top" style="mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border:0px;Margin:0;padding:0;">
+<table class="emailEditorBlockTable-multiColumn custom-block online-mobile" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="contentBlockTd" style="padding: 16px 0px; overflow-wrap: break-word; cursor: auto;" bgcolor="transparent" align="center">
+<div class="emailCustomBlockDiv" style="border: 3px none rgb(0, 0, 0); position: relative; display: block; overflow: hidden; min-height: 0px;">
+<table style="background-color: #F4F3F1;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 17px; line-height: 24px; color: #000000; padding-top: 0px; padding-bottom: 0px;" width="100%" valign="top" align="left">
+<table width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td valign="top">
+<table cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 17px; line-height: 24px; color: #000000;" valign="top">
+</td>
+<td style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 17px; line-height: 24px; color: #000000;" valign="top"></td>
+</tr>
+</tbody>
+</table>
+</td>
+<td style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 17px; line-height: 24px; color: #000000;" valign="top" align="right">
+<table cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td>
+<a style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 15px; line-height: 15px; color: #666666; text-decoration: none;" target="_blank">
+<img style="display: block;" width="21" height="21" border="0">
+</a>
+</td>
+<td style="width: 10px;" class="hide-s" width="10"></td>
+<td class="hide-s">
+<a style="font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size: 15px; line-height: 15px; color: #666666; text-decoration: none;" target="_blank">
+<nobr>Zur Online-Version</nobr>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn custom-block" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="contentBlockTd" style="padding: 0px; overflow-wrap: break-word; cursor: auto;" bgcolor="#FFFFFF" align="left">
+<div class="emailCustomBlockDiv" style="border: 3px none rgb(0, 0, 0); position: relative; display: block; overflow: hidden; min-height: 150px;">
+<table class="container" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td>
+<div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="background: #FFCC00;">
+<table style="-webkit-border-horizontal-spacing: 0px; -webkit-border-vertical-spacing: 0px" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size:0px; line-height:0px;" width="100%" height="0"></td>
+</tr>
+<tr>
+<td style="padding:0;" width="100%">
+<img alt="Logo DIE POST" style="width:72px; margin-left:11px; margin-top:5px;" width="72">
+</td>
+</tr>
+<tr>
+<td style="font-size:0px; line-height:0px;" width="100%" height="6"></td>
+</tr>
+<tr>
+<td style="font-size:32px; line-height:32pxpx;" width="100%" height="32">
+<p style="font-size: 16px;line-height: 24px; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; color: #000;font-weight: normal; Margin:0;margin-left:20px;" class="mobile-padding">
+Login Kundenportal «Mein Briefkasten»
+</p>
+</td>
+</tr>
+<tr>
+<td style="font-size:0px; line-height:0px;" width="100%" height="6"></td>
+</tr>
+<tr>
+<td style="font-size:32px; line-height:32px;" width="100%" height="32">
+<p style="font-size: 32px;line-height: 36px; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; color: #000;font-weight: bold; Margin:0;margin-left:20px; margin-right:20px;" class="fontbig mobile-padding">
+Bitte den Bestätigungscode eingeben
+</p>
+</td>
+</tr>
+<tr>
+<td style="font-size:0px; line-height:0px;" width="100%" height="32"></td>
+</tr>
+</tbody>
+</table>
+<table style="-webkit-border-horizontal-spacing: 0px; -webkit-border-vertical-spacing: 0px" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size:0px; line-height:0px;" width="100%" height="6"></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 32px; line-height: 32px;" width="100%" height="32" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fontmedium bold contentpadding" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" style="padding: 0px 20px; border-collapse: collapse; border: 0px none; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;" bgcolor="#FFFFFF">
+<p style="color:#000000;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-style:none;font-weight:normal;margin:0;text-align:left;text-decoration:none;"><span style="font-size:20px;"><strong>Guten Tag Alex Morgan</strong></span></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 24px; line-height: 24px;" width="100%" height="24" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fontregular" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" bgcolor="#FFFFFF" style="padding: 0px 20px; border-collapse: collapse; border: 0px; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;">
+<p><span style="font-size:16px;">Sie haben kürzlich Ihre Adresse auf nordpost.example im Kundenportal «Mein Briefkasten» erfasst. Um sicherzustellen, dass Ihre Adresse korrekt ist, haben wir Ihnen einen Brief mit Bestätigungscode geschickt.</span></p>
+<p><span style="font-size:16px;">Geben Sie den <strong>Bestätigungscode aus dem Brief </strong>jetzt ein, um alle Vorteile freizuschalten:</span></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 16px; line-height: 16px;" width="100%" height="16" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn custom-block" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="contentBlockTd" bgcolor="#FFFFFF" align="left" style="padding: 0px 20px; overflow-wrap: break-word; cursor: auto;">
+<div class="emailCustomBlockDiv" style="border: 3px none rgb(0, 0, 0); position: relative; display: block; overflow: hidden; min-height: 0px;">
+<table cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td class="button_td" style="border-radius: 5px;mso-hide:all;-webkit-border-radius:5px;-moz-border-radius:5px;" bgcolor="#000000" align="center">
+<a class="button_link" target="_blank" style="padding: 10px; width: 230px; display: block; text-decoration: none; text-align: center; overflow-wrap: break-word; font-weight: bold; font-size: 14px; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; color: rgb(255, 255, 255); background-color: rgb(0, 0, 0); border: 1px solid rgb(213, 213, 213); line-height: 30px; letter-spacing: normal; font-style: normal; border-top-left-radius: 5px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; border-bottom-left-radius: 5px;mso-hide:all;-webkit-border-radius:5px;-moz-border-radius:5px;">
+Bestätigungscode eingeben
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 24px; line-height: 24px;" width="100%" height="24" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fontregular" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" bgcolor="#FFFFFF" style="padding: 0px 20px; border-collapse: collapse; border: 0px; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;">
+<p><span style="font-size:16px;"><i>https://example.com/ &gt; Login &gt; Bestätigungscode eingeben</i></span></p>
+<p><span style="font-size:16px;">Diese Vorteile warten anschliessend auf Sie:</span></p>
+<ul>
+<li><span style="font-size:16px;"><strong>Immer informiert</strong>: Sie erhalten Benachrichtigungen zu eintreffenden Sendungen – so, wie Sie es wünschen.</span></li>
+<li><span style="font-size:16px;"><strong>Sendung steuern</strong>: Bestimmen Sie, wann und wo Sie Pakete und eingeschriebene Post erhalten.</span></li>
+<li><span style="font-size:16px;"><strong>Post zurückbehalten</strong>: Bei Abwesenheit sammeln wir Ihre Post und senden sie Ihnen nach Ihrer Rückkehr.</span></li>
+<li><span style="font-size:16px;"><strong>Viele weitere Onlinedienste</strong>: Voller Zugriff auf alle Onlinedienste und Funktionen der Post.</span></li>
+</ul>
+<p><span style="font-size:16px;">Korrekt deponierte Pakete und geregelte Post während Ihrer Abwesenheit. Wir unterstützen Sie dabei.</span></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 24px; line-height: 24px;" width="100%" height="24" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fontregular" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" bgcolor="#FFFFFF" style="padding: 0px 20px; border-collapse: collapse; border: 0px; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;">
+<p><span style="font-size:16px;">Freundliche Grüsse</span><br><span style="font-size:16px;">Ihre Post</span></p>
+<p><span style="font-size:12px;">Sie erhalten diese E-Mail, weil Sie sich für das Kundenportal «Mein Briefkasten» registriert haben. Es unterstützt Sie, Ihre Anmeldung zu vervollständigen. Möchten Sie dazu keine Informationen mehr erhalten, können Sie sich </span><a target="_blank"><span style="font-size:12px;">abmelden</span></a><span style="font-size:12px;">.</span></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer button-spacing-bottom" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;" bgcolor="transparent">
+<table style="min-width:100%;" width="100%" cellspacing="0" cellpadding="0" border="0">
+<tbody>
+<tr>
+<td style="font-size: 24px; line-height: 24px;" width="100%" height="24" bgcolor="#FFFFFF">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn custom-block" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="contentBlockTd" bgcolor="transparent" align="center" style="padding: 0px; overflow-wrap: break-word; cursor: auto;">
+<div class="emailCustomBlockDiv" style="border: 3px none rgb(0, 0, 0); position: relative; display: block; overflow: hidden; min-height: 0px;">
+<table width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;-webkit-border-horizontal-spacing:0px;-webkit-border-vertical-spacing:0px;background-color:#F4F3F1;" align="center">
+<tbody>
+<tr>
+<td height="40" widht="100%" style="line-height:40px;font-size:40px; width:100%;">&#160;</td>
+</tr>
+<tr style="text-align:center;" align="center">
+<td style="text-align: center;display:inline-block" align="center">
+<table class="icon-width" style="width: 60px;" width="60" cellspacing="0" cellpadding="0" border="0" align="left">
+<tbody>
+<tr>
+<td style="padding-bottom:8px;" valign="top" align="center">
+<a target="_blank">
+<img alt="facebook" style="border-width:0;width:56px;height:56px;display:block;" width="56" height="56" border="0">
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="icon-width" style="width: 60px;" width="60" cellspacing="0" cellpadding="0" border="0" align="left">
+<tbody>
+<tr>
+<td style="padding-bottom:8px;" valign="top" align="center">
+<a target="_blank">
+<img alt="instagram" style="border-width:0;width:56px;height:56px;display:block;" width="56" height="56" border="0">
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="icon-width" style="width: 60px;" width="60" cellspacing="0" cellpadding="0" border="0" align="left">
+<tbody>
+<tr>
+<td style="padding-bottom:8px;" valign="top" align="center">
+<a target="_blank">
+<img alt="youtube" style="border-width:0;width:56px;height:56px;display:block;" width="56" height="56" border="0">
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<tr>
+<td height="40" widht="100%" style="line-height:40px;font-size:40px; width:100%;">&#160;</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn custom-block" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="contentBlockTd" bgcolor="#F4F3F1" align="center" style="padding: 0px 20px; overflow-wrap: break-word; cursor: auto;">
+<div class="emailCustomBlockDiv" style="border: 3px none rgb(0, 0, 0); position: relative; display: block; overflow: hidden; min-height: 150px;">
+<table style="-webkit-border-horizontal-spacing:0px;-webkit-border-vertical-spacing:0px;width:100%;max-width:600px;background-color:#F4F3F1;" bg-color="#F4F3F1" width="100%" cellspacing="0" cellpadding="0" border="0" align="center">
+<tbody>
+<tr>
+<td style="width:100%;" width="100%" valign="top">
+<table class="mobile-footer" style="width:48%;-webkit-border-horizontal-spacing:0px;-webkit-border-vertical-spacing:0px;float:left;" width="48%" cellspacing="0" cellpadding="0" border="0" align="left">
+<tbody>
+<tr>
+<td style="padding-bottom:8px;" valign="top" align="left">
+<p class="fontregular" style="Margin:0;color:#666; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size:12pt; line-height:24px;">
+<a style="color:#666;">Chat</a><br>
+</p>
+<a target="_blank">
+<img alt="CHATBOT" style="border-width:0;width:56px;height:56px;display:block;" width="56" height="56" border="0">
+</a>
+</td>
+</tr>
+<tr>
+<td style="text-align:left;" width="100%">
+<p class="fontregular" style="Margin:0;color:#666; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size:12pt; line-height:24px;">
+<a style="color:#666;">Website</a>
+<br><br>
+<a style="color:#666;">Mailing abmelden</a>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="mobile-footer" style="width:48%;-webkit-border-horizontal-spacing:0px;-webkit-border-vertical-spacing:0px;float:right;" width="48%" cellspacing="0" cellpadding="0" border="0" align="right">
+<tbody>
+<tr>
+<td style="text-align:left;" width="100%">
+<p style="Margin:0;color:#666; font-family: Swiss Post Sans, Tahoma, Arial, Sans-serif; font-size:9pt; line-height:20px;">
+<strong>​​​​​​​Diese E-Mail wurde gesendet an:</strong>
+<br>
+alex@example.com
+<br><br>
+<strong>Herausgeberin:</strong><br>
+Nordpost AG<br>Hafenallee 12<br>3001 Neustadt<br>Schweiz
+<br>
+Tel. 9965 846 846<br>
+Kontakt: <a>https://example.com/</a><br>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" bgcolor="transparent" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="min-width:100%;">
+<tbody>
+<tr>
+<td height="32" width="100%" style="font-size: 32px; line-height: 32px;" bgcolor="#F4F3F1">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fonttiny footerlink fontunderline" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" bgcolor="#F4F3F1" style="padding: 0px 20px; border-collapse: collapse; border: 0px; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;">
+<p style="color:#000000;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-style:none;font-weight:normal;margin:0;text-align:left;text-decoration:none;"><span style="color:#666666;font-size:12px;">Bitte antworten Sie nicht auf diese Nachricht.</span></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn horizontal-line" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="lineBlockTd" bgcolor="#F4F3F1" style="overflow-wrap: break-word; min-width: 100%; padding: 0px 20px; cursor: auto;">
+<table class="divider_content" height="0px" border="0" cellpadding="0" cellspacing="0" width="100%" align="center" style="border-collapse: collapse; table-layout: fixed; border-spacing: 0px; vertical-align: top; border-top-width: 2px; border-top-style: solid; border-top-color: rgb(187, 187, 187);">
+<tbody>
+<tr style="vertical-align: top">
+<td style=" word-break: break-word;border-collapse: collapse !important;vertical-align: top; font-size: 0px;line-height: 0px;mso-line-height-rule: exactly;-ms-text-size-adjust: 100%;-webkit-text-size-adjust: 100%"></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" bgcolor="transparent" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="min-width:100%;">
+<tbody>
+<tr>
+<td height="32" width="100%" style="font-size: 32px; line-height: 32px;" bgcolor="#F4F3F1">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn text fonttiny footerlink fontunderline" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="textBlockTD anchorLinkBlock" bgcolor="#F4F3F1" style="padding: 0px 20px; border-collapse: collapse; border: 0px; margin: 0px; overflow-wrap: break-word; word-break: break-word; cursor: auto;">
+<p style="color:#000000;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-style:none;font-weight:normal;margin:0;text-align:left;text-decoration:none;"><span style="color:#666666;font-size:12px;"><strong>© 2026 Die Nordpost AG</strong></span><span style="background-color:#f4f3f1;color:#666666;font-size:12px;">​​​​​​​</span><br><a target="_blank"><span style="color:#666666;font-size:12px;">Allgemeine Geschaeftsbedingungen AGB</span></a><span style="color:#666666;font-size:12px;"> | </span><a class="ck-link_selected" target="_blank"><span style="color:#666666;font-size:12px;">Datenschutz und Rechtliches</span></a></p>
+</td>
+</tr>
+</tbody>
+</table>
+<table class="emailEditorBlockTable-multiColumn spacer" width="600" border="0" cellpadding="0" cellspacing="0" style="table-layout: fixed; text-align: left; padding:0px 0px 0px 0px; mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;border-spacing:0;Margin:0px;">
+<tbody>
+<tr>
+<td class="spacerBlockTd" bgcolor="transparent" style="overflow-wrap: break-word; min-width: 100%; padding: 0px; cursor: auto;">
+<table border="0" cellpadding="0" cellspacing="0" width="100%" style="min-width:100%;">
+<tbody>
+<tr>
+<td height="40" width="100%" style="font-size: 40px; line-height: 40px;" bgcolor="#F4F3F1">
+ &#160;
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table> 
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</center>
+</td>
+</tr>
+</table>
+</div>
+<img border="0" width="1" height="1" alt="">
+</body>
+</html>
+

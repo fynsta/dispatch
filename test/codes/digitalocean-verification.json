@@ -1,0 +1,5 @@
+{
+  "subject": "DigitalOcean Verification Code",
+  "code": "283916",
+  "text": "It looks like you tried to sign in from a different location, device, or browser:\n\nDate: 2026-08-03 06:12:51 UTC\nAccount: alex@example.com\nLocation: DE\nIP Address: 198.51.100.27\n\nEnter this 6 digit code on the sign in page to confirm your identity:\n\n283916\n\nIf you receive these emails every time you sign in or have other problems with the code, see our troubleshooting guide:\nhttps://example.com/\n\nYou can also choose more convenient or secure ways to sign in, like using your Google or GitHub account or configuring two-factor authentication (2FA).\nhttps://example.com/\n\nTo make sure you continue to receive important account emails from our support team, whitelist *.digitalocean.com\n\nYours securely,\nTeam DigitalOcean\n"
+}

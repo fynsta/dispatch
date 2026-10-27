@@ -58,7 +58,8 @@ Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.
 The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.js`, the Electron app's
 `main*.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker), and
 `flights/` and `hotels/`, real travel mail made anonymous, with the flights or stays each must read
-(`server/mail/flights.mails.test.js`, `hotels.mails.test.js`).
+(`server/mail/flights.mails.test.js`, `hotels.mails.test.js`), and `codes/`, real mail with the one-time code it brings
+or none (`codes.mails.test.js`). `scripts/mail-fixtures.mjs` makes such fixtures from a copy of the cache.
 
 ## Around the app
 
