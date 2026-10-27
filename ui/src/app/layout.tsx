@@ -13,6 +13,7 @@ import { Sidebar } from '../mail/Sidebar'
 import { Sash } from '../components/Sash'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
+import type { Thread } from '../mail/threads'
 import { Action, fitting, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { dueCount } from '../tasks/tasks'
@@ -27,29 +28,8 @@ import type * as React from 'react'
  * the panels at the side, the sashes between them, and over it all `overlays`.
  */
 export function appLayout(scope: AppLayoutScope) {
-  const { folderOps, feedOps, calendar, tasks, people } = scope
-  const { keymap, folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop, k, saveSettings, identities, bodies } = scope.data
-  const { setOverlay, openSettings, overlay } = scope.screen
-  const { view, search, viewRole, searchText, setSearchText } = scope.looking
-  const { openThread, setReading, all, threads, pickAll, setChecked, gathering, current, index, unloaded, step, hasMore, openConversation } = scope.list
-  const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
-  const { takesThreads, dropThreads, isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spam, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
-  const { quickLook, saveAttachments } = scope.files
-  const { splitsShown, inboxView, searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
-  const { searchAsSaid, searchTyped, closeSearch, openSearch, dismissWarning, showLabel } = scope.nav
-  const { linkOf, newWindow, linkHere, openHereInWindow } = scope.windows
-  const { waitingCommands, showWaiting } = scope.outboxOps
-  const { calendarOn, calendarOpen, calendarView, dayShown, setDayShown } = calendar
-  const { tasksOn, tasksOpen, taskData, tasksView } = tasks
-  const { personThread, personVisible, isMe, shownPerson } = people
-  const { bookable } = scope.booking
-  const {
-    accounts, sizeOf, dropping, listWidth, listHeight, sidebar, together, saveSidebar, show, collapse, peopleOn, toggleSidebar,
-    rail, sash, setDragged, title, subtitle, elsewhere, lone, mailOnly, spamLabel, answering, inContacts, picked,
-    listed, marksRead, labelling, asking, inFeeds, fresh, measureRoom, besideList, pane, measured, cramped, squeezed,
-    messageList, room, startAt, safetyVersion, isFeed, reader, readOnOpen, trust, removeInvite, openMail, kb, arrived,
-    panelMax, hint, overlays,
-  } = scope
+  const { keymap } = scope.data
+  const { sizeOf, dropping, listWidth, listHeight, overlays } = scope
   return (
     <Keys.Provider value={keymap}>
     <div
@@ -67,6 +47,34 @@ export function appLayout(scope: AppLayoutScope) {
         } as CSSProperties
       }
     >
+      {sidebarPane(scope)}
+      <div className="content">
+        {headerBar(scope)}
+        {besidePane(scope)}
+        {hintsFooter(scope)}
+      </div>
+
+      {overlays}
+    </div>
+    </Keys.Provider>
+  )
+}
+
+/** The sidebar, and the sash that sizes it. */
+function sidebarPane(scope: AppLayoutScope) {
+  const { folderOps, feedOps, calendar, tasks } = scope
+  const { folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop } = scope.data
+  const { setOverlay, openSettings, overlay } = scope.screen
+  const { view } = scope.looking
+  const { takesThreads, dropThreads } = scope.triage
+  const { splitsShown, inboxView, searches } = scope.saved
+  const { linkOf, newWindow } = scope.windows
+  const { waitingCommands, showWaiting } = scope.outboxOps
+  const { calendarOn, calendarOpen } = calendar
+  const { tasksOn, tasksOpen, taskData } = tasks
+  const { accounts, sidebar, together, saveSidebar, show, collapse, peopleOn, toggleSidebar, rail, sash, setDragged } = scope
+  return (
+    <>
       {!sidebar.hidden && (
         <>
         <Sidebar
@@ -133,13 +141,40 @@ export function appLayout(scope: AppLayoutScope) {
         />
         </>
       )}
-      <div className="content">
+    </>
+  )
+}
+
+/** The header: where this is, what is done to the conversation read or the list, searching, and composing. */
+function headerBar(scope: AppLayoutScope) {
+  const { k } = scope.data
+  const { search } = scope.looking
+  const { openThread } = scope.list
+  const { calendarOpen } = scope.calendar
+  const { tasksOpen } = scope.tasks
+  const { sidebar, toggleSidebar, title, subtitle, elsewhere, inContacts } = scope
+  return (
         <header ref={fitting} className="top">
           {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
           <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
           {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
-          {elsewhere ? null : openThread ? (
+          {elsewhere ? null : openThread ? threadActions(scope, openThread) : inContacts ? null : listActions(scope)}
+          {headerTools(scope)}
+        </header>
+  )
+}
+
+/** What is done to the conversation read. */
+function threadActions(scope: AppLayoutScope, openThread: Thread) {
+  const { tasks } = scope
+  const { k } = scope.data
+  const { setReading } = scope.list
+  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spam } = scope.triage
+  const { reply } = scope.composer
+  const { tasksOn } = tasks
+  const { lone, title, mailOnly, spamLabel, answering } = scope
+  return (
             <div className="actions">
               {!lone && (
                 <>
@@ -179,7 +214,17 @@ export function appLayout(scope: AppLayoutScope) {
                 </span>
               )}
             </div>
-          ) : inContacts ? null : (
+  )
+}
+
+/** What is done to the conversations listed, picked or under the cursor. */
+function listActions(scope: AppLayoutScope) {
+  const { k } = scope.data
+  const { viewRole } = scope.looking
+  const { all, threads, pickAll, setChecked, gathering, current } = scope.list
+  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, chooseLabels, spam } = scope.triage
+  const { picked, mailOnly, listed, marksRead, labelling, spamLabel } = scope
+  return (
             <div className="actions">
               <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
               {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
@@ -206,7 +251,23 @@ export function appLayout(scope: AppLayoutScope) {
                 </span>
               )}
             </div>
-          )}
+  )
+}
+
+/** The header's other end: moving through the list, searching, a new window, the palette and composing. */
+function headerTools(scope: AppLayoutScope) {
+  const { people } = scope
+  const { k, settings, desktop } = scope.data
+  const { view, search, searchText, setSearchText } = scope.looking
+  const { openThread, index, threads, unloaded, step, hasMore } = scope.list
+  const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
+  const { searchAsSaid, searchTyped, closeSearch, openSearch } = scope.nav
+  const { linkHere, openHereInWindow } = scope.windows
+  const { setOverlay } = scope.screen
+  const { personThread, personVisible } = people
+  const { elsewhere, lone, asking, inFeeds, inContacts, fresh } = scope
+  return (
+    <>
           <span className="spacer" />
           {openThread && !elsewhere && (
             <div className="actions dispensable">
@@ -256,8 +317,16 @@ export function appLayout(scope: AppLayoutScope) {
             {fresh.icon}
             <span className="dispensable">{fresh.label}</span>
           </button>
-        </header>
+    </>
+  )
+}
 
+/** What fills the room under the header: the list, what is read beside or in place of it, and the panels at the side. */
+function besidePane(scope: AppLayoutScope) {
+  const { saveSettings, settings } = scope.data
+  const { openThread } = scope.list
+  const { sizeOf, besideList, pane, measured, cramped, squeezed, measureRoom, messageList, sash, room, setDragged } = scope
+  return (
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
         {besideList && <main className="listed">{messageList}</main>}
@@ -275,6 +344,29 @@ export function appLayout(scope: AppLayoutScope) {
             }
           />
         )}
+        {mainPane(scope)}
+        </div>
+        {sidePanels(scope)}
+        </div>
+  )
+}
+
+/** What is read, or the calendar, Tasks or People in its place, or else the list. */
+function mainPane(scope: AppLayoutScope) {
+  const { calendar, tasks, people } = scope
+  const { settings, desktop, identities, bodies } = scope.data
+  const { setOverlay, openSettings } = scope.screen
+  const { openThread, openConversation } = scope.list
+  const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
+  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
+  const { quickLook, saveAttachments } = scope.files
+  const { dismissWarning, showLabel } = scope.nav
+  const { calendarOn, calendarOpen, calendarView } = calendar
+  const { tasksOn, tasksOpen, taskData, tasksView } = tasks
+  const { isMe } = people
+  const { bookable } = scope.booking
+  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, trust, removeInvite, openMail } = scope
+  return (
         <main>
           {calendarOpen ? (
             <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} actions={calendar.dialogs.actions}
@@ -372,7 +464,19 @@ export function appLayout(scope: AppLayoutScope) {
             <div className="empty" />
           )}
         </main>
-        </div>
+  )
+}
+
+/** The person panel and the day panel, each with the sash that sizes it. */
+function sidePanels(scope: AppLayoutScope) {
+  const { calendar, tasks, people } = scope
+  const { desktop } = scope.data
+  const { openThread } = scope.list
+  const { dayShown, setDayShown } = calendar
+  const { personVisible, isMe, shownPerson } = people
+  const { accounts, inContacts, elsewhere, squeezed, cramped, measured, sash, panelMax, setDragged } = scope
+  return (
+    <>
         {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
           <Sash
             label="person panel"
@@ -427,8 +531,18 @@ export function appLayout(scope: AppLayoutScope) {
             tasks={tasks.calendarTasks}
           />
         )}
-        </div>
+    </>
+  )
+}
 
+/** The hints at the window's foot. */
+function hintsFooter(scope: AppLayoutScope) {
+  const { calendarOpen } = scope.calendar
+  const { tasksOpen } = scope.tasks
+  const { openThread } = scope.list
+  const { inContacts, mailOnly, hint } = scope
+  return (
+    <>
         {calendarOpen ? (
           <footer className="hints">
             {hint(t('Commands'), 'palette')}
@@ -477,11 +591,7 @@ export function appLayout(scope: AppLayoutScope) {
             {hint(t('Shortcuts'), 'shortcuts')}
           </footer>
         )}
-      </div>
-
-      {overlays}
-    </div>
-    </Keys.Provider>
+    </>
   )
 }
 

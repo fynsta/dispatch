@@ -14,33 +14,29 @@ import type { AppScope } from './scope'
 
 /** The commands for what shows and what is picked, each with its group, keys and what it does. */
 export function appCommands(scope: AppScope): Command[] {
-  const { calendar, tasks, people, booking, feedOps, folderOps } = scope
-  const { compose, forwardAll, reply, composeInWindow, templates, startFrom, composing, openKept, editScheduled } = scope.composer
-  const { openThread, current, targets, pickAll, oldestOnTop } = scope.list
-  const { isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, move, unsubscribe, isMuted, toggleMute, spam, openInBrowser } = scope.triage
-  const { print, saveEml, withFiles, saveAttachments, saveMbox, importFolder, importInput, download } = scope.files
-  const { k, saveSettings, desktop, settings, bodies, keptDrafts, scheduled, reminders, folders, notify } = scope.data
-  const { openSettings, undoLast, setOverlay } = scope.screen
-  const { setView, viewRole } = scope.looking
-  const { updateDispatch, makeDefaultMailApp } = scope.settingsOps
-  const { waitingCommands, cancelReminder } = scope.outboxOps
-  const { commands: searchCommands } = scope.saved
-  const { commands: windowCommands } = scope.windows
-  const { openSearch } = scope.nav
-  const { calendarOn } = calendar
-  const { tasksOn } = tasks
-  const { personThread, personVisible, shownPerson } = people
-  const {
-    accounts, mailOnly, dictating, isFeed, answering, elsewhere, peopleOn, inContacts, inFeeds, labelling, listCommands, showOriginal,
-    openConversationLength, refresh, feedOfView, sidebar, toggleSidebar, rail, pane, together, show, exposed,
-    setBccRequest, setTouring, reader,
-  } = scope
-  // The one-time code of the message read, or else the newest in the conversation that brings one.
-  const code = () => {
-    const of = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
-    return of(reader.current?.focused()) ?? reader.current?.printable().messages.map(of).findLast(Boolean)
-  }
   return withWords([
+    ...writingCommands(scope),
+    ...planningCommands(scope),
+    ...conversationCommands(scope),
+    ...readingCommands(scope),
+    ...feedAndAiCommands(scope),
+    ...viewCommands(scope),
+    ...settingsCommands(scope),
+    ...helpCommands(scope),
+    ...pendingCommands(scope),
+    ...goToCommands(scope),
+  ])
+}
+
+/** Composing, dictating, and the windows. */
+function writingCommands(scope: AppScope): Command[] {
+  const { compose, forwardAll, reply, composeInWindow, templates, startFrom } = scope.composer
+  const { openThread } = scope.list
+  const { k, desktop } = scope.data
+  const { openSettings } = scope.screen
+  const { commands: windowCommands } = scope.windows
+  const { mailOnly, dictating, isFeed, answering } = scope
+  return [
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
     ...(openThread && mailOnly ? [{ id: 'forward-all', label: t('Forward the whole conversation'), group: t('Actions'), keys: k('forward-all'), run: forwardAll }] : []),
     ...(dictating
@@ -53,8 +49,20 @@ export function appCommands(scope: AppScope): Command[] {
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
     ...(desktop.windows ? windowCommands() : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, ...named('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
-    ...(calendarOn ? calendar.commands(openThread?.id) : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
-    ...(tasksOn
+  ]
+}
+
+/** The calendar, Tasks, People and booking pages, and moving a recipient to Bcc. */
+function planningCommands(scope: AppScope): Command[] {
+  const { calendar, tasks, people, booking } = scope
+  const { composing } = scope.composer
+  const { openThread, current, targets } = scope.list
+  const { k, settings } = scope.data
+  const { openSettings } = scope.screen
+  const { elsewhere, mailOnly, reader, peopleOn, inContacts, exposed, setBccRequest } = scope
+  return [
+    ...(calendar.calendarOn ? calendar.commands(openThread?.id) : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
+    ...(tasks.tasksOn
       ? tasks.commands({
           fromConversation: !elsewhere && mailOnly && current ? () => void tasks.taskFrom(targets()[0]) : undefined,
           suggest: openThread && mailOnly && settings.ai?.ready ? () => void reader.current?.act('ai-tasks') : undefined,
@@ -66,6 +74,21 @@ export function appCommands(scope: AppScope): Command[] {
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
     ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: () => setBccRequest((n) => n + 1) }] : []),
+  ]
+}
+
+/** Searching, undoing, and what is done to the conversations picked: Done, star, reply, move, mute. */
+function conversationCommands(scope: AppScope): Command[] {
+  const { reply } = scope.composer
+  const { current, targets, pickAll } = scope.list
+  const { isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, move, unsubscribe, isMuted, toggleMute, spam } = scope.triage
+  const { k } = scope.data
+  const { undoLast } = scope.screen
+  const { viewRole } = scope.looking
+  const { commands: searchCommands } = scope.saved
+  const { openSearch } = scope.nav
+  const { mailOnly, inFeeds, answering, labelling, listCommands, showOriginal } = scope
+  return [
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
@@ -102,6 +125,22 @@ export function appCommands(scope: AppScope): Command[] {
           { id: 'spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), group: t('Actions'), keys: k('spam'), run: () => spam(targets()) },
         ]
       : []),
+  ]
+}
+
+/** What is done with the conversation read: finding in it, printing, saving, exporting, and the list's order. */
+function readingCommands(scope: AppScope): Command[] {
+  const { openThread, targets, oldestOnTop } = scope.list
+  const { openInBrowser } = scope.triage
+  const { print, saveEml, withFiles, saveAttachments, saveMbox, importFolder, importInput, download } = scope.files
+  const { k, saveSettings, desktop, bodies, notify } = scope.data
+  const { mailOnly, inContacts, inFeeds, openConversationLength, refresh, reader } = scope
+  // The one-time code of the message read, or else the newest in the conversation that brings one.
+  const code = () => {
+    const of = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
+    return of(reader.current?.focused()) ?? reader.current?.printable().messages.map(of).findLast(Boolean)
+  }
+  return [
     ...(openThread ? [{ id: 'find-in', label: t('Find in the conversation'), group: t('Actions'), keys: k('find-in'), run: () => reader.current?.act('find') }] : []),
     ...(openThread && desktop.print
       ? [
@@ -170,6 +209,17 @@ export function appCommands(scope: AppScope): Command[] {
             },
           },
         ]),
+  ]
+}
+
+/** Feeds and AI, each giving way to the command that turns it on while it is off. */
+function feedAndAiCommands(scope: AppScope): Command[] {
+  const { openThread } = scope.list
+  const { k, settings } = scope.data
+  const { openSettings, setOverlay } = scope.screen
+  const { feedOps } = scope
+  const { isFeed, feedOfView, reader } = scope
+  return [
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds
       ? [
@@ -195,6 +245,16 @@ export function appCommands(scope: AppScope): Command[] {
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
       : { id: 'ai-on', label: t('Turn on AI'), group: t('Settings'), run: () => openSettings('ai') },
     ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => feedOps.confirmUnfollow([feedOfView.path]) }] : []),
+  ]
+}
+
+/** The sidebar and the person panel. */
+function viewCommands(scope: AppScope): Command[] {
+  const { people } = scope
+  const { k, saveSettings, settings } = scope.data
+  const { sidebar, toggleSidebar, rail } = scope
+  const { personThread, personVisible, shownPerson } = people
+  return [
     { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
     {
       id: 'sidebar-rail',
@@ -204,6 +264,17 @@ export function appCommands(scope: AppScope): Command[] {
     },
     ...(personThread ? [{ id: 'person-panel', label: personVisible ? t('Hide person panel') : t('Show person panel'), group: t('Actions'), keys: k('person-panel'), run: people.togglePerson }] : []),
     ...(shownPerson ? people.personCommands(shownPerson) : []),
+  ]
+}
+
+/** Settings, accounts, filters, and the folders' own commands. */
+function settingsCommands(scope: AppScope): Command[] {
+  const { folderOps } = scope
+  const { k, saveSettings, desktop, settings } = scope.data
+  const { openSettings, setOverlay } = scope.screen
+  const { updateDispatch, makeDefaultMailApp } = scope.settingsOps
+  const { pane } = scope
+  return [
     { id: 'settings', label: t('Settings'), group: t('Settings'), keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: t('Appearance'), group: t('Settings'), run: () => openSettings('appearance') },
     { id: 'language', label: t('Language'), group: t('Settings'), run: () => openSettings('general') },
@@ -256,9 +327,27 @@ export function appCommands(scope: AppScope): Command[] {
       run: () => folderOps.chooseAccounts(t('New filter for…'), (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
     },
     ...folderOps.commands(),
+  ]
+}
+
+/** Shortcuts, About and the tours. */
+function helpCommands(scope: AppScope): Command[] {
+  const { k } = scope.data
+  const { setOverlay } = scope.screen
+  const { setTouring } = scope
+  return [
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
     { id: 'about', label: t('About Dispatch'), group: t('Help'), run: () => setOverlay({ name: 'about' }) },
     ...TOURS.map(([tour, label]) => ({ id: tour === 'window' ? 'tour' : `tour-${tour}`, label: t(label), group: t('Help'), run: () => setTouring(tour) })),
+  ]
+}
+
+/** What waits: mail that could not be sent, drafts kept, sends scheduled, and replies waited for. */
+function pendingCommands(scope: AppScope): Command[] {
+  const { openKept, editScheduled } = scope.composer
+  const { keptDrafts, scheduled, reminders } = scope.data
+  const { waitingCommands, cancelReminder } = scope.outboxOps
+  return [
     ...waitingCommands(),
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
@@ -282,6 +371,15 @@ export function appCommands(scope: AppScope): Command[] {
       group: t('Back {time} if nobody answers', { time: timeOf(new Date(r.at)) }),
       run: () => cancelReminder(r.id),
     })),
+  ]
+}
+
+/** Going to a folder, and to each account's. */
+function goToCommands(scope: AppScope): Command[] {
+  const { k, folders } = scope.data
+  const { setView } = scope.looking
+  const { accounts, together, show, peopleOn } = scope
+  return [
     { id: 'inbox', label: t('Inbox'), group: t('All accounts'), keys: k('inbox'), run: () => setView({}) },
     ...(together
       ? TOGETHER.filter((role) => role !== 'inbox' && accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) => ({
@@ -310,5 +408,5 @@ export function appCommands(scope: AppScope): Command[] {
       group: t('Feeds'),
       run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
     })),
-  ])
+  ]
 }

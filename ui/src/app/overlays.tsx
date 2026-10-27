@@ -36,23 +36,26 @@ import type { AppScope } from './scope'
 
 /** Over the window: the tours, the palette and the sheets, the composer, a dropped file, the toast and menus. */
 export function appOverlays(scope: AppOverlaysScope) {
-  const { folderOps, feedOps, tasks, people, calendar, booking, commands } = scope
-  const { confirmed, move, isDoneless, rowMenu, closeRowMenu } = scope.triage
-  const { templates, setTemplates, refreshTemplates, saveTemplate, composing, closed, send, sendLater, closeComposer, openWindow } = scope.composer
-  const { inboxView, makeSplit, searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
-  const { importFolder, importInput, importFiles } = scope.files
-  const { settings, desktop, folders, notify, setSettings, saveSettings, identities, bodies, toast, setToast, refreshAccounts, refreshFolders, refreshUnread } = scope.data
-  const { overlay, setOverlay, openSettings, undoLast } = scope.screen
-  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = scope.settingsOps
-  const { openFound } = scope.nav
-  const { load } = scope.list
+  return (
+    <>
+      {tourOverlay(scope)}
+      {sheetOverlays(scope)}
+      {settingsOverlay(scope)}
+      {writingOverlays(scope)}
+      <Tooltip />
+    </>
+  )
+}
+
+/** The tour being taken. */
+function tourOverlay(scope: AppOverlaysScope) {
+  const { folderOps, calendar, tasks } = scope
+  const { settings, desktop, saveSettings } = scope.data
+  const { openSettings } = scope.screen
+  const { makeDefaultMailApp } = scope.settingsOps
+  const { touring, setTouring, kb, tourLive, peopleOn, pane } = scope
   const { calendarOn } = calendar
   const { tasksOn } = tasks
-  const { bookable } = booking
-  const {
-    accounts, touring, setTouring, kb, tourLive, peopleOn, pane, accountsOf, inFeeds, filesOver, isFeed, sendAndDone,
-    bccRequest, setExposed,
-  } = scope
   return (
     <>
       {touring && (
@@ -91,6 +94,22 @@ export function appOverlays(scope: AppOverlaysScope) {
           onClose={() => setTouring(null)}
         />
       )}
+    </>
+  )
+}
+
+/** The palette, the dialogs and the sheets that ask or tell one thing. */
+function sheetOverlays(scope: AppOverlaysScope) {
+  const { folderOps, feedOps, tasks, people, calendar, booking, commands } = scope
+  const { confirmed, move } = scope.triage
+  const { inboxView, makeSplit, searches } = scope.saved
+  const { settings, folders, notify } = scope.data
+  const { overlay, setOverlay, openSettings } = scope.screen
+  const { openFound } = scope.nav
+  const { bookable } = booking
+  const { accounts, accountsOf } = scope
+  return (
+    <>
       {overlay?.name === 'palette' && (
         // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
         <Palette
@@ -202,6 +221,23 @@ export function appOverlays(scope: AppOverlaysScope) {
         />
       )}
       {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
+    </>
+  )
+}
+
+/** Settings, a section at a time. */
+function settingsOverlay(scope: AppOverlaysScope) {
+  const { feedOps, tasks, people, calendar, booking } = scope
+  const { templates, refreshTemplates, setTemplates } = scope.composer
+  const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
+  const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread } = scope.data
+  const { overlay, setOverlay, openSettings } = scope.screen
+  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = scope.settingsOps
+  const { load } = scope.list
+  const { bookable } = booking
+  const { accounts, setTouring, inFeeds } = scope
+  return (
+    <>
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
           {overlay.section === 'general' && (
@@ -287,6 +323,22 @@ export function appOverlays(scope: AppOverlaysScope) {
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>
       )}
+    </>
+  )
+}
+
+/** Writing: the composer, a file dropped on the window, the toast and the menus. */
+function writingOverlays(scope: AppOverlaysScope) {
+  const { people, booking } = scope
+  const { isDoneless, rowMenu, closeRowMenu } = scope.triage
+  const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow } = scope.composer
+  const { importFolder, importInput, importFiles } = scope.files
+  const { settings, desktop, setSettings, identities, toast, setToast } = scope.data
+  const { openSettings, undoLast } = scope.screen
+  const { bookable } = booking
+  const { accounts, filesOver, kb, isFeed, sendAndDone, bccRequest, setExposed } = scope
+  return (
+    <>
       {filesOver && (
         <div className="files-over" aria-hidden>
           {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to write a message with them')}
@@ -345,7 +397,6 @@ export function appOverlays(scope: AppOverlaysScope) {
       )}
       {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={closeRowMenu} />}
       {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
-      <Tooltip />
     </>
   )
 }
