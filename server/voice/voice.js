@@ -106,7 +106,10 @@ function needs(c = config()) {
   return null
 }
 
-/** What Settings → Writing shows of dictation, and what the composer needs to know: never the key, only its end. */
+/**
+ * What Settings → Writing shows of dictation, and what the composer needs to know: never the key, only its end.
+ * @returns {import('../api/voice.js').VoiceState}
+ */
 export function state() {
   const c = config()
   const key = c.provider ? speech.keyOf(c.provider) : null

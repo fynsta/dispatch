@@ -4,7 +4,10 @@ import * as voice from '../voice/voice.js'
 import * as whisper from '../voice/whisper.js'
 import { t } from '../words.js'
 
-/** Dictation: its settings, engines and models, and listening. */
+/**
+ * Dictation: its settings, engines and models, and listening.
+ * @param {import('../api/voice.js').App} app
+ */
 export function voiceRoutes(app, { desktop }) {
   // Dictation, ⌘D: Settings → Writing → Dictation, what it needs first, and the sessions that hear the page's audio; see
   // voice.js. GET asks Apple's recognition, where there is the helper for it, how it stands.

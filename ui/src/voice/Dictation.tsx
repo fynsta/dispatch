@@ -1,12 +1,12 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { api, type AiState, type SpeechProvider, type VoiceEngine, type VoiceLanguage, type VoiceState } from '../api'
+import { call, type AiState, type Heard, type SpeechProvider, type VoiceChanges, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceState } from '../api'
 import { commandOf, fitted, withNames, type Command } from './spoken'
 import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { computer, mac, system } from '../platform'
 import { Choice, Hint, Switch } from '../settings/Settings'
-import { download, listen, VoiceError, type Heard, type Listening } from './voice'
+import { download, listen, VoiceError, type Listening } from './voice'
 
 /*
  * Dictation, ⌘D: the hook that listens and hands on what is heard, the strip at the foot of what is written while it does,
@@ -314,15 +314,15 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   useEffect(() => () => stopper.current?.abort(), [])
   const problem = d.problem!
 
-  async function fetchModel(what: { model: 'turbo' | 'small' } | { language: VoiceLanguage }, engine?: VoiceEngine) {
+  async function fetchModel(what: VoiceDownload, engine?: VoiceEngine) {
     setError('')
     setProgress(0)
     const stop = (stopper.current = new AbortController())
     try {
-      if (engine) onVoice(await api<VoiceState>('voice', { engine }, 'PUT'))
+      if (engine) onVoice(await call('PUT /api/voice', { engine }))
       await download(what, setProgress, stop.signal)
       if (stop.signal.aborted) return
-      onVoice(await api<VoiceState>('voice'))
+      onVoice(await call('GET /api/voice'))
       setProgress(null)
       d.clear()
       // A language downloaded is the one listened in.
@@ -335,7 +335,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   }
 
   async function useProvider() {
-    onVoice(await api<VoiceState>('voice', { engine: 'provider' }, 'PUT'))
+    onVoice(await call('PUT /api/voice', { engine: 'provider' }))
     d.clear()
     onSetup?.()
   }
@@ -430,7 +430,7 @@ function desktopSettings(reason: 'microphone' | 'recognition') {
   if (system === 'linux') return null
   return (
     <>
-      <button className="ghost small" onClick={() => api('voice/system-settings', { what: reason }).catch(() => {})}>
+      <button className="ghost small" onClick={() => call('POST /api/voice/system-settings', { what: reason }).catch(() => {})}>
         {t('Open settings')}
       </button>
       {mac && <span className="muted small">{t('Then start Dispatch again.')}</span>}
@@ -484,13 +484,13 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
 
   // How Apple's recognition stands is asked of the helper as the section opens.
   useEffect(() => {
-    api<VoiceState>('voice').then(onChange, () => {})
+    call('GET /api/voice').then(onChange, () => {})
   }, [])
 
-  async function save(changes: Partial<VoiceState> & { key?: string }) {
+  async function save(changes: VoiceChanges) {
     setError(null)
     try {
-      onChange(await api<VoiceState>('voice', changes, 'PUT'))
+      onChange(await call('PUT /api/voice', changes))
       return true
     } catch (e) {
       setError((e as Error).message)
@@ -502,7 +502,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     setBusy(true)
     setChecked(null)
     try {
-      const { models } = await api<{ models: string[] }>('voice/check', {})
+      const { models } = await call('POST /api/voice/check')
       setModels(models)
       setChecked({ ok: true, text: tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') })
     } catch (e) {
@@ -512,13 +512,13 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     }
   }
 
-  async function fetchModel(id: string, what: { model: 'turbo' | 'small' } | { language: VoiceLanguage }) {
+  async function fetchModel(id: string, what: VoiceDownload) {
     const stop = (stopper.current = new AbortController())
     setProgress((p) => ({ ...p, [id]: 0 }))
     setError(null)
     try {
       await download(what, (fraction) => setProgress((p) => ({ ...p, [id]: fraction })), stop.signal)
-      onChange(await api<VoiceState>('voice'))
+      onChange(await call('GET /api/voice'))
     } catch (e) {
       if (!stop.signal.aborted) setError((e as Error).message)
     } finally {
@@ -528,7 +528,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
 
   async function removeModel(model: 'turbo' | 'small') {
     try {
-      onChange(await api<VoiceState>(`voice/models/${model}`, undefined, 'DELETE'))
+      onChange(await call('DELETE /api/voice/models/:model', { model }))
     } catch (e) {
       setError((e as Error).message)
     }

@@ -54,8 +54,9 @@ export function has(name) {
   return Boolean(path && existsSync(path) && statSync(path).size === model.size)
 }
 
-/** Each model, with whether it is here. */
-export const models = () => Object.fromEntries(Object.entries(MODELS).map(([name, m]) => [name, { size: m.size, here: has(name) }]))
+/** Each model, with whether it is here, by the names MODELS has, which Object.fromEntries can't tell. */
+export const models = () =>
+  /** @type {import('../api/voice.js').VoiceState['models']} */ (Object.fromEntries(Object.entries(MODELS).map(([name, m]) => [name, { size: m.size, here: has(name) }])))
 
 /** Removes a model, as Settings does. */
 export function remove(name) {

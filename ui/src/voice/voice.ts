@@ -1,4 +1,4 @@
-import { api, apiBytes, apiLines, type VoiceEngine, type VoiceLanguage } from '../api'
+import { apiBytes, apiLines, call, type DownloadLine, type Heard, type ListenLine, type ListenRequest, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceSession } from '../api'
 import { t } from '../i18n'
 // A file of its own, never inlined as a data: address, which the page's script-src 'self' would refuse.
 import worklet from './pcm-worklet.js?url&no-inline'
@@ -7,9 +7,6 @@ import worklet from './pcm-worklet.js?url&no-inline'
  * Dictation's audio: the microphone, taken in the page on every system, as 16 kHz PCM, posted to the local server a quarter
  * second at a time, and what the engine there hears, a line at a time. See server/voice/voice.js and VOICE.md.
  */
-
-/** A line from the session: words still changing, words that stay, a note, an error, or the end and why. */
-export type Heard = { volatile?: string; final?: string; notice?: 'slow'; error?: string; code?: string; stopped?: string }
 
 export type Listening = {
   engine: VoiceEngine
@@ -42,7 +39,7 @@ declare global {
 
 /** Asks for the microphone, where the system asks, and for Apple's recognition, where it is used: throws if refused. */
 async function allowed() {
-  const { microphone, recognition } = await api<{ microphone: string; recognition: string | null }>('voice/microphone', {})
+  const { microphone, recognition } = await call('POST /api/voice/microphone')
   if (microphone === 'restricted') throw new VoiceError(t('Your organisation doesn’t let Dispatch use the microphone.'), 'restricted')
   if (microphone !== 'granted') throw new VoiceError(t('Dispatch may not use the microphone.'), 'microphone')
   if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Dispatch may not recognise speech.'), 'recognition')
@@ -69,11 +66,11 @@ async function source(context: AudioContext): Promise<{ node: AudioNode; release
 export async function listen({ language, names, onLine, onLevel }: { language: VoiceLanguage; names: string[]; onLine: (line: Heard) => void; onLevel: (level: number) => void }): Promise<Listening> {
   await allowed()
   const dropped = new AbortController()
-  let opened!: (line: { id: string; engine: VoiceEngine; language: VoiceLanguage }) => void
+  let opened!: (line: VoiceSession) => void
   let refused!: (error: Error) => void
-  const started = new Promise<{ id: string; engine: VoiceEngine; language: VoiceLanguage }>((resolve, reject) => ((opened = resolve), (refused = reject)))
-  const done = apiLines<Heard & { id?: string; engine?: VoiceEngine; language?: VoiceLanguage }>('voice/listen', { language, names }, dropped.signal, (line) => {
-    if (line.id) opened(line as { id: string; engine: VoiceEngine; language: VoiceLanguage })
+  const started = new Promise<VoiceSession>((resolve, reject) => ((opened = resolve), (refused = reject)))
+  const done = apiLines<ListenLine>('voice/listen', { language, names } satisfies ListenRequest, dropped.signal, (line) => {
+    if (line.id) opened(line as VoiceSession)
     else onLine(line)
   }).catch((e: Error & { needs?: string }) => {
     refused(e.needs ? new VoiceError(e.message, 'needs', e.needs) : e)
@@ -129,7 +126,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
       if (ended) return
       release()
       send()
-      sending = sending.then(() => api(`voice/${session.id}/stop`, { reason }).then(() => {}, () => {}))
+      sending = sending.then(() => call('POST /api/voice/:id/stop', { id: session.id }, { reason }).then(() => {}, () => {}))
     },
     drop() {
       if (!ended) release()
@@ -140,9 +137,9 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
 }
 
 /** Downloads Whisper's model or Apple's for a language, telling `onProgress(fraction)`; throws in words if it fails. */
-export async function download(what: { model: 'turbo' | 'small' } | { language: VoiceLanguage }, onProgress: (fraction: number) => void, signal: AbortSignal) {
+export async function download(what: VoiceDownload, onProgress: (fraction: number) => void, signal: AbortSignal) {
   let failed: string | null = null
-  await apiLines<{ progress?: number; done?: boolean; error?: string }>('voice/download', what, signal, (line) => {
+  await apiLines<DownloadLine>('voice/download', what, signal, (line) => {
     if (line.progress !== undefined) onProgress(line.progress)
     if (line.error) failed = line.error
   })

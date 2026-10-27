@@ -2,10 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
-import type { Draft, VoiceState } from '../api'
+import type { Draft, Heard, VoiceState } from '../api'
 import type { RichText } from '../compose/Editor'
 import { Composer } from '../compose/Composer'
-import type { Heard } from './voice'
 
 // The audio layer stands in for itself: no microphone, and each test says what the engine hears.
 const ear = vi.hoisted(() => ({

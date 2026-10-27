@@ -56,7 +56,20 @@ export type { AccountContacts, AddressBook, Contact, ContactGroup, Correspondent
 export type { Appearance, FeedClick, Notifications, SavedSearch, Settings, SettingsImported, Sizes, Snippet } from '../../server/api/settings.js'
 export type { GoneTask, ListFields, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../server/api/tasks.js'
 export type { LinkSafety, Security } from '../../server/api/trust.js'
-export type { ModelStatus, SpeechProvider, VoiceEngine, VoiceLanguage, VoiceState } from '../../server/api/voice.js'
+export type {
+  DownloadLine,
+  Heard,
+  ListenLine,
+  ListenRequest,
+  ModelStatus,
+  SpeechProvider,
+  VoiceChanges,
+  VoiceDownload,
+  VoiceEngine,
+  VoiceLanguage,
+  VoiceSession,
+  VoiceState,
+} from '../../server/api/voice.js'
 
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
