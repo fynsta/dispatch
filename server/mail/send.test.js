@@ -143,6 +143,11 @@ describe('compose', () => {
     })
     const keysFor = (address) => (address === 'me@example.com' ? [me.publicKey] : [])
 
+    it('shows Settings what the key says, without the private key or the public one', () => {
+      const saved = account()
+      expect(Object.keys(savePgp(saved.id, me)).sort()).toEqual(['addresses', 'created', 'expires', 'fingerprint', 'name', 'sign'])
+    })
+
     it('signs with the account’s key, and carries it in an Autocrypt header', async () => {
       const raw = await compose(mine(), draft({ sign: true }))
       expect(raw.toString()).toContain('protocol="application/pgp-signature"')

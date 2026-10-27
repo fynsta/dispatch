@@ -38,9 +38,9 @@ export type BookingState =
   | { available: true; settings: BookingSettings; personal: { id: string; open: boolean }; url: string; main: Record<string, string> }
 /**
  * A link for one message, open until `until`, for meetings of `length` minutes on `days` (all, when none), sent `to`, booked
- * into `calendar`, or Settings → Booking's when null.
+ * into `calendar`, or Settings → Booking's when null; `booked` null, as only links still open are given.
  */
-export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null }
+export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null; booked: null }
 /** What the picker shows: the free times, what is busy, the hours by weekday and the zone they are in. */
 export type FreeTimes = { free: { start: string; end: string }[]; busy: { start: string; end: string; allDay: boolean }[]; hours: Record<number, [string, string][]>; zone: string }
 /** What a link for one message is made with. */

@@ -179,11 +179,15 @@ export function removeSmime(id) {
 // sealed as the passwords are } }.
 const pgpKeys = () => read('pgp.json', {})
 
-/** What the account's PGP key says, and whether its mail is signed, without the private key; null without one. */
+/**
+ * What the account's PGP key says, and whether its mail is signed, as Settings shows it: without the private key, nor the
+ * public one, which /api/accounts/:id/pgp/public gives; null without one.
+ * @returns {import('../api/accounts.js').PgpKey | null}
+ */
 export function pgpInfo(id) {
   const saved = pgpKeys()[id]
   if (!saved) return null
-  const { key, ...info } = saved
+  const { key, publicKey, ...info } = saved
   return info
 }
 
@@ -199,14 +203,15 @@ export const pgpIdentities = () => Object.keys(pgpKeys()).map(pgpIdentity)
 export function savePgp(id, { fingerprint, addresses, name, created, expires, publicKey, key }) {
   const saved = { fingerprint, addresses, name, created, expires, sign: true, publicKey, key: seal(key) }
   write('pgp.json', { ...pgpKeys(), [id]: saved })
-  return pgpInfo(id)
+  // Just saved, it is there.
+  return /** @type {import('../api/accounts.js').PgpKey} */ (pgpInfo(id))
 }
 
 export function setPgpSigning(id, sign) {
   const all = pgpKeys()
   if (!all[id]) throw new Error(t('This account has no PGP key.'))
   write('pgp.json', { ...all, [id]: { ...all[id], sign: Boolean(sign) } })
-  return pgpInfo(id)
+  return /** @type {import('../api/accounts.js').PgpKey} */ (pgpInfo(id))
 }
 
 export function removePgp(id) {

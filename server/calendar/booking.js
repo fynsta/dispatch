@@ -96,6 +96,7 @@ export const urlOf = (data, id) => `${data.address}/book/${id}`
 /**
  * Makes a link for one message: meetings of `length` minutes on `days`, for the people it goes to, booked into `calendar`,
  * or the one Settings → Booking books into.
+ * @returns {import('../api/link.js').BookingLink}
  */
 export function makeLink({ length, days, to, calendar }, now = Date.now()) {
   const data = load(now)
@@ -119,7 +120,10 @@ export function makeLink({ length, days, to, calendar }, now = Date.now()) {
   return { ...link, url: urlOf(data, link.id) }
 }
 
-/** The links for one message still open, newest first. */
+/**
+ * The links for one message still open, newest first.
+ * @returns {import('../api/link.js').BookingLink[]}
+ */
 export function openLinks(now = Date.now()) {
   const data = load(now)
   return data.links
