@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
 import { type WriteMode } from '../settings/Ai'
-import { api, apiStream, call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { api, apiStream, call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState, type WriteRequest } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
@@ -299,7 +299,7 @@ export function Composer(props: Props) {
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
       const original = quote || !(inReplyTo || draft.forwarding || draft.forward) ? '' : quotedBelow(before)
-      const asked = { accountId, from, to, cc, subject, quote, ...(original && { original }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
         if (!text) return
         written += text

@@ -1,7 +1,6 @@
 import { t } from '../i18n'
-import { api, call, FEEDS, shortName, type Account, type Folder, type Settings, type Summary } from '../api'
+import { api, call, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
 import { withRecent } from '../mail/searches'
-import type { Found } from '../settings/Ai'
 import { roleName } from '../mail/folders'
 import { msOf, type Occurrence } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
@@ -74,7 +73,7 @@ export function appNavigation(scope: AppNavigationScope) {
   async function searchAsSaid(text: string) {
     setAsking(true)
     try {
-      const { query } = await api<{ query: string }>('ai/query', { text })
+      const { query } = await call('POST /api/ai/query', { text })
       leaveContacts()
       searchFor(query)
       // As after ↵ on a search typed: the keys go to what it found, and / changes it.

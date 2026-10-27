@@ -9,7 +9,19 @@ import type { All, Answer, Args } from '../../server/api/routes.js'
 export type { Updates } from '../../server/events.js'
 export type { Answer } from '../../server/api/routes.js'
 export type { Account, Certificate, Discovery, Identity, KeychainIdentity, NewAccount, Permission, PgpKey, Server } from '../../server/api/accounts.js'
-export type { AiProvider, AiState, StreamPart } from '../../server/api/ai.js'
+export type {
+  AiCatalog,
+  AiChanges,
+  AiProvider,
+  AiState,
+  AskRequest,
+  Found,
+  StreamPart,
+  SummaryRequest,
+  TaskSuggestion,
+  TranslateRequest,
+  WriteRequest,
+} from '../../server/api/ai.js'
 export type { CalendarEvent, CalendarInfo, EventDraft, Invite, Occurrence, Rsvp, Which } from '../../server/api/calendar.js'
 export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Template, TemplateInfo } from '../../server/api/compose.js'
 export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'

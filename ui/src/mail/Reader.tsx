@@ -1,7 +1,7 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
-import { displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Summary, type VoiceState } from '../api'
-import { ConversationAsk, SuggestedTasks, type Suggestion } from '../settings/Ai'
+import { displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
+import { ConversationAsk, SuggestedTasks } from '../settings/Ai'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
 import type { Bodies } from './bodies'
@@ -112,7 +112,7 @@ export type Props = {
   /** What shows under the subject, such as the task made from the conversation. */
   strip?: ReactNode
   /** Making a task the AI suggested from the conversation, at once or in the line that makes one first; ⌘J offers it. */
-  onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
+  onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
 export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {

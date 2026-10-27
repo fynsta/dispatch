@@ -12,7 +12,10 @@ import { TRANSLATE_LIMIT, translating } from '../ai/translate.js'
 import { writing } from '../ai/write.js'
 import { t } from '../words.js'
 
-/** AI: its settings, writing, summaries, translating, suggesting tasks, and asking the mail. */
+/**
+ * AI: its settings, writing, summaries, translating, suggesting tasks, and asking the mail.
+ * @param {import('../api/ai.js').App} app
+ */
 export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
   // Settings → AI: the provider, its key, the model and what may be sent; see ai.js.
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
@@ -34,6 +37,7 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
     const stop = new AbortController()
     res.on('close', () => stop.abort())
     res.type('application/x-ndjson')
+    /** @param {import('../api/ai.js').StreamPart} part */
     const say = (part) => res.write(`${JSON.stringify(part)}\n`)
     try {
       await work(stop.signal, say)

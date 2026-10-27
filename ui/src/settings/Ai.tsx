@@ -1,7 +1,22 @@
 import { CalendarDays, Check, ChevronDown, CircleCheck, Languages, Play, Sparkles } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { api, apiStream, type Account, type AiProvider, type AiState, type Summary, type VoiceState } from '../api'
-import { msOf, type Occurrence } from '../calendar/calendar'
+import {
+  apiStream,
+  call,
+  type Account,
+  type AiCatalog,
+  type AiChanges,
+  type AiProvider,
+  type AiState,
+  type AskRequest,
+  type Found,
+  type Summary,
+  type SummaryRequest,
+  type TaskSuggestion,
+  type TranslateRequest,
+  type VoiceState,
+} from '../api'
+import { msOf } from '../calendar/calendar'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { languageName, locale, phrase, readingLanguage, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
@@ -30,9 +45,6 @@ export const OFF: AiState = {
   usage: { input: 0, output: 0, cost: 0, priced: true, models: [] },
 }
 
-/** What the provider lists, from POST /api/ai/check: its models, their names, and the families that stand for one. */
-type Catalog = { models: string[]; names: Record<string, string>; families: { name: string; id: string }[]; resolved: AiState['resolved'] }
-
 /**
  * Settings → AI: on or off, at the top for all to see; the provider, as tabs over its own settings: the address of another
  * server, the key, which only ever shows by its last four characters, and the models; how the user writes, which accounts'
@@ -42,17 +54,17 @@ type Catalog = { models: string[]; names: Record<string, string>; families: { na
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [catalog, setCatalog] = useState<AiCatalog | null>(null)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const tabs = useId()
   const provider = state.provider ? PROVIDERS[state.provider] : null
   const reachable = state.on && !!state.provider && (state.provider === 'other' ? !!state.url : !!state.key)
 
-  async function save(changes: Partial<AiState> & { key?: string }) {
+  async function save(changes: AiChanges) {
     setError(null)
     try {
-      onChange(await api<AiState>('ai', changes, 'PUT'))
+      onChange(await call('PUT /api/ai', changes))
       return true
     } catch (e) {
       setError((e as Error).message)
@@ -79,7 +91,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   useEffect(() => {
     if (!reachable) return
     let current = true
-    api<Catalog>('ai/check', {})
+    call('POST /api/ai/check')
       .then((listed) => {
         if (!current) return
         const { models } = listed
@@ -262,7 +274,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
 type ModelOption = { value: string; note?: string }
 
 /** What may be picked for what is typed: the families first, each with what it stands for now, then the models. */
-function optionsFor(catalog: Catalog | null, typed: string): ModelOption[] {
+function optionsFor(catalog: AiCatalog | null, typed: string): ModelOption[] {
   if (!catalog) return []
   const words = typed.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
   const fits = (...texts: (string | undefined)[]) => words.every((w) => texts.some((text) => text?.toLowerCase().includes(w)))
@@ -290,7 +302,7 @@ function ModelField({
   label: string
   value: string
   placeholder: string
-  catalog: Catalog | null
+  catalog: AiCatalog | null
   /** The model a family stands for now. */
   resolved: string | null
   onSave: (value: string) => void
@@ -588,7 +600,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
     const change = (fields: Partial<Exchange>) => setExchanges((list) => list.map((e, i) => (i === at ? { ...e, ...fields } : e)))
     setExchanges((list) => [...list, { question: asked, answer: '', running: true, error: null }])
     try {
-      await apiStream('ai/summary', { items, subject, question: asked, before }, stop.signal, (text, part) =>
+      await apiStream('ai/summary', { items, subject, question: asked, before } satisfies SummaryRequest, stop.signal, (text, part) =>
         setExchanges((list) => list.map((e, i) => (i === at ? { ...e, answer: e.answer + text, kept: part.kept || e.kept } : e))),
       )
       change({ running: false })
@@ -661,7 +673,7 @@ export function Translation({ summary, onOriginal, children }: { summary: Summar
     if (translations.has(kept)) return
     const stop = new AbortController()
     let whole = ''
-    apiStream('ai/translate', { item: summary, subject: summary.subject, language }, stop.signal, (part) => setText((whole += part)))
+    apiStream('ai/translate', { item: summary, subject: summary.subject, language } satisfies TranslateRequest, stop.signal, (part) => setText((whole += part)))
       .then(() => (setRunning(false), stop.signal.aborted || translations.set(kept, whole)))
       .catch((e) => stop.signal.aborted || (setRunning(false), setError((e as Error).message)))
     return () => stop.abort()
@@ -682,16 +694,13 @@ export function Translation({ summary, onOriginal, children }: { summary: Summar
   )
 }
 
-/** A task the AI suggests from a conversation: what to do, and when it is due, a day or an instant, or null. */
-export type Suggestion = { title: string; due: string | null }
-
 /**
  * ⌘J → Suggest tasks: what the conversation asks of the user, as the AI lists it, each a line to make into a task linked
  * to the conversation. ↑ and ↓ go through them, ↵ makes the one picked, Tab opens it in the line that makes a task first,
  * to change it; Esc closes.
  */
-export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: Suggestion) => Promise<void>; onEdit: (s: Suggestion) => void; onClose: () => void }) {
-  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
+export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: TaskSuggestion) => Promise<void>; onEdit: (s: TaskSuggestion) => void; onClose: () => void }) {
+  const [suggestions, setSuggestions] = useState<TaskSuggestion[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState(0)
   const [made, setMade] = useState<Set<number>>(new Set())
@@ -699,7 +708,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
 
   useEffect(() => {
     let current = true
-    api<{ suggestions: Suggestion[] }>('ai/tasks', { items, subject })
+    call('POST /api/ai/tasks', { items, subject })
       .then(({ suggestions }) => current && setSuggestions(suggestions))
       .catch((e) => current && setError(e.message))
     panel.current?.focus()
@@ -764,8 +773,6 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
   )
 }
 
-/** What Ask your mail answered from: a message, or an event in the calendar. */
-export type Found = { summary: Summary; query: string } | { event: Occurrence; query: string }
 
 /** What Ask your mail says while the answer is written: the messages it reads, or the events where it found no mail. */
 function reading(sources: Found[]) {
@@ -814,7 +821,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
     setError(null)
     setRunning(true)
     try {
-      await apiStream('ai/ask', { question: said.trim() }, stop.signal, (text, part) => {
+      await apiStream('ai/ask', { question: said.trim() } satisfies AskRequest, stop.signal, (text, part) => {
         if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []), setFollowed(part.followed ?? []))
         if (text) setAnswer((a) => a + text)
       })
