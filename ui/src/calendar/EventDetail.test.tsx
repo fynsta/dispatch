@@ -1,0 +1,41 @@
+import { render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { FakeServer } from '../../../test/fake-backend'
+import { EventDetail } from './EventDetail'
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('opens a Teams meeting from its location instead of looking it up in Maps', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  const meeting = 'https://teams.microsoft.com/l/meetup-join/example'
+  server.on('GET event', () => ({
+    id: 'townhall', summary: 'Townhall Meeting', location: 'Microsoft Teams-Besprechung', meeting,
+    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work',
+  }))
+  render(<EventDetail id="townhall" color="#123456" onClose={() => {}} />)
+  await screen.findByText('Townhall Meeting')
+  expect(screen.getByRole('link', { name: 'Microsoft Teams-Besprechung' })).toHaveAttribute('href', meeting)
+})
+
+it('still offers Maps for a physical location alongside a Teams meeting', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  server.on('GET event', () => ({
+    id: 'hybrid', summary: 'Hybrid meeting', location: 'Room 4', meeting: 'https://teams.microsoft.com/l/meetup-join/example',
+    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work',
+  }))
+  render(<EventDetail id="hybrid" color="#123456" onClose={() => {}} />)
+  await screen.findByText('Hybrid meeting')
+  expect(screen.getByRole('button', { name: 'Room 4' })).toHaveAttribute('title', 'Show in Maps')
+})
+
+it('links other meeting labels and web addresses in locations', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  const event = { id: 'call', summary: 'Call', location: 'Zoom Meeting', meeting: 'https://zoom.us/j/123', start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work' }
+  server.on('GET event', () => event)
+  const view = render(<EventDetail id="call" color="#123456" onClose={() => {}} />)
+  await screen.findByText('Call')
+  expect(screen.getByRole('link', { name: 'Zoom Meeting' })).toHaveAttribute('href', event.meeting)
+  event.location = 'https://video.example.org/room'
+  view.rerender(<EventDetail id="call" color="#123456" version={1} onClose={() => {}} />)
+  expect(await screen.findByRole('link', { name: event.location })).toHaveAttribute('href', event.location)
+})

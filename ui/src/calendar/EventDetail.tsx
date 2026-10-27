@@ -11,9 +11,14 @@ import { linkify } from '../mail/MessageBody'
 import { mac } from '../platform'
 
 /** An event's place: web addresses in it as links; else the place itself, which shows in Maps, or off the Mac on Google Maps, when clicked. */
-function placeOf(place: string) {
+function placeOf(place: string, meeting: string | null) {
   const parts = linkify(place)
   if (parts.some((part) => typeof part !== 'string')) return parts
+  if (meeting) {
+    const name = meetingName(meeting)
+    if (name !== t('the meeting') && place.toLowerCase().includes(name.toLowerCase()))
+      return <a href={meeting} target="_blank" rel="noreferrer">{place}</a>
+  }
   return (
     <button type="button" className="event-place" title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place }).catch(() => {})}>
       {place}
@@ -119,7 +124,7 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
                 <dt aria-label={t('Where')}>
                   <MapPin size={15} />
                 </dt>
-                <dd>{placeOf(event.location)}</dd>
+                <dd>{placeOf(event.location, event.cancelled ? null : event.meeting)}</dd>
               </div>
             )}
             {event.organizer && (
