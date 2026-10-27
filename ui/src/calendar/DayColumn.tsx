@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { addDays, eventStyle, HOUR, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, whenOf, type Occurrence } from './calendar'
-import type { Pending } from './Events'
+import type { Pending } from './eventDrafts'
 import { t } from '../i18n'
 
 // Events move and change length by quarter hours.

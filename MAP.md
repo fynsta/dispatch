@@ -35,7 +35,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
-  first and queues them for their server.
+  first and queues them for their server. In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
+  `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, and
+  `eventDrafts.ts` what they share.
 - `tasks/`: tasks, their providers and Apple's Reminders.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.js` queues
   blocking, saving and groups for their accounts, behind what the windows show at once.

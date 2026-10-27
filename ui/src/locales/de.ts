@@ -24,6 +24,8 @@ import Dictation from './de/Dictation'
 import Editor from './de/Editor'
 import DayPanel from './de/DayPanel'
 import Events from './de/Events'
+import EventEditor from './de/EventEditor'
+import QuickEvent from './de/QuickEvent'
 import Feeds from './de/Feeds'
 import FoundEvents from './de/FoundEvents'
 import Identities from './de/Identities'
@@ -93,6 +95,8 @@ export const TABLES: Record<string, Record<string, string>> = {
   Editor: Editor,
   DayPanel: DayPanel,
   Events: Events,
+  EventEditor: EventEditor,
+  QuickEvent: QuickEvent,
   FoundEvents: FoundEvents,
   Feeds: Feeds,
   Identities: Identities,
