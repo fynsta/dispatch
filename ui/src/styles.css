@@ -11,6 +11,8 @@
 @import './styles/settings.css';
 @import './styles/composer.css';
 @import './styles/palette.css';
+@import './styles/cards.css';
+@import './styles/flights.css';
 @import './styles/calendar.css';
 @import './styles/connections.css';
 @import './styles/ai.css';

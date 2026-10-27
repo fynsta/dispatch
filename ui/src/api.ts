@@ -37,6 +37,7 @@ export type {
   DraftReply,
   Filter,
   Filters,
+  Flight,
   FilterThen,
   FilterWhen,
   Folder,

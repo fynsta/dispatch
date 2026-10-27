@@ -382,6 +382,23 @@ describe('accounts’ calendars', () => {
     }
   })
 
+  it('finds the flights Gmail put in the calendar by their numbers, from and to a time, but not those called off', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const flight = (uid, summary, h, cancelled = false) => [`UID:${uid}`, `DTSTART:${stamp(soon + h * HOUR)}`, `DTEND:${stamp(soon + (h + 7) * HOUR)}`, `SUMMARY:${summary}`, 'LOCATION:Zürich ZRH', ...(cancelled ? ['STATUS:CANCELLED'] : [])]
+    const events = [flight('qr96', 'Flight to Doha (QR 124)', 2), flight('qr818', 'Flight to Hongkong (QR 306)', 10, true), flight('lx', 'Lunch with LX (LX 1902) team', 4), flight('cx', 'Flight to Hong Kong (CX 0288)', 30)]
+    changes = () => ({ cursor: 'flights', all: events.map((e, i) => ({ href: `/f${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    const found = (numbers, from = soon, to = soon + 48 * HOUR) => calendars.flightEvents('acc', numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
+    expect(found(['QR124', 'QR 306', 'CX288', 'LX1902'])).toEqual([
+      ['QR124', 'Flight to Doha (QR 124)', 'Zürich ZRH'],
+      ['CX288', 'Flight to Hong Kong (CX 0288)', 'Zürich ZRH'],
+    ])
+    expect(found(['CX288'], soon, soon + 24 * HOUR)).toEqual([])
+    expect(found([])).toEqual([])
+    expect(calendars.flightEvents('elsewhere', ['QR124'], soon, soon + 48 * HOUR)).toEqual([])
+  })
+
   it('finds the event an Outlook mail says was called off only when its calendar marks exactly one so, by its title and organizer', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]

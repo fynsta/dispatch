@@ -29,6 +29,16 @@ https://www.unicode.org/license.txt
 server/trust/data/confusable-data.js includes the full license and version/source hash.
 Changes: parsed into a JavaScript mapping from the published confusables file.
 
+Airports: mwgg/Airports contributors, MIT License.
+https://github.com/mwgg/Airports
+Airport sizes, service and names: OurAirports, Public Domain.
+https://ourairports.com/data/
+Airline codes: Wikidata contributors, CC0 1.0.
+https://www.wikidata.org/wiki/Wikidata:Licensing
+server/mail/data/flight-data.js includes the airports' license and the sources' retrieval dates and hashes.
+Changes: airports with an IATA code and time zone kept, with OurAirports' size, scheduled service and the words of its
+name and town that mwgg's lack; airlines with an IATA designator that haven't ceased.
+
 Public Suffix List via tldts: retain its bundled license and data notices.
 Other dependencies, fonts and logos retain their own licenses and attribution
 notices supplied with their packages or source files.

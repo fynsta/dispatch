@@ -61,6 +61,30 @@ export type Summary = {
   /** The page on its sender's site it points to, as Gmail's buttons do, once its HTML is in the copy on this Mac. */
   action?: { name: string; url: string } | null
 }
+type Place = { code?: string; name?: string; city?: string }
+/**
+ * A flight a message books. Its times are the clocks at its airports, as airlines give them: '2026-04-03T10:40', or
+ * '2026-04-03' when only its day is known.
+ */
+export type Flight = {
+  /** The airline's IATA code, as "LX", and the flight's number, as "1736". */
+  airline: string
+  number: string
+  /** The airline's name, where the mail or its code says it. */
+  name?: string
+  /** The airports, by code and name, and the city each serves where its code is known. */
+  from: Place
+  to: Place
+  departs: string
+  arrives?: string
+  /** How long it takes, where both its times and both airports are known. */
+  minutes?: number
+  /** The booking's code and the seat, where the mail gives them. */
+  reference?: string
+  seat?: string
+  /** Its event in the user's calendars, as Gmail puts flights there. */
+  event?: { id: string; start: string; end: string; summary: string }
+}
 export type Message = {
   subject: string
   from: Person
@@ -116,6 +140,8 @@ export type Message = {
   action?: { name: string; url: string } | null
   /** The one-time code it brings, as a sign-in's or a verification's, to copy. */
   code?: string
+  /** The flights it books (see server/mail/flights.js). */
+  flights?: Flight[]
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
 }
@@ -227,6 +253,8 @@ export type Routes = {
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   // `peek: '1'` leaves it unread.
   'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string }; answer: Message }
+  // A message's flights again, as the calendars change.
+  'GET /api/flights': { query: { account: string; folder: string; uid: string }; answer: Flight[] }
   // Refused where it asks for none.
   'POST /api/receipt': { body: { accountId: string; folder: string; uid: number; send: boolean; automatically?: boolean }; answer: { sent: boolean } }
   // `sizes` by each conversation's `key`, for those the copy has whole.

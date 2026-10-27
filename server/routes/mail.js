@@ -198,6 +198,12 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
     if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
   })
 
+  // The flights a message books, asked again once the calendars have changed, as Gmail puts them there after it comes.
+  app.get('/api/flights', async (req, res) => {
+    const { account, folder, uid } = req.query
+    res.json((await sourceOf(account).message(folder, uid, { peek: true, writtenTo })).flights ?? [])
+  })
+
   // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address
   // the message was written to; either way it is marked $MDNSent, and noted here, so it isn't asked again. `automatically`
   // when the setting sent it, not the user.

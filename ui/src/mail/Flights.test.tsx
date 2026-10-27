@@ -1,0 +1,53 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, FakeServer, mail } from '../../../test/fake-backend'
+import type { Flight, Message } from '../api'
+import { setLanguage } from '../i18n'
+import { FlightsCard } from './Flights'
+
+afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
+
+const doha: Flight = { airline: 'QR', number: '124', name: 'Qatar Airways', from: { code: 'ZRH', city: 'Zurich' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-11-11T15:10', arrives: '2026-11-11T22:50', minutes: 340, reference: 'HBRWDK' }
+const hongKong: Flight = { airline: 'QR', number: '306', name: 'Qatar Airways', from: { code: 'DOH', city: 'Doha' }, to: { code: 'HKG', city: 'Hong Kong' }, departs: '2026-11-12T01:55', arrives: '2026-11-12T14:50', minutes: 475, reference: 'HBRWDK', seat: '31A' }
+const lisbon: Flight = { airline: 'TP', number: '350', from: { code: 'SFO', city: 'San Francisco' }, to: { name: 'Lisbon' }, departs: '2026-12-09T16:35', arrives: '2026-12-10T11:30' }
+const event = { id: 'ev1', start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' }
+
+const message = (flights: Flight[]) =>
+  ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, flights }) as Message
+
+describe('the flights a message books', () => {
+  it('shows a stub each, with where one waits for the next, the booking once, and opens the one the calendar has', () => {
+    const shown = vi.fn()
+    render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
+    expect(screen.getByRole('region')).toHaveAccessibleName('2 flights')
+    const first = screen.getByLabelText('Flight QR 124, Zurich to Doha')
+    // Its day torn off, and its times by the clocks at its airports, whatever this Mac's time zone.
+    expect(first).toHaveTextContent(/^Wed11Nov/)
+    expect(first).toHaveTextContent('ZRH3:10 PM5 h 40DOH10:50 PM')
+    expect(first).toHaveTextContent('QR 124Qatar Airways')
+    expect(screen.getByLabelText('Flight QR 306, Doha to Hong Kong')).toHaveTextContent('QR 306Qatar Airways · Seat 31A')
+    expect(screen.getByRole('region')).toHaveTextContent('Change in Doha · 3 h 05')
+    expect(screen.getByRole('region')).toHaveTextContent('Booking HBRWDK')
+    fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
+    expect(shown).toHaveBeenCalledWith(event.start, 'ev1')
+  })
+
+  it('says a landing on a later day, an airport without a code by its name, and offers no calendar it hasn’t', () => {
+    render(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} />)
+    expect(screen.getByRole('region')).toHaveAccessibleName('Flight')
+    expect(screen.getByLabelText('Flight TP 350, San Francisco to Lisbon')).toHaveTextContent('SFO4:35 PMLisbon11:30 AM +1')
+    expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
+    expect(screen.getByRole('region')).not.toHaveTextContent('Booking')
+  })
+
+  it('asks again as the calendars change, while a flight has no event, for the one Gmail put there since', async () => {
+    const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
+    server.on('GET flights', () => [{ ...doha, event }])
+    const summary = mail({ accountId: 'a1', folder: 'INBOX' })
+    const { rerender } = render(<FlightsCard message={message([doha])} summary={summary} version={0} onShowEvent={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
+    rerender(<FlightsCard message={message([doha])} summary={summary} version={1} onShowEvent={() => {}} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
+    expect(server.requests('GET flights')).toHaveLength(1)
+  })
+})

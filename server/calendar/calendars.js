@@ -818,6 +818,23 @@ export function invitedIn(accountId, { titles = [], start } = {}) {
   return found.length === 1 ? shape(found[0]) : null
 }
 
+/**
+ * The events in an account's calendars for the flights `numbers` names ("QR124"), starting from `from` to `to` (ms), as Gmail
+ * puts the flights of the mail it reads there, titled "Flight to Doha (QR 124)": each with the flight's number, by when it
+ * starts. Those called off are left out.
+ */
+export function flightEvents(accountId, numbers, from, to) {
+  if (!numbers.length) return []
+  const wanted = new Set(numbers)
+  return data()
+    .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE '%(%)%' ORDER BY o.start_ms`)
+    .all(accountId, from, to)
+    .flatMap((row) => {
+      const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
+      return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
+    })
+}
+
 /** The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it. */
 export function inCalendar(accountId, uid) {
   const row = data()
