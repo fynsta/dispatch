@@ -66,6 +66,7 @@ import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
 import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
+import type { AppScope } from './app/scope'
 import { settingsActions } from './app/settings'
 import { appNavigation } from './app/navigation'
 import { useServerEvents } from './app/useServerEvents'
@@ -87,14 +88,17 @@ export function App() {
 }
 
 function Main() {
+  const data = useData()
+  const screen = useScreen()
+  const looking = useView()
   const {
     accounts, setAccounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies,
     settings, setSettings, saveSettings, keymap, k, desktop, identities, refreshIdentities,
-    unread, feedUnread, draftCounts, splitUnread, refreshUnread, scheduled, keptDrafts, reminders,
-    refreshScheduled, outbox, refreshOutbox, setDesktop, toast, setToast, notify,
-  } = useData()
-  const { overlay, setOverlay, openSettings, undoLast } = useScreen()
-  const { view, setView, search, setSearch, searchText, setSearchText, viewRole } = useView()
+    unread, splitUnread, refreshUnread, scheduled,
+    refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
+  } = data
+  const { overlay, setOverlay, undoLast } = screen
+  const { view, setView, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   /** A hint at the window's foot: the first key of each shortcut, and what they do; nothing if none has a key. */
   const hint = (label: string, ...ids: string[]) => {
@@ -151,9 +155,9 @@ function Main() {
   const commandsRef = useRef<Command[]>([])
 
   // The list of mail shown, the conversation selected in it, and the one read.
+  const list = useList()
   const {
     hasMore,
-    unloaded,
     loading,
     setSelectedId,
     reading,
@@ -161,11 +165,9 @@ function Main() {
     checked,
     setChecked,
     all,
-    gathering,
     pickAll,
     pendingOpen,
     keepOpen,
-    oldestOnTop,
     threads,
     sizes,
     index,
@@ -181,7 +183,7 @@ function Main() {
     check,
     extend,
     onCheck,
-  } = useList()
+  } = list
   const appearance = settings.appearance ?? {}
   // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
   const openedOut = useOpenedOut({
@@ -197,9 +199,8 @@ function Main() {
   const calendar = useCalendar({ leave: () => (setReading(false), tasks.close()) })
   const tasks = useTasks({ leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
   const booking = useBooking()
-  const { calendarOn, calendarOpen, calendarView, dayShown, setDayShown } = calendar
-  const { tasksOn, tasksOpen, tasksView, taskData } = tasks
-  const { bookable } = booking
+  const { calendarOn, calendarOpen, calendarView, dayShown } = calendar
+  const { tasksOn, tasksOpen, tasksView } = tasks
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
   // Mail marked read once it has been open three seconds, as Settings → General may say: leaving it sooner leaves it unread.
   const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -267,18 +268,18 @@ function Main() {
     quickLook: (summary, index) => quickLook(summary, index),
     trust,
   })
-  const { isMe, personThread, shownPerson, personVisible } = people
+  const { personThread, shownPerson } = people
 
   // What is being written, and sent.
+  const composer = useCompose({
+    writingAccount,
+    feedsCannot: (list, saying) => feedsCannot(list, saying),
+  })
   const {
     composing,
     closed,
-    outgoingOf,
     shownConversation,
-    templates,
-    setTemplates,
     refreshTemplates,
-    saveTemplate,
     editDraft,
     reply,
     forwardAll,
@@ -287,19 +288,13 @@ function Main() {
     composeInWindow,
     showDraft,
     openWindow,
-    startFrom,
     writeTo,
     writeLink,
     replyFromNotification,
     send,
     sendLater,
-    openKept,
     editScheduled,
-    closeComposer,
-  } = useCompose({
-    writingAccount,
-    feedsCannot: (list, saying) => feedsCannot(list, saying),
-  })
+  } = composer
 
   // Handoff, on a Mac: the conversation read in the window in front is offered to the user's other devices, by its newest
   // message (server/handoff.js); reading none, nothing is.
@@ -491,30 +486,29 @@ function Main() {
   }
 
   // Mail as files: printed, saved, and imported.
-  const { quickLook, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput } = useMailFiles({
+  const files = useMailFiles({
     reader,
     show,
   })
+  const { quickLook, print, download, importFolder, importFiles, importInput } = files
 
   // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
   useEffect(() => {
     if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
   }, [touring])
 
-  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = settingsActions({
+  const settingsOps = settingsActions({
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
   })
 
   // What is done with conversations, from the keys, the toolbar, the right-click menu and dragging.
+  const triage = useTriage({
+    open,
+    taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
+    unfollow: (ids) => feedOps.confirmUnfollow(ids),
+  })
   const {
-    confirmed,
     remove,
-    discardDrafts,
-    move,
-    mayMove,
-    mayMark,
-    isShared,
-    snoozesHere,
     flag,
     star,
     toggleRead,
@@ -523,12 +517,10 @@ function Main() {
     hasDraft,
     hasAnswer,
     hasForward,
-    isMuted,
     toggleMute,
     mailingListOf,
     toggleMuteList,
     muteListLabel,
-    openPage,
     openInBrowser,
     spam,
     snooze,
@@ -536,21 +528,13 @@ function Main() {
     unsubscribe,
     dragRows,
     dragEnd,
-    takesThreads,
-    dropThreads,
     chooseFolder,
     isGmail,
     shownLabels,
     chooseLabels,
-    rowMenu,
-    closeRowMenu,
     openRowMenu,
     feedsCannot,
-  } = useTriage({
-    open,
-    taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
-    unfollow: (ids) => feedOps.confirmUnfollow(ids),
-  })
+  } = triage
 
   /** ⌘K, reading a conversation that came through a mailing list: replying to it, and muting it. */
   function listCommands(): Command[] {
@@ -649,18 +633,20 @@ function Main() {
   }
 
   // Saved searches, and the splits of the inbox they make.
-  const { searches, shownSaved, saveSearches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, makeSplit, doneWithAll, saveSearch, openSaved, filterIn, whereOf, commands: searchCommands } = useSearches({
+  const saved = useSearches({
     show,
     leave: () => (setReading(false), calendar.close()),
     searchFor,
     markDone,
   })
+  const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch } = saved
 
-  const { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox } = appNavigation({
+  const nav = appNavigation({
     together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings,
   })
+  const { showLabel, dismissWarning, goTo, openSearch, openEvent, closeSearch, short, cycleInbox } = nav
 
   /** Runs a shortcut, by its ID in keys.ts; returns whether it was one here. One the palette has runs as it would. */
   function runShortcut(id: string): boolean {
@@ -675,8 +661,9 @@ function Main() {
   }
 
   // Windows of their own, and the links that open them; what waits for servers that can't be reached.
-  const { newWindow, linkOf, linkHere, openHereInWindow, commands: windowCommands } = windowLinks({ ...shared, view, search, current, calendarOn, calendarOpen, tasksOn, tasksOpen, peopleOn })
-  const { showWaiting, cancelReminder, waitingCommands } = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
+  const windows = windowLinks({ ...shared, view, search, current, calendarOn, calendarOpen, tasksOn, tasksOpen, peopleOn })
+  const { newWindow, openHereInWindow } = windows
+  const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
   // Folders of the user's own and of feeds, made, changed and deleted from ⌘K and the sidebar's menus.
   const folderOps = folderActions({ ...shared, folders, refreshFolders, view, setView, show, load, feedMenu: (path) => feedOps.feedMenu(path), importFolder, importInput, download })
@@ -761,18 +748,22 @@ function Main() {
         ? { label: t('New contact'), key: 'compose', icon: <UserPlus size={17} />, run: people.newContact }
         : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
-  const commands: Command[] = appCommands({
-    calendar, tasks, people, booking, searchCommands, feedOps, folderOps, compose, forwardAll, reply,
-    composeInWindow, templates, startFrom, composing, openKept, editScheduled, openThread, current, targets,
-    pickAll, oldestOnTop, isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, move,
-    unsubscribe, isMuted, toggleMute, spam, openInBrowser, print, saveEml, withFiles, saveAttachments, saveMbox,
-    importFolder, importInput, download, k, mailOnly, dictating, isFeed, answering, openSettings, windowCommands,
-    calendarOn, tasksOn, elsewhere, peopleOn, inContacts, openSearch, undoLast, inFeeds, labelling, viewRole,
-    listCommands, showOriginal, openConversationLength, refresh, saveSettings, feedOfView, sidebar, toggleSidebar,
-    rail, personThread, personVisible, shownPerson, pane, updateDispatch, makeDefaultMailApp, together, show,
-    desktop, settings, exposed, setBccRequest, bodies, setOverlay, setTouring, keptDrafts, scheduled, reminders,
-    setView, folders, accounts, reader, waitingCommands, cancelReminder, notify,
-  })
+  // A shortcut's first key, as the hints and the tours show it.
+  const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
+
+  // What the builders of the window take: the hooks' results, and what is worked out of them above.
+  const scope: AppScope = {
+    data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
+    people, booking, feedOps, folderOps,
+    accounts, accountsOf, answering, arrived, asking, bccRequest, besideList, collapse, cramped, dictating,
+    dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, hint, inContacts, inFeeds, isFeed, kb,
+    labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
+    openConversationLength, openMail, pane, panelMax, peopleOn, picked, rail, readOnOpen, reader, refresh,
+    removeInvite, room, safetyVersion, sash, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
+    setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
+    toggleSidebar, touring, tourLive, trust,
+  }
+  const commands: Command[] = appCommands(scope)
   commandsRef.current = commands
 
   const messageList = appList({
@@ -791,34 +782,7 @@ function Main() {
     search,
     searches: searches.length,
   }
-  // A shortcut's first key, as the hints and the tours show it.
-  const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
-  const overlays = appOverlays({
-    touring, setTouring, openSettings, kb, settings, calendarOn, tasksOn, tourLive, peopleOn, pane, saveSettings,
-    folderOps, desktop, makeDefaultMailApp, overlay, commands, setOverlay, feedOps, tasks, confirmed, move, people,
-    calendar, bookable, accounts, booking, notify, accountsOf, reply, folders, inboxView, makeSplit, searches,
-    openFound, openAtLogin, updateDispatch, appearance, saveAccount, refreshAccounts, templates, saveWriting,
-    setTemplates, setSettings, identities, saveIdentities, refreshFolders, refreshUnread, inFeeds, load, whereOf,
-    saveSearches, filterIn, splitsShown, bodies, refreshTemplates, filesOver, importFolder, importInput,
-    importFiles, composing, saveTemplate, closed, send, isFeed, isDoneless, sendAndDone, sendLater, closeComposer,
-    openWindow, bccRequest, setExposed, toast, setToast, undoLast, rowMenu, closeRowMenu,
-  })
+  const overlays = appOverlays({ ...scope, commands })
 
-  return appLayout({
-    keymap, sizeOf, dropping, listWidth, listHeight, sidebar, accounts, folders, unread, outbox, waitingCommands,
-    showWaiting, settings, feedUnread, draftCounts, splitsShown, view, inboxView, together, saveSidebar, show,
-    collapse, openSettings, folderOps, desktop, linkOf, newWindow, setOverlay, feedOps, calendarOn, peopleOn,
-    calendarOpen, calendar, tasksOn, tasksOpen, taskData, tasks, toggleSidebar, overlay, rail, takesThreads,
-    dropThreads, searches, splitUnread, sash, setDragged, k, search, title, subtitle, elsewhere, openThread, lone,
-    setReading, mailOnly, isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead,
-    chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spamLabel, spam, reply, answering,
-    inContacts, picked, all, threads, pickAll, setChecked, gathering, current, viewRole, listed, marksRead,
-    labelling, index, unloaded, step, hasMore, personThread, personVisible, people, searchText, setSearchText,
-    asking, shownSaved, inFeeds, searchAsSaid, searchTyped, openSaved, saveSearch, splitOff, closeSearch,
-    openSearch, linkHere, openHereInWindow, fresh, measureRoom, besideList, pane, measured, cramped, squeezed,
-    messageList, room, saveSettings, calendarView, bookable, tasksView, startAt, shownConversation, outgoingOf,
-    identities, bodies, safetyVersion, dismissWarning, shownLabels, openConversation, showLabel, isFeed, reader,
-    readOnOpen, trust, editDraft, discardDrafts, quickLook, saveAttachments, isMe, removeInvite, unsubscribe,
-    openPage, openMail, kb, arrived, shownPerson, panelMax, dayShown, setDayShown, hint, overlays,
-  })
+  return appLayout({ ...scope, messageList, overlays })
 }

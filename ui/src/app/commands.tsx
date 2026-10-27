@@ -1,45 +1,39 @@
 // ⌘K’s commands: every one the palette lists, by what is shown and what can be done to it, as App hands them its state.
-import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { accountName, CONTACTS, FEEDS, mboxUrl, type Account, type Folder, type KeptDraft, type ListOrder, type Person, type Reminder, type Scheduled, type Settings, type Summary } from '../api'
+import { accountName, CONTACTS, FEEDS, mboxUrl, type ListOrder, type Summary } from '../api'
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
-import { TOURS, type TourName } from '../components/Tour'
+import { TOURS } from '../components/Tour'
 import { t, tn } from '../i18n'
-import type { Bodies } from '../mail/bodies'
 import { copyCode } from '../mail/Code'
 import { folderName, roleName } from '../mail/folders'
-import type { ReaderControl } from '../mail/Reader'
-import { TOGETHER, type View } from '../mail/Sidebar'
-import type { Thread } from '../mail/threads'
+import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
-import type { Section } from '../settings/Settings'
-import { feedActions } from './feeds'
-import { folderActions } from './folders'
-import { timeOf, type Desktop, type Overlay } from './shared'
+import { timeOf } from './shared'
 import { SIDEBAR_RAIL } from './sizes'
-import { useBooking } from './useBooking'
-import { useCalendar } from './useCalendar'
-import { useCompose, type Answering } from './useCompose'
-import { useMailFiles } from './useMailFiles'
-import { useMailList } from './useMailList'
-import { usePeople } from './usePeople'
-import { useSearches } from './useSearches'
-import { useTasks } from './useTasks'
-import { useTriage } from './useTriage'
+import type { AppScope } from './scope'
 
 /** The commands for what shows and what is picked, each with its group, keys and what it does. */
-export function appCommands(scope: CommandScope): Command[] {
+export function appCommands(scope: AppScope): Command[] {
+  const { calendar, tasks, people, booking, feedOps, folderOps } = scope
+  const { compose, forwardAll, reply, composeInWindow, templates, startFrom, composing, openKept, editScheduled } = scope.composer
+  const { openThread, current, targets, pickAll, oldestOnTop } = scope.list
+  const { isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, move, unsubscribe, isMuted, toggleMute, spam, openInBrowser } = scope.triage
+  const { print, saveEml, withFiles, saveAttachments, saveMbox, importFolder, importInput, download } = scope.files
+  const { k, saveSettings, desktop, settings, bodies, keptDrafts, scheduled, reminders, folders, notify } = scope.data
+  const { openSettings, undoLast, setOverlay } = scope.screen
+  const { setView, viewRole } = scope.looking
+  const { updateDispatch, makeDefaultMailApp } = scope.settingsOps
+  const { waitingCommands, cancelReminder } = scope.outboxOps
+  const { commands: searchCommands } = scope.saved
+  const { commands: windowCommands } = scope.windows
+  const { openSearch } = scope.nav
+  const { calendarOn } = calendar
+  const { tasksOn } = tasks
+  const { personThread, personVisible, shownPerson } = people
   const {
-    calendar, tasks, people, booking, searchCommands, feedOps, folderOps, compose, forwardAll, reply,
-    composeInWindow, templates, startFrom, composing, openKept, editScheduled, openThread, current, targets,
-    pickAll, oldestOnTop, isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, move,
-    unsubscribe, isMuted, toggleMute, spam, openInBrowser, print, saveEml, withFiles, saveAttachments, saveMbox,
-    importFolder, importInput, download, k, mailOnly, dictating, isFeed, answering, openSettings, windowCommands,
-    calendarOn, tasksOn, elsewhere, peopleOn, inContacts, openSearch, undoLast, inFeeds, labelling, viewRole,
-    listCommands, showOriginal, openConversationLength, refresh, saveSettings, feedOfView, sidebar, toggleSidebar,
-    rail, personThread, personVisible, shownPerson, pane, updateDispatch, makeDefaultMailApp, together, show,
-    desktop, settings, exposed, setBccRequest, bodies, setOverlay, setTouring, keptDrafts, scheduled, reminders,
-    setView, folders, accounts, reader, waitingCommands, cancelReminder, notify
+    accounts, mailOnly, dictating, isFeed, answering, elsewhere, peopleOn, inContacts, inFeeds, labelling, listCommands, showOriginal,
+    openConversationLength, refresh, feedOfView, sidebar, toggleSidebar, rail, pane, together, show, exposed,
+    setBccRequest, setTouring, reader,
   } = scope
   // The one-time code of the message read, or else the newest in the conversation that brings one.
   const code = () => {
@@ -317,71 +311,4 @@ export function appCommands(scope: CommandScope): Command[] {
       run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
     })),
   ])
-}
-
-/** What the commands take of App: what its hooks give, as they give it, and its own state and doings. */
-export type CommandScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'forwardAll' | 'reply' | 'composeInWindow' | 'templates' | 'startFrom' | 'composing' | 'openKept' | 'editScheduled'> &
-  Pick<ReturnType<typeof useMailList>, 'openThread' | 'current' | 'targets' | 'pickAll' | 'oldestOnTop'> &
-  Pick<ReturnType<typeof useTriage>, 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'move' | 'unsubscribe' | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser'> &
-  Pick<ReturnType<typeof useMailFiles>, 'print' | 'saveEml' | 'withFiles' | 'saveAttachments' | 'saveMbox' | 'importFolder' | 'importInput' | 'download'> &
-  {
-  // useSearches' `commands`, as App names it.
-  searchCommands: ReturnType<typeof useSearches>['commands']
-  calendar: ReturnType<typeof useCalendar>
-  tasks: ReturnType<typeof useTasks>
-  people: ReturnType<typeof usePeople>
-  booking: ReturnType<typeof useBooking>
-  feedOps: ReturnType<typeof feedActions>
-  folderOps: ReturnType<typeof folderActions>
-  k: (id: string) => string
-  mailOnly: boolean
-  dictating: boolean
-  isFeed: (t: Thread) => boolean
-  answering: () => Answering | undefined
-  openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings'; }>['start']) => void
-  windowCommands: () => Command[]
-  calendarOn: boolean
-  tasksOn: boolean
-  elsewhere: boolean
-  peopleOn: boolean
-  inContacts: boolean
-  openSearch: () => void
-  undoLast: () => Promise<void>
-  inFeeds: boolean
-  labelling: boolean
-  viewRole: string | null
-  listCommands: () => Command[]
-  showOriginal: () => void
-  openConversationLength: number
-  refresh: () => Promise<void>
-  saveSettings: (changes: Partial<Settings>) => void
-  feedOfView: Folder | undefined
-  sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; addDismissed?: boolean; }
-  toggleSidebar: () => void | true
-  rail: boolean
-  personThread: Thread | null
-  personVisible: boolean
-  shownPerson: Person | undefined
-  pane: "below" | "off" | "right"
-  updateDispatch: (action: 'check' | 'install') => Promise<void>
-  makeDefaultMailApp: () => Promise<void>
-  together: boolean
-  show: (next: View) => void
-  desktop: Desktop
-  settings: Settings
-  exposed: boolean
-  setBccRequest: Dispatch<SetStateAction<number>>
-  bodies: Bodies
-  setOverlay: Dispatch<SetStateAction<Overlay>>
-  setTouring: Dispatch<SetStateAction<TourName | null>>
-  keptDrafts: KeptDraft[]
-  scheduled: Scheduled
-  reminders: Reminder[]
-  setView: Dispatch<SetStateAction<View>>
-  folders: Record<string, Folder[]>
-  accounts: Account[]
-  reader: RefObject<ReaderControl | null>
-  waitingCommands: () => (Command & { accountId?: string; })[]
-  cancelReminder: (id: string) => void
-  notify: (text: string) => void
 }

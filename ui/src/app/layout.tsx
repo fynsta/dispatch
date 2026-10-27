@@ -1,64 +1,54 @@
 import { AppWindow, ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, ShieldAlert, Star, Tag, Trash2 } from 'lucide-react'
-import type { CSSProperties, DragEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
-import { FEEDS, type Account, type Folder, type Identity, type Invite, type Outbox, type Settings, type Sizes, type Summary, focusedWindow } from '../api'
+import { FEEDS, focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
 import { SearchField } from '../mail/SearchField'
 import { splitsIn, splittable, unreadIn } from '../mail/searches'
 import { Contacts } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
-import { Reader, type ReaderControl } from '../mail/Reader'
-import type { Section } from '../settings/Settings'
-import { Sidebar, type View } from '../mail/Sidebar'
+import { Reader } from '../mail/Reader'
+import { Sidebar } from '../mail/Sidebar'
 import { Sash } from '../components/Sash'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
-import type { Thread } from '../mail/threads'
 import { Action, fitting, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { dueCount } from '../tasks/tasks'
-import { feedActions } from './feeds'
-import { folderActions } from './folders'
-import { outboxActions } from './outbox'
-import { labelsOn, type Desktop, type Overlay } from './shared'
+import { labelsOn } from './shared'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIDEBAR_RAIL, SIDEBAR_SNAP, TASK_DETAIL_WIDTH } from './sizes'
-import { useBooking } from './useBooking'
-import { useCalendar } from './useCalendar'
-import { useCompose } from './useCompose'
-import { useMailFiles } from './useMailFiles'
-import { useMailList } from './useMailList'
-import { usePeople } from './usePeople'
-import { useSearches } from './useSearches'
-import { mailOf, useTasks } from './useTasks'
-import { useTriage } from './useTriage'
-import { windowLinks } from './windows'
+import { mailOf } from './useTasks'
+import type { AppScope } from './scope'
 import type * as React from 'react'
-import type { Keymap } from '../keys'
-import type { Bodies } from '../mail/bodies'
-import type { Answering } from './useCompose'
 
 /**
  * The window: the sidebar, the list and what is read beside or below it, the calendar, Tasks or People in their place,
  * the panels at the side, the sashes between them, and over it all `overlays`.
  */
 export function appLayout(scope: AppLayoutScope) {
+  const { folderOps, feedOps, calendar, tasks, people } = scope
+  const { keymap, folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop, k, saveSettings, identities, bodies } = scope.data
+  const { setOverlay, openSettings, overlay } = scope.screen
+  const { view, search, viewRole, searchText, setSearchText } = scope.looking
+  const { openThread, setReading, all, threads, pickAll, setChecked, gathering, current, index, unloaded, step, hasMore, openConversation } = scope.list
+  const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
+  const { takesThreads, dropThreads, isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spam, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
+  const { quickLook, saveAttachments } = scope.files
+  const { splitsShown, inboxView, searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
+  const { searchAsSaid, searchTyped, closeSearch, openSearch, dismissWarning, showLabel } = scope.nav
+  const { linkOf, newWindow, linkHere, openHereInWindow } = scope.windows
+  const { waitingCommands, showWaiting } = scope.outboxOps
+  const { calendarOn, calendarOpen, calendarView, dayShown, setDayShown } = calendar
+  const { tasksOn, tasksOpen, taskData, tasksView } = tasks
+  const { personThread, personVisible, isMe, shownPerson } = people
+  const { bookable } = scope.booking
   const {
-    keymap, sizeOf, dropping, listWidth, listHeight, sidebar, accounts, folders, unread, outbox, waitingCommands,
-    showWaiting, settings, feedUnread, draftCounts, splitsShown, view, inboxView, together, saveSidebar, show,
-    collapse, openSettings, folderOps, desktop, linkOf, newWindow, setOverlay, feedOps, calendarOn, peopleOn,
-    calendarOpen, calendar, tasksOn, tasksOpen, taskData, tasks, toggleSidebar, overlay, rail, takesThreads,
-    dropThreads, searches, splitUnread, sash, setDragged, k, search, title, subtitle, elsewhere, openThread, lone,
-    setReading, mailOnly, isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead,
-    chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spamLabel, spam, reply, answering,
-    inContacts, picked, all, threads, pickAll, setChecked, gathering, current, viewRole, listed, marksRead,
-    labelling, index, unloaded, step, hasMore, personThread, personVisible, people, searchText, setSearchText,
-    asking, shownSaved, inFeeds, searchAsSaid, searchTyped, openSaved, saveSearch, splitOff, closeSearch,
-    openSearch, linkHere, openHereInWindow, fresh, measureRoom, besideList, pane, measured, cramped, squeezed,
-    messageList, room, saveSettings, calendarView, bookable, tasksView, startAt, shownConversation, outgoingOf,
-    identities, bodies, safetyVersion, dismissWarning, shownLabels, openConversation, showLabel, isFeed, reader,
-    readOnOpen, trust, editDraft, discardDrafts, quickLook, saveAttachments, isMe, removeInvite, unsubscribe,
-    openPage, openMail, kb, arrived, shownPerson, panelMax, dayShown, setDayShown, hint, overlays
+    accounts, sizeOf, dropping, listWidth, listHeight, sidebar, together, saveSidebar, show, collapse, peopleOn, toggleSidebar,
+    rail, sash, setDragged, title, subtitle, elsewhere, lone, mailOnly, spamLabel, answering, inContacts, picked,
+    listed, marksRead, labelling, asking, inFeeds, fresh, measureRoom, besideList, pane, measured, cramped, squeezed,
+    messageList, room, startAt, safetyVersion, isFeed, reader, readOnOpen, trust, removeInvite, openMail, kb, arrived,
+    panelMax, hint, overlays,
   } = scope
   return (
     <Keys.Provider value={keymap}>
@@ -495,156 +485,5 @@ export function appLayout(scope: AppLayoutScope) {
   )
 }
 
-export type AppLayoutScope = {
-  keymap: Keymap
-  sizeOf: (name: keyof Sizes) => number
-  dropping: { onDragOver: (e: DragEvent) => void; onDragLeave: (e: DragEvent) => void | false; onDrop: (e: DragEvent) => void; }
-  listWidth: number
-  listHeight: number
-  sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; addDismissed?: boolean; }
-  accounts: Account[]
-  folders: Record<string, Folder[]>
-  unread: Record<string, number>
-  outbox: Outbox
-  waitingCommands: ReturnType<typeof outboxActions>['waitingCommands']
-  showWaiting: ReturnType<typeof outboxActions>['showWaiting']
-  settings: Settings
-  feedUnread: Record<string, number>
-  draftCounts: Record<string, number>
-  splitsShown: ReturnType<typeof useSearches>['splitsShown']
-  view: View
-  inboxView: ReturnType<typeof useSearches>['inboxView']
-  together: boolean
-  saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
-  show: (next: View) => void
-  collapse: (id: string) => void
-  openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings'; }>['start']) => void
-  folderOps: ReturnType<typeof folderActions>
-  desktop: Desktop
-  linkOf: ReturnType<typeof windowLinks>['linkOf']
-  newWindow: ReturnType<typeof windowLinks>['newWindow']
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
-  feedOps: ReturnType<typeof feedActions>
-  calendarOn: ReturnType<typeof useCalendar>['calendarOn']
-  peopleOn: boolean
-  calendarOpen: ReturnType<typeof useCalendar>['calendarOpen']
-  calendar: ReturnType<typeof useCalendar>
-  tasksOn: ReturnType<typeof useTasks>['tasksOn']
-  tasksOpen: ReturnType<typeof useTasks>['tasksOpen']
-  taskData: ReturnType<typeof useTasks>['taskData']
-  tasks: ReturnType<typeof useTasks>
-  toggleSidebar: () => void | true
-  overlay: Overlay
-  rail: boolean
-  takesThreads: ReturnType<typeof useTriage>['takesThreads']
-  dropThreads: ReturnType<typeof useTriage>['dropThreads']
-  searches: ReturnType<typeof useSearches>['searches']
-  splitUnread: Record<string, Record<string, number>>
-  sash: (name: keyof Sizes, max?: number) => { min: number; max: number; onSize: (size: number | null) => void; onDone: (size: number | null) => void; }
-  setDragged: React.Dispatch<React.SetStateAction<Sizes>>
-  k: (id: string) => string
-  search: string
-  title: string
-  subtitle: string
-  elsewhere: boolean
-  openThread: ReturnType<typeof useMailList>['openThread']
-  lone: boolean
-  setReading: ReturnType<typeof useMailList>['setReading']
-  mailOnly: boolean
-  isDoneless: ReturnType<typeof useTriage>['isDoneless']
-  markDone: ReturnType<typeof useTriage>['markDone']
-  mayMove: ReturnType<typeof useTriage>['mayMove']
-  remove: ReturnType<typeof useTriage>['remove']
-  snoozesHere: ReturnType<typeof useTriage>['snoozesHere']
-  snooze: ReturnType<typeof useTriage>['snooze']
-  mayMark: ReturnType<typeof useTriage>['mayMark']
-  star: ReturnType<typeof useTriage>['star']
-  toggleRead: ReturnType<typeof useTriage>['toggleRead']
-  chooseFolder: ReturnType<typeof useTriage>['chooseFolder']
-  isGmail: ReturnType<typeof useTriage>['isGmail']
-  chooseLabels: ReturnType<typeof useTriage>['chooseLabels']
-  isMuted: ReturnType<typeof useTriage>['isMuted']
-  isShared: ReturnType<typeof useTriage>['isShared']
-  toggleMute: ReturnType<typeof useTriage>['toggleMute']
-  spamLabel: string
-  spam: ReturnType<typeof useTriage>['spam']
-  reply: ReturnType<typeof useCompose>['reply']
-  answering: () => Answering | undefined
-  inContacts: boolean
-  picked: number
-  all: ReturnType<typeof useMailList>['all']
-  threads: ReturnType<typeof useMailList>['threads']
-  pickAll: ReturnType<typeof useMailList>['pickAll']
-  setChecked: ReturnType<typeof useMailList>['setChecked']
-  gathering: ReturnType<typeof useMailList>['gathering']
-  current: ReturnType<typeof useMailList>['current']
-  viewRole: string | null
-  listed: Thread[]
-  marksRead: boolean
-  labelling: boolean
-  index: ReturnType<typeof useMailList>['index']
-  unloaded: ReturnType<typeof useMailList>['unloaded']
-  step: ReturnType<typeof useMailList>['step']
-  hasMore: ReturnType<typeof useMailList>['hasMore']
-  personThread: ReturnType<typeof usePeople>['personThread']
-  personVisible: ReturnType<typeof usePeople>['personVisible']
-  people: ReturnType<typeof usePeople>
-  searchText: string | null
-  setSearchText: React.Dispatch<React.SetStateAction<string | null>>
-  asking: boolean
-  shownSaved: ReturnType<typeof useSearches>['shownSaved']
-  inFeeds: boolean
-  searchAsSaid: (text: string) => Promise<void>
-  searchTyped: (query: string) => void
-  openSaved: ReturnType<typeof useSearches>['openSaved']
-  saveSearch: ReturnType<typeof useSearches>['saveSearch']
-  splitOff: ReturnType<typeof useSearches>['splitOff']
-  closeSearch: () => void
-  openSearch: () => void
-  linkHere: ReturnType<typeof windowLinks>['linkHere']
-  openHereInWindow: ReturnType<typeof windowLinks>['openHereInWindow']
-  fresh: { label: string; key: string; icon: React.JSX.Element; run: () => void; }
-  measureRoom: (el: HTMLDivElement | null) => void
-  besideList: boolean
-  pane: "below" | "off" | "right"
-  measured: boolean
-  cramped: boolean
-  squeezed: boolean
-  messageList: React.JSX.Element
-  room: { width: number; height: number; }
-  saveSettings: (changes: Partial<Settings>) => void
-  calendarView: ReturnType<typeof useCalendar>['calendarView']
-  bookable: ReturnType<typeof useBooking>['bookable']
-  tasksView: ReturnType<typeof useTasks>['tasksView']
-  startAt: { thread: string; message: string; } | undefined
-  shownConversation: ReturnType<typeof useCompose>['shownConversation']
-  outgoingOf: ReturnType<typeof useCompose>['outgoingOf']
-  identities: Record<string, Identity[]>
-  bodies: Bodies
-  safetyVersion: number
-  dismissWarning: (how: { messageId: string; } | { sender: string; }) => void
-  shownLabels: ReturnType<typeof useTriage>['shownLabels']
-  openConversation: ReturnType<typeof useMailList>['openConversation']
-  showLabel: (accountId: string, path: string) => void
-  isFeed: (t: Thread) => boolean
-  reader: React.RefObject<ReaderControl | null>
-  readOnOpen: (summary: Summary) => void
-  trust: (address: string) => void
-  editDraft: ReturnType<typeof useCompose>['editDraft']
-  discardDrafts: ReturnType<typeof useTriage>['discardDrafts']
-  quickLook: ReturnType<typeof useMailFiles>['quickLook']
-  saveAttachments: ReturnType<typeof useMailFiles>['saveAttachments']
-  isMe: ReturnType<typeof usePeople>['isMe']
-  removeInvite: (invite: Invite) => void
-  unsubscribe: ReturnType<typeof useTriage>['unsubscribe']
-  openPage: ReturnType<typeof useTriage>['openPage']
-  openMail: (messageId: string, accountId?: string, split?: string) => void
-  kb: (id: string) => "" | React.JSX.Element
-  arrived: boolean
-  shownPerson: ReturnType<typeof usePeople>['shownPerson']
-  panelMax: number | undefined
-  dayShown: ReturnType<typeof useCalendar>['dayShown']
-  setDayShown: ReturnType<typeof useCalendar>['setDayShown']
-  hint: (label: string, ...ids: string[]) => false | React.JSX.Element
-  overlays: React.JSX.Element
-}
+/** What the layout takes: App's scope, the list it made and the overlays over the window. */
+export type AppLayoutScope = AppScope & { messageList: React.JSX.Element; overlays: React.JSX.Element }

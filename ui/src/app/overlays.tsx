@@ -1,4 +1,3 @@
-import type { AccountChanges } from '../settings/AccountSettings'
 import { SaveContactAccess } from '../people/SaveContact'
 import { NewContactSheet } from '../people/NewContact'
 import { Accounts } from '../settings/Accounts'
@@ -7,7 +6,6 @@ import { t, tn } from '../i18n'
 import { CalendarSettings, SubscribeCalendar } from '../calendar/Calendars'
 import { AddressBookSettings } from '../people/AddressBooks'
 import { Availability } from '../calendar/Availability'
-import type { Account, Draft, Folder, Found, Identity, Saved, Settings } from '../api'
 import { Composer } from '../compose/Composer'
 import { SearchSettings } from '../settings/SearchSettings'
 import { SplitSheet } from '../mail/Splits'
@@ -17,7 +15,7 @@ import { IdentitySettings } from '../settings/Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from '../settings/Mailbox'
 import { Confirm } from '../components/Confirm'
 import { Palette, type Command } from '../components/Palette'
-import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from '../settings/Settings'
+import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings } from '../settings/Settings'
 import { ServerSettings } from '../settings/ServerSettings'
 import { BookingSettings } from '../calendar/BookingSettings'
 import { ShortcutSettings } from '../settings/KeySettings'
@@ -26,43 +24,34 @@ import { ContextMenu } from '../components/ContextMenu'
 import { Source } from '../mail/Source'
 import { Subscribe } from '../mail/Subscribe'
 import { MAIL_ACCEPT } from '../mail/mailfiles'
-import { shown } from '../keys'
 import { mac } from '../platform'
-import type { Thread } from '../mail/threads'
 import { Tooltip } from '../components/Tooltip'
 import { Tour } from '../components/Tour'
 import { When } from '../components/When'
 import { WritingSettings } from '../settings/Writing'
 import { TaskListSettings } from '../tasks/TaskLists'
-import { feedActions } from './feeds'
-import { ClearTrash, folderActions } from './folders'
-import type { Desktop, Overlay } from './shared'
-import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour, type Live } from './tours'
-import { useBooking } from './useBooking'
-import { useCalendar } from './useCalendar'
-import { useCompose } from './useCompose'
-import { useMailFiles } from './useMailFiles'
-import { useMailList } from './useMailList'
-import { usePeople } from './usePeople'
-import { useSearches } from './useSearches'
-import { useTasks } from './useTasks'
-import { useTriage } from './useTriage'
-import type * as React from 'react'
-import type { Appearance } from '../mail/appearance'
-import type { Bodies } from '../mail/bodies'
-import type { TourName } from '../components/Tour'
+import { ClearTrash } from './folders'
+import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
+import type { AppScope } from './scope'
 
 /** Over the window: the tours, the palette and the sheets, the composer, a dropped file, the toast and menus. */
 export function appOverlays(scope: AppOverlaysScope) {
+  const { folderOps, feedOps, tasks, people, calendar, booking, commands } = scope
+  const { confirmed, move, isDoneless, rowMenu, closeRowMenu } = scope.triage
+  const { templates, setTemplates, refreshTemplates, saveTemplate, composing, closed, send, sendLater, closeComposer, openWindow } = scope.composer
+  const { inboxView, makeSplit, searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
+  const { importFolder, importInput, importFiles } = scope.files
+  const { settings, desktop, folders, notify, setSettings, saveSettings, identities, bodies, toast, setToast, refreshAccounts, refreshFolders, refreshUnread } = scope.data
+  const { overlay, setOverlay, openSettings, undoLast } = scope.screen
+  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = scope.settingsOps
+  const { openFound } = scope.nav
+  const { load } = scope.list
+  const { calendarOn } = calendar
+  const { tasksOn } = tasks
+  const { bookable } = booking
   const {
-    touring, setTouring, openSettings, kb, settings, calendarOn, tasksOn, tourLive, peopleOn, pane, saveSettings,
-    folderOps, desktop, makeDefaultMailApp, overlay, commands, setOverlay, feedOps, tasks, confirmed, move, people,
-    calendar, bookable, accounts, booking, notify, accountsOf, reply, folders, inboxView, makeSplit, searches,
-    openFound, openAtLogin, updateDispatch, appearance, saveAccount, refreshAccounts, templates, saveWriting,
-    setTemplates, setSettings, identities, saveIdentities, refreshFolders, refreshUnread, inFeeds, load, whereOf,
-    saveSearches, filterIn, splitsShown, bodies, refreshTemplates, filesOver, importFolder, importInput,
-    importFiles, composing, saveTemplate, closed, send, isFeed, isDoneless, sendAndDone, sendLater, closeComposer,
-    openWindow, bccRequest, setExposed, toast, setToast, undoLast, rowMenu, closeRowMenu
+    accounts, touring, setTouring, kb, tourLive, peopleOn, pane, accountsOf, inFeeds, filesOver, isFeed, sendAndDone,
+    bccRequest, setExposed,
   } = scope
   return (
     <>
@@ -361,81 +350,5 @@ export function appOverlays(scope: AppOverlaysScope) {
   )
 }
 
-export type AppOverlaysScope = {
-  touring: TourName | null
-  setTouring: React.Dispatch<React.SetStateAction<"ai" | "people" | "planning" | "search" | "triage" | "window" | "writing" | "yours" | null>>
-  openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings'; }>['start']) => void
-  kb: (id: string) => "" | React.JSX.Element
-  settings: Settings
-  calendarOn: ReturnType<typeof useCalendar>['calendarOn']
-  tasksOn: ReturnType<typeof useTasks>['tasksOn']
-  tourLive: Live
-  peopleOn: boolean
-  pane: "below" | "off" | "right"
-  saveSettings: (changes: Partial<Settings>) => void
-  folderOps: ReturnType<typeof folderActions>
-  desktop: Desktop
-  makeDefaultMailApp: () => Promise<void>
-  overlay: Overlay
-  commands: Command[]
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
-  feedOps: ReturnType<typeof feedActions>
-  tasks: ReturnType<typeof useTasks>
-  confirmed: ReturnType<typeof useTriage>['confirmed']
-  move: ReturnType<typeof useTriage>['move']
-  people: ReturnType<typeof usePeople>
-  calendar: ReturnType<typeof useCalendar>
-  bookable: ReturnType<typeof useBooking>['bookable']
-  accounts: Account[]
-  booking: ReturnType<typeof useBooking>
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  accountsOf: (ids: string[]) => Account[]
-  reply: ReturnType<typeof useCompose>['reply']
-  folders: Record<string, Folder[]>
-  inboxView: ReturnType<typeof useSearches>['inboxView']
-  makeSplit: ReturnType<typeof useSearches>['makeSplit']
-  searches: ReturnType<typeof useSearches>['searches']
-  openFound: (found: Found) => void
-  openAtLogin: (on: boolean) => Promise<void>
-  updateDispatch: (action: 'check' | 'install') => Promise<void>
-  appearance: Appearance
-  saveAccount: (id: string, { account, signature }: AccountChanges) => Promise<void>
-  refreshAccounts: () => Promise<void>
-  templates: ReturnType<typeof useCompose>['templates']
-  saveWriting: (changes: Pick<Settings, 'signatures' | 'snippets'>) => void
-  setTemplates: ReturnType<typeof useCompose>['setTemplates']
-  setSettings: React.Dispatch<React.SetStateAction<Settings>>
-  identities: Record<string, Identity[]>
-  saveIdentities: (changes: Pick<Settings, 'identities' | 'signatures'>) => void
-  refreshFolders: () => Promise<{ [k: string]: Folder[]; }>
-  refreshUnread: () => void
-  inFeeds: boolean
-  load: ReturnType<typeof useMailList>['load']
-  whereOf: ReturnType<typeof useSearches>['whereOf']
-  saveSearches: ReturnType<typeof useSearches>['saveSearches']
-  filterIn: ReturnType<typeof useSearches>['filterIn']
-  splitsShown: ReturnType<typeof useSearches>['splitsShown']
-  bodies: Bodies
-  refreshTemplates: ReturnType<typeof useCompose>['refreshTemplates']
-  filesOver: "compose" | "import" | null
-  importFolder: ReturnType<typeof useMailFiles>['importFolder']
-  importInput: ReturnType<typeof useMailFiles>['importInput']
-  importFiles: ReturnType<typeof useMailFiles>['importFiles']
-  composing: ReturnType<typeof useCompose>['composing']
-  saveTemplate: ReturnType<typeof useCompose>['saveTemplate']
-  closed: ReturnType<typeof useCompose>['closed']
-  send: ReturnType<typeof useCompose>['send']
-  isFeed: (t: Thread) => boolean
-  isDoneless: ReturnType<typeof useTriage>['isDoneless']
-  sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
-  sendLater: ReturnType<typeof useCompose>['sendLater']
-  closeComposer: ReturnType<typeof useCompose>['closeComposer']
-  openWindow: ReturnType<typeof useCompose>['openWindow']
-  bccRequest: number
-  setExposed: React.Dispatch<React.SetStateAction<boolean>>
-  toast: { text: string; undo?: boolean; } | null
-  setToast: React.Dispatch<React.SetStateAction<{ text: string; undo?: boolean; } | null>>
-  undoLast: () => Promise<void>
-  rowMenu: ReturnType<typeof useTriage>['rowMenu']
-  closeRowMenu: ReturnType<typeof useTriage>['closeRowMenu']
-}
+/** What the overlays take: App's scope, and the palette's commands built from it. */
+export type AppOverlaysScope = AppScope & { commands: Command[] }
