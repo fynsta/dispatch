@@ -183,7 +183,6 @@ function mailSource(account) {
         !deceptive.length &&
         !unsafeLinks.length &&
         actionOf(parsed.html, people(parsed.from)[0]?.address)
-      const code = !hints.length && !deceptive.length && !unsafeLinks.length && codeOf(parsed)
       const trusted = !hints.length && !deceptive.length && !unsafeLinks.length
       const passes = trusted ? await passesOf(parsed.attachments) : []
       const flights = trusted
@@ -208,6 +207,7 @@ function mailSource(account) {
             [],
           )
         : []
+      const code = trusted && !flights.length && !hotels.length && codeOf(parsed)
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
       const asksReceipt =
@@ -263,7 +263,7 @@ function mailSource(account) {
         ...(parsed.offline && { offline: true }),
         // The page it points to, as Gmail's buttons do; never beside reasons to distrust it. See actions.js.
         ...(action && { action }),
-        // The one-time code it brings, to copy; never beside reasons to distrust it. See codes.js.
+        // The one-time code it brings, to copy; never beside a booking or reasons to distrust it. See codes.js.
         ...(code && { code }),
         // The flights it books, with their events in the calendars; never beside reasons to distrust it. See flights.js.
         ...(flights.length && { flights }),

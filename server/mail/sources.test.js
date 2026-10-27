@@ -1,6 +1,6 @@
 // Opening a message when the server answers but won't send it, as Gmail hangs up on some ("BYE System Error"): from the
 // copy where it has the message's text or HTML, else saying why in words.
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
@@ -47,6 +47,24 @@ describe('a message sent on behalf of another address', () => {
 })
 
 describe('a message that brings a one-time code', () => {
+  it('leaves a hotel booking’s PIN in the message instead of offering a separate code card', async () => {
+    const body = readFileSync(new URL('../../test/hotels/booking-confirmed.html', import.meta.url), 'utf8')
+    const { subject, sent, hotels } = JSON.parse(readFileSync(new URL('../../test/hotels/booking-confirmed.json', import.meta.url), 'utf8'))
+    host.add('INBOX', { from: 'Booking <bookings@acme.de>', subject, date: sent, contentType: 'text/html; charset=utf-8', body })
+    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    expect(message.hotels).toEqual(hotels)
+    expect(message.html).toContain('PIN: 4417')
+    expect(message.code).toBeUndefined()
+  })
+
+  it('leaves a flight’s confirmation code with its booking', async () => {
+    host.add('INBOX', { from: 'Airline <bookings@acme.de>', subject: 'Your flight', body: 'Your confirmation code: X7K2PQ\nLX 1902\nZRH\nFCO\n20 November 2026' })
+    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    expect(message.flights).toMatchObject([{ airline: 'LX', number: '1736', departs: '2026-11-20' }])
+    expect(message.text).toContain('X7K2PQ')
+    expect(message.code).toBeUndefined()
+  })
+
   it('says its code, from its HTML where it has no text', async () => {
     host.add('INBOX', { from: 'Acme <accounts@acme.de>', subject: 'Your sign-in code', contentType: 'text/html; charset=utf-8', body: '<h2>Sign in</h2><p>Use this code to finish signing in.</p><p style="font-size:32px">724403</p><p>© 2026 Acme</p>' })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', subject: 'Offsite', body: 'Room 4021 at 1400.' })
