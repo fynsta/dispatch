@@ -382,13 +382,13 @@ export function App() {
   const { isMe, personThread, shownPerson, personVisible } = people
 
   const refreshScheduled = useCallback(() => {
-    api<Scheduled>('scheduled')
+    call('GET /api/scheduled')
       .then(setScheduled)
       .catch(() => {})
     api<KeptDraft[]>('kept')
       .then(setKeptDrafts)
       .catch(() => {})
-    api<Reminder[]>('reminders')
+    call('GET /api/reminders')
       .then(setReminders)
       .catch(() => {})
   }, [])

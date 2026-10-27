@@ -1,4 +1,4 @@
-import { api, type Outbox, type Scheduled } from '../api'
+import { api, call, type Outbox, type Scheduled } from '../api'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
@@ -69,7 +69,7 @@ export function outboxActions({
   }
 
   function cancelReminder(id: string) {
-    api('unremind', { id })
+    call('POST /api/unremind', { id })
       .then(() => notify(t('No longer waiting for a reply')))
       .catch((e) => notify(e.message))
       .finally(refreshScheduled)

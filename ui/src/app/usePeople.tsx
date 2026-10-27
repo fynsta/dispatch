@@ -540,7 +540,7 @@ export function usePeople({
         run: async () => {
           await unblockPerson(address, false)
           const { undo } = await moved
-          if (undo.length) await api('restore', { moves: undo })
+          if (undo.length) await call('POST /api/restore', { moves: undo })
           reload()
           notify(t('{name} is no longer blocked', { name }))
         },

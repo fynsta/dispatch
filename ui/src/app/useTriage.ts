@@ -12,7 +12,6 @@ import {
   type DraftReply,
   type Folder,
   type MailingList,
-  type Moved,
   type Muted,
   type Person,
   type Scheduled,
@@ -265,7 +264,7 @@ export function useTriage({
     // A muted mailing list takes the rest of its mail in the inbox with it, which the list then leaves out.
     const mailingList = muting && to.list ? { accountId: list[0].accountId, id: to.list.id, name: to.list.name } : undefined
     const request = snoozing
-      ? api<{ undo: Moved[] }>('snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
+      ? call('POST /api/snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
       : muting
         ? call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
             .then((r) => (mailingList && latestLoad.current('merge'), r))
@@ -280,7 +279,7 @@ export function useTriage({
         const { undo } = await request
         if (muting) await call('POST /api/unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
         if (!undo.length) return notify(t('That can’t be undone.'))
-        const { restored } = await api<{ restored: { accountId: string; folder: string; was: number; uid: number | null }[] }>('restore', { moves: undo })
+        const { restored } = await call('POST /api/restore', { moves: undo })
         const back = restored.flatMap((r) => {
           const m = gone.find((g) => g.accountId === r.accountId && g.folder === r.folder && g.uid === r.was)
           return m && r.uid ? [{ ...m, uid: r.uid, id: `${m.accountId}:${m.folder}:${r.uid}` }] : []
@@ -520,7 +519,7 @@ export function useTriage({
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       if (asksFirst(list, ...moveQuestion(list, { until: at }), () => pick(at))) return
       setChecked(new Set())
-      api('snooze', { threads: list.map(conversationOf), at: at.toISOString() })
+      call('POST /api/snooze', { threads: list.map(conversationOf), at: at.toISOString() })
         .then(() => notify(done))
         .catch((e) => notify(e.message))
     }

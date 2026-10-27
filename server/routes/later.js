@@ -7,7 +7,11 @@ import { sourceOf } from '../mail/sources.js'
 import { t } from '../words.js'
 import { couldNotDiscard, isTime, misfit, newestCopy, withRest } from './shared.js'
 
-/** What happens later: snoozing, sending later, reminders, and putting back what was done. */
+/**
+ * What happens later: snoozing, sending later, reminders, and putting back what was done.
+ * @param {import('../api/later.js').App} app
+ * @param {import('./shared.js').Context} context
+ */
 export function laterRoutes(app, { move }) {
   // This Mac's jobs, and those of the Dispatch server it is linked to.
   const allJobs = () => [...link.remoteJobs(), ...jobs()]

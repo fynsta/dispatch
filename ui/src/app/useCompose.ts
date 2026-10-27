@@ -323,7 +323,7 @@ export function useCompose({
         clearTimeout(timer)
         undone = true
         try {
-          if (handed) await api('unschedule', { id: going.key })
+          if (handed) await call('POST /api/unschedule', { id: going.key })
         } catch (e) {
           // It has gone already.
           return notify((e as Error).message)
@@ -380,7 +380,7 @@ export function useCompose({
   async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
     if (saving) draft = { ...draft, saved: await saving }
     try {
-      const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
+      const { id } = await call('POST /api/schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
       notify(t('Scheduled for {time}', { time: timeOf(at) }), true)
       if (draft.saved && viewRole === 'drafts') latestLoad.current()
@@ -401,7 +401,7 @@ export function useCompose({
   /** Takes a message off the schedule and back to the composer, to send it, schedule it again or keep it as a draft. */
   async function editScheduled(id: string) {
     try {
-      showDraft({ draft: await api<Draft>('unschedule', { id }) })
+      showDraft({ draft: await call('POST /api/unschedule', { id }) })
       notify(t('No longer scheduled'))
     } catch (e) {
       notify((e as Error).message)
