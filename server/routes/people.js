@@ -12,7 +12,7 @@ import { perAccount } from './shared.js'
 
 /**
  * People: contacts, pictures, the person panel, groups, blocking, address books and directories.
- * @param {any} app
+ * @param {import('../api/people.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function peopleRoutes(app, { broadcast }) {

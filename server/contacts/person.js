@@ -205,6 +205,10 @@ function contact(person, profile) {
   }
 }
 
+/**
+ * A message of the copy as the window lists it, without what only the panel reads of it.
+ * @returns {import('../api/mail.js').Summary}
+ */
 const strip = ({ files, zone, ...summary }) => summary
 
 /** The name given most often, or ''. */

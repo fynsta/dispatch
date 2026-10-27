@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type GroupAddress, type Person } from '../api'
+import { call, type GroupAddress, type Person } from '../api'
 import { t } from '../i18n'
 
 // The group addresses the server knows (see groups.js), fetched once and again after ten minutes, by address, or as new
@@ -16,7 +16,7 @@ export function loadGroupAddresses() {
   if (!known || known.at < Date.now() - 10 * 60_000) {
     known = {
       at: Date.now(),
-      list: api<GroupAddress[]>('group-addresses')
+      list: call('GET /api/group-addresses')
         .then((list) => new Map(list.map((g) => [g.address, g])))
         .catch(() => ((known = null), new Map())),
     }

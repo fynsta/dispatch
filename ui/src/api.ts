@@ -40,7 +40,7 @@ export type {
   Receipt,
   Summary,
 } from '../../server/api/mail.js'
-export type { AccountContacts, AddressBook, Contact, ContactGroup, Correspondent, DirectoryPerson, GroupAddress, GroupPlace, PersonFile, PersonInfo } from '../../server/api/people.js'
+export type { AccountContacts, AddressBook, Contact, ContactGroup, Correspondent, DirectoryPerson, GroupAddress, GroupPlace, NewAddressBook, PersonFile, PersonInfo } from '../../server/api/people.js'
 export type { Appearance, FeedClick, Notifications, SavedSearch, Settings, SettingsImported, Sizes, Snippet } from '../../server/api/settings.js'
 export type { GoneTask, ListFields, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../server/api/tasks.js'
 export type { Security } from '../../server/api/trust.js'

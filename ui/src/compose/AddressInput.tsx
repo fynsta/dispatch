@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { fold, variants } from '../../../server/fold.js'
-import { api, formatPerson, type Contact, type ContactGroup, type DirectoryPerson, type GroupAddress } from '../api'
+import { call, formatPerson, type Contact, type ContactGroup, type GroupAddress } from '../api'
 import { isAddress, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
@@ -34,7 +34,7 @@ function chipOf(entry: string) {
 let contacts: { at: number; list: Promise<Contact[]> } | null = null
 function loadContacts() {
   if (!contacts || contacts.at < Date.now() - 10 * 60_000) {
-    contacts = { at: Date.now(), list: api<Contact[]>('contacts').catch(() => ((contacts = null), [])) }
+    contacts = { at: Date.now(), list: call('GET /api/contacts').catch(() => ((contacts = null), [])) }
   }
   return contacts.list
 }
@@ -45,7 +45,7 @@ export const forgetGroups = () => void (groups = null)
 /** The contact groups, fetched once and again after ten minutes. */
 export function loadGroups() {
   if (!groups || groups.at < Date.now() - 10 * 60_000) {
-    groups = { at: Date.now(), list: api<ContactGroup[]>('groups').catch(() => ((groups = null), [])) }
+    groups = { at: Date.now(), list: call('GET /api/groups').catch(() => ((groups = null), [])) }
   }
   return groups.list
 }
@@ -153,7 +153,7 @@ export function AddressInput({
     if (!open || term.length < 2 || term.includes('@') || found.term === term) return
     let current = true
     const timer = setTimeout(() => {
-      api<DirectoryPerson[]>(`directory?q=${encodeURIComponent(term)}`)
+      call('GET /api/directory', { q: term })
         .then((list) => current && setFound({ term, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
         .catch(() => {})
     }, 200)

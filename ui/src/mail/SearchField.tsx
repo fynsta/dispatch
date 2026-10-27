@@ -1,6 +1,6 @@
 import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import { api, type Contact, type SavedSearch } from '../api'
+import { call, type Contact, type SavedSearch } from '../api'
 import { phrase, t } from '../i18n'
 import { titled } from '../keys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
@@ -49,7 +49,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
   useEffect(() => {
     if (!wanted || asked.current) return
     asked.current = true
-    api<Contact[]>('contacts').then(setPeople, () => setPeople([]))
+    call('GET /api/contacts').then(setPeople, () => setPeople([]))
   }, [wanted])
 
   const items: Item[] =

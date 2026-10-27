@@ -141,10 +141,10 @@ export function usePeople({
     setContactFilter('')
     setContactIndex(0)
     let current = true
-    api<Correspondent[]>('people')
+    call('GET /api/people')
       .then((list) => current && setContacts(list))
       .catch((e) => notify((e as Error).message))
-    api<ContactGroup[]>('groups')
+    call('GET /api/groups')
       .then((list) => current && setGroups(list))
       .catch(() => current && setGroups([]))
     return () => {
@@ -158,7 +158,7 @@ export function usePeople({
     if (!inContacts || text.length < 2 || !addressBooks.some((b) => b.kind === 'ldap')) return setDirectory([])
     let current = true
     const timer = setTimeout(() => {
-      api<DirectoryPerson[]>(`directory?q=${encodeURIComponent(text)}`)
+      call('GET /api/directory', { q: text })
         .then((found) => current && setDirectory(found.map(fromDirectory)))
         .catch(() => current && setDirectory([]))
     }, 250)
@@ -169,7 +169,7 @@ export function usePeople({
   }, [inContacts, contactFilter, addressBooks])
 
   const refreshAddressBooks = useCallback(() => {
-    api<AddressBook[]>('address-books')
+    call('GET /api/address-books')
       .then(setAddressBooks)
       .catch(() => {})
   }, [])
@@ -180,7 +180,7 @@ export function usePeople({
     refreshAddressBooks()
     setPeople({})
     if (inContacts)
-      api<Correspondent[]>('people')
+      call('GET /api/people')
         .then(setContacts)
         .catch(() => {})
   }
@@ -249,7 +249,7 @@ export function usePeople({
   useEffect(() => {
     if (!personVisible || !shownAddress) return
     let current = true
-    api<PersonInfo>(`person?${query({ address: shownAddress })}`)
+    call('GET /api/person', { address: shownAddress })
       .then((info) => current && setPeople((known) => ({ ...known, [shownAddress]: info })))
       .catch(() => {})
     return () => {
@@ -377,7 +377,7 @@ export function usePeople({
   /** The contact groups changed: suggestions and People's Groups ask for them again. */
   function groupsChanged() {
     forgetGroups()
-    api<ContactGroup[]>('groups')
+    call('GET /api/groups')
       .then(setGroups)
       .catch(() => {})
   }
@@ -402,8 +402,8 @@ export function usePeople({
 
   async function makeGroup(place: ContactPlace, name: string, person?: Person) {
     try {
-      const { id } = await api<{ id: string }>('groups', { place: placeOf(place), name })
-      if (person?.address) await api('groups/members', { place: placeOf(place), id, add: { address: person.address, name: displayName(person) } })
+      const { id } = await call('POST /api/groups', { place: placeOf(place), name })
+      if (person?.address) await call('POST /api/groups/members', { place: placeOf(place), id, add: { address: person.address, name: displayName(person) } })
       notify(person ? t('Put {name} in the new group {group}', { name: displayName(person), group: name }) : t('Made the group {group}', { group: name }))
     } catch (e) {
       notify((e as Error).message)
@@ -432,7 +432,7 @@ export function usePeople({
 
   async function changeGroup(group: ContactGroup, change: { add?: { address: string; name: string }; remove?: string }, done: string) {
     try {
-      await api('groups/members', { place: group.place, id: group.id, ...change })
+      await call('POST /api/groups/members', { place: group.place, id: group.id, ...change })
       notify(done)
     } catch (e) {
       notify((e as Error).message)
@@ -452,7 +452,7 @@ export function usePeople({
   async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
     address = address.toLowerCase()
     try {
-      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
     } catch (e) {
       const error = e as Error & { access?: string }
       if (!error.access || !('email' in place)) throw error
@@ -502,7 +502,7 @@ export function usePeople({
     const name = info?.name || contact?.name || displayName(person)
     const organization = given ?? info?.organization ?? contact?.organization ?? ''
     try {
-      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
       saved(place, { name, address, organization })
     } catch (e) {
       const error = e as Error & { access?: string }
@@ -523,7 +523,7 @@ export function usePeople({
   async function blockPerson(address: string, name: string) {
     try {
       // An account that won't take the filter says so in a notice, from the server, a moment later.
-      await api('block', { address })
+      await call('POST /api/block', { address })
       await refreshBlocked()
       // All of what they sent, not only the first page of it.
       const found: Summary[] = []
@@ -554,7 +554,7 @@ export function usePeople({
 
   async function unblockPerson(address: string, tell = true) {
     try {
-      await api('unblock', { address })
+      await call('POST /api/unblock', { address })
       await refreshBlocked()
       if (tell) notify(t('{name} is no longer blocked', { name: address }))
     } catch (e) {
@@ -718,7 +718,7 @@ export function usePeople({
       groupsChanged()
       setAskedAgain((n) => n + 1)
       if (inContacts)
-        api<Correspondent[]>('people')
+        call('GET /api/people')
           .then(setContacts)
           .catch(() => {})
     },

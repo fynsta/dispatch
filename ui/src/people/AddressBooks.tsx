@@ -1,13 +1,13 @@
 import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { accountName, api, type Account, type AccountContacts, type AddressBook } from '../api'
+import { accountName, call, type Account, type AccountContacts, type AddressBook, type NewAddressBook } from '../api'
 import { Connection, Offer } from '../settings/Connections'
 import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
 
-type Adding = { kind: 'carddav' | 'ldap'; url: string; username: string; password: string; base: string; account?: string }
+type Adding = Required<Omit<NewAddressBook, 'account'>> & { account?: string }
 
 const blank = (kind: Adding['kind'], account?: string): Adding => ({ kind, url: '', username: '', password: '', base: '', account })
 
@@ -30,7 +30,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
 
   const reload = () =>
     // The accounts' contacts failing to answer leaves the address books to show.
-    Promise.all([api<AddressBook[]>('address-books'), api<AccountContacts[]>('account-contacts').catch(() => [])])
+    Promise.all([call('GET /api/address-books'), call('GET /api/account-contacts').catch(() => [])])
       .then(([books, own]) => (setBooks(books), setOwn(own)))
       .catch((e) => setError(e.message))
   useEffect(() => {
@@ -53,10 +53,10 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     }
   }
 
-  const add = (form: Adding) => run(form.account ?? 'adding', () => api('address-books', form)).then((done) => done && setAdding(null))
+  const add = (form: Adding) => run(form.account ?? 'adding', () => call('POST /api/address-books', form)).then((done) => done && setAdding(null))
   // An account's own contacts are looked for where its host keeps them; only when they can't be found is the server asked for.
   const findFor = (account: Account) =>
-    run(account.id, () => api('address-books', { kind: 'carddav', account: account.id })).then((done) => !done && setAdding(blank('carddav', account.id)))
+    run(account.id, () => call('POST /api/address-books', { kind: 'carddav', account: account.id })).then((done) => !done && setAdding(blank('carddav', account.id)))
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -137,11 +137,11 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
         </span>
         {status(book)}
       </div>
-      <button className="icon" title={t('Read again')} aria-label={t('Read {name} again', { name: book.name })} disabled={busy !== null} onClick={() => run(book.id, () => api(`address-books/${book.id}/refresh`, {}))}>
+      <button className="icon" title={t('Read again')} aria-label={t('Read {name} again', { name: book.name })} disabled={busy !== null} onClick={() => run(book.id, () => call('POST /api/address-books/:id/refresh', { id: book.id }))}>
         <RotateCw size={15} />
       </button>
       {confirming === book.id ? (
-        <button className="ghost danger" onClick={() => (setConfirming(null), run(book.id, () => api(`address-books/${book.id}`, undefined, 'DELETE')))}>
+        <button className="ghost danger" onClick={() => (setConfirming(null), run(book.id, () => call('DELETE /api/address-books/:id', { id: book.id })))}>
           {t('Remove')}
         </button>
       ) : (
@@ -176,7 +176,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
               )
             )}
           </div>
-          <button className="icon" title={t('Read again')} aria-label={t('Read {name} of {address} again', { name, address: account.email })} disabled={busy !== null} onClick={() => run(account.id, () => api(`account-contacts/${account.id}/refresh`, {}))}>
+          <button className="icon" title={t('Read again')} aria-label={t('Read {name} of {address} again', { name, address: account.email })} disabled={busy !== null} onClick={() => run(account.id, () => call('POST /api/account-contacts/:id/refresh', { id: account.id }))}>
             <RotateCw size={15} />
           </button>
           {!contacts.allowed && allowing !== account.id && (
@@ -186,7 +186,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
           )}
         </div>
         {allowing === account.id && (
-          <AllowAccess account={account} permission="contacts" onAllowed={() => (setAllowing(null), run(account.id, () => api(`account-contacts/${account.id}/refresh`, {})))} />
+          <AllowAccess account={account} permission="contacts" onAllowed={() => (setAllowing(null), run(account.id, () => call('POST /api/account-contacts/:id/refresh', { id: account.id })))} />
         )}
       </>
     )

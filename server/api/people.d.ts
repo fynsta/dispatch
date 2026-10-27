@@ -1,6 +1,6 @@
 // People's routes (server/routes/people.js): contacts, pictures, the person panel, groups, blocking, address books.
 import type { Summary } from './mail.js'
-import type { App as AppOf } from './routes.js'
+import type { App as AppOf, Elsewhere } from './routes.js'
 
 export type Contact = { name: string; address: string; weight: number }
 /**
@@ -93,5 +93,33 @@ export type Correspondent = {
   last: string | null
 }
 
-export type Routes = {}
+/** An address book to add, as the Address books sheet gives it: see `AddressBook`; `password` is kept apart from it. */
+export type NewAddressBook = { kind: 'carddav' | 'ldap'; url?: string; username?: string; password?: string; base?: string; account?: string | null }
+
+export type Routes = {
+  'GET /api/contacts': { answer: Contact[] }
+  // The picture, or Google's address of it; 404 for none.
+  'GET /api/picture': { query: { address: string }; answer: Elsewhere }
+  'GET /api/person': { query: { address: string }; answer: PersonInfo }
+  'POST /api/block': { body: { address: string }; answer: { blocked: boolean } }
+  'POST /api/unblock': { body: { address: string }; answer: {} }
+  'GET /api/people': { answer: Correspondent[] }
+  'GET /api/groups': { answer: ContactGroup[] }
+  'GET /api/group-addresses': { answer: GroupAddress[] }
+  // `id`: a stand-in until the group is made, which a change to it may use.
+  'POST /api/groups': { body: { place: GroupPlace; name: string }; answer: { id: string } }
+  // Puts someone in (`add`) or takes the one with an address out (`remove`).
+  'POST /api/groups/members': { body: { place: GroupPlace; id: string; add?: { address: string; name: string }; remove?: string }; answer: { changed: true } }
+  // `members` null where nobody Dispatch can ask says.
+  'GET /api/group-members': { query: { address: string }; answer: { members: { name: string; address: string }[] | null } }
+  // To an account's contacts (`accountId`) or a CardDAV book (`bookId`).
+  'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
+  'GET /api/address-books': { answer: AddressBook[] }
+  'GET /api/account-contacts': { answer: AccountContacts[] }
+  'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }
+  'POST /api/address-books': { body: NewAddressBook; answer: AddressBook }
+  'POST /api/address-books/:id/refresh': { answer: AddressBook }
+  'DELETE /api/address-books/:id': { answer: {} }
+  'GET /api/directory': { query: { q: string }; answer: DirectoryPerson[] }
+}
 export type App = AppOf<Routes>

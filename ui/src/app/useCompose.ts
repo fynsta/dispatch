@@ -137,7 +137,7 @@ export function useCompose({
       if (kind === 'all') {
         const going = [...message.to, ...message.cc].filter((p) => p.address && groups.has(p.address.toLowerCase()))
         for (const g of going) {
-          const found = await api<{ members: { address: string }[] | null }>(`group-members?${query({ address: g.address! })}`).catch(() => ({ members: null }))
+          const found = await call('GET /api/group-members', { address: g.address! }).catch(() => ({ members: null }))
           for (const m of found.members ?? []) members.add(m.address.toLowerCase())
         }
       }
