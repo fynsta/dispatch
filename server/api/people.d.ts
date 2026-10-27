@@ -1,5 +1,97 @@
-// Not typed yet: server/routes/people.js.
+// People's routes (server/routes/people.js): contacts, pictures, the person panel, groups, blocking, address books.
+import type { Summary } from './mail.js'
 import type { App as AppOf } from './routes.js'
+
+export type Contact = { name: string; address: string; weight: number }
+/**
+ * A group kept among the contacts, a Google label or a CardDAV book's group, as /api/groups lists them: `where` is the
+ * account's address or the book's name it is kept in, and its members those with an address.
+ */
+export type ContactGroup = { id: string; name: string; where: string; members: { name: string; address: string }[]; place: GroupPlace }
+/** Where a contact group is kept: a Google account's labels, or a CardDAV book. */
+export type GroupPlace = { account: string } | { book: string }
+/**
+ * An address the mail server sends on to many, as /api/group-addresses lists them: a Microsoft 365 group, an Exchange
+ * distribution list, or a group in a company directory; `size` how many are in it, where known.
+ */
+export type GroupAddress = { address: string; name: string; kind: 'microsoft365' | 'distribution' | 'directory' | 'learnt'; size: number | null }
+/**
+ * An address book beside the accounts' contacts: a CardDAV one, whose people count as saved contacts, signing in with its
+ * own username or a password account's (`account`); or a company's LDAP directory, searched as names are typed. Once read,
+ * how many people it has, whether Save to contacts may add to it, or what went wrong.
+ */
+export type AddressBook = {
+  id: string
+  kind: 'carddav' | 'ldap'
+  name: string
+  url: string
+  username: string | null
+  account: string | null
+  base: string | null
+  added: string
+  count?: number
+  writable?: boolean
+  error?: string
+  checked?: string
+}
+/**
+ * The contacts a Google or Microsoft account comes with, as the Address books sheet lists them: how many addresses, what
+ * went wrong reading them, or that the account hasn't allowed Dispatch them (`allowed` false). Null until read.
+ */
+export type AccountContacts = { account: string; count: number | null; error: string | null; allowed: boolean; checked: string | null }
+/** Someone an LDAP directory has, as /api/directory finds them: their addresses, the main first. */
+export type DirectoryPerson = { name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null }
+/** A file someone and you sent each other, with the message it came with. */
+export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }
+/** Who someone is and what you have to do with each other, as /api/person answers; see PERSON.md. */
+export type PersonInfo = {
+  address: string
+  name: string
+  /** Their other addresses. */
+  addresses: string[]
+  organization: string | null
+  title: string | null
+  department: string | null
+  /** Whether an account has them among its saved contacts. */
+  saved: boolean
+  /** Their address's domain, unless it is free mail. */
+  domain: string | null
+  /** Whether everything from them came from a list or a machine. */
+  bulk: boolean
+  count: number
+  since: string | null
+  fromThem: { count: number; last: string | null }
+  fromYou: { count: number; last: string | null }
+  /** Newest first, each by its newest message, with what the reader finds it by. */
+  conversations: { latest: Summary; count: number; threadId: string | null; ids: string[] }[]
+  files: PersonFile[]
+  /** Their offset from UTC, "+0200", as their newest message that gives one gave it; for the time where they are. */
+  zone: string | null
+  /** When that message was sent. */
+  zoneAt: string | null
+  /** Until every account's inbox is in the copy on this Mac, there may be more. */
+  syncing: boolean
+  /** For a group address: what it is, how many and who are in it, whether you are; `allow`, the account an admin may let read its members. */
+  group?: { kind: GroupAddress['kind']; size: number | null; members: { name: string; address: string }[] | null; you: boolean | null; allow?: string } | null
+}
+/** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
+export type Correspondent = {
+  address: string
+  name: string
+  organization: string | null
+  title: string | null
+  /** Their address's domain, unless it is free mail. */
+  domain: string | null
+  /** Whether a Google account, Outlook or a CardDAV address book has them among its saved contacts. */
+  saved: boolean
+  /** Found in a company directory as People was filtered, with no mail or saved contact. */
+  directory?: boolean
+  count: number
+  fromYou: number
+  fromThem: number
+  /** When the last mail went either way; null for a saved contact without any. */
+  last: string | null
+}
 
 export type Routes = {}
 export type App = AppOf<Routes>

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { Occurrence } from '../../../server/api/calendar.js'
 import { locale, phrase, t, tn } from '../i18n'
 
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
@@ -10,22 +11,7 @@ export const HOUR = 48
 /** An event's colour, for its styles to draw it in. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
-export type Occurrence = {
-  id: string
-  calendar: string
-  uid: string
-  start: string
-  end: string
-  allDay: boolean
-  summary: string
-  location: string
-  status: string
-  busy: boolean
-  answer: string | null
-  repeats: boolean
-  /** Whether it is the calendar owner's own, rather than an invitation, which only its organizer changes. */
-  mine: boolean
-}
+export type { Occurrence }
 
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
