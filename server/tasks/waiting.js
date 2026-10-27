@@ -1,7 +1,7 @@
-// Changes to tasks that wait for an account's server, kept in order and made once it answers again.
+// Changes to tasks that wait for an account's server, kept in order and made behind the answer (queue.js).
 import * as caldav from '../calendar/caldav.js'
 import * as log from '../log.js'
-import { unreachable } from '../mail/reach.js'
+import { queue, standIns } from '../queue.js'
 import { phrase, t } from '../words.js'
 import { REMINDERS, SOURCES, accountOf, data, db, deleteRow, inTransaction, kindOf, listRow, refresh, setFiles, store, taskIdFor, tell, told } from './tasks.js'
 
@@ -42,14 +42,11 @@ export async function reaching(list, work, instead) {
   return result
 }
 
-/** Does what waits for an account behind the answer (`flush` tells the windows once it is done). */
-export const soon = (source) => void flush(source).catch((error) => log.warn('tasks: could not do what waited', { source, error }))
-
-// The accounts whose servers couldn't be reached, which say so once, and once they are back.
-const down = new Set()
+/** Does what waits for an account behind the answer, which tells the windows once it is done. */
+export const soon = (source) => lines.soon(source)
 
 /** Whether what was changed in an account's lists waits because its server can't be reached, rather than for a moment. */
-export const waitsUnreached = (source) => down.has(source) && waitsFor(source)
+export const waitsUnreached = (source) => lines.isDown(source) && waitsFor(source)
 
 /** A CalDAV resource changed here, to put once the server answers: in what waits to put it already, if anything does. */
 export function putLater(list, href, ics, { etag = null, create = false, title }) {
@@ -72,71 +69,59 @@ export function deleteLater(list, href, etag, title) {
   else wait(list, { kind: 'delete', href, etag, title })
 }
 
-// The runs doing what waits, by account: a round and Fetch again at once share one, so nothing is done twice.
-export const flushing = new Map()
+/**
+ * What waits for each account, done in order by queue.js: what the server refuses is dropped and told of, and one that
+ * can't be reached stops it, to go on a little later or next round, saying so once. Its lists are then fetched again, whole
+ * after a refusal, so the copy is what the server made of it all.
+ */
+const lines = queue({
+  name: 'tasks',
+  next(source) {
+    const next = data().prepare('SELECT * FROM waiting WHERE source = ? ORDER BY seq LIMIT 1').get(source)
+    return next && { id: next.seq, list: next.list, action: JSON.parse(next.action) }
+  },
+  lines: sourcesWaiting,
+  drop: unwait,
+  begin: (source) => ({ account: accountOf(source), renamed: {} }),
+  async apply({ list: listId, action }, run) {
+    const list = listRow(listId)
+    if (!list || !run.account) throw new Error(t('its list is gone'))
+    const made = await replay(list, run.account, action)
+    if (action.kind === 'create' && made) run.renamed[action.task] = made
+  },
+  // A task it would not make goes, and what waits to change it with it; a file it would not take goes.
+  refuse({ action }) {
+    if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
+    if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
+  },
+  async end(source, { refused, stopped, run }) {
+    if (stopped) return
+    // Refused, a list is fetched whole, as what the copy changed first may not be what its server says has changed.
+    if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
+    for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(source)) await refresh(id)
+    told(Object.keys(run.renamed).length ? run.renamed : undefined)
+  },
+  owner: ownerOf,
+  describe: (action) => what(action),
+  notice: (text, alert) => tell(text, alert),
+  words: {
+    down: phrase('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.'),
+    back: phrase('{owner} is back. What you changed in its tasks meanwhile is done.'),
+    refused: phrase('{account} would not do this: {refused}.'),
+  },
+})
 
 /**
- * Does what waits for an account, in order: what the server refuses is dropped and told of, and one that can't be reached
- * stops it, to go on next round, saying so once. Its lists are then fetched again, whole after a refusal, so the copy is
- * what the server made of it all. Resolves to whether anything was done.
+ * Does what waits for an account, unless it is being done already: a round and Fetch again at once share one, so nothing
+ * is done twice. Resolves to whether anything was done.
  */
-export function flush(source) {
-  // Given more while a run ends, as it fetches the lists again, it runs once more.
-  if (flushing.has(source)) return (again.add(source), flushing.get(source))
-  const run = flushNow(source).finally(() => {
-    flushing.delete(source)
-    if (again.delete(source) && waitsFor(source)) soon(source)
-  })
-  flushing.set(source, run)
-  return run
-}
-const again = new Set()
-
-export async function flushNow(source) {
-  const account = accountOf(source)
-  let done = 0
-  const refused = []
-  const renamedNow = {}
-  for (let next; (next = data().prepare('SELECT * FROM waiting WHERE source = ? ORDER BY seq LIMIT 1').get(source)); ) {
-    const action = JSON.parse(next.action)
-    try {
-      const list = listRow(next.list)
-      if (!list || !account) throw new Error(t('its list is gone'))
-      const made = await replay(list, account, action)
-      if (action.kind === 'create' && made) renamedNow[action.task] = made
-      done++
-    } catch (error) {
-      if (unreachable(error)) {
-        if (!down.has(source)) tell(t('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.', { owner: ownerOf(source) }))
-        down.add(source)
-        return done > 0
-      }
-      log.warn('tasks: the server refused', { list: next.list, kind: action.kind, error })
-      refused.push(`${what(action)} (${error.message})`)
-      // A task it would not make goes, and what waits to change it with it; a file it would not take goes.
-      if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
-      if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
-    }
-    unwait(next.seq)
-  }
-  // Refused, a list is fetched whole, as what the copy changed first may not be what its server says has changed.
-  if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
-  for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(source)) await refresh(id)
-  told(Object.keys(renamedNow).length ? renamedNow : undefined)
-  log.info('tasks: done what waited', { source, done, refused: refused.length })
-  if (refused.length) tell(t('{account} would not do this: {refused}.', { account: ownerOf(source), refused: refused.join('; ') }), true)
-  else if (down.has(source)) tell(t('{owner} is back. What you changed in its tasks meanwhile is done.', { owner: ownerOf(source) }))
-  down.delete(source)
-  return true
-}
+export const flush = (source) => lines.start(source).then(({ done, stopped }) => !stopped || done.length > 0)
 
 /** For tests: forgets which accounts couldn't be reached. */
-export const forgetDown = () => down.clear()
+export const forgetDown = () => lines.reset()
 
 /** For tests: once what waits now, and can be done, is done. */
-export async function settled() {
-  while (flushing.size) await Promise.all(flushing.values())
-}
+export const settled = lines.settled
 
 /** Does at its server what waited for it. */
 export async function replay(list, account, action) {
@@ -173,15 +158,14 @@ export async function replay(list, account, action) {
   }
 }
 
-// The stand-ins tasks had, and the IDs they have now, for what still asks by the old one.
-const renamedIds = new Map()
+const ids = standIns()
 /** A task's ID now: the made one's, for a stand-in's that has gone. */
-export const current = (id) => renamedIds.get(id) ?? id
+export const current = ids.current
 
 /** A task made in the copy first takes the ID it has now that its server made it, here and in what waits. */
 export function renamed(made, listId, remote) {
   const id = taskIdFor(listId, remote)
-  renamedIds.set(made, id)
+  ids.renamed(made, id)
   inTransaction(() => {
     db.prepare('UPDATE tasks SET id = ?, remote = ? WHERE id = ?').run(id, remote, made)
     for (const [table, column] of [

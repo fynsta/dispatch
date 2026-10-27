@@ -37,6 +37,7 @@ export function queue(area) {
   const { name, next, lines, drop, apply, did = () => {}, refuse, begin, end, owner = () => null, describe = () => '', notice = () => {}, words = {} } = area
   const running = new Map() // line → the promise of its run
   const stopped = new Set() // lines whose last run stopped short, until their next
+  const again = new Set() // lines asked to run while they ran
   const doing = new Map() // line → the ID of what is being done on it
   const tried = new Map() // entry ID → how many times the server could not do it just now
   const timers = new Map() // line → the timer to try it again
@@ -48,11 +49,12 @@ export function queue(area) {
 
   /** Does what waits on `line`, in order; resolves to { done, refused, stopped } once it has, or stopped. */
   function start(line) {
-    if (running.has(line)) return running.get(line)
+    if (running.has(line)) return (again.add(line), running.get(line))
     const run = work(line).finally(() => {
       running.delete(line)
-      // What came as the run ended is done now, unless the line stopped.
-      if (!stopped.has(line) && next(line)) start(line)
+      // What came as the run ended is done now, unless the line stopped; asked again meanwhile, it runs again anyway, as
+      // what stopped it may have passed.
+      if ((again.delete(line) || !stopped.has(line)) && next(line)) start(line)
     })
     running.set(line, run)
     // Those who don't wait for it hear of what went wrong by its notices and the log.
@@ -71,7 +73,9 @@ export function queue(area) {
     let stop = null
     let run
     try {
-      run = await begin?.(line)
+      // Awaited only when it is a promise, so a run starts its first at once, as it is asked to.
+      run = begin?.(line)
+      if (run instanceof Promise) run = await run
     } catch (error) {
       if (!unreachable(error)) throw (stopped.add(line), error)
       stop = unreached(line, null, error)
@@ -177,6 +181,7 @@ export function queue(area) {
       named.clear()
       downs.clear()
       stopped.clear()
+      again.clear()
     },
   }
 }
