@@ -93,6 +93,7 @@ import { byFolder, couldNotDiscard, newestCopy, perAccount, saveDraft, servers, 
  * and the booking pages answer.
  * `platform` is the app data folder and the secrets' key of what runs it (see platform.js); tests give theirs once, in
  * test/server-setup.js.
+ * @param {{ desktop?: import('./api/desktop.js').Abilities } & Record<string, any>} options
  */
 export async function startServer({ platform, host = '127.0.0.1', anyHost = false, booking: bookingPages = false, trustProxy, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   // An empty token would be what a request with none says, so it is no token.

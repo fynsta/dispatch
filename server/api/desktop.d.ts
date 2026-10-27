@@ -3,6 +3,34 @@ import type { Updates } from '../events.js'
 import type { Draft } from './compose.js'
 import type { DraftReply } from './mail.js'
 import type { App as AppOf } from './routes.js'
+import type { Appearance } from './settings.js'
+
+/**
+ * What only the app can do, as main.js hands it to startServer (see its comment there); each is missing where the app
+ * can't, headless or on another system, and all of them in a browser or on a server of its own.
+ */
+export type Abilities = {
+  quickLook?: (filename: string, content: Buffer) => unknown
+  keyring?: boolean
+  mailApp?: { isDefault(): boolean; makeDefault(): unknown }
+  login?: { on(): boolean; set(on: boolean): unknown }
+  theme?: (theme: Appearance['theme']) => unknown
+  updates?: { state(): Updates; check(options?: { manual?: boolean }): Promise<Updates>; install(): boolean; start(): void; stop(): void } | null
+  keys?: (changed: Record<string, string[]> | undefined) => unknown
+  language?: (chosen: string | undefined) => unknown
+  print?: (html: string, allowed: string[], title: string) => unknown
+  pdf?: (html: string, allowed: string[]) => Promise<Buffer>
+  // A folder the user picks, or none; headless, at once, the demo's.
+  chooseFolder?: () => string | undefined | Promise<string | undefined>
+  open?: (url: string, options: { behind: boolean }) => unknown
+  browser?: () => Promise<string | null>
+  windows?: { open(id: string): unknown; close(id: string): unknown; main?(): unknown; view?(id: string, link: string): unknown }
+  // 'granted', 'denied', 'restricted' or 'not-determined'.
+  microphone?: () => Promise<string>
+  microphoneSettings?: (what: 'microphone' | 'recognition') => unknown
+  // What the window in front reads, for Handoff, or null for nothing.
+  reading?: (activity: { messageId: string; account: string; webpage: string | null } | null) => unknown
+}
 
 /**
  * What the app offers beyond the browser: Quick Look; whether it opens mail links ('default'), could ('other') or can't

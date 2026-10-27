@@ -10,8 +10,14 @@ import * as sync from '../mail/sync.js'
 import { t } from '../words.js'
 
 /**
- * What index.js hands each area's routes; its events are checked against events.d.ts.
- * @typedef {{ broadcast: import('../events.js').Broadcast, tell: import('../events.js').Tell } & Record<string, any>} Context
+ * What index.js hands each area's routes; what of it reaches the windows is checked against events.d.ts and server/api/.
+ * @typedef {{
+ *   broadcast: import('../events.js').Broadcast,
+ *   tell: import('../events.js').Tell,
+ *   unreadCounts: () => Promise<import('../api/desktop.js').Unread>,
+ *   desktop: import('../api/desktop.js').Abilities | undefined,
+ *   filesKey: string,
+ * } & Record<string, any>} Context
  */
 
 let written = { at: 0, addresses: new Set() }

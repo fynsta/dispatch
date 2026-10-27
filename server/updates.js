@@ -19,6 +19,7 @@ const AT_START = 30_000
  * hears every change.
  */
 export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }) {
+  /** @type {import('./events.js').Updates} */
   let state = { status: 'idle', version }
   let timer
   // Whether the user asked for the check under way: only then does a failure or "nothing new" show.
