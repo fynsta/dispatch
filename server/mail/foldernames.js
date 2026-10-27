@@ -8,6 +8,9 @@ const phrase = (text) => text
 /** Gmail's longest label, in characters, with the labels it is in. */
 export const GMAIL_LONGEST = 225
 
+/** Gmail's folders of its own, such as [Gmail]/Important, and [Gmail] they are in: no labels to put on mail. */
+export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\](?:\/|$)/
+
 /** A name as typed, as the server gets it: a tab is a space, as Gmail makes it, and spaces at either end go. */
 export const cleaned = (name) =>
   String(name ?? '')

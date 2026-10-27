@@ -37,8 +37,7 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // The order the sidebar lists them in, as Gmail and Outlook do.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
-/** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
-export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
+export { GMAIL_OWN } from '../../../server/mail/foldernames.js'
 
 /**
  * A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, another user's

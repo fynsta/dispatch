@@ -2,7 +2,7 @@
 import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from '../accounts/apis.js'
 import * as cache from './cache.js'
-import { cleaned, refusal } from './foldernames.js'
+import { cleaned, GMAIL_OWN, refusal } from './foldernames.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'
 import { phrase, t } from '../words.js'
@@ -96,9 +96,13 @@ export async function folders(account) {
   }
   const result = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
+    // Gmail's [Gmail], which holds its own folders, though some accounts have it as one that can be opened.
+    .filter((f) => !(account.kind === 'google' && !f.path.includes(f.delimiter) && GMAIL_OWN.test(f.path)))
     .map((f) => {
       const shared = sharedOf(client, f.path)
-      const role = f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null))
+      // ImapFlow gives Gmail's Important, marked \Important (RFC 8457), no special use; Gmail won't change it.
+      const role =
+        f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (f.flags.has('\\Important') ? 'important' : SNOOZED.includes(f.name) ? 'snoozed' : null))
       return {
         path: f.path,
         name: f.name,

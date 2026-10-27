@@ -139,6 +139,19 @@ describe('folders', () => {
     ])
   })
 
+  it('keeps Gmail’s Important from being changed, and leaves out [Gmail] where Gmail lists it as a folder', async () => {
+    // As ImapFlow lists them: it knows no \Important, so that flag gives no special use. Some accounts' [Gmail] isn't \Noselect.
+    gmail = new FakeHost('imap.gmail.com', {
+      folders: [...GMAIL_FOLDERS.filter((f) => f.path !== '[Gmail]'), { path: '[Gmail]', flags: ['\\HasChildren'] }, { path: '[Gmail]/Wichtig', flags: ['\\HasNoChildren', '\\Important'] }],
+    })
+    const account = gmailAccount()
+    const folders = await mail.folders(account)
+    expect(folders.map((f) => f.path)).not.toContain('[Gmail]')
+    expect(folders.find((f) => f.path === '[Gmail]/Wichtig').role).toBe('important')
+    await expect(mail.deleteFolder(account, '[Gmail]/Wichtig')).rejects.toThrow('stays as it is')
+    expect(gmail.called('mailboxDelete')).toHaveLength(0)
+  })
+
   it('finds the folder for a role, listing the folders once', async () => {
     const account = imapAccount()
     expect(await mail.folderFor(account, 'sent')).toBe('Sent')
