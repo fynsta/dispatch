@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, query, type Account, type CalendarInfo, type Task } from '../api'
+import { call, type Account, type CalendarInfo, type Task } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
@@ -25,7 +25,7 @@ export function useOccurrences(from: Date, to: Date, version: number) {
   const span = `${from.toISOString()} ${to.toISOString()}`
   useEffect(() => {
     let current = true
-    api<Occurrence[]>(`occurrences?${query({ from: from.toISOString(), to: to.toISOString() })}`)
+    call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })
       .then((list) => current && (setFound(list), setError(null)))
       .catch((e) => current && setError(e.message))
     return () => {

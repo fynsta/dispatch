@@ -1,6 +1,6 @@
 import { CalendarCheck2, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, displayName, itemOf, query, type Invite, type Message, type Occurrence, type Person, type Summary } from '../api'
+import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Summary } from '../api'
 import { locale, phrase, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { clock } from '../times'
@@ -35,7 +35,7 @@ function useClashes(invite: Invite) {
   useEffect(() => {
     if (!asks) return
     let current = true
-    api<Occurrence[]>(`clashes?${query({ start: invite.start, end: invite.end!, uid: invite.uid })}`)
+    call('GET /api/clashes', { start: invite.start, end: invite.end!, uid: invite.uid })
       .then((list) => current && setClashes(list))
       .catch(() => {})
     return () => {
@@ -59,7 +59,7 @@ function useMeeting(message: Message, accountId: string, version: number) {
   useEffect(() => {
     if (!ask) return
     let current = true
-    api<{ invite: Invite | null; calendars: boolean }>(`meeting?${query({ account: accountId, ...ask })}`)
+    call('GET /api/meeting', { account: accountId, ...ask })
       .then(({ invite, calendars }) => {
         if (!current) return
         setFound((was) => {
@@ -138,12 +138,12 @@ export function InviteCard({
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite)
 
-  async function rsvp(to: string) {
+  async function rsvp(to: Rsvp) {
     setSending(to)
     setError('')
     try {
-      await api('rsvp', { ...itemOf(summary), answer: to })
-      setAnswer(to as Invite['answer'])
+      await call('POST /api/rsvp', { ...itemOf(summary), answer: to })
+      setAnswer(to)
     } catch (e) {
       setError((e as Error).message)
     } finally {

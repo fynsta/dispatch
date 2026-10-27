@@ -1,7 +1,7 @@
 import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from '../compose/AddressInput'
-import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from '../api'
+import { call, formatPerson, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person, type Rsvp, type Which as Occurrences } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { Confirm } from '../components/Confirm'
@@ -20,8 +20,8 @@ import { parseEvent, type EventLine } from '../times'
 /** A new event's time, drawn while it is being made; `made` once it is, until the calendar shows it. */
 export type Pending = { start: string; end: string; made: boolean }
 
-/** Which occurrences of a repeating event a change is to: this one, this one and those after it, or all of them. */
-export type Which = 'one' | 'following' | 'all'
+// The type of the dialog below, which shares its name.
+export type Which = Occurrences
 
 export type EventActions = {
   /** A new event, from a line, or in the editor with what `draft` fills in. */
@@ -32,7 +32,7 @@ export type EventActions = {
    * this occurrence; `then`, what else happens once it is gone.
    */
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
-  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: 'accepted' | 'tentative' | 'declined') => void
+  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp) => void
   /** Moves an occurrence, or changes how long it is, by dragging it; `allDay` to other days, all day still. */
   move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
   /** A copy of an event at another time, by dragging it with ⌥ held: once, in its calendar if it can have events. */
@@ -771,7 +771,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       : Promise.resolve(act('all'))
 
   const make = async (calendar: string, draft: Partial<EventDraft>) => {
-    await api('event', { calendar, ...draft })
+    await call('POST /api/event', { calendar, ...draft })
     setPending((p) => p && { ...p, made: true })
     remember(calendar)
     const name = calendars.find((c) => c.id === calendar)?.name
@@ -796,7 +796,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
     ...(event.reminders && { reminders: event.reminders }),
   })
   const organizerOf = (event: CalendarEvent) => event.organizer?.name || event.organizer?.address || t('its organizer')
-  const opened = (id: string) => api<CalendarEvent>(`event?${query({ id })}`)
+  const opened = (id: string) => call('GET /api/event', { id })
 
   const actions: EventActions = {
     create: (draft, editor) => {
@@ -805,7 +805,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       setDialog(editor || draft ? { name: 'editor', event: null, draft: draft ?? null } : { name: 'quick' })
     },
     edit: (id) =>
-      api<CalendarEvent>(`event?${query({ id })}`)
+      call('GET /api/event', { id })
         .then((event) =>
           !event.writable
             ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
@@ -815,7 +815,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         )
         .catch(failed(t('The event could not be opened'))),
     remove: (o, how) =>
-      api<CalendarEvent>(`event?${query({ id: o.id })}`)
+      call('GET /api/event', { id: o.id })
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
           // An invitation is declined, as Google and Outlook do, rather than deleted, unless it was called off.
@@ -831,7 +831,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           }
           const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
           const go = (w: Which) =>
-            api(`event?${query({ id: o.id, which: w })}`, undefined, 'DELETE')
+            call('DELETE /api/event', {}, { id: o.id, which: w })
               .then(() => {
                 notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
                 how?.then?.()
@@ -849,12 +849,12 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         })
         .catch(failed(t('The event could not be opened'))),
     answer: (o, answer) =>
-      api('event/answer', { id: o.id, answer })
+      call('POST /api/event/answer', { id: o.id, answer })
         .then(() => notify(t(SAID[answer], { event: named(o) })))
         .catch(failed(t('The invitation was not answered'))),
     move: (o, start, end, allDay = false) =>
       which(o, 'move', (w) =>
-        api('event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay }, 'PATCH')
+        call('PATCH /api/event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay })
           .then(() => {
             const when = new Intl.DateTimeFormat(locale(), allDay ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start)
             notify(t('Moved {event} to {when}', { event: named(o), when }))
@@ -895,12 +895,12 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           if (!event) return make(calendar, draft)
           if (!Object.keys(patch).length) return
           const save = (w: Which) =>
-            api('event', { id: event.id, which: w, ...patch }, 'PATCH')
+            call('PATCH /api/event', { id: event.id, which: w, ...patch })
               .then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
               .catch(failed(t('The event was not saved')))
           // Asked once the editor has closed, since it closes on saving.
           if (event.repeats) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', save))
-          else await api('event', { id: event.id, which: 'all', ...patch }, 'PATCH').then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
+          else await call('PATCH /api/event', { id: event.id, which: 'all', ...patch }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
         }}
       />
     ) : dialog?.name === 'which' ? (

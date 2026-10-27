@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { api, type BookingLink, type BookingState, type CalendarInfo, type FreeTimes } from '../api'
+import { api, call, type BookingLink, type BookingState, type CalendarInfo, type FreeTimes } from '../api'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
 import { Switch } from '../settings/Settings'
@@ -43,7 +43,7 @@ export function Availability({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([api<BookingState>('booking'), api<CalendarInfo[]>('calendars/writable')])
+    Promise.all([api<BookingState>('booking'), call('GET /api/calendars/writable')])
       .then(([state, writable]) => {
         if (!state.available) return setError(t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.'))
         setCalendars(writable)

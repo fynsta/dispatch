@@ -1,6 +1,6 @@
 import { AlignLeft, MapPin, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, query, type CalendarEvent } from '../api'
+import { call, type CalendarEvent } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
 import type { EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
@@ -21,7 +21,7 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
     setError(null)
   }, [id])
   useEffect(() => {
-    api<CalendarEvent>(`event?${query({ id })}`)
+    call('GET /api/event', { id })
       .then((e) => (setEvent(e), setError(null)))
       .catch((e) => setError(e.message))
   }, [id, version])
@@ -195,7 +195,7 @@ export function EventMenu({
 }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   useEffect(() => {
-    api<CalendarEvent>(`event?${query({ id: occurrence.id })}`)
+    call('GET /api/event', { id: occurrence.id })
       .then(setEvent)
       .catch(onClose)
   }, [occurrence.id])

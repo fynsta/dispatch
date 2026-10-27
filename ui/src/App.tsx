@@ -952,7 +952,7 @@ export function App() {
   useEffect(() => {
     if (!eventsSearched) return setFoundEvents([])
     let gone = false
-    api<Occurrence[]>(`occurrences/search?${new URLSearchParams({ q: eventsSearched })}`).then(
+    call('GET /api/occurrences/search', { q: eventsSearched }).then(
       (events) => !gone && setFoundEvents(events),
       () => !gone && setFoundEvents([]),
     )

@@ -1,5 +1,6 @@
 // Calendar's routes (server/routes/calendar.js): calendars and events, showing, making and changing them, invitations.
-import type { Person } from './mail.js'
+import type { Account } from './accounts.js'
+import type { Message, Person } from './mail.js'
 import type { App as AppOf } from './routes.js'
 
 /**
@@ -87,5 +88,38 @@ export type Invite = {
   event?: string
 }
 
-export type Routes = {}
+/** How the user answers an invitation. */
+export type Rsvp = 'accepted' | 'tentative' | 'declined'
+/** Which occurrences of a repeating event a change is to: this one, this one and those after it, or all of them. */
+export type Which = 'one' | 'following' | 'all'
+
+export type Routes = {
+  // `calendar` when it was answered in the account's calendar rather than by mail; `warning` when the mail went but
+  // couldn't be saved to Sent.
+  'POST /api/rsvp': { body: { accountId: string; folder: string; uid: number; answer: Rsvp }; answer: { answer: Rsvp; calendar?: boolean; warning?: string } }
+  // `url`: for a password account, its CalDAV server, where its host doesn't usually keep it.
+  'POST /api/accounts/:id/calendar': { body: { url?: string }; answer: Account }
+  'DELETE /api/accounts/:id/calendar': { answer: Account }
+  'GET /api/calendars': { answer: CalendarInfo[] }
+  'POST /api/calendars': { body: { url: string; name?: string }; answer: CalendarInfo }
+  // `name` '' gives back the server's name, `color` null its color.
+  'PATCH /api/calendars/:id': { body: { name?: string; color?: string | null; hidden?: boolean }; answer: CalendarInfo }
+  'DELETE /api/calendars/:id': { answer: {} }
+  // One calendar by its `id`, or all of them.
+  'POST /api/calendars/refresh': { body: { id?: string }; answer: { changed: boolean } }
+  // `from` and `to` ISO instants.
+  'GET /api/occurrences': { query: { from: string; to: string }; answer: Occurrence[] }
+  'GET /api/occurrences/search': { query: { q: string }; answer: Occurrence[] }
+  'GET /api/event': { query: { id: string }; answer: CalendarEvent }
+  // `calendars`: whether the account's calendars are shown.
+  'GET /api/meeting': { query: { account: string } & NonNullable<Message['meeting']>; answer: { invite: Invite | null; calendars: boolean } }
+  // What is busy from `start` to `end`, but the event `uid`.
+  'GET /api/clashes': { query: { start: string; end: string; uid?: string }; answer: Occurrence[] }
+  'GET /api/calendars/writable': { answer: CalendarInfo[] }
+  // `id`: the occurrence it shows as at once, null when it shows in no span kept.
+  'POST /api/event': { body: Partial<EventDraft> & { calendar: string }; answer: { id: string | null } }
+  'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which }; answer: {} }
+  'DELETE /api/event': { body: Record<string, never>; query: { id: string; which?: Which }; answer: {} }
+  'POST /api/event/answer': { body: { id: string; answer: Rsvp }; answer: { answer: Rsvp } }
+}
 export type App = AppOf<Routes>

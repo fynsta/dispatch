@@ -1,6 +1,6 @@
 import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, type BookingSettings as Settings, type BookingState, type CalendarInfo } from '../api'
+import { api, call, type BookingSettings as Settings, type BookingState, type CalendarInfo } from '../api'
 import { locale, t, tn } from '../i18n'
 import { Choice, Hint, Switch } from '../settings/Settings'
 
@@ -23,8 +23,8 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
       .catch((e) => setError(e.message))
   useEffect(() => {
     reload()
-    api<CalendarInfo[]>('calendars').then(setCalendars).catch(() => {})
-    api<CalendarInfo[]>('calendars/writable').then(setWritable).catch(() => {})
+    call('GET /api/calendars').then(setCalendars).catch(() => {})
+    call('GET /api/calendars/writable').then(setWritable).catch(() => {})
   }, [])
 
   if (!state) return <div className="booking-settings">{error ? <p className="setting-warning">{error}</p> : <span className="spinner" />}</div>

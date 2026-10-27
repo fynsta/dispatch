@@ -13,7 +13,7 @@ import { misfit, shown } from './shared.js'
 
 /**
  * Calendars and events: showing, making and changing them, answering invitations.
- * @param {any} app
+ * @param {import('../api/calendar.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {

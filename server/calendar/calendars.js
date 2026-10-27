@@ -516,7 +516,10 @@ export function meetingLink(event) {
   return links.find((l) => MEETINGS.test(l)) ?? null
 }
 
-/** An occurrence as the event view shows it: what it says, who comes, and which calendar it is in; null once it has gone. */
+/**
+ * An occurrence as the event view shows it: what it says, who comes, and which calendar it is in; null once it has gone.
+ * @returns {import('../api/calendar.js').CalendarEvent | null}
+ */
 export function event(id) {
   // A stand-in's, asked for once its server has made the event, is the event made.
   id = current(id)

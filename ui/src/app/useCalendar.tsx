@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type CalendarInfo, type Invite, type Message } from '../api'
+import { call, type CalendarInfo, type Invite, type Message } from '../api'
 import { startOfDay, type Mode } from '../calendar/calendar'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
@@ -28,7 +28,7 @@ export function useCalendar({ accounts, settings, notify, setOverlay, openSettin
   const [renamed, setRenamed] = useState<Record<string, string>>({})
   const refreshCalendars = (moved?: Record<string, string>) => {
     if (moved) setRenamed(moved)
-    return api<CalendarInfo[]>('calendars')
+    return call('GET /api/calendars')
       .then((list) => (setCalendars(list), setCalendarVersion((v) => v + 1)))
       .catch(() => {})
   }

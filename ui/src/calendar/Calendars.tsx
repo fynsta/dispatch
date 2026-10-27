@@ -1,6 +1,6 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { accountName, api, type Account, type CalendarInfo } from '../api'
+import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Connection, LineSwitch, Offer } from '../settings/Connections'
 import { t } from '../i18n'
@@ -19,7 +19,7 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
     setBusy(true)
     setError(null)
     try {
-      const calendar = await api<CalendarInfo>('calendars', { url: url.trim() })
+      const calendar = await call('POST /api/calendars', { url: url.trim() })
       onClose()
       onDone(calendar)
     } catch (e) {
@@ -92,7 +92,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
   const [shown, setShown] = useState(accounts)
 
   const reload = () =>
-    api<CalendarInfo[]>('calendars')
+    call('GET /api/calendars')
       .then(setCalendars)
       .catch((e) => setError(e.message))
   useEffect(() => {
@@ -115,13 +115,13 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
 
   function rename(calendar: CalendarInfo, name: string) {
     if (name.trim() === calendar.name) return
-    run(calendar.id, () => api(`calendars/${calendar.id}`, { name }, 'PATCH'))
+    run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { name }))
   }
 
   const showFor = (account: Account, url = '') =>
     run(account.id, async () => {
       try {
-        const saved = await api<Account>(`accounts/${account.id}/calendar`, { url })
+        const saved = await call('POST /api/accounts/:id/calendar', { id: account.id }, { url })
         setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: saved.calendar } : a)))
         setAsking(null)
         setNeedsAccess(null)
@@ -132,7 +132,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
     })
   const stopFor = (account: Account) =>
     run(account.id, async () => {
-      await api(`accounts/${account.id}/calendar`, undefined, 'DELETE')
+      await call('DELETE /api/accounts/:id/calendar', { id: account.id })
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: null } : a)))
     })
 
@@ -143,7 +143,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
         className="calendar-color"
         aria-label={t('Color of {name}', { name: calendar.name })}
         value={/^#[0-9a-f]{6}$/i.test(calendar.color ?? '') ? calendar.color! : '#1badf8'}
-        onChange={(e) => run(calendar.id, () => api(`calendars/${calendar.id}`, { color: e.target.value }, 'PATCH'))}
+        onChange={(e) => run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }))}
       />
       <div className="feed-about">
         <input
@@ -166,12 +166,12 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
           calendar.checked && <span className="muted small">{t('Fetched {when}', { when: shortDate(calendar.checked) })}</span>
         )}
       </div>
-      <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {name} now', { name: calendar.name })} disabled={busy !== null} onClick={() => run(calendar.id, () => api('calendars/refresh', { id: calendar.id }))}>
+      <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {name} now', { name: calendar.name })} disabled={busy !== null} onClick={() => run(calendar.id, () => call('POST /api/calendars/refresh', { id: calendar.id }))}>
         <RotateCw size={15} />
       </button>
       {calendar.source === 'subscription' &&
         (confirming === calendar.id ? (
-          <button className="ghost danger small" onClick={() => (setConfirming(null), run(calendar.id, () => api(`calendars/${calendar.id}`, undefined, 'DELETE')))}>
+          <button className="ghost danger small" onClick={() => (setConfirming(null), run(calendar.id, () => call('DELETE /api/calendars/:id', { id: calendar.id })))}>
             {t('Unsubscribe')}
           </button>
         ) : (
@@ -182,7 +182,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
       <LineSwitch
         label={t('Show {name}', { name: calendar.name })}
         checked={!calendar.hidden}
-        onChange={(checked) => run(calendar.id, () => api(`calendars/${calendar.id}`, { hidden: !checked }, 'PATCH'))}
+        onChange={(checked) => run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { hidden: !checked }))}
       />
     </div>
   )
