@@ -50,4 +50,35 @@ describe('the flights a message books', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
     expect(server.requests('GET flights')).toHaveLength(1)
   })
+
+  it('adds the first flight the calendar hasn’t, as Gmail names it, where its times are known', () => {
+    const add = vi.fn()
+    const span = (start: string, end: string) => ({ start, end })
+    const flights = [
+      { ...doha, event },
+      { ...hongKong, span: { ...span('2026-11-11T22:55:00.000Z', '2026-11-12T06:50:00.000Z'), timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' } },
+    ]
+    const { rerender } = render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} onAddEvent={add} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add QR 306 to calendar' }))
+    expect(add).toHaveBeenCalledWith({
+      summary: 'Flight to Hong Kong (QR 306)',
+      location: 'Doha DOH',
+      description: 'Booking HBRWDK\nSeat 31A',
+      start: '2026-11-11T22:55:00.000Z',
+      end: '2026-11-12T06:50:00.000Z',
+      allDay: false,
+      timeZone: 'Asia/Qatar',
+      endTimeZone: 'Asia/Hong_Kong',
+    })
+    rerender(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} />)
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
+  })
+
+  it('says Add to calendar in German, naming its event as Gmail does there', () => {
+    setLanguage('de')
+    const add = vi.fn()
+    render(<FlightsCard message={message([{ ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Zum Kalender hinzufügen' }))
+    expect(add.mock.calls[0][0].summary).toBe('Flug nach Doha (QR 124)')
+  })
 })

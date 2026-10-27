@@ -1,6 +1,6 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
-import { displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
+import { displayName, FEEDS, pictureUrl, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
 import { ConversationAsk, SuggestedTasks } from '../settings/Ai'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
@@ -107,6 +107,8 @@ export type Props = {
   onFindMail?: (messageId: string) => void
   /** Show in calendar clicked on mail that came back: the event whose invitation it was. */
   onShowEvent?: (start: string, id: string) => void
+  /** Add to calendar clicked on a flight or hotel stay that has no event. */
+  onAddEvent?: (draft: Partial<EventDraft>) => void
   /** The message to open at, as one listed below the conversation's row was clicked; else the first unread, or the newest. */
   startAt?: string
   /** What shows under the subject, such as the task made from the conversation. */
@@ -115,7 +117,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -538,7 +540,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>

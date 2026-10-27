@@ -42,6 +42,8 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   /** Minutes before it starts that it reminds, each time, [] for never, or null for ten minutes before a timed one; the zone its times were given in. */
   reminders: number[] | null
   timeZone: string | null
+  /** Its end's zone, where it differs from its start's. */
+  endTimeZone: string | null
   /** How its series repeats, as an RRULE's value; null when it doesn't, or Dispatch can't tell how. */
   repeat: string | null
 }
@@ -59,6 +61,7 @@ export type EventDraft = {
   end: string
   allDay: boolean
   timeZone?: string
+  endTimeZone?: string
   guests: Person[]
   reminders?: number[]
   meeting?: boolean

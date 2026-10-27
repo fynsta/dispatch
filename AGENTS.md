@@ -4,21 +4,30 @@ Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local serv
 mailparser) and a React UI (`ui/`). [MAP.md](MAP.md) lays out how the code is organised: start there rather than
 reading around, and keep it current when an area is added or moves. The README is for working on Dispatch:
 setting up, running, testing, filming, packaging, releasing and deploying the server. Features aren't described there;
-the reference is where they go.
+the few a user needs told about go in the reference (below).
 
 Change files with the Edit tool, not with shell commands (`sed`, `perl`, heredocs, `echo >`) or by rewriting a whole file
 with Write, so the user can see what changed. Write is for new files.
 
-The website's reference, `site/reference.html` (an overview, served at dispatch.fynnstarke.com/reference.html) and its pages in `site/reference/` (one per part of the app), describes every
-feature, shortcut, palette command and link for people using Dispatch. A change to any of these updates it in the same
-commit: a new section or line in the same voice on the page it belongs to, the shortcut tables, the palette list. A change that shows in a
+The website's reference, `site/reference.html` (an overview, served at dispatch.fynnstarke.com/reference.html) and its
+pages in `site/reference/` (one per part of the app), is for people using Dispatch. Its tables and lists hold every
+shortcut, palette command and link: a change to one of those updates them in the same commit. A change that shows in a
 screenshot there retakes it with `scripts/demo/examples/site-screens.js`. Pushing `site/` to `main` deploys it.
 
-The reference says what a user can do and would not guess, in as few words as that takes, and nothing else. Never how
-Dispatch does it, and never what goes without saying or shows plainly in the app: a bug fix, an edge case put right (an
-emptied draft not being saved), how often something is fetched, what happens in the background or on this Mac, which
-API, protocol or format carries it, how a save or a card looks, that a button does what it says, that something asks
-first. A feature that is obvious once seen gets its key or command in the tables and lists, not a sentence.
+Its prose is not a changelog, and most changes add no sentence to it. Add one only for something important a user
+would not find or guess by using the app: a feature with no visible way in (a key, a gesture, a link scheme), or one
+that works differently from what its looks suggest. Before writing, ask whether someone who never reads the reference
+would miss it; if they would see it the first time it matters, leave it out. When in doubt, leave it out, and say in your
+report that you did. Never write:
+
+- a button, menu item or card that shows where it is needed and does what its label says (an Add to calendar or Show in
+  calendar button on a card, a Directions button);
+- a bug fix, or an edge case put right (an emptied draft not being saved);
+- how Dispatch does it: which API, protocol or format carries it, what happens in the background or on this Mac, how
+  often something is fetched;
+- how something looks, or that something asks first.
+
+What it does say, it says in as few words as that takes, in the voice of the page it belongs to.
 
 ## One rule, one place
 

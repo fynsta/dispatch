@@ -693,7 +693,8 @@
   font-weight: 600;
 }
 
-.event-editor .event-when-line input:first-child {
+
+.event-editor .event-when-line > .date-picker:first-child {
   margin-left: calc(-1 * var(--s2));
 }
 
@@ -701,12 +702,22 @@
   color: var(--muted);
 }
 
-.event-when-options {
+.event-allday {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1) var(--s4);
-  margin-top: 2px;
+  gap: var(--s1) var(--s5);
+  min-height: 36px;
+}
+
+.event-allday .switch {
+  justify-content: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  cursor: pointer;
+}
+
+.event-allday .link {
   color: var(--muted);
   font-size: var(--text-sm);
 }
@@ -722,24 +733,44 @@
   padding: 7px 0;
 }
 
-.event-zone {
+.event-when-time {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
 }
 
-.event-zone select {
-  max-width: 220px;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+.event-zone {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -2px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.event-zone select:hover {
+.event-zone-here {
+  color: var(--muted);
+}
+
+.event-zone:hover,
+.event-zone:has(select:focus-visible) {
+  background: var(--hover);
   color: var(--fg);
+}
+
+.event-zone:has(select:focus-visible) {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.event-zone select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .event-editor .error {
@@ -775,8 +806,7 @@
 }
 
 /* The editor's menus and pickers say what they hold, not that they are menus, until pointed at. */
-.event-editor .event-row-field > select,
-.event-zone select {
+.event-editor .event-row-field > select {
   appearance: none;
   cursor: pointer;
 }

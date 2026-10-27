@@ -339,7 +339,7 @@ function bodyOf(draft, account) {
   if (draft.start) {
     body.isAllDay = Boolean(draft.allDay)
     body.start = timeOf(draft.start, draft.allDay, draft.timeZone)
-    body.end = timeOf(draft.end && draft.end > draft.start ? draft.end : draft.start, draft.allDay, draft.timeZone)
+    body.end = timeOf(draft.end && draft.end > draft.start ? draft.end : draft.start, draft.allDay, draft.endTimeZone ?? draft.timeZone)
   }
   if (Array.isArray(draft.guests)) {
     body.attendees = draft.guests

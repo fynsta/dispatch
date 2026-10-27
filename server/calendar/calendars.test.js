@@ -599,14 +599,13 @@ describe('accounts’ calendars', () => {
     changes = () => ({ cursor: 'flights', all: events.map((e, i) => ({ href: `/f${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
     const found = (numbers, from = soon, to = soon + 48 * HOUR) =>
-      calendars.flightEvents('acc', numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
+      calendars.flightEvents(numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
     expect(found(['QR124', 'QR 306', 'CX288', 'LX1902'])).toEqual([
       ['QR124', 'Flight to Doha (QR 124)', 'Zürich ZRH'],
       ['CX288', 'Flight to Hong Kong (CX 0288)', 'Zürich ZRH'],
     ])
     expect(found(['CX288'], soon, soon + 24 * HOUR)).toEqual([])
     expect(found([])).toEqual([])
-    expect(calendars.flightEvents('elsewhere', ['QR124'], soon, soon + 48 * HOUR)).toEqual([])
   })
 
   it('finds the hotel stays Gmail put in the calendar, all day, from and to a time, but not those called off', async () => {
@@ -632,18 +631,16 @@ describe('accounts’ calendars', () => {
     changes = () => ({ cursor: 'stays', all: events.map((e, i) => ({ href: `/s${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
     const found = (from, to) =>
-      calendars.stayEvents('acc', from, to).map((s) => [s.name, s.event.allDay, s.event.location])
+      calendars.stayEvents(from, to).map((s) => [s.name, s.event.allDay, s.event.location])
     expect(found(soon - 24 * HOUR, soon + 20 * 24 * HOUR)).toEqual([
       ['Hotel Linde', true, 'Seestrasse 88, Zürich'],
       ['Pension Bergsicht', true, 'Seestrasse 88, Zürich'],
     ])
     expect(found(soon - 24 * HOUR, soon + 4 * 24 * HOUR)).toEqual([['Hotel Linde', true, 'Seestrasse 88, Zürich']])
-    expect(calendars.stayEvents('elsewhere', soon - 24 * HOUR, soon + 20 * 24 * HOUR)).toEqual([])
     // Two years back, past the occurrences kept, as for old mail: worked out from the events themselves.
     expect(found(soon - 735 * 24 * HOUR, soon - 700 * 24 * HOUR)).toEqual([
       ['Hotel Wittelsbach', true, 'Seestrasse 88, Zürich'],
     ])
-    expect(calendars.stayEvents('elsewhere', soon - 735 * 24 * HOUR, soon - 700 * 24 * HOUR)).toEqual([])
   })
 
   it('links stays by their dates and hotel name even without an English calendar title', async () => {
@@ -659,14 +656,14 @@ describe('accounts’ calendars', () => {
     ]
     changes = () => ({
       cursor: 'local-stays',
-      all: [stay('fr', 'Séjour au Hotel Linde', 3), stay('ja', '京都ホテル', 3), stay('wrong', '京都ホテル', 4)].map(
+      all: [stay('fr', 'Séjour au Hotel Linde', 3), stay('ja', '京都ホテル', 3), stay('wrong', '京都ホテル', 5)].map(
         (e, i) => ({ href: `/local-stay${i}.ics`, ics: ics([e], []) }),
       ),
     })
     await calendars.refreshNow()
     expect(
       calendars
-        .stayEvents('acc', soon, soon + 5 * 24 * HOUR, [{ name: '京都ホテル', checkIn: day(1), checkOut: day(3) }])
+        .stayEvents(soon, soon + 5 * 24 * HOUR, [{ name: '京都ホテル', checkIn: day(1), checkOut: day(3) }])
         .map((s) => s.name),
     ).toEqual(['Hotel Linde', '京都ホテル'])
   })

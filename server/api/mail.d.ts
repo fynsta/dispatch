@@ -77,8 +77,9 @@ export type Flight = {
   to: Place
   departs: string
   arrives?: string
-  /** How long it takes, where both its times and both airports are known. */
+  /** How long it takes, and its times as instants with its airports' zones, where both its times and airports are known. */
   minutes?: number
+  span?: { start: string; end: string; timeZone: string; endTimeZone: string }
   /** The booking's code and the seat, where the mail gives them. */
   reference?: string
   seat?: string

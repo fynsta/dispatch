@@ -620,6 +620,7 @@ export class FakeServer {
         mine: !o.answer,
         reminders: null,
         timeZone: null,
+        endTimeZone: null,
         repeat: null,
         ...this.eventDetails[o.id],
         answer: (o.answer as CalendarEvent['answer']) ?? null,

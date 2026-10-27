@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { clock, read } from '../times'
+
+const STEP = 15
+const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => `${String(Math.floor((i * STEP) / 60)).padStart(2, '0')}:${String((i * STEP) % 60).padStart(2, '0')}`)
+const shownAs = (time: string) => clock(new Date(`2000-01-01T${time}:00`))
+
+/** What was typed as 'HH:MM': "14:30", "2pm", "14 Uhr"; null for what isn't a time. */
+function typed(text: string) {
+  const got = read(text, new Date(2000, 0, 1), { past: true })
+  if (!got?.timed) return null
+  return `${String(got.at.getHours()).padStart(2, '0')}:${String(got.at.getMinutes()).padStart(2, '0')}`
+}
+
+/** A time of day, 'HH:MM', typed or picked from a list every quarter hour. */
+export function TimePicker({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState(shownAs(value))
+  const [at, setAt] = useState(0)
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => setText(shownAs(value)), [value])
+  useEffect(() => {
+    const item = list.current?.children[at] as HTMLElement | undefined
+    if (open && item) list.current!.scrollTop = item.offsetTop - (list.current!.clientHeight - item.offsetHeight) / 2
+  }, [open])
+  useEffect(() => {
+    if (open) list.current?.children[at]?.scrollIntoView?.({ block: 'nearest' })
+  }, [at])
+
+  function show() {
+    const [h, m] = value.split(':').map(Number)
+    setAt(Math.min(TIMES.length - 1, Math.floor((h * 60 + m) / STEP)))
+    setOpen(true)
+  }
+  function commit(time: string | null) {
+    setOpen(false)
+    if (time && time !== value) onChange(time)
+    else setText(shownAs(value))
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!open) show()
+      else setAt((i) => Math.max(0, Math.min(TIMES.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
+    } else if (e.key === 'Enter' && open) commit(text === shownAs(value) ? TIMES[at] : typed(text))
+    else if (e.key === 'Escape' && open) (setOpen(false), setText(shownAs(value)))
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <span className="time-picker">
+      <input
+        className="time-picker-value"
+        aria-label={label}
+        role="combobox"
+        aria-expanded={open}
+        data-value={value}
+        value={text}
+        onFocus={show}
+        onClick={() => !open && show()}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => open && commit(typed(text))}
+        onKeyDown={onKeyDown}
+      />
+      {open && (
+        <ul className="time-picker-list" role="listbox" aria-label={label} ref={list}>
+          {TIMES.map((time, i) => (
+            <li key={time} role="option" aria-selected={time === value} className={i === at ? 'time-picker-at' : undefined} onMouseDown={(e) => (e.preventDefault(), commit(time))}>
+              {shownAs(time)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
+  )
+}

@@ -11,7 +11,7 @@ import { t } from '../words.js'
  *
  * What the user gives an event, a draft: { summary, location, description, start, end, allDay, timeZone, guests,
  * reminders, repeat }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after
- * its last; `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminders` are how many
+ * its last; `timeZone` is the IANA zone they were given in, `endTimeZone` the end's where it differs; `guests` are [{ name, address }]; `reminders` are how many
  * minutes before it starts to be reminded, each time (less than nothing for after it starts, as an all-day event's on the
  * day), [] for never, and missing for Dispatch's own: ten minutes before a timed event, none for an all-day one; `repeat`
  * is how it repeats, an RRULE's value (see ruleOf), or null for not at all.
@@ -92,12 +92,14 @@ function apply(event, calendar, patch, { organizer } = {}) {
   if (patch.start) {
     const allDay = Boolean(patch.allDay)
     const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))
+    const endZone = allDay ? null : (patch.endTimeZone ?? zone)
     if (zone) needZone(calendar, zone, Date.parse(patch.start))
     const end = patch.end && ms(patch.end) > ms(patch.start) ? patch.end : allDay ? day(ms(patch.start) + DAY) : patch.start
+    if (endZone && endZone !== zone) needZone(calendar, endZone, Date.parse(end))
     moved ||= patch.start !== time(first(event, 'DTSTART'))?.at || end !== time(first(event, 'DTEND'))?.at
     set('DTSTART', timeLine('DTSTART', patch.start, { allDay, zone }))
     set('DURATION', null)
-    set('DTEND', timeLine('DTEND', end, { allDay, zone }))
+    set('DTEND', timeLine('DTEND', end, { allDay, zone: endZone }))
   }
   if (Array.isArray(patch.guests)) {
     const before = new Map(event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => [addressOf(l), l]))
@@ -596,6 +598,7 @@ export function draftOf(body = {}) {
     if (body.end != null) draft.end = draft.allDay ? body.end : new Date(body.end).toISOString()
     if (draft.end && ms(draft.end) < ms(draft.start)) throw new Error(t('An event cannot end before it starts.'))
     if (typeof body.timeZone === 'string' && knownZone(body.timeZone)) draft.timeZone = body.timeZone
+    if (!draft.allDay && typeof body.endTimeZone === 'string' && knownZone(body.endTimeZone)) draft.endTimeZone = body.endTimeZone
   }
   if (Array.isArray(body.guests)) {
     draft.guests = body.guests

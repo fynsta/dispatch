@@ -186,7 +186,7 @@ function bodyOf(draft, account) {
   if (draft.start) {
     const end = draft.end && draft.end > draft.start ? draft.end : draft.start
     body.start = timeOf(draft.start, draft.allDay, draft.timeZone)
-    body.end = timeOf(end, draft.allDay, draft.timeZone)
+    body.end = timeOf(end, draft.allDay, draft.endTimeZone ?? draft.timeZone)
   }
   if (Array.isArray(draft.guests)) {
     body.attendees = draft.guests.filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase()).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))

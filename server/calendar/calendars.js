@@ -641,6 +641,7 @@ export function event(id) {
     (l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
   )
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
+  const endTzid = first(occurrence.event, 'DTEND')?.params.TZID?.replace(/^\//, '')
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
   const ours = ownReminders(name.calendar, occurrence.uid)
@@ -655,6 +656,7 @@ export function event(id) {
     reminders: alarms || ours.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...ours] : null,
     // One that repeats in UTC is in UTC, so that the editor and a rule's end count its days as its rule does.
     timeZone: knownZone(tzid) ? tzid : seriesZone(series),
+    endTimeZone: knownZone(endTzid) && endTzid !== tzid ? endTzid : null,
     id,
     calendar: name.calendar,
     calendarName: calendar?.name ?? '',
@@ -976,26 +978,26 @@ export function invitedIn(accountId, eventId, start) {
 }
 
 /**
- * The events in an account's calendars for the flights `numbers` names ("QR124"), starting from `from` to `to` (ms), as Gmail
- * puts the flights of the mail it reads there, titled "Flight to Doha (QR 124)": each with the flight's number, by when it
+ * The events in all calendars for the flights `numbers` names ("QR124"), starting from `from` to `to` (ms), as Gmail puts
+ * the flights of the mail it reads there, titled "Flight to Doha (QR 124)": each with the flight's number, by when it
  * starts. Those called off are left out.
  */
-export function flightEvents(accountId, numbers, from, to) {
+export function flightEvents(numbers, from, to) {
   if (!numbers.length) return []
   const wanted = new Set(numbers)
-  return titled(accountId, '%(%)%', from, to).flatMap((row) => {
+  return titled('%(%)%', from, to).flatMap((row) => {
     const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
     return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
   })
 }
 
 /**
- * The events in an account's calendars for hotel stays, starting from `from` to `to` (ms), as Gmail puts the stays of the
- * mail it reads there: all day from the day in to the day out, titled "Stay at Maple Inn", each with the hotel's name. Those
- * called off are left out.
+ * The events in all calendars for hotel stays, starting from `from` to `to` (ms), as Gmail puts the stays of the mail it
+ * reads there: all day from the day in to the day out, titled "Stay at Maple Inn", each with the hotel's name. Those called
+ * off are left out.
  */
-export function stayEvents(accountId, from, to, stays = []) {
-  return titled(accountId, '%', from, to).flatMap((row) => {
+export function stayEvents(from, to, stays = []) {
+  return titled('%', from, to).flatMap((row) => {
     const event = shape(row)
     if (!event.allDay) return []
     // An exact hotel and date match needs no translated title prefix.
@@ -1008,27 +1010,27 @@ export function stayEvents(accountId, from, to, stays = []) {
 }
 
 /**
- * The occurrences in an account's calendars whose title is `like` (SQL), starting from `from` to `to` (ms), but those called
- * off: those kept, or outside the kept span, as for mail from years ago, worked out from the resources whose text has such a
+ * The occurrences in the calendars whose title is `like` (SQL), starting from `from` to `to` (ms), but those called off:
+ * those kept, or outside the kept span, as for mail from years ago, worked out from the resources whose text has such a
  * title.
  */
-function titled(accountId, like, from, to) {
+function titled(like, from, to) {
   const window = kept()
   if (from >= window.from && to <= window.to) {
     return data()
       .prepare(
-        `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE ? ORDER BY o.start_ms`,
+        `SELECT * FROM occurrences WHERE status != 'cancelled' AND start_ms BETWEEN ? AND ? AND summary LIKE ? ORDER BY start_ms`,
       )
-      .all(accountId, from, to, like)
+      .all(from, to, like)
   }
   const pattern = new RegExp(`^${like.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('%', '.*')}$`, 'is')
   return data()
     .prepare(
-      `SELECT r.calendar, r.href, r.ics FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ?`,
+      `SELECT r.calendar, r.href, r.ics, c.source FROM resources r JOIN calendars c ON c.id = r.calendar WHERE r.ics LIKE ?`,
     )
-    .all(accountId, `%SUMMARY:${like}`)
+    .all(`%SUMMARY:${like}`)
     .flatMap((r) =>
-      occurrencesIn(r.ics, from, to, ownersOf(accountId)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })),
+      occurrencesIn(r.ics, from, to, ownersOf(r.source)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })),
     )
     .filter((o) => o.status !== 'cancelled' && o.startMs >= from && o.startMs <= to && pattern.test(o.summary))
     .sort((a, b) => a.startMs - b.startMs)

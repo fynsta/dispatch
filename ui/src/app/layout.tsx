@@ -426,6 +426,7 @@ function mainPane(scope: AppLayoutScope) {
               opensBehind={settings.feedsBehind === true}
               onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
               onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
+              onAddEvent={calendarOn ? (draft) => calendar.dialogs.actions.create(draft) : undefined}
               onSuggested={
                 tasksOn && settings.ai?.ready && !isFeed(openThread)
                   ? {

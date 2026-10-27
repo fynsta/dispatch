@@ -13,8 +13,8 @@ const event = { id: 'ev1', start: '2026-12-03', end: '2026-12-05', summary: 'Sta
 
 const message = (hotels: Hotel[]) =>
   ({ subject: 'Booked', from: { name: 'Stays', address: 'noreply@stays.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, hotels }) as Message
-const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (start: string, id: string) => void } = {}) => (
-  <HotelsCard message={message(hotels)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} />
+const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: object) => void } = {}) => (
+  <HotelsCard message={message(hotels)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvent={props.onAddEvent} />
 )
 
 describe('the hotel stays a message books', () => {
@@ -55,9 +55,27 @@ describe('the hotel stays a message books', () => {
     expect(server.requests('GET hotels')).toHaveLength(1)
   })
 
-  it('says it in German', () => {
+  it('adds a stay the calendar hasn’t, all day from the day in through the day out, as Gmail names it', () => {
+    const add = vi.fn()
+    render(card([losAngeles, { ...zermatt, event: { ...event, start: '2027-01-08', end: '2027-01-15' } }], { onShowEvent: () => {}, onAddEvent: add }))
+    expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(add).toHaveBeenCalledWith({
+      summary: 'Stay at Maple Inn LAX',
+      location: '480 North Alder Street Boulevard, Los Angeles, CA 90301',
+      description: 'Booking 3846190527\n+1 206-555-0173',
+      start: '2026-12-03',
+      end: '2026-12-05',
+      allDay: true,
+    })
+  })
+
+  it('says it in German, naming the stay’s event as Gmail does there', () => {
     setLanguage('de')
-    render(card([zermatt]))
-    expect(screen.getByLabelText('Aufenthalt: Pension Bergsicht')).toHaveTextContent('7 Nächte')
+    const add = vi.fn()
+    render(card([zermatt], { onAddEvent: add }))
+    expect(screen.getByLabelText('Aufenthalt in Pension Bergsicht')).toHaveTextContent('7 Nächte')
+    fireEvent.click(screen.getByRole('button', { name: 'Zum Kalender hinzufügen' }))
+    expect(add.mock.calls[0][0].summary).toBe('Aufenthalt in Pension Bergsicht')
   })
 })

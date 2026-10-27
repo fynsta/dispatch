@@ -212,6 +212,11 @@ describe('writing to Google calendars', () => {
     })
   })
 
+  it('ends an event on another zone’s clock where the draft gives one, as a flight lands', async () => {
+    await gcal.create(account, calendar, { summary: 'Flight to Hong Kong (QR 306)', start: iso(soon), end: iso(soon + 8 * HOUR), timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' })
+    expect(written[0].body).toMatchObject({ start: { dateTime: iso(soon), timeZone: 'Asia/Qatar' }, end: { dateTime: iso(soon + 8 * HOUR), timeZone: 'Asia/Hong_Kong' } })
+  })
+
   it('changes one occurrence by its instance’s ID, or the whole series moved by as much', async () => {
     const key = iso(soon + 7 * 24 * HOUR)
     const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }

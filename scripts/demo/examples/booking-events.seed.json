@@ -1,0 +1,8 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe Q3 numbers are in.\n\nJonas", "minutesAgo": 120 }
+  ],
+  "calendars": [{ "name": "Mila", "color": "#1BADF8", "events": [] }]
+}

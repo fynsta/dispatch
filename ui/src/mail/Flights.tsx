@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { call, type Flight, type Message, type Summary } from '../api'
+import { call, type EventDraft, type Flight, type Message, type Summary } from '../api'
 import { locale, t, tx } from '../i18n'
 import { clock } from '../times'
 
@@ -90,15 +90,28 @@ function Stub({ flight }: { flight: Flight }) {
   )
 }
 
+/** A flight's event, titled as Gmail titles them, which is how it is found again. */
+const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
+  summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
+  location: [city(flight.from), flight.from.code].filter((p, k) => p && (k === 0 || p !== city(flight.from))).join(' '),
+  description: [flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join('\n'),
+  start: span.start,
+  end: span.end,
+  allDay: false,
+  timeZone: span.timeZone,
+  ...(span.endTimeZone !== span.timeZone && { endTimeZone: span.endTimeZone }),
+})
+
 /**
  * The flights a message books, as stubs in one card: a row each, with where one waits for the next between them, and
  * under them the booking's code and Show in calendar, for the first the user's calendar has.
  */
-export function FlightsCard({ message, summary, version, onShowEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void }) {
+export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
   const flights = useBooked('flights', message, summary, version) as Flight[]
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event
+  const missing = onAddEvent ? flights.find((f) => !f.event && f.span) : undefined
   return (
     <section className="flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
@@ -111,14 +124,21 @@ export function FlightsCard({ message, summary, version, onShowEvent }: { messag
           </div>
         )
       })}
-      {(references.length > 0 || (shown && onShowEvent)) && (
+      {(references.length > 0 || (shown && onShowEvent) || missing) && (
         <div className="flight-stubs-foot">
           <span>{references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}</span>
-          {shown && onShowEvent && (
-            <button className="ghost" onClick={() => onShowEvent(shown.start, shown.id)}>
-              {t('Show in calendar')}
-            </button>
-          )}
+          <span className="flight-stubs-actions">
+            {shown && onShowEvent && (
+              <button className="ghost" onClick={() => onShowEvent(shown.start, shown.id)}>
+                {t('Show in calendar')}
+              </button>
+            )}
+            {missing && (
+              <button type="button" className="ghost" onClick={() => onAddEvent!(draftOf(missing, missing.span!))}>
+                {flights.length > 1 ? t('Add {flight} to calendar', { flight: `${missing.airline} ${missing.number}` }) : t('Add to calendar')}
+              </button>
+            )}
+          </span>
         </div>
       )}
     </section>

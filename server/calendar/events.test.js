@@ -72,6 +72,16 @@ describe('a new event', () => {
     expect(day).toContain('X-DISPATCH-NO-ALARM:TRUE')
   })
 
+  it('ends on another zone’s clock where the draft gives one, as a flight lands, with a VTIMEZONE for each', () => {
+    const { ics } = newEvent({ summary: 'Flight to Hong Kong (QR 306)', start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' })
+    expect(ics).toContain('DTSTART;TZID=Asia/Qatar:20261112T015500')
+    expect(ics).toContain('DTEND;TZID=Asia/Hong_Kong:20261112T145000')
+    expect(ics).toMatch(/TZID:Asia\/Qatar\r\n/)
+    expect(ics).toMatch(/TZID:Asia\/Hong_Kong\r\n/)
+    const read = calendarOf(ics)
+    expect(readEvent(read.events[0], read.zones)).toMatchObject({ start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z' })
+  })
+
   it('has a VALARM for each reminder, an all-day one’s on the day after its start', () => {
     const day = newEvent({ summary: 'Holiday', start: '2026-11-03', end: '2026-11-05', allDay: true, reminders: [-540, 900] }).ics
     expect(day.match(/TRIGGER:.*/g)).toEqual(['TRIGGER:PT540M', 'TRIGGER:-PT900M'])
@@ -306,6 +316,9 @@ describe('drafts', () => {
       reminders: [10],
     })
     expect(draftOf({ start: '2026-11-03', end: '2026-11-04', allDay: true, reminders: [] })).toEqual({ allDay: true, start: '2026-11-03', end: '2026-11-04', reminders: [] })
+    expect(draftOf({ start: '2026-11-11T22:55:00Z', end: '2026-11-12T06:50:00Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBe('Asia/Hong_Kong')
+    expect(draftOf({ start: '2026-11-11T22:55:00Z', endTimeZone: 'Mars/Olympus' }).endTimeZone).toBeUndefined()
+    expect(draftOf({ start: '2026-11-03', allDay: true, endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBeUndefined()
     // Five at most, each once, from a day after it starts to four weeks before.
     expect(draftOf({ reminders: [10, 10, 5, 'x', -2000, 50000, 0, 60, 1440, -540, 30] }).reminders).toEqual([-540, 0, 5, 10, 30])
     expect(() => draftOf({ start: 'soon' })).toThrow('That is not a time')

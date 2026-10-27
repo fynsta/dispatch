@@ -215,6 +215,14 @@ function duration(departs, from, arrives, to) {
 /** The instant a time is by the clock in time zone `tz`, in ms. */
 const instantOf = (at, tz) => instantIn(Date.parse(`${at}Z`), tz)
 
+/** A flight with its times as instants and its airports' zones (`span`), where both are known. */
+export function spanned(flight) {
+  if (!flight.minutes) return flight
+  const [timeZone, endTimeZone] = [airports[flight.from.code][3], airports[flight.to.code][3]]
+  const start = instantOf(flight.departs, timeZone)
+  return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * 60_000).toISOString(), timeZone, endTimeZone } }
+}
+
 const short = (value) => {
   const text = String(value ?? '')
     .replace(/\s+/g, ' ')

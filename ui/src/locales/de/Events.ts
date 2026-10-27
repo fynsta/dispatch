@@ -42,6 +42,8 @@ export default {
   'End date': 'Enddatum',
   'End time': 'Endzeit',
   'Time zone': 'Zeitzone',
+  'Start time zone': 'Zeitzone des Beginns',
+  'End time zone': 'Zeitzone des Endes',
   '{zone} (this Mac)': '{zone} (dieser Mac)',
   Where: 'Ort',
   Guests: 'Teilnehmer',

@@ -6,7 +6,7 @@ import * as feeds from '../feeds/feeds.js'
 import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
-import { flightsIn } from './flights.js'
+import { flightsIn, spanned } from './flights.js'
 import { hotelsIn } from './hotels.js'
 import { passesOf } from './passes.js'
 import { readInvite, inviteText } from '../calendar/invite.js'
@@ -191,8 +191,8 @@ function mailSource(account) {
             () =>
               flightsIn(
                 { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes },
-                (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to),
-              ),
+                calendars.flightEvents,
+              ).map(spanned),
             [],
           )
         : []
@@ -202,7 +202,7 @@ function mailSource(account) {
             () =>
               hotelsIn(
                 { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date },
-                (from, to, stays) => calendars.stayEvents(account.id, from, to, stays),
+                calendars.stayEvents,
               ),
             [],
           )

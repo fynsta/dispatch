@@ -303,9 +303,17 @@ describe('hotelsIn', () => {
     expect(eventsFor).not.toHaveBeenCalled()
   })
 
+  it('links one through the day out, as Add to calendar makes it', () => {
+    const through = stay('Hotel Linde', '2026-11-20')
+    through.event.end = '2026-11-23'
+    expect(hotelsIn({ html, date: sent }, () => [through])[0].event?.end).toBe('2026-11-23')
+  })
+
   it('does not link an event of a different length, or choose arbitrarily between matching events', () => {
     const wrong = stay('Hotel Linde', '2026-11-20')
-    wrong.event.end = '2026-11-23'
+    wrong.event.end = '2026-11-24'
+    expect(hotelsIn({ html, date: sent }, () => [wrong])[0].event).toBeUndefined()
+    wrong.event.end = '2026-11-21'
     expect(hotelsIn({ html, date: sent }, () => [wrong])[0].event).toBeUndefined()
     expect(
       hotelsIn({ html, date: sent }, () => [

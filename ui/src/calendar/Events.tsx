@@ -1,4 +1,4 @@
-import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, MapPin, Repeat, Sun, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from '../compose/AddressInput'
 import { PlaceInput } from './PlaceInput'
@@ -6,6 +6,8 @@ import { call, formatPerson, type Account, type CalendarEvent, type CalendarInfo
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { Confirm } from '../components/Confirm'
+import { DatePicker } from '../components/DatePicker'
+import { TimePicker } from '../components/TimePicker'
 import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { computer } from '../platform'
@@ -256,6 +258,7 @@ type Fields = {
   endDate: string
   endTime: string
   zone: string
+  endZone: string
   guests: string
   reminders: number[]
   meeting: boolean
@@ -273,6 +276,7 @@ const KEPT = 'kept'
 
 function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
+  const endZone = event?.endTimeZone ?? draft?.endTimeZone ?? zone
   const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
   const source = event ?? draft
   // A link given before, in the notes, shows in its own field.
@@ -289,7 +293,7 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
         { date: dayKey(start), time: '09:00' },
         { date: dayKey(addDays(end, -1)), time: '10:00' },
       ]
-    : [wallOf(start, zone), wallOf(end, zone)]
+    : [wallOf(start, zone), wallOf(end, endZone)]
   return {
     calendar: event?.calendar ?? draft?.calendar ?? calendar?.id ?? '',
     summary: source?.summary ?? '',
@@ -301,6 +305,7 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
     endDate: to.date,
     endTime: to.time,
     zone,
+    endZone,
     guests: (event?.attendees ?? draft?.guests ?? [])
       .filter((g) => g.address !== event?.organizer?.address || !event?.mine)
       .map((g) => formatPerson(g))
@@ -327,7 +332,7 @@ function ruleFrom(fields: Fields) {
 function draftFrom(fields: Fields): EventDraft {
   const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
   const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
-  const end = fields.allDay ? dayKey(addDays(new Date(`${endDay}T00:00:00`), 1)) : instantIn(fields.endDate, fields.endTime, fields.zone).toISOString()
+  const end = fields.allDay ? dayKey(addDays(new Date(`${endDay}T00:00:00`), 1)) : instantIn(fields.endDate, fields.endTime, fields.endZone).toISOString()
   return {
     summary: fields.summary.trim(),
     location: fields.location.trim(),
@@ -336,6 +341,7 @@ function draftFrom(fields: Fields): EventDraft {
     start,
     end,
     ...(!fields.allDay && { timeZone: fields.zone }),
+    ...(!fields.allDay && fields.endZone !== fields.zone && { endTimeZone: fields.endZone }),
     guests: peopleIn(fields.guests),
     reminders: fields.reminders,
     ...(fields.meeting && { meeting: true }),
@@ -350,12 +356,13 @@ const joinLine = (link: string) => new RegExp(`^Join: ${link.replace(/[.*+?^${}(
 function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   const patch: Partial<EventDraft> = {}
   for (const field of ['summary', 'location', 'description'] as const) if (before[field] !== after[field]) patch[field] = after[field]
-  if (before.start !== after.start || before.end !== after.end || before.allDay !== after.allDay || before.timeZone !== after.timeZone) {
+  if (before.start !== after.start || before.end !== after.end || before.allDay !== after.allDay || before.timeZone !== after.timeZone || before.endTimeZone !== after.endTimeZone) {
     Object.assign(patch, {
       start: after.start,
       end: after.end,
       allDay: after.allDay,
       timeZone: after.timeZone,
+      ...(after.endTimeZone && { endTimeZone: after.endTimeZone }),
     })
   }
   if (before.guests.map((g) => g.address).join() !== after.guests.map((g) => g.address).join()) patch.guests = after.guests
@@ -363,6 +370,30 @@ function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   if (after.meeting) patch.meeting = true
   if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
   return patch
+}
+
+function rezoned(fields: Fields, zone: string, endZone: string): Fields {
+  const start = wallOf(instantIn(fields.startDate, fields.startTime, fields.zone), zone)
+  const end = wallOf(instantIn(fields.endDate, fields.endTime, fields.endZone), endZone)
+  return { ...fields, zone, endZone, startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time }
+}
+
+function ZonePicker({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
+  const named = (z: string) => z.replace(/_/g, ' ')
+  return (
+    <label className={value === hereZone() ? 'event-zone event-zone-here' : 'event-zone'} title={`${label}: ${named(value)}`}>
+      <span className="event-zone-name" aria-hidden>
+        {named(value.split('/').pop()!)}
+      </span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {[...new Set([hereZone(), value, ...allZones()])].map((z) => (
+          <option key={z} value={z}>
+            {z === hereZone() ? computer(t('{zone} (this Mac)', { zone: named(z) })) : named(z)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 }
 
 let zones: string[] | null = null
@@ -435,8 +466,8 @@ export function EventEditor({
 
   // Moving the start moves the end with it, as long as it was.
   function setStart(date: string, time: string) {
-    const length = instantIn(fields.endDate, fields.endTime, fields.zone).getTime() - instantIn(fields.startDate, fields.startTime, fields.zone).getTime()
-    const end = wallOf(new Date(instantIn(date, time, fields.zone).getTime() + Math.max(0, length)), fields.zone)
+    const length = instantIn(fields.endDate, fields.endTime, fields.endZone).getTime() - instantIn(fields.startDate, fields.startTime, fields.zone).getTime()
+    const end = wallOf(new Date(instantIn(date, time, fields.zone).getTime() + Math.max(0, length)), fields.endZone)
     const days = Math.round((new Date(`${fields.endDate}T00:00:00`).getTime() - new Date(`${fields.startDate}T00:00:00`).getTime()) / 86_400_000)
     setFields((f) => ({
       ...f,
@@ -503,55 +534,44 @@ export function EventEditor({
           <Clock size={16} />,
           <>
             <div className="event-when-line">
-              <input type="date" aria-label={t('Start date')} value={fields.startDate} onChange={(e) => e.target.value && setStart(e.target.value, fields.startTime)} />
-              {!fields.allDay && <input type="time" aria-label={t('Start time')} value={fields.startTime} onChange={(e) => e.target.value && setStart(fields.startDate, e.target.value)} />}
-              <span className="event-when-to">–</span>
-              {!fields.allDay && <input type="time" aria-label={t('End time')} value={fields.endTime} onChange={(e) => e.target.value && set('endTime', e.target.value)} />}
-              {(fields.allDay || otherDay || fields.endDate !== fields.startDate) && (
-                <input type="date" aria-label={t('End date')} value={fields.endDate} onChange={(e) => e.target.value && set('endDate', e.target.value)} />
+              <DatePicker label={t('Start date')} value={fields.startDate} onChange={(day) => setStart(day, fields.startTime)} />
+              {!fields.allDay && (
+                <span className="event-when-time">
+                  <TimePicker label={t('Start time')} value={fields.startTime} onChange={(time) => setStart(fields.startDate, time)} />
+                  {fields.endZone !== fields.zone && <ZonePicker label={t('Start time zone')} value={fields.zone} onChange={(zone) => setFields((f) => rezoned(f, zone, f.endZone))} />}
+                </span>
               )}
-            </div>
-            <div className="event-when-options">
-              <label className="check">
-                <input type="checkbox" checked={fields.allDay} onChange={(e) => allDay(e.target.checked)} /> {t('All day')}
-              </label>
-              {!fields.allDay && !otherDay && fields.endDate === fields.startDate && (
-                <button type="button" className="link" onClick={() => setOtherDay(true)}>
-                  {t('Ends another day')}
-                </button>
+              <span className="event-when-to">–</span>
+              {(fields.allDay || otherDay || fields.endDate !== fields.startDate) && (
+                <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(day) => set('endDate', day)} />
               )}
               {!fields.allDay && (
-                <label className="event-zone" title={t('Time zone')}>
-                  <Globe size={13} />
-                  <select
-                    aria-label={t('Time zone')}
-                    value={fields.zone}
-                    onChange={(e) => {
-                      // The times stay when they are, shown on the other zone's clock.
-                      const zone = e.target.value
-                      const start = wallOf(instantIn(fields.startDate, fields.startTime, fields.zone), zone)
-                      const end = wallOf(instantIn(fields.endDate, fields.endTime, fields.zone), zone)
-                      setFields((f) => ({
-                        ...f,
-                        zone,
-                        startDate: start.date,
-                        startTime: start.time,
-                        endDate: end.date,
-                        endTime: end.time,
-                      }))
-                    }}
-                  >
-                    {[...new Set([hereZone(), fields.zone, ...allZones()])].map((z) => (
-                      <option key={z} value={z}>
-                        {z === hereZone() ? computer(t('{zone} (this Mac)', { zone: z.replace(/_/g, ' ') })) : z.replace(/_/g, ' ')}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <span className="event-when-time">
+                  <TimePicker label={t('End time')} value={fields.endTime} onChange={(time) => set('endTime', time)} />
+                  {fields.endZone === fields.zone ? (
+                    <ZonePicker label={t('Time zone')} value={fields.zone} onChange={(zone) => setFields((f) => rezoned(f, zone, zone))} />
+                  ) : (
+                    <ZonePicker label={t('End time zone')} value={fields.endZone} onChange={(zone) => setFields((f) => rezoned(f, f.zone, zone))} />
+                  )}
+                </span>
               )}
             </div>
           </>,
           'event-row-when',
+        )}
+        {row(
+          <Sun size={16} />,
+          <div className="event-allday">
+            <label className="switch">
+              <input type="checkbox" role="switch" checked={fields.allDay} onChange={(e) => allDay(e.target.checked)} />
+              <span>{t('All day')}</span>
+            </label>
+            {!fields.allDay && !otherDay && fields.endDate === fields.startDate && (
+              <button type="button" className="link" onClick={() => setOtherDay(true)}>
+                {t('Ends another day')}
+              </button>
+            )}
+          </div>,
         )}
         {row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
         {row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
@@ -657,7 +677,7 @@ function RepeatField({ fields, onChange }: { fields: Fields; onChange: (changed:
             <option value="on">{t('Until')}</option>
             <option value="after">{t('For')}</option>
           </select>
-          {fields.ends === 'on' && <input type="date" aria-label={t('Last day')} value={fields.until} min={fields.startDate} onChange={(e) => e.target.value && onChange({ until: e.target.value })} />}
+          {fields.ends === 'on' && <DatePicker label={t('Last day')} value={fields.until} min={fields.startDate} onChange={(day) => onChange({ until: day })} />}
           {fields.ends === 'after' && (
             <label className="event-repeat-count">
               <input type="number" aria-label={t('Times')} min={1} max={999} value={fields.count} onChange={(e) => onChange({ count: Number(e.target.value) })} /> {tn(fields.count, 'time', 'times')}
@@ -793,6 +813,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
     end: event.end ?? event.start,
     allDay: event.allDay,
     ...(event.timeZone && { timeZone: event.timeZone }),
+    ...(event.endTimeZone && { endTimeZone: event.endTimeZone }),
     guests: event.mine ? event.attendees.filter((a) => a.address !== event.organizer?.address) : [],
     ...(event.reminders && { reminders: event.reminders }),
   })

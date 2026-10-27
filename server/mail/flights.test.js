@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flightsIn, flightsOf } from './flights.js'
+import { flightsIn, flightsOf, spanned } from './flights.js'
 
 // Mail laid out as airlines and agencies lay theirs out, with their names and codes changed.
 const cells = (...rows) =>
@@ -468,5 +468,14 @@ describe('flightsIn', () => {
     expect(flightsIn({ html, date: sent }, eventsFor)).toMatchObject([{ number: '96', departs: '2026-11-13T15:10' }])
     expect(flightsIn({ html, date: sent }, eventsFor)[0].event).toBeUndefined()
     expect(flightsIn({ html: cells('Your trip to Lisbon'), date: sent }, eventsFor)).toEqual([])
+  })
+})
+
+describe('spanned', () => {
+  it('gives a flight the instants it leaves and lands, by its airports’ clocks, where both are known', () => {
+    const zurich = { airline: 'QR', number: '96', from: { code: 'ZRH' }, to: { code: 'DOH' }, departs: '2026-11-11T15:10', arrives: '2026-11-11T22:50', minutes: 340 }
+    expect(spanned(zurich).span).toEqual({ start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' })
+    const lisbon = { airline: 'TP', number: '238', from: { code: 'SFO' }, to: { name: 'Lisbon' }, departs: '2026-12-09T16:35', arrives: '2026-12-10T11:30' }
+    expect(spanned(lisbon)).toBe(lisbon)
   })
 })

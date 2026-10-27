@@ -56,8 +56,13 @@ export function hotelsIn({ html, text, subject, date }, eventsFor = () => []) {
   })
 }
 
-/** A calendar event's dates and hotel identify this stay; an unclassified title must name the hotel exactly. */
+/**
+ * A calendar event's dates and hotel identify this stay; an unclassified title must name the hotel exactly. Gmail's event
+ * ends on the day out, Add to calendar's the day after.
+ */
 export function matchesStay(stay, name, event, exactName = false) {
+  const out = stay.checkOut.slice(0, 10)
+  const after = new Date(Date.parse(`${out}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
   const plain = (value) =>
     fold(value)
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -67,7 +72,7 @@ export function matchesStay(stay, name, event, exactName = false) {
   return (
     Boolean(a && b) &&
     event.start.slice(0, 10) === stay.checkIn.slice(0, 10) &&
-    event.end.slice(0, 10) === stay.checkOut.slice(0, 10) &&
+    [out, after].includes(event.end.slice(0, 10)) &&
     (exactName ? a === b : a.includes(b) || b.includes(a))
   )
 }

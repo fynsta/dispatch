@@ -1,7 +1,8 @@
 export default {
   'Hotel': 'Hotel',
   '{n} hotels': '{n} Hotels',
-  'Stay at {hotel}': 'Aufenthalt: {hotel}',
+  // Gmail's German title, which the event is found by.
+  'Stay at {hotel}': 'Aufenthalt in {hotel}',
   'Check-in': 'Check-in',
   'Check-out': 'Check-out',
   'from {time}': 'ab {time}',
@@ -13,4 +14,5 @@ export default {
   'Show in Maps': 'In Karten zeigen',
   'Show on Google Maps': 'In Google Maps zeigen',
   'Show in calendar': 'Im Kalender zeigen',
+  'Add to calendar': 'Zum Kalender hinzufügen',
 }
