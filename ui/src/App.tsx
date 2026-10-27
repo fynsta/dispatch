@@ -304,11 +304,11 @@ export function App() {
 
   /** Lists every account's folders again, and resolves to them, by account. */
   const refreshFolders = useCallback(async () => {
-    const result = await api<{ accountId: string; email?: string; folders?: Folder[]; error?: string }[]>('folders')
-    const listed = Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!]))
+    const result = await call('GET /api/folders')
+    const listed = Object.fromEntries(result.flatMap((r) => ('folders' in r ? [[r.accountId, r.folders] as const] : [])))
     setFolders(listed)
     setFoldersLoaded(true)
-    result.filter((r) => r.error).forEach((r) => notify(`${r.email}: ${r.error}`))
+    result.forEach((r) => 'error' in r && notify(`${r.email}: ${r.error}`))
     return listed
   }, [notify])
 
@@ -400,7 +400,7 @@ export function App() {
   }, [])
 
   const refreshMuted = useCallback(() => {
-    api<Muted[]>('muted')
+    call('GET /api/muted')
       .then(setMuted)
       .catch(() => {})
   }, [])

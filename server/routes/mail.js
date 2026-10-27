@@ -18,7 +18,7 @@ import { byFolder, misfit, perAccount, withRest, writtenTo } from './shared.js'
 
 /**
  * Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute).
- * @param {any} app
+ * @param {import('../api/mail.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }) {

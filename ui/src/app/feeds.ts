@@ -95,7 +95,7 @@ export function feedActions({
     remember({
       run: async () => {
         try {
-          await api('flag', { items: uids.map((uid) => ({ accountId: FEEDS, folder: 'INBOX', uid })), flag: 'seen', value: false })
+          await call('POST /api/flag', { items: uids.map((uid) => ({ accountId: FEEDS, folder: 'INBOX', uid })), flag: 'seen', value: false })
         } catch (e) {
           return notify((e as Error).message)
         }

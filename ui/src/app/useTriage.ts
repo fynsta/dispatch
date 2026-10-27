@@ -8,6 +8,7 @@ import {
   itemOf,
   mboxOf,
   shownColor,
+  type Answer,
   type DraftReply,
   type Folder,
   type MailingList,
@@ -32,7 +33,7 @@ import { hostOf } from '../mail/reading'
 
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
-type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
+type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
 const isFeed = (t: Thread) => t.accountId === FEEDS
 
 /**
@@ -266,10 +267,10 @@ export function useTriage({
     const request = snoozing
       ? api<{ undo: Moved[] }>('snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
       : muting
-        ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
+        ? call('POST /api/mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
             .then((r) => (mailingList && latestLoad.current('merge'), r))
             .finally(refreshMuted)
-        : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
+        : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
     // Mail announced meanwhile loads the list again, from a server that has not moved them yet.
     hold(ids, null, request)
     // What was in Trash and is deleted goes for good: there is nothing to undo.
@@ -277,7 +278,7 @@ export function useTriage({
     const undo: Undo = {
       run: async () => {
         const { undo } = await request
-        if (muting) await api('unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
+        if (muting) await call('POST /api/unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
         if (!undo.length) return notify(t('That can’t be undone.'))
         const { restored } = await api<{ restored: { accountId: string; folder: string; was: number; uid: number | null }[] }>('restore', { moves: undo })
         const back = restored.flatMap((r) => {
@@ -324,7 +325,7 @@ export function useTriage({
       const ids = new Set(ms.map((m) => m.id))
       if (name === 'seen') for (const m of ms) if (m.seen !== to && folderOf(m)?.role === 'inbox') countUnread(m.accountId, to ? -1 : 1)
       setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
-      const request = api('flag', { items: ms.map(itemOf), flag: name, value: to })
+      const request = call('POST /api/flag', { items: ms.map(itemOf), flag: name, value: to })
       hold(ids, (m) => ({ ...m, [name]: to }), request)
       try {
         await request
@@ -433,7 +434,7 @@ export function useTriage({
     if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     if (asksFirst(list, tn(list.length, 'Unmute {n} conversation?', 'Unmute {n} conversations?', { n: many(list) }), t('Unmute'), () => toggleMute(list))) return
     setChecked(new Set())
-    api('unmute', { threads: list.map(conversationOf) })
+    call('POST /api/unmute', { threads: list.map(conversationOf) })
       .then(() => notify(tn(list.length, 'Unmuted', '{n} unmuted')))
       .catch((e) => notify(e.message))
       .finally(refreshMuted)
@@ -456,7 +457,7 @@ export function useTriage({
     if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
     if (isShared([thread])) return notify(t('Mail others share with you can’t be muted.'))
     if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
-    api('unmute', { list: { accountId: thread.accountId, id: list.id } })
+    call('POST /api/unmute', { list: { accountId: thread.accountId, id: list.id } })
       .then(() => notify(t('Unmuted {list}', { list: list.name })))
       .catch((e) => notify(e.message))
       .finally(refreshMuted)
@@ -547,7 +548,7 @@ export function useTriage({
         const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
         const sender = displayName(m.from)
         try {
-          return { thread, sender, ...(await api<{ how: Unsubscribed['how']; url?: string }>('unsubscribe', itemOf(m))) }
+          return { thread, sender, ...(await call('POST /api/unsubscribe', itemOf(m))) }
         } catch (e) {
           return { thread, sender, how: 'failed', error: (e as Error).message }
         }
@@ -654,7 +655,7 @@ export function useTriage({
             group: nameOf(accountId),
             run: async () => {
               try {
-                const { path } = await api<{ path: string }>('folders', { accountId, name, parent: null })
+                const { path } = await call('POST /api/folders', { accountId, name, parent: null })
                 await refreshFolders()
                 move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
               } catch (e) {
@@ -708,7 +709,7 @@ export function useTriage({
             group: nameOf(accountId),
             run: async () => {
               try {
-                const { path } = await api<{ path: string }>('folders', { accountId, name, parent: null })
+                const { path } = await call('POST /api/folders', { accountId, name, parent: null })
                 const listed = await refreshFolders()
                 chooseLabels(await relabel(list, { add: [path], remove: [] }), listed)
               } catch (e) {
@@ -749,7 +750,7 @@ export function useTriage({
     }
     setConversation((c) => c && { ...c, messages: c.messages.map(after) })
     const send = (threads: Thread[], { add, remove }: typeof change) =>
-      api('labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
+      call('POST /api/labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
     const request = send(list, change)
     hold(ids, leaving ? null : after, request)
     const several = list.length > 1

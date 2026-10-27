@@ -1,4 +1,4 @@
-import { api, query, type Message, type Summary } from '../api'
+import { call, type Message, type Summary } from '../api'
 
 /**
  * Message bodies, kept once fetched, and fetched ahead of being opened so that opening one shows it at once.
@@ -37,7 +37,7 @@ export function bodyStore(limit = LIMIT): Bodies {
       kept.set(m.id, entry)
       return entry.loading
     }
-    const loading = api<Message>(`message?${query({ account: m.accountId, folder: m.folder, uid: m.uid, peek: 1 })}`)
+    const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1' })
     const fresh: { loading: Promise<Message>; message?: Message; size: number; feed?: string } = { loading, size: 0, feed: m.feed }
     kept.set(m.id, fresh)
     loading.then(

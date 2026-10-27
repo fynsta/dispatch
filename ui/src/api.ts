@@ -28,6 +28,7 @@ export type {
   FilterThen,
   FilterWhen,
   Folder,
+  FolderSize,
   Keeper,
   ListOrder,
   MailingList,

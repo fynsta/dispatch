@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { api, call, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
+import { api, call, itemOf, query, type Attachment, type Draft, type Identity, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
@@ -287,7 +287,7 @@ export function useCompose({
     const account = accounts?.find((a) => a.id === item.accountId)
     if (!account) return
     try {
-      const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
+      const message = await call('GET /api/message', { account: item.accountId, folder: item.folder, uid: String(item.uid) })
       // From the address it was sent to, with that address's signature, as R would.
       const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {})
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })

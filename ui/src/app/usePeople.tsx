@@ -529,13 +529,13 @@ export function usePeople({
       const found: Summary[] = []
       let at: Cursor | null = null
       do {
-        const page: Page = await api<Page>(`messages?${query({ q: `from:${address}`, cursor: at ? JSON.stringify(at) : undefined })}`)
+        const page: Page = await call('GET /api/messages', { q: `from:${address}`, cursor: at ? JSON.stringify(at) : undefined })
         found.push(...page.messages)
         at = page.cursor
       } while (at && found.length < 5000)
       const gone = found.filter((m) => m.from.address?.toLowerCase() === address)
       dropMail(new Set(gone.map((m) => m.id)))
-      const moved = gone.length ? api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to: 'trash' }) : Promise.resolve({ undo: [] as Moved[] })
+      const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'trash' }) : Promise.resolve({ undo: [] as Moved[] })
       remember({
         run: async () => {
           await unblockPerson(address, false)

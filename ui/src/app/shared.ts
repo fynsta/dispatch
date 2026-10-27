@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { itemOf, type Account, type Folder, type Person, type Settings, type Summary, type TaskList } from '../api'
+import { itemOf, type Account, type Folder, type FolderSize, type Person, type Settings, type Summary, type TaskList } from '../api'
 import { startOfDay } from '../calendar/calendar'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
@@ -37,8 +37,6 @@ export type Overlay =
   | null
 /** Something Z takes back, newest last. */
 export type Undo = { run: () => Promise<void> | void }
-/** What deleting a folder takes with it: it and the folders in it, and their messages. */
-export type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 export type Trash = { account: Account; folder: Folder; size?: FolderSize }
 

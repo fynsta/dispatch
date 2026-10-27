@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { api, CONTACTS, FEEDS, query, type Account, type Cursor, type Page, type Settings, type Summary } from '../api'
+import { call, CONTACTS, FEEDS, type Account, type Cursor, type Settings, type Summary } from '../api'
 import type { View } from '../mail/Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
@@ -98,7 +98,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     let current = true
     const timer = setTimeout(() => {
       const conversations = wanted.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) }))
-      api<{ sizes: Record<string, number> }>('sizes', { conversations })
+      call('POST /api/sizes', { conversations })
         .then((r) => current && setSizes(r.sizes))
         .catch(() => {})
     }, 200)
@@ -148,18 +148,16 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         setUnloaded((cursor.current ? left.current.copy : 0) + (deeperCursor.current ? left.current.deeper : 0))
       }
       try {
-        const page = await api<Page>(
-          `messages?${query({
-            account: view.account,
-            folder: view.folder,
-            role: view.role,
-            split: view.split,
-            q: search || undefined,
-            order: oldestOnTop ? 'oldest' : undefined,
-            deep: deep ? 1 : undefined,
-            cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
-          })}`,
-        )
+        const page = await call('GET /api/messages', {
+          account: view.account,
+          folder: view.folder,
+          role: view.role,
+          split: view.split,
+          q: search || undefined,
+          order: oldestOnTop ? 'oldest' : undefined,
+          deep: deep ? '1' : undefined,
+          cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
+        })
         if (id !== loadId.current) return
         page.messages = asLeft(page.messages, started)
         const kept = mode === 'replace' && keepOpen.current
@@ -192,7 +190,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
         if (page.deeper && mode === 'replace') {
-          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, role: view.role, q: search, deep: 1 })}`)
+          const deeper = await call('GET /api/messages', { account: view.account, folder: view.folder, role: view.role, q: search, deep: '1' })
           if (id !== loadId.current) return
           deeper.messages = asLeft(deeper.messages, started)
           setMessages((list) => [...list, ...deeper.messages.filter((m) => !shown(list, m))].sort(newestFirst))
@@ -260,7 +258,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     if (!openThread) return
     const thread = openThread
     let current = true
-    api<Summary[]>('conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
+    call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
       .then((list) => {
         if (!current) return
         const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
@@ -299,9 +297,7 @@ export function useMailList({ accounts, settings, view, search, notify }: { acco
     const at = shownAt.current
     setGathering(true)
     try {
-      const found = await api<{ messages: Summary[]; more?: boolean; errors: Page['errors'] }>(
-        `every?${query({ account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })}`,
-      )
+      const found = await call('GET /api/every', { account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })
       if (at !== shownAt.current) return
       covered.current = new Set(listed.current.map((t) => t.id))
       setEverything(threadsOf(found.messages))

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { accountName, api, call, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder } from '../api'
+import { accountName, call, FEEDS, FOLDER_COLORS, mboxUrl, type Account, type Folder, type FolderSize } from '../api'
 import { refusal } from '../../../server/mail/foldernames.js'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
@@ -7,7 +7,7 @@ import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
-import { KIND_NAMES, type FolderSize, type Shared, type Trash } from './shared'
+import { KIND_NAMES, type Shared, type Trash } from './shared'
 
 /** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
@@ -62,7 +62,7 @@ export function folderActions({
 
   function chooseColorOf(account: Account, folder: Folder) {
     const set = (color: string | null) =>
-      api('folders/color', { accountId: account.id, path: folder.path, color })
+      call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
         .catch((e) => notify(e.message))
     const where = account.kind === 'google' ? t('In Gmail too') : t('In Dispatch')
@@ -121,7 +121,7 @@ export function folderActions({
     const place = parent ? folderName(parent) : accountName(account)
     askFolderName(t('Name of the new folder in {place}…', { place }), '', (name) => named('New folder {name} in {place}', { name, place }), async (name) => {
       try {
-        const { path } = await api<{ path: string }>('folders', { accountId: account.id, name, parent: parent?.path ?? null })
+        const { path } = await call('POST /api/folders', { accountId: account.id, name, parent: parent?.path ?? null })
         await refreshFolders()
         notify(t('Made the folder {name}', { name }))
         show({ account: account.id, folder: path })
@@ -134,7 +134,7 @@ export function folderActions({
   /** Renames a folder, or with `parent` moves it there (null: out of any); the view follows it, and the sidebar keeps its place. */
   async function changeFolder(account: Account, folder: Folder, change: { name?: string; parent?: string | null }, done: string) {
     try {
-      const { moved } = await api<{ path: string; moved: { from: string; to: string }[] }>('folders/rename', { accountId: account.id, path: folder.path, ...change })
+      const { moved } = await call('POST /api/folders/rename', { accountId: account.id, path: folder.path, ...change })
       await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
       const shown = view.account === account.id && moved.find((m) => m.from === view.folder)
       if (shown) setView({ account: account.id, folder: shown.to })
@@ -189,14 +189,14 @@ export function folderActions({
   function deleteFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Delete folder…'), (a, f) => deleteFolder(a, f))
     setOverlay({ name: 'delete-folder', account, folder })
-    api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
+    call('GET /api/folders/size', { account: account.id, path: folder.path })
       .then((size) => setOverlay((o) => (o?.name === 'delete-folder' && o.folder === folder ? { ...o, size } : o)))
       .catch((e) => (setOverlay(null), notify(e.message)))
   }
 
   async function confirmDeleteFolder(account: Account, folder: Folder) {
     try {
-      const { deleted } = await api<{ deleted: string[] }>('folders/delete', { accountId: account.id, path: folder.path })
+      const { deleted } = await call('POST /api/folders/delete', { accountId: account.id, path: folder.path })
       if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
       await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
       notify(t('Deleted {folder}', { folder: folder.name }))
@@ -230,7 +230,7 @@ export function folderActions({
   function clearTrash(trashes: Trash[]) {
     setOverlay({ name: 'clear-trash', trashes })
     trashes.forEach(({ account, folder }) =>
-      api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
+      call('GET /api/folders/size', { account: account.id, path: folder.path })
         .then((size) =>
           setOverlay((o) => (o?.name === 'clear-trash' ? { ...o, trashes: o.trashes.map((t) => (t.folder === folder && t.account === account ? { ...t, size } : t)) } : o)),
         )
@@ -245,7 +245,7 @@ export function folderActions({
     // One account at a time, so one that fails leaves the others' done.
     for (const { account, folder } of trashes) {
       try {
-        deleted += (await api<{ deleted: number }>('folders/empty', { accountId: account.id, path: folder.path })).deleted
+        deleted += (await call('POST /api/folders/empty', { accountId: account.id, path: folder.path })).deleted
       } catch (e) {
         failed.push(`${accountName(account)}: ${(e as Error).message}`)
       }

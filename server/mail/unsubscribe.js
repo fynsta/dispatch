@@ -20,7 +20,8 @@ export function offers(headers) {
 
 /**
  * Unsubscribes the account from a message's list the best way its sender offers: with one click, else by mail,
- * else by handing back the page to open. Returns { how: 'one-click' | 'mail' | 'page' | 'none', url? }.
+ * else by handing back the page to open.
+ * @returns {Promise<import('../api/mail.js').Unsubscribed>}
  */
 export async function unsubscribe(account, headers) {
   const { url, mailto, oneClick } = offers(headers)

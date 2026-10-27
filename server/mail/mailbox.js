@@ -23,7 +23,9 @@ import { t } from '../words.js'
  * a domain or a name there; `sender` is one address exactly, which every host can match and blocking someone uses (block.js).
  */
 
+/** @type {(keyof import('../api/mail.js').FilterWhen)[]} */
 const WHEN = ['from', 'to', 'subject', 'words', 'attachment']
+/** @type {(keyof import('../api/mail.js').FilterThen)[]} */
 const THEN = ['folder', 'archive', 'read', 'star', 'trash']
 const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
@@ -35,6 +37,7 @@ const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
 /**
  * What the account's host can do with an auto-reply and with filters, and where it keeps them: 'google', 'microsoft',
  * 'sieve', or for filters on other hosts 'dispatch'; no `autoReply` where the host takes none.
+ * @returns {Promise<{ autoReply: Omit<NonNullable<import('../api/mail.js').AutoReplyState>, 'value'> | null, filters: Omit<import('../api/mail.js').Filters, 'rules' | 'foreign'> }>}
  */
 export async function capabilities(account) {
   if (account.kind === 'google') {

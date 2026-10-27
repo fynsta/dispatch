@@ -1,6 +1,6 @@
 import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, query, type Page, type SavedSearch } from '../api'
+import { call, type SavedSearch } from '../api'
 import { phrase, t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
@@ -45,7 +45,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
     if (!typed) return
     let current = true
     const timer = setTimeout(() => {
-      api<Page>(`messages?${query({ account: inbox.account, q: `${typed} in:inbox` })}`)
+      call('GET /api/messages', { account: inbox.account, q: `${typed} in:inbox` })
         .then((page) => current && setFound(threadsOf(page.messages)))
         .catch(() => current && setFound([]))
     }, 300)

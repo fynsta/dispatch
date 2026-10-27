@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
-import { accountName, api, call, CONTACTS, FEEDS, query, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
+import { accountName, call, CONTACTS, FEEDS, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
@@ -91,7 +91,7 @@ export function useSearches({
     const all: Summary[] = []
     let at: Cursor | null = null
     do {
-      const page: Page = await api<Page>(`messages?${query({ account: view.account, split: view.split, cursor: at ? JSON.stringify(at) : undefined })}`)
+      const page: Page = await call('GET /api/messages', { account: view.account, split: view.split, cursor: at ? JSON.stringify(at) : undefined })
       all.push(...page.messages)
       at = page.cursor
     } while (at && all.length < 5000)

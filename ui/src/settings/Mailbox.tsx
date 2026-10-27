@@ -1,6 +1,6 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { accountName, api, query, type Account, type Audience, type AutoReply, type AutoReplyState, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder, type SavedSearch } from '../api'
+import { accountName, call, type Account, type Audience, type AutoReply, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder, type SavedSearch } from '../api'
 import { AllowAccess } from './Access'
 import { folderName } from '../mail/folders'
 import { phrase, t } from '../i18n'
@@ -19,20 +19,6 @@ const madeIn = (where: keyof typeof KEEPER) => (where === 'sieve' ? t('made on y
 
 const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organisation') }
 
-type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; error: string; access?: Account['kind'] }
-
-/** What `path` answers, loaded again by `reload`. */
-function useLoaded<T>(path: string) {
-  const [loaded, setLoaded] = useState<Loaded<T>>({ state: 'loading' })
-  const reload = useCallback(() => {
-    api<T>(path)
-      .then((value) => setLoaded({ state: 'ready', value }))
-      .catch((e) => setLoaded({ state: 'failed', error: e.message, access: e.access }))
-  }, [path])
-  useEffect(reload, [reload])
-  return [loaded, setLoaded, reload] as const
-}
-
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="scrim" onMouseDown={onClose}>
@@ -47,16 +33,6 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-/** Why a sheet cannot show what the host has: it failed, or the provider asks for access first. */
-function Failed({ account, loaded, onAllowed }: { account: Account; loaded: Extract<Loaded<unknown>, { state: 'failed' }>; onAllowed: () => void }) {
-  return (
-    <>
-      <p className="error small">{loaded.error}</p>
-      {loaded.access && <AllowAccess account={account} onAllowed={onAllowed} />}
-    </>
-  )
-}
-
 const EMPTY: AutoReply = { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
 
 /** What one account answered, or why it could not. */
@@ -64,12 +40,12 @@ type Each<T> = { account: Account } & ({ value: T } | { error: string; access?: 
 const failed = <T,>(each: Each<T>): each is Extract<Each<T>, { error: string }> => 'error' in each
 const problemOf = (account: Account, e: unknown): Each<never> => ({ account, error: (e as Error).message, access: (e as { access?: Account['kind'] }).access })
 
-/** What `path(account)` answers for each of `accounts`, loaded again by `reload`. */
-function useEach<T>(accounts: Account[], path: (account: Account) => string) {
+/** What `load(account)` answers for each of `accounts`, loaded again by `reload`. */
+function useEach<T>(accounts: Account[], load: (account: Account) => Promise<T>) {
   const [loaded, setLoaded] = useState<Each<T>[] | null>(null)
   const ids = accounts.map((a) => a.id).join(' ')
   const reload = useCallback(() => {
-    Promise.all(accounts.map((account) => api<T>(path(account)).then((value): Each<T> => ({ account, value }), (e) => problemOf(account, e)))).then(setLoaded)
+    Promise.all(accounts.map((account) => load(account).then((value): Each<T> => ({ account, value }), (e) => problemOf(account, e)))).then(setLoaded)
   }, [ids])
   useEffect(reload, [reload])
   return [loaded, reload] as const
@@ -104,7 +80,7 @@ export function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all:
  * and offers what all of them can do; an account whose host takes none is left out, and the sheet says so.
  */
 export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: { accounts: Account[]; all?: Account[]; onSaved: (reply: AutoReply, count: number) => void; onClose: () => void }) {
-  const [loaded, reload] = useEach<AutoReplyState>(accounts, (a) => `autoreply?${query({ account: a.id })}`)
+  const [loaded, reload] = useEach(accounts, (a) => call('GET /api/autoreply', { account: a.id }))
   const [reply, setReply] = useState<AutoReply | null>(null)
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
 
@@ -120,7 +96,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     if (!reply) return
     setSaving({ busy: true })
     const results = await Promise.all(
-      usable.map(({ account }) => api<AutoReplyState>('autoreply', { accountId: account.id, ...reply }, 'PUT').then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
+      usable.map(({ account }) => call('PUT /api/autoreply', { accountId: account.id, ...reply }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
     )
     const problems = results.filter(failed)
     if (!problems.length) {
@@ -334,12 +310,12 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
       setBusy(false)
     }
   }
-  const reload = () => change(() => api<Filters>(`filters?${query({ account: account.id })}`))
+  const reload = () => change(() => call('GET /api/filters', { account: account.id }))
   const save = (draft: Draft) => {
     const { id, ...rule } = draft
-    change(() => (id ? api<Filters>(`filters/${encodeURIComponent(id)}`, { accountId: account.id, rule }, 'PUT') : api<Filters>('filters', { accountId: account.id, rule })))
+    change(() => (id ? call('PUT /api/filters/:id', { id }, { accountId: account.id, rule }) : call('POST /api/filters', { accountId: account.id, rule })))
   }
-  const remove = (id: string) => change(() => api<Filters>(`filters/${encodeURIComponent(id)}?${query({ account: account.id })}`, undefined, 'DELETE'))
+  const remove = (id: string) => change(() => call('DELETE /api/filters/:id', { id }, undefined, { account: account.id }))
 
   return (
     <section className="account-filters">
@@ -398,7 +374,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
 
 /** ⌘K → Filters: every account's filters, or one account's, to change or delete; adding one goes through `onNew`. */
 export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: Account[]; folders: Record<string, Folder[]>; onNew: (account: Account) => void; onClose: () => void }) {
-  const [loaded] = useEach<Filters>(accounts, (a) => `filters?${query({ account: a.id })}`)
+  const [loaded] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   return (
     <Sheet title={accounts.length === 1 ? t('Filters for {account}', { account: accountName(accounts[0]) }) : t('Filters')} onClose={onClose}>
       {!loaded ? (
@@ -430,7 +406,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   onSaved: (count: number) => void
   onClose: () => void
 }) {
-  const [loaded, reload] = useEach<Filters>(accounts, (a) => `filters?${query({ account: a.id })}`)
+  const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   const [start, setStart] = useState(from ?? '')
   const [draft, setDraft] = useState<Draft>(() => ({ when: from ? whenOf(from).when : {}, then: {} }))
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
@@ -455,7 +431,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
     const results = await Promise.all(
       ready
         .filter((r) => !done.includes(r.account.id))
-        .map(({ account }) => api<Filters>('filters', { accountId: account.id, rule: { ...draft, when: onlyOf(draft.when, when) } }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
+        .map(({ account }) => call('POST /api/filters', { accountId: account.id, rule: { ...draft, when: onlyOf(draft.when, when) } }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
     )
     const saved = [...done, ...results.filter((r) => !failed(r)).map((r) => r.account.id)]
     setDone(saved)

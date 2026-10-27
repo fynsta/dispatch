@@ -1,6 +1,6 @@
 import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, type Message, type Receipt, type Summary } from '../api'
+import { call, type Message, type Receipt, type Summary } from '../api'
 import { t } from '../i18n'
 import { when } from '../calendar/Invite'
 import { Note } from '../components/Note'
@@ -28,7 +28,7 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
     setSending(true)
     setError('')
     try {
-      await api('receipt', { accountId: summary.accountId, folder: summary.folder, uid: summary.uid, send, automatically })
+      await call('POST /api/receipt', { accountId: summary.accountId, folder: summary.folder, uid: summary.uid, send, automatically })
       const done = send ? 'sent' : 'refused'
       answered.set(summary.id, done)
       setHow(done)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Summary } from '../api'
+import { call, type Summary } from '../api'
 import type { Thread } from '../mail/threads'
 import { idsOf, oldestFirst } from './shared'
 
@@ -24,7 +24,7 @@ export function useOpenedOut({ on, threads, selected, many }: { on: boolean; thr
       const key = keyOf(thread)
       if (whole.has(key)) continue
       setWhole((all) => new Map(all).set(key, thread.messages))
-      api<Summary[]>('conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
+      call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
         .then((list) => {
           const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
           setWhole((all) => new Map(all).set(key, [...list, ...missing].sort(oldestFirst)))

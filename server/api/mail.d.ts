@@ -149,8 +149,27 @@ export type Bounce = {
    */
   invitation: { id: string; calendar: string; uid: string; summary: string; start: string; end: string; allDay: boolean; booking: string | null } | null
 }
-/** How to undo a move: the messages, now in `from`, go back to `to`. */
-export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
+/**
+ * How to undo a move: the messages, now in `from`, go back to `to`. `here`: a snooze for the user alone, which moved
+ * nothing, by its job's ID.
+ */
+export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[]; here?: string }
+/** A message, by where it is. */
+export type Item = { accountId: string; folder: string; uid: number; messageId?: string | null }
+/** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
+export type Conversation = { items: Item[]; ids?: string[]; threadId?: string | null }
+/** Where messages are moved: the account's folder with that role, or a folder by its path. */
+export type MoveTo = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string }
+/** What undoing moves brought back: each message's folder, its UID before (`was`) and its UID there now, where known. */
+export type Restored = { accountId: string; folder: string; was: number; uid?: number | null }
+/** What deleting a folder takes with it: it and the folders in it, and their messages. */
+export type FolderSize = { folders: number; messages: number }
+/** A view's list, or a search in it: `account` a source's ID, `role` a folder's role, `split` an inbox split's ID. */
+export type View = { account?: string; folder?: string; role?: string; split?: string; q?: string }
+/** How an account answered where it failed. */
+export type Failed = { accountId: string; email: string; error: string }
+/** How unsubscribing went: with one click, by mail, or only on the sender's page at `url`; or there is no way. */
+export type Unsubscribed = { how: 'one-click' | 'mail' | 'page' | 'none'; url?: string }
 export type ListOrder = 'newest' | 'oldest'
 /** A mailing list, by its List-Id, its name, and the address that writes to it where it takes mail. */
 export type MailingList = { id: string; name: string; post?: string }
@@ -167,7 +186,7 @@ export type Cursor = Record<string, number | string>
  * A page of a list; `left`, how many come after it, where the server can say. `deeper` when the server may find more for
  * a search than the copy on this Mac did, which `deep` asks it for.
  */
-export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[]; deeper?: boolean; left?: number }
+export type Page = { messages: Summary[]; cursor: Cursor | null; errors: Failed[]; deeper?: boolean; left?: number }
 
 /** Where a mailbox's auto-reply or filters are kept: with Gmail, Outlook, the mail server's Sieve, or in Dispatch. */
 export type Keeper = 'google' | 'microsoft' | 'sieve' | 'dispatch'
@@ -183,5 +202,45 @@ export type Filter = { id: string; when: FilterWhen; then: FilterThen }
 /** The account's filters, what its host lets them do, and those made elsewhere that only show as words. */
 export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; rules: Filter[]; foreign: { id: string; description: string }[] }
 
-export type Routes = {}
+export type Routes = {
+  // Each account's folders, or why they couldn't be had.
+  'GET /api/folders': { answer: ({ accountId: string; folders: Folder[] } | Failed)[] }
+  // `color` one of FOLDER_COLORS, or null for none.
+  'POST /api/folders/color': { body: { accountId: string; path: string; color?: string | null }; answer: {} }
+  'POST /api/folders': { body: { accountId: string; name: string; parent?: string | null }; answer: { path: string } }
+  // `moved`: the paths of the folder and those in it, before and after.
+  'POST /api/folders/rename': { body: { accountId: string; path: string; name?: string; parent?: string | null }; answer: { path: string; moved: { from: string; to: string }[] } }
+  'GET /api/folders/size': { query: { account: string; path: string }; answer: FolderSize }
+  // `deleted`: the paths, the deepest first.
+  'POST /api/folders/delete': { body: { accountId: string; path: string }; answer: { deleted: string[] } }
+  // Trash's alone; `deleted`, how many messages.
+  'POST /api/folders/empty': { body: { accountId: string; path: string }; answer: { deleted: number } }
+  'GET /api/autoreply': { query: { account: string }; answer: AutoReplyState }
+  'PUT /api/autoreply': { body: AutoReply & { accountId: string }; answer: AutoReplyState }
+  'GET /api/filters': { query: { account: string }; answer: Filters }
+  'POST /api/filters': { body: { accountId: string; rule: Pick<Filter, 'when' | 'then'> }; answer: Filters }
+  'PUT /api/filters/:id': { body: { accountId: string; rule: Pick<Filter, 'when' | 'then'> }; answer: Filters }
+  // No body, but its place comes before the query's in `call`.
+  'DELETE /api/filters/:id': { body: Record<string, never>; query: { account: string }; answer: Filters }
+  // `cursor`, a page's Cursor as JSON; `deep: '1'` asks the servers where the copy found all it could (Page's `deeper`).
+  'GET /api/messages': { query: View & { order?: ListOrder; deep?: string; cursor?: string }; answer: Page }
+  // `more` where an account has more than the most it gives.
+  'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
+  // `peek: '1'` leaves it unread.
+  'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string }; answer: Message }
+  // Refused where it asks for none.
+  'POST /api/receipt': { body: { accountId: string; folder: string; uid: number; send: boolean; automatically?: boolean }; answer: { sent: boolean } }
+  // `sizes` by each conversation's `key`, for those the copy has whole.
+  'POST /api/sizes': { body: { conversations: { key: string; accountId: string; folder: string; threadId: string | null; ids?: string[] }[] }; answer: { sizes: Record<string, number> } }
+  'POST /api/conversation': { body: { accountId: string; folder: string; threadId: string | null; ids?: string[] }; answer: Summary[] }
+  'POST /api/unsubscribe': { body: Item; answer: Unsubscribed }
+  'POST /api/flag': { body: { items: Item[]; flag: 'seen' | 'starred'; value: boolean }; answer: {} }
+  'POST /api/move': { body: { items: Item[]; conversations?: Conversation[]; to: MoveTo }; answer: { undo: Moved[] } }
+  // Gmail's labels, by their folders' paths.
+  'POST /api/labels': { body: { accountId: string; conversations: { threadId?: string | null; ids?: string[]; subject?: string }[]; add?: string[]; remove?: string[] }; answer: {} }
+  'GET /api/muted': { answer: Muted[] }
+  // With `list`, the mailing list they came through.
+  'POST /api/mute': { body: { threads: (Conversation & { subject?: string })[]; list?: { accountId: string; id: string; name?: string } }; answer: { undo: Moved[] } }
+  'POST /api/unmute': { body: { threads?: Conversation[]; list?: { accountId: string; id: string } }; answer: {} }
+}
 export type App = AppOf<Routes>
