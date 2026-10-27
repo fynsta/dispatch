@@ -583,6 +583,7 @@
 .event-editor .event-row-field > select,
 .event-editor .event-row-field > textarea,
 .event-editor .event-row-field .address input,
+.event-editor .place-field input,
 .event-editor .event-when-line input {
   width: 100%;
   padding: 7px var(--s2);
@@ -597,15 +598,23 @@
 
 .event-editor .event-row-field > :is(input, select, textarea):hover,
 .event-editor .event-row-field .address input:hover,
+.event-editor .place-field input:hover,
 .event-editor .event-when-line input:hover {
   background: var(--chip);
 }
 
 .event-editor .event-row-field > :is(input, select, textarea):focus,
 .event-editor .event-row-field .address input:focus,
+.event-editor .place-field input:focus,
 .event-editor .event-when-line input:focus {
   border-color: var(--accent);
   background: var(--raised);
+}
+
+/* The place's field, with its suggestions under it. */
+.place-field {
+  position: relative;
+  display: block;
 }
 
 .event-editor .event-row-field .address {

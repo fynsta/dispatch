@@ -1,6 +1,7 @@
 import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from '../compose/AddressInput'
+import { PlaceInput } from './PlaceInput'
 import { call, formatPerson, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person, type Rsvp, type Which as Occurrences } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
@@ -553,7 +554,7 @@ export function EventEditor({
           'event-row-when',
         )}
         {row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
-        {row(<MapPin size={16} />, <input aria-label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(e) => set('location', e.target.value)} />)}
+        {row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
         {(!event || event.mine) && row(<Users size={16} />, <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />)}
         {row(
           <Video size={16} />,

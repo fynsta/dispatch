@@ -110,6 +110,8 @@ export type Routes = {
   // `from` and `to` ISO instants.
   'GET /api/occurrences': { query: { from: string; to: string }; answer: Occurrence[] }
   'GET /api/occurrences/search': { query: { q: string }; answer: Occurrence[] }
+  // The places `q` may be the start of a name of, as lines to put in an event's place; none for under three letters.
+  'GET /api/places': { query: { q: string }; answer: string[] }
   'GET /api/event': { query: { id: string }; answer: CalendarEvent }
   // `calendars`: whether the account's calendars are shown.
   'GET /api/meeting': { query: { account: string } & NonNullable<Message['meeting']>; answer: { invite: Invite | null; calendars: boolean } }

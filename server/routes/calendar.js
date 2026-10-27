@@ -2,6 +2,7 @@ import { getAccount, listAccounts, saveAccount, saveAnswer } from '../accounts/a
 import * as calendars from '../calendar/calendars.js'
 import * as identities from '../accounts/identities.js'
 import { draftOf } from '../calendar/events.js'
+import { places } from '../calendar/places.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from '../calendar/invite.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
@@ -111,6 +112,9 @@ export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
 
   // The events a search finds, as the search field shows them above the mail it finds.
   app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? calendars.search(String(req.query.q ?? '')) : []))
+
+  // The places a name being typed in the editor may be, from Photon; none where it can't be reached.
+  app.get('/api/places', async (req, res) => res.json(await places(String(req.query.q ?? '')).catch(() => [])))
 
   app.get('/api/event', (req, res) => {
     const event = calendars.event(req.query.id)

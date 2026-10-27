@@ -22,6 +22,7 @@
 # from the driver's .seed.json; nothing is sent. consent() in a driver allows what Dispatch asks them for, and the
 # contacts saved there are printed at the end.
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
+# A seed with `places` is what Photon finds when an event's place is typed (photon.mjs).
 # A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
 # A seed with `"server": true` runs a Dispatch server of its own beside the backend (server/standalone.js, as the Docker image
 # does), with a data folder of its own, for a driver to link to with the address and token in `servers.dispatch`; what it
@@ -40,7 +41,7 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free) serverport=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free) serverport=$(free) photonport=$(free)
 seed=${driver:r}.seed.json
 [[ -f $seed ]] || seed=
 [[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
@@ -49,13 +50,14 @@ seed=${driver:r}.seed.json
 [[ -z ${PROVIDERS:-} && -n $seed ]] && grep -q '"welcome": *true' "$seed" && grep -qE '"kind": *"(google|microsoft)"' "$seed" && PROVIDERS=1
 fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
-backend= stub= feedsite= dispatch=
+backend= stub= feedsite= dispatch= photon=
 servertoken=server-$RANDOM$RANDOM
 
 cleanup() {
   [[ -n $backend ]] && kill $backend 2>/dev/null || true
   [[ -n $stub ]] && kill $stub 2>/dev/null || true
   [[ -n $feedsite ]] && kill $feedsite 2>/dev/null || true
+  [[ -n $photon ]] && kill $photon 2>/dev/null || true
   [[ -n $dispatch ]] && kill $dispatch 2>/dev/null || true
   docker rm -f $name-dovecot $name-mailpit $name-radicale $name-ldap >/dev/null 2>&1 || true
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
@@ -91,6 +93,11 @@ if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   # Its booking pages, at its address on this Mac, stand for those people outside reach (link.js `publicProblem`).
   export DISPATCH_LOCAL_BOOKING=1
 fi
+
+# Photon, which suggests places for an event, answers the seed's `places` (photon.mjs), never the real service.
+node scripts/demo/photon.mjs $photonport "$seed" >"$work/photon.log" 2>&1 &
+photon=$!
+export DISPATCH_PHOTON=http://127.0.0.1:$photonport/api/
 
 # The Keychain's identities as the stand-in keeps them (keychain.mjs), never the user's own.
 node scripts/demo/keychain.mjs "$seed" "$work/keychain.json"
