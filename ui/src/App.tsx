@@ -385,7 +385,7 @@ export function App() {
     call('GET /api/scheduled')
       .then(setScheduled)
       .catch(() => {})
-    api<KeptDraft[]>('kept')
+    call('GET /api/kept')
       .then(setKeptDrafts)
       .catch(() => {})
     call('GET /api/reminders')
@@ -394,7 +394,7 @@ export function App() {
   }, [])
 
   const refreshOutbox = useCallback(() => {
-    api<Outbox>('outbox')
+    call('GET /api/outbox')
       .then(setOutbox)
       .catch(() => {})
   }, [])

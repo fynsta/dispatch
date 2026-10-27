@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
 import { type WriteMode } from '../settings/Ai'
-import { api, apiStream, type Account, type Attachment, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { api, apiStream, call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
@@ -481,11 +481,11 @@ export function Composer(props: Props) {
   // As in Drafts, its password isn't kept.
   const keep = (d: Draft, open = true) => {
     keptHere.current = true
-    return api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current, newer: newerThanSaved(d) }, open }).catch(() => {})
+    return call('POST /api/kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current, newer: newerThanSaved(d) }, open }).catch(() => {})
   }
   const unkeep = () => {
     keptHere.current = false
-    return kept && api(`kept/${kept}`, undefined, 'DELETE').catch(() => {})
+    return kept && call('DELETE /api/kept/:id', { id: kept }).catch(() => {})
   }
 
   /**
@@ -496,7 +496,7 @@ export function Composer(props: Props) {
     if (!saved.current) return
     try {
       // With the ID it is kept by, for the server to forget the copies it saved of it.
-      await api('drafts/discard', { ...saved.current, ...(kept && { kept }) })
+      await call('POST /api/drafts/discard', { ...saved.current, ...(kept && { kept }) })
       saved.current = undefined
       lastSaved.current = ''
       setStatus('')
@@ -514,7 +514,7 @@ export function Composer(props: Props) {
       try {
         // Encrypted only where the account has a certificate for the address it is from, as sending would be.
         // Its password is never saved: a draft is kept as it was written.
-        saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
+        saved.current = await call('POST /api/drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
         setStatus('')
       } catch (e) {
@@ -583,7 +583,7 @@ export function Composer(props: Props) {
     setUploading((u) => [...u, ...files])
     for (const [i, file] of files.entries()) {
       try {
-        const { link, scope } = await api<{ link: string; scope: 'anyone' | 'organization' }>('cloud/upload', { account: draft.accountId, filename: file.filename, contentType: file.contentType, content: file.content })
+        const { link, scope } = await call('POST /api/cloud/upload', { account: draft.accountId, filename: file.filename, contentType: file.contentType, content: file.content })
         if (scope === 'organization') setInside(true)
         setDraft((d) => {
           const at = ownEnd(d.text)
@@ -636,14 +636,14 @@ export function Composer(props: Props) {
 
   // Shared documents linked to in what was written that some recipients may not open, as the server says once the links
   // and recipients stop changing (the `files` permission).
-  const [closed, setClosed] = useState<{ link: string; name: string | null; people: string[] }[]>([])
+  const [closed, setClosed] = useState<ClosedLink[]>([])
   const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
   const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',')
   useEffect(() => {
     if (!linked || !everyone) return setClosed([])
     let stale = false
     const asking = setTimeout(() => {
-      api<{ closed: typeof closed }>('links/access', { account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') })
+      call('POST /api/links/access', { account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') })
         .then((r) => !stale && setClosed(r.closed))
         .catch(() => {})
     }, 800)
@@ -823,7 +823,7 @@ export function Composer(props: Props) {
     // A window of its own closes as soon as it has handed the draft to be kept on this Mac, which saves it to Drafts.
     // Emptied, it is no draft: the server lets its copy in Drafts go, one a save under way makes too.
     if (windowed && kept) {
-      if (isEmpty(d)) await Promise.all([unkeep(), api('drafts/discard', { ...saved.current, kept }).catch(() => {})])
+      if (isEmpty(d)) await Promise.all([unkeep(), call('POST /api/drafts/discard', { ...saved.current, kept }).catch(() => {})])
       else await (contentOf(d) === lastSaved.current ? unkeep() : keep(d, false))
       return onClose()
     }
@@ -857,7 +857,7 @@ export function Composer(props: Props) {
   /** Closes at once; the server lets the copy in Drafts go, once a save of it under way has made the newest. */
   async function discarded() {
     done.current = true
-    const copy = kept ? api('drafts/discard', { ...saved.current, kept }) : saving.current.then(() => saved.current && api('drafts/discard', saved.current))
+    const copy = kept ? call('POST /api/drafts/discard', { ...saved.current, kept }) : saving.current.then(() => saved.current && call('POST /api/drafts/discard', saved.current))
     const links = shared.current.map((id) => api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE'))
     // In a window of its own, which closes with it, once the server has them.
     const asked = Promise.all([copy, ...links, unkeep()]).catch(() => {})
@@ -872,7 +872,7 @@ export function Composer(props: Props) {
 
   /** A shared document's name, for its address pasted alone, as the account it is from may see it; null for any other. */
   const documentName = (url: string) =>
-    api<{ name: string | null }>(`links/name?account=${encodeURIComponent(draft.accountId)}&url=${encodeURIComponent(url)}`)
+    call('GET /api/links/name', { account: draft.accountId, url })
       .then(({ name }) => name)
       .catch(() => null)
 

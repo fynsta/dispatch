@@ -55,6 +55,7 @@ async function toDrive(account, { filename, contentType, content }) {
     if (!started.ok) await answered(started, 'Drive')
     const file = await ask(started.headers.get('location'), { method: 'PUT', headers: { 'content-type': contentType }, body: content })
     const share = (permission) => ask(`files/${file.id}/permissions?fields=id`, { method: 'POST', body: JSON.stringify({ role: 'reader', ...permission }) })
+    /** @type {import('../api/compose.js').Shared['scope']} */
     let scope = 'anyone'
     try {
       await share({ type: 'anyone' })
@@ -72,7 +73,10 @@ async function toDrive(account, { filename, contentType, content }) {
   }
 }
 
-/** Microsoft's: into OneDrive's Dispatch folder, which the path makes where there is none, under a name of its own. */
+/**
+ * Microsoft's: into OneDrive's Dispatch folder, which the path makes where there is none, under a name of its own.
+ * @returns {Promise<import('../api/compose.js').Shared>}
+ */
 async function toOneDrive(account, { filename, content }) {
   const token = await accessToken(account, UPLOAD_SCOPE).catch((error) => {
     if (/AADSTS\d+/.test(error.message)) throw needsAccess('microsoft', NO_ONEDRIVE, 'uploads')

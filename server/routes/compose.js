@@ -16,7 +16,7 @@ import { isTime, newestCopy, saveDraft } from './shared.js'
 
 /**
  * Writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files.
- * @param {any} app
+ * @param {import('../api/compose.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function composeRoutes(app, { broadcast, held, sendNow }) {
@@ -206,7 +206,6 @@ export function composeRoutes(app, { broadcast, held, sendNow }) {
     res.json(await going)
   })
 
-  // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
   // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
   app.get('/api/outbox', (req, res) => res.json(outbox.list()))
 

@@ -1,6 +1,6 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, type Account, type Settings, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { call, type Account, type Settings, type Snippet, type TemplateInfo, type VoiceState } from '../api'
 import { phrase, t, tx } from '../i18n'
 import { shown } from '../keys'
 import { system } from '../platform'
@@ -122,13 +122,13 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
   const [error, setError] = useState('')
   useEffect(() => setName(template.name), [template.name])
   const files = template.attachments.filter((a) => !a.cid)
-  const change = (method: 'PATCH' | 'DELETE', body?: unknown) =>
-    api<TemplateInfo[]>(`templates/${encodeURIComponent(template.id)}`, body, method)
+  const change = (asked: Promise<TemplateInfo[]>) =>
+    asked
       .then((list) => (setError(''), onTemplates(list)))
       .catch((e) => setError((e as Error).message))
 
   function rename() {
-    if (name.trim() && name.trim() !== template.name) change('PATCH', { name })
+    if (name.trim() && name.trim() !== template.name) change(call('PATCH /api/templates/:id', { id: template.id }, { name }))
     else setName(template.name)
   }
 
@@ -138,7 +138,7 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
         <span>;</span>
         <input value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
       </label>
-      <button className="icon" title={t('Remove')} aria-label={t('Remove template')} onClick={() => change('DELETE')}>
+      <button className="icon" title={t('Remove')} aria-label={t('Remove template')} onClick={() => change(call('DELETE /api/templates/:id', { id: template.id }))}>
         <Trash2 size={15} />
       </button>
       <p className="template-summary muted small">

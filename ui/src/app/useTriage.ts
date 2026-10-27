@@ -189,13 +189,13 @@ export function useTriage({
     if (next) setSelectedId(next.latest.id)
     setChecked(new Set())
     uncountDrafts(gone.filter((m) => roleOf(m.accountId, m.folder) === 'drafts'))
-    const request = api<{ undo: string | null }>('drafts/delete', { items: gone.map(itemOf) })
+    const request = call('POST /api/drafts/delete', { items: gone.map(itemOf) })
     hold(ids, null, request)
     remember({
       run: async () => {
         const { undo } = await request
         if (!undo) return notify(t('That can’t be undone.'))
-        await api('drafts/undelete', { undo })
+        await call('POST /api/drafts/undelete', { undo })
         notify(tn(gone.length, 'Draft back in Drafts', '{n} drafts back in Drafts'))
         if (viewRole === 'drafts') latestLoad.current('merge')
         refreshUnread()

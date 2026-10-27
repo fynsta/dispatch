@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { api, call, itemOf, query, type Attachment, type Draft, type Identity, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
+import { api, call, itemOf, query, type Draft, type Identity, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
@@ -99,7 +99,7 @@ export function useCompose({
   /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is; `thread` the conversation it is in. */
   async function editDraft(m: Summary, now = false, listen = false, thread?: Thread) {
     try {
-      const draft = await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
+      const draft = await call('GET /api/draft', { account: m.accountId, folder: m.folder, uid: String(m.uid) })
       if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
       else showDraft({ draft, listen, thread })
     } catch (e) {
@@ -149,7 +149,7 @@ export function useCompose({
       // Reply to all and to the list carry on the reply begun only where it is written to all those they would write to:
       // a reply to one person is not one to all.
       if (begun) {
-        const found = await api<Draft>(`draft?${query({ account: begun.accountId, folder: begun.folder, uid: begun.uid })}`)
+        const found = await call('GET /api/draft', { account: begun.accountId, folder: begun.folder, uid: String(begun.uid) })
         const has = new Set([found.to, found.cc ?? ''].flatMap(addressesIn))
         if ([draft.to, draft.cc ?? ''].flatMap(addressesIn).every((a) => has.has(a))) return showDraft({ draft: found, listen, thread })
       }
@@ -164,7 +164,7 @@ export function useCompose({
 
   /** The files of messages, to pass them on, in their order; or what went wrong fetching them. */
   const filesOf = (messages: Summary[]) =>
-    Promise.all(messages.map((m) => api<Attachment[]>(`attachments?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)))
+    Promise.all(messages.map((m) => call('GET /api/attachments', { account: m.accountId, folder: m.folder, uid: String(m.uid) })))
       .then((files) => files.flat())
       .catch((e: Error) => e)
 
@@ -227,7 +227,7 @@ export function useCompose({
   function keepAside(draft: Draft, error?: string) {
     const id = draft.kept ?? crypto.randomUUID()
     const subject = draft.subject || t('(no subject)')
-    api('kept', { id, draft: { ...draft, kept: id }, open: false })
+    call('POST /api/kept', { id, draft: { ...draft, kept: id }, open: false })
       .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8000))
       .catch((e) => notify((e as Error).message))
   }
@@ -238,20 +238,20 @@ export function useCompose({
   }
 
   const refreshTemplates = useCallback(() => {
-    api<TemplateInfo[]>('templates')
+    call('GET /api/templates')
       .then(setTemplates)
       .catch(() => {})
   }, [])
 
   async function saveTemplate(name: string, draft: Draft) {
-    await api('templates', { name, draft })
+    await call('POST /api/templates', { name, draft })
     refreshTemplates()
   }
 
   /** A new message from a template: from its account and address, if they are still there, with its signature after its text. */
   async function startFrom(template: TemplateInfo) {
     try {
-      const { id, name, accountId: kept, from: keptFrom, ...fields } = await api<Template>(`templates/${encodeURIComponent(template.id)}`)
+      const { id, name, accountId: kept, from: keptFrom, ...fields } = await call('GET /api/templates/:id', { id: template.id })
       const accountId = kept && accounts?.some((a) => a.id === kept) ? kept : writingAccount()
       if (!accountId) return
       const from = accountId === kept ? keptFrom : undefined
@@ -317,7 +317,7 @@ export function useCompose({
     const settled = saving ? saving.then((saved) => ({ ...draft, saved })) : Promise.resolve(draft)
     // Undone before the server had it, it never gets it.
     let undone = false
-    let handed: Promise<unknown> | null = null
+    let handed: Promise<Sent> | null = null
     const undo: Undo = {
       run: async () => {
         clearTimeout(timer)
@@ -339,9 +339,9 @@ export function useCompose({
       if (undone) return
       try {
         // What is left of the seconds, once a save under way has finished.
-        handed = api('send', { ...sending, id: going.key, after: Math.max(0, started + delay - Date.now()) })
+        handed = call('POST /api/send', { ...sending, id: going.key, after: Math.max(0, started + delay - Date.now()) })
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
-        const { warning, queued, messageId, undone: takenBack } = (await handed) as { warning?: string; queued?: boolean; messageId?: string; undone?: boolean }
+        const { warning, queued, messageId, undone: takenBack } = await handed
         if (takenBack) return
         forget(undo)
         if (queued) update({ state: 'waiting' })
@@ -392,7 +392,7 @@ export function useCompose({
   /** A draft kept on this Mac, back in the composer, which saves it to Drafts from then on as it does any. */
   async function openKept(id: string) {
     try {
-      showDraft({ draft: await api<Draft>(`kept/${id}/open`, {}) })
+      showDraft({ draft: await call('POST /api/kept/:id/open', { id }) })
     } catch (e) {
       notify((e as Error).message)
     }

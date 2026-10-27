@@ -1,4 +1,5 @@
 // Writing's routes (server/routes/compose.js): drafts, kept drafts, templates, sending and the outbox, linked files.
+import type { MessageAt } from './files.js'
 import type { App as AppOf } from './routes.js'
 
 /** A file sent with the message; one with a `cid` is an image shown in the text, where its Markdown refers to `cid:` it. */
@@ -55,5 +56,43 @@ export type KeptDraft = { id: string; accountId: string; to: string; subject: st
  */
 export type Outbox = { offline: string[]; waiting: { id: string; accountId: string; at: string; what: string; wakes?: boolean }[] }
 
-export type Routes = {}
+/** A document linked to in a message that some of its recipients, `people`, may not open; `name` where the account may see it. */
+export type ClosedLink = { link: string; name: string | null; people: string[] }
+/** A file put in the account's Drive or OneDrive, to link to in its place, and who may open the link. */
+export type Shared = { link: string; scope: 'anyone' | 'organization' }
+/**
+ * What became of a message sent: gone as `messageId`, with a `warning` where some of it didn't (a recipient refused, its
+ * copy missing from Sent); `queued` to go once its server answers; `undone`, taken back with Undo before it went.
+ */
+export type Sent = { messageId?: string; warning?: string; queued?: boolean; undone?: boolean }
+
+export type Routes = {
+  'GET /api/links/name': { query: { account: string; url: string }; answer: { name: string | null } }
+  'POST /api/links/access': { body: { account: string; links: string[]; recipients: string[] }; answer: { closed: ClosedLink[] } }
+  // Refused with `access` where the account hasn't allowed it.
+  'POST /api/cloud/upload': { body: { account: string; filename: string; contentType: string; content: string }; answer: Shared }
+  'GET /api/draft': { query: MessageAt; answer: Draft }
+  'POST /api/drafts': { body: Draft; answer: Saved }
+  'GET /api/kept': { answer: KeptDraft[] }
+  // `open: false` as its composer closes, for Drafts to take it.
+  'POST /api/kept': { body: { id: string; draft: Draft; open?: boolean }; answer: {} }
+  'POST /api/kept/:id/open': { answer: Draft }
+  'DELETE /api/kept/:id': { answer: {} }
+  // Where it was saved, or by `kept` where it is kept: the newest copy goes.
+  'POST /api/drafts/discard': { body: Partial<Saved> & { kept?: string }; answer: {} }
+  // `undo`, for /api/drafts/undelete, where any can be saved again.
+  'POST /api/drafts/delete': { body: { items: { accountId: string; folder: string; uid: number; messageId?: string | null }[] }; answer: { undo: string | null } }
+  'POST /api/drafts/undelete': { body: { undo: string }; answer: { restored: Saved[] } }
+  'GET /api/templates': { answer: TemplateInfo[] }
+  'GET /api/templates/:id': { answer: Template }
+  'POST /api/templates': { body: { name: string; draft: Partial<Draft> }; answer: TemplateInfo }
+  'PATCH /api/templates/:id': { body: { name: string }; answer: TemplateInfo[] }
+  'DELETE /api/templates/:id': { answer: TemplateInfo[] }
+  // With `after`, held under `id` for Undo so many milliseconds; /api/unschedule takes it back.
+  'POST /api/send': { body: Draft & { id?: string; after?: number }; answer: Sent }
+  'GET /api/outbox': { answer: Outbox }
+  'POST /api/outbox/cancel': { body: { id: string }; answer: {} }
+  // `offline`: the accounts whose servers still don't answer.
+  'POST /api/outbox/retry': { answer: { offline: string[] } }
+}
 export type App = AppOf<Routes>

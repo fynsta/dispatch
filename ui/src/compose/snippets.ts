@@ -1,5 +1,5 @@
 import { fold } from '../../../server/fold.js'
-import { api, type Draft, type Saved, type Snippet, type Template, type TemplateInfo } from '../api'
+import { call, type Draft, type Saved, type Snippet, type Template, type TemplateInfo } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { signatureOf, swapSignature, withFirstName } from './drafts'
 import type { RichText } from './Editor'
@@ -53,7 +53,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     setTyping(null)
     let template: Template
     try {
-      template = await api<Template>(`templates/${encodeURIComponent(id)}`)
+      template = await call('GET /api/templates/:id', { id })
     } catch (e) {
       return setError((e as Error).message)
     }

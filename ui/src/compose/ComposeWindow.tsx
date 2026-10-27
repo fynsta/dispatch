@@ -32,7 +32,7 @@ export function ComposeWindow({ id }: { id: string }) {
     call('GET /api/identities')
       .then(setIdentities)
       .catch(() => {})
-    api<TemplateInfo[]>('templates')
+    call('GET /api/templates')
       .then(setTemplates)
       .catch(() => {})
     const source = events(id)
@@ -48,7 +48,7 @@ export function ComposeWindow({ id }: { id: string }) {
   const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))
 
   async function saveTemplate(name: string, draft: Draft) {
-    const saved = await api<TemplateInfo>('templates', { name, draft })
+    const saved = await call('POST /api/templates', { name, draft })
     setTemplates((list) => [...list.filter((other) => other.id !== saved.id), saved])
   }
 

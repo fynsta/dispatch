@@ -45,7 +45,7 @@ export function outboxActions({
 
   /** Calls off something done offline that waits for its server; the list shows it as it was before. */
   function callOff(id: string) {
-    api('outbox/cancel', { id })
+    call('POST /api/outbox/cancel', { id })
       .then(() => (notify(t('Called off')), reload()))
       .catch((e) => notify(e.message))
       .finally(refreshOutbox)
@@ -56,7 +56,7 @@ export function outboxActions({
     notify(t('Trying again…'), false)
     // What waited, once done, the server tells of itself.
     const waited = outbox.waiting.length > 0
-    api<{ offline: string[] }>('outbox/retry', {})
+    call('POST /api/outbox/retry')
       .then(({ offline }) => (offline.length ? notify(t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
       .catch((e) => notify(e.message))
       .finally(() => (refreshOutbox(), refreshScheduled()))
