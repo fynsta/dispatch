@@ -1,4 +1,4 @@
-import { useRef, useState, type Dispatch, type DragEvent, type RefObject, type SetStateAction } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import {
   call,
   displayName,
@@ -21,10 +21,10 @@ import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
-import type { Hold } from './useMailList'
 import { hostOf } from '../mail/reading'
 
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
@@ -39,41 +39,10 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  * open one with its whole `openConversation`.
  */
 export function useTriage({
-  latestLoad,
-  load,
-  hold,
-  threads,
-  bulk,
-  index,
-  checked,
-  setChecked,
-  setMessages,
-  setSelectedId,
-  setConversation,
-  setReading,
-  openThread,
-  openConversation,
   open,
   taskFrom,
   unfollow,
 }: {
-  /** What loads the list, for an undo that comes after the screen has changed. */
-  latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
-  load: () => void
-  /** Keeps what is done to messages as the list loads, until the server has done it. */
-  hold: Hold
-  threads: Thread[]
-  /** Every conversation of the view or search, picked with ⌘A: what an action on it asks about first. */
-  bulk: Thread[] | null
-  index: number
-  checked: Set<string>
-  setChecked: Dispatch<SetStateAction<Set<string>>>
-  setMessages: Dispatch<SetStateAction<Summary[]>>
-  setSelectedId: Dispatch<SetStateAction<string | null>>
-  setConversation: Dispatch<SetStateAction<{ threadId: string; messages: Summary[] } | null>>
-  setReading: Dispatch<SetStateAction<boolean>>
-  openThread: Thread | null
-  openConversation: Summary[] | null
   /** Opens the conversation at a place in the list. */
   open: (i: number) => void
   /** T: a task from a conversation, where Tasks are on. */
@@ -83,6 +52,8 @@ export function useTriage({
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember } = useScreen()
   const { view, viewRole, viewKey, latestView } = useView()
+  // `bulk`: every conversation of the view or search, picked with ⌘A, which an action on it asks about first.
+  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading, openThread, openConversation } = useList()
   /** Whether the Mac app opens pages, behind Dispatch where asked, and saves mail dragged out to the Finder by this key. */
   const canOpen = desktop
   // The list an action was just confirmed for, which it then acts on without asking again.

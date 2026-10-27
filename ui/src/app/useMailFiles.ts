@@ -7,6 +7,7 @@ import type { ReaderControl } from '../mail/Reader'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
+import { useList } from './listing'
 import { useView } from './view'
 
 const isFeed = (t: Thread) => t.accountId === FEEDS
@@ -16,20 +17,16 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  * files of mail into the folder shown.
  */
 export function useMailFiles({
-  openThread,
-  openConversation,
   reader,
   show,
-  reload,
 }: {
-  openThread: Thread | null
-  openConversation: Summary[] | null
   reader: RefObject<ReaderControl | null>
   /** A view picked, which ends a search. */
   show: (view: View) => void
-  /** Loads the list again, keeping what is below its newest page. */
-  reload: () => void
 }) {
+  const { openThread, openConversation, latestLoad } = useList()
+  /** Loads the list again, keeping what is below its newest page. */
+  const reload = () => latestLoad.current('merge')
   const { notify, bodies, desktop, folders, refreshFolders, setToast } = useData()
   const { view } = useView()
   /** Whether the Mac app saves all of a message's attachments into one folder it asks for. */

@@ -29,6 +29,7 @@ import { named, type Command } from '../components/Palette'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
@@ -58,8 +59,6 @@ const fromDirectory = (p: DirectoryPerson): Correspondent => ({
 export function usePeople({
   inContacts,
   elsewhere,
-  openThread,
-  openConversation,
   listThread,
   dayShown,
   roomForPerson,
@@ -70,13 +69,9 @@ export function usePeople({
   openFrom,
   quickLook,
   trust,
-  dropMail,
-  reload,
 }: {
   inContacts: boolean
   elsewhere: boolean
-  openThread: Thread | null
-  openConversation: Summary[] | null
   listThread: Thread | null
   dayShown: Date | null
   roomForPerson: () => boolean
@@ -89,10 +84,15 @@ export function usePeople({
   openFrom: (m: Summary, query: string) => void
   quickLook: (summary: Summary, index: number) => void
   trust: (address: string) => void
-  /** Takes messages out of the list, and the reader off a conversation with any of them. */
-  dropMail: (ids: Set<string>) => void
-  reload: () => void
 }) {
+  const { openThread, openConversation, setMessages, setReading, latestLoad } = useList()
+  /** Takes messages out of the list, and the reader off a conversation with any of them. */
+  const dropMail = (ids: Set<string>) => {
+    setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
+    if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
+  }
+  /** Loads the list again, keeping what is below its newest page. */
+  const reload = () => latestLoad.current('merge')
   const { accounts, settings, setSettings, notify, identities, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** Which accounts there are, as a string that changes as they do; null before they are listed. */

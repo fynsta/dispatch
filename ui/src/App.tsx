@@ -57,7 +57,8 @@ import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
 import { useMailFiles } from './app/useMailFiles'
-import { useMailList, listKey } from './app/useMailList'
+import { listKey } from './app/useMailList'
+import { ListProvider, useList } from './app/listing'
 import { usePeople } from './app/usePeople'
 import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
@@ -76,7 +77,9 @@ export function App() {
     <DataProvider>
       <ScreenProvider>
         <ViewProvider>
-          <Main />
+          <ListProvider>
+            <Main />
+          </ListProvider>
         </ViewProvider>
       </ScreenProvider>
     </DataProvider>
@@ -149,15 +152,12 @@ function Main() {
 
   // The list of mail shown, the conversation selected in it, and the one read.
   const {
-    setMessages,
     hasMore,
     unloaded,
     loading,
     setSelectedId,
     reading,
     setReading,
-    setConversation,
-    setConversationAsked,
     checked,
     setChecked,
     all,
@@ -168,23 +168,20 @@ function Main() {
     oldestOnTop,
     threads,
     sizes,
-    askSizes,
     index,
     openThread,
     openConversation,
     current,
     movedUnder,
     listBeside,
-    hold,
     load,
-    latestLoad,
     loadMore,
     targets,
     step,
     check,
     extend,
     onCheck,
-  } = useMailList()
+  } = useList()
   const appearance = settings.appearance ?? {}
   // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
   const openedOut = useOpenedOut({
@@ -259,8 +256,6 @@ function Main() {
   const people = usePeople({
     inContacts,
     elsewhere,
-    openThread,
-    openConversation,
     listThread,
     dayShown,
     roomForPerson,
@@ -271,11 +266,6 @@ function Main() {
     openFrom,
     quickLook: (summary, index) => quickLook(summary, index),
     trust,
-    dropMail: (ids) => {
-      setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-      if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
-    },
-    reload: () => latestLoad.current('merge'),
   })
   const { isMe, personThread, shownPerson, personVisible } = people
 
@@ -308,15 +298,7 @@ function Main() {
     closeComposer,
   } = useCompose({
     writingAccount,
-    current,
-    openThread,
-    openConversation,
     feedsCannot: (list, saying) => feedsCannot(list, saying),
-    latestLoad,
-    load,
-    setMessages,
-    askConversation: () => setConversationAsked((n) => n + 1),
-    askSizes: () => askSizes((n) => n + 1),
   })
 
   // Handoff, on a Mac: the conversation read in the window in front is offered to the user's other devices, by its newest
@@ -372,9 +354,8 @@ function Main() {
   }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
 
   useServerEvents({
-    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, load,
-    setSafetyVersion, reading, setConversationAsked, listKept, setReading, openMail, calendar, tasks,
-    inboxFor, pendingOpen, people, booking,
+    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
+    setSafetyVersion, listKept, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
@@ -511,11 +492,8 @@ function Main() {
 
   // Mail as files: printed, saved, and imported.
   const { quickLook, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput } = useMailFiles({
-    openThread,
-    openConversation,
     reader,
     show,
-    reload: () => latestLoad.current('merge'),
   })
 
   // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
@@ -569,20 +547,6 @@ function Main() {
     openRowMenu,
     feedsCannot,
   } = useTriage({
-    latestLoad,
-    load,
-    hold,
-    threads,
-    bulk: all,
-    index,
-    checked,
-    setChecked,
-    setMessages,
-    setSelectedId,
-    setConversation,
-    setReading,
-    openThread,
-    openConversation,
     open,
     taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
     unfollow: (ids) => feedOps.confirmUnfollow(ids),

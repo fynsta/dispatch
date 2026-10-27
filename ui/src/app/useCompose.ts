@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { call, itemOf, type Draft, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
@@ -9,6 +9,7 @@ import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { oldestFirst, timeOf, type Undo } from './shared'
@@ -35,31 +36,15 @@ type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; 
  */
 export function useCompose({
   writingAccount,
-  current,
-  openThread,
-  openConversation,
   feedsCannot,
-  latestLoad,
-  load,
-  setMessages,
-  askConversation,
-  askSizes,
 }: {
   /** The account a message would be written from: the one shown, or the first. */
   writingAccount: () => string | undefined
-  /** The conversation read, or else the one selected, which R, A and F answer. */
-  current: Thread | undefined
-  openThread: Thread | null
-  openConversation: Summary[] | null
   feedsCannot: (list: Thread[], saying: string) => boolean
-  latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
-  load: () => void
-  setMessages: Dispatch<SetStateAction<Summary[]>>
-  /** Asks for the open conversation again, as once a draft in it was sent. */
-  askConversation: () => void
-  /** Asks again how many messages each conversation has, as once a reply has gone. */
-  askSizes: () => void
 }) {
+  const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
+  /** Asks for the open conversation again, as once a draft in it was sent. */
+  const askConversation = () => setConversationAsked((n) => n + 1)
   const { accounts, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole } = useView()
@@ -347,7 +332,7 @@ export function useCompose({
         const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
         if (marks.length && !queued) {
           setMessages((ms) => ms.map((m) => marks.reduce((m, [id, mark]) => (m.accountId === draft.accountId && m.messageId === id ? { ...m, [mark]: true } : m), m)))
-          if (draft.inReplyTo) askSizes()
+          if (draft.inReplyTo) askSizes((n) => n + 1)
         }
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
         // Its draft has gone, and with it the conversation's mark.

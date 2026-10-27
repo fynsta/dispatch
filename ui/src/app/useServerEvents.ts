@@ -7,12 +7,13 @@ import { shown } from '../keys'
 import type { View } from '../mail/Sidebar'
 import { askGroupAddressesAgain } from '../people/groups'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useBooking } from './useBooking'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
-import { listKey, useMailList } from './useMailList'
+import { listKey } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
@@ -22,10 +23,10 @@ export type ServerEvent = Event<Draft>
 /** What the server tells, done once the window is ready for it: links and replies from the Mac app wait for the accounts. */
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
-    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, load,
-    setSafetyVersion, reading, setConversationAsked, listKept, setReading, openMail, calendar, tasks,
-    inboxFor, pendingOpen, people, booking,
+    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
+    setSafetyVersion, listKept, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
+  const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
   const { viewRole, search, setSearch, setSearchText, setView } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders } = useData()
   const { setOverlay } = useScreen()
@@ -127,17 +128,12 @@ export type UseServerEventsScope = {
   sendLater: ReturnType<typeof useCompose>['sendLater']
   openWindow: ReturnType<typeof useCompose>['openWindow']
   send: ReturnType<typeof useCompose>['send']
-  load:ReturnType<typeof useMailList>['load']
   setSafetyVersion: React.Dispatch<React.SetStateAction<number>>
-  reading: ReturnType<typeof useMailList>['reading']
-  setConversationAsked: ReturnType<typeof useMailList>['setConversationAsked']
   listKept: boolean
-  setReading: ReturnType<typeof useMailList>['setReading']
   openMail: (messageId: string, accountId?: string, split?: string) => void
   calendar: ReturnType<typeof useCalendar>
   tasks: ReturnType<typeof useTasks>
   inboxFor: (accountId?: string) => View
-  pendingOpen: ReturnType<typeof useMailList>['pendingOpen']
   people: ReturnType<typeof usePeople>
   booking: ReturnType<typeof useBooking>
 }

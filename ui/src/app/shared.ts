@@ -7,9 +7,9 @@ import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
 
 // What App.tsx keeps for the whole screen, and the parts of it in this folder: each part's state and actions are a
-// hook of their own (useCalendar, useTasks, …). What they share they read from three providers, not from arguments:
-// `useData` (data.tsx: what the server keeps, the settings, the toast), `useScreen` (screen.tsx: the overlay, Z's undos)
-// and `useView` (view.tsx: the view and the search). A part that is not a hook is given `useShared()`'s `Shared`.
+// hook of their own (useCalendar, useTasks, …). What they share they read from four providers, not from arguments:
+// `useData` (data.tsx: what the server keeps, the settings, the toast), `useScreen` (screen.tsx: the overlay, Z's undos),
+// `useView` (view.tsx: the view and the search) and `useList` (listing.tsx: the list and the conversation read). A part that is not a hook is given `useShared()`'s `Shared`.
 
 /** What the app offers beyond the browser, as GET /api/desktop answers. */
 export type { Desktop } from '../api'
