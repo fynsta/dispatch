@@ -41,6 +41,7 @@ import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
 import { ScreenProvider, useScreen, useShared } from './app/screen'
 import { sizeKey, type Trash, type Undo } from './app/shared'
+import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
 import {
   clamp,
@@ -74,7 +75,9 @@ export function App() {
   return (
     <DataProvider>
       <ScreenProvider>
-        <Main />
+        <ViewProvider>
+          <Main />
+        </ViewProvider>
       </ScreenProvider>
     </DataProvider>
   )
@@ -88,6 +91,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, toast, setToast, notify,
   } = useData()
   const { overlay, setOverlay, openSettings, undoLast } = useScreen()
+  const { view, setView, search, setSearch, searchText, setSearchText, viewRole } = useView()
   const shared = useShared()
   /** A hint at the window's foot: the first key of each shortcut, and what they do; nothing if none has a key. */
   const hint = (label: string, ...ids: string[]) => {
@@ -113,11 +117,8 @@ function Main() {
   const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
   // The sidebar dragged down to its icons.
   const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
-  const [view, setView] = useState<View>({})
-  const [searchText, setSearchText] = useState<string | null>(null)
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
-  const [search, setSearch] = useState('')
   // The search closed while reading what it found: it ends as that conversation is left, which stays open till then.
   const [leavingSearch, setLeavingSearch] = useState(false)
   // A window opened at one thing shows it alone (see focusedWindow): nothing until its link comes, and, `lone`, a
@@ -183,7 +184,7 @@ function Main() {
     check,
     extend,
     onCheck,
-  } = useMailList({ view, search })
+  } = useMailList()
   const appearance = settings.appearance ?? {}
   // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
   const openedOut = useOpenedOut({
@@ -195,13 +196,9 @@ function Main() {
   // The message a conversation opens at, as one listed below its row was clicked.
   const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
 
-  const viewKey = JSON.stringify([view, search])
-  const latestView = useRef(viewKey)
-  latestView.current = viewKey
-
   // The calendar and Tasks take the place of the list, and of each other.
-  const calendar = useCalendar({ viewKey, leave: () => (setReading(false), tasks.close()) })
-  const tasks = useTasks({ viewKey, leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
+  const calendar = useCalendar({ leave: () => (setReading(false), tasks.close()) })
+  const tasks = useTasks({ leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
   const booking = useBooking()
   const { calendarOn, calendarOpen, calendarView, dayShown, setDayShown } = calendar
   const { tasksOn, tasksOpen, tasksView, taskData } = tasks
@@ -216,7 +213,6 @@ function Main() {
     },
     [openThread?.id],
   )
-  const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
   // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
@@ -316,7 +312,6 @@ function Main() {
     openThread,
     openConversation,
     feedsCannot: (list, saying) => feedsCannot(list, saying),
-    viewRole,
     latestLoad,
     load,
     setMessages,
@@ -377,9 +372,9 @@ function Main() {
   }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
 
   useServerEvents({
-    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, viewRole, load,
-    setSafetyVersion, reading, setConversationAsked, listKept, search, setReading, openMail, calendar, tasks,
-    inboxFor, pendingOpen, setSearch, setSearchText, setView, people, booking,
+    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, load,
+    setSafetyVersion, reading, setConversationAsked, listKept, setReading, openMail, calendar, tasks,
+    inboxFor, pendingOpen, people, booking,
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
@@ -519,7 +514,6 @@ function Main() {
     openThread,
     openConversation,
     reader,
-    view,
     show,
     reload: () => latestLoad.current('merge'),
   })
@@ -575,10 +569,6 @@ function Main() {
     openRowMenu,
     feedsCannot,
   } = useTriage({
-    view,
-    viewRole,
-    viewKey,
-    latestView,
     latestLoad,
     load,
     hold,
@@ -696,10 +686,6 @@ function Main() {
 
   // Saved searches, and the splits of the inbox they make.
   const { searches, shownSaved, saveSearches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, makeSplit, doneWithAll, saveSearch, openSaved, filterIn, whereOf, commands: searchCommands } = useSearches({
-    view,
-    setView,
-    search,
-    searchText,
     show,
     leave: () => (setReading(false), calendar.close()),
     searchFor,

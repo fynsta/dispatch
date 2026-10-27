@@ -8,6 +8,7 @@ import type { AppLink } from '../links'
 import type { Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { useView } from './view'
 
 /**
  * The calendar, shown in place of the list; the calendars, loaded again with `calendarVersion` when the server says they
@@ -15,7 +16,8 @@ import { useScreen } from './screen'
  * are made, changed and answered here, from the calendar, the day beside the mail or the palette. `leave` makes way for
  * the calendar: the conversation read, and Tasks.
  */
-export function useCalendar({ viewKey, leave }: { viewKey: string; leave: () => void }) {
+export function useCalendar({ leave }: { leave: () => void }) {
+  const { viewKey } = useView()
   const { accounts, settings, notify, k } = useData()
   const { setOverlay, openSettings } = useScreen()
   const [calendarOpen, setCalendarOpen] = useState(false)

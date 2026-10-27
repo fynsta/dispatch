@@ -22,6 +22,7 @@ import type { Thread } from '../mail/threads'
 import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { useView } from './view'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
 import type { Hold } from './useMailList'
 import { hostOf } from '../mail/reading'
@@ -38,10 +39,6 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  * open one with its whole `openConversation`.
  */
 export function useTriage({
-  view,
-  viewRole,
-  viewKey,
-  latestView,
   latestLoad,
   load,
   hold,
@@ -60,11 +57,7 @@ export function useTriage({
   taskFrom,
   unfollow,
 }: {
-  view: View
-  viewRole: string | null
-  viewKey: string
-  /** The view shown now, and what loads it, for an undo that comes after the screen has changed. */
-  latestView: RefObject<string>
+  /** What loads the list, for an undo that comes after the screen has changed. */
   latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
   load: () => void
   /** Keeps what is done to messages as the list loads, until the server has done it. */
@@ -89,6 +82,7 @@ export function useTriage({
 }) {
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember } = useScreen()
+  const { view, viewRole, viewKey, latestView } = useView()
   /** Whether the Mac app opens pages, behind Dispatch where asked, and saves mail dragged out to the Finder by this key. */
   const canOpen = desktop
   // The list an action was just confirmed for, which it then acts on without asking again.

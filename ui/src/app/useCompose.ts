@@ -10,6 +10,7 @@ import { plainAsMarkdown } from '../compose/rich'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { useView } from './view'
 import { oldestFirst, timeOf, type Undo } from './shared'
 
 /**
@@ -38,7 +39,6 @@ export function useCompose({
   openThread,
   openConversation,
   feedsCannot,
-  viewRole,
   latestLoad,
   load,
   setMessages,
@@ -52,7 +52,6 @@ export function useCompose({
   openThread: Thread | null
   openConversation: Summary[] | null
   feedsCannot: (list: Thread[], saying: string) => boolean
-  viewRole: string | null
   latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
   load: () => void
   setMessages: Dispatch<SetStateAction<Summary[]>>
@@ -63,6 +62,7 @@ export function useCompose({
 }) {
   const { accounts, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
+  const { viewRole } = useView()
   /** Whether the Mac app gives a draft a window of its own. */
   const canOpenWindows = desktop.windows
   const [composing, setComposing] = useState<Composing | null>(null)

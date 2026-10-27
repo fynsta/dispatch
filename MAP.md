@@ -13,7 +13,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   side. `standalone.js` runs the same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It
   imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.js`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
-  (the list, triage, the composer, keys, the palette's commands, server events); `api.ts` calls the routes (`call`) and
+  (the list, triage, the composer, keys, the palette's commands, server events), which read what they share from the
+  providers `data.tsx` (what the server keeps), `screen.tsx` (overlay, undo) and `view.tsx` (view, search); `api.ts` calls the routes (`call`) and
   names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
 
 A feature usually spans a route in `server/routes/` (a file per area) and its line in `server/api/<area>.d.ts`, a

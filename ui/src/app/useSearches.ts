@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type SetStateAction } from 'react'
+import { useEffect } from 'react'
 import { accountName, call, CONTACTS, FEEDS, type Cursor, type Page, type SavedSearch, type Summary } from '../api'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
@@ -8,6 +8,7 @@ import type { View } from '../mail/Sidebar'
 import { threadsOf, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { useView } from './view'
 
 /**
  * Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K. Those that split an inbox take what they
@@ -15,19 +16,11 @@ import { useScreen } from './screen'
  * `splitShown` the one whose list shows.
  */
 export function useSearches({
-  view,
-  setView,
-  search,
-  searchText,
   show,
   leave,
   searchFor,
   markDone,
 }: {
-  view: View
-  setView: Dispatch<SetStateAction<View>>
-  search: string
-  searchText: string | null
   /** A view picked, which ends a search. */
   show: (view: View) => void
   /** Makes way for a list: the conversation read, and the calendar. */
@@ -37,6 +30,7 @@ export function useSearches({
 }) {
   const { accounts, settings, setSettings, saveSettings, notify, k, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
+  const { view, setView, search, searchText } = useView()
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
   const inFeeds = view.account === FEEDS

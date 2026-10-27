@@ -10,6 +10,7 @@ import { type TaskData, type TasksHandle } from '../tasks/TasksView'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useScreen } from './screen'
+import { useView } from './view'
 import { useTaskActions } from '../tasks/taskActions'
 
 /** What a task made from a conversation links to: its newest message with a Message-ID; none without one. */
@@ -25,18 +26,17 @@ export function mailOf(thread: Thread): TaskMail | undefined {
  * folders are. `leave` makes way for Tasks: the conversation read, and the calendar.
  */
 export function useTasks({
-  viewKey,
   leave,
   openMail,
   markDone,
 }: {
-  viewKey: string
   leave: () => void
   openMail: (messageId: string, accountId?: string) => void
   markDone: (list: Thread[]) => void
 }) {
   const { accounts, settings, notify, k } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
+  const { viewKey } = useView()
   const [tasksOpen, setTasksOpen] = useState(false)
   const [taskData, setTaskData] = useState<TaskData | null>(null)
   const tasksView = useRef<TasksHandle | null>(null)
