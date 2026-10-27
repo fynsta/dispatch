@@ -1,0 +1,21 @@
+{
+  "subject": "Check in for your flight to Porto",
+  "sent": "2027-07-10T08:48:28.000Z",
+  "flights": [
+    {
+      "airline": "KL",
+      "number": "1042",
+      "from": {
+        "code": "GDN",
+        "name": "Gdansk Lech Walesa Airport",
+        "city": "Gdansk"
+      },
+      "to": {
+        "code": "OPO",
+        "name": "Francisco de Sa Carneiro Airport",
+        "city": "Porto"
+      },
+      "departs": "2027-07-11T14:15"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "subject": "Your flight is booked: HDPR3V to Quebec on 06/30/2028",
+  "sent": "2028-05-10T10:35:57.000Z",
+  "flights": [
+    {
+      "airline": "AS",
+      "number": "296",
+      "name": "Alaska Airlines",
+      "from": {
+        "code": "SYR",
+        "city": "Syracuse"
+      },
+      "to": {
+        "code": "YQB",
+        "city": "Quebec"
+      },
+      "departs": "2028-06-30T19:33",
+      "arrives": "2028-06-30T21:01",
+      "minutes": 88,
+      "reference": "HDPR3V"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "subject": "WICHTIGER HINWEIS: ITA Airways hat Änderungen an Ihrem Flug vorgenommen",
+  "sent": "2027-08-05T17:47:30.000Z",
+  "flights": [
+    {
+      "airline": "AZ",
+      "number": "4197",
+      "name": "ITA Airways",
+      "from": {
+        "code": "HAM",
+        "name": "Hamburg Airport",
+        "city": "Hamburg"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2027-10-15T09:25",
+      "arrives": "2027-10-15T11:00",
+      "minutes": 95,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "1481",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "CAG",
+        "name": "Cagliari / Elmas Airport",
+        "city": "Cagliari"
+      },
+      "departs": "2027-10-15T15:20",
+      "arrives": "2027-10-15T16:25",
+      "minutes": 65,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "2994",
+      "name": "ITA Airways",
+      "from": {
+        "code": "OLB",
+        "name": "Olbia / Costa Smeralda Airport",
+        "city": "Olbia"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2027-10-24T11:15",
+      "arrives": "2027-10-24T12:35",
+      "minutes": 80,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "768",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "HAM",
+        "name": "Hamburg Airport",
+        "city": "Hamburg"
+      },
+      "departs": "2027-10-24T13:20",
+      "arrives": "2027-10-24T14:55",
+      "minutes": 95,
+      "reference": "QXVNJB"
+    }
+  ]
+}

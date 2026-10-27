@@ -1,0 +1,38 @@
+{
+  "subject": "Your United Airlines booking confirmation –  V6RHTN",
+  "sent": "2029-04-11T10:11:36.000Z",
+  "flights": [
+    {
+      "airline": "UA",
+      "number": "521",
+      "from": {
+        "code": "DUB",
+        "name": "Dublin Airport",
+        "city": "Dublin"
+      },
+      "to": {
+        "code": "BOS",
+        "name": "General Edward Lawrence Logan International Airport",
+        "city": "Boston"
+      },
+      "departs": "2029-05-31T11:10"
+    },
+    {
+      "airline": "UA",
+      "number": "1052",
+      "from": {
+        "code": "BOS",
+        "name": "General Edward Lawrence Logan International Airport",
+        "city": "Boston"
+      },
+      "to": {
+        "code": "PHL",
+        "name": "Philadelphia International Airport",
+        "city": "Philadelphia"
+      },
+      "departs": "2029-05-31T08:45",
+      "arrives": "2029-05-31T10:21",
+      "minutes": 96
+    }
+  ]
+}

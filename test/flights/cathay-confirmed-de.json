@@ -1,0 +1,82 @@
+{
+  "subject": "Ihre bestätigte Buchung von Quebec nach Gaborone – Buchungsnummer: HPQN8D",
+  "sent": "2026-08-18T21:45:49.000Z",
+  "flights": [
+    {
+      "airline": "CX",
+      "number": "531",
+      "name": "Cathay Pacific",
+      "from": {
+        "code": "YQB",
+        "name": "Quebec Jean Lesage International Airport",
+        "city": "Quebec"
+      },
+      "to": {
+        "code": "LBV",
+        "name": "Leon M Ba Airport",
+        "city": "Libreville"
+      },
+      "departs": "2026-10-01T13:45",
+      "arrives": "2026-10-02T07:30",
+      "minutes": 765,
+      "reference": "HPQN8D"
+    },
+    {
+      "airline": "CX",
+      "number": "437",
+      "name": "Cathay Pacific",
+      "from": {
+        "code": "LBV",
+        "name": "Leon M Ba Airport",
+        "city": "Libreville"
+      },
+      "to": {
+        "code": "GBE",
+        "name": "Sir Seretse Khama International Airport",
+        "city": "Gaborone"
+      },
+      "departs": "2026-10-02T16:20",
+      "arrives": "2026-10-02T21:35",
+      "minutes": 255,
+      "reference": "HPQN8D"
+    },
+    {
+      "airline": "CX",
+      "number": "864",
+      "name": "Cathay Pacific",
+      "from": {
+        "code": "GBE",
+        "name": "Sir Seretse Khama International Airport",
+        "city": "Gaborone"
+      },
+      "to": {
+        "code": "LBV",
+        "name": "Leon M Ba Airport",
+        "city": "Libreville"
+      },
+      "departs": "2026-10-27T10:05",
+      "arrives": "2026-10-27T13:50",
+      "minutes": 285,
+      "reference": "HPQN8D"
+    },
+    {
+      "airline": "CX",
+      "number": "391",
+      "name": "Cathay Pacific",
+      "from": {
+        "code": "LBV",
+        "name": "Leon M Ba Airport",
+        "city": "Libreville"
+      },
+      "to": {
+        "code": "YQB",
+        "name": "Quebec Jean Lesage International Airport",
+        "city": "Quebec"
+      },
+      "departs": "2026-10-27T23:55",
+      "arrives": "2026-10-28T07:15",
+      "minutes": 740,
+      "reference": "HPQN8D"
+    }
+  ]
+}

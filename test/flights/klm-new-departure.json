@@ -1,0 +1,24 @@
+{
+  "subject": "Your new scheduled departure",
+  "sent": "2027-07-11T12:54:37.000Z",
+  "flights": [
+    {
+      "airline": "KL",
+      "number": "1042",
+      "from": {
+        "code": "DUB",
+        "name": "Dublin Airport",
+        "city": "Dublin"
+      },
+      "to": {
+        "code": "EDI",
+        "name": "Edinburgh Airport",
+        "city": "Edinburgh"
+      },
+      "departs": "2027-07-11T14:25",
+      "arrives": "2027-07-11T15:40",
+      "minutes": 75,
+      "reference": "LDXGP5"
+    }
+  ]
+}

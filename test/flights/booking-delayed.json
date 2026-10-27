@@ -1,0 +1,24 @@
+{
+  "subject": "Flight delayed: LH3814 to Edinburgh",
+  "sent": "2026-12-10T13:17:56.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "3814",
+      "name": "Lufthansa",
+      "from": {
+        "code": "KRS",
+        "name": "Kristiansand Airport",
+        "city": "Kjevik"
+      },
+      "to": {
+        "code": "EDI",
+        "name": "Edinburgh Airport",
+        "city": "Edinburgh"
+      },
+      "departs": "2026-12-10T12:05",
+      "arrives": "2026-12-10T12:26",
+      "minutes": 81
+    }
+  ]
+}

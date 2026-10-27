@@ -1,0 +1,42 @@
+{
+  "subject": "LENAMS / VOGT 23MAY2029 ORD FRA",
+  "sent": "2029-04-09T21:45:46.000Z",
+  "flights": [
+    {
+      "airline": "TP",
+      "number": "961",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "ORD",
+        "name": "Chicago O'Hare International Airport",
+        "city": "Chicago"
+      },
+      "to": {
+        "code": "FRA",
+        "name": "Frankfurt am Main International Airport",
+        "city": "Frankfurt-am-Main"
+      },
+      "departs": "2029-05-23T16:35",
+      "arrives": "2029-05-24T11:30",
+      "minutes": 715
+    },
+    {
+      "airline": "TP",
+      "number": "264",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "FRA",
+        "name": "Frankfurt am Main International Airport",
+        "city": "Frankfurt-am-Main"
+      },
+      "to": {
+        "code": "ATH",
+        "name": "Eleftherios Venizelos International Airport",
+        "city": "Athens"
+      },
+      "departs": "2029-05-24T13:10",
+      "arrives": "2029-05-24T16:55",
+      "minutes": 165
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "subject": "Bordkarte für Ihren Flug | HAM nach BER am 05. Februar 2029",
+  "sent": "2029-02-05T15:15:27.000Z",
+  "flights": [
+    {
+      "airline": "LX",
+      "number": "274",
+      "name": "SWISS INTERNATIONAL AIR LINES",
+      "from": {
+        "code": "HAM",
+        "name": "Hamburg",
+        "city": "Hamburg"
+      },
+      "to": {
+        "code": "BER",
+        "name": "Berlin",
+        "city": "Berlin"
+      },
+      "departs": "2029-02-05T19:40",
+      "arrives": "2029-02-05T21:10",
+      "minutes": 90,
+      "reference": "WSD3LF",
+      "seat": "17C"
+    }
+  ]
+}

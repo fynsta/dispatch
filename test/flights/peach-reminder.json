@@ -1,0 +1,22 @@
+{
+  "subject": "【Peach】Reminder: Only 3 days until your Peach flight",
+  "sent": "2026-02-26T04:11:58.000Z",
+  "flights": [
+    {
+      "airline": "MM",
+      "number": "186",
+      "from": {
+        "code": "CAI",
+        "name": "Cairo International Airport",
+        "city": "Cairo"
+      },
+      "to": {
+        "code": "VIE",
+        "name": "Vienna International Airport",
+        "city": "Vienna"
+      },
+      "departs": "2026-03-01T02:10",
+      "reference": "PN3WZB"
+    }
+  ]
+}

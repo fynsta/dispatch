@@ -53,7 +53,8 @@ loop that runs while the server does (`every`), so closing it is one `stopAll`; 
 
 Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.js`, the Electron app's
-`main*.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker).
+`main*.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker), and
+`flights/`, real travel mail made anonymous, with the flights each must read (`server/mail/flights.mails.test.js`).
 
 ## Around the app
 

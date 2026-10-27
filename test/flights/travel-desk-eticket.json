@@ -1,0 +1,40 @@
+{
+  "subject": "Re: FW: [External] E-Ticket VOGT/LENA 02JUL Aarhus [External]",
+  "sent": "2028-06-29T14:47:24.000Z",
+  "flights": [
+    {
+      "airline": "KL",
+      "number": "1042",
+      "from": {
+        "code": "SVG",
+        "name": "Stavanger Airport Sola",
+        "city": "Stavanger"
+      },
+      "to": {
+        "code": "AAR",
+        "name": "Aarhus Airport",
+        "city": "Aarhus"
+      },
+      "departs": "2028-07-02T14:15",
+      "arrives": "2028-07-02T15:30",
+      "minutes": 75
+    },
+    {
+      "airline": "KL",
+      "number": "3612",
+      "from": {
+        "code": "AAR",
+        "name": "Aarhus Airport",
+        "city": "Aarhus"
+      },
+      "to": {
+        "code": "MMX",
+        "name": "Malmo Sturup Airport",
+        "city": "Malmo"
+      },
+      "departs": "2028-07-03T21:00",
+      "arrives": "2028-07-03T22:25",
+      "minutes": 85
+    }
+  ]
+}

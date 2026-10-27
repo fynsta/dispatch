@@ -1,0 +1,26 @@
+{
+  "subject": "Boarding pass for your flight | BHX to KEF on October 20, 2026",
+  "sent": "2026-10-19T18:54:18.000Z",
+  "flights": [
+    {
+      "airline": "EN",
+      "number": "8734",
+      "name": "AIR DOLOMITI",
+      "from": {
+        "code": "BHX",
+        "name": "Birmingham",
+        "city": "Birmingham"
+      },
+      "to": {
+        "code": "KEF",
+        "name": "Keflavik",
+        "city": "Reykjavik"
+      },
+      "departs": "2026-10-20T19:10",
+      "arrives": "2026-10-20T21:35",
+      "minutes": 205,
+      "reference": "TLN6QH",
+      "seat": "9D"
+    }
+  ]
+}

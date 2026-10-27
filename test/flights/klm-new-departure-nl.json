@@ -1,0 +1,23 @@
+{
+  "subject": "Uw nieuwe Vertrektijd",
+  "sent": "2028-07-15T09:27:58.000Z",
+  "flights": [
+    {
+      "airline": "KL",
+      "number": "1327",
+      "from": {
+        "code": "TKU",
+        "name": "Turku Airport",
+        "city": "Turku"
+      },
+      "to": {
+        "code": "RIX",
+        "name": "Riga International Airport",
+        "city": "Riga"
+      },
+      "departs": "2028-07-15T12:25",
+      "arrives": "2028-07-15T13:35",
+      "minutes": 70
+    }
+  ]
+}

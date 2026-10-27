@@ -1,0 +1,25 @@
+{
+  "subject": "【Peach】 Your Peach Reservation",
+  "sent": "2026-01-28T10:37:46.000Z",
+  "flights": [
+    {
+      "airline": "MM",
+      "number": "186",
+      "name": "Peach Aviation",
+      "from": {
+        "code": "CAI",
+        "name": "Cairo (Cairo)",
+        "city": "Cairo"
+      },
+      "to": {
+        "code": "VIE",
+        "name": "Vienna (Schwechat)",
+        "city": "Vienna"
+      },
+      "departs": "2026-03-01T02:10",
+      "arrives": "2026-03-01T04:40",
+      "minutes": 210,
+      "reference": "PN3WZB"
+    }
+  ]
+}

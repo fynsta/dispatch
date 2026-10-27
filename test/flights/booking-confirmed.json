@@ -1,0 +1,39 @@
+{
+  "subject": "Edinburgh flight booking confirmed",
+  "sent": "2026-11-09T07:29:38.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "3814",
+      "name": "Lufthansa",
+      "from": {
+        "code": "KRS",
+        "name": "Kjevik International Apt",
+        "city": "Kjevik"
+      },
+      "to": {
+        "code": "EDI",
+        "name": "Edinburgh Apt",
+        "city": "Edinburgh"
+      },
+      "departs": "2026-12-10T11:35",
+      "arrives": "2026-12-10T12:00",
+      "minutes": 85
+    },
+    {
+      "airline": "LH",
+      "number": "3815",
+      "name": "Lufthansa",
+      "from": {
+        "name": "Edinburgh Apt"
+      },
+      "to": {
+        "code": "KRS",
+        "name": "Kjevik International Apt",
+        "city": "Kjevik"
+      },
+      "departs": "2026-12-15T14:45",
+      "arrives": "2026-12-15T17:10"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "subject": "Boarding pass for your flight | HEL to CPH on September 22, 2028",
+  "sent": "2028-09-21T11:51:31.000Z",
+  "flights": [
+    {
+      "airline": "LX",
+      "number": "3917",
+      "name": "SWISS INTERNATIONAL AIR LINES",
+      "from": {
+        "code": "HEL",
+        "name": "Helsinki",
+        "city": "Helsinki"
+      },
+      "to": {
+        "code": "CPH",
+        "name": "Copenhagen",
+        "city": "Copenhagen"
+      },
+      "departs": "2028-09-22T12:45",
+      "arrives": "2028-09-22T14:20",
+      "minutes": 155,
+      "reference": "KMF8QS",
+      "seat": "14B"
+    }
+  ]
+}

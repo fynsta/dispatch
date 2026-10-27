@@ -1,0 +1,39 @@
+{
+  "subject": "Ihre Flugbuchung nach Nairobi ist bestätigt",
+  "sent": "2028-02-23T08:49:48.000Z",
+  "flights": [
+    {
+      "airline": "QR",
+      "number": "68",
+      "name": "Qatar Airways",
+      "from": {
+        "code": "FRA",
+        "name": "Frankfurt Airport",
+        "city": "Frankfurt-am-Main"
+      },
+      "to": {
+        "code": "DOH",
+        "name": "Hamad International Airport",
+        "city": "Doha"
+      },
+      "departs": "2028-03-22T14:10",
+      "arrives": "2028-03-22T21:50",
+      "minutes": 340
+    },
+    {
+      "airline": "QR",
+      "number": "1342",
+      "name": "Qatar Airways",
+      "from": {
+        "name": "Hamad International Airport"
+      },
+      "to": {
+        "code": "NBO",
+        "name": "Jomo Kenyatta International Airport",
+        "city": "Nairobi"
+      },
+      "departs": "2028-03-23T01:55",
+      "arrives": "2028-03-23T07:40"
+    }
+  ]
+}

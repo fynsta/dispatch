@@ -1,0 +1,25 @@
+{
+  "subject": "Your KRS > ERF Trip Details",
+  "sent": "2023-11-07T17:20:51.000Z",
+  "flights": [
+    {
+      "airline": "DL",
+      "number": "5208",
+      "name": "Delta Air Lines",
+      "from": {
+        "code": "KRS",
+        "name": "Kristiansand Airport",
+        "city": "Kjevik"
+      },
+      "to": {
+        "code": "ERF",
+        "name": "Erfurt Airport",
+        "city": "Erfurt"
+      },
+      "departs": "2023-11-10T17:49",
+      "arrives": "2023-11-10T19:13",
+      "minutes": 84,
+      "reference": "KDM7VZ"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "subject": "Summary Of Your Travel Advisory",
+  "sent": "2024-09-07T22:09:58.000Z",
+  "flights": [
+    {
+      "airline": "SQ",
+      "number": "52",
+      "name": "Singapore Airlines",
+      "from": {
+        "code": "LIS",
+        "name": "Lisbon Portela Airport",
+        "city": "Lisbon"
+      },
+      "to": {
+        "code": "BOS",
+        "name": "General Edward Lawrence Logan International Airport",
+        "city": "Boston"
+      },
+      "departs": "2024-10-08T08:35",
+      "arrives": "2024-10-08T11:10",
+      "minutes": 455,
+      "reference": "QZF6MD"
+    },
+    {
+      "airline": "SQ",
+      "number": "12",
+      "name": "Singapore Airlines",
+      "from": {
+        "code": "BOS",
+        "name": "General Edward Lawrence Logan International Airport",
+        "city": "Boston"
+      },
+      "to": {
+        "code": "LIS",
+        "name": "Lisbon Portela Airport",
+        "city": "Lisbon"
+      },
+      "departs": "2024-10-19T20:55",
+      "arrives": "2024-10-20T10:40",
+      "minutes": 525,
+      "reference": "QZF6MD"
+    }
+  ]
+}

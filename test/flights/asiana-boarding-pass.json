@@ -1,0 +1,25 @@
+{
+  "subject": "[Asiana Airlines]Boarding pass for Alex Morgan (YQB-RMO/27JAN)",
+  "sent": "2025-01-25T21:20:20.000Z",
+  "flights": [
+    {
+      "airline": "OZ",
+      "number": "436",
+      "name": "Asiana Airlines",
+      "from": {
+        "code": "YQB",
+        "name": "Quebec Jean Lesage International Airport",
+        "city": "Quebec"
+      },
+      "to": {
+        "code": "RMO",
+        "name": "Chisinau International Airport",
+        "city": "Chisinau"
+      },
+      "departs": "2025-01-27T18:30",
+      "arrives": "2025-01-28T13:15",
+      "minutes": 705,
+      "reference": "ZNL4HG"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "subject": "Kjevik – Edinburgh flight booking details",
+  "sent": "2026-11-09T07:36:56.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "3814",
+      "name": "Lufthansa",
+      "from": {
+        "code": "KRS",
+        "name": "Kristiansand Airport",
+        "city": "Kjevik"
+      },
+      "to": {
+        "code": "EDI",
+        "name": "Edinburgh Airport",
+        "city": "Edinburgh"
+      },
+      "departs": "2026-12-10T11:35",
+      "arrives": "2026-12-10T12:00",
+      "minutes": 85,
+      "reference": "BDWMF8"
+    },
+    {
+      "airline": "LH",
+      "number": "3815",
+      "name": "Lufthansa",
+      "from": {
+        "code": "EDI",
+        "name": "Edinburgh Airport",
+        "city": "Edinburgh"
+      },
+      "to": {
+        "code": "KRS",
+        "name": "Kristiansand Airport",
+        "city": "Kjevik"
+      },
+      "departs": "2026-12-15T14:45",
+      "arrives": "2026-12-15T17:10",
+      "minutes": 85,
+      "reference": "BDWMF8"
+    }
+  ]
+}

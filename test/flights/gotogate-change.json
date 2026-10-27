@@ -1,0 +1,44 @@
+{
+  "subject": "Important: Your Flight Schedule Has Changed",
+  "sent": "2028-02-24T07:39:12.000Z",
+  "flights": [
+    {
+      "airline": "QR",
+      "number": "68",
+      "name": "Qatar Airways",
+      "from": {
+        "code": "FRA",
+        "name": "Frankfurt am Main International Airport",
+        "city": "Frankfurt-am-Main"
+      },
+      "to": {
+        "code": "DOH",
+        "name": "Hamad International Airport",
+        "city": "Doha"
+      },
+      "departs": "2028-03-22T14:10",
+      "arrives": "2028-03-22T22:30",
+      "minutes": 380,
+      "reference": "LTHQNE"
+    },
+    {
+      "airline": "QR",
+      "number": "1342",
+      "name": "Qatar Airways",
+      "from": {
+        "code": "DOH",
+        "name": "Hamad International Airport",
+        "city": "Doha"
+      },
+      "to": {
+        "code": "NBO",
+        "name": "Jomo Kenyatta International Airport",
+        "city": "Nairobi"
+      },
+      "departs": "2028-03-23T01:55",
+      "arrives": "2028-03-23T07:40",
+      "minutes": 345,
+      "reference": "LTHQNE"
+    }
+  ]
+}

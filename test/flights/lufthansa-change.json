@@ -1,0 +1,24 @@
+{
+  "subject": "Change of Reservation | Departure: 31 January 2024",
+  "sent": "2024-01-16T09:06:42.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "8142",
+      "name": "Lufthansa",
+      "from": {
+        "code": "BGO",
+        "name": "Bergen Airport Flesland",
+        "city": "Bergen"
+      },
+      "to": {
+        "code": "GOT",
+        "name": "Gothenburg-Landvetter Airport",
+        "city": "Gothenburg"
+      },
+      "departs": "2024-01-31T07:30",
+      "arrives": "2024-01-31T09:20",
+      "minutes": 110
+    }
+  ]
+}

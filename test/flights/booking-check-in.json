@@ -1,0 +1,25 @@
+{
+  "subject": "Check in to your Edinburgh flight",
+  "sent": "2026-12-09T14:01:03.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "3814",
+      "name": "Lufthansa",
+      "from": {
+        "code": "KRS",
+        "name": "Kristiansand Airport",
+        "city": "Kjevik"
+      },
+      "to": {
+        "code": "EDI",
+        "name": "Edinburgh Airport",
+        "city": "Edinburgh"
+      },
+      "departs": "2026-12-10T11:35",
+      "arrives": "2026-12-10T12:00",
+      "minutes": 85,
+      "reference": "BDWMF8"
+    }
+  ]
+}

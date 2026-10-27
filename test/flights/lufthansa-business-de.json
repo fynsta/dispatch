@@ -1,0 +1,40 @@
+{
+  "subject": "Letzte Vorbereitungen für Ihre anstehende Reise nach CAI",
+  "sent": "2024-04-06T01:34:56.000Z",
+  "flights": [
+    {
+      "airline": "LH",
+      "number": "612",
+      "name": "Lufthansa",
+      "from": {
+        "code": "TUN",
+        "name": "Tunis Carthage International Airport",
+        "city": "Tunis"
+      },
+      "to": {
+        "code": "CAI",
+        "name": "Cairo International Airport",
+        "city": "Cairo"
+      },
+      "departs": "2024-04-12T21:55"
+    },
+    {
+      "airline": "LH",
+      "number": "246",
+      "name": "Lufthansa",
+      "from": {
+        "code": "CAI",
+        "name": "Cairo International Airport",
+        "city": "Cairo"
+      },
+      "to": {
+        "code": "TUN",
+        "name": "Tunis Carthage International Airport",
+        "city": "Tunis"
+      },
+      "departs": "2024-04-20T15:40",
+      "arrives": "2024-04-20T20:10",
+      "minutes": 330
+    }
+  ]
+}

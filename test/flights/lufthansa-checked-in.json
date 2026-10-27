@@ -1,0 +1,24 @@
+{
+  "subject": "You are checked-in: EN9231, OSL-ARN, 31JAN24, 06:50, Gate A07, Seat 19B, Boarding Pass",
+  "sent": "2024-01-30T15:42:43.000Z",
+  "flights": [
+    {
+      "airline": "EN",
+      "number": "9231",
+      "name": "Air Dolomiti",
+      "from": {
+        "code": "OSL",
+        "name": "Oslo",
+        "city": "Oslo"
+      },
+      "to": {
+        "code": "ARN",
+        "name": "Stockholm ARN",
+        "city": "Stockholm"
+      },
+      "departs": "2024-01-31",
+      "reference": "VF2QRD",
+      "seat": "19B"
+    }
+  ]
+}

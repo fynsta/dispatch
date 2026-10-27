@@ -1,0 +1,26 @@
+{
+  "subject": "Bordkarte für Ihren Flug | SVG nach GLA am 15. Oktober 2026",
+  "sent": "2026-10-14T14:08:35.000Z",
+  "flights": [
+    {
+      "airline": "EN",
+      "number": "1236",
+      "name": "AIR DOLOMITI",
+      "from": {
+        "code": "SVG",
+        "name": "Stavanger",
+        "city": "Stavanger"
+      },
+      "to": {
+        "code": "GLA",
+        "name": "Glasgow",
+        "city": "Glasgow"
+      },
+      "departs": "2026-10-15T16:00",
+      "arrives": "2026-10-15T16:25",
+      "minutes": 85,
+      "reference": "TLN6QH",
+      "seat": "17F"
+    }
+  ]
+}
