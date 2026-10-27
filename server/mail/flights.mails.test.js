@@ -7,9 +7,8 @@ import { flightsOf } from './flights.js'
  * (test/flights/<name>.json). Each is a real mail with its people, addresses, codes, numbers, links and flights swapped
  * for others, the same airline's, and its HTML cut down to what the parser reads; its days, times and layout are as they
  * came. Those that must read as no flight are mail about flights that books none: notices, a cancellation, a list of
- * flights to choose from, trains. A few are what the parser misses yet, which a change that reads them updates:
- * opodo-booked (more times than flights), booking-details-two-on-a-line ("QR124, QR 306"), klm-check-in-open (no airports)
- * and the second and third flights of cathay-confirmed-de ("Tokio", German for Tokyo).
+ * flights to choose from, trains. One reads as none though it books two: booking-details-two-on-a-line ("QR16, QR359"),
+ * which never says where they change, so that only Gmail's events can say which goes where.
  */
 
 const dir = new URL('../../test/flights/', import.meta.url)

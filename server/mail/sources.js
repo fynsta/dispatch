@@ -7,6 +7,7 @@ import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
 import { flightsIn } from './flights.js'
+import { passesOf } from './passes.js'
 import { readInvite, inviteText } from '../calendar/invite.js'
 import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
@@ -137,10 +138,11 @@ function mailSource(account) {
       const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
       const action = !hints.length && !deceptive.length && !unsafeLinks.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const code = !hints.length && !deceptive.length && !unsafeLinks.length && codeOf(parsed)
-      const flights =
-        !hints.length && !deceptive.length && !unsafeLinks.length
-          ? checked('its flights', () => flightsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }, (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to)), [])
-          : []
+      const trusted = !hints.length && !deceptive.length && !unsafeLinks.length
+      const passes = trusted ? await passesOf(parsed.attachments) : []
+      const flights = trusted
+        ? checked('its flights', () => flightsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes }, (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to)), [])
+        : []
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
       const asksReceipt = !parsed.offline && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })

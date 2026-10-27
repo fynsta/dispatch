@@ -249,7 +249,7 @@ async function clientOf(address) {
 }
 // A message may also give `zone`, the sender's offset from UTC its Date header says ("-0400"; else this Mac's), `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
-// (each a `filename` and its `text`), `messageId` (its own, for a later message to name, as a bounce does), `draft` (flagged as one), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
+// (each a `filename`, its `type` and its `text` or `base64`), `messageId` (its own, for a later message to name, as a bounce does), `draft` (flagged as one), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
 /** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
@@ -292,11 +292,11 @@ for (const m of seed.messages ?? []) {
       : ['Content-Type: multipart/alternative; boundary="seed"', '', ...parts.flatMap(([type, text]) => ['--seed', `Content-Type: ${type}`, '', crlf(text)]), '--seed--', '']
   const files = (m.attachments ?? []).flatMap((a) => [
     '--files',
-    `Content-Type: application/octet-stream; name="${a.filename}"`,
+    `Content-Type: ${a.type ?? 'application/octet-stream'}; name="${a.filename}"`,
     `Content-Disposition: attachment; filename="${a.filename}"`,
     'Content-Transfer-Encoding: base64',
     '',
-    Buffer.from(a.text ?? '').toString('base64'),
+    a.base64 ?? Buffer.from(a.text ?? '').toString('base64'),
   ])
   const body = m.mime ? [m.mime] : files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
   const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.draft ? ['\\Draft'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.answered ? ['\\Answered'] : [])]

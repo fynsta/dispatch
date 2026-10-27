@@ -28,6 +28,8 @@ const LONGEST_LINE = 160
 const ALONE = /^([A-Z]{3})$/
 const BRACKETED = /\(([A-Z]{3})(?=\s*[)\-–—·,])/g
 const LEADING = /^([A-Z]{3}) ?[·•|]/
+// An airport with the time a flight leaves or lands there, as Cathay sets them: "HKG 13:45".
+const TIMED = /^([A-Z]{3}) (?:[01]?\d|2[0-3]):[0-5]\d$/
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
 const TIME = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?: ?([ap])\.?m\.?)?/gi
 // What a time is for when it isn't the flight's: boarding, the gate closing, the last time to check in or drop bags.
@@ -74,17 +76,20 @@ export function fromText({ html, text, date }) {
   const at = all.filter((a, k) => !all.some((b, j) => j !== k && b.i === a.i && b.key !== a.key))
   const firsts = [...new Map(at.map((a) => [a.key, a])).values()].map((token) => at.find((a) => a.key === token.key))
   // Airlines put a flight's details around its number, after it or before it, the same way all through a mail. Around it,
-  // a line is a flight's when it is nearer its number than another flight's.
-  const ways = ['around', 'after', 'before'].map((way) =>
+  // a line is a flight's when it is nearer its number than another flight's. Astride it, where it leaves from is above it
+  // and where it lands below, up to the next flight's, as Opodo sets them out.
+  const ways = ['around', 'after', 'before', 'astride'].map((way) =>
     firsts.flatMap((token) => {
       const others = at.filter((a) => a.key !== token.key)
       const previous = Math.max(-Infinity, ...others.filter((o) => o.i < token.i).map((o) => o.i))
       const next = Math.min(Infinity, ...others.filter((o) => o.i > token.i).map((o) => o.i))
+      if (way === 'astride') return astride(lines, token, Math.max(previous + 1, token.i - NEAR, 0), Math.min(next - 1, token.i + NEAR, lines.length - 1), date) ?? []
       const lo = way === 'after' ? token.i : way === 'before' ? Math.max(previous + 1, token.i - NEAR) : Math.max(Math.floor((previous + token.i) / 2) + 1, token.i - NEAR, 0)
       const hi = way === 'before' ? token.i : way === 'after' ? Math.min(next - 1, token.i + NEAR) : Math.min(Math.ceil((token.i + next) / 2) - 1, token.i + NEAR, lines.length - 1)
       return segment(lines, token, Math.max(lo, 0), Math.min(hi, lines.length - 1), date) ?? []
     }),
   )
+  ways[3] = onTheirDays(ways[3])
   // The right way reads every flight from the same places beside its number, as an itinerary lays each out alike; a way
   // that reads one flight's day before its number and the next one's after has taken another flight's. Of those that read
   // all alike, the one that reads the most; where none does, only the flights every way that reads them reads the same.
@@ -141,6 +146,64 @@ function segment(lines, token, lo, hi, sent) {
 }
 
 /**
+ * The flight `token` names where it is set out astride its number, from lines `lo` to `hi`: the airport nearest above it
+ * and the one nearest below, written as codes where the mail gives any; the last day above it, under which an itinerary
+ * lists the day's flights; the last time between that day and the number, and the first below it, by its airport, with a
+ * day of its own where one comes first. Null without the two airports and the day.
+ */
+function astride(lines, token, lo, hi, sent) {
+  const known = (code) => Boolean(airports[code]) && !STOP.has(code)
+  const codeOn = (line) => [line.trim().match(ALONE)?.[1], line.trim().match(LEADING)?.[1], line.trim().match(TIMED)?.[1]].find((c) => c && known(c))
+  const nearest = (from, to, step, find) => {
+    for (let i = from; step > 0 ? i <= to : i >= to; i += step) if (lines[i].length <= LONGEST_LINE && find(lines[i])) return { i, code: find(lines[i]) }
+    return null
+  }
+  let [from, to] = [nearest(token.i - 1, lo, -1, codeOn), nearest(token.i + 1, hi, 1, codeOn)]
+  if (!from && !to) [from, to] = [nearest(token.i - 1, lo, -1, airportNamed), nearest(token.i + 1, hi, 1, airportNamed)]
+  if (!from || !to || from.code === to.code) return null
+  const dayOn = (i) => (lines[i].length <= LONGEST_LINE && !NOT_FLIGHT_DAY.test(lines[i]) && datesIn(lines[i], sent).at(-1)) || null
+  let dayAt = token.i - 1
+  while (dayAt >= 0 && !dayOn(dayAt)) dayAt--
+  if (dayAt < 0) return null
+  const day = dayOn(dayAt).iso
+  const timesOn = (i) => (NOT_FLIGHT_TIME.test(lines[i]) ? [] : [...lines[i].matchAll(TIME)].map(clock))
+  let departs = null
+  for (let i = Math.max(dayAt, lo); i < token.i; i++) departs = timesOn(i).at(-1) ?? departs
+  let arrives = null
+  for (let i = token.i + 1; i <= Math.min(to.i, hi) && !arrives?.time; i++) {
+    const landing = dayOn(i)
+    if (landing) arrives = { day: landing.iso }
+    const time = timesOn(i)[0]
+    if (time) arrives = { day: arrives?.day ?? day, time }
+  }
+  return {
+    airline: token.airline,
+    number: token.number,
+    name: airlines[token.airline] || '',
+    from: { code: from.code, name: airports[from.code][0] },
+    to: { code: to.code, name: airports[to.code][0] },
+    departs: departs ? `${day}T${departs}` : day,
+    ...(arrives?.time && { arrives: `${arrives.day}T${arrives.time}` }),
+    layout: 'astride',
+    dayAt,
+  }
+}
+
+/**
+ * Flights read astride their numbers, with each that leaves under the same day as the one before it, but earlier, put on
+ * the next: an itinerary lists a night's flight under the day it began, as Opodo does a connection at 00:05.
+ */
+function onTheirDays(flights) {
+  const next = (at) => new Date(Date.parse(`${at.slice(0, 10)}T00:00Z`) + 86_400_000).toISOString().slice(0, 10) + at.slice(10)
+  return flights.map((flight, k) => {
+    const { dayAt, ...rest } = flight
+    const before = flights[k - 1]
+    if (!before || before.dayAt !== dayAt || flight.departs.length < 16 || flight.departs >= before.departs) return rest
+    return { ...rest, departs: next(flight.departs), ...(flight.arrives && flight.arrives.slice(0, 10) === flight.departs.slice(0, 10) && { arrives: next(flight.arrives) }) }
+  })
+}
+
+/**
  * The two airports a flight goes from and to, `pair`, and the lines they are on, `at`: a pair said with what joins them,
  * else the airports said apart, which must be two, in the order they come; null for neither.
  */
@@ -151,7 +214,7 @@ function airportsIn(near, at) {
   const codes = []
   for (const { i, line } of short) {
     const trimmed = line.trim()
-    const found = [trimmed.match(ALONE)?.[1], trimmed.match(LEADING)?.[1], ...[...trimmed.matchAll(BRACKETED)].map((m) => m[1])].filter((c) => c && known(c))
+    const found = [trimmed.match(ALONE)?.[1], trimmed.match(LEADING)?.[1], trimmed.match(TIMED)?.[1], ...[...trimmed.matchAll(BRACKETED)].map((m) => m[1])].filter((c) => c && known(c))
     // An airport written out, as "SAN FRANCISCO INTL" or "Frankfurt/Main", where its line has no code.
     if (!found.length) found.push(...[airportNamed(trimmed)].filter(Boolean))
     for (const code of found) if (codes.at(-1)?.code !== code) codes.push({ i, code })
@@ -282,8 +345,12 @@ function timesIn(near, day) {
   if (times.length > 2) return []
   const [departs, arrives] = times
   if (!departs) return []
-  // A landing before the leaving is on another day, which isn't known here.
-  return [departs.time, arrives && arrives.time > departs.time && { time: arrives.time }]
+  // A landing before the leaving is on another day: the one on the line after the flight's, as Cathay gives the two days
+  // one above the other ("Do 1 Mai 2025", "Fr 2 Mai 2025"); else unknown.
+  if (!arrives || arrives.time > departs.time) return [departs.time, arrives && { time: arrives.time }]
+  const after = near.find((n) => n.i === day.i + 1)
+  const lands = after && !on(after.line).length && datesIn(after.line, new Date(day.iso))[0]?.iso
+  return [departs.time, lands > day.iso && { time: arrives.time, day: lands }]
 }
 
 const clock = (m) => {

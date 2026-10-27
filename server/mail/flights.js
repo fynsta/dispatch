@@ -1,13 +1,15 @@
 import { parseHTML } from 'linkedom'
+import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.js'
 import { airlines, airports } from './data/flight-data.js'
 import { fromText, numbersIn } from './itineraries.js'
+import { fromPass } from './passes.js'
 
 /*
  * The flights a message books, to show as Gmail does in a card: from the schema.org markup airlines and agencies hide in
- * their HTML (FlightReservation, as JSON-LD or as microdata), else from the text of the mail of the senders airlines.js
- * knows, read by their templates. A flight is only one whose airline, number and day of departure are all there, so that
- * no other mail ever shows one; what else the mail says (where from and to, at what times, the booking's code, a seat)
- * comes with it where it is clear.
+ * their HTML (FlightReservation, as JSON-LD or as microdata), from the Wallet boarding passes attached (passes.js), and
+ * from its text, read the same way whoever sent it (itineraries.js). A flight is only one whose airline, number and day
+ * of departure are all there, so that no other mail ever shows one; what else the mail says (where from and to, at what
+ * times, the booking's code, a seat) comes with it where it is clear.
  *
  * Times are the clock at the airport, as airlines give them: '2026-04-03T10:40', or '2026-04-03' when only the day is
  * known. Markup that gives an offset has it dropped, as the clock it gives is the airport's already.
@@ -22,15 +24,17 @@ const DAY = /^\d{4}-\d{2}-\d{2}/
 const LONGEST = 80
 
 /**
- * The flights `html` and `text` book, sent at `date`; [] for none. Markup comes first, as the sender says it outright;
- * the text is read for what it leaves out (see itineraries.js).
+ * The flights `html` and `text` book, and the Wallet boarding passes with them (their pass.json, `passes`), sent at
+ * `date`; [] for none. Markup and passes come first, as the sender says them outright; the text is read for what they
+ * leave out (see itineraries.js).
  */
-export function flightsOf({ html, text, date }) {
-  const marked = html && /FlightReservation/i.test(html) ? fromMarkup(html) : []
+export function flightsOf({ html, text, date, passes = [] }) {
+  const marked = [...(html && /FlightReservation/i.test(html) ? fromMarkup(html) : []), ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))]
   const read = fromText({ html, text, date: date ? new Date(date) : new Date() })
-  // Markup may leave out when, as SWISS's boarding passes do, which the text then gives.
+  // Markup may leave out when, as SWISS's boarding passes do, and a pass's barcode gives the day alone, which the text
+  // then gives.
   const filled = marked.map((m) => {
-    const same = !m.departs && read.find((r) => String(r.airline).toUpperCase() === String(m.airline).toUpperCase() && Number(r.number) === Number(m.number))
+    const same = String(m.departs ?? '').length < 16 && read.find((r) => String(r.airline).toUpperCase() === String(m.airline).toUpperCase() && Number(r.number) === Number(m.number) && r.departs.startsWith(m.departs ?? ''))
     return same ? merge(m, same) : m
   })
   // What the markup says outright is kept over what the text seems to say of the same flight.
@@ -49,9 +53,9 @@ const AFTER = 400 * DAY_MS
  * (see calendars.flightEvents). A flight that the mail names only by its number, which Gmail understood, comes from its
  * event, as no other mail could have put it there with that number.
  */
-export function flightsIn({ html, text, subject, date }, eventsFor = () => []) {
+export function flightsIn({ html, text, subject, date, passes }, eventsFor = () => []) {
   const sent = date ? Date.parse(date) : Date.now()
-  const read = flightsOf({ html, text, date })
+  const read = flightsOf({ html, text, date, passes })
   const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used = new Set()
@@ -97,12 +101,8 @@ function flightOfEvent({ number, event }) {
 
 /** An instant as the clock in time zone `tz` gives it, '2026-04-03T10:40'. */
 function wallIn(instant, tz) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-      .formatToParts(new Date(instant))
-      .map((p) => [p.type, p.value]),
-  )
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+  const w = clockIn(instant, tz)
+  return `${w.slice(0, 4)}-${w.slice(4, 6)}-${w.slice(6, 8)}T${w.slice(9, 11)}:${w.slice(11, 13)}`
 }
 
 /** A flight as one line says it, for finding the same one twice: its airline, number and day. */
@@ -189,12 +189,7 @@ function duration(departs, from, arrives, to) {
 }
 
 /** The instant a time is by the clock in time zone `tz`, in ms. */
-function instantOf(at, tz) {
-  const naive = Date.parse(`${at}Z`)
-  const offset = (ms) => Date.parse(`${wallIn(ms, tz)}Z`) - ms
-  // Asked twice, for a time just after the clocks change.
-  return naive - offset(naive - offset(naive))
-}
+const instantOf = (at, tz) => instantIn(Date.parse(`${at}Z`), tz)
 
 const short = (value) => {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim()

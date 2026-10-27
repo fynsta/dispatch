@@ -27,8 +27,8 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
-  the sidebar and toolbar. `flights.js` and `itineraries.js` read the flights mail books, checked against the airports
-  and airlines in `mail/data/` (`scripts/update-flight-data.mjs`).
+  the sidebar and toolbar. `flights.js`, `itineraries.js` and `passes.js` (Wallet boarding passes) read the flights mail
+  books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`).
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
