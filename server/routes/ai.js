@@ -11,6 +11,7 @@ import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summ
 import { TRANSLATE_LIMIT, translating } from '../ai/translate.js'
 import { writing } from '../ai/write.js'
 import { t } from '../words.js'
+import { linesOf } from './shared.js'
 
 /**
  * AI: its settings, writing, summaries, translating, suggesting tasks, and asking the mail.
@@ -32,13 +33,15 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
   /**
    * Answers with what `work(stop, say)` says, a line of JSON each: { text } as the model writes, what else it `say`s, such
    * as the messages an answer comes from, and { error } if it fails on the way. Closing the request, as Esc does, stops it.
+   * @param {import('../api/routes.js').Res<unknown, import('../api/ai.js').StreamPart>} res
+   * @param {string} feature
+   * @param {(signal: AbortSignal, say: (part: import('../api/ai.js').StreamPart) => void) => Promise<unknown>} work
    */
   async function streamed(res, feature, work) {
     const stop = new AbortController()
     res.on('close', () => stop.abort())
     res.type('application/x-ndjson')
-    /** @param {import('../api/ai.js').StreamPart} part */
-    const say = (part) => res.write(`${JSON.stringify(part)}\n`)
+    const say = linesOf(res)
     try {
       await work(stop.signal, say)
     } catch (error) {

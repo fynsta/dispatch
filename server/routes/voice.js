@@ -3,6 +3,7 @@ import * as log from '../log.js'
 import * as voice from '../voice/voice.js'
 import * as whisper from '../voice/whisper.js'
 import { t } from '../words.js'
+import { linesOf } from './shared.js'
 
 /**
  * Dictation: its settings, engines and models, and listening.
@@ -56,7 +57,7 @@ export function voiceRoutes(app, { desktop }) {
     const stop = new AbortController()
     res.on('close', () => stop.abort())
     res.type('application/x-ndjson')
-    const say = (part) => !res.writableEnded && res.write(`${JSON.stringify(part)}\n`)
+    const say = linesOf(res)
     let last = 0
     try {
       await voice.download(req.body ?? {}, (progress) => progress - last >= 0.01 && say({ progress: (last = progress) }), stop.signal)
@@ -71,7 +72,7 @@ export function voiceRoutes(app, { desktop }) {
   // and { stopped } once it ends. The page posts its audio to /api/voice/:id/audio as it comes, and /stop when it stops;
   // dropping this request drops the session.
   app.post('/api/voice/listen', async (req, res) => {
-    const say = (part) => !res.writableEnded && res.write(`${JSON.stringify(part)}\n`)
+    const say = linesOf(res)
     let started
     try {
       started = voice.listen(req.body ?? {}, say)

@@ -20,6 +20,15 @@ import { t } from '../words.js'
  * } & Record<string, any>} Context
  */
 
+/**
+ * Writes the lines a route answers as they come, a line of JSON each, of the type its route in server/api/ says; none
+ * once the answer has ended, as when the window went.
+ * @template L
+ * @param {import('../api/routes.js').Res<unknown, L>} res
+ * @returns {(line: L) => void}
+ */
+export const linesOf = (res) => (line) => void (!res.writableEnded && res.write(`${JSON.stringify(line)}\n`))
+
 let written = { at: 0, addresses: new Set() }
 
 /** Whom the user has written to, from the Sent folders of every account in the copy, worked out again after a sync changed it. */

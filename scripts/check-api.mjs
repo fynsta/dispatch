@@ -17,10 +17,11 @@ const UNKNOWN = new Set(['TS2339', 'TS2551'])
 // An import that didn't resolve, as one of the types would be.
 const UNFOUND = new Set(['TS2307', 'TS2792', 'TS2834'])
 // Where in the code each is looked for: between the brackets of a call that sends an event (by the senders' names in the
-// server and the app) or answers a route, or that hands the routes or the server what they work with (an area's routes
-// their context, startServer the app's abilities); a route's path; what is read of a request's body, query or path.
+// server and the app), answers a route or writes a line of one that answers lines (`say`, as linesOf's writer is
+// called), or that hands the routes or the server what they work with (an area's routes their context, startServer the
+// app's abilities); a route's path; what is read of a request's body, query or path.
 const PLACES = [
-  { codes: MISFITS, find: /(?<![.\w])(broadcast|tell|toWindow|emit|show|\w+Routes|startServer)\(|\b(server\??|hooks)\.(broadcast|tell|toWindow|changed)\(|\bres\.json\(/g, span: 'brackets' },
+  { codes: MISFITS, find: /(?<![.\w])(broadcast|tell|toWindow|emit|show|say|\w+Routes|startServer)\(|\b(server\??|hooks)\.(broadcast|tell|toWindow|changed)\(|\bres\.json\(/g, span: 'brackets' },
   { codes: MISFITS, find: /(?<![.\w])app\.(get|post|put|patch|delete)\('[^']*'/g, span: 'path' },
   { codes: UNKNOWN, find: /\{[^{}]*\}\s*=\s*req\.(body|query|params)\b|\breq\.(body|query|params)(\??\.\w+)+/g, span: 'match' },
 ]

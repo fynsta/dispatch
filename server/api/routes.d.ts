@@ -50,13 +50,18 @@ export type Req<P, T extends Route> = {
   query: T extends { query: infer Q } ? Q : Record<string, never>
   [more: string]: any
 }
-/** What a handler answers with: JSON of what its route says, or with a status of its own, as a refusal says. */
-export type Res<A> = {
+/**
+ * What a handler answers with: JSON of what its route says, or with a status of its own, as a refusal says; or for a
+ * route that answers lines, each line, through `linesOf(res)` (routes/shared.js), which takes their type from `__lines`,
+ * there for the types alone.
+ */
+export type Res<A, L = never> = {
   json(answer: A extends Elsewhere ? unknown : A): any
   status(code: number): Res<any>
+  __lines?: L
   [more: string]: any
 }
-export type Handler<P, T extends Route> = (req: Req<P, T>, res: Res<T['answer']>, next: (error?: unknown) => void) => unknown
+export type Handler<P, T extends Route> = (req: Req<P, T>, res: Res<T['answer'], T extends { lines: infer L } ? L : never>, next: (error?: unknown) => void) => unknown
 
 /** `app`, for an area's routes: only the routes `R` lists, each with what it reads and answers. */
 export type App<R> = {
