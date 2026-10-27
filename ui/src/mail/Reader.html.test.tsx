@@ -9,7 +9,7 @@ import { bodyStore } from './bodies'
 import { Reader } from './Reader'
 import { keyOf } from '../keys'
 import { threadsOf } from './threads'
-import { hasRemoteContent, keepHeights, linkText, opensOutside } from './MessageBody'
+import { frameStyle, hasRemoteContent, keepHeights, linkText, opensOutside } from './MessageBody'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
@@ -300,6 +300,18 @@ describe('HTML mail', () => {
     keepHeights(doc)
     const height = (id: string) => doc.getElementById(id)!.style.height
     expect([height('avatar'), height('plus'), height('banner'), height('set'), height('share')]).toEqual(['60px', '60px', '', '20px', ''])
+  })
+
+  it('fits a wide article video to the reader without shrinking the text', () => {
+    // Lateral Thinking's article declares its videos 1920 × 1080; jsdom cannot measure layout, so check the rule
+    // that constrains the video before the reader measures the page for zoom.
+    const host = document.createElement('div')
+    host.innerHTML = `${frameStyle(false, 16)}<video width="1920" height="1080"></video>`
+    document.body.append(host)
+    const video = host.querySelector('video')!
+    expect(getComputedStyle(video).maxWidth).toBe('100%')
+    expect(getComputedStyle(video).height).toBe('auto')
+    host.remove()
   })
 
   it('has every link open in a window of its own, whatever target the mail names, but leaves places in the mail alone', () => {
