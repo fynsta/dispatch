@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { addressesOf } from '../accounts/identities.js'
 import * as log from '../log.js'
-import { unreachable } from '../mail/reach.js'
+import { queue, standIn, standIns, standsIn } from '../queue.js'
 import { phrase, t } from '../words.js'
 import { SUBSCRIPTION, calendarRow, data, event, fromId, idOf, keepReminders, keptBy, kindOf, list, ownReminders, ownerOf, putInCopy, refresh, writerOf } from './calendars.js'
 import { meOf } from './davWriting.js'
@@ -16,15 +16,13 @@ import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, wi
 import { calendarOf, day, text } from './ical.js'
 import * as mscal from './mscal.js'
 
-const STAND_IN = 'waiting:'
-const standIn = () => `${STAND_IN}${randomUUID()}`
 /** Whether a resource's href is a stand-in's, for an event its server has not made yet. */
-export const standsIn = (href) => href.startsWith(STAND_IN)
+export { standsIn }
 
-// The occurrence IDs stand-ins had, and those of the events made in their place, for what still asks by the old one.
-const renamedIds = new Map()
+// The occurrence IDs stand-ins had, and those of the events made in their place.
+const ids = standIns()
 /** An occurrence's ID now: the made event's, for a stand-in's that has gone. */
-export const current = (id) => renamedIds.get(id) ?? id
+export const current = ids.current
 
 // What the windows are told, the notices, and the mail for guests: index.js's (see onWrite).
 let hooks = { changed: () => {}, notice: () => {}, mailGuests: async () => {} }
@@ -193,19 +191,79 @@ const waitingFor = (id) => data().prepare('SELECT * FROM waiting WHERE calendar 
 /** Whether something waits to be done at a calendar's server. */
 export const waitsIn = (id) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE calendar = ?').get(id))
 
-// The runs doing what waits, by calendar; the calendars whose server couldn't be reached, until it is; and what each action
-// that waits is promised to, by its seq.
-const flushing = new Map()
-const down = new Set()
+// What each action that waits is promised to, by its seq.
 const promised = new Map()
 
+/**
+ * What waits for each calendar, done in order at its server by queue.js: once it can't be reached, the rest waits a little,
+ * or for the next round of fetches (calendars.js `start`). Once a run is done, the calendar is fetched again, and each
+ * stand-in's occurrences take the IDs of the event made.
+ */
+const calendars = queue({
+  name: 'calendars',
+  // Each read as it comes to be done, as what was done before it may have changed it.
+  next(id) {
+    const next = waitingFor(id)[0]
+    return next && { id: next.seq, calendar: id, action: JSON.parse(next.action) }
+  },
+  lines: () => data().prepare('SELECT calendar FROM waiting ORDER BY seq').all().map((w) => w.calendar),
+  drop: (seq) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq),
+  apply: ({ calendar, action }) => replay(calendar, action),
+  refuse({ id: seq, calendar, action }, error) {
+    promised.get(seq)?.reject(error)
+    promised.delete(seq)
+    // What waits to change an event it would not make fails with it.
+    const made = action.kind === 'create' ? action.href : action.made
+    if (made) for (const w of waitingFor(calendar).filter((w) => JSON.parse(w.action).resource?.href === made)) unwait(w.seq, error)
+  },
+  async end(id, { done, refused, stopped }) {
+    if (!done.length && !refused.length) return
+    // Before the fetch, the occurrences of the stand-ins, to say which event each became.
+    const before = done
+      .filter((d) => d.result?.made)
+      .map((d) => {
+        const href = d.action.kind === 'create' ? d.action.href : d.action.made
+        return { ...d, shown: href ? occurrencesAt(id, href) : [] }
+      })
+    // Refused, the copy is fetched whole, as what the copy changed first may not be what its server says has changed.
+    if (!stopped) await refresh(id, { queue: true, again: refused.length > 0 })
+    const renamed = {}
+    for (const d of before) {
+      const made = madeIn(id, d.result.made)
+      if (!made) continue
+      if (d.action.ours?.length) keepReminders(id, made.uid, d.action.ours)
+      for (const o of d.shown) {
+        const now = data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND key = ?').get(id, made.uid, o.key)
+        if (now) ids.renamed(idOf(o), (renamed[idOf(o)] = idOf(now)))
+      }
+      d.uid = made.uid
+    }
+    for (const d of done) {
+      // From an occurrence on, with no event to take over (its first), the reminders Dispatch keeps are the event's.
+      if (d.action.kind === 'update' && d.action.kept && !d.result?.made) keepReminders(id, d.action.resource.uid, d.action.kept)
+      promised.get(d.id)?.resolve({ uid: before.find((b) => b.id === d.id)?.uid ?? null, mail: d.result?.mail ?? [] })
+      promised.delete(d.id)
+    }
+    hooks.changed({ type: 'calendar', ...(Object.keys(renamed).length && { renamed }) })
+  },
+  owner(id) {
+    const calendar = calendarRow(id)
+    return (calendar && ownerOf(calendar.source))?.email ?? calendar?.name ?? t('A calendar')
+  },
+  describe: (action) => what(action),
+  notice: (text, alert) => hooks.notice(text, alert),
+  words: {
+    down: phrase('{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.'),
+    back: phrase('{owner} is back. What you changed in its calendar meanwhile is done.'),
+    refused: phrase('{account} would not do this: {refused}.'),
+  },
+})
+
 /** Whether a calendar's copy is the queue's to change: something waits for its server, or is being done there. */
-export const held = (id) => flushing.has(id) || waitsIn(id)
+export const held = (id) => calendars.held(id)
 
 /** Resolves once what waits for every calendar that can be reached is done, and they are fetched again. */
-export async function settled() {
-  while (flushing.size) await Promise.all(flushing.values())
-}
+export const settled = calendars.settled
 
 /** Keeps what is to be done at a calendar's server, tells the windows, and starts doing it; resolves as `create` says. */
 function wait(calendar, action) {
@@ -214,93 +272,15 @@ function wait(calendar, action) {
   // Those who don't wait for it hear of a refusal by its notice.
   done.catch(() => {})
   hooks.changed({ type: 'calendar' })
-  if (down.has(calendar.id)) log.info('calendars: kept until the server answers', { calendar: calendar.id, kind: action.kind })
-  else flush(calendar.id)
+  calendars.soon(calendar.id)
   return done
 }
 
-/**
- * Does what waits for a calendar, in order, at its server: once it can't be reached, the rest waits for the next round of
- * fetches (calendars.js `start`). Resolves to whether anything was done.
- */
+/** Does what waits for a calendar, in order, at its server, unless it is being done already; resolves to whether anything was done. */
+export const flush = (id) => calendars.start(id).then(({ done, refused }) => done.length + refused.length > 0)
+
 /** Tries again what waits for a calendar's server, unless it is being done just now; as `flush` resolves. */
-export const retry = (id) => (flushing.has(id) ? false : flush(id))
-
-export function flush(id) {
-  if (!flushing.has(id))
-    flushing.set(
-      id,
-      flushNow(id).finally(() => {
-        flushing.delete(id)
-        // What came while the calendar was fetched is done now, unless its server can't be reached.
-        if (waitsIn(id) && !down.has(id)) flush(id)
-      }),
-    )
-  return flushing.get(id)
-}
-
-async function flushNow(id) {
-  const calendar = calendarRow(id)
-  const account = calendar && ownerOf(calendar.source)
-  const owner = account?.email ?? calendar?.name ?? t('A calendar')
-  const wasDown = down.has(id)
-  const done = []
-  const refused = []
-  // Each read as it comes to be done, as what was done before it may have changed it.
-  for (let next; (next = waitingFor(id)[0]); ) {
-    const action = JSON.parse(next.action)
-    try {
-      done.push({ seq: next.seq, action, result: await replay(id, action) })
-      down.delete(id)
-    } catch (error) {
-      if (unreachable(error)) {
-        log.warn('calendars: the server can’t be reached', { calendar: id, error })
-        if (!down.has(id)) hooks.notice(t('{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.', { owner }))
-        down.add(id)
-        break
-      }
-      log.warn('calendars: the server refused', { calendar: id, kind: action.kind, error })
-      refused.push(`${what(action)} (${error.message})`)
-      promised.get(next.seq)?.reject(error)
-      promised.delete(next.seq)
-      // What waits to change an event it would not make fails with it.
-      const made = action.kind === 'create' ? action.href : action.made
-      if (made) for (const w of waitingFor(id).filter((w) => JSON.parse(w.action).resource?.href === made)) unwait(w.seq, error)
-    }
-    data().prepare('DELETE FROM waiting WHERE seq = ?').run(next.seq)
-  }
-  if (!done.length && !refused.length) return false
-  // Before the fetch, the occurrences of the stand-ins, to say which event each became.
-  const before = done
-    .filter((d) => d.result?.made)
-    .map((d) => {
-      const href = d.action.kind === 'create' ? d.action.href : d.action.made
-      return { ...d, shown: href ? occurrencesAt(id, href) : [] }
-    })
-  // Refused, the copy is fetched whole, as what the copy changed first may not be what its server says has changed.
-  if (!down.has(id)) await refresh(id, { queue: true, again: refused.length > 0 })
-  const renamed = {}
-  for (const d of before) {
-    const made = madeIn(id, d.result.made)
-    if (!made) continue
-    if (d.action.ours?.length) keepReminders(id, made.uid, d.action.ours)
-    for (const o of d.shown) {
-      const now = data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND key = ?').get(id, made.uid, o.key)
-      if (now) renamedIds.set(idOf(o), (renamed[idOf(o)] = idOf(now)))
-    }
-    d.uid = made.uid
-  }
-  for (const d of done) {
-    // From an occurrence on, with no event to take over (its first), the reminders Dispatch keeps are the event's.
-    if (d.action.kind === 'update' && d.action.kept && !d.result?.made) keepReminders(id, d.action.resource.uid, d.action.kept)
-    promised.get(d.seq)?.resolve({ uid: before.find((b) => b.seq === d.seq)?.uid ?? null, mail: d.result?.mail ?? [] })
-    promised.delete(d.seq)
-  }
-  hooks.changed({ type: 'calendar', ...(Object.keys(renamed).length && { renamed }) })
-  if (refused.length) hooks.notice(t('{account} would not do this: {refused}.', { account: owner, refused: refused.join('; ') }), true)
-  else if (wasDown && !down.has(id)) hooks.notice(t('{owner} is back. What you changed in its calendar meanwhile is done.', { owner }))
-  return true
-}
+export const retry = (id) => (calendars.running(id) ? false : flush(id))
 
 /** Drops what waits, failing with `error`. */
 function unwait(seq, error) {

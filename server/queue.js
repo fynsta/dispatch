@@ -23,7 +23,7 @@ export const RETRY = 30_000
  * - `next(line)`, the first of what waits on a line, { id, action, … }, read anew each time; `lines()`, the lines something
  *   waits on; `drop(id)`, which takes one out of what waits;
  * - `apply(entry, run)`, which does it at the server and resolves to what the area wants of it at the end; `did(entry,
- *   result)`, once it is done and dropped; `refuse(entry, error, run)`, once the server refused it and it is dropped, to
+ *   result)`, at once once it is done and dropped; `refuse(entry, error, run)`, once the server refused it and it is dropped, to
  *   put the copy back and drop what can't be done without it;
  * - `begin(line)`, before the first of a run, resolving to what the run shares (`run`), and `end(line, { done, refused,
  *   stopped, wasDown, run })` after its last; `begin` may throw as `apply` does;
@@ -88,7 +88,7 @@ export function queue(area) {
           tried.delete(entry.id)
           drop(entry.id)
           done.push({ ...entry, result })
-          await did(entry, result)
+          did(entry, result)
         } catch (error) {
           if (unreachable(error)) {
             stop = unreached(line, entry, error)
