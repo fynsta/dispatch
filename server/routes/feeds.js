@@ -53,11 +53,19 @@ export function feedsRoutes(app, { broadcast }) {
   })
 
   // A feed's site's icon. It is only ever one of the images feeds.js knows, and is sent so that nothing reads it as more.
-  app.get('/api/feeds/:id/icon', (req, res) => {
-    const icon = feeds.icon(req.params.id)
+  const sendIcon = (res, icon) => {
     if (!icon) return res.status(404).end()
-    res.set({ 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" })
+    res.set({
+      'cache-control': 'private, max-age=86400',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+    })
     res.type(icon.type).send(icon.data)
+  }
+  app.get('/api/feeds/:id/icon', (req, res) => sendIcon(res, feeds.icon(req.params.id)))
+
+  app.get('/api/feeds/items/:uid/icon', async (req, res) => {
+    sendIcon(res, await feeds.pageIcon(req.params.uid))
   })
 
   // Fetches every feed now, or one, as Refresh asks.

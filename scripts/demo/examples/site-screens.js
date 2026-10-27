@@ -6,7 +6,7 @@
 // then turns them into the WebPs the page shows (the dark run keeps only inbox and newsletter):
 //
 //   for f in site/images/**/*.png; do cwebp -quiet -q 80 -resize 2000 0 $f -o ${f%.png}.webp && rm $f; done
-async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => {
+async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, shot }) => {
   const until = async (done, ms = 20000) => {
     for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
   }
@@ -141,6 +141,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   seen.push(`feed rows: ${document.querySelectorAll('.row').length}`)
   await shot('feeds')
   await open(/iPad/)
+  await pointAt(null)
   await shot('feed-item')
   await back()
   key('g')

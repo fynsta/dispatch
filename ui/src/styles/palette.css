@@ -66,6 +66,13 @@
   text-decoration: none;
 }
 
+.page-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
+
 .title-link:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;

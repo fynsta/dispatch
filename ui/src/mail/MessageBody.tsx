@@ -1,6 +1,6 @@
 import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { attachmentUrl, type Message, type Person, type Security, type Summary } from '../api'
+import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
 import { Translation } from '../settings/Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
@@ -19,6 +19,13 @@ import { trimQuote, trimTextQuote } from './quotes'
 import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
 import type { Props } from './Reader'
 import { domainOf, hostOf, imagesOn, linkCommands, size } from './reading'
+
+function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [uid])
+  if (failed) return fallback ? <Globe size={18} className="linked-page-icon" /> : null
+  return <img className="page-icon" src={feedPageIconUrl(uid)} alt="" onError={() => setFailed(true)} />
+}
 
 /**
  * That a message was encrypted, in a quiet line while that holds; what doesn't hold, a signature or what couldn't be
@@ -236,7 +243,7 @@ export function MessageBody({
           onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.external!))}
           onContextMenu={(e) => (e.preventDefault(), linkMenu(message.external!, e.clientX, e.clientY))}
         >
-          <Globe size={18} className="linked-page-icon" />
+          <PageIcon uid={summary.uid} fallback />
           <span className="linked-page-text">
             <span className="host">{hostOf(message.external)}</span>
             {where !== hostOf(message.external) && <span className="address">{where}</span>}
@@ -254,7 +261,14 @@ export function MessageBody({
             onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(page))}
             onContextMenu={(e) => (e.preventDefault(), linkMenu(page, e.clientX, e.clientY))}
           >
-            {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(page)}</span> })}
+            <PageIcon uid={summary.uid} />
+            {tx('Read on {site}', {
+              site: (
+                <span key="site" className="host">
+                  {hostOf(page)}
+                </span>
+              ),
+            })}
             <ArrowUpRight size={14} />
           </a>
         )

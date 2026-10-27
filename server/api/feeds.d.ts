@@ -26,6 +26,7 @@ export type Routes = {
   // The text of another reader's OPML file.
   'POST /api/feeds/opml': { body: { text: string }; answer: Imported }
   'GET /api/feeds/:id/icon': { answer: Elsewhere }
+  'GET /api/feeds/items/:uid/icon': { answer: Elsewhere }
   // Every feed, or the one `id` names; `new`: how many new items show.
   'POST /api/feeds/refresh': { body: { id?: string }; answer: { new: number } }
 }

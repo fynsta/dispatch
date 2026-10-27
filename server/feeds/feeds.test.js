@@ -707,6 +707,28 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 const ICO = Buffer.from('0000010001001010000001002000', 'hex')
 
 describe('icons', () => {
+  it('finds the icon of the item’s linked page, rather than the feed’s site', async () => {
+    pages['/feed.xml'] = { body: rss(1) }
+    pages['/posts/1'] = { type: 'text/html', body: '<link rel="icon" href="/post.png">' }
+    pages['/post.png'] = { body: PNG }
+    pages['/favicon.ico'] = { body: ICO }
+    await feeds.subscribe(`${base}/feed.xml`)
+    const item = feeds.page('INBOX').messages[0]
+    expect(await feeds.pageIcon(item.uid)).toEqual({ type: 'image/png', data: PNG })
+    expect(await feeds.pageIcon(999999)).toBeNull()
+  })
+
+  it('does not fetch a linked page inside another host on the user’s network', async () => {
+    const other = `http://0.0.0.0:${server.address().port}`
+    pages['/feed.xml'] = { body: rss(1).replace(`${base}/posts/1`, `${other}/posts/1`) }
+    pages['/posts/1'] = { type: 'text/html', body: '<link rel="icon" href="/post.png">' }
+    pages['/post.png'] = { body: PNG }
+    await feeds.subscribe(`${base}/feed.xml`)
+    asked = []
+    expect(await feeds.pageIcon(feeds.page('INBOX').messages[0].uid)).toBeNull()
+    expect(asked).toEqual([])
+  })
+
   it('keeps the icon the site’s page names, whatever type the server says it is', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/'] = { type: 'text/html', body: '<head><link rel="icon" href="/missing.png"><link rel="apple-touch-icon" href="/touch.png"></head>' }

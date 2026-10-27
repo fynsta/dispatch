@@ -273,7 +273,10 @@ export async function importMail(account: string, folder: string, file: File): P
 /** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
 export const pictureUrl = (address: string) => `/api/picture?${query({ address, token })}`
 /** A feed's site's icon, by the version `list` gives, so that a new one is fetched anew. */
-export const feedIconUrl = (id: string, version: string) => `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version, token })}`
+export const feedIconUrl = (id: string, version: string) =>
+  `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version, token })}`
+/** The icon of the page a feed item links to. */
+export const feedPageIconUrl = (uid: number) => `/api/feeds/items/${uid}/icon?${query({ token })}`
 /** The feeds as an OPML file to save. */
 export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
 /** The settings as a file to take to another Mac; see server/settings-file.js. */

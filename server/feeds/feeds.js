@@ -289,6 +289,20 @@ export function icon(id) {
   return row?.icon ? { type: row.icon_type, data: Buffer.from(row.icon) } : null
 }
 
+/** The icon of the page an item links to, subject to the same network rules as its feed. */
+export async function pageIcon(uid) {
+  const row = data().prepare(`${SELECT} WHERE uid = ? AND forgotten = 0`).get(Number(uid))
+  const address = row?.external ?? row?.link
+  if (!address) return null
+  const own = hostOf(row.feed_url)
+  const page = await get(address, { own }).catch(() => null)
+  for (const url of iconLinks(page?.body ?? '', page?.url ?? address)) {
+    const image = await getImage(url, own).catch(() => null)
+    if (image) return image
+  }
+  return null
+}
+
 /**
  * Looks for a feed's icon: the one the feed names, else the ones its site's page names, else /favicon.ico; and keeps the
  * first that is an image. Not finding one is no failure: the feed shows the feeds' own icon.
