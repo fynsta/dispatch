@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { Connection, LineSwitch, Offer } from '../settings/Connections'
-import { accountName, api, type Account, type TaskList } from '../api'
+import { accountName, call, type Account, type TaskList } from '../api'
 import { t } from '../i18n'
 import { shown as keysShown } from '../keys'
 import { computer, mac } from '../platform'
@@ -29,7 +29,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const [refused, setRefused] = useState(false)
 
   const reload = () =>
-    api<{ lists: TaskList[]; reminders?: { here: boolean; shown: boolean } }>('tasks')
+    call('GET /api/tasks')
       .then((d) => (setLists(d.lists), setReminders(d.reminders ?? { here: false, shown: false })))
       .catch((e) => setError(e.message))
   useEffect(() => {
@@ -53,7 +53,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const showFor = (account: Account) =>
     run(account.id, async () => {
       try {
-        const saved = await api<Account>(`accounts/${account.id}/tasks`, {})
+        const saved = await call('POST /api/accounts/:id/tasks', { id: account.id })
         setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: saved.tasks } : a)))
         setNeedsAccess(null)
       } catch (e) {
@@ -64,21 +64,21 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
     })
   const stopFor = (account: Account) =>
     run(account.id, async () => {
-      await api(`accounts/${account.id}/tasks`, undefined, 'DELETE')
+      await call('DELETE /api/accounts/:id/tasks', { id: account.id })
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: false } : a)))
     })
 
   const showReminders = () =>
     run('reminders', async () => {
       try {
-        await api('tasks/reminders', {})
+        await call('POST /api/tasks/reminders')
         setRefused(false)
       } catch (e) {
         if (!(e as { privacy?: boolean }).privacy) throw e
         setRefused(true)
       }
     })
-  const stopReminders = () => run('reminders', () => api('tasks/reminders', undefined, 'DELETE'))
+  const stopReminders = () => run('reminders', () => call('DELETE /api/tasks/reminders'))
 
   const nameOf = (list: TaskList) => (list.source === 'local' ? listName(list, shown) : list.name)
   const row = (list: TaskList) => (
@@ -95,7 +95,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
       <LineSwitch
         label={t('Show {name}', { name: nameOf(list) })}
         checked={!list.hidden}
-        onChange={(checked) => run(list.id, () => api(`tasks/lists/${encodeURIComponent(list.id)}`, { hidden: !checked }, 'PATCH'))}
+        onChange={(checked) => run(list.id, () => call('PATCH /api/tasks/lists/:id', { id: list.id }, { hidden: !checked }))}
       />
     </div>
   )
@@ -192,7 +192,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         {refused && (
           <div className="allow-access">
             <p className="muted small">{t('Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.')}</p>
-            <button type="button" className="primary" onClick={() => api('tasks/reminders/privacy', {})}>
+            <button type="button" className="primary" onClick={() => call('POST /api/tasks/reminders/privacy')}>
               {t('Open Privacy & Security')}
             </button>
           </div>
@@ -206,7 +206,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">
-        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => api('tasks/refresh', {}))}>
+        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => call('POST /api/tasks/refresh'))}>
           <RotateCw size={15} /> {t('Fetch all again')}
         </button>
       </div>

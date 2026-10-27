@@ -1,39 +1,16 @@
 import type { Appearance } from './mail/appearance'
 import { phrase } from './i18n'
 
+import type { Account } from '../../server/api/accounts.js'
+import type { All, Answer, Args } from '../../server/api/routes.js'
+
 export type { Updates } from '../../server/events.js'
+export type { Answer } from '../../server/api/routes.js'
+
+export type { Account, Certificate, Identity, KeychainIdentity, Permission, PgpKey } from '../../server/api/accounts.js'
+export type { GoneTask, ListFields, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../server/api/tasks.js'
 
 export type Person = { name?: string; address?: string }
-/**
- * `label` and `color` are what the user set in Dispatch: what to call the account, and its hue; `calendar` the address of
- * its calendars, once Dispatch shows them; `smime` and `pgp` the addresses its S/MIME certificate and its PGP key are for,
- * and whether new mail from them is signed, once it has them.
- */
-export type Account = {
-  id: string
-  kind: 'google' | 'microsoft' | 'password'
-  /** A Microsoft shared mailbox's: the ID of the Microsoft account it opens through, which has Full Access to it. */
-  via?: string
-  /** When Exchange last refused to send from a shared mailbox, until a message from it goes. */
-  sendRefused?: string
-  /** Since when a shared mailbox's messages go on its behalf, Exchange refusing to send as it, until one goes as it. */
-  sendsOnBehalf?: string
-  name: string
-  email: string
-  label?: string
-  color?: number | null
-  calendar?: string | null
-  /** Whether a Google or Microsoft account's tasks are shown; an IMAP account's come with its calendars. */
-  tasks?: boolean
-  smime?: { addresses: string[]; sign: boolean } | null
-  pgp?: { addresses: string[]; sign: boolean } | null
-}
-/** An account's S/MIME certificate: the addresses it is for, the name in it, who issued it, when it expires. */
-export type Certificate = { addresses: string[]; name: string | null; issuer: string | null; expires: string; sign: boolean; keychain?: boolean }
-/** A certificate with a private key in the macOS Keychain, which an account can use where it stays. */
-export type KeychainIdentity = { id: string; addresses: string[]; name: string | null; issuer: string | null; expires: string }
-/** An account's PGP key: its fingerprint, the addresses and name in it, when it was made and expires (null: never). */
-export type PgpKey = { fingerprint: string; addresses: string[]; name: string | null; created: string; expires: string | null; sign: boolean }
 /**
  * What S/MIME or PGP says of a message: who signed it, and whether the signature holds, and whether it was encrypted and
  * could be opened; `problem` says what is wrong, in a sentence.
@@ -42,13 +19,6 @@ export type Security = {
   signed?: { address: string | null; name: string | null; ok: boolean; problem?: string }
   encrypted?: { ok: boolean; problem?: string }
 }
-/**
- * What Google or Microsoft allows an account besides its mail, by the provider's `scopes` for it; `admin` where only an
- * organisation's admin may allow it.
- */
-export type Permission = { id: string; what: string; scopes: string[]; granted: boolean; admin: boolean }
-/** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
-export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
 /**
  * `parent` is the path of the folder it is in, which need not be listed, and `color` its color, in Gmail or set in Dispatch.
  * A feed, as a folder of the feeds, has its `url`, the `error` its last fetch ended in, and `icon`, the version of its
@@ -84,40 +54,6 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
  */
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
 export type { Occurrence } from './calendar/calendar'
-/**
- * A list of tasks (see TASKS.md): an account's, on its CalDAV server, in Google Tasks or in Microsoft To Do, whose `source`
- * is the account's ID; one of Apple's Reminders, on a Mac, whose `source` is 'reminders'; or the one on this Mac, whose
- * `source` is 'local'. `color` is the server's, or Reminders', if it gives one.
- */
-export type TaskList = {
-  id: string
-  source: string
-  /** Where its tasks come from. */
-  kind: 'local' | 'caldav' | 'google' | 'microsoft' | 'reminders'
-  name: string
-  color: string | null
-  writable: boolean
-  /** Left out of the views, in Dispatch alone. */
-  hidden: boolean
-  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, a reminder, repeats, and files. */
-  keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean; repeat: boolean; files: boolean }
-  error: string | null
-  /** Whether changes wait to go to it, as its server can't be reached. */
-  waiting?: boolean
-}
-/** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
-export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
-/**
- * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `remind` an instant;
- * `repeat` an RRULE of FREQ and INTERVAL, whose next is made once it is done; `parent` the ID of the task it is a step of.
- */
-/** A file kept with a task; `taskFileUrl` opens or saves it. */
-/** `adding` while its list's server doesn't have it yet. */
-export type TaskFile = { id: string; name: string; type: string; size: number; adding?: boolean }
-/** `position` is its place in the order the user gave, lower first; null for one never put in order, which comes after, as made. */
-export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; position?: number | null; attachments: TaskFile[]; mail: TaskMail | null }
-/** What a task can be given: its fields, and for a change `list`, to move it there. */
-export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'repeat' | 'important' | 'parent'>> & { done?: boolean; list?: string }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string
@@ -721,6 +657,19 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
       privacy: data.privacy as boolean | undefined,
     })
   return data as T
+}
+
+/**
+ * Calls a route by its name as the server has it, 'PATCH /api/tasks/:id' (server/api/routes.d.ts), with what its path's
+ * parts are, if it has some, then its body, or for a GET its query; resolves to what it answers.
+ */
+export function call<K extends keyof All>(route: K, ...args: Args<K>): Promise<Answer<K>> {
+  const [method, path] = route.split(' ')
+  const given: unknown[] = [...args]
+  const params = (/:\w/.test(path) ? given.shift() : {}) as Record<string, string>
+  const at = path.replace(/^\/api\//, '').replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
+  const [body, asked] = (method === 'GET' ? [undefined, given[0]] : [given[0] ?? {}, given[1]]) as [unknown, Record<string, string | number | undefined> | undefined]
+  return api(asked ? `${at}?${query(asked)}` : at, body, method)
 }
 
 /** A line of what the AI routes stream: text as the model writes it, or what else they say, such as Ask's sources. */

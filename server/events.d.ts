@@ -1,6 +1,6 @@
 /**
  * What the server tells the windows, on /api/events: the one list of its events, which the server's senders are checked
- * against (`npm run typecheck`, scripts/check-events.mjs) and the window reads (ui/src/app/useServerEvents.ts).
+ * against (`npm run typecheck`, scripts/check-api.mjs) and the window reads (ui/src/app/useServerEvents.ts).
  * `Draft` is what a draft's own window hands over to send, as the window has it.
  */
 export type ServerEvent<Draft = Record<string, unknown>> =

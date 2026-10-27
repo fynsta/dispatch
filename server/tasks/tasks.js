@@ -912,6 +912,7 @@ export async function remove(id) {
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id)
   // Its files go with it in what is returned, for `restore` to give back; one that can't be fetched is lost.
+  /** @type {import('../api/tasks.js').GoneTask[]} */
   const gone = []
   for (const r of [before, ...steps]) {
     const files = []

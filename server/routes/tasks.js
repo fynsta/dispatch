@@ -9,7 +9,7 @@ import { shown } from './shared.js'
 
 /**
  * Tasks: the lists and their tasks, their files and reminders.
- * @param {any} app
+ * @param {import('../api/tasks.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function tasksRoutes(app, { broadcast, openExternal, remindersShown, showTasks, tasksOn }) {

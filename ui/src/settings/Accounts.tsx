@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { phrase, t } from '../i18n'
-import { accountName, api, type Account } from '../api'
+import { accountName, api, call, type Account } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from '../mail/Sidebar'
 import { WelcomeArt } from './Welcome'
@@ -97,7 +97,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       if (status === 'done') {
         // Google was asked for everything at once, so what it allowed shows at once: a refusal of one leaves it for Calendars or Tasks to ask again.
         if (accountId && step.provider === 'google') {
-          await Promise.allSettled([api(`accounts/${accountId}/calendar`, {}), api(`accounts/${accountId}/tasks`, {})])
+          await Promise.allSettled([api(`accounts/${accountId}/calendar`, {}), call('POST /api/accounts/:id/tasks', { id: accountId })])
         }
         finish(accountId)
       } else setStep({ ...step, state: undefined, error: error ?? t('The sign-in did not finish.') })

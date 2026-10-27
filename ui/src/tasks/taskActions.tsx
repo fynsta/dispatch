@@ -1,6 +1,6 @@
 import { Bell, CalendarDays, CirclePlus, Clock, Mail, Repeat } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { api, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
+import { call, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
 import { has } from '../../../server/fold.js'
 import { read as readFile } from '../compose/Composer'
 import { addDays, dayKey, startOfDay } from '../calendar/calendar'
@@ -59,10 +59,10 @@ export function useTaskActions({
   const failed = (e: unknown) => (notify((e as Error).message), reload())
 
   async function make(list: string, fields: TaskFields, mail?: TaskMail) {
-    const made = await api<Task>('tasks', { list, ...fields, mail })
+    const made = await call('POST /api/tasks', { list, ...fields, mail })
     rememberList(made.list)
     put(made)
-    remember(() => api(`tasks/${encodeURIComponent(made.id)}`, undefined, 'DELETE').then(reload))
+    remember(() => call('DELETE /api/tasks/:id', { id: made.id }).then(reload))
     return made
   }
 
@@ -71,7 +71,7 @@ export function useTaskActions({
     // Shown at once, but for a move, which the server does.
     if (!to) put({ ...task, ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) })
     try {
-      const changed = await api<Task>(`tasks/${encodeURIComponent(task.id)}`, patch, 'PATCH')
+      const changed = await call('PATCH /api/tasks/:id', { id: task.id }, patch)
       if (to) setData((d) => ({ ...d, tasks: [...d.tasks.filter((t) => t.id !== task.id && t.parent !== task.id), changed] }))
       else put(changed)
       if (to) reload()
@@ -89,7 +89,7 @@ export function useTaskActions({
       // A repeating task done makes its next, which Z takes back with it, and the repeat goes back on this one.
       const next = (changed as Task & { next?: string }).next
       remember(async () => {
-        if (next) await api(`tasks/${encodeURIComponent(next)}`, undefined, 'DELETE')
+        if (next) await call('DELETE /api/tasks/:id', { id: next })
         await change(changed, { done: !done, ...(next && { repeat: task.repeat }) })
         if (next) reload()
       })
@@ -101,8 +101,8 @@ export function useTaskActions({
   async function remove(task: Task) {
     setData((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== task.id && t.parent !== task.id) }))
     try {
-      const { gone } = await api<{ gone: Task[] }>(`tasks/${encodeURIComponent(task.id)}`, undefined, 'DELETE')
-      remember(() => api<Task>('tasks/restore', { gone }).then(reload))
+      const { gone } = await call('DELETE /api/tasks/:id', { id: task.id })
+      remember(() => call('POST /api/tasks/restore', { gone }).then(reload))
       notify(t('Deleted {title}', { title: task.title }), true)
     } catch (e) {
       failed(e)
@@ -111,7 +111,7 @@ export function useTaskActions({
 
   async function addStep(task: Task, title: string) {
     try {
-      put(await api<Task>('tasks', { list: task.list, title, parent: task.id }))
+      put(await call('POST /api/tasks', { list: task.list, title, parent: task.id }))
     } catch (e) {
       failed(e)
     }
@@ -119,7 +119,7 @@ export function useTaskActions({
 
   async function attach(task: Task, files: File[]) {
     try {
-      for (const file of files) put(await api<Task>(`tasks/${encodeURIComponent(task.id)}/files`, await readFile(file)))
+      for (const file of files) put(await call('POST /api/tasks/:id/files', { id: task.id }, await readFile(file)))
       notify(tn(files.length, 'Added {n} file to {title}', 'Added {n} files to {title}', { title: task.title }))
     } catch (e) {
       failed(e)
@@ -129,7 +129,7 @@ export function useTaskActions({
   async function detach(task: Task, file: TaskFile) {
     put({ ...task, attachments: task.attachments.filter((f) => f.id !== file.id) })
     try {
-      put(await api<Task>(`tasks/${encodeURIComponent(task.id)}/files/${encodeURIComponent(file.id)}`, undefined, 'DELETE'))
+      put(await call('DELETE /api/tasks/:id/files/:file', { id: task.id, file: file.id }))
     } catch (e) {
       failed(e)
     }
@@ -141,7 +141,7 @@ export function useTaskActions({
     const back = ids.toSorted((a, b) => places.get(a)! - places.get(b)!)
     setData((d) => ({ ...d, tasks: withOrder(d.tasks, ids) }))
     try {
-      await api('tasks/order', { ids })
+      await call('POST /api/tasks/order', { ids })
       if (undoable) remember(() => order(back, false))
     } catch (e) {
       failed(e)

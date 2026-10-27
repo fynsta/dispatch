@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, displayName, FEEDS, FOLDER_COLORS, type Task, type TaskList, type TaskMail } from '../api'
+import { call, displayName, FEEDS, FOLDER_COLORS, type Task, type TaskList, type TaskMail } from '../api'
 import { Confirm } from '../components/Confirm'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
@@ -51,7 +51,7 @@ export function useTasks({
   const [renamed, setRenamed] = useState<Record<string, string>>({})
   // Given with the tasks they name, so the one picked is never looked for before it is there.
   const refreshTasks = (moved?: Record<string, string>) =>
-    api<TaskData>('tasks')
+    call('GET /api/tasks')
       .then((data) => (setTaskData(data), moved && setRenamed(moved)))
       .catch(() => {})
   // Turned off in Settings, Tasks leave the screen.
@@ -102,7 +102,7 @@ export function useTasks({
 
   async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color'>>, done: string) {
     try {
-      await api(`tasks/lists/${encodeURIComponent(list.id)}`, patch, 'PATCH')
+      await call('PATCH /api/tasks/lists/:id', { id: list.id }, patch)
       await refreshTasks()
       notify(done)
     } catch (e) {
@@ -147,7 +147,7 @@ export function useTasks({
 
   async function confirmDeleteTaskList(list: TaskList) {
     try {
-      await api(`tasks/lists/${encodeURIComponent(list.id)}`, undefined, 'DELETE')
+      await call('DELETE /api/tasks/lists/:id', { id: list.id })
       await refreshTasks()
       notify(t('Deleted {list}', { list: listName(list, all) }))
     } catch (e) {
@@ -202,7 +202,7 @@ export function useTasks({
         group: t('Tasks'),
         run: async () => {
           try {
-            const list = await api<TaskList>('tasks/lists', { name })
+            const list = await call('POST /api/tasks/lists', { name })
             await refreshTasks()
             notify(t('Made the list {name}', { name: list.name }))
             showMode('lists')
@@ -275,7 +275,7 @@ export function useTasks({
     { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
     { id: 'task-list-color', label: t('Task list color'), group: t('Tasks'), run: () => colorTaskList() },
     ...(ownLists().length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
-    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(() => refreshTasks()).catch((e) => notify((e as Error).message)) },
+    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void call('POST /api/tasks/refresh').then(() => refreshTasks()).catch((e) => notify((e as Error).message)) },
   ]
 
   return {
