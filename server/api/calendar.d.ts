@@ -110,6 +110,8 @@ export type Routes = {
   // `from` and `to` ISO instants.
   'GET /api/occurrences': { query: { from: string; to: string }; answer: Occurrence[] }
   'GET /api/occurrences/search': { query: { q: string }; answer: Occurrence[] }
+  // Opens a place in Maps on a Mac, on Google Maps elsewhere.
+  'POST /api/maps': { body: { place: string }; answer: {} }
   // The places `q` may be the start of a name of, as lines to put in an event's place; none for under three letters.
   'GET /api/places': { query: { q: string }; answer: string[] }
   'GET /api/event': { query: { id: string }; answer: CalendarEvent }

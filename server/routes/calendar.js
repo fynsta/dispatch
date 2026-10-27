@@ -2,6 +2,7 @@ import { getAccount, listAccounts, saveAccount, saveAnswer } from '../accounts/a
 import * as calendars from '../calendar/calendars.js'
 import * as identities from '../accounts/identities.js'
 import { draftOf } from '../calendar/events.js'
+import { mapsLink } from '../calendar/maps.js'
 import { places } from '../calendar/places.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from '../calendar/invite.js'
 import * as log from '../log.js'
@@ -17,7 +18,7 @@ import { misfit, shown } from './shared.js'
  * @param {import('../api/calendar.js').App} app
  * @param {import('./shared.js').Context} context
  */
-export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
+export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showCalendars }) {
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
   // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.
   app.post('/api/rsvp', async (req, res) => {
@@ -112,6 +113,14 @@ export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
 
   // The events a search finds, as the search field shows them above the mail it finds.
   app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? calendars.search(String(req.query.q ?? '')) : []))
+
+  // Shows a place of an event in Maps, or on Google Maps off the Mac.
+  app.post('/api/maps', (req, res) => {
+    const place = typeof req.body.place === 'string' ? req.body.place.trim() : ''
+    if (!place) return res.status(400).json({ error: t('There is no place to show.') })
+    openExternal(mapsLink(place))
+    res.json({})
+  })
 
   // The places a name being typed in the editor may be, from Photon; none where it can't be reached.
   app.get('/api/places', async (req, res) => res.json(await places(String(req.query.q ?? '')).catch(() => [])))

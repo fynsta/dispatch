@@ -21,6 +21,8 @@ export default {
   Yes: 'Ja',
   No: 'Nein',
   Organizer: 'Organisator',
+  'Show in Maps': 'In Karten zeigen',
+  'Show on Google Maps': 'In Google Maps zeigen',
   Back: 'Zurück',
   Today: 'Heute',
   Ahead: 'Vor',

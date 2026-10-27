@@ -8,6 +8,18 @@ import { ContextMenu } from '../components/ContextMenu'
 import { named } from '../components/Palette'
 import { titled, useKey } from '../keys'
 import { linkify } from '../mail/MessageBody'
+import { mac } from '../platform'
+
+/** An event's place: web addresses in it as links; else the place itself, which shows in Maps, or off the Mac on Google Maps, when clicked. */
+function placeOf(place: string) {
+  const parts = linkify(place)
+  if (parts.some((part) => typeof part !== 'string')) return parts
+  return (
+    <button type="button" className="event-place" title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place }).catch(() => {})}>
+      {place}
+    </button>
+  )
+}
 
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
@@ -107,7 +119,7 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
                 <dt aria-label={t('Where')}>
                   <MapPin size={15} />
                 </dt>
-                <dd>{linkify(event.location)}</dd>
+                <dd>{placeOf(event.location)}</dd>
               </div>
             )}
             {event.organizer && (

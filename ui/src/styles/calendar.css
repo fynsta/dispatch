@@ -676,6 +676,21 @@
   overflow-wrap: anywhere;
 }
 
+/* The place, as text that shows on a map when clicked. */
+.event-place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-place:hover {
+  text-decoration: underline;
+}
+
 .event-guests-count {
   display: block;
   margin-bottom: var(--s2);

@@ -46,6 +46,7 @@ const QUIET = {
   'POST /api/address-books/:id/refresh': 'tells `address-books` once the book is read again, which needs its server',
   'POST /api/tasks/reminders': 'tells `tasks` once macOS allows Reminders, which only a Mac asks',
   'POST /api/tasks/reminders/privacy': 'opens System Settings',
+  'POST /api/maps': 'opens a map',
   'POST /api/accounts/:id/tasks': 'tells `tasks` once the account’s lists are found (showTasks in index.js)',
   'POST /api/tasks/refresh': 'tells `tasks` when the fetch brought a change, as each round of fetches does',
 }

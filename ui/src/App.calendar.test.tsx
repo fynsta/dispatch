@@ -123,6 +123,18 @@ describe('the calendar', () => {
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
   })
 
+  it('shows the place of an event on a map when it is clicked', async () => {
+    const server = await start()
+    server.on('POST maps', () => ({}))
+    go('c')
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toContain('Planning'))
+    fireEvent.click(screen.getByText('Planning'))
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    fireEvent.click(await within(detail).findByRole('button', { name: 'Room 4' }))
+    await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: 'Room 4' }))
+  })
+
   it('moves a period with ← and →, and back to today with T', async () => {
     const server = await start()
     go('c')

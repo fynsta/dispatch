@@ -9,6 +9,7 @@ import { remindersFile } from '../test/fake-reminders.js'
 import { getSecret, listAccounts, saveAccount, saveAddressBooks, settings } from './accounts/accounts.js'
 import * as booking from './calendar/booking.js'
 import * as calendars from './calendar/calendars.js'
+import { mapsLink } from './calendar/maps.js'
 import * as feeds from './feeds/feeds.js'
 import * as tasks from './tasks/tasks.js'
 import { startServer } from './index.js'
@@ -543,5 +544,13 @@ describe('templates', () => {
 
   it('refuses a template without a name', async () => {
     expect(await api('templates', { name: ' ', draft: {} })).toMatchObject({ status: 500, body: { error: 'A template needs a name.' } })
+  })
+
+  it('shows an event’s place in Maps, or on Google Maps, and refuses none', async () => {
+    expect(await api('maps', { place: ' Café Rosa, Mainz ' })).toEqual({ status: 200, body: {} })
+    expect(caller.openExternal).toHaveBeenCalledWith(mapsLink('Café Rosa, Mainz'))
+    caller.openExternal.mockClear()
+    expect(await api('maps', { place: '  ' })).toEqual({ status: 400, body: { error: 'There is no place to show.' } })
+    expect(caller.openExternal).not.toHaveBeenCalled()
   })
 })
