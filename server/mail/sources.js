@@ -7,6 +7,7 @@ import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
 import { flightsIn } from './flights.js'
+import { hotelsIn } from './hotels.js'
 import { passesOf } from './passes.js'
 import { readInvite, inviteText } from '../calendar/invite.js'
 import { meetingOf } from './meetingmail.js'
@@ -143,6 +144,7 @@ function mailSource(account) {
       const flights = trusted
         ? checked('its flights', () => flightsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes }, (numbers, from, to) => calendars.flightEvents(account.id, numbers, from, to)), [])
         : []
+      const hotels = trusted ? checked('its hotels', () => hotelsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }, (from, to) => calendars.stayEvents(account.id, from, to)), []) : []
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
       const asksReceipt = !parsed.offline && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0 })
@@ -193,6 +195,8 @@ function mailSource(account) {
         ...(code && { code }),
         // The flights it books, with their events in the calendars; never beside reasons to distrust it. See flights.js.
         ...(flights.length && { flights }),
+        // The hotel stays it books, with their events in the calendars, likewise. See hotels.js.
+        ...(hotels.length && { hotels }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.

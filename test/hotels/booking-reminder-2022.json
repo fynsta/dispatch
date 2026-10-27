@@ -1,0 +1,14 @@
+{
+  "subject": "A reminder about your trip",
+  "sent": "2024-11-09T02:27:54.000Z",
+  "hotels": [
+    {
+      "name": "Lindenhof Stadthotel Steyr",
+      "checkIn": "2024-11-13T15:00",
+      "checkOut": "2024-11-14T10:00",
+      "address": "Am Mühlbach 12, 4400 Steyr, Austria, Steyr, Steyr 4400, at",
+      "phone": "+43 7252 55501",
+      "reference": "7204915368"
+    }
+  ]
+}

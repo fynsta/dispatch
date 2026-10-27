@@ -1,0 +1,14 @@
+{
+  "subject": "Buchung in Bled bestätigt",
+  "sent": "2026-12-14T19:48:12.000Z",
+  "hotels": [
+    {
+      "name": "Bright Loft near Lake+Mountain View",
+      "checkIn": "2027-02-08T14:00",
+      "checkOut": "2027-02-19T11:00",
+      "address": "Cvetna pot 4, 4260, Bled, Slovenia, 4260 Bled, SI",
+      "phone": "+386 41 555 3187",
+      "reference": "CMZ6NV2K4L"
+    }
+  ]
+}

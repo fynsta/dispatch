@@ -52,8 +52,8 @@ const DATES = [
   [/(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/gu, (m) => (+m[1] > 12 && +m[2] <= 12 ? { y: +m[3], m: +m[2], d: +m[1] } : +m[2] > 12 && +m[1] <= 12 ? { y: +m[3], m: +m[1], d: +m[2] } : null)],
   // 03APR26, 09Dec2026, 01May
   [/(?<![\p{L}\p{N}])(\d{2})(\p{L}{3})(\d{4}|\d{2})?(?![\p{L}\p{N}])/gu, (m) => named(m[1], m[2], m[3])],
-  // 3 Apr 2026, 3. April, 23 November 25, 11 Nov. 2026
-  [new RegExp(`(?<![\\p{L}\\p{N}])(\\d{1,2})\\.? ${MONTH},? ?(\\d{4}|\\d{2}(?![\\d:]))?`, 'gu'), (m) => named(m[1], m[2], m[3])],
+  // 3 Apr 2026, 3. April, 23 November 25, 11 Nov. 2026, 6th Oct 2024
+  [new RegExp(`(?<![\\p{L}\\p{N}])(\\d{1,2})(?:\\.|st|nd|rd|th)? ${MONTH},? ?(\\d{4}|\\d{2}(?![\\d:]))?`, 'gu'), (m) => named(m[1], m[2], m[3])],
   // Dec 03, 2026, April 3, Sep 13
   [new RegExp(`(?<![\\p{L}\\p{N}])${MONTH} (\\d{1,2})(?:st|nd|rd|th)?(?![\\d:.])(?:,? (\\d{4}))?`, 'gu'), (m) => named(m[2], m[1], m[3])],
 ]
@@ -295,7 +295,7 @@ function closest(found, at) {
 }
 
 /** The days a line names, with the year a day without one has: the first from a few days before `sent` on. */
-function datesIn(line, sent) {
+export function datesIn(line, sent) {
   const found = []
   for (const [pattern, read] of DATES) {
     for (const m of line.matchAll(pattern)) {
@@ -320,7 +320,7 @@ function yearAfter({ m, d }, sent) {
  * that aren't for boarding or the like. A landing on another day comes with that day, where a line gives it.
  */
 function timesIn(near, day) {
-  const on = (line) => [...line.matchAll(TIME)].map((m) => clock(m))
+  const on = timesOn
   const dayLine = near.find((n) => n.i === day.i)
   const inDayLine = on(dayLine.line)
   if (inDayLine.length >= 2) return [inDayLine[0], { time: inDayLine[1] }]
@@ -359,6 +359,9 @@ const clock = (m) => {
   if (m[3]?.toLowerCase() === 'a' && h === 12) h = 0
   return `${String(h).padStart(2, '0')}:${m[2]}`
 }
+
+/** The times a line names, as '16:00', '4:00 PM' being '16:00'. */
+export const timesOn = (line) => [...line.matchAll(TIME)].map((m) => clock(m))
 
 /** A message's text a cell, paragraph or line break to a line, without empty ones. */
 export function linesOf(html, text) {

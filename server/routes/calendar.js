@@ -114,7 +114,7 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
   // The events a search finds, as the search field shows them above the mail it finds.
   app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? calendars.search(String(req.query.q ?? '')) : []))
 
-  // Shows a place of an event in Maps, or on Google Maps off the Mac.
+  // Shows a place, an event's or a hotel's a message books, in Maps, or on Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {
     const place = typeof req.body.place === 'string' ? req.body.place.trim() : ''
     if (!place) return res.status(400).json({ error: t('There is no place to show.') })

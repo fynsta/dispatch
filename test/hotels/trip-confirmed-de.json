@@ -1,0 +1,14 @@
+{
+  "subject": "[Buchungsbestätigung] Deine Buchung im Lantern Quay Art Hotel wurde bestätigt-NoReply",
+  "sent": "2027-01-20T16:52:42.000Z",
+  "hotels": [
+    {
+      "name": "Lantern Quay Art Hotel",
+      "checkIn": "2027-03-04T15:00",
+      "checkOut": "2027-03-06T12:00",
+      "address": "No.9 Kampong Glam Lane, Kallang, Singapur, Singapore, Singapore",
+      "phone": "+65-65550173",
+      "reference": "0719305522091847"
+    }
+  ]
+}

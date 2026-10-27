@@ -28,7 +28,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
   the sidebar and toolbar. `flights.js`, `itineraries.js` and `passes.js` (Wallet boarding passes) read the flights mail
-  books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`).
+  books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`); `hotels.js` its
+  hotel stays. `markup.js` reads the schema.org items both find in mail.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
@@ -54,7 +55,8 @@ loop that runs while the server does (`every`), so closing it is one `stopAll`; 
 Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.js`, the Electron app's
 `main*.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker), and
-`flights/`, real travel mail made anonymous, with the flights each must read (`server/mail/flights.mails.test.js`).
+`flights/` and `hotels/`, real travel mail made anonymous, with the flights or stays each must read
+(`server/mail/flights.mails.test.js`, `hotels.mails.test.js`).
 
 ## Around the app
 

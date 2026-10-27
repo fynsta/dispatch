@@ -826,13 +826,41 @@ export function invitedIn(accountId, { titles = [], start } = {}) {
 export function flightEvents(accountId, numbers, from, to) {
   if (!numbers.length) return []
   const wanted = new Set(numbers)
-  return data()
-    .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE '%(%)%' ORDER BY o.start_ms`)
-    .all(accountId, from, to)
+  return titled(accountId, '%(%)%', from, to)
     .flatMap((row) => {
       const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
       return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
     })
+}
+
+/**
+ * The events in an account's calendars for hotel stays, starting from `from` to `to` (ms), as Gmail puts the stays of the
+ * mail it reads there: all day from the day in to the day out, titled "Stay at Maple Inn", each with the hotel's name. Those
+ * called off are left out.
+ */
+export function stayEvents(accountId, from, to) {
+  return titled(accountId, 'Stay at %', from, to).map((row) => ({ name: row.summary.replace(/^Stay at /, '').trim(), event: shape(row) }))
+}
+
+/**
+ * The occurrences in an account's calendars whose title is `like` (SQL), starting from `from` to `to` (ms), but those called
+ * off: those kept, or outside the kept span, as for mail from years ago, worked out from the resources whose text has such a
+ * title.
+ */
+function titled(accountId, like, from, to) {
+  const window = kept()
+  if (from >= window.from && to <= window.to) {
+    return data()
+      .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status != 'cancelled' AND o.start_ms BETWEEN ? AND ? AND o.summary LIKE ? ORDER BY o.start_ms`)
+      .all(accountId, from, to, like)
+  }
+  const pattern = new RegExp(`^${like.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('%', '.*')}$`, 'is')
+  return data()
+    .prepare(`SELECT r.calendar, r.href, r.ics FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ?`)
+    .all(accountId, `%SUMMARY:${like}`)
+    .flatMap((r) => occurrencesIn(r.ics, from, to, ownersOf(accountId)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })))
+    .filter((o) => o.status !== 'cancelled' && o.startMs >= from && o.startMs <= to && pattern.test(o.summary))
+    .sort((a, b) => a.startMs - b.startMs)
 }
 
 /** The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it. */

@@ -1,0 +1,14 @@
+{
+  "subject": "🛄 Danke! Ihre Buchung ist bestätigt: Hôtel Les Cèdres Résidence Fribourg",
+  "sent": "2027-08-14T08:47:25.000Z",
+  "hotels": [
+    {
+      "name": "Hôtel Les Cèdres Résidence Fribourg",
+      "checkIn": "2027-08-14T14:00",
+      "checkOut": "2027-08-15T12:00",
+      "address": "Rue des Glycines 6, 1700 Fribourg, Schweiz",
+      "phone": "+41 26 555 08 31",
+      "reference": "8305917264"
+    }
+  ]
+}

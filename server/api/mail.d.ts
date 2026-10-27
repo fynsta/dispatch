@@ -85,6 +85,21 @@ export type Flight = {
   /** Its event in the user's calendars, as Gmail puts flights there. */
   event?: { id: string; start: string; end: string; summary: string }
 }
+/**
+ * A hotel stay a message books. Its times are the hotel's clock: from when one may check in and by when one must check
+ * out, '2026-12-03T16:00', or the day alone, '2026-12-03'.
+ */
+export type Hotel = {
+  name: string
+  checkIn: string
+  checkOut: string
+  /** The hotel's address in a line, its phone, and the booking's number, where the mail gives them. */
+  address?: string
+  phone?: string
+  reference?: string
+  /** Its event in the user's calendars, as Gmail puts stays there. */
+  event?: { id: string; start: string; end: string; summary: string }
+}
 export type Message = {
   subject: string
   from: Person
@@ -142,6 +157,8 @@ export type Message = {
   code?: string
   /** The flights it books (see server/mail/flights.js). */
   flights?: Flight[]
+  /** The hotel stays it books (see server/mail/hotels.js). */
+  hotels?: Hotel[]
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
 }
@@ -255,6 +272,8 @@ export type Routes = {
   'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string }; answer: Message }
   // A message's flights again, as the calendars change.
   'GET /api/flights': { query: { account: string; folder: string; uid: string }; answer: Flight[] }
+  // A message's hotel stays again, likewise.
+  'GET /api/hotels': { query: { account: string; folder: string; uid: string }; answer: Hotel[] }
   // Refused where it asks for none.
   'POST /api/receipt': { body: { accountId: string; folder: string; uid: number; send: boolean; automatically?: boolean }; answer: { sent: boolean } }
   // `sizes` by each conversation's `key`, for those the copy has whole.

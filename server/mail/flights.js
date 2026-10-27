@@ -1,7 +1,7 @@
-import { parseHTML } from 'linkedom'
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.js'
 import { airlines, airports } from './data/flight-data.js'
 import { fromText, numbersIn } from './itineraries.js'
+import { first, itemsOf, wall } from './markup.js'
 import { fromPass } from './passes.js'
 
 /*
@@ -15,7 +15,6 @@ import { fromPass } from './passes.js'
  * known. Markup that gives an offset has it dropped, as the clock it gives is the airport's already.
  */
 
-const RESERVATION = /^(?:https?:\/\/)?(?:schema\.org\/)?FlightReservation$/i
 // An airline's IATA code, two letters or a letter and a digit, and a flight's number, up to four digits.
 const CODE = /^(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])$/
 const NUMBER = /^\d{1,4}$/
@@ -158,17 +157,6 @@ function clean(flight) {
   }
 }
 
-/** A time as the airport's clock gives it, to the minute, or its day alone; null for one that is no date. */
-function wall(value) {
-  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)
-  if (!m) return null
-  const [, y, mo, d, h, mi] = m
-  const day = new Date(Date.UTC(+y, +mo - 1, +d))
-  if (day.getUTCMonth() !== +mo - 1 || day.getUTCDate() !== +d) return null
-  if (h == null) return `${y}-${mo}-${d}`
-  return +h < 24 && +mi < 60 ? `${y}-${mo}-${d}T${h}:${mi}` : null
-}
-
 /** An airport as a flight names it, with the city it serves where its code is known, as a card's title says it. */
 function place(value = {}) {
   const code = String(value.code ?? '').trim().toUpperCase()
@@ -199,32 +187,7 @@ const short = (value) => {
 // --- Markup
 
 /** The flights the FlightReservations in `html` book, as JSON-LD or as microdata. */
-export function fromMarkup(html) {
-  const { document } = parseHTML(html)
-  const found = []
-  const visit = (item) => {
-    if (Array.isArray(item)) return item.forEach(visit)
-    if (!item || typeof item !== 'object') return
-    if ([item['@type']].flat().some((type) => RESERVATION.test(String(type)))) found.push(...reservation(item))
-    else for (const value of Object.values(item)) if (value && typeof value === 'object') visit(value)
-  }
-  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-    // Booking.com's has line breaks inside its strings, which JSON doesn't allow.
-    for (const json of [script.textContent, script.textContent.replace(/[\u0000-\u001f]+/g, ' ')]) {
-      try {
-        visit(JSON.parse(json))
-        break
-      } catch {
-        // Markup that isn't JSON says nothing.
-      }
-    }
-  }
-  for (const element of document.querySelectorAll('[itemscope]')) {
-    if (element.parentElement?.closest('[itemscope]')) continue
-    visit(itemOf(element))
-  }
-  return found
-}
+export const fromMarkup = (html) => itemsOf(html, 'FlightReservation').flatMap(reservation)
 
 /** A FlightReservation's flights: the one it is for, or each where it is for several. */
 function reservation(item) {
@@ -254,24 +217,3 @@ function reservation(item) {
 }
 
 const airportOf = (airport) => (airport && typeof airport === 'object' ? { code: first(airport.iataCode), name: first(airport.name) } : { name: airport })
-const first = (value) => (Array.isArray(value) ? value[0] : value)
-
-/**
- * A microdata item as JSON-LD would give it: its type, and each property within it but not within an item inside it, as
- * the item, or the value its element gives (content, datetime, href, or its text).
- */
-function itemOf(element) {
-  const item = { '@type': (element.getAttribute('itemtype') ?? '').trim() }
-  const walk = (parent) => {
-    for (const child of parent.children) {
-      const name = child.getAttribute('itemprop')
-      if (name) {
-        const value = child.hasAttribute('itemscope') ? itemOf(child) : (child.getAttribute('content') ?? child.getAttribute('datetime') ?? child.getAttribute('href') ?? child.textContent.trim())
-        item[name] = item[name] === undefined ? value : [item[name], value].flat()
-      }
-      if (!child.hasAttribute('itemscope')) walk(child)
-    }
-  }
-  walk(element)
-  return item
-}

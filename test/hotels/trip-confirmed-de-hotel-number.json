@@ -1,0 +1,15 @@
+{
+  "subject": "[Buchungsbestätigung] Deine Buchung im Willow Terrace Boutique Hotel（Riverside Branch ） wurde bestätigt-NoReply",
+  "sent": "2027-01-27T14:56:10.000Z",
+  "hotels": [
+    {
+      "name": "Willow Terrace Boutique Hotel（Riverside Branch ）",
+      "checkIn": "2027-03-13T14:00",
+      "checkOut": "2027-03-16T12:00",
+      "address": "No. 28 Riverside Road, 310009",
+      "phone": "+86-571-5550142",
+      "reference": "0719305529104856",
+      "hotelReference": "0719305529104371H"
+    }
+  ]
+}

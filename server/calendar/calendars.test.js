@@ -399,6 +399,26 @@ describe('accounts’ calendars', () => {
     expect(calendars.flightEvents('elsewhere', ['QR124'], soon, soon + 48 * HOUR)).toEqual([])
   })
 
+  it('finds the hotel stays Gmail put in the calendar, all day, from and to a time, but not those called off', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10).replaceAll('-', '')
+    const stay = (uid, summary, d, cancelled = false) => [`UID:${uid}`, `DTSTART;VALUE=DATE:${day(soon + d * 24 * HOUR)}`, `DTEND;VALUE=DATE:${day(soon + (d + 2) * 24 * HOUR)}`, `SUMMARY:${summary}`, 'LOCATION:Seestrasse 88, Zürich', ...(cancelled ? ['STATUS:CANCELLED'] : [])]
+    const events = [stay('krone', 'Stay at Hotel Linde', 1), stay('old', 'Stay at Hotel Adler', 2, true), stay('talk', 'Talk about the stay at Krone', 1), stay('later', 'Stay at Pension Bergsicht', 9), stay('long-ago', 'Stay at Hotel Wittelsbach', -730), stay('gone', 'Stay at Hotel Post', -729, true)]
+    changes = () => ({ cursor: 'stays', all: events.map((e, i) => ({ href: `/s${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    const found = (from, to) => calendars.stayEvents('acc', from, to).map((s) => [s.name, s.event.allDay, s.event.location])
+    expect(found(soon - 24 * HOUR, soon + 20 * 24 * HOUR)).toEqual([
+      ['Hotel Linde', true, 'Seestrasse 88, Zürich'],
+      ['Pension Bergsicht', true, 'Seestrasse 88, Zürich'],
+    ])
+    expect(found(soon - 24 * HOUR, soon + 4 * 24 * HOUR)).toEqual([['Hotel Linde', true, 'Seestrasse 88, Zürich']])
+    expect(calendars.stayEvents('elsewhere', soon - 24 * HOUR, soon + 20 * 24 * HOUR)).toEqual([])
+    // Two years back, past the occurrences kept, as for old mail: worked out from the events themselves.
+    expect(found(soon - 735 * 24 * HOUR, soon - 700 * 24 * HOUR)).toEqual([['Hotel Wittelsbach', true, 'Seestrasse 88, Zürich']])
+    expect(calendars.stayEvents('elsewhere', soon - 735 * 24 * HOUR, soon - 700 * 24 * HOUR)).toEqual([])
+  })
+
   it('finds the event an Outlook mail says was called off only when its calendar marks exactly one so, by its title and organizer', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]

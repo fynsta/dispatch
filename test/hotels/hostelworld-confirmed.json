@@ -1,0 +1,12 @@
+{
+  "subject": "Confirmed booking from hostelworld.com - Lantern Hostel Maribor, Maribor",
+  "sent": "2026-11-20T18:45:04.000Z",
+  "hotels": [
+    {
+      "name": "Lantern Hostel Maribor",
+      "checkIn": "2026-11-22",
+      "checkOut": "2026-11-23",
+      "reference": "483915-720648317"
+    }
+  ]
+}

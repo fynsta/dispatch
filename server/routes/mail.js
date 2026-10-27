@@ -204,6 +204,12 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
     res.json((await sourceOf(account).message(folder, uid, { peek: true, writtenTo })).flights ?? [])
   })
 
+  // The hotel stays a message books, likewise.
+  app.get('/api/hotels', async (req, res) => {
+    const { account, folder, uid } = req.query
+    res.json((await sourceOf(account).message(folder, uid, { peek: true, writtenTo })).hotels ?? [])
+  })
+
   // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address
   // the message was written to; either way it is marked $MDNSent, and noted here, so it isn't asked again. `automatically`
   // when the setting sent it, not the user.

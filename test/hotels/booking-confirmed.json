@@ -1,0 +1,14 @@
+{
+  "subject": "🛄 Thanks! Your booking is confirmed at Pinecrest Inn Seattle Airport",
+  "sent": "2026-12-17T13:41:43.000Z",
+  "hotels": [
+    {
+      "name": "Pinecrest Inn Seattle Airport",
+      "checkIn": "2027-02-04T16:00",
+      "checkOut": "2027-02-05T11:00",
+      "address": "9250 Cedar Ridge Way, Seattle, WA 98188, United States",
+      "phone": "+1 206-555-0173",
+      "reference": "3846190527"
+    }
+  ]
+}

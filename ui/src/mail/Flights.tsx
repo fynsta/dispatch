@@ -4,24 +4,25 @@ import { locale, t, tx } from '../i18n'
 import { clock } from '../times'
 
 /**
- * The flights a message books, asked again as the calendars change (`version`) while one has no event yet: Gmail puts
- * them in the calendar a little after the mail comes.
+ * The flights or hotel stays a message books, asked again as the calendars change (`version`) while one has no event yet:
+ * Gmail puts them in the calendar a little after the mail comes.
  */
-function useFlights(message: Message, summary: Summary, version: number) {
-  const [flights, setFlights] = useState(message.flights ?? [])
-  useEffect(() => setFlights(message.flights ?? []), [message])
-  const waiting = flights.some((f) => !f.event)
+export function useBooked<K extends 'flights' | 'hotels'>(kind: K, message: Message, summary: Summary, version: number) {
+  type Booked = NonNullable<Message[K]>
+  const [booked, setBooked] = useState<Booked>((message[kind] ?? []) as Booked)
+  useEffect(() => setBooked((message[kind] ?? []) as Booked), [message])
+  const waiting = booked.some((b) => !b.event)
   useEffect(() => {
     if (!version || !waiting) return
     let current = true
-    call('GET /api/flights', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
-      .then((found) => current && found.length && setFlights(found))
+    call(kind === 'flights' ? 'GET /api/flights' : 'GET /api/hotels', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
+      .then((found) => current && found.length && setBooked(found as Booked))
       .catch(() => {})
     return () => {
       current = false
     }
   }, [version])
-  return flights
+  return booked
 }
 
 /** Where a flight goes from or to, in words: its city, else its airport's name or code. */
@@ -94,7 +95,7 @@ function Stub({ flight }: { flight: Flight }) {
  * under them the booking's code and Show in calendar, for the first the user's calendar has.
  */
 export function FlightsCard({ message, summary, version, onShowEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void }) {
-  const flights = useFlights(message, summary, version)
+  const flights = useBooked('flights', message, summary, version) as Flight[]
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event

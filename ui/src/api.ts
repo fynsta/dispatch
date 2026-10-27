@@ -42,6 +42,7 @@ export type {
   FilterWhen,
   Folder,
   FolderSize,
+  Hotel,
   Keeper,
   ListOrder,
   MailingList,

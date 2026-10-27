@@ -1,0 +1,14 @@
+{
+  "subject": "A reminder about your trip",
+  "sent": "2024-10-08T12:22:48.000Z",
+  "hotels": [
+    {
+      "name": "Birkenwald-Lodge",
+      "checkIn": "2024-11-10T14:00",
+      "checkOut": "2024-11-11T11:00",
+      "address": "12 Talweg, 8970 Schladming, Austria, Schladming, Schladming 8970, at",
+      "phone": "+1555018273640",
+      "reference": "3074618295"
+    }
+  ]
+}

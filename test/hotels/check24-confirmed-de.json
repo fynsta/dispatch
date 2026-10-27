@@ -1,0 +1,13 @@
+{
+  "subject": "Buchungsbestätigung Ihrer Unterkunft \"Casa Alba\" (8160473925)",
+  "sent": "2024-01-14T09:06:09.000Z",
+  "hotels": [
+    {
+      "name": "Casa Alba",
+      "checkIn": "2024-02-09T13:00",
+      "checkOut": "2024-02-12T10:00",
+      "phone": "+39 345 555 0184",
+      "reference": "8160473925"
+    }
+  ]
+}

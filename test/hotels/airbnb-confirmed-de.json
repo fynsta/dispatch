@@ -1,0 +1,14 @@
+{
+  "subject": "Buchung in Bremen bestätigt",
+  "sent": "2025-01-12T19:14:09.000Z",
+  "hotels": [
+    {
+      "name": "Helle Dachwohnung nahe Fluss + Café-Terrasse",
+      "checkIn": "2025-02-15T15:00",
+      "checkOut": "2025-02-20T11:00",
+      "address": "Lindenweg 17, Wohnung 8, Bremen, Bremen 28195, DE",
+      "phone": "+49 151 5550 7126",
+      "reference": "CMK4HR8W3X"
+    }
+  ]
+}
