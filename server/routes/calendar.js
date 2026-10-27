@@ -11,7 +11,11 @@ import * as tasks from '../tasks/tasks.js'
 import { t } from '../words.js'
 import { misfit, shown } from './shared.js'
 
-/** Calendars and events: showing, making and changing them, answering invitations. */
+/**
+ * Calendars and events: showing, making and changing them, answering invitations.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function calendarRoutes(app, { broadcast, calendarOn, showCalendars }) {
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
   // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.

@@ -12,6 +12,7 @@ import { queue, standIn, standIns, standsIn } from '../queue.js'
 import { phrase } from '../words.js'
 
 // What the windows are told, and the notices: index.js's (see onWrite).
+/** @type {{ changed: import('../events.js').Broadcast, notice: Function }} */
 let hooks = { changed: () => {}, notice: () => {} }
 
 /** Has the windows told of a change (`changed(event)`, a { type: 'people' } event) and notices said (`notice(text, alert)`). */

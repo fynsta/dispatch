@@ -11,7 +11,11 @@ import { saveFiles } from '../mail/save-files.js'
 import { attachmentName, filesOf, inviteOf, listedFiles } from '../mail/sources.js'
 import { language, t } from '../words.js'
 
-/** Mail as files: a message’s source, .eml, mbox, importing, attachments, printing and PDFs. */
+/**
+ * Mail as files: a message’s source, .eml, mbox, importing, attachments, printing and PDFs.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function filesRoutes(app, { broadcast, desktop, page }) {
   // The files a message lists, with their content, for a forward of it to carry.
   app.get('/api/attachments', async (req, res) => {

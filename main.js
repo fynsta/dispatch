@@ -22,6 +22,7 @@ app.setName('Dispatch')
 // Windows shows notifications only from an app with an ID, the one its installer gives the shortcut.
 if (windows) app.setAppUserModelId('com.fynsta.dispatch')
 let origin
+/** @type {import('./server/events.js').Senders & Record<string, any>} */
 let server
 // A link that launched Dispatch comes before the server is up, and is opened once it is.
 let launchedBy = null
@@ -92,6 +93,7 @@ app.on('before-quit', () => (quitting = true))
  * Brings the main window last in front forward, opening one if none is, and hands its UI `event`, which waits for it to
  * have loaded. A command from the menu goes to whichever window that is; anything else, such as a link or a notification
  * clicked, to a whole one, not one showing a conversation or the calendar alone.
+ * @param {import('./server/events.js').ServerEvent | null} [event]
  */
 function show(event) {
   const whole = mainWindows().filter((w) => !focused.has(w))

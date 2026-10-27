@@ -14,7 +14,11 @@ import * as templates from '../mail/templates.js'
 import { t } from '../words.js'
 import { isTime, newestCopy, saveDraft } from './shared.js'
 
-/** Writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
+/**
+ * Writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function composeRoutes(app, { broadcast, held, sendNow }) {
   // The name of the shared document a link pasted into the composer is to, as the message's account, or another, sees it.
   app.get('/api/links/name', async (req, res) => {

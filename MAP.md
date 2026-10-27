@@ -7,7 +7,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 
 - `main.js`: the Electron app: windows, the menu, notifications, `mailto:` and `dispatch:` links, printing.
 - `server/`: the local HTTP server (`index.js`, `startServer`), which holds the accounts, talks to the mail, calendar
-  and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. `standalone.js` runs the
+  and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream, whose events are typed once,
+  in `events.d.ts`, for both (`scripts/check-events.mjs` checks the server's senders). `standalone.js` runs the
   same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It imports nothing of Electron's: what
   runs it gives `startServer` its data folder and secrets (`platform.js`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen

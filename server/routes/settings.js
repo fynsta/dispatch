@@ -11,7 +11,11 @@ import { exportSettings, importSettings, PORTABLE } from '../settings-file.js'
 import * as voice from '../voice/voice.js'
 import { t } from '../words.js'
 
-/** Settings: reading and changing them, and settings as a file. */
+/**
+ * Settings: reading and changing them, and settings as a file.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function settingsRoutes(app, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }) {
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
   // `calendar`, `tasks` and `people` are on unless turned off.

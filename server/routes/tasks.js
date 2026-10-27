@@ -7,7 +7,11 @@ import * as appleReminders from '../tasks/reminders.js'
 import { t } from '../words.js'
 import { shown } from './shared.js'
 
-/** Tasks: the lists and their tasks, their files and reminders. */
+/**
+ * Tasks: the lists and their tasks, their files and reminders.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function tasksRoutes(app, { broadcast, openExternal, remindersShown, showTasks, tasksOn }) {
   // Tasks (see tasks.js): the lists and every task, and making, changing, deleting and fetching them. A task made from
   // mail carries `mail`, { messageId, accountId, subject, from, date }; one whose server alone knew its mail gets what the

@@ -65,7 +65,7 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Testing
 
-- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types, `npm run test:servers` the tests
+- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and the events the server sends it, `npm run test:servers` the tests
   against Dovecot and Mailpit in Docker.
 - Several agents share this Mac, and a full run starves when they all start one: each file is a jsdom or node worker,
   and under load tests time out that pass alone. So run the test files of what you changed first, such as

@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
-import { events, type Account, type Draft, type itemOf, type Updates } from '../api'
+import type { ServerEvent as Event } from '../../../server/events.js'
+import { events, type Account, type Draft } from '../api'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import type { Bodies } from '../mail/bodies'
@@ -14,42 +15,8 @@ import { listKey, useMailList } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
-/** What the server tells the window, on /api/events. */
-export type ServerEvent =
-  | { type: 'link-safety' }
-  | { type: 'mail'; accountId: string }
-  // A notification clicked: its message, and the split of the inbox it went to, if any.
-  | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
-  | { type: 'scheduled' }
-  | { type: 'outbox' }
-  // An account's folders changed: made, renamed, deleted or colored, here or in another window.
-  | { type: 'folders'; accountId: string }
-  // An account changed by itself, as a shared mailbox when sending from it was refused.
-  | { type: 'accounts' }
-  | { type: 'notice'; text: string }
-  // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
-  | { type: 'server' }
-  | { type: 'update'; update: Updates }
-  // `renamed`: the IDs events made had while their server made them, and those they have now.
-  | { type: 'calendar'; renamed?: Record<string, string> }
-  | { type: 'address-books' }
-  // Someone blocked or unblocked, saved to contacts or put in a group, or the server refused one of these.
-  | { type: 'people' }
-  // `renamed`: the IDs tasks made had while their server made them, and those they have now.
-  | { type: 'tasks'; renamed?: Record<string, string> }
-  // A task's notification clicked: that task in Tasks, or without one, Today.
-  | { type: 'task'; id?: string }
-  | { type: 'event'; id: string; start: string }
-  // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
-  | { type: 'send'; draft: Draft; at?: string }
-  | { type: 'drafts' }
-  // Drafts kept on this Mac changed: one went to Drafts, or could not.
-  | { type: 'kept' }
-  // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
-  | { type: 'mailto'; url: string }
-  | { type: 'link'; url: string }
-  | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
-  | { type: 'command'; id: string }
+/** What the server tells the window, on /api/events, with a draft from a window of its own as the window has drafts. */
+export type ServerEvent = Event<Draft>
 
 /** What the server tells, done once the window is ready for it: links and replies from the Mac app wait for the accounts. */
 export function useServerEvents(scope: UseServerEventsScope) {

@@ -10,7 +10,11 @@ import { saveContact } from '../contacts/save-contact.js'
 import { t } from '../words.js'
 import { perAccount } from './shared.js'
 
-/** People: contacts, pictures, the person panel, groups, blocking, address books and directories. */
+/**
+ * People: contacts, pictures, the person panel, groups, blocking, address books and directories.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function peopleRoutes(app, { broadcast }) {
   // People to suggest as recipients, the most written to first.
   // Accounts whose inbox is all in the copy suggest from all their mail there; the rest from their newest 500 messages, over IMAP.

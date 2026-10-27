@@ -9,6 +9,11 @@ import { restOf, sourceOf } from '../mail/sources.js'
 import * as sync from '../mail/sync.js'
 import { t } from '../words.js'
 
+/**
+ * What index.js hands each area's routes; its events are checked against events.d.ts.
+ * @typedef {{ broadcast: import('../events.js').Broadcast, tell: import('../events.js').Tell } & Record<string, any>} Context
+ */
+
 let written = { at: 0, addresses: new Set() }
 
 /** Whom the user has written to, from the Sent folders of every account in the copy, worked out again after a sync changed it. */

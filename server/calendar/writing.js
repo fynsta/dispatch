@@ -25,6 +25,7 @@ const ids = standIns()
 export const current = ids.current
 
 // What the windows are told, the notices, and the mail for guests: index.js's (see onWrite).
+/** @type {{ changed: import('../events.js').Broadcast, notice: Function, mailGuests: Function }} */
 let hooks = { changed: () => {}, notice: () => {}, mailGuests: async () => {} }
 
 /**

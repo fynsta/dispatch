@@ -2,7 +2,11 @@ import * as feeds from '../feeds/feeds.js'
 import { FEEDS } from '../mail/sources.js'
 import { misfit } from './shared.js'
 
-/** Feeds: following, folders, OPML, icons and fetching. */
+/**
+ * Feeds: following, folders, OPML, icons and fetching.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function feedsRoutes(app, { broadcast }) {
   // The feeds followed (see feeds.js), and following one by the address of the feed or of a page that names it.
   app.get('/api/feeds', (req, res) => res.json(feeds.list()))

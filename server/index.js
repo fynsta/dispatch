@@ -115,22 +115,23 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   const speak = (chosen) => (setLanguage(chosen), desktop?.language?.(chosen))
   speak(settings().language)
 
-  // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
-  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change,
-  // { type: 'tasks' } when tasks do, and
-  // { type: 'notice', text } to show. A draft's own window listens apart, for { type: 'close' } when it is asked to close.
-  // The app's main windows each listen by the ID it gave them (`main`), and hear what is broadcast as well.
+  // The UI listens to /api/events for news from the server, the events in events.d.ts. A draft's own window listens apart,
+  // for { type: 'close' } when it is asked to close. The app's main windows each listen by the ID it gave them (`main`),
+  // and hear what is broadcast as well.
   const listeners = new Set()
   const windowListeners = new Map()
   const mains = new Map()
   const write = (res, event) => res.write(`data: ${JSON.stringify(event)}\n\n`)
+  /** @type {(id: string, event: import('./events.js').WindowEvent) => void} */
   const toWindow = (id, event) => windowListeners.get(id) && write(windowListeners.get(id), event)
+  /** @type {import('./events.js').Broadcast} */
   const broadcast = (event) => listeners.forEach((res) => write(res, event))
   // What the caller tells the UI, such as a mail link to write to, goes to one main window: the one `to` names, or else
   // the one open longest. It waits for a window that is still loading, or about to open. Without main windows, as in a
   // browser, every page hears it.
   const held = []
   const heldFor = new Map()
+  /** @type {import('./events.js').Tell} */
   const tell = (event, to = mains.keys().next().value) => {
     if (to === undefined) return listeners.size ? broadcast(event) : held.push(event)
     if (mains.has(to)) return write(mains.get(to), event)

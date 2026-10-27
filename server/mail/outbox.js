@@ -55,6 +55,12 @@ const FLAG_NAMES = {
 }
 const ROLE_NAMES = { archive: phrase('Archive {which}'), trash: phrase('Delete {which}'), spam: phrase('Mark as spam {which}'), inbox: phrase('Move to Inbox {which}') }
 
+/**
+ * @typedef {import('../events.js').ServerEvent
+ *   | { type: 'folders', accountId: string, moved: { from: string, to: string | null }[] }
+ *   | { type: 'refused', accountId: string, folders: string[], relist?: boolean }} OutboxEvent
+ */
+/** @type {(event: OutboxEvent) => void} */
 let emit = () => {}
 let stop = () => {}
 const settling = new Set() // what hears that a stand-in got its UID, as the snoozes waiting in schedule.js do

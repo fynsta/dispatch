@@ -11,7 +11,11 @@ import * as sync from '../mail/sync.js'
 import { t } from '../words.js'
 import { misfit, servers } from './shared.js'
 
-/** A Dispatch server of the user’s own: linking to it from the Mac, what it is handed on the server, booking. */
+/**
+ * A Dispatch server of the user’s own: linking to it from the Mac, what it is handed on the server, booking.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function linkRoutes(app, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }) {
   // The Dispatch server this Mac is linked to, for Settings: linking with its address and token, and unlinking, which
   // brings its jobs back here; with `anyway`, without it answering. See link.js.

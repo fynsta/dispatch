@@ -10,7 +10,11 @@ import * as smtp from '../mail/send.js'
 import * as sync from '../mail/sync.js'
 import { misfit, servers, shown } from './shared.js'
 
-/** Accounts: adding, changing and removing them, discovering servers, signing in to Google and Microsoft. */
+/**
+ * Accounts: adding, changing and removing them, discovering servers, signing in to Google and Microsoft.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function accountsRoutes(app, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }) {
   // The UI asks for the accounts after every change to them, which is when a new one starts being watched.
   app.get('/api/accounts', (req, res) => {

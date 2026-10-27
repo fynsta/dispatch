@@ -8,7 +8,11 @@ import { activityOf, webpageOf } from '../handoff.js'
 import { t } from '../words.js'
 import { perAccount } from './shared.js'
 
-/** The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions. */
+/**
+ * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function desktopRoutes(app, { broadcast, desktop, filesKey, tell, unreadCounts, withTaskMail }) {
   // Drafts in windows of their own, by the ID each window has, while it is open: the window reads its draft here, and
   // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.

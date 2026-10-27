@@ -33,6 +33,7 @@ import { t } from '../words.js'
  */
 
 const RETRY = 60_000
+/** @type {import('../events.js').Broadcast} */
 let emit = () => {}
 // How a held message is sent, as /api/send sends one at once: what it answers, the app hears.
 let deliver = null

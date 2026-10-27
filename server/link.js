@@ -45,6 +45,7 @@ import { t } from './words.js'
 const TOKEN = 'dispatch-server'
 const EVERY = 20_000
 
+/** @type {import('./events.js').Broadcast} */
 let emit = () => {}
 let timer = null
 let ticking = null

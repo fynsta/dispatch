@@ -43,8 +43,9 @@ const files = (dir: string): string[] =>
   )
 // Named with / between folders on Windows too, as the lists below name them.
 const OWN = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).replaceAll('\\', '/'), readFileSync(file, 'utf8')]))
-// And the server's modules the app imports, whose words it says too, as foldernames.js's refusals.
-const SHARED = [...new Set(Object.entries(OWN).flatMap(([file, source]) => [...source.matchAll(/from '((?:\.\.\/)+server\/[^']+\.js)'/g)].map((m) => join(SRC, dirname(file), m[1]))))]
+// And the server's modules the app imports, whose words it says too, as foldernames.js's refusals; not its types alone,
+// as events.d.ts's.
+const SHARED = [...new Set(Object.entries(OWN).flatMap(([file, source]) => [...source.matchAll(/^import (?!type )[^']*from '((?:\.\.\/)+server\/[^']+\.js)'/gm)].map((m) => join(SRC, dirname(file), m[1]))))]
 const SOURCES = { ...OWN, ...Object.fromEntries(SHARED.map((file) => [relative(SRC, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')])) }
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')

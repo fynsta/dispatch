@@ -1,8 +1,7 @@
 import type { Appearance } from './mail/appearance'
 import { phrase } from './i18n'
 
-/** Dispatch updating itself, as server/updates.js tells it: `version` is the one running, `next` the one found. */
-export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
+export type { Updates } from '../../server/events.js'
 
 export type Person = { name?: string; address?: string }
 /**

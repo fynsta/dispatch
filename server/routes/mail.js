@@ -16,7 +16,11 @@ import { unsubscribe } from '../mail/unsubscribe.js'
 import { t } from '../words.js'
 import { byFolder, misfit, perAccount, withRest, writtenTo } from './shared.js'
 
-/** Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute). */
+/**
+ * Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute).
+ * @param {any} app
+ * @param {import('./shared.js').Context} context
+ */
 export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }) {
   // The folders of every source: each account's, with the color each has, in Gmail (or waiting to be) or as set in
   // Dispatch, and the feeds' once one is followed (see sources.js).
