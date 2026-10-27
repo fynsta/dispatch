@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { call, CONTACTS, FEEDS, type Account, type Cursor, type Settings, type Summary } from '../api'
+import { call, CONTACTS, FEEDS, type Cursor, type Summary } from '../api'
 import type { View } from '../mail/Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
 import { pickedAfter, threadsOf, type Thread } from '../mail/threads'
+import { useData } from './data'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 
 /** Which list a view and a search show, as a message waiting to open there names it. */
@@ -23,7 +24,8 @@ const AHEAD = 10
  * The list of mail in the view: its pages, loaded as the view and the search change, newest first or oldest; the
  * conversation selected, those picked with X, and the one read, with the rest of it from other folders.
  */
-export function useMailList({ accounts, settings, view, search, notify }: { accounts: Account[] | null; settings: Settings; view: View; search: string; notify: (text: string) => void }) {
+export function useMailList({ view, search }: { view: View; search: string }) {
+  const { accounts, settings, notify } = useData()
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
   // How many of the list's messages are still to load, as far as the server could say: the position counts them in.

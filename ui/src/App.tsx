@@ -6,11 +6,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { Accounts } from './settings/Accounts'
-import { applyAppearance } from './mail/appearance'
-import { setLanguage, t, useLanguage } from './i18n'
-import { bodyStore } from './mail/bodies'
+import { t } from './i18n'
 import {
-  accountName,
   call,
   CONTACTS,
   events,
@@ -18,40 +15,32 @@ import {
   hueOf,
   type Account,
   type Draft,
-  type Folder,
-  type Identity, type Invite,
-  type Muted,
-  type Outbox,
-  type DraftReply,
-  type Reminder,
-  type Person,
-  type KeptDraft,
+  type Invite,
   type Saved,
-  type Scheduled,
   type Settings,
   type Sizes,
   type Summary,
   focusedWindow,
 } from './api'
 import { carriesFiles } from './compose/Composer'
-import { folderName, inOrder, roleName } from './mail/folders'
+import { folderName, roleName } from './mail/folders'
 import { parseLink, resolveLink } from './links'
 import type { Occurrence } from './calendar/calendar'
 import { focusBack } from './focusBack'
 import { named, type Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
-import type { Section } from './settings/Settings'
 import type { View } from './mail/Sidebar'
 import { draggingMail, droppedMail } from './mail/mailfiles'
-import { keymapOf, shown } from './keys'
-import { hideSplash } from './splash'
+import { shown } from './keys'
 import type { Thread } from './mail/threads'
 import type { TourName } from './components/Tour'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
 import { appCommands } from './app/commands'
-import { sizeKey, type Desktop, type Overlay, type Shared, type Trash, type Undo } from './app/shared'
+import { DataProvider, useData } from './app/data'
+import { ScreenProvider, useScreen, useShared } from './app/screen'
+import { sizeKey, type Trash, type Undo } from './app/shared'
 import { shortcut } from './app/shortcuts'
 import {
   clamp,
@@ -82,33 +71,29 @@ import { useKeyboard } from './app/useKeyboard'
 import { appList } from './app/list'
 
 export function App() {
-  const [unordered, setAccounts] = useState<Account[] | null>(null)
-  const [folders, setFolders] = useState<Record<string, Folder[]>>({})
-  const [foldersLoaded, setFoldersLoaded] = useState(false)
-  const [unread, setUnread] = useState<Record<string, number>>({})
-  // Unread feed items, in all feeds (INBOX) and in each, by its ID.
-  const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
-  const [draftCounts, setDraftCounts] = useState<Record<string, number>>({})
-  // The conversations each account's drafts answer, by the Message-IDs they answer and the host's thread ID: the list marks them.
-  const [draftReplies, setDraftReplies] = useState<Record<string, DraftReply[]>>({})
-  // Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list.
-  const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
-  const [settings, setSettings] = useState<Settings>({})
-  const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
-  /** A shortcut's first key, for the hints beside what it does. */
-  const k = (id: string) => keymap[id]?.[0]
+  return (
+    <DataProvider>
+      <ScreenProvider>
+        <Main />
+      </ScreenProvider>
+    </DataProvider>
+  )
+}
+
+function Main() {
+  const {
+    accounts, setAccounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies,
+    settings, setSettings, saveSettings, keymap, k, desktop, identities, refreshIdentities,
+    unread, feedUnread, draftCounts, splitUnread, refreshUnread, scheduled, keptDrafts, reminders,
+    refreshScheduled, outbox, refreshOutbox, setDesktop, toast, setToast, notify,
+  } = useData()
+  const { overlay, setOverlay, openSettings, undoLast } = useScreen()
+  const shared = useShared()
   /** A hint at the window's foot: the first key of each shortcut, and what they do; nothing if none has a key. */
   const hint = (label: string, ...ids: string[]) => {
     const keys = ids.map(k).filter((key) => key !== undefined)
     return keys.length > 0 && <span>{keys.map((key) => <kbd key={key}>{key}</kbd>).flatMap((el, i) => (i ? [' ', el] : [el]))} {label}</span>
   }
-  const [settingsLoaded, setSettingsLoaded] = useState(false)
-  // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
-  const accountOrder = settings.sidebar?.accounts
-  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  // Every component below renders again in the language set.
-  useLanguage()
-  useEffect(() => setLanguage(settings.language), [settings.language])
   // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
@@ -128,13 +113,6 @@ export function App() {
   const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
   // The sidebar dragged down to its icons.
   const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
-  const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true })
-  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
-  const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
-  const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
-  const [reminders, setReminders] = useState<Reminder[]>([])
-  const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
   const [searchText, setSearchText] = useState<string | null>(null)
   // Whether AI is turning words typed after ? into a search.
@@ -147,7 +125,6 @@ export function App() {
   const [arrived, setArrived] = useState(!focusedWindow)
   const [lone, setLone] = useState(false)
   const loneOpened = useRef(false)
-  const [overlay, setOverlay] = useState<Overlay>(null)
   // The tour taken: of the window, which the first account's inbox starts with, of AI, or of a part of the app; each is in ⌘K (`TOURS`).
   const [touring, setTouring] = useState<TourName | null>(null)
   const tourState = useRef({ calendars: 0, contacts: null as number | null, contactFilter: '', search: '', searches: 0 })
@@ -158,26 +135,16 @@ export function App() {
     search: () => tourState.current.search,
     searches: () => tourState.current.searches,
   }
-  const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   // Whether the composer has a contact group's people to move to Bcc, and how often ⌘K → Move to Bcc was asked.
   const [exposed, setExposed] = useState(false)
   const [bccRequest, setBccRequest] = useState(0)
-  const [bodies] = useState(bodyStore)
   const [safetyVersion, setSafetyVersion] = useState(0)
   // The conversation the pointer is on, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
   // The first key of a sequence pressed, such as G, while the next is awaited.
   const sequence = useRef<string | null>(null)
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const undos = useRef<Undo[]>([])
   const reader = useRef<ReaderControl | null>(null)
   const commandsRef = useRef<Command[]>([])
-
-  const notify = useCallback((text: string, undo = false, duration = 3500) => {
-    setToast({ text, undo })
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), duration)
-  }, [])
 
   // The list of mail shown, the conversation selected in it, and the one read.
   const {
@@ -216,8 +183,7 @@ export function App() {
     check,
     extend,
     onCheck,
-  } = useMailList({ accounts, settings, view, search, notify })
-  const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
+  } = useMailList({ view, search })
   const appearance = settings.appearance ?? {}
   // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
   const openedOut = useOpenedOut({
@@ -233,11 +199,10 @@ export function App() {
   const latestView = useRef(viewKey)
   latestView.current = viewKey
 
-  // What every part of the screen is handed; the calendar and Tasks take the place of the list, and of each other.
-  const shared: Shared = { accounts, settings, setSettings, saveSettings, notify, setOverlay, openSettings, remember, k }
-  const calendar = useCalendar({ ...shared, viewKey, leave: () => (setReading(false), tasks.close()) })
-  const tasks = useTasks({ ...shared, viewKey, leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
-  const booking = useBooking(shared)
+  // The calendar and Tasks take the place of the list, and of each other.
+  const calendar = useCalendar({ viewKey, leave: () => (setReading(false), tasks.close()) })
+  const tasks = useTasks({ viewKey, leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
+  const booking = useBooking()
   const { calendarOn, calendarOpen, calendarView, dayShown, setDayShown } = calendar
   const { tasksOn, tasksOpen, tasksView, taskData } = tasks
   const { bookable } = booking
@@ -251,15 +216,6 @@ export function App() {
     },
     [openThread?.id],
   )
-  const nameOf = (id?: string) => {
-    const account = accounts?.find((a) => a.id === id)
-    return account ? accountName(account) : ''
-  }
-  const roleOf = (accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null
-  const folderLabelOf = (accountId: string, path: string) => {
-    const folder = folders[accountId]?.find((f) => f.path === path)
-    return folder ? folderName(folder) : path
-  }
   const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
   // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
@@ -301,61 +257,10 @@ export function App() {
   /** The account a message would be written from: the one shown, or the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
-  /** Lists every account's folders again, and resolves to them, by account. */
-  const refreshFolders = useCallback(async () => {
-    const result = await call('GET /api/folders')
-    const listed = Object.fromEntries(result.flatMap((r) => ('folders' in r ? [[r.accountId, r.folders] as const] : [])))
-    setFolders(listed)
-    setFoldersLoaded(true)
-    result.forEach((r) => 'error' in r && notify(`${r.email}: ${r.error}`))
-    return listed
-  }, [notify])
-
-  // A shared mailbox whose mail Exchange sends only on its behalf, said once, as the first message goes that way.
-  const sendingOnBehalf = useRef<Map<string, string | undefined> | null>(null)
-  useEffect(() => {
-    if (!accounts) return
-    const was = sendingOnBehalf.current
-    sendingOnBehalf.current = new Map(accounts.map((a) => [a.id, a.sendsOnBehalf]))
-    for (const a of accounts)
-      if (was?.has(a.id) && a.sendsOnBehalf && !was.get(a.id))
-        notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
-  }, [accounts])
-
-  const refreshAccounts = useCallback(async () => {
-    try {
-      setAccounts(await call('GET /api/accounts'))
-      await refreshFolders()
-    } catch (e) {
-      // There will be nothing more to show, so the splash makes way for why.
-      hideSplash()
-      notify((e as Error).message)
-    }
-  }, [notify, refreshFolders])
-
-  // What each account can send from; Gmail's addresses come from the server, and with them the signatures Gmail has,
-  // which may have changed the ones kept here.
-  const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
-  const hasGoogle = useRef(false)
-  hasGoogle.current = Boolean(accounts?.some((a) => a.kind === 'google'))
-  const refreshIdentities = useCallback(() => {
-    call('GET /api/identities')
-      .then(async (found) => {
-        setIdentities(found)
-        if (!hasGoogle.current) return
-        const { signatures } = await call('GET /api/settings')
-        setSettings((before) => ({ ...before, signatures }))
-      })
-      .catch(() => {})
-  }, [])
-
   // Where the list keeps its room beside the person panel, the panel shows the people of the conversation selected; a feed's
   // item has nobody to show.
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const people = usePeople({
-    ...shared,
-    identities,
-    accountIds: accounts?.map((a) => a.id).join(' ') ?? null,
     inContacts,
     elsewhere,
     openThread,
@@ -368,9 +273,7 @@ export function App() {
     searchFor,
     showView: () => setView({}),
     openFrom,
-    bodies,
     quickLook: (summary, index) => quickLook(summary, index),
-    canQuickLook: desktop.quickLook,
     trust,
     dropMail: (ids) => {
       setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
@@ -379,38 +282,6 @@ export function App() {
     reload: () => latestLoad.current('merge'),
   })
   const { isMe, personThread, shownPerson, personVisible } = people
-
-  const refreshScheduled = useCallback(() => {
-    call('GET /api/scheduled')
-      .then(setScheduled)
-      .catch(() => {})
-    call('GET /api/kept')
-      .then(setKeptDrafts)
-      .catch(() => {})
-    call('GET /api/reminders')
-      .then(setReminders)
-      .catch(() => {})
-  }, [])
-
-  const refreshOutbox = useCallback(() => {
-    call('GET /api/outbox')
-      .then(setOutbox)
-      .catch(() => {})
-  }, [])
-
-  const refreshMuted = useCallback(() => {
-    call('GET /api/muted')
-      .then(setMuted)
-      .catch(() => {})
-  }, [])
-
-  const refreshUnread = useCallback(() => {
-    call('GET /api/unread')
-      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
-      .catch(() => {})
-  }, [])
-
-  const countUnread = useCallback((accountId: string, by: number) => setUnread((u) => ({ ...u, [accountId]: Math.max(0, (u[accountId] ?? 0) + by) })), [])
 
   // What is being written, and sent.
   const {
@@ -440,11 +311,6 @@ export function App() {
     editScheduled,
     closeComposer,
   } = useCompose({
-    ...shared,
-    forget: (undo) => (undos.current = undos.current.filter((u) => u !== undo)),
-    identities,
-    bodies,
-    canOpenWindows: desktop.windows,
     writingAccount,
     current,
     openThread,
@@ -453,8 +319,6 @@ export function App() {
     viewRole,
     latestLoad,
     load,
-    refreshScheduled,
-    refreshUnread,
     setMessages,
     askConversation: () => setConversationAsked((n) => n + 1),
     askSizes: () => askSizes((n) => n + 1),
@@ -478,27 +342,8 @@ export function App() {
   useEffect(() => focusBack(), [])
 
   useEffect(() => {
-    refreshAccounts()
-    refreshUnread()
-    refreshScheduled()
-    refreshMuted()
-    refreshOutbox()
-    call('GET /api/settings')
-      .then(setSettings)
-      .catch(() => {})
-      .finally(() => setSettingsLoaded(true))
-    call('GET /api/desktop')
-      .then(setDesktop)
-      .catch(() => {})
     refreshTemplates()
-  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
-
-  // Which accounts there are: a label or color changed leaves the list as it is.
-  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
-
-  useEffect(() => {
-    if (accountIds) refreshIdentities()
-  }, [accountIds, refreshIdentities])
+  }, [])
 
   // An account removed takes its view with it; the feeds are no account. Without All accounts, the first account's inbox
   // stands in for theirs.
@@ -532,11 +377,9 @@ export function App() {
   }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
 
   useServerEvents({
-    accounts, settingsLoaded, foldersLoaded, writeTo, openLink, replyFromNotification, runCommand, sendLater,
-    openWindow, send, viewRole, load, setDesktop, notify, bodies, setSafetyVersion, refreshUnread, reading,
-    setConversationAsked, listKept, search, setOverlay, setReading, openMail, calendar, tasks, inboxFor,
-    pendingOpen, setSearch, setSearchText, setView, people, refreshScheduled, refreshOutbox, refreshAccounts,
-    refreshFolders, booking,
+    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, viewRole, load,
+    setSafetyVersion, reading, setConversationAsked, listKept, search, setReading, openMail, calendar, tasks,
+    inboxFor, pendingOpen, setSearch, setSearchText, setView, people, booking,
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
@@ -565,20 +408,6 @@ export function App() {
     bodies.ahead(near.flatMap((t) => (t && !t.latest.draft ? t.messages.filter((m) => !m.seen || m === t.latest) : [])))
   }
   useEffect(fetchAhead, [threads, index, bodies])
-
-  function remember(undo: Undo) {
-    undos.current = [...undos.current.slice(-19), undo]
-  }
-
-  async function undoLast() {
-    const undo = undos.current.pop()
-    if (!undo) return notify(t('Nothing to undo'))
-    try {
-      await undo.run()
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
 
   /** Opens the conversation at a place in the list, at `at`, one of its messages, or else where it would. */
   function open(i: number, at?: string) {
@@ -687,34 +516,18 @@ export function App() {
 
   // Mail as files: printed, saved, and imported.
   const { quickLook, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput } = useMailFiles({
-    notify,
     openThread,
     openConversation,
     reader,
-    bodies,
-    canSaveAll: desktop.saveAll,
     view,
-    folders,
-    refreshFolders,
     show,
     reload: () => latestLoad.current('merge'),
-    clearToast: () => setToast(null),
   })
-
-  function saveSettings(changes: Partial<Settings>) {
-    setSettings((s) => ({ ...s, ...changes }))
-    call('POST /api/settings', changes).catch((e) => notify(e.message))
-  }
 
   // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
   useEffect(() => {
     if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
   }, [touring])
-
-  /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
-  function openSettings(section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) {
-    setOverlay({ name: 'settings', section, start })
-  }
 
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = settingsActions({
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
@@ -762,17 +575,6 @@ export function App() {
     openRowMenu,
     feedsCannot,
   } = useTriage({
-    ...shared,
-    folders,
-    refreshFolders,
-    refreshUnread,
-    countUnread,
-    setDraftCounts,
-    setDraftReplies,
-    refreshMuted,
-    muted,
-    draftReplies,
-    scheduled,
     view,
     viewRole,
     viewKey,
@@ -791,11 +593,6 @@ export function App() {
     setReading,
     openThread,
     openConversation,
-    isOwn,
-    roleOf,
-    nameOf,
-    bodies,
-    canOpen: desktop,
     open,
     taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
     unfollow: (ids) => feedOps.confirmUnfollow(ids),
@@ -899,14 +696,10 @@ export function App() {
 
   // Saved searches, and the splits of the inbox they make.
   const { searches, shownSaved, saveSearches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, makeSplit, doneWithAll, saveSearch, openSaved, filterIn, whereOf, commands: searchCommands } = useSearches({
-    ...shared,
-    folders,
     view,
     setView,
     search,
     searchText,
-    settingsLoaded,
-    refreshUnread,
     show,
     leave: () => (setReading(false), calendar.close()),
     searchFor,

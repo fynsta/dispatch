@@ -6,14 +6,12 @@ import {
   FEEDS,
   formatPerson,
   itemOf,
-  type Account,
   type AddressBook,
   type ContactGroup,
   type Correspondent,
   type Cursor,
   type DirectoryPerson,
   type Draft,
-  type Identity,
   type Moved,
   type Page,
   type Person,
@@ -23,7 +21,6 @@ import {
   type Summary,
 } from '../api'
 import { forgetGroups, loadGroups } from '../compose/AddressInput'
-import type { Bodies } from '../mail/bodies'
 import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../people/Contacts'
 import { blankDraft } from '../compose/drafts'
 import type { ContactPlace, NewContactFields } from '../people/NewContact'
@@ -31,7 +28,9 @@ import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
 import type { Thread } from '../mail/threads'
-import { idsOf, KIND_NAMES, type Shared } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
+import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
 
 /** Someone a directory has, as People lists them: no mail with them yet, and no saved contact. */
@@ -57,14 +56,6 @@ const fromDirectory = (p: DirectoryPerson): Correspondent => ({
  * `openThread` is the conversation read, `listThread` the one selected where the list leaves the panel room beside it.
  */
 export function usePeople({
-  accounts,
-  settings,
-  setSettings,
-  notify,
-  setOverlay,
-  remember,
-  identities,
-  accountIds,
   inContacts,
   elsewhere,
   openThread,
@@ -77,16 +68,11 @@ export function usePeople({
   searchFor,
   showView,
   openFrom,
-  bodies,
   quickLook,
-  canQuickLook,
   trust,
   dropMail,
   reload,
-}: Shared & {
-  identities: Record<string, Identity[]>
-  /** Which accounts there are, as a string that changes as they do; null before they are listed. */
-  accountIds: string | null
+}: {
   inContacts: boolean
   elsewhere: boolean
   openThread: Thread | null
@@ -101,14 +87,17 @@ export function usePeople({
   showView: () => void
   /** A message's conversation, found by the search `query` from All accounts, so U goes back to that. */
   openFrom: (m: Summary, query: string) => void
-  bodies: Bodies
   quickLook: (summary: Summary, index: number) => void
-  canQuickLook: boolean
   trust: (address: string) => void
   /** Takes messages out of the list, and the reader off a conversation with any of them. */
   dropMail: (ids: Set<string>) => void
   reload: () => void
 }) {
+  const { accounts, settings, setSettings, notify, identities, desktop, bodies } = useData()
+  const { setOverlay, remember } = useScreen()
+  /** Which accounts there are, as a string that changes as they do; null before they are listed. */
+  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+  const canQuickLook = desktop.quickLook
   // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
   // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)

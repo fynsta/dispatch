@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { call, itemOf, type Draft, type Identity, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
-import type { Bodies } from '../mail/bodies'
+import { call, itemOf, type Draft, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
 import { t } from '../i18n'
@@ -9,7 +8,9 @@ import { groupOf, loadGroupAddresses } from '../people/groups'
 import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Thread } from '../mail/threads'
-import { oldestFirst, timeOf, type Shared, type Undo } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
+import { oldestFirst, timeOf, type Undo } from './shared'
 
 /**
  * A message being written in the composer, with what went wrong sending it, and a forward's files on their way; `thread`
@@ -32,15 +33,6 @@ type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; 
  * has, or later, with what was sent shown in its conversation until its copy in Sent is there.
  */
 export function useCompose({
-  accounts,
-  settings,
-  notify,
-  setOverlay,
-  remember,
-  forget,
-  identities,
-  bodies,
-  canOpenWindows,
   writingAccount,
   current,
   openThread,
@@ -49,18 +41,10 @@ export function useCompose({
   viewRole,
   latestLoad,
   load,
-  refreshScheduled,
-  refreshUnread,
   setMessages,
   askConversation,
   askSizes,
-}: Shared & {
-  /** Takes back what Z would undo, once it can no longer be undone. */
-  forget: (undo: Undo) => void
-  identities: Record<string, Identity[]>
-  bodies: Bodies
-  /** Whether the Mac app gives a draft a window of its own. */
-  canOpenWindows: boolean
+}: {
   /** The account a message would be written from: the one shown, or the first. */
   writingAccount: () => string | undefined
   /** The conversation read, or else the one selected, which R, A and F answer. */
@@ -71,14 +55,16 @@ export function useCompose({
   viewRole: string | null
   latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
   load: () => void
-  refreshScheduled: () => void
-  refreshUnread: () => void
   setMessages: Dispatch<SetStateAction<Summary[]>>
   /** Asks for the open conversation again, as once a draft in it was sent. */
   askConversation: () => void
   /** Asks again how many messages each conversation has, as once a reply has gone. */
   askSizes: () => void
 }) {
+  const { accounts, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
+  const { setOverlay, remember, forget } = useScreen()
+  /** Whether the Mac app gives a draft a window of its own. */
+  const canOpenWindows = desktop.windows
   const [composing, setComposing] = useState<Composing | null>(null)
   const composingNow = useRef(composing)
   composingNow.current = composing

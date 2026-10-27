@@ -1,13 +1,12 @@
 import { useRef, type RefObject } from 'react'
-import { apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
-import type { Bodies } from '../mail/bodies'
+import { apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Summary } from '../api'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { pdfName, printDocument } from '../mail/print'
 import type { ReaderControl } from '../mail/Reader'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
-import type { Shared } from './shared'
+import { useData } from './data'
 
 const isFeed = (t: Thread) => t.accountId === FEEDS
 
@@ -16,34 +15,26 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  * files of mail into the folder shown.
  */
 export function useMailFiles({
-  notify,
   openThread,
   openConversation,
   reader,
-  bodies,
-  canSaveAll,
   view,
-  folders,
-  refreshFolders,
   show,
   reload,
-  clearToast,
-}: Pick<Shared, 'notify'> & {
+}: {
   openThread: Thread | null
   openConversation: Summary[] | null
   reader: RefObject<ReaderControl | null>
-  bodies: Bodies
-  /** Whether the Mac app saves all of a message's attachments into one folder it asks for. */
-  canSaveAll?: boolean
   view: View
-  folders: Record<string, Folder[]>
-  refreshFolders: () => Promise<Record<string, Folder[]>>
   /** A view picked, which ends a search. */
   show: (view: View) => void
   /** Loads the list again, keeping what is below its newest page. */
   reload: () => void
-  clearToast: () => void
 }) {
+  const { notify, bodies, desktop, folders, refreshFolders, setToast } = useData()
+  /** Whether the Mac app saves all of a message's attachments into one folder it asks for. */
+  const canSaveAll = desktop.saveAll
+  const clearToast = () => setToast(null)
   async function quickLook(summary: Summary, index: number) {
     try {
       await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })

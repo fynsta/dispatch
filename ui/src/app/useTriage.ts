@@ -9,14 +9,9 @@ import {
   shownColor,
   type Answer,
   type DraftReply,
-  type Folder,
   type MailingList,
-  type Muted,
-  type Person,
-  type Scheduled,
   type Summary,
 } from '../api'
-import type { Bodies } from '../mail/bodies'
 import { folderName, GMAIL_OWN, mayIn } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { shown } from '../keys'
@@ -25,7 +20,9 @@ import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { describe, snoozeChoices } from '../times'
-import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Shared, type Undo } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
+import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
 import type { Hold } from './useMailList'
 import { hostOf } from '../mail/reading'
 
@@ -41,22 +38,6 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  * open one with its whole `openConversation`.
  */
 export function useTriage({
-  accounts,
-  settings,
-  notify,
-  setOverlay,
-  remember,
-  k,
-  folders,
-  refreshFolders,
-  refreshUnread,
-  countUnread,
-  setDraftCounts,
-  setDraftReplies,
-  refreshMuted,
-  muted,
-  draftReplies,
-  scheduled,
   view,
   viewRole,
   viewKey,
@@ -75,27 +56,10 @@ export function useTriage({
   setReading,
   openThread,
   openConversation,
-  isOwn,
-  roleOf,
-  nameOf,
-  bodies,
-  canOpen,
   open,
   taskFrom,
   unfollow,
-}: Shared & {
-  folders: Record<string, Folder[]>
-  refreshFolders: () => Promise<Record<string, Folder[]>>
-  refreshUnread: () => void
-  /** Changes an account's unread count in the sidebar at once, by `by`, until the server's count comes. */
-  countUnread: (accountId: string, by: number) => void
-  /** What each account has in Drafts, and the conversations those drafts answer, as the sidebar and the list show them. */
-  setDraftCounts: Dispatch<SetStateAction<Record<string, number>>>
-  setDraftReplies: Dispatch<SetStateAction<Record<string, DraftReply[]>>>
-  refreshMuted: () => void
-  muted: Muted[]
-  draftReplies: Record<string, DraftReply[]>
-  scheduled: Scheduled
+}: {
   view: View
   viewRole: string | null
   viewKey: string
@@ -117,18 +81,16 @@ export function useTriage({
   setReading: Dispatch<SetStateAction<boolean>>
   openThread: Thread | null
   openConversation: Summary[] | null
-  isOwn: (p: Person) => boolean
-  roleOf: (accountId: string, path: string) => string | null
-  nameOf: (accountId?: string) => string
-  bodies: Bodies
-  /** Whether the Mac app opens pages, behind Dispatch where asked, and saves mail dragged out to the Finder by this key. */
-  canOpen: { open: boolean; filesKey?: string }
   /** Opens the conversation at a place in the list. */
   open: (i: number) => void
   /** T: a task from a conversation, where Tasks are on. */
   taskFrom?: (thread: Thread) => void
   unfollow: (ids: string[]) => void
 }) {
+  const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
+  const { setOverlay, remember } = useScreen()
+  /** Whether the Mac app opens pages, behind Dispatch where asked, and saves mail dragged out to the Finder by this key. */
+  const canOpen = desktop
   // The list an action was just confirmed for, which it then acts on without asking again.
   const asked = useRef<Thread[] | null>(null)
   /** Whether `list` is everything ⌘A picked, which is asked about first: `run` does it once confirmed. */

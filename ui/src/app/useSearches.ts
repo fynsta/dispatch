@@ -1,12 +1,13 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
-import { accountName, call, CONTACTS, FEEDS, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
+import { accountName, call, CONTACTS, FEEDS, type Cursor, type Page, type SavedSearch, type Summary } from '../api'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
 import type { View } from '../mail/Sidebar'
 import { threadsOf, type Thread } from '../mail/threads'
-import type { Shared } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
 
 /**
  * Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K. Those that split an inbox take what they
@@ -14,32 +15,19 @@ import type { Shared } from './shared'
  * `splitShown` the one whose list shows.
  */
 export function useSearches({
-  accounts,
-  settings,
-  setSettings,
-  saveSettings,
-  notify,
-  setOverlay,
-  k,
-  folders,
   view,
   setView,
   search,
   searchText,
-  settingsLoaded,
-  refreshUnread,
   show,
   leave,
   searchFor,
   markDone,
-}: Shared & {
-  folders: Record<string, Folder[]>
+}: {
   view: View
   setView: Dispatch<SetStateAction<View>>
   search: string
   searchText: string | null
-  settingsLoaded: boolean
-  refreshUnread: () => void
   /** A view picked, which ends a search. */
   show: (view: View) => void
   /** Makes way for a list: the conversation read, and the calendar. */
@@ -47,6 +35,8 @@ export function useSearches({
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
 }) {
+  const { accounts, settings, setSettings, saveSettings, notify, k, folders, settingsLoaded, refreshUnread } = useData()
+  const { setOverlay } = useScreen()
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
   const inFeeds = view.account === FEEDS

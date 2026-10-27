@@ -1,13 +1,13 @@
 import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 import type { ServerEvent as Event } from '../../../server/events.js'
-import { events, type Account, type Draft } from '../api'
+import { events, type Draft } from '../api'
 import { t } from '../i18n'
 import { shown } from '../keys'
-import type { Bodies } from '../mail/bodies'
 import type { View } from '../mail/Sidebar'
 import { askGroupAddressesAgain } from '../people/groups'
-import type { Desktop, Overlay } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
 import { useBooking } from './useBooking'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
@@ -21,12 +21,12 @@ export type ServerEvent = Event<Draft>
 /** What the server tells, done once the window is ready for it: links and replies from the Mac app wait for the accounts. */
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
-    accounts, settingsLoaded, foldersLoaded, writeTo, openLink, replyFromNotification, runCommand, sendLater,
-    openWindow, send, viewRole, load, setDesktop, notify, bodies, setSafetyVersion, refreshUnread, reading,
-    setConversationAsked, listKept, search, setOverlay, setReading, openMail, calendar, tasks, inboxFor,
-    pendingOpen, setSearch, setSearchText, setView, people, refreshScheduled, refreshOutbox, refreshAccounts,
-    refreshFolders, booking
+    writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send, viewRole, load,
+    setSafetyVersion, reading, setConversationAsked, listKept, search, setReading, openMail, calendar, tasks,
+    inboxFor, pendingOpen, setSearch, setSearchText, setView, people, booking,
   } = scope
+  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders } = useData()
+  const { setOverlay } = useScreen()
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
@@ -118,9 +118,6 @@ export function useServerEvents(scope: UseServerEventsScope) {
 }
 
 export type UseServerEventsScope = {
-  accounts: Account[] | null
-  settingsLoaded: boolean
-  foldersLoaded: boolean
   writeTo: ReturnType<typeof useCompose>['writeTo']
   openLink: (url: string) => void
   replyFromNotification: ReturnType<typeof useCompose>['replyFromNotification']
@@ -130,16 +127,11 @@ export type UseServerEventsScope = {
   send: ReturnType<typeof useCompose>['send']
   viewRole: string | null
   load: ReturnType<typeof useMailList>['load']
-  setDesktop: React.Dispatch<React.SetStateAction<Desktop>>
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  bodies: Bodies
   setSafetyVersion: React.Dispatch<React.SetStateAction<number>>
-  refreshUnread: () => void
   reading: ReturnType<typeof useMailList>['reading']
   setConversationAsked: ReturnType<typeof useMailList>['setConversationAsked']
   listKept: boolean
   search: string
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
   setReading: ReturnType<typeof useMailList>['setReading']
   openMail: (messageId: string, accountId?: string, split?: string) => void
   calendar: ReturnType<typeof useCalendar>
@@ -150,9 +142,5 @@ export type UseServerEventsScope = {
   setSearchText: React.Dispatch<React.SetStateAction<string | null>>
   setView: React.Dispatch<React.SetStateAction<View>>
   people: ReturnType<typeof usePeople>
-  refreshScheduled: () => void
-  refreshOutbox: () => void
-  refreshAccounts: () => Promise<void>
-  refreshFolders: () => Promise<unknown>
   booking: ReturnType<typeof useBooking>
 }

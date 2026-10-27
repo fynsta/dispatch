@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { call, type BookingLink, type BookingState } from '../api'
 import { locale, t } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import type { Shared } from './shared'
+import { useData } from './data'
+import { useScreen } from './screen'
 
 /**
  * Booking time, once Dispatch has a server people book through (see AVAILABILITY.md); nothing of it shows before.
  * `bookable` is the state while booking is available; `shareRequest` counts ⌘K → Share availability, for the composer.
  */
-export function useBooking({ notify, setOverlay, openSettings }: Pick<Shared, 'notify' | 'setOverlay' | 'openSettings'>) {
+export function useBooking() {
+  const { notify } = useData()
+  const { setOverlay, openSettings } = useScreen()
   const [booking, setBooking] = useState<BookingState | null>(null)
   const [shareRequest, setShareRequest] = useState(0)
   const refreshBooking = () =>
