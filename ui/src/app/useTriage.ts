@@ -1,6 +1,7 @@
 import { useRef, useState, type Dispatch, type DragEvent, type RefObject, type SetStateAction } from 'react'
 import {
   api,
+  call,
   displayName,
   emlUrl,
   FEEDS,
@@ -469,7 +470,7 @@ export function useTriage({
   /** A web page in the browser: in the Mac app behind Dispatch, where Settings → Views has feeds' pages open so. */
   function openPage(url: string, behind = settings.feedsBehind === true) {
     if (!canOpen.open) return void window.open(url, '_blank', 'noopener,noreferrer')
-    api('open', { url, behind }).catch((e) => notify(e.message))
+    call('POST /api/open', { url, behind }).catch((e) => notify(e.message))
   }
 
   /** ⇧O: the pages feed items are about, in the browser, behind Dispatch where it says what opened; and for mail, the page

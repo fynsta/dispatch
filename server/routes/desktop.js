@@ -10,7 +10,7 @@ import { perAccount } from './shared.js'
 
 /**
  * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.
- * @param {any} app
+ * @param {import('../api/desktop.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function desktopRoutes(app, { broadcast, desktop, filesKey, tell, unreadCounts, withTaskMail }) {

@@ -12,6 +12,7 @@ export type { Account, Certificate, Discovery, Identity, KeychainIdentity, NewAc
 export type { AiProvider, AiState, StreamPart } from '../../server/api/ai.js'
 export type { CalendarEvent, CalendarInfo, EventDraft, Invite, Occurrence } from '../../server/api/calendar.js'
 export type { Attachment, Draft, KeptDraft, Outbox, Saved, Template, TemplateInfo } from '../../server/api/compose.js'
+export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
 export type { Feed, Imported } from '../../server/api/feeds.js'
 export type { Reminder, Scheduled } from '../../server/api/later.js'
 export type { BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'

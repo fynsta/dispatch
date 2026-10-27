@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { api, apiFile, attachmentUrl, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
+import { api, apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Folder, type Summary } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
@@ -46,7 +46,7 @@ export function useMailFiles({
 }) {
   async function quickLook(summary: Summary, index: number) {
     try {
-      await api('quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
+      await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
     } catch (e) {
       notify((e as Error).message)
     }

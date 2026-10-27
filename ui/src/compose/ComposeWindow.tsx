@@ -21,7 +21,7 @@ export function ComposeWindow({ id }: { id: string }) {
   const [closeRequest, setCloseRequest] = useState(0)
 
   useEffect(() => {
-    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), call('GET /api/accounts'), call('GET /api/settings')])
+    Promise.all([call('GET /api/windows/:id', { id }), call('GET /api/accounts'), call('GET /api/settings')])
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)
@@ -45,7 +45,7 @@ export function ComposeWindow({ id }: { id: string }) {
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])
 
-  const done = (body: { draft?: Draft; at?: string }) => api(`windows/${encodeURIComponent(id)}/close`, body).catch((e) => setFailed((e as Error).message))
+  const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))
 
   async function saveTemplate(name: string, draft: Draft) {
     const saved = await api<TemplateInfo>('templates', { name, draft })

@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { api, call, type Account, type Settings, type Updates } from '../api'
+import { call, type Account, type Settings } from '../api'
 import { phrase, t } from '../i18n'
 import { system } from '../platform'
 import type { AccountChanges } from '../settings/AccountSettings'
@@ -19,7 +19,7 @@ export function settingsActions(scope: SettingsActionsScope) {
   } = scope
   async function openAtLogin(on: boolean) {
     try {
-      const { login } = await api<{ login: boolean }>('desktop/login', { on })
+      const { login } = await call('POST /api/desktop/login', { on })
       setDesktop((d) => ({ ...d, login }))
     } catch (e) {
       notify((e as Error).message)
@@ -29,7 +29,7 @@ export function settingsActions(scope: SettingsActionsScope) {
   /** Settings → General and ⌘K: look for an update, or restart into the one downloaded. What comes of it arrives as an 'update' event. */
   async function updateDispatch(action: 'check' | 'install') {
     try {
-      const { updates } = await api<{ updates: Updates }>('desktop/updates', { action })
+      const { updates } = await call('POST /api/desktop/updates', { action })
       setDesktop((d) => ({ ...d, updates }))
       if (updates.status === 'current') notify(t('Dispatch is up to date.'))
     } catch (e) {
@@ -39,7 +39,7 @@ export function settingsActions(scope: SettingsActionsScope) {
 
   async function makeDefaultMailApp() {
     try {
-      const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
+      const { mailApp } = await call('POST /api/desktop/mail-app')
       setDesktop((d) => ({ ...d, mailApp }))
       notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t(NOT_YET[system]))
     } catch (e) {

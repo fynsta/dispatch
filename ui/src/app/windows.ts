@@ -1,4 +1,4 @@
-import { api, CONTACTS, FEEDS, query } from '../api'
+import { call, CONTACTS, FEEDS, query } from '../api'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
@@ -41,7 +41,7 @@ export function windowLinks({
 
   /** Another main window, at `link`, or at the inbox without one. */
   function newWindow(link?: string) {
-    api('windows/main', link ? { link } : {}).catch((e) => notify((e as Error).message))
+    call('POST /api/windows/main', link ? { link } : {}).catch((e) => notify((e as Error).message))
   }
 
   const addressOf = (accountId: string) => accounts?.find((a) => a.id === accountId)?.email

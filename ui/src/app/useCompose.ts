@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
+import { api, call, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
@@ -234,7 +234,7 @@ export function useCompose({
 
   /** A draft in a window of its own, beside this one, with what went wrong sending it; here, if it cannot have one. */
   function openWindow(draft: Draft, error?: string) {
-    api('windows', { draft, ...(error && { error }) }).catch(() => keepAside(draft, error))
+    call('POST /api/windows', { draft, ...(error && { error }) }).catch(() => keepAside(draft, error))
   }
 
   const refreshTemplates = useCallback(() => {

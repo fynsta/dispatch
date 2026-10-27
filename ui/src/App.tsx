@@ -406,8 +406,8 @@ export function App() {
   }, [])
 
   const refreshUnread = useCallback(() => {
-    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; drafts?: Record<string, number>; replies?: Record<string, DraftReply[]>; feeds?: Record<string, number> }>('unread')
-      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setDraftCounts(r.drafts ?? {}), setDraftReplies(r.replies ?? {}), setFeedUnread(r.feeds ?? {})))
+    call('GET /api/unread')
+      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
       .catch(() => {})
   }, [])
 
@@ -468,7 +468,7 @@ export function App() {
   useEffect(() => {
     if (!desktop.handoff) return
     const tell = () => {
-      if (document.hasFocus()) api('reading', handedOff ? { accountId: handedOff.accountId, messageId: handedOff.messageId } : {}).catch(() => {})
+      if (document.hasFocus()) call('POST /api/reading', handedOff ? { accountId: handedOff.accountId, messageId: handedOff.messageId } : {}).catch(() => {})
     }
     tell()
     window.addEventListener('focus', tell)
@@ -488,7 +488,7 @@ export function App() {
       .then(setSettings)
       .catch(() => {})
       .finally(() => setSettingsLoaded(true))
-    api<Desktop>('desktop')
+    call('GET /api/desktop')
       .then(setDesktop)
       .catch(() => {})
     refreshTemplates()
