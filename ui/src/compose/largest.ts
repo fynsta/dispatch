@@ -2,7 +2,7 @@
  * How large a message's files may be: what they come to, and how much the account's server takes, so the composer can say
  * before sending that they are too many, rather than the server once the Undo is gone.
  */
-import { api, type Attachment } from '../api'
+import { call, type Attachment } from '../api'
 import { locale, t } from '../i18n'
 
 const MB = 1_000_000
@@ -29,7 +29,7 @@ export function size(bytes: number) {
 
 /** The largest message, in bytes as it goes, the account's server takes; null where it doesn't say or can't be asked. */
 export const largestOf = (accountId: string) =>
-  api<{ largest: number | null }>(`accounts/${encodeURIComponent(accountId)}/largest`).then(
+  call('GET /api/accounts/:id/largest', { id: accountId }).then(
     (r) => r.largest,
     () => null,
   )

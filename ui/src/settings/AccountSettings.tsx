@@ -1,7 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
-import { api, COLORS, hueOf, shortName, type Account } from '../api'
+import { call, COLORS, hueOf, shortName, type Account } from '../api'
 import { Confirm } from '../components/Confirm'
 import { t } from '../i18n'
 import { AccountBadge } from '../mail/Sidebar'
@@ -28,7 +28,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
     setAdding(true)
     setError('')
     try {
-      await api(`accounts/${account.id}/shared`, { email: address.trim() })
+      await call('POST /api/accounts/:id/shared', { id: account.id }, { email: address.trim() })
       setAddress('')
       setNeedsAccess(false)
       onChanged()

@@ -3,8 +3,13 @@ import { XMLParser } from 'fast-xml-parser'
 import { computer } from '../system.js'
 import { phrase, t } from '../words.js'
 
+/** @typedef {import('../api/accounts.js').Discovery} Discovery */
+
+/** @type {Discovery} */
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
+/** @type {Discovery} */
 const MICROSOFT_WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
+/** @type {Discovery} */
 const MICROSOFT_PERSONAL = { ...MICROSOFT_WORK, smtp: { host: 'smtp-mail.outlook.com', port: 587 } }
 const MICROSOFT_PERSONAL_DOMAINS = ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.de', 'hotmail.de']
 
@@ -13,7 +18,10 @@ export const isPersonalMicrosoft = (email) => MICROSOFT_PERSONAL_DOMAINS.include
 export const microsoftServers = (email) => (isPersonalMicrosoft(email) ? MICROSOFT_PERSONAL : MICROSOFT_WORK)
 export const googleServers = () => GOOGLE
 
-/** How to sign in to `email`: Google or Microsoft by their domain or mail servers, otherwise a password and the host's servers. */
+/**
+ * How to sign in to `email`: Google or Microsoft by their domain or mail servers, otherwise a password and the host's servers.
+ * @returns {Promise<Discovery>}
+ */
 export async function discover(email) {
   const domain = email.trim().split('@')[1]?.toLowerCase()
   if (!domain) throw new Error(t('Enter your full email address.'))
@@ -53,6 +61,7 @@ async function providerServers(domain) {
 
 // Hosts known by their IMAP server: who they are, for the icon that shows, and what their mail apps sign in with when it
 // isn't the password their website takes; `appPassword` where that is a password made for the app.
+/** @type {{ hosts: string[]; service: import('../api/accounts.js').HostService; appPassword?: boolean; note: string; url?: string }[]} */
 const KNOWN_HOSTS = [
   { hosts: ['imap.mail.me.com'], service: { id: 'icloud', name: 'iCloud' }, appPassword: true, note: phrase('iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.'), url: 'https://account.apple.com/' },
   { hosts: ['imap.mail.yahoo.com'], service: { id: 'yahoo', name: 'Yahoo' }, appPassword: true, note: phrase('Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.'), url: 'https://login.yahoo.com/account/security' },

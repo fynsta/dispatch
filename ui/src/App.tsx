@@ -12,6 +12,7 @@ import { bodyStore } from './mail/bodies'
 import {
   accountName,
   api,
+  call,
   CONTACTS,
   events,
   FEEDS,
@@ -324,7 +325,7 @@ export function App() {
 
   const refreshAccounts = useCallback(async () => {
     try {
-      setAccounts(await api<Account[]>('accounts'))
+      setAccounts(await call('GET /api/accounts'))
       await refreshFolders()
     } catch (e) {
       // There will be nothing more to show, so the splash makes way for why.
@@ -339,7 +340,7 @@ export function App() {
   const hasGoogle = useRef(false)
   hasGoogle.current = Boolean(accounts?.some((a) => a.kind === 'google'))
   const refreshIdentities = useCallback(() => {
-    api<Record<string, Identity[]>>('identities')
+    call('GET /api/identities')
       .then(async (found) => {
         setIdentities(found)
         if (!hasGoogle.current) return

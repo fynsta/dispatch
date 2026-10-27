@@ -2,24 +2,11 @@ import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { phrase, t } from '../i18n'
-import { accountName, api, call, type Account } from '../api'
+import { accountName, api, call, type Account, type Discovery, type NewAccount, type Server } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from '../mail/Sidebar'
 import { WelcomeArt } from './Welcome'
 
-type Server = { host: string; port: number }
-/**
- * `note`: what the host takes in place of its usual password, such as an app password (`appPassword`), and where to make
- * it. `service`: who the host is, if Dispatch knows it.
- */
-type Discovery = {
-  kind: Account['kind']
-  imap: Server
-  smtp: Server
-  found?: boolean
-  note?: { note: string; url?: string; appPassword?: boolean }
-  service?: { id: Service; name: string }
-}
 type Step =
   | { name: 'list' }
   | { name: 'email' }
@@ -90,8 +77,9 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   // Waits for the browser sign-in to come back to the app.
   useEffect(() => {
     if (step.name !== 'oauth' || !step.state) return
+    const { state } = step
     const timer = setInterval(async () => {
-      const { status, error, accountId } = await api<{ status: string; error?: string; accountId?: string }>(`oauth/${step.state}`)
+      const { status, error, accountId } = await call('GET /api/oauth/:state', { state })
       if (status === 'waiting') return
       clearInterval(timer)
       if (status === 'done') {
@@ -153,7 +141,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           onBack={back}
           onSubmit={(email) =>
             run(async () => {
-              const discovery = await api<Discovery>('discover', { email })
+              const discovery = await call('POST /api/discover', { email })
               setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
             })
           }
@@ -179,7 +167,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
-                    const { state } = await api<{ state: string }>('oauth', { provider: step.provider, email: step.email })
+                    const { state } = await call('POST /api/oauth', { provider: step.provider, email: step.email })
                     setStep({ ...step, state, error: undefined })
                   })
                 }
@@ -192,7 +180,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       )}
 
       {step.name === 'password' && (
-        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
+        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await call('POST /api/accounts', fields)).id))} />
       )}
 
       {step.name === 'settings' &&
@@ -206,7 +194,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               signature={signatures[editing.id] ?? ''}
               onSave={(changes) => onSave(editing.id, changes)}
               onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
-              onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
+              onRemove={() => run(async () => (await call('DELETE /api/accounts/:id', { id: editing.id }), onChanged(), leave()))}
               onChanged={onChanged}
               onOpen={(id) => setStep({ name: 'settings', id })}
             />
@@ -252,7 +240,7 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
   )
 }
 
-type PasswordProps = { step: Extract<Step, { name: 'password' }>; busy: boolean; serversWrong: boolean; onBack: () => void; onSubmit: (fields: object) => void }
+type PasswordProps = { step: Extract<Step, { name: 'password' }>; busy: boolean; serversWrong: boolean; onBack: () => void; onSubmit: (fields: NewAccount) => void }
 
 function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordProps) {
   const [name, setName] = useState('')

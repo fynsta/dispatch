@@ -359,7 +359,7 @@ describe('the account list', () => {
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
     await settle()
-    expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: undefined }])
+    expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: {} }])
     expect(onChanged).toHaveBeenCalledOnce()
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     // What was typed goes with the account.

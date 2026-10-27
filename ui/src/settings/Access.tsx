@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, type Account, type Permission } from '../api'
+import { call, type Account, type Permission } from '../api'
 import { t } from '../i18n'
 
 /*
@@ -17,9 +17,10 @@ function useSignInAgain(account: Account, onDone: () => void) {
   const [state, setState] = useState<{ waiting?: string; asking?: string[]; error?: string }>({})
 
   useEffect(() => {
-    if (!state.waiting) return
+    const { waiting } = state
+    if (!waiting) return
     const timer = setInterval(async () => {
-      const { status, error } = await api<{ status: string; error?: string }>(`oauth/${state.waiting}`)
+      const { status, error } = await call('GET /api/oauth/:state', { state: waiting })
       if (status === 'waiting') return
       clearInterval(timer)
       if (status === 'done') onDone()
@@ -29,8 +30,9 @@ function useSignInAgain(account: Account, onDone: () => void) {
   }, [state.waiting])
 
   async function ask(permissions: string[]) {
+    if (account.kind === 'password') return
     try {
-      const { state: waiting } = await api<{ state: string }>('oauth', { provider: account.kind, email: account.email, ask: permissions })
+      const { state: waiting } = await call('POST /api/oauth', { provider: account.kind, email: account.email, ask: permissions })
       setState({ waiting, asking: permissions })
     } catch (e) {
       setState({ error: (e as Error).message })
@@ -64,7 +66,7 @@ export function Permissions({ account }: { account: Account }) {
   const [permissions, setPermissions] = useState<Permission[] | null>(null)
   const [failed, setFailed] = useState('')
   const load = () =>
-    api<Permission[]>(`accounts/${account.id}/permissions`)
+    call('GET /api/accounts/:id/permissions', { id: account.id })
       .then((p) => (setPermissions(p), setFailed('')))
       .catch((e) => setFailed(e.message))
   useEffect(() => void load(), [account.id])

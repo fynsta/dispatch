@@ -8,7 +8,7 @@ import type { All, Answer, Args } from '../../server/api/routes.js'
 // What the routes are given and answer, as server/api/ has them, for the window's code to name.
 export type { Updates } from '../../server/events.js'
 export type { Answer } from '../../server/api/routes.js'
-export type { Account, Certificate, Identity, KeychainIdentity, Permission, PgpKey } from '../../server/api/accounts.js'
+export type { Account, Certificate, Discovery, Identity, KeychainIdentity, NewAccount, Permission, PgpKey, Server } from '../../server/api/accounts.js'
 export type { AiProvider, AiState, StreamPart } from '../../server/api/ai.js'
 export type { CalendarEvent, CalendarInfo, EventDraft, Invite, Occurrence } from '../../server/api/calendar.js'
 export type { Attachment, Draft, KeptDraft, Outbox, Saved, Template, TemplateInfo } from '../../server/api/compose.js'

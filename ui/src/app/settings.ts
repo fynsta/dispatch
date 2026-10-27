@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { api, type Account, type Settings, type Updates } from '../api'
+import { api, call, type Account, type Settings, type Updates } from '../api'
 import { phrase, t } from '../i18n'
 import { system } from '../platform'
 import type { AccountChanges } from '../settings/AccountSettings'
@@ -62,7 +62,7 @@ export function settingsActions(scope: SettingsActionsScope) {
     if (!Object.keys(account).length) return
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
     try {
-      await api(`accounts/${id}`, account, 'PATCH')
+      await call('PATCH /api/accounts/:id', { id }, account)
       // The name mail goes with is the account's own identity's.
       if (account.name !== undefined) refreshIdentities()
     } catch (e) {

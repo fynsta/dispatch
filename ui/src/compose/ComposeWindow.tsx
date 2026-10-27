@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from '../api'
+import { api, call, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { setLanguage, t, useLanguage } from '../i18n'
 import { Composer } from './Composer'
@@ -21,7 +21,7 @@ export function ComposeWindow({ id }: { id: string }) {
   const [closeRequest, setCloseRequest] = useState(0)
 
   useEffect(() => {
-    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), api<Account[]>('accounts'), api<Settings>('settings')])
+    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), call('GET /api/accounts'), api<Settings>('settings')])
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)
@@ -29,7 +29,7 @@ export function ComposeWindow({ id }: { id: string }) {
         setOpened({ ...opened, draft: { ...opened.draft, kept: opened.draft.kept ?? id } })
       })
       .catch((e) => setFailed((e as Error).message))
-    api<Record<string, Identity[]>>('identities')
+    call('GET /api/identities')
       .then(setIdentities)
       .catch(() => {})
     api<TemplateInfo[]>('templates')

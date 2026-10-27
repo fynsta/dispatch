@@ -12,7 +12,7 @@ import { misfit, servers, shown } from './shared.js'
 
 /**
  * Accounts: adding, changing and removing them, discovering servers, signing in to Google and Microsoft.
- * @param {any} app
+ * @param {import('../api/accounts.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function accountsRoutes(app, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }) {

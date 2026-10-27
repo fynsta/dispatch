@@ -38,6 +38,44 @@ export type PgpKey = { fingerprint: string; addresses: string[]; name: string | 
 export type Permission = { id: string; what: string; scopes: string[]; granted: boolean; admin: boolean }
 /** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
 export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
+/** A mail server, IMAP or SMTP. */
+export type Server = { host: string; port: number }
+/** Who keeps a host Dispatch knows, for its icon: 'icloud', 'yahoo', 'aol', 'fastmail', 'gmx', 'webde'. */
+export type HostService = { id: 'icloud' | 'yahoo' | 'aol' | 'fastmail' | 'gmx' | 'webde'; name: string }
+/**
+ * How to sign in to an address: Google, Microsoft, or a password and the servers found for it (`found`: by Thunderbird's
+ * provider database, not guessed). `note`: what the host takes in place of its usual password, such as an app password
+ * (`appPassword`), and where to make it. `service`: who the host is, if Dispatch knows it.
+ */
+export type Discovery = {
+  kind: Account['kind']
+  imap: Server
+  smtp: Server
+  found?: boolean
+  note?: { note: string; url?: string; appPassword?: boolean }
+  service?: HostService
+}
+/** An account signed in to with a password: its servers and what it signs in with there. */
+export type NewAccount = { email: string; name: string; username: string; password: string; imap: Server; smtp: Server }
+/** Where a sign-in in the browser is: waiting, done with the account it saved, failed with why, or not one Dispatch knows. */
+export type SignIn = { status: 'waiting' | 'done' | 'failed' | 'unknown'; error?: string; accountId?: string }
 
-export type Routes = {}
+export type Routes = {
+  'GET /api/accounts': { answer: Account[] }
+  // By account ID.
+  'GET /api/identities': { answer: Record<string, Identity[]> }
+  'POST /api/discover': { body: { email: string }; answer: Discovery }
+  // Refused with `servers` where the server settings are what to check. An `id` posted is dropped.
+  'POST /api/accounts': { body: NewAccount & { id?: never }; answer: Account }
+  'PATCH /api/accounts/:id': { body: Partial<Pick<Account, 'label' | 'name' | 'color'>>; answer: Account }
+  // A Microsoft shared mailbox, as an account of its own.
+  'POST /api/accounts/:id/shared': { body: { email: string; name?: string }; answer: Account }
+  'GET /api/accounts/:id/permissions': { answer: Permission[] }
+  // The largest message, in bytes, its server takes, where it says.
+  'GET /api/accounts/:id/largest': { answer: { largest: number | null } }
+  'DELETE /api/accounts/:id': { answer: {} }
+  // `ask`: the IDs of the permissions to sign in again for; a new account asks for those it asks at sign-in.
+  'POST /api/oauth': { body: { provider: 'google' | 'microsoft'; email?: string; ask?: string[] }; answer: { state: string; url: string } }
+  'GET /api/oauth/:state': { answer: SignIn }
+}
 export type App = AppOf<Routes>
