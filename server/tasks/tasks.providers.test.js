@@ -304,6 +304,8 @@ describe('Microsoft To Do', () => {
     const added = await tasks.attach(slides.id, { filename: 'a.txt', content: 'YQ==' })
     expect(added.attachments).toEqual([{ id: expect.any(String), name: 'a.txt', type: 'application/octet-stream', size: 1, adding: true }])
     expect((await tasks.file(added.attachments[0].id)).content.toString()).toBe('a')
+    // What was tried while To Do was away has found it so: what waits is tried at the next fetch.
+    await settled()
     down = false
     await tasks.refreshNow(account.id)
     await settled()

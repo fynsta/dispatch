@@ -60,6 +60,16 @@ changed meanwhile) is dropped from the queue, and:
 A server that can't be reached is not a refusal: the action waits, and the account is offline, as now. A server that
 can't do it just now (`reach.passing`) is asked again a few times first, as now.
 
+### One queue
+
+Every area does what waits through [queue.js](../server/queue.js), so the rules above are written once: a run per line
+(an account's mail, a calendar, an account's tasks, an address's blocks or a place's contacts), in order; a line that
+can't be reached stops, says so once and once it is back, and is tried again 30 seconds later as well as when its area
+asks (a sync, a round of fetches); a server that can't do it just now is asked again up to ten times; refusals are said
+together, once a run ends (people's each by its own, as each says what it lost); a run asked for while one goes is that run. Each area keeps what waits beside its copy
+(`outbox.json`, the `waiting` tables, settings' `peopleWaiting`) and gives the queue how to do one, put back one refused,
+and what to do once a run ends. The stand-ins' IDs (`standIn`, `standIns`) are the queue's too.
+
 ### Undo
 
 Undo calls off what is still waiting, and its change to the copy goes with it (`outbox.restore` does this for a move

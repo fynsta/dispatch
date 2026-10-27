@@ -93,7 +93,7 @@ describe('a server that can’t be reached', () => {
     expect(made.q.isDown('a')).toBe(false)
   })
 
-  it('asked again while its run stops, runs again', async () => {
+  it('asked for while its run stops, answers with that run, and waits for the next try', async () => {
     let asked = 0
     made = make({ server: async () => {
       await new Promise((resolve) => setTimeout(resolve, 5))
@@ -104,8 +104,8 @@ describe('a server that can’t be reached', () => {
     expect(made.q.start('a')).toBe(first)
     expect((await first).stopped.why).toBe('down')
     await made.q.settled()
-    expect(asked).toBe(2)
-    expect(made.waiting()).toEqual([])
+    expect(asked).toBe(1)
+    expect(made.waiting()).toHaveLength(1)
   })
 
   it('is tried again a little later by itself', async () => {

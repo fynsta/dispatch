@@ -7,6 +7,7 @@ import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as reach from './reach.js'
+import { queue } from '../queue.js'
 import { phrase, t, tn } from '../words.js'
 
 /*
@@ -45,8 +46,6 @@ import { phrase, t, tn } from '../words.js'
  */
 
 const PROBE = 30_000 // how often an offline account, or one with something waiting, is tried again
-const TRIES = 10 // how many times in all a server that could not do an action just now is asked before it counts as a refusal
-const tried = new Map() // action id → how many times the server could not do it just now
 const FLAG_NAMES = {
   '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],
   '\\Flagged': [phrase('Star {which}'), phrase('Unstar {which}')],
@@ -61,7 +60,6 @@ let stop = () => {}
 const settling = new Set() // what hears that a stand-in got its UID, as the snoozes waiting in schedule.js do
 const calledOff = new Set() // what hears that an action that waited was called off, as the snoozes and mutes made with it do
 const discarding = new Set() // what hears a draft read at the server just before it went, for Undo
-const flushing = new Map() // account id → { current: the action being done, promise } of the run doing what waits
 // Stand-in UIDs the server has since given UIDs, by account, folder and stand-in, for undoing a move made offline after it went.
 const replaced = new Map()
 
@@ -197,7 +195,7 @@ export async function move(account, path, messages, to) {
 export async function restore(account, move, { wake = false } = {}) {
   const waiting = move.queued && kept().find((a) => a.id === move.queued)
   // One the server is doing just now is let finish, so its stand-ins have their UIDs.
-  if (waiting && flushing.get(account.id)?.current === waiting.id) await doneWith(account.id, waiting.id)
+  if (waiting && accounts.doing(account.id) === waiting.id) await doneWith(account.id, waiting.id)
   if (waiting && kept().some((a) => a.id === waiting.id)) return cancel(waiting.id)
   // A move done since: its stand-ins have UIDs now, or are found by their Message-IDs. One that waits still, as a
   // snooze's may when it wakes, keeps its stand-in, which gets the UID when that move is done.
@@ -209,7 +207,8 @@ export async function restore(account, move, { wake = false } = {}) {
       return await mail.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid < 0 ? { ...m, uid: null } : m)) })
     } catch (error) {
       if (!reach.unreachable(error)) throw error
-      wentOffline(account.id)
+      // Nothing waits for it, or it would not have been asked: keeping the move back says the account is offline.
+      reach.wentDown(account.id)
     }
   }
   // On Gmail, mail archived to All Mail is still there once it has its label back.
@@ -316,7 +315,7 @@ function renameIn(list, moved, path, renamed) {
  */
 export function cancel(id) {
   const action = kept().find((a) => a.id === id)
-  if (!action || action.wake || flushing.get(action.accountId)?.current === id) return null
+  if (!action || action.wake || accounts.doing(action.accountId) === id) return null
   update((list) => list.filter((a) => a.id !== id))
   const back = putBackInCopy(action)
   log.info('outbox: called off', { account: action.accountId, kind: action.kind })
@@ -398,93 +397,94 @@ export async function ready(accountId) {
 
 /** Resolves once the action `id` is no longer waiting, done or refused, as the run doing it goes on. */
 async function doneWith(accountId, id) {
-  while (kept().some((a) => a.id === id) && flushing.has(accountId)) await flushing.get(accountId).promise.catch(() => {})
+  while (kept().some((a) => a.id === id) && accounts.running(accountId)) await accounts.running(accountId).catch(() => {})
 }
 
+/** Whether an account was offline, or what waits for it was kept while it was. */
+const wasOffline = (accountId) => reach.isDown(accountId) || kept().some((a) => a.accountId === accountId && a.offline)
+
 /**
- * Does what waits for an account, in order, once its server answers. What the server refuses is dropped, put back in the
- * copy and told of; a connection that fails stops it, to go on next time. A folder made or renamed that the server
- * refuses takes with it what waits on the folder at its new path, as that is not the folder it was done to. Resolves to
- * how many were done.
+ * What waits for each account, done in order by queue.js once its server answers. What the server refuses is dropped, put
+ * back in the copy and told of; a connection that fails stops it, to go on next time. A folder made or renamed that the
+ * server refuses takes with it what waits on the folder at its new path, as that is not the folder it was done to.
  */
-export function flush(accountId) {
-  const running = flushing.get(accountId)
-  if (running) return running.promise
-  const run = { current: null, promise: null, finished: false }
-  run.promise = (async () => {
+const accounts = queue({
+  name: 'outbox',
+  next(accountId) {
+    const action = kept().find((a) => a.accountId === accountId)
+    return action && { id: action.id, action }
+  },
+  lines: () => kept().map((a) => a.accountId),
+  drop: (id) => update((list) => list.filter((a) => a.id !== id)),
+  async begin(accountId) {
     let account
     try {
       account = getAccount(accountId)
     } catch (error) {
       // Only an account that is not among those read is gone; what waits stays while the accounts cannot be read.
       if (error.code !== 'NO_ACCOUNT') throw error
-      return (forget(accountId), 0)
+      return (forget(accountId), null)
     }
-    try {
-      await mail.reconnect(account)
-    } catch (error) {
-      if (reach.unreachable(error)) wentOffline(accountId)
-      throw error
-    }
+    await mail.reconnect(account)
     reach.cameBack(accountId)
-    let done = 0
-    let doneOffline = 0
-    const refused = [] // what was done offline and refused, told of together once all of it is done
-    const missing = [] // the paths of folders that were to be made or renamed, and were not
-    const check = validities(account)
+    // `missing`, the paths of folders that were to be made or renamed, and were not.
+    return { account, check: validities(account), missing: [] }
+  },
+  async apply({ action }, { account, check, missing }) {
+    const without = missing.find((path) => pathsOf(action).some((p) => within(account.id, p, path)))
+    if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without, account.id) }))
+    await unchanged(check, action)
+    await replay(account, action)
+  },
+  did({ action }) {
+    changed()
+    if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
+  },
+  refuse({ action }, error, { account, missing }) {
+    if (action.kind === 'make') missing.push(action.path)
+    if (action.kind === 'rename') missing.push(action.to, ...action.moved.map((m) => m.to))
+    refuse(account, action)
+  },
+  async end(accountId, { done, refused, run }) {
+    await run?.check?.close()
+    if (done.length || refused.length) emit({ type: 'mail', accountId })
+  },
+  owner(accountId) {
     try {
-      for (let action; (action = kept().find((a) => a.accountId === accountId)); ) {
-        run.current = action.id
-        try {
-          const without = missing.find((path) => pathsOf(action).some((p) => within(accountId, p, path)))
-          if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without, accountId) }))
-          await unchanged(check, action)
-          await replay(account, action)
-          done++
-          if (action.offline) doneOffline++
-        } catch (error) {
-          if (reach.unreachable(error)) {
-            wentOffline(accountId)
-            throw error
-          }
-          // A server that could not do it just now is asked again with the next probe, a few times before it counts as a refusal.
-          if (reach.passing(error) && (tried.set(action.id, (tried.get(action.id) ?? 0) + 1), tried.get(action.id) < TRIES)) {
-            log.warn('outbox: the server could not do it just now', { account: accountId, kind: action.kind, tried: tried.get(action.id), error })
-            throw error
-          }
-          tried.delete(action.id)
-          log.warn('outbox: the server refused', { account: accountId, kind: action.kind, error })
-          const what = `${describe(action)} (${error.message})`
-          if (action.offline) refused.push(what)
-          else emit({ type: 'notice', text: t('{account} would not do this: {refused}.', { account: account.email, refused: what }), alert: true })
-          if (action.kind === 'make') missing.push(action.path)
-          if (action.kind === 'rename') missing.push(action.to, ...action.moved.map((m) => m.to))
-          update((list) => list.filter((a) => a.id !== action.id))
-          refuse(account, action)
-          continue
-        }
-        update((list) => list.filter((a) => a.id !== action.id))
-        changed()
-        if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId })
-      }
-    } finally {
-      await check.close()
+      return getAccount(accountId).email
+    } catch {
+      return null
     }
-    if (done || refused.length) {
-      log.info('outbox: done', { account: accountId, done, refused: refused.length })
-      emit({ type: 'mail', accountId })
-      if (refused.length) emit({ type: 'notice', text: t('{account} is back, but would not do all you did offline: {refused}.', { account: account.email, refused: refused.join('; ') }), alert: true })
-      else if (doneOffline) emit({ type: 'notice', text: t('{account} is back. What you did offline is done.', { account: account.email }) })
-    }
-    run.finished = true
-    return done
-  })().finally(() => {
-    flushing.delete(accountId)
-    // Something done while the last of it went waits for the next run; after a failure, the next probe tries again.
-    if (run.finished && waits(accountId)) flush(accountId).catch(() => {})
+  },
+  describe: (action) => describe(action),
+  notice: (text, alert) => emit({ type: 'notice', text, ...(alert && { alert }) }),
+  words: {
+    down: phrase('{account} can’t be reached. Dispatch does what you do once it can.'),
+    back: phrase('{account} is back. What you did offline is done.'),
+    refused: phrase('{account} would not do this: {refused}.'),
+    backRefused: phrase('{account} is back, but would not do all you did offline: {refused}.'),
+  },
+  // Offline is reach.js's, which sync.js and the windows go by too; what waits is marked as kept while it was, to be
+  // told of together once it is back.
+  reach: {
+    isDown: wasOffline,
+    wentDown(accountId) {
+      update((list) => list.map((a) => (a.accountId === accountId ? { ...a, offline: true } : a)))
+      reach.wentDown(accountId)
+    },
+    cameBack: (accountId) => reach.cameBack(accountId),
+  },
+})
+
+/**
+ * Does what waits for an account, in order, once its server answers; resolves to how many were done, and throws once it
+ * can't be reached, or can't do it just now.
+ */
+export function flush(accountId) {
+  return accounts.start(accountId).then(({ done, stopped }) => {
+    if (stopped) throw stopped.error
+    return done.length
   })
-  flushing.set(accountId, run)
-  return run.promise
 }
 
 /** Tries the accounts that are offline, or have something waiting, again. */
@@ -493,17 +493,6 @@ function probe() {
     if (waits(account.id)) flush(account.id).catch(() => {})
     else if (reach.isDown(account.id)) mail.reconnect(account).catch(() => {})
   }
-}
-
-/**
- * An account found unreachable while something waits for it: what waits is marked as done offline, to be told of
- * together once it is back, and the user is told the first time.
- */
-function wentOffline(accountId) {
-  const first = !reach.isDown(accountId) && !kept().some((a) => a.accountId === accountId && a.offline)
-  update((list) => list.map((a) => (a.accountId === accountId ? { ...a, offline: true } : a)))
-  reach.wentDown(accountId)
-  if (first && waits(accountId)) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(accountId).email }) })
 }
 
 /**
