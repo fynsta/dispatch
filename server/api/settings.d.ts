@@ -1,7 +1,7 @@
 // Settings' routes (server/routes/settings.js): reading and changing them, and settings as a file.
 import type { AiState } from './ai.js'
 import type { ListOrder } from './mail.js'
-import type { App as AppOf } from './routes.js'
+import type { App as AppOf, Elsewhere } from './routes.js'
 import type { VoiceState } from './voice.js'
 
 export type Snippet = { name: string; text: string }
@@ -138,5 +138,13 @@ export type Sizes = { sidebar?: number; list?: number; listHeight?: number; pers
  */
 export type SettingsImported = { settings: number; templates: number; feeds: number; missing: string[]; shown: Settings }
 
-export type Routes = {}
+export type Routes = {
+  'GET /api/settings': { answer: Settings }
+  // What changed; `ai` is left, as it changes through PUT /api/ai. Answers the settings as they are now.
+  'POST /api/settings': { body: Settings; answer: Settings }
+  // A file to take to another Mac.
+  'GET /api/settings/file': { answer: Elsewhere }
+  // The text of such a file.
+  'POST /api/settings/file': { body: { text: string }; answer: SettingsImported }
+}
 export type App = AppOf<Routes>

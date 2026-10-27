@@ -1,4 +1,4 @@
-import { api, FEEDS, type Feed, type Folder, type Settings } from '../api'
+import { api, call, FEEDS, type Feed, type Folder, type Settings } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
@@ -298,7 +298,7 @@ export function feedActions({
   async function turnFeeds(on: boolean) {
     setSettings((s) => ({ ...s, feeds: on }))
     try {
-      await api('settings', { feeds: on })
+      await call('POST /api/settings', { feeds: on })
     } catch (e) {
       return notify((e as Error).message)
     }

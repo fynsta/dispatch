@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
-import { accountName, api, CONTACTS, FEEDS, query, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
+import { accountName, api, call, CONTACTS, FEEDS, query, type Cursor, type Folder, type Page, type SavedSearch, type Summary } from '../api'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
@@ -53,7 +53,7 @@ export function useSearches({
   const inContacts = view.account === CONTACTS
   const saveSearches = (list: SavedSearch[]) => {
     setSettings((s) => ({ ...s, searches: list }))
-    api('settings', { searches: list })
+    call('POST /api/settings', { searches: list })
       .then(refreshUnread)
       .catch((e) => notify(e.message))
   }

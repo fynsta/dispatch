@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { accountName, api, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder, type Settings } from '../api'
+import { accountName, api, call, FEEDS, FOLDER_COLORS, mboxUrl, query, type Account, type Folder } from '../api'
 import { refusal } from '../../../server/mail/foldernames.js'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
@@ -135,7 +135,7 @@ export function folderActions({
   async function changeFolder(account: Account, folder: Folder, change: { name?: string; parent?: string | null }, done: string) {
     try {
       const { moved } = await api<{ path: string; moved: { from: string; to: string }[] }>('folders/rename', { accountId: account.id, path: folder.path, ...change })
-      await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
       const shown = view.account === account.id && moved.find((m) => m.from === view.folder)
       if (shown) setView({ account: account.id, folder: shown.to })
       notify(done)
@@ -198,7 +198,7 @@ export function folderActions({
     try {
       const { deleted } = await api<{ deleted: string[] }>('folders/delete', { accountId: account.id, path: folder.path })
       if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
-      await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
       notify(t('Deleted {folder}', { folder: folder.name }))
     } catch (e) {
       notify((e as Error).message)

@@ -1,6 +1,6 @@
 import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Plus, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { api, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
+import { api, call, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
@@ -595,7 +595,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
     setError(null)
     setBusy(true)
     try {
-      const result = await api<SettingsImported>('settings/file', { text: await chosen.text() })
+      const result = await call('POST /api/settings/file', { text: await chosen.text() })
       setImported(result)
       onImported?.(result.shown)
     } catch (e) {

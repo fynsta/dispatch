@@ -13,7 +13,7 @@ import { t } from '../words.js'
 
 /**
  * Settings: reading and changing them, and settings as a file.
- * @param {any} app
+ * @param {import('../api/settings.js').App} app
  * @param {import('./shared.js').Context} context
  */
 export function settingsRoutes(app, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }) {

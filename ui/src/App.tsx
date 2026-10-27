@@ -344,7 +344,7 @@ export function App() {
       .then(async (found) => {
         setIdentities(found)
         if (!hasGoogle.current) return
-        const { signatures } = await api<Settings>('settings')
+        const { signatures } = await call('GET /api/settings')
         setSettings((before) => ({ ...before, signatures }))
       })
       .catch(() => {})
@@ -484,7 +484,7 @@ export function App() {
     refreshScheduled()
     refreshMuted()
     refreshOutbox()
-    api<Settings>('settings')
+    call('GET /api/settings')
       .then(setSettings)
       .catch(() => {})
       .finally(() => setSettingsLoaded(true))
@@ -704,7 +704,7 @@ export function App() {
 
   function saveSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }))
-    api('settings', changes).catch((e) => notify(e.message))
+    call('POST /api/settings', changes).catch((e) => notify(e.message))
   }
 
   // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
@@ -838,7 +838,7 @@ export function App() {
   function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
     const next = { ...settings.sidebar, ...changes }
     setSettings((s) => ({ ...s, sidebar: next }))
-    api('settings', { sidebar: next }).catch((e) => notify(e.message))
+    call('POST /api/settings', { sidebar: next }).catch((e) => notify(e.message))
   }
   const toggleSidebar = () => focusedWindow || saveSidebar({ hidden: !sidebar.hidden })
   const collapse = (id: string) => {
@@ -880,7 +880,7 @@ export function App() {
   function trust(address: string) {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
-    api('settings', { imagesFrom }).catch((e) => notify(e.message))
+    call('POST /api/settings', { imagesFrom }).catch((e) => notify(e.message))
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 

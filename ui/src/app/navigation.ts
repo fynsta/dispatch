@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import { api, FEEDS, shortName, type Account, type Folder, type Settings, type Summary } from '../api'
+import { api, call, FEEDS, shortName, type Account, type Folder, type Settings, type Summary } from '../api'
 import { withRecent } from '../mail/searches'
 import type { Found } from '../settings/Ai'
 import { roleName } from '../mail/folders'
@@ -31,7 +31,7 @@ export function appNavigation(scope: AppNavigationScope) {
         ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
         : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
     setSettings((s) => ({ ...s, ...changes }))
-    api('settings', changes).catch((e) => notify(e.message))
+    call('POST /api/settings', changes).catch((e) => notify(e.message))
   }
 
   /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */

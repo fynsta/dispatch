@@ -21,7 +21,7 @@ export function ComposeWindow({ id }: { id: string }) {
   const [closeRequest, setCloseRequest] = useState(0)
 
   useEffect(() => {
-    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), call('GET /api/accounts'), api<Settings>('settings')])
+    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), call('GET /api/accounts'), call('GET /api/settings')])
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)

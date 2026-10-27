@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   accountName,
   api,
+  call,
   displayName,
   FEEDS,
   formatPerson,
@@ -259,7 +260,7 @@ export function usePeople({
   function savePerson(changes: NonNullable<Settings['person']>) {
     const next = { ...settings.person, ...changes }
     setSettings((s) => ({ ...s, person: next }))
-    api('settings', { person: next }).catch((e) => notify(e.message))
+    call('POST /api/settings', { person: next }).catch((e) => notify(e.message))
   }
 
   /** I: hides or shows the panel where it fits beside the conversation, and shows it over a conversation it doesn't. */
@@ -350,7 +351,7 @@ export function usePeople({
   function setVip(address: string, name: string, on: boolean) {
     const notifications = { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) }
     setSettings((s) => ({ ...s, notifications }))
-    api('settings', { notifications }).catch((e) => notify((e as Error).message))
+    call('POST /api/settings', { notifications }).catch((e) => notify((e as Error).message))
     notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
@@ -511,7 +512,7 @@ export function usePeople({
   }
 
   async function refreshBlocked() {
-    const { blocked } = await api<Settings>('settings')
+    const { blocked } = await call('GET /api/settings')
     setSettings((s) => ({ ...s, blocked }))
   }
 

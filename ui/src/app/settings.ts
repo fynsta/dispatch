@@ -51,7 +51,7 @@ export function settingsActions(scope: SettingsActionsScope) {
 
   function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
     setSettings((s) => ({ ...s, ...changes }))
-    api('settings', changes)
+    call('POST /api/settings', changes)
       .then(refreshIdentities)
       .catch((e) => notify(e.message))
   }
