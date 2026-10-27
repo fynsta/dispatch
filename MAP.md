@@ -45,6 +45,7 @@ What the app as a whole runs on stays at the top of `server/` and `ui/src/`, suc
 every SQLite file and brings it to its version. `server/queue.js` is the one queue every area's copy-first changes wait
 in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.js` starts every
 loop that runs while the server does (`every`), so closing it is one `stopAll`; use it in place of `setInterval`.
+`server/arrivals.js` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
 
 ## Tests
 

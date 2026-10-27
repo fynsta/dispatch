@@ -1,4 +1,5 @@
 import express from 'express'
+import { startArrivals } from './arrivals.js'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, settings } from './accounts/accounts.js'
@@ -22,8 +23,7 @@ import * as mail from './mail/mail.js'
 import * as mailbox from './mail/mailbox.js'
 import * as mute from './mail/mute.js'
 import { notice } from './accounts/notice.js'
-import { isVip, previewOf, snoozeUntil, toNotify } from './notifications.js'
-import * as notifiedMail from './notified.js'
+import { snoozeUntil } from './notifications.js'
 import * as outbox from './mail/outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus } from './accounts/oauth.js'
 import { contactGroups, forgetGroupAddresses, mailChanged } from './contacts/groups.js'
@@ -33,7 +33,6 @@ import * as peopleWriting from './contacts/writing.js'
 import { withGroups, withTasks } from './mail/query.js'
 import * as reach from './mail/reach.js'
 import { reputation } from './trust/reputation.js'
-import * as rules from './mail/rules.js'
 import * as schedule from './mail/schedule.js'
 import { startReminding } from './reminding.js'
 import * as scheduler from './scheduler.js'
@@ -42,7 +41,6 @@ import { FEEDS, feedsOn } from './mail/sources.js'
 import * as spotlight from './spotlight.js'
 import * as stalls from './stalls.js'
 import * as sync from './mail/sync.js'
-import * as unread from './mail/unread.js'
 import * as tasks from './tasks/tasks.js'
 import * as appleReminders from './tasks/reminders.js'
 import { setLanguage, t } from './words.js'
@@ -61,7 +59,7 @@ import { peopleRoutes } from './routes/people.js'
 import { settingsRoutes } from './routes/settings.js'
 import { aiRoutes } from './routes/ai.js'
 import { voiceRoutes } from './routes/voice.js'
-import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged, writtenTo } from './routes/shared.js'
+import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1, or on `host` where a server of its own says (standalone.js); every API call carries the token handed to the window that opens the UI.
@@ -139,7 +137,16 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     heldFor.set(to, [...(heldFor.get(to) ?? []), event])
   }
 
-  const unreadCounts = () => unread.unreadCounts({ withSplitMail, onBadge, withdrawRead })
+  // What the later helpers name is looked up as it is used, as they are made below.
+  const { unreadCounts, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
+    broadcast,
+    onNewMail,
+    onRead,
+    onBadge,
+    withSplitMail: (searches) => withSplitMail(searches),
+    calendarNews: (accountId) => calendarNews(accountId),
+    showWhatIsAllowed: (account) => showWhatIsAllowed(account),
+  })
 
   // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
   const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
@@ -276,71 +283,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     if (account.contacts === undefined && account.kind === 'password' && settings().people !== false) readContacts(account).catch(leaveBe('contacts', null))
   }
 
-  // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
-  // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
-  const swept = new Set()
-  const synced = new Set()
-  const watchAll = () =>
-    listAccounts().forEach((account) => {
-      if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
-      showWhatIsAllowed(account)
-      const changed = (account) => sync.soon(account, 'INBOX', { heard: true })
-      mail.watch(account, async (account, arrived, { uidvalidity, late } = {}) => {
-        // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
-        // filters count as having run on it, so that unlinking doesn't run them again on what was put back in the inbox.
-        if (link.linked()) {
-          if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-          const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
-          announce(account, staying, { late })
-          return staying
-        }
-        const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
-        // Filters Dispatch runs itself, for hosts that keep none, before anything notifies.
-        const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
-        if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-        announce(account, messages, { late })
-        // Mail that all went to Done or a folder is no news, but a list that loaded while it was still in the inbox has it yet.
-        if (!messages.length && arrived.length) broadcast({ type: 'mail', accountId: account.id })
-        // What stays in the inbox, which the watcher keeps in the copy.
-        return messages
-      }, changed)
-      if (swept.has(account.id) || link.linked()) return
-      swept.add(account.id)
-      mute
-        .sweep(account)
-        .then((count) => count && (log.info('mute: moved muted mail to Done', { account: account.id, count }), broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
-        .catch((error) => (log.warn('mute: could not look for muted mail', { account: account.id, error }), swept.delete(account.id)))
-      rules
-        .sweep(account)
-        .then((count) => count && (broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
-        .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
-    })
-
-  // New mail in an inbox, once muted and filtered mail has left it: the window hears of it, and notifications tell it.
-  // Mail that came while the connection was down (`late`) is told of only if it is recent: after a night asleep, it is not news.
-  function announce(account, messages, { late = false } = {}) {
-    unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
-    if (!messages.length) return
-    broadcast({ type: 'mail', accountId: account.id })
-    calendarNews(account.id)
-    // Mail that arrived read, as when read on another device, is no news.
-    const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
-    const notified = toNotify(settings(), account, news, writtenTo, identities.addressesOf(account))
-    if (notified.messages.length && onNewMail) {
-      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound })
-      notifiedMail.add(account.id, notified.messages)
-    }
-    schedule.answered(account, messages)
-  }
   watchAll()
-
-  // A notification of mail goes once its message is read, or has left the inbox: those `items` name, as they are read or
-  // moved here, and those the copy has read, or has not had for a while, as when another app read or moved them.
-  function withdrawRead(items = []) {
-    if (!onRead) return
-    const done = (n) => cache.isOpen() && (cache.seen(n.accountId, 'INBOX', n.uid) ?? Date.now() - n.at > 120_000)
-    for (const n of notifiedMail.withdraw({ items, done })) onRead(n.accountId, n.uid)
-  }
 
   // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
   kept.start(saveDraft, (saved) => {
@@ -503,8 +446,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
       await Promise.all(shared)
       await mail.forget(id)
       await sync.stop(id)
-      synced.delete(id)
-      swept.delete(id)
+      forgetWatched(id)
       // A sync under way would put back what went while it ran.
       cache.forget(id)
       spotlight.soon(0)
@@ -684,9 +626,6 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   }
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
 }
-
-/** How recent mail that came while the inbox was not watched must be to be told of: ten minutes. */
-const LATE_NEWS = 10 * 60_000
 
 /**
  * What of what this sign-in asked for the provider left out, as the account's settings name it; those only an admin may
