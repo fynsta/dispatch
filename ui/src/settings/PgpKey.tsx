@@ -1,6 +1,6 @@
 import { KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, type Account, type PgpKey } from '../api'
+import { call, type Account, type PgpKey } from '../api'
 import { language, locale, t } from '../i18n'
 import { Switch } from './Settings'
 
@@ -28,7 +28,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const file = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    api<PgpKey | null>(`accounts/${account.id}/pgp`)
+    call('GET /api/accounts/:id/pgp', { id: account.id })
       .then((k) => setKey(k?.fingerprint ? k : null))
       .catch((e) => setError(e.message))
   }, [account.id])
@@ -46,16 +46,16 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   }
 
   const added = (k: PgpKey) => (setKey(k), setChosen(null), setPassphrase(''), onChanged?.())
-  const make = () => run(async () => added(await api<PgpKey>(`accounts/${account.id}/pgp`, { generate: true })))
+  const make = () => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true })))
   const bring = (e: FormEvent) => {
     e.preventDefault()
-    if (chosen) run(async () => added(await api<PgpKey>(`accounts/${account.id}/pgp`, { key: chosen.text, passphrase })))
+    if (chosen) run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { key: chosen.text, passphrase })))
   }
-  const setSigning = (sign: boolean) => run(async () => (setKey(await api<PgpKey>(`accounts/${account.id}/pgp`, { sign }, 'PATCH')), onChanged?.()))
-  const remove = () => run(async () => (await api(`accounts/${account.id}/pgp`, undefined, 'DELETE'), setKey(null), setRemoving(false), onChanged?.()))
+  const setSigning = (sign: boolean) => run(async () => (setKey(await call('PATCH /api/accounts/:id/pgp', { id: account.id }, { sign })), onChanged?.()))
+  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/pgp', { id: account.id }), setKey(null), setRemoving(false), onChanged?.()))
   const copy = () =>
     run(async () => {
-      const { key: armored } = await api<{ key: string | null }>(`accounts/${account.id}/pgp/public`)
+      const { key: armored } = await call('GET /api/accounts/:id/pgp/public', { id: account.id })
       if (armored) await navigator.clipboard.writeText(armored)
       setCopied(true)
     })

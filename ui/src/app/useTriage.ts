@@ -483,7 +483,7 @@ export function useTriage({
     if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
     const openAction = async (url: string) => {
       // A summary's action can outlive a feed update. Consult the local list before following it from the list.
-      if (settings.linkSafety && (await api<unknown[]>('link-safety/check', { url })).length) {
+      if (settings.linkSafety && (await call('POST /api/link-safety/check', { url })).length) {
         notify(t('This link is listed as phishing. Open the message to review its warning.'))
         return
       }

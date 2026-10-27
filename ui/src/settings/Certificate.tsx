@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, type Account, type Certificate, type KeychainIdentity } from '../api'
+import { call, type Account, type Certificate, type KeychainIdentity } from '../api'
 import { language, locale, phrase, t } from '../i18n'
 import { shown } from '../keys'
 import { mac } from '../platform'
@@ -28,13 +28,13 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const without = certificate === null
   useEffect(() => {
     if (!mac || !without) return
-    api<{ identities: KeychainIdentity[] }>('keychain/identities')
+    call('GET /api/keychain/identities')
       .then((found) => setIdentities([...(found?.identities ?? [])].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))))
       .catch(() => setIdentities([]))
   }, [account.email, without])
 
   useEffect(() => {
-    api<Certificate | null>(`accounts/${account.id}/smime`)
+    call('GET /api/accounts/:id/smime', { id: account.id })
       .then((c) => setCertificate(c?.addresses ? c : null))
       .catch((e) => setError(e.message))
   }, [account.id])
@@ -61,7 +61,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
         reader.onerror = () => reject(reader.error)
         reader.readAsDataURL(chosen)
       })
-      setCertificate(await api<Certificate>(`accounts/${account.id}/smime`, { file: content, password }))
+      setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { file: content, password }))
       setChosen(null)
       setPassword('')
       onChanged?.()
@@ -70,12 +70,12 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
 
   const useFromKeychain = (id: string) =>
     run(async () => {
-      setCertificate(await api<Certificate>(`accounts/${account.id}/smime`, { keychain: id }))
+      setCertificate(await call('POST /api/accounts/:id/smime', { id: account.id }, { keychain: id }))
       onChanged?.()
     })
 
-  const setSigning = (sign: boolean) => run(async () => (setCertificate(await api<Certificate>(`accounts/${account.id}/smime`, { sign }, 'PATCH')), onChanged?.()))
-  const remove = () => run(async () => (await api(`accounts/${account.id}/smime`, undefined, 'DELETE'), setCertificate(null), onChanged?.()))
+  const setSigning = (sign: boolean) => run(async () => (setCertificate(await call('PATCH /api/accounts/:id/smime', { id: account.id }, { sign })), onChanged?.()))
+  const remove = () => run(async () => (await call('DELETE /api/accounts/:id/smime', { id: account.id }), setCertificate(null), onChanged?.()))
 
   if (certificate === undefined && !error) return <span className="spinner" />
   return (

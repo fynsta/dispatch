@@ -605,7 +605,7 @@ export function Composer(props: Props) {
   const attachedKey = draft.attachments.find((a) => a.contentType === 'application/pgp-keys')
   async function toggleKey() {
     if (attachedKey) return setDraft((d) => ({ ...d, attachments: d.attachments.filter((a) => a !== attachedKey) }))
-    const { key } = await api<{ key: string | null }>(`accounts/${draft.accountId}/pgp/public`).catch(() => ({ key: null }))
+    const { key } = await call('GET /api/accounts/:id/pgp/public', { id: draft.accountId }).catch(() => ({ key: null }))
     if (key) setDraft((d) => ({ ...d, attachments: [...d.attachments, { filename: `${fromAddress}.asc`, contentType: 'application/pgp-keys', size: key.length, content: btoa(key) }] }))
   }
 
@@ -627,7 +627,7 @@ export function Composer(props: Props) {
     if (!lockedTo || looked === 'looking') return
     let stale = false
     const asking = setTimeout(() => {
-      api<{ problem: string | null; missing: string[] }>(`encryption?account=${encodeURIComponent(draft.accountId)}&addresses=${encodeURIComponent(lockedTo)}`)
+      call('GET /api/encryption', { account: draft.accountId, addresses: lockedTo })
         .then(({ problem, missing }) => !stale && setUnencryptable(problem ? { problem, missing } : null))
         .catch(() => {})
     }, 300)
@@ -657,7 +657,7 @@ export function Composer(props: Props) {
   async function lookForKeys() {
     if (!unencryptable) return
     setLooked('looking')
-    const { found } = await api<{ found: string[] }>('keys/lookup', { addresses: unencryptable.missing }).catch(() => ({ found: [] as string[] }))
+    const { found } = await call('POST /api/keys/lookup', { addresses: unencryptable.missing }).catch(() => ({ found: [] as string[] }))
     setStatus(found.length ? t('Found the key of {addresses}', { addresses: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(found) }) : t('Found no key for them'))
     setLooked(Date.now())
   }

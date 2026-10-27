@@ -1,6 +1,6 @@
 import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Plus, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { api, call, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
+import { api, call, settingsFileUrl, type Account, type LinkSafety, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
@@ -557,11 +557,11 @@ export function AdvancedSettings({
 }
 
 function LinkSafety({ enabled, onSave }: { enabled: boolean; onSave: (changes: Partial<Settings>) => void }) {
-  const [status, setStatus] = useState<{ current: boolean; error: boolean; checked: number | null; expires: number | null } | null>(null)
+  const [status, setStatus] = useState<Pick<LinkSafety, 'current' | 'error' | 'checked' | 'expires'> | null>(null)
   useEffect(() => {
     if (!enabled) { setStatus(null); return }
     let active = true
-    const check = () => api<NonNullable<typeof status>>('link-safety').then((s) => active && setStatus(s)).catch(() => active && setStatus({ current: false, error: true, checked: null, expires: null }))
+    const check = () => call('GET /api/link-safety').then((s) => active && setStatus(s)).catch(() => active && setStatus({ current: false, error: true, checked: null, expires: null }))
     void check()
     const timer = setInterval(() => void check(), 15_000)
     return () => { active = false; clearInterval(timer) }
