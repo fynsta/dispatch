@@ -437,6 +437,20 @@ describe('dictation’s microphone', () => {
     expect(await new Promise((resolve) => fake.session.asked(null, 'notifications', resolve, {}))).toBe(true)
     expect(fake.session.checked(null, 'media', 'https://evil.example')).toBe(false)
   })
+
+  it('shows a feed item’s picture from a site that keeps its pictures from other sites, and no other', async () => {
+    await launch()
+    const answer = (url, resourceType, responseHeaders) => new Promise((resolve) => fake.session.answered({ url, resourceType, responseHeaders }, resolve))
+    // leebutterman.com sends Cross-Origin-Resource-Policy: same-site, which keeps the picture from the window's page.
+    const headers = { 'content-type': ['image/png'], 'Cross-Origin-Resource-Policy': ['same-site'], 'cross-origin-embedder-policy': ['require-corp'] }
+    const kept = { 'content-type': ['image/png'], 'cross-origin-embedder-policy': ['require-corp'] }
+    const mine = 'https://www.leebutterman.com/assets/a.png'
+    fake.feedPictures.add(mine)
+    expect((await answer(mine, 'image', headers)).responseHeaders).toEqual(kept)
+    // A picture in mail, or anything else a feed did not send, keeps its policy; so does what is not a picture.
+    expect((await answer('https://www.leebutterman.com/assets/in-mail.png', 'image', headers)).responseHeaders).toEqual(headers)
+    expect((await answer(mine, 'script', headers)).responseHeaders).toEqual(headers)
+  })
 })
 
 describe('on Windows and Linux', () => {

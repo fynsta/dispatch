@@ -428,6 +428,19 @@ describe('feed items as messages', () => {
     })
   })
 
+  it('knows the pictures of its items, and no others', async () => {
+    const picture = 'https://pictures.example/a.png?size=big&v=2'
+    pages['/pics.xml'] = {
+      body: `<?xml version="1.0"?><rss version="2.0"><channel><title>Pics</title><link>${base}/</link>
+        <item><title>With</title><link>${base}/with</link><guid>with</guid><pubDate>${new Date(Date.UTC(2026, 9, 4, 8)).toUTCString()}</pubDate>
+        <description>&lt;p&gt;&lt;img src="${picture.replace(/&/g, '&amp;amp;')}"&gt;&lt;/p&gt;</description></item></channel></rss>`,
+    }
+    await feeds.subscribe(`${base}/pics.xml`)
+    expect(feeds.isPicture(picture)).toBe(true)
+    expect(feeds.isPicture('https://pictures.example/a.png')).toBe(false)
+    expect(feeds.isPicture('https://pictures.example/b.png')).toBe(false)
+  })
+
   it('reads an item with the page it links to, which marks it read unless peeked at', async () => {
     const [three] = feeds.page('INBOX').messages
     expect(await feeds.message(three.uid, { peek: true })).toMatchObject({ subject: 'Post 3', html: '<p>Words of post 3</p>', link: `${base}/posts/3`, attachments: [] })

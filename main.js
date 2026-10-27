@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { settings } from './server/accounts/accounts.js'
+import { isPicture } from './server/feeds/feeds.js'
 import { startServer } from './server/index.js'
 import { safeName } from './server/mail/save-files.js'
 import { createUpdates } from './server/updates.js'
@@ -847,6 +848,7 @@ app.whenReady().then(async () => {
   })
   origin = server.url
   hearOnlyHere()
+  showPicturesOfFeeds()
   if (mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1')) tellShortcuts()
   if (headless) {
     // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
@@ -885,6 +887,17 @@ function hearOnlyHere() {
     callback(ours(details.requestingUrl) && (details.mediaTypes ?? []).every((type) => type === 'audio'))
   })
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => permission !== 'media' || ours(requestingOrigin))
+}
+
+// A site may keep its pictures from other sites (Cross-Origin-Resource-Policy: same-site, as leebutterman.com sends), which
+// leaves a feed's item without them. Only the pictures a feed's items carry are let through; mail's, and anything else, keep it.
+function showPicturesOfFeeds() {
+  const policy = ([name]) => name.toLowerCase() === 'cross-origin-resource-policy'
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const headers = Object.entries(details.responseHeaders ?? {})
+    if (details.resourceType !== 'image' || !headers.some(policy) || !isPicture(details.url)) return callback({ responseHeaders: details.responseHeaders })
+    callback({ responseHeaders: Object.fromEntries(headers.filter((header) => !policy(header))) })
+  })
 }
 
 // Opening at login, as Settings → General asks; macOS and Windows keep it, and list it in their Login Items and Startup

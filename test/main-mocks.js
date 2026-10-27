@@ -34,7 +34,12 @@ export const fake = (() => {
     fromPartition: vi.fn(() => fake.printing),
     printing: null,
     // The window's own session, whose page may have the microphone for dictation.
-    defaultSession: { setPermissionRequestHandler: vi.fn((handler) => (fake.session.asked = handler)), setPermissionCheckHandler: vi.fn((handler) => (fake.session.checked = handler)) },
+    defaultSession: {
+      setPermissionRequestHandler: vi.fn((handler) => (fake.session.asked = handler)),
+      setPermissionCheckHandler: vi.fn((handler) => (fake.session.checked = handler)),
+      // What the window's page is answered with, which may be changed on its way.
+      webRequest: { onHeadersReceived: vi.fn((handler) => (fake.session.answered = handler)) },
+    },
   }
   // What the system says of the microphone, and answers when asked for it.
   fake.systemPreferences = { getMediaAccessStatus: vi.fn(() => 'not-determined'), askForMediaAccess: vi.fn(async () => true) }
@@ -153,6 +158,9 @@ vi.mock('electron', () => {
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../server/index.js', () => ({ startServer: fake.startServer }))
+// The pictures of feed items, which a test says: by default none.
+fake.feedPictures = new Set()
+vi.mock('../server/feeds/feeds.js', () => ({ isPicture: (url) => fake.feedPictures.has(url) }))
 // electron-updater, which looks at the real app's files as it loads.
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },
