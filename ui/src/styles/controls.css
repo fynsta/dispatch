@@ -439,6 +439,10 @@
   font-weight: 600;
 }
 
+.footnote-tip {
+  white-space: normal;
+}
+
 /* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
    as wide as the sheet with its key at the end. */
 .sheet.confirm.which .confirm-actions {

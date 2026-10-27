@@ -424,6 +424,18 @@ describe('links in mail', () => {
     act(() => void doc.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 90 })))
     expect(document.querySelector('.link-tip')).toBeNull()
   })
+
+  it('shows a footnote on hover and follows it within the message', async () => {
+    const { doc, click } = await inFrame('<p>Text<sup id="fnref:1"><a href="#fn:1" role="doc-noteref">1</a></sup></p><ol><li id="fn:1"><p>A note. <a href="#fnref:1" role="doc-backlink">↩</a></p></li></ol>')
+    const mark = doc.querySelector('[role="doc-noteref"]')!
+    const note = doc.getElementById('fn:1')!
+    note.scrollIntoView = vi.fn()
+    act(() => void mark.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 50 })))
+    expect(document.querySelector('.link-tip')).toHaveTextContent('A note.')
+    expect(document.querySelector('.link-tip')).not.toHaveTextContent('↩')
+    expect(click(mark)).toBe(false)
+    expect(note.scrollIntoView).toHaveBeenCalled()
+  })
 })
 
 describe('dismissing a warning', () => {

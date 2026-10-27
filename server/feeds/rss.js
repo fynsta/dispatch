@@ -366,7 +366,10 @@ export function readArticle(page, url) {
     }
   }
   for (const [selector, name] of [['a[href]', 'href'], ['img[src]', 'src'], ['source[src]', 'src'], ['video[poster]', 'poster']]) {
-    for (const element of content.querySelectorAll(selector)) element.setAttribute(name, absolute(element.getAttribute(name)))
+    for (const element of content.querySelectorAll(selector)) {
+      const value = element.getAttribute(name)
+      if (name !== 'href' || !value.startsWith('#')) element.setAttribute(name, absolute(value))
+    }
   }
   for (const element of content.querySelectorAll('[srcset]')) {
     element.setAttribute('srcset', srcset(element.getAttribute('srcset'), absolute).map(([address, size]) => address + size).join(', '))

@@ -196,6 +196,13 @@ describe('reading feeds', () => {
     expect(article.html).toContain(`srcset="${substack(424)} 424w, ${substack(848)} 848w, ${substack(1456)} 1456w"`)
   })
 
+  it('keeps links to footnotes within the article', () => {
+    const page = `<html><body><article><h1>A</h1><p>${'Words about reasoning. '.repeat(40)}<sup id="fnref:1"><a href="#fn:1" role="doc-noteref">1</a></sup></p><div class="footnotes"><ol><li id="fn:1"><p>A note. <a href="#fnref:1" role="doc-backlink">↩</a></p></li></ol></div></article></body></html>`
+    const article = readArticle(page, 'https://radan.dev/articles/pure-refactor-before-the-change')
+    expect(article.html).toContain('href="#fn:1"')
+    expect(article.html).toContain('href="#fnref:1"')
+  })
+
   it('takes an RSS item’s guid as its page when it has no link, unless the guid says it is no permalink', () => {
     const items = readFeed(
       rss(`<item><title>A</title><guid>https://ex.org/a</guid></item>

@@ -128,8 +128,8 @@ export function MessageBody({
   // The right-click menu of a file or a link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   // The link the pointer is on, whose address shows at the reader's foot, and one clicked that asks before it opens.
-  const [hovered, setHovered] = useState<{ url: string; x: number; y: number } | null>(null)
-  const hover = (url: string | null, x = 0, y = 0) => setHovered(url && /^https?:/i.test(url) ? { url, x, y } : null)
+  const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
+  const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
   const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
   const [dismissing, setDismissing] = useState(false)
   // Dismissal hides a message's note. Current URL reputation evidence still guards its links.
@@ -445,7 +445,7 @@ export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { s
 }
 
 /** Where the link under the pointer goes, beside the pointer, kept inside the window. */
-export function LinkTip({ url, x, y }: { url: string; x: number; y: number }) {
+export function LinkTip({ url, x, y, note }: { url: string; x: number; y: number; note?: boolean }) {
   const tip = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x + 14, top: y + 20 })
   useLayoutEffect(() => {
@@ -459,7 +459,7 @@ export function LinkTip({ url, x, y }: { url: string; x: number; y: number }) {
   }, [url, x, y])
   return (
     <div ref={tip} className="link-tip" style={at}>
-      <LinkAddress url={url} className="link-status" />
+      {note ? <p className="link-status footnote-tip">{url}</p> : <LinkAddress url={url} className="link-status" />}
     </div>
   )
 }
@@ -621,7 +621,7 @@ export function MailFrame({
   /** A link clicked, before it opens; true keeps it from opening, as the reader asks about it first. */
   onOpen?: (url: string) => boolean
   /** The link the pointer is on, and where the pointer is in the window, or null when it leaves it. */
-  onHover?: (url: string | null, x?: number, y?: number) => void
+  onHover?: (url: string | null, x?: number, y?: number, note?: boolean) => void
   /** The mail is in the frame, to be looked in. */
   onReady?: () => void
 }) {
@@ -707,7 +707,17 @@ export function MailFrame({
     // Where the link under the pointer goes, for the reader to show.
     doc.onmousemove = (e) => {
       const at = frame.current!.getBoundingClientRect()
-      onHover?.(((e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null)?.href ?? null, at.left + e.clientX, at.top + e.clientY)
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      const href = link?.getAttribute('href') ?? ''
+      if (link?.matches('[role="doc-noteref"], .footnote-anchor, .footnote-ref, sup > a[href^="#"]') && href.startsWith('#')) {
+        let id = href.slice(1)
+        try { id = decodeURIComponent(id) } catch {}
+        const place = doc.getElementById(id)
+        const content = place?.closest('.footnote')?.querySelector('.footnote-content') ?? place
+        const note = content?.cloneNode(true) as Element | undefined
+        note?.querySelectorAll('[role="doc-backlink"], .footnote-backref, .reversefootnote, .dispatch-back').forEach((back) => back.remove())
+        onHover?.(note?.textContent?.trim() || null, at.left + e.clientX, at.top + e.clientY, true)
+      } else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
     onReady?.()
