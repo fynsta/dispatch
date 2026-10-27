@@ -105,6 +105,15 @@ describe('reading feeds', () => {
     expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
   })
 
+  it('keeps a post as its page when it also relates a picture on its own site, as the VS Code blog does', () => {
+    const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Code</title><link rel="alternate" href="https://code.visualstudio.com/"/>
+      <entry><title>Eagerness</title><link href="https://code.visualstudio.com/blogs/2026/10/27/eagerness"/>
+        <link rel="related" href="https://code.visualstudio.com/assets/blogs/2026/10/27/eagerness-social.png"/><id>a</id></entry></feed>`
+    const [post] = readFeed(atom, 'https://code.visualstudio.com/feed.xml').items
+    expect(post.link).toBe('https://code.visualstudio.com/blogs/2026/10/27/eagerness')
+    expect(post.external).toBeUndefined()
+  })
+
   it('takes the article a headline links to as the page elsewhere, as Techmeme’s items have it', () => {
     const story = 'https://www.apollo.com/wealth/insights/no-signs-of-ai-payoff'
     const said = `<A HREF="${story}"><IMG SRC="http://www.techmeme.com/261024/i9.jpg"></A>

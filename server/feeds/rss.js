@@ -155,8 +155,9 @@ function readAtom(feed, url) {
     items: (feed.entry ?? []).filter((e) => e && typeof e === 'object').map((e) => {
       const alternate = absolute(linkOf(e.link), siteUrl ?? url)
       // A post about a page elsewhere, as Daring Fireball's linked ones are, has that page as its alternate link and
-      // itself as a related one on its own site: the item is the post, and links to the page.
-      const own = absolute(e.link?.find((l) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
+      // itself as a related one on its own site: the item is the post, and links to the page. An alternate link on the
+      // site is the post already, and what it relates, as the VS Code blog's social image, is no other post.
+      const own = onSite(alternate, siteUrl ?? url) ? null : absolute(e.link?.find((l) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
       const link = own && own !== alternate ? own : alternate
       const content = e.content ? 'content' : 'summary'
       const entryBase = absolute(e['@xml:base'], feedBase ?? url) ?? feedBase
