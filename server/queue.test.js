@@ -188,6 +188,26 @@ describe('a refusal', () => {
     expect(asked).toBe(TRIES)
     expect(made.heard.refused).toEqual([['one', 'Too many simultaneous connections']])
   })
+
+  it('of a server that can’t sign in just now, in `begin`, is tried again a little later by itself', async () => {
+    vi.useFakeTimers()
+    try {
+      let busyNow = true
+      made = make({ begin: async () => {
+        if (busyNow) throw busy()
+      } })
+      made.wait('a', 'one')
+      expect((await made.q.start('a')).stopped.why).toBe('passing')
+      expect(made.heard.ended).toEqual([{ line: 'a', done: 0, refused: 0, stopped: 'passing' }])
+      busyNow = false
+      await vi.advanceTimersByTimeAsync(30_000)
+      await made.q.settled()
+      expect(made.heard.done).toEqual([['one', 'ok']])
+      expect(made.heard.notices).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('stand-ins', () => {

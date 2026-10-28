@@ -76,8 +76,12 @@ export function queue(area) {
       run = begin?.(line)
       if (run instanceof Promise) run = await run
     } catch (error) {
-      if (!unreachable(error)) throw (stopped.add(line), error)
-      stop = unreached(line, null, error)
+      if (unreachable(error)) stop = unreached(line, null, error)
+      else if (passing(error)) {
+        log.warn(`${name}: the server could not begin just now`, { line, error })
+        stop = { why: 'passing', error }
+        later(line)
+      } else throw (stopped.add(line), error)
     }
     try {
       for (let entry; !stop && (entry = next(line)); ) {
