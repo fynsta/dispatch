@@ -5,24 +5,25 @@ import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import { addressesOf } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
-import { NO_ALARM, seriesZone } from './events.js'
-import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
+import { NO_ALARM } from './events.js'
+import { calendarOf, duration, first, readEvent, text } from './ical.js'
 import * as log from '../log.js'
 import { dataDir } from '../platform.js'
 import { during } from '../stalls.js'
 import { openStore } from '../store.js'
-import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { t } from '../words.js'
 import { addressOf, fromFile, get, hostOf, subscriptionCalendars, subscriptionChanges } from './subscriptions.js'
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
-import { current, held, retry, standsIn, waitsIn } from './writing.js'
+import { held, retry, standsIn, waitsIn } from './writing.js'
+import { event } from './reading.js'
 import { onChange as onReach } from '../mail/reach.js'
 import * as scheduler from '../scheduler.js'
 import { languagesOf, patternsFor } from '../mail/languages.js'
 import { matchesStay } from '../mail/hotels.js'
 
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
+export { answerOf, event, meetingLink, search } from './reading.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
@@ -75,7 +76,7 @@ const SCHEMA = `
 // What is to be done at a calendar's server, in order (see writing.js): the user's, so kept when the copy is made again.
 const WAITING =
   'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
-const MONTH = 30 * 86_400_000
+export const MONTH = 30 * 86_400_000
 // Occurrences are kept from this long ago to this far ahead, and worked out again a month after.
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
@@ -264,7 +265,7 @@ const subscriptionRows = (subscriptions) =>
 // --- Occurrences
 
 /** The span occurrences are kept for, as { from, to } in ms, moved on once a month has passed and worked out again. */
-function kept(now = Date.now()) {
+export function kept(now = Date.now()) {
   const saved = data().prepare("SELECT value FROM meta WHERE key = 'window'").get()
   const window = saved && JSON.parse(saved.value)
   if (window && now - BEHIND - window.from < MONTH && now - BEHIND >= window.from) return window
@@ -280,7 +281,7 @@ function kept(now = Date.now()) {
 }
 
 /** Whose answers count in a calendar: the addresses of the account it belongs to, its own and the others it sends from. */
-const ownersOf = (source) => {
+export const ownersOf = (source) => {
   const account = listAccounts().find((a) => a.id === source)
   return new Set(account ? addressesOf(account) : [])
 }
@@ -319,7 +320,7 @@ function store({ calendar, href, ics }, window) {
 }
 
 /** The occurrences an iCalendar text makes between two instants, with what the views show of each; `subscribed` for a subscription's. */
-function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
+export function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
   const read = calendarOf(ics)
   if (!read) return []
   return expand(read.events, read.zones, from, to).map((o) => {
@@ -350,7 +351,7 @@ function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
 }
 
 /** Whether an event is its calendar owner's own: one they organize, or that nobody does; else an invitation. */
-const isMine = (event, me) => {
+export const isMine = (event, me) => {
   const organizer = first(event, 'ORGANIZER')
   return !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
 }
@@ -407,7 +408,7 @@ function alarmsFor(o) {
 }
 
 /** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
-const msOf = (at) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
+export const msOf = (at) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 /** Names an occurrence for the UI, and reads that name back. */
 export const idOf = (o) => Buffer.from(JSON.stringify([o.calendar, o.href, o.uid, o.key])).toString('base64url')
@@ -420,7 +421,7 @@ export function fromId(id) {
   }
 }
 
-const shape = (o) => ({
+export const shape = (o) => ({
   id: idOf(o),
   calendar: o.calendar,
   uid: o.uid,
@@ -477,198 +478,6 @@ export function clashes(start, end, { uid } = {}) {
   return between(from, to).filter(
     (o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from,
   )
-}
-
-// --- Searching
-
-// How many events a search finds at most, and how far either side of now it looks for those outside the kept span.
-const FOUND = 20
-const LOOKED = 5 * 12 * MONTH
-
-/** Who an ORGANIZER or ATTENDEE line names, as { name, address }. */
-const personOf = (line) => ({
-  name: line.params.CN?.replace(/^"|"$/g, '') ?? '',
-  address: line.value.replace(/^mailto:/i, ''),
-})
-
-// What each resource's events say, read once for as long as the resource stays the same.
-const described = new Map()
-function eventsOf({ calendar, href, ics }) {
-  const known = described.get(`${calendar}\n${href}`)
-  if (known?.ics === ics) return known.events
-  const byUid = new Map()
-  for (const e of calendarOf(ics)?.events ?? []) {
-    const uid = text(e, 'UID')
-    const organizer = first(e, 'ORGANIZER')
-    const one = byUid.get(uid) ?? {
-      uid,
-      summary: [],
-      location: [],
-      description: [],
-      organizer: organizer ? personOf(organizer) : null,
-      attendees: [],
-    }
-    one.summary.push(text(e, 'SUMMARY'))
-    one.location.push(text(e, 'LOCATION'))
-    one.description.push(text(e, 'DESCRIPTION'))
-    one.attendees.push(...e.lines.filter((l) => l.name === 'ATTENDEE').map(personOf))
-    byUid.set(uid, one)
-  }
-  // A repeating event's changed occurrences count with it: what any of them says finds it.
-  const joined = (list) => [...new Set(list)].join(' ')
-  const events = [...byUid.values()].map((e) => ({
-    ...e,
-    summary: joined(e.summary),
-    location: joined(e.location),
-    description: joined(e.description),
-  }))
-  described.set(`${calendar}\n${href}`, { ics, events })
-  return events
-}
-
-// Whether a query says when, so that an event may be found at one occurrence and not at another.
-const timed = (query) => /(^|\s)-?(before|after|since|older_than|newer_than):/i.test(query)
-
-/**
- * The events of the shown calendars a search finds, in query.js's words (`matchesEvent`): of each, its next occurrence
- * the search finds, else its last one; those to come first, soonest first, then those past, latest first. Calendars of
- * the sources (account IDs) in `except` are left out.
- */
-export function search(query, now = new Date(), { except = [] } = {}) {
-  if (!query.trim()) return []
-  const window = kept(now.getTime())
-  const skip = new Set(calendarChoices().hidden)
-  const occurrences = Map.groupBy(
-    data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all(),
-    (o) => `${o.calendar}\n${o.href}\n${o.uid}`,
-  )
-  const sources = Object.fromEntries(
-    data()
-      .prepare('SELECT id, source FROM calendars')
-      .all()
-      .map((c) => [c.id, c.source]),
-  )
-  const finds = (event, o) =>
-    matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
-  const coming = []
-  const past = []
-  for (const resource of data().prepare('SELECT calendar, href, ics FROM resources').all()) {
-    if (skip.has(resource.calendar) || except.includes(sources[resource.calendar])) continue
-    for (const event of eventsOf(resource)) {
-      // Those outside the kept span, worked out a few years either side.
-      const all =
-        occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
-        occurrencesIn(
-          resource.ics,
-          Math.min(window.from, now.getTime() - LOOKED),
-          Math.max(window.to, now.getTime() + LOOKED),
-          ownersOf(sources[resource.calendar]),
-          sources[resource.calendar] === SUBSCRIPTION,
-        )
-          .filter((o) => o.uid === event.uid)
-          .map((o) => ({ ...o, calendar: resource.calendar, href: resource.href }))
-      if (!all.length) continue
-      // Without a time, an event is found at every occurrence or at none.
-      const hits = timed(query) ? all.filter((o) => finds(event, o)) : finds(event, all[0]) ? all : []
-      const next = hits.find((o) => (o.end_ms ?? o.endMs) > now.getTime())
-      if (next) coming.push(next)
-      else if (hits.length) past.push(hits.at(-1))
-    }
-  }
-  const startOf = (o) => o.start_ms ?? o.startMs
-  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))]
-    .slice(0, FOUND)
-    .map(shape)
-}
-
-/**
- * How an account's owner answered an event in its own calendars, as answered anywhere (in Gmail, say): 'accepted',
- * 'tentative', 'declined' or 'needs-action'; null when it isn't there or they aren't invited. A repeating event's first.
- */
-export function answerOf(accountId, uid) {
-  const row = data()
-    .prepare(
-      `SELECT o.answer FROM occurrences o JOIN calendars c ON c.id = o.calendar
-       WHERE c.source = ? AND o.uid = ? AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
-    )
-    .get(accountId, uid)
-  return row?.answer ?? null
-}
-
-// Where meetings are held online, by the hosts their links go to.
-const MEETINGS =
-  /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
-
-/**
- * The link to join a meeting online, from what an event says: a "Join:" line at the start of a line of its description,
- * as Dispatch writes one, whatever the link's host; else its URL, its location or its description, a link to a host that
- * holds meetings.
- */
-export function meetingLink(event) {
-  const given = text(event, 'DESCRIPTION').match(/^Join: (https?:\/\/\S+)/im)?.[1]
-  if (given) return given
-  const links =
-    [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')]
-      .join(' ')
-      .match(/https:\/\/[^\s<>"')\]]+/g) ?? []
-  return links.find((l) => MEETINGS.test(l)) ?? null
-}
-
-/**
- * An occurrence as the event view shows it: what it says, who comes, and which calendar it is in; null once it has gone.
- * @returns {import('../api/calendar.js').CalendarEvent | null}
- */
-export function event(id) {
-  // A stand-in's, asked for once its server has made the event, is the event made.
-  id = current(id)
-  const name = fromId(id)
-  const resource =
-    name && data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
-  const read = resource && calendarOf(resource.ics)
-  if (!read) return null
-  const at = msOf(name.key)
-  const occurrence = expand(
-    read.events.filter((e) => text(e, 'UID') === name.uid),
-    read.zones,
-    at - 400 * 86_400_000,
-    at + 400 * 86_400_000,
-  ).find((o) => o.key === name.key)
-  if (!occurrence) return null
-  const calendar = list().find((c) => c.id === name.calendar)
-  const source = calendarRow(name.calendar)?.source
-  const me = ownersOf(source)
-  const own = occurrence.event.lines.find(
-    (l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
-  )
-  const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
-  const endTzid = first(occurrence.event, 'DTEND')?.params.TZID?.replace(/^\//, '')
-  const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
-  const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
-  const ours = ownReminders(name.calendar, occurrence.uid)
-  return {
-    ...readEvent(occurrence.event, read.zones),
-    // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
-    writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
-    kind: kindOf(source) ?? null,
-    answer: own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null,
-    mine: isMine(occurrence.event, me),
-    // The minutes before it starts it reminds, each time, with those Dispatch keeps; null where it says nothing.
-    reminders: alarms || ours.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...ours] : null,
-    // One that repeats in UTC is in UTC, so that the editor and a rule's end count its days as its rule does.
-    timeZone: knownZone(tzid) ? tzid : seriesZone(series),
-    endTimeZone: knownZone(endTzid) && endTzid !== tzid ? endTzid : null,
-    id,
-    calendar: name.calendar,
-    calendarName: calendar?.name ?? '',
-    start: occurrence.start,
-    end: occurrence.end,
-    allDay: occurrence.allDay,
-    repeats: Boolean(first(occurrence.event, 'RRULE') || first(occurrence.event, 'RECURRENCE-ID')),
-    // How it repeats: its series' rule, or the one Graph gives a series, which mscal.js keeps with each occurrence.
-    repeat: first(series, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
-    url: text(occurrence.event, 'URL') || null,
-    meeting: meetingLink(occurrence.event),
-  }
 }
 
 // --- Syncing
