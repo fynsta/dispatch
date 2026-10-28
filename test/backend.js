@@ -82,7 +82,7 @@ export async function api(path, body, method = body === undefined ? 'GET' : 'POS
 /** A request with a Host header of our choosing, as a web page reaching the port through DNS rebinding would send. */
 export function withHost(path, host) {
   return new Promise((resolve, reject) => {
-    const req = request(`${base}${path}`, { headers: { host } }, (res) => {
+    const req = request(`${base}${path}`, { headers: { host, 'x-dispatch-token': token } }, (res) => {
       res.resume()
       res.on('end', () => resolve(res.statusCode))
     })
@@ -102,7 +102,7 @@ export const draftAt = (saved) => expect.objectContaining({ folder: saved.folder
 /** The server's event stream, read one event at a time. */
 export async function events() {
   const controller = new AbortController()
-  const response = await fetch(`${base}/api/events?token=${token}`, { signal: controller.signal })
+  const response = await fetch(`${base}/api/events`, { headers: { 'x-dispatch-token': token }, signal: controller.signal })
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''

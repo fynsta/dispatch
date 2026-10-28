@@ -120,11 +120,11 @@ describe('call', () => {
     expect(api.query({})).toBe('')
   })
 
-  it('links attachments with the token, for the browser to fetch', () => {
-    expect(api.attachmentUrl(summary, 2)).toBe('/api/attachment?account=a&folder=INBOX&uid=7&index=2&token=abc')
+  it('links attachments without the token, which the server’s cookie stands in for', () => {
+    expect(api.attachmentUrl(summary, 2)).toBe('/api/attachment?account=a&folder=INBOX&uid=7&index=2')
   })
 
-  it('listens to the server’s events with the token', () => {
+  it('listens to the server’s events without the token in the address', () => {
     const opened: string[] = []
     vi.stubGlobal(
       'EventSource',
@@ -135,7 +135,7 @@ describe('call', () => {
       },
     )
     api.events()
-    expect(opened).toEqual(['/api/events?token=abc'])
+    expect(opened).toEqual(['/api/events?'])
   })
 })
 

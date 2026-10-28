@@ -134,7 +134,7 @@ describe('the settings file', () => {
   it('is exported as a file to save, and found by what people look for it by', () => {
     setup({})
     expect(screen.getByRole('link', { name: 'Export' })).toHaveAttribute('download', 'Dispatch settings.json')
-    expect(screen.getByRole('link', { name: 'Export' }).getAttribute('href')).toMatch(/^\/api\/settings\/file\?/)
+    expect(screen.getByRole('link', { name: 'Export' }).getAttribute('href')).toBe('/api/settings/file')
     expect(findSettings('backup').map((e) => e.label)).toContain('Settings file')
     expect(findSettings('new mac')[0]).toMatchObject({ label: 'Settings file', section: 'advanced' })
   })

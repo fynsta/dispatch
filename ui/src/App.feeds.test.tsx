@@ -634,7 +634,7 @@ describe('feeds', () => {
     expect(await sheet().findByRole('status')).toHaveTextContent('Subscribed to 2 feeds. 1 you follow already. 1 could not be fetched:Gone (gone.example answered 404 Not Found.)')
     expect(server.requests('POST feeds/opml')[0].body).toEqual({ text: 'Reader' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'Reader 1', 'Reader 2']))
-    expect(sheet().getByRole('link', { name: 'Export OPML' })).toHaveAttribute('href', expect.stringMatching(/^\/api\/feeds\/opml\?/))
+    expect(sheet().getByRole('link', { name: 'Export OPML' })).toHaveAttribute('href', '/api/feeds/opml')
   })
 
   it('fetches the feeds again on Refresh', async () => {

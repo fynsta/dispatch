@@ -391,9 +391,27 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   const shortcutsKey = randomBytes(24).toString('base64url')
   const isShortcutsKey = matching(shortcutsKey)
   const fromShortcuts = (req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && isShortcutsKey(req.get('x-dispatch-shortcuts'))
+  // What the page fetches by its address (pictures, attachments, the events) can't carry a header: it goes with a cookie,
+  // which the page asks for with the token as it starts (/api/session), so the token stays out of addresses a proxy or the
+  // history keep. Named by port, as cookies are kept by host alone; only GETs take it, so another page of the same site
+  // can't change anything.
+  const cookieName = () => `dispatch-${listeningPort}`
+  const fromCookie = (req) => {
+    if (req.method !== 'GET') return undefined
+    const found = (req.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${cookieName()}=`))
+    try {
+      return found && decodeURIComponent(found.slice(cookieName().length + 1))
+    } catch {
+      return undefined
+    }
+  }
   app.use('/api', (req, res, next) =>
-    isToken(req.get('x-dispatch-token') ?? req.query.token) || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
+    isToken(req.get('x-dispatch-token') ?? fromCookie(req)) || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
   )
+  app.post('/api/session', (req, res) => {
+    if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
+    res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
+  })
   // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
   // says so rather than this. Only the routes that carry drafts, templates or a task's files take that much.
   const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files)$/
@@ -519,7 +537,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   if (staticDir) app.use(express.static(staticDir))
 
   app.use((error, req, res, next) => {
-    // The path alone: the query has the token, and what was searched for.
+    // The path alone: the query has what was searched for.
     log.warn(`${req.method} ${req.path} failed`, { error })
     // `access`: the provider has not allowed `permission` (see oauth.js), as for an account added before Dispatch asked for
     // it, or one whose owner or admin left it out; signing in again may allow it.

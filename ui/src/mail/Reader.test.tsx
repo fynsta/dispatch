@@ -236,7 +236,7 @@ describe('the conversation', () => {
     const avatar = opened()[0].querySelector('.avatar')!
     expect(avatar).toHaveTextContent('AS')
     const picture = avatar.querySelector('img')!
-    expect(picture.getAttribute('src')).toBe('/api/picture?address=anna%40example.com&token=secret')
+    expect(picture.getAttribute('src')).toBe('/api/picture?address=anna%40example.com')
     expect(picture).toHaveAttribute('alt', '')
     expect(picture).not.toHaveClass('loaded')
     fireEvent.load(picture)
@@ -363,7 +363,7 @@ describe('a message', () => {
       },
     })
     const csv = await screen.findByRole('link', { name: /q3\.csv/ })
-    expect(csv).toHaveAttribute('href', `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0&token=secret`)
+    expect(csv).toHaveAttribute('href', `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
     expect(csv).toHaveAttribute('download', 'q3.csv')
     expect(csv).toHaveTextContent('512 B')
     expect(screen.getByRole('link', { name: /report\.pdf/ })).toHaveTextContent('20 KB')

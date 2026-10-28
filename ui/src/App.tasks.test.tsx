@@ -143,7 +143,7 @@ describe('the Tasks view', () => {
     const file = new File(['%PDF-1.4 signed'], 'estimate.pdf', { type: 'application/pdf' })
     fireEvent.change(input, { target: { files: [file] } })
     const link = await screen.findByRole('link', { name: /estimate\.pdf/ })
-    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/api\/tasks\/files\/file\d+\?token=/))
+    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/api\/tasks\/files\/file\d+$/))
     expect(server.requests('POST tasks/t1/files')[0].body).toMatchObject({ filename: 'estimate.pdf', contentType: 'application/pdf', content: btoa('%PDF-1.4 signed') })
     expect(document.querySelector('.tasks-list .task[data-selected] .task-about svg.lucide-paperclip')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Take estimate.pdf away' }))

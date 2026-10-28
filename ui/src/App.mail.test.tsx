@@ -716,7 +716,7 @@ describe('import and export', () => {
     const clicked = downloads()
     openFolder('me@example.com', 'Done')
     runCommand('Export Done as mbox')
-    expect(clicked).toEqual(['/api/mbox?account=a1&folder=Archive&name=Done&token='])
+    expect(clicked).toEqual(['/api/mbox?account=a1&folder=Archive&name=Done'])
     runCommand('Import mail into Done')
     const input = screen.getByLabelText('Mail to import') as HTMLInputElement
     const file = new File(['From x Tue Oct 20 07:30:00 2026\n'], 'Inbox.mbox')

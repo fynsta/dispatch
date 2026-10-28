@@ -38,7 +38,7 @@ beforeAll(async () => {
   const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {} })
   base = new URL(url).origin
   // The server's news, as the window hears it.
-  const response = await fetch(`${base}/api/events?token=${TOKEN}`)
+  const response = await fetch(`${base}/api/events`, { headers: { 'x-dispatch-token': TOKEN } })
   stream = response.body.getReader()
   ;(async () => {
     const decoder = new TextDecoder()

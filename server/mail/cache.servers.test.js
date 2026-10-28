@@ -94,7 +94,7 @@ beforeAll(async () => {
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
   const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {}, keepCache: true })
   base = new URL(url).origin
-  const response = await fetch(`${base}/api/events?token=${TOKEN}`)
+  const response = await fetch(`${base}/api/events`, { headers: { 'x-dispatch-token': TOKEN } })
   stream = response.body.getReader()
   ;(async () => {
     const decoder = new TextDecoder()

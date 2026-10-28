@@ -90,27 +90,40 @@ describe('who may ask', () => {
   })
   it('refuses requests that do not name this machine as host', async () => {
     expect(await withHost('/', 'evil.example:80')).toBe(403)
-    expect(await withHost(`/api/accounts?token=${token}`, 'evil.example')).toBe(403)
-    expect(await withHost(`/api/accounts?token=${token}`, '127.0.0.1.evil.example:80')).toBe(403)
+    expect(await withHost('/api/accounts', 'evil.example')).toBe(403)
+    expect(await withHost('/api/accounts', '127.0.0.1.evil.example:80')).toBe(403)
     expect(await withHost('/oauth/callback?state=s', 'evil.example:80')).toBe(403)
     expect(oauth.finishSignIn).not.toHaveBeenCalled()
   })
 
   it('answers requests to localhost or 127.0.0.1', async () => {
-    expect(await withHost(`/api/settings?token=${token}`, `localhost:${port}`)).toBe(200)
-    expect(await withHost(`/api/settings?token=${token}`, `127.0.0.1:${port}`)).toBe(200)
+    expect(await withHost('/api/settings', `localhost:${port}`)).toBe(200)
+    expect(await withHost('/api/settings', `127.0.0.1:${port}`)).toBe(200)
   })
 
-  it('answers the API only with the token, in the header or the query', async () => {
+  it('answers the API only with the token in the header, never in the address', async () => {
     expect((await fetch(`${base}/api/settings`)).status).toBe(401)
     expect(await (await fetch(`${base}/api/settings`)).json()).toEqual({ error: 'Not authorised.' })
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': 'wrong' } })).status).toBe(401)
-    expect((await fetch(`${base}/api/settings?token=wrong`)).status).toBe(401)
-    // A token given twice, or only the start of it, is none.
-    expect((await fetch(`${base}/api/settings?token=${token}&token=${token}`)).status).toBe(401)
-    expect((await fetch(`${base}/api/settings?token=${token.slice(0, -1)}`)).status).toBe(401)
+    expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token.slice(0, -1) } })).status).toBe(401)
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token } })).status).toBe(200)
-    expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(200)
+    // A proxy in front of a server of its own would keep it in its log.
+    expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(401)
+  })
+
+  it('lets what the page fetches by address go with the cookie it asked for with the token, which only reads', async () => {
+    expect((await fetch(`${base}/api/session`, { method: 'POST' })).headers.get('set-cookie')).toBe(null)
+    const session = await fetch(`${base}/api/session`, { method: 'POST', headers: { 'x-dispatch-token': token } })
+    const set = session.headers.get('set-cookie')
+    expect(set).toBe(`dispatch-${port}=${token}; Path=/api; HttpOnly; SameSite=Strict`)
+    const cookie = set.split(';')[0]
+    expect((await fetch(`${base}/api/settings`, { headers: { cookie } })).status).toBe(200)
+    expect((await fetch(`${base}/api/folders`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status).toBe(401)
+    expect((await fetch(`${base}/api/settings`, { headers: { cookie: `dispatch-${port}=wrong` } })).status).toBe(401)
+    // Another backend's on this machine, at another port, is not this one's.
+    expect((await fetch(`${base}/api/settings`, { headers: { cookie: `dispatch-1=${token}` } })).status).toBe(401)
+    // The cookie can't ask for itself.
+    expect((await fetch(`${base}/api/session`, { method: 'POST', headers: { cookie } })).status).toBe(401)
   })
 
   it('takes a megabyte of JSON from most routes and a draft’s files’ worth from those that carry them', async () => {
@@ -157,13 +170,13 @@ describe('who may ask', () => {
       // Older mail keeps its text, but not as it came.
       cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
       mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
-      const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&token=${token}`)
+      const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`, { headers: { 'x-dispatch-token': token } })
       expect(eml.status).toBe(200)
       expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Tung%20Nam%20Lou.eml`)
       expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
       // Not kept as it came, it says why.
       for (const uid of [8, 10]) {
-        const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}&token=${token}`)
+        const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}`, { headers: { 'x-dispatch-token': token } })
         expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
       }
     } finally {
@@ -181,14 +194,14 @@ describe('who may ask', () => {
     const items = Array.from({ length: 150 }, (_, i) => ({ accountId: id, folder: 'INBOX', uid: i + 1 }))
     expect((await api('mbox', { selection: 's1', items })).status).toBe(200)
     const { filesKey } = (await api('desktop')).body
-    for (const pass of [`token=${token}`, `key=${filesKey}`]) {
-      const mbox = await fetch(`${base}/api/mbox?selection=s1&name=Chosen&${pass}`)
+    for (const [pass, headers] of [['', { 'x-dispatch-token': token }], [`&key=${filesKey}`, {}]]) {
+      const mbox = await fetch(`${base}/api/mbox?selection=s1&name=Chosen${pass}`, { headers })
       expect(mbox.status).toBe(200)
       expect(mbox.headers.get('content-disposition')).toBe('attachment; filename=Chosen.mbox')
       expect((await mbox.text()).match(/^From MAILER-DAEMON /gm)).toHaveLength(150)
     }
     expect(mail.sources).toHaveBeenLastCalledWith(expect.objectContaining({ id }), 'INBOX', items.map((i) => i.uid))
-    expect((await fetch(`${base}/api/mbox?selection=other&name=Chosen&token=${token}`)).status).toBe(404)
+    expect((await fetch(`${base}/api/mbox?selection=other&name=Chosen`, { headers: { 'x-dispatch-token': token } })).status).toBe(404)
   })
 
   it('serves the UI without the token, under a policy that runs only its own scripts', async () => {
@@ -876,9 +889,9 @@ describe('a message', () => {
     expect(body.cc).toEqual([])
   })
 
-  it('downloads an attachment by its place, the token in the address', async () => {
+  it('downloads an attachment by its place', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
-    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=0&token=${token}`)
+    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=0`, { headers: { 'x-dispatch-token': token } })
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/pdf')
     expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?report\.pdf"?$/)
@@ -887,7 +900,7 @@ describe('a message', () => {
 
   it('names an attachment without a name as the reader lists it', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
-    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1&token=${token}`)
+    const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1`, { headers: { 'x-dispatch-token': token } })
     expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?attachment-2"?$/)
     expect([...Buffer.from(await response.arrayBuffer())]).toEqual([0, 1, 2])
   })
@@ -1616,7 +1629,7 @@ describe('counts, people and settings', () => {
 
   it('sends the UI on to the picture Google has for an address, which the browser may keep for an hour', async () => {
     pictures.pictureOf.mockResolvedValue({ url: 'https://lh3.googleusercontent.com/a/anna=s100' })
-    const response = await fetch(`${base}/api/picture?address=anna%40example.com&token=${token}`, { redirect: 'manual' })
+    const response = await fetch(`${base}/api/picture?address=anna%40example.com`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe('https://lh3.googleusercontent.com/a/anna=s100')
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
@@ -1625,7 +1638,7 @@ describe('counts, people and settings', () => {
 
   it('serves the picture Microsoft has for an address itself, as only the account’s token gets it', async () => {
     pictures.pictureOf.mockResolvedValue({ type: 'image/jpeg', data: Buffer.from('jpeg bytes') })
-    const response = await fetch(`${base}/api/picture?address=paul%40northwind.test&token=${token}`, { redirect: 'manual' })
+    const response = await fetch(`${base}/api/picture?address=paul%40northwind.test`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('image/jpeg')
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
@@ -1633,10 +1646,10 @@ describe('counts, people and settings', () => {
   })
 
   it('answers 404 for an address without a picture, so the UI keeps the initials', async () => {
-    const response = await fetch(`${base}/api/picture?address=ben%40example.com&token=${token}`, { redirect: 'manual' })
+    const response = await fetch(`${base}/api/picture?address=ben%40example.com`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, max-age=600')
-    expect((await fetch(`${base}/api/picture?token=${token}`)).status).toBe(404)
+    expect((await fetch(`${base}/api/picture`, { headers: { 'x-dispatch-token': token } })).status).toBe(404)
     expect(pictures.pictureOf).toHaveBeenLastCalledWith('')
   })
 
@@ -2541,7 +2554,8 @@ describe('the Mac app', () => {
     /** The app's event stream, of the main window or, with `window`, of a draft's own; with `main`, a main window's by its ID. */
     async function stream(window, main) {
       const response = await fetch(
-        `${app.base}/api/events?token=${token}${window ? `&window=${window}` : ''}${main ? `&main=${main}` : ''}`,
+        `${app.base}/api/events?${window ? `window=${window}` : ''}${main ? `main=${main}` : ''}`,
+        { headers: { 'x-dispatch-token': token } },
       )
       const reader = response.body.getReader()
       let buffer = ''

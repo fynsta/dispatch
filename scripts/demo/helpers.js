@@ -271,7 +271,7 @@ window.demo = (() => {
   const desk = document.createElement('div')
   desk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99990;font-family:-apple-system,sans-serif'
   document.documentElement.append(desk)
-  new EventSource(`/api/events?token=${encodeURIComponent(token)}`).onmessage = (e) => {
+  new EventSource('/api/events').onmessage = (e) => {
     const event = JSON.parse(e.data)
     if (event.type !== 'demo-window') return
     if (event.main) mains.set(event.id, Boolean(event.link))

@@ -222,17 +222,21 @@ export const shownColor = (color?: string) => (color ? (FOLDER_COLORS.find((c) =
 export const query = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
 
-export const taskFileUrl = (id: string) => `/api/tasks/files/${encodeURIComponent(id)}?${query({ token })}`
+/** Has the server set the cookie that stands in for the token in addresses the page fetches by itself; before the first. */
+export const openSession = () => fetch('/api/session', { method: 'POST', headers: { 'x-dispatch-token': token } }).catch(() => {})
+
+// Addresses the page fetches by itself go without the token: the server's cookie stands in for it.
+export const taskFileUrl = (id: string) => `/api/tasks/files/${encodeURIComponent(id)}`
 
 export const attachmentUrl = (m: Summary, index: number) =>
-  `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index, token })}`
+  `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index })}`
 
 /**
  * A message as an .eml file to save, named after its subject. With `key`, the server's key for mail dragged out to the
- * Finder, it is a whole address the browser fetches without the token.
+ * Finder, it is a whole address the browser fetches without the cookie.
  */
 export const emlUrl = (m: Summary, key?: string) =>
-  `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, ...(key ? { key } : { token }) })}`
+  `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, key })}`
 /**
  * A message as an .eml file, fetched before it is saved, so that an error says why rather than being saved as a file;
  * named as the server names it, after its subject.
@@ -247,7 +251,7 @@ export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }>
 }
 /** A folder as an mbox file to save, named `name`; `key` as for emlUrl. */
 export const mboxUrl = (of: { account: string; folder: string; name: string }, key?: string) =>
-  `${key ? location.origin : ''}/api/mbox?${query({ ...of, ...(key ? { key } : { token }) })}`
+  `${key ? location.origin : ''}/api/mbox?${query({ ...of, key })}`
 
 /**
  * These messages as an mbox file to save, named `name`; `key` as for emlUrl. They are handed to the server first, as
@@ -256,7 +260,7 @@ export const mboxUrl = (of: { account: string; folder: string; name: string }, k
 export function mboxOf(messages: Summary[], name: string, key?: string) {
   const selection = crypto.randomUUID()
   const ready = call('POST /api/mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
-  return { url: `${key ? location.origin : ''}/api/mbox?${query({ selection, name, ...(key ? { key } : { token }) })}`, ready }
+  return { url: `${key ? location.origin : ''}/api/mbox?${query({ selection, name, key })}`, ready }
 }
 
 /**
@@ -271,19 +275,19 @@ export async function importMail(account: string, folder: string, file: File): P
 }
 
 /** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
-export const pictureUrl = (address: string) => `/api/picture?${query({ address, token })}`
+export const pictureUrl = (address: string) => `/api/picture?${query({ address })}`
 /** A feed's site's icon, by the version `list` gives, so that a new one is fetched anew. */
 export const feedIconUrl = (id: string, version: string) =>
-  `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version, token })}`
+  `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version })}`
 /** The icon of the page a feed item links to. */
-export const feedPageIconUrl = (uid: number) => `/api/feeds/items/${uid}/icon?${query({ token })}`
+export const feedPageIconUrl = (uid: number) => `/api/feeds/items/${uid}/icon`
 /** The feeds as an OPML file to save. */
-export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
+export const opmlUrl = () => `/api/feeds/opml`
 /** The settings as a file to take to another Mac; see server/settings-file.js. */
-export const settingsFileUrl = () => `/api/settings/file?${query({ token })}`
+export const settingsFileUrl = () => `/api/settings/file`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
-export const events = (window?: string) => new EventSource(`/api/events?${query({ token, ...(window ? { window } : mainWindow && { main: mainWindow }) })}`)
+export const events = (window?: string) => new EventSource(`/api/events?${query(window ? { window } : mainWindow ? { main: mainWindow } : {})}`)
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
