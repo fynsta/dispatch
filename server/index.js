@@ -580,14 +580,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
       throw error
     }
     if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
-    if (draft.inReplyTo) {
-      await outbox.markOriginal(account, draft.inReplyTo)
-      // Its copy in Sent, or Gmail's All Mail, comes into the copy on this Mac before the answer, so the conversation counts it.
-      await mail
-        .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
-        .then((path) => path && sync.soon(account, path))
-        .catch(() => {})
-    }
+    if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
     if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
     await discard()
     // The copy takes its copy in Sent, All Mail on Gmail, soon, for the conversation open in the app to show it.
