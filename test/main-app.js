@@ -1,4 +1,4 @@
-// What main*.test.js share: main.js started afresh on the stand-ins of test/main-mocks.js, a message and its notification's buttons.
+// What main.test.js runs on: main.js started afresh on the stand-ins of test/main-mocks.js, a message and its notification's buttons.
 import { fake } from './main-mocks.js'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 

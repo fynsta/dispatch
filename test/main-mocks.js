@@ -1,4 +1,4 @@
-// What main*.test.js stand in for Electron, the server and electron-updater with, recorded so tests can look at them and click them.
+// What main.test.js stands in for Electron, the server and electron-updater with, recorded so tests can look at them and click them.
 import { vi } from 'vitest'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
