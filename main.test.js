@@ -386,6 +386,13 @@ describe('event reminders', () => {
     fake.notifications[0].handlers.action({ actionIndex: 0 })
     expect(fake.snoozeReminder.mock.calls).toEqual([[{ ...standup, meeting: 'https://meet.example.com/abc' }], [standup]])
   })
+
+  it('join only a web page, as a link in mail opens', async () => {
+    await launch()
+    fake.options.onReminder({ ...standup, meeting: 'file:///Applications/Calculator.app' })
+    fake.notifications[0].handlers.action({ actionIndex: 0 })
+    expect(fake.shell.openExternal).not.toHaveBeenCalled()
+  })
 })
 
 describe('task notifications', () => {

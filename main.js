@@ -349,7 +349,7 @@ function remind(occurrence, { sound = true } = {}) {
       : minutes === 1
         ? t('In 1 minute, {time}', { time })
         : t('In {n} minutes, {time}', { n: minutes, time })
-  const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => shell.openExternal(occurrence.meeting) }] : []), { text: t('Snooze'), run: () => server.snoozeReminder(occurrence) }]
+  const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => openFromMail(occurrence.meeting) }] : []), { text: t('Snooze'), run: () => server.snoozeReminder(occurrence) }]
   const notification = new Notification({
     title: occurrence.summary || t('Untitled event'),
     body: [when, occurrence.location].filter(Boolean).join(' · '),
