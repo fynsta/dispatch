@@ -982,6 +982,26 @@ describe('the database', () => {
     expect(subjects(feeds.page('INBOX').messages)).toEqual(['Unread', 'Old and read'])
   })
 
+  it('reads feeds with broken picture sources again', () => {
+    feeds.close()
+    const old = new DatabaseSync(join(dir, 'feeds.db'))
+    old.exec(`INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES
+      ('f1', 'https://a.example/feed', 'A', '2026-01-01', 'a', 'a'),
+      ('f2', 'https://b.example/feed', 'B', '2026-01-01', 'b', 'b');
+      INSERT INTO items (feed, key, title, date, html, text) VALUES
+      ('f1', 'a', 'A', '2026-01-01', '<source srcset="<a href="https://a.example/a.avif">">', ''),
+      ('f2', 'b', 'B', '2026-01-01', '<img src="https://b.example/b.png">', '');
+      PRAGMA user_version = 12;`)
+    old.close()
+    feeds.open(dir)
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    expect(db.prepare('SELECT id, etag, last_modified FROM feeds ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
+      { id: 'f1', etag: null, last_modified: null },
+      { id: 'f2', etag: 'b', last_modified: 'b' },
+    ])
+    db.close()
+  })
+
   it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {
     feeds.close()
     const db = new DatabaseSync(join(dir, 'feeds.db'))

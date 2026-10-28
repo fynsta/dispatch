@@ -515,7 +515,7 @@ function player({ url, type = '' }, html) {
 function linked(html) {
   if (!/https?:\/\//i.test(html)) return html
   let within = 0
-  return html.replace(/<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)\b[^>]*>|[^<]+/gi, (part, closing, name) => {
+  return html.replace(/<!--[\s\S]*?-->|<(\/?)([a-z][\w-]*)\b(?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi, (part, closing, name) => {
     if (name) {
       if (/^(?:a|script|style|textarea)$/i.test(name) && !part.endsWith('/>')) within = Math.max(0, within + (closing ? -1 : 1))
       return part
@@ -558,7 +558,7 @@ function absoluteIn(html, base) {
     return kept === plain ? resolved : kept.replace(/&/g, '&amp;')
   }
   const set = (value) => srcset(value, resolve).map(([address, size, before]) => before + address + size).join(',')
-  return html.replace(/<[a-z][^>]*>/gi, (tag) =>
+  return html.replace(/<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi, (tag) =>
     tag.replace(/(\s(href|src|srcset|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (whole, start, name, double, single) => {
       const value = double ?? single
       const quote = double !== undefined ? '"' : "'"

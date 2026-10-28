@@ -179,6 +179,12 @@ describe('reading feeds', () => {
     )
   })
 
+  it('keeps picture sources when a media query contains >, as Unsung’s AVIF images do', () => {
+    const picture = `<picture><source media="(resolution >= 2x) and (width >= 700px)" srcset="https://unsung.example/images/large.avif" type="image/avif"><source media='(width > 500px)' srcset="images/a.avif"><img src="images/a.avif" alt=""></picture>`
+    const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://unsung.example/post"/><content type="html"><![CDATA[${picture}<p>See https://ex.org/page.</p>]]></content></entry>`), 'https://unsung.example/feed').items
+    expect(item.html).toBe(`<picture><source media="(resolution >= 2x) and (width >= 700px)" srcset="https://unsung.example/images/large.avif" type="image/avif"><source media='(width > 500px)' srcset="https://unsung.example/images/a.avif"><img src="https://unsung.example/images/a.avif" alt=""></picture><p>See <a href="https://ex.org/page">https://ex.org/page</a>.</p>`)
+  })
+
   it('finds no article on a page with too little to read, as Daring Fireball’s linked posts are, rather than the whole page', () => {
     const post = '<p>It seems like this amazing Easter egg only launched yesterday, to celebrate the original iPod’s 25th anniversary. Exquisitely well done. More like this, please.</p>'
     const page = `<html><body><div id="Box"><p><a href="/"><img src="/logo.png" alt="Daring Fireball"></a></p>

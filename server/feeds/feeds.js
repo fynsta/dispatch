@@ -23,7 +23,7 @@ import { get, getImage } from './fetch.js'
  */
 
 export const ID = 'feeds'
-const VERSION = 12
+const VERSION = 13
 // The full-text index and the triggers that keep it in step with `items`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ue finds ü, which the tokenizer's own folding of accents doesn't.
 const ITEM_TEXT = `
@@ -137,6 +137,9 @@ const MIGRATIONS = [
   `DROP TRIGGER IF EXISTS items_added; DROP TRIGGER IF EXISTS items_removed; DROP TRIGGER IF EXISTS items_changed; DROP TABLE IF EXISTS item_text;
    ${ITEM_TEXT}
    INSERT INTO item_text (rowid, title, author, text) SELECT uid, fold(title), fold(author), fold(text) FROM items;`,
+  // 13: read feeds again where a link was inserted into an image source after a > in its media query.
+  `UPDATE feeds SET etag = NULL, last_modified = NULL WHERE id IN
+    (SELECT feed FROM items WHERE html LIKE '%srcset="<a href=%' OR html LIKE '%srcset=''<a href=%');`,
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day. A site may ask for longer:
