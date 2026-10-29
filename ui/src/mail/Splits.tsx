@@ -83,7 +83,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
           </div>
           {found?.slice(0, 3).map((thread) => (
             <div key={thread.id} className="finds-row">
-              <span className="who">{thread.latest.from.name || thread.latest.from.address}</span>
+              <span className="finds-who">{thread.latest.from.name || thread.latest.from.address}</span>
               <span>{thread.subject || t('(no subject)')}</span>
             </div>
           ))}

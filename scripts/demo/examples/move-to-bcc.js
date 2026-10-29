@@ -14,11 +14,11 @@ async ({ sleep, $, say, press, keydown, typeIn, click, field }) => {
   await sleep(1400)
 
   await say('A click on a name in the message shows them in the panel', 2000)
-  await click([...document.querySelectorAll('.reader-message .who .person-name')].find((b) => b.textContent === 'Tom Berger'))
+  await click([...document.querySelectorAll('.reader-message .reader-who .person-name')].find((b) => b.textContent === 'Tom Berger'))
   await until('Tom in the panel', () => panel() === 'Tom Berger' && $('aside.person .numbers'))
   await sleep(2000)
   seen.push(`panel: ${panel()}, ${$('aside.person .numbers')?.textContent}`)
-  await click([...document.querySelectorAll('.reader-message .who .person-name')].find((b) => b.textContent === 'Mara Klein'))
+  await click([...document.querySelectorAll('.reader-message .reader-who .person-name')].find((b) => b.textContent === 'Mara Klein'))
   await until('Mara in the panel', () => panel() === 'Mara Klein')
   await sleep(1800)
   seen.push(`panel: ${panel()}, ${$('aside.person .numbers')?.textContent}`)

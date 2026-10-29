@@ -485,7 +485,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await goInbox()
     await press('G P', () => (key('g'), key('p')))
     await until('the people', () => document.querySelector('.contact'))
-    seen.push(`people: ${texts('.contact .who').slice(0, 8).join(' | ')}`)
+    seen.push(`people: ${texts('.contact .contact-who').slice(0, 8).join(' | ')}`)
     await spot($('.contacts'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts: organisation and title, how much you have written, and their mail in one click.', 5000)
   })
 

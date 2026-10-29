@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, recipients, top, setValue, deliver }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
-  const via = () => $('.reader .who .via')?.textContent ?? 'nothing'
+  const via = () => $('.reader .reader-who .via')?.textContent ?? 'nothing'
   const toast = () => $('.toast')?.textContent.trim() ?? ''
   const until = async (ok, tries = 60) => {
     for (let i = 0; i < tries && !ok(); i++) await sleep(250)
@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, reci
   await until(() => row(/Async closures/) && row(/Team offsite/))
   await say('Mail from a mailing list', 1600)
   await click(row(/Async closures/))
-  await until(() => $('.reader .who .via'))
+  await until(() => $('.reader .reader-who .via'))
   await sleep(600)
   seen.push(`after the sender: ${via()}`)
   await say('says which list it came through, after its sender', 2200)

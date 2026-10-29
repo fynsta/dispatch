@@ -1,14 +1,14 @@
 // Mail that came through a list says Unsubscribe beside its sender, as in Gmail, not in the toolbar; mail from a person doesn't.
 async ({ sleep, $, say, click, row, press, keydown }) => {
   const seen = []
-  const link = () => $('.reader .who .unsubscribe')
+  const link = () => $('.reader .reader-who .unsubscribe')
   const inToolbar = () => [...document.querySelectorAll('header.top button')].some((b) => /Unsubscribe/.test(b.getAttribute('aria-label') ?? b.textContent))
 
   for (let i = 0; i < 80 && !(row(/Team offsite/) && row(/Autumn sale/)); i++) await sleep(250)
   seen.push(`rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 40)).join(' | ')}`)
   await sleep(1500)
   await click(row(/Team offsite/))
-  for (let i = 0; i < 40 && !$('.reader .who'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.reader .reader-who'); i++) await sleep(250)
   await sleep(1000)
   seen.push(`Lena: link ${link() ? 'shown' : 'none'}, toolbar ${inToolbar() ? 'has it' : 'has none'}`)
   await say('Mail from a person offers no Unsubscribe')

@@ -273,7 +273,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 {/* Newest first, as Outlook lists them; a click opens the conversation at that one. */}
                 {openedOut.messagesOf(thread).toReversed().map((m) => (
                   <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
-                    <span className="who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : isOwn(m.from) ? t('me') : displayName(m.from)}</span>
+                    <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : isOwn(m.from) ? t('me') : displayName(m.from)}</span>
                     <span className="snippet">{m.snippet}</span>
                     <span className="date">{shortDate(m.date)}</span>
                   </button>

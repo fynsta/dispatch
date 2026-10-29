@@ -19,7 +19,7 @@ async ({ sleep, $, say, press, keydown }) => {
   await press('P', () => keydown(document.body, 'p'))
   await sleep(1200)
   await say('People leaves out an address that has no room, rather than a letter of it', 2200)
-  const addresses = [...document.querySelectorAll('.list-row.contact .who span')].filter((s) => s.offsetParent !== null)
+  const addresses = [...document.querySelectorAll('.list-row.contact .contact-who span')].filter((s) => s.offsetParent !== null)
   seen.push(`people: ${hints()}, ${addresses.length} addresses shown`)
   await press('G', () => keydown(document.body, 'g'))
   await press('C', () => keydown(document.body, 'c'))

@@ -165,7 +165,7 @@ describe('the conversation', () => {
 
   it('says who a message went to', () => {
     open([mail({ to: [anna, { address: 'ben@example.com' }] })])
-    expect(document.querySelector('.reader-message .who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
+    expect(document.querySelector('.reader-message .reader-who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
   })
 
   it('shows whoever a name in the header names in the person panel, and their menu on a right-click', () => {
@@ -186,8 +186,8 @@ describe('the conversation', () => {
     const support = { name: 'Support', address: 'support@example.com' }
     const onPerson = vi.fn()
     open([mail({ messageId: '<behalf@test>', from: support, to: [anna] })], { onPerson }, { '<behalf@test>': { from: support, by: ben, text: 'Sent you a new one.' } })
-    await waitFor(() => expect(document.querySelector('.reader-message .who .by')).not.toBeNull())
-    const by = document.querySelector('.reader-message .who .by') as HTMLElement
+    await waitFor(() => expect(document.querySelector('.reader-message .reader-who .by')).not.toBeNull())
+    const by = document.querySelector('.reader-message .reader-who .by') as HTMLElement
     expect(by).toHaveTextContent('by Ben Okafor')
     fireEvent.click(within(by).getByRole('button', { name: 'Ben Okafor' }))
     expect(onPerson).toHaveBeenCalledWith(ben)

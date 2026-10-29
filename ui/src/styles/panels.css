@@ -570,7 +570,7 @@
   grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
 }
 
-.list-row.contact .who {
+.list-row.contact .contact-who {
   container: contact-who / inline-size;
   min-width: 0;
   display: flex;
@@ -580,12 +580,12 @@
   white-space: nowrap;
 }
 
-.list-row.contact .who strong {
+.list-row.contact .contact-who strong {
   color: var(--fg);
   font-weight: 600;
 }
 
-.list-row.contact .who span,
+.list-row.contact .contact-who span,
 .list-row.contact .place {
   min-width: 0;
   overflow: hidden;
@@ -611,7 +611,7 @@
 
 /* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
 @container contact-who (max-width: 259px) {
-  .list-row.contact .who span {
+  .list-row.contact .contact-who span {
     display: none;
   }
 }

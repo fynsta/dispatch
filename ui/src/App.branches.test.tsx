@@ -72,7 +72,7 @@ describe('the list', () => {
   it('opens out the selected conversation to its messages, newest first, and opens at the one clicked', async () => {
     await start(branched({ listing: 'messages' }))
     // The newest conversation, selected as the list opens.
-    const listed = () => [...document.querySelectorAll<HTMLElement>('.row-message .who')].map((w) => w.textContent)
+    const listed = () => [...document.querySelectorAll<HTMLElement>('.row-message .row-message-who')].map((w) => w.textContent)
     await waitFor(() => expect(listed()).toEqual(['Ben Okafor', 'Anna Schmidt', 'me', 'Anna Schmidt']))
     expect(within(lunch()).getByRole('button', { name: 'Hide its messages' })).toHaveAttribute('aria-expanded', 'true')
     press('ArrowLeft')

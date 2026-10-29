@@ -27,24 +27,24 @@
   gap: var(--s3);
 }
 
-.who {
+.reader-who {
   flex: 1;
   min-width: 0;
 }
 
-.who > div {
+.reader-who > div {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.who .via,
-.who .to-group,
-.who .unsubscribe {
+.reader-who .via,
+.reader-who .to-group,
+.reader-who .unsubscribe {
   margin-left: var(--s2);
 }
 
-.who .unsubscribe {
+.reader-who .unsubscribe {
   text-decoration: underline;
   text-underline-offset: 2px;
 }

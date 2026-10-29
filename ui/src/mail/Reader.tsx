@@ -498,7 +498,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       ) : (
                         <Avatar person={m.from} />
                       )}
-                      <div className="who">
+                      <div className="reader-who">
                         <div>
                           <Named person={m.from} onPerson={own(m.from) ? undefined : onPerson} onMenu={onPersonMenu}>
                             <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>

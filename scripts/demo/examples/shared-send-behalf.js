@@ -52,9 +52,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   await click(folderOf('mila@northwind.test', 'Sent'))
   await until('the copy', () => subjects().some((s) => s.includes('40 chairs')))
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('40 chairs')))
-  await until('by whom', () => $('.reader-message .who .by'))
+  await until('by whom', () => $('.reader-message .reader-who .by'))
   await sleep(1800)
-  seen.push(`your Sent: ${$('.reader-message .who').innerText.replace(/\s+/g, ' ')}`)
+  seen.push(`your Sent: ${$('.reader-message .reader-who').innerText.replace(/\s+/g, ' ')}`)
   await say('Its copy is in your own Sent, by you', 2000)
   return seen
 }

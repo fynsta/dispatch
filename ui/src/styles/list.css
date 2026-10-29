@@ -192,7 +192,8 @@
   color: var(--danger);
 }
 
-.who .draft-tag {
+.reader-who .draft-tag,
+.row-message-who .draft-tag {
   margin-left: var(--s2);
 }
 
@@ -280,7 +281,7 @@
   background: var(--hover);
 }
 
-.row-message .who {
+.row-message-who {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -290,7 +291,7 @@
   white-space: nowrap;
 }
 
-.row-message.unread .who {
+.row-message.unread .row-message-who {
   color: var(--fg);
   font-weight: 600;
 }

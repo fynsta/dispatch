@@ -15,7 +15,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field }) => {
   await say('Mail from several people through one address: a group, learnt from mail', 2400)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('the map')))
   await until('the panel', () => $('aside.person'))
-  await click([...document.querySelectorAll('.reader-message .who .person-name')].find((b) => b.textContent === 'Hiking'))
+  await click([...document.querySelectorAll('.reader-message .reader-who .person-name')].find((b) => b.textContent === 'Hiking'))
   await until('Hiking in the panel', () => $('aside.person h2')?.textContent === 'Hiking' && $('aside.person .person-facts'))
   await sleep(1800)
   seen.push(`panel: ${$('aside.person .person-facts').innerText.replace(/\s+/g, ' ')}`)

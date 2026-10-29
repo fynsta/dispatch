@@ -1,5 +1,5 @@
 /* A message's To, Cc and Bcc in the reader: a line each, with the names that fit and a count of the rest, which unfolds it. */
-.who > .recipients-line {
+.reader-who > .recipients-line {
   position: relative;
   display: flex;
   align-items: baseline;
@@ -40,7 +40,7 @@
 }
 
 /* Unfolded: the label, then every name wrapping under the first. */
-.who > .recipients-line.open {
+.reader-who > .recipients-line.open {
   display: grid;
   grid-template-columns: auto 1fr;
   white-space: normal;

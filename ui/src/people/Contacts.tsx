@@ -148,7 +148,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
                   <span className="group-mark">
                     <Users size={15} />
                   </span>
-                  <span className="who">
+                  <span className="contact-who">
                     <strong>{group.name}</strong>
                     <span className="muted">{tn(group.members.length, '{n} person', '{n} people')}</span>
                   </span>
@@ -169,7 +169,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
                 onContextMenu={menu(c, i)}
               >
                 <Avatar person={{ name: c.name, address: c.address }} small />
-                <span className="who">
+                <span className="contact-who">
                   <strong>{c.name || displayName({ address: c.address })}</strong>
                   <span className="muted">{c.address}</span>
                 </span>
