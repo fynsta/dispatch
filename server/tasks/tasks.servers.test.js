@@ -95,7 +95,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     tasks.close()
     tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
     await tasks.refreshNow(account.id)
-    expect(tasks.all().find((t) => t.title.startsWith('Check')).mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: null, from: null, date: null })
+    expect(tasks.all().find((t) => t.title.startsWith('Check')).mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: null, from: null, address: null, date: null })
 
     const parent = tasks.all().find((t) => t.title.startsWith('Check'))
     const gone = await tasks.remove(parent.id)
