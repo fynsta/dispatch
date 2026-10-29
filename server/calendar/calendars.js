@@ -543,12 +543,13 @@ export const kindOf = (source) =>
 
 /**
  * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
- * copy has it, but by the queue itself (`queue`), which has it fetched once they are done, `again` whole, and its stand-ins
- * dropped for what the server made of them.
+ * copy has it, but by the queue itself (`queue`), which has it fetched once they are done, and its stand-ins dropped for
+ * what the server made of them. One without a cursor (see fetchWhole) is fetched whole, its etags too.
  */
-export async function refresh(id, { queue = false, again = false } = {}) {
+export async function refresh(id, { queue = false } = {}) {
   const calendar = calendarRow(id)
   if (!calendar) return false
+  const again = !calendar.cursor
   // What waits for its server is tried again instead, which has the calendar fetched after.
   if (!queue && held(id)) return (await retry(id), false)
   const kind = kindOf(calendar.source)
@@ -568,7 +569,7 @@ export async function refresh(id, { queue = false, again = false } = {}) {
         )
     const stored = (href) =>
       data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
-    const changes = await kinds[kind].changes(owner, { ...calendar, ...(again && { cursor: null }), etags, stored })
+    const changes = await kinds[kind].changes(owner, { ...calendar, etags, stored })
     // Changed again meanwhile, it waits for the queue's next fetch.
     if (queue && waitsIn(id)) return false
     const changed = apply(calendar, changes, queue ? standsIn : undefined)
@@ -590,6 +591,12 @@ export async function refresh(id, { queue = false, again = false } = {}) {
     return false
   }
 }
+
+/**
+ * Has a calendar fetched whole the next time it is fetched, and each time after until that works: what the copy changed
+ * first may not be what its server says has changed since its cursor.
+ */
+export const fetchWhole = (id) => data().prepare('UPDATE calendars SET cursor = NULL WHERE id = ?').run(id)
 
 /** Fetches one calendar now, as the user asks; an account's asks the account first whether it still has it. */
 export async function fetchNow(id) {

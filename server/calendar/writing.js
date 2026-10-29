@@ -10,7 +10,7 @@ import { addressesOf } from '../accounts/identities.js'
 import * as log from '../log.js'
 import { queue, standIn, standIns, standsIn } from '../queue.js'
 import { phrase, t } from '../words.js'
-import { SUBSCRIPTION, calendarRow, data, event, fromId, idOf, keepReminders, keptBy, kindOf, list, ownReminders, ownerOf, putInCopy, refresh, writerOf } from './calendars.js'
+import { SUBSCRIPTION, calendarRow, data, event, fetchWhole, fromId, idOf, keepReminders, keptBy, kindOf, list, ownReminders, ownerOf, putInCopy, refresh, writerOf } from './calendars.js'
 import { meOf } from './davWriting.js'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.js'
 import { calendarOf, day, text } from './ical.js'
@@ -213,6 +213,7 @@ const calendars = queue({
   refuse({ id: seq, calendar, action }, error) {
     promised.get(seq)?.reject(error)
     promised.delete(seq)
+    fetchWhole(calendar)
     // What waits to change an event it would not make fails with it.
     const made = action.kind === 'create' ? action.href : action.made
     if (made) for (const w of waitingFor(calendar).filter((w) => JSON.parse(w.action).resource?.href === made)) unwait(w.seq, error)
@@ -226,8 +227,7 @@ const calendars = queue({
         const href = d.action.kind === 'create' ? d.action.href : d.action.made
         return { ...d, shown: href ? occurrencesAt(id, href) : [] }
       })
-    // Refused, the copy is fetched whole, as what the copy changed first may not be what its server says has changed.
-    if (!stopped) await refresh(id, { queue: true, again: refused.length > 0 })
+    if (!stopped) await refresh(id, { queue: true })
     const renamed = {}
     for (const d of before) {
       const made = madeIn(id, d.result.made)

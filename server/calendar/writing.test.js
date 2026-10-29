@@ -22,6 +22,10 @@ let asked
 let gate
 let refuse
 let away
+// `cursored` has fetches give only what changed since the last one's cursor, as Google's and Microsoft's do (here
+// nothing), and `unfetched` has them fail.
+let cursored
+let unfetched
 const answer = async (what) => {
   asked.push(what)
   await gate.held
@@ -35,7 +39,11 @@ let mailed
 beforeAll(() => {
   calendars.addSource('queued', (a) => a?.id === 'queue', {
     calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
-    changes: async () => ({ cursor: null, all: Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text })) }),
+    changes: async (owner, calendar) => {
+      if (unfetched) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+      if (cursored && calendar.cursor) return { cursor: 'since', changed: [] }
+      return { cursor: cursored ? 'since' : null, all: Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text })) }
+    },
     create: async (owner, calendar, draft, { uid }) => {
       await answer(['create', draft.summary])
       stored[`/cal/home/${uid}.ics`] = ics([`UID:${uid}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`])
@@ -65,6 +73,8 @@ beforeEach(async () => {
   asked = []
   refuse = null
   away = false
+  cursored = false
+  unfetched = false
   let open
   gate = { held: new Promise((resolve) => (open = resolve)), open: () => open() }
   told = []
@@ -144,6 +154,22 @@ describe('a change its server refuses', () => {
     expect(summaries()).toEqual(['Lunch'])
     expect(notices).toEqual([{ text: 'me@example.com would not do this: Delete “Lunch” (Gone at the server).', alert: true }])
     expect(mailed).toEqual([])
+  })
+
+  it('comes back by a later fetch when the one after the refusal fails, from a server that gives only what changed', async () => {
+    cursored = true
+    await calendars.refreshNow()
+    refuse = 'Gone at the server'
+    unfetched = true
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const { done } = await calendars.remove(shown.id)
+    gate.open()
+    await expect(done).rejects.toThrow('Gone at the server')
+    await calendars.settled()
+    expect(summaries()).toEqual([])
+    unfetched = false
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Lunch'])
   })
 
   it('takes what waited to change an event it would not make with it', async () => {
