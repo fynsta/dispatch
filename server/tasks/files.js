@@ -57,7 +57,8 @@ export async function detach(id, fileId) {
   return task(id)
 }
 
-const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
+/** A file, as `file` gives it, attached to the task `id` as a copy of its own. */
+export const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
 
 /** A task's file, to open or save: { name, type, content }, its bytes; null once it has gone. */
 export async function file(fileId) {
