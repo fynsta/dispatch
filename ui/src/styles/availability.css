@@ -1,0 +1,96 @@
+/* Share availability: two weeks a day to a row, busy times dark over the free ones, light, within the hours. */
+.sheet.availability {
+  width: min(620px, 94vw);
+}
+
+.sheet.availability h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.availability-calendar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  color: var(--muted);
+}
+
+/* The calendar to book into, a field as Settings' are. */
+.availability-calendar select {
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  outline: 0;
+}
+
+.availability-calendar select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.availability-days {
+  display: grid;
+  gap: 3px;
+  margin-top: var(--s4);
+}
+
+.availability-day {
+  display: grid;
+  grid-template-columns: 110px 1fr 28px;
+  align-items: center;
+  gap: var(--s3);
+  padding: 3px var(--s2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.availability-day:hover:not(:disabled) {
+  background: var(--chip);
+}
+
+.availability-day.out .availability-date {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.availability-day.out .availability-bar,
+.availability-day.none .availability-bar {
+  opacity: 0.35;
+}
+
+.availability-day.none {
+  color: var(--muted);
+}
+
+.availability-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.availability-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.availability-bar .free {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.availability-bar .busy {
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
+.availability-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -53,6 +53,17 @@
   opacity: 1;
 }
 
+/* Settings → Notifications: a VIP's line, their picture beside their address, and the field that adds one. */
+.connections .settings-card > .vip-row .feed-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connections .settings-card > .vip-row > .vip-add {
+  flex: 1;
+}
+
 /* What isn't there yet, and the button that asks for it. */
 .connection-offer {
   display: flex;

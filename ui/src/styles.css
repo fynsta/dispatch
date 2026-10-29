@@ -23,4 +23,6 @@
 @import './styles/controls.css';
 @import './styles/date-picker.css';
 @import './styles/time-picker.css';
+@import './styles/booking.css';
+@import './styles/availability.css';
 @import './styles/tasks.css';

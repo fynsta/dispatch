@@ -1,4 +1,4 @@
-/* AI: its settings, the providers, use, Write with AI, dictation, AI about a conversation, and Ask your mail. */
+/* AI: its settings, the providers, use, Write with AI, dictation, AI about a conversation, suggested tasks, a translation, and Ask your mail. */
 
 /* Settings → AI. */
 .ai-key {
@@ -427,6 +427,76 @@
   margin-right: var(--s2);
   vertical-align: -2px;
   color: var(--accent);
+}
+
+/* ⌘J → Suggest tasks: the tasks a conversation asks of you, each to make with ↵. */
+.ai-tasks:focus {
+  outline: none;
+}
+
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--s2) 0;
+}
+
+.suggested-task {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.suggested-task > svg {
+  flex: none;
+  color: var(--faint);
+}
+
+.suggested-task[data-selected] {
+  background: var(--selected);
+}
+
+.suggested-task .suggested-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggested-task[data-made] .suggested-title {
+  color: var(--faint);
+}
+
+.suggested-task .made {
+  color: var(--accent);
+}
+
+.suggested-task .muted svg {
+  vertical-align: -2px;
+}
+
+/* A message translated: in what language, and the way back to it as it came, over its text. */
+.translation-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.translation-note .link {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.translation-note .link:hover {
+  text-decoration: underline;
 }
 
 /* Ask your mail: the palette, with the answer above the messages it names. */
