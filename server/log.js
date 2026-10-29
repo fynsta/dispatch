@@ -32,6 +32,9 @@ export function openLog(dir = join(dataDir(), 'logs')) {
     process.stderr.on('error', () => {})
     // Written before the process ends, as it then would anyway.
     process.on('uncaughtExceptionMonitor', (error, origin) => write('ERROR', 'uncaught exception', { origin, error }))
+    // A promise rejected with nobody to hear it fails what made it alone: plain Node would end the whole server on it,
+    // where Electron only warns.
+    process.on('unhandledRejection', (error) => write('ERROR', 'unhandled rejection', { error }))
   }
   info('Dispatch started', { version: version(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
 }

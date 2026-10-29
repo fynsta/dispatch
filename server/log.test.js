@@ -1,4 +1,5 @@
 import { ImapFlow } from 'imapflow'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -123,6 +124,27 @@ describe('the log', () => {
     process.emit('uncaughtExceptionMonitor', new Error('boom'), 'uncaughtException')
     expect(lines()[1]).toBe('ERROR uncaught exception origin=uncaughtException error=boom')
     expect(lines()[2]).toMatch(/^\s+at /)
+  })
+
+  it('writes a promise rejected with nobody to hear it, and goes on, as a server of its own in plain Node would not', () => {
+    const own = mkdtempSync(join(tmpdir(), 'dispatch-log-'))
+    const at = (path) => JSON.stringify(new URL(path, import.meta.url).href)
+    const script = `
+      import { setPlatform } from ${at('./platform.js')}
+      import { openLog } from ${at('./log.js')}
+      setPlatform({ dataDir: ${JSON.stringify(own)}, version: '1.2.3', packaged: false })
+      openLog(${JSON.stringify(own)})
+      Promise.reject(new Error('lost'))
+      setTimeout(() => console.log('still here'), 50)
+    `
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' })
+    try {
+      expect(ran.stdout).toContain('still here')
+      expect(ran.status).toBe(0)
+      expect(readFileSync(join(own, 'dispatch.log'), 'utf8')).toMatch(/ERROR unhandled rejection error=lost\n\s+at /)
+    } finally {
+      rmSync(own, { recursive: true, force: true })
+    }
   })
 
   it('starts again past 5 MB and keeps the last one as dispatch.old.log', () => {
