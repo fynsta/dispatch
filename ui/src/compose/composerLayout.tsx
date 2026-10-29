@@ -9,7 +9,8 @@ import { WriteBar } from '../settings/Ai'
 import type { Account, Attachment, ContactGroup, Draft, Saved, Snippet, TemplateInfo, VoiceState } from '../api'
 import { Dictated, DictationStrip, useDictation } from '../voice/Dictation'
 import { useDarkScheme } from '../mail/appearance'
-import { isAddress, recipients } from './drafts'
+import { isAddress } from '../../../server/mail/addresses.js'
+import { addressesIn } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { size } from './largest'
 import { t, tn, tx } from '../i18n'
@@ -549,7 +550,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
       )}
       {sharing && (
         <Availability
-          to={recipients(`${draft.to}, ${draft.cc ?? ''}`).map((r) => (r.match(/<([^>]*)>\s*$/)?.[1] ?? r).trim().toLowerCase()).filter(isAddress)}
+          to={addressesIn(`${draft.to}, ${draft.cc ?? ''}`).filter(isAddress)}
           accountId={draft.accountId}
           onInsert={(text, link) => shareIn(text, link.id)}
           onClose={() => (setSharing(false), body.current?.focus())}

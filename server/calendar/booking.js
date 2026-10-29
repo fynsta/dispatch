@@ -4,6 +4,7 @@ import { bookingData, saveBookingData } from '../accounts/accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
 import { fold } from '../fold.js'
 import * as log from '../log.js'
+import { isAddress } from '../mail/addresses.js'
 import { language, t } from '../words.js'
 
 /*
@@ -207,7 +208,6 @@ export function free(length, now = Date.now(), calendar = undefined) {
 
 /** Why a booking was refused, as the page says it: 'closed', 'taken', 'later', 'form' or 'address' (which no mail reaches). */
 const refused = (why, message = why) => Object.assign(new Error(message), { refused: why })
-const isAddress = (a) => typeof a === 'string' && a.length <= 254 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(a)
 
 /**
  * Whether mail can reach addresses at `domain`: it has mail servers (MX), or, without, an address of its own that takes

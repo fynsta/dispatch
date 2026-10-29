@@ -2,6 +2,7 @@ import { getAccount, listAccounts, saveAccount, settings, updateSettings } from 
 import { needsAccess } from './apis.js'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from './graph.js'
 import * as log from '../log.js'
+import { isAddress } from '../mail/addresses.js'
 import * as mail from '../mail/mail.js'
 import { mayUse } from './oauth.js'
 import { phrase, t } from '../words.js'
@@ -18,7 +19,7 @@ export async function addShared(parentId, email, name = '') {
   const parent = getAccount(parentId)
   email = String(email ?? '').trim().toLowerCase()
   if (parent.kind !== 'microsoft' || parent.via) throw new Error(t('Shared mailboxes are added through a Microsoft account.'))
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(t('That is no address.'))
+  if (!isAddress(email)) throw new Error(t('That is no address.'))
   if (email === parent.email) throw new Error(t('{address} is this account’s own mailbox.', { address: email }))
   const other = listAccounts().find((a) => a.email === email && a.via !== parent.id)
   if (other) throw new Error(t('{address} is in Dispatch already.', { address: email }))

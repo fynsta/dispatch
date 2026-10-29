@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { components, escapeText, fold, quotedPrintable, unescape } from '../calendar/ical.js'
+import { isAddress } from '../mail/addresses.js'
 
 /*
  * vCard (RFC 2426 and 6350), as CardDAV address books keep contacts: read for who someone is, and written for Save to
@@ -34,7 +35,7 @@ function readCard(card) {
   const [family = '', given = ''] = parts(all('N')[0]?.value ?? '')
   const preferred = (l) => /\bpref\b/i.test(l.params.TYPE ?? '') || l.params.PREF === '1'
   const emails = all('EMAIL').toSorted((a, b) => preferred(b) - preferred(a))
-  const addresses = [...new Set(emails.map((l) => l.value.replace(/^mailto:/i, '').trim().toLowerCase()).filter((a) => /^[^\s@]+@[^\s@]+$/.test(a)))]
+  const addresses = [...new Set(emails.map((l) => l.value.replace(/^mailto:/i, '').trim().toLowerCase()).filter(isAddress))]
   const [organization = '', department = ''] = parts(all('ORG')[0]?.value ?? '')
   return {
     uid: value('UID') || null,

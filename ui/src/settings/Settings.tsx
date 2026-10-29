@@ -1,5 +1,6 @@
 import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Plus, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { isAddress } from '../../../server/mail/addresses.js'
 import { call, settingsFileUrl, type Account, type LinkSafety, type Notifications, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
@@ -739,7 +740,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
   const [typed, setTyped] = useState('')
   const address = typed.trim().toLowerCase()
   const add = () => {
-    if (/^[^\s@]+@[^\s@]+$/.test(address)) onChange([...new Set([...vips, address])])
+    if (isAddress(address)) onChange([...new Set([...vips, address])])
     setTyped('')
   }
   return (

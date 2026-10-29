@@ -3,6 +3,7 @@ import { movedRule } from './recur.js'
 import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
 import { ruleOfParts, ruleParts } from './rrule.js'
+import { isAddress } from '../mail/addresses.js'
 import { t } from '../words.js'
 
 /*
@@ -600,7 +601,7 @@ export function draftOf(body = {}) {
   }
   if (Array.isArray(body.guests)) {
     draft.guests = body.guests
-      .filter((g) => g && typeof g.address === 'string' && /^[^\s@]+@[^\s@]+$/.test(g.address.trim()))
+      .filter((g) => typeof g?.address === 'string' && isAddress(g.address.trim()))
       .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
   }
   // At most five, as Google keeps, from four weeks before it starts to a day after.

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { fold, variants } from '../../../server/fold.js'
 import { call, formatPerson, type Contact, type ContactGroup, type GroupAddress } from '../api'
-import { isAddress, recipients } from './drafts'
+import { addressIn } from '../../../server/mail/addresses.js'
+import { isRecipient, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
 
@@ -49,9 +50,6 @@ export function loadGroups() {
   }
   return groups.list
 }
-
-/** The address in a recipient: after a name, what is in <…>, in lower case. */
-const addressIn = (chip: string) => (chip.match(/<([^>]*)>\s*$/)?.[1] ?? chip).trim().toLowerCase()
 
 /** Whether an address is among those already in: a whole address of them, not the end or the start of another's. */
 const isTaken = (taken: Set<string>, address: string) => taken.has(address.toLowerCase())
@@ -221,7 +219,7 @@ export function AddressInput({
     else if (e.key === 'ArrowUp') (setMoved(true), setIndex((i) => (i - 1 + matches.length) % matches.length))
     else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') {
       // A whole address typed is the one meant, not another that starts with it, unless one of those was moved to.
-      const whole = !moved && isAddress(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
+      const whole = !moved && isRecipient(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
       if (!whole) pick(matches[index])
       else if (e.key === 'Enter') settle()
       else return
@@ -237,7 +235,7 @@ export function AddressInput({
       {shown.map((entry, i) => {
         const chip = chipOf(entry)
         return (
-          <span key={`${i} ${entry}`} className="recipient" title={chip.address} aria-invalid={!isAddress(entry) || undefined} onDoubleClick={() => edit(i)}>
+          <span key={`${i} ${entry}`} className="recipient" title={chip.address} aria-invalid={!isRecipient(entry) || undefined} onDoubleClick={() => edit(i)}>
             <span className="recipient-name">{chip.name}</span>
             {/* Not a <button>: the first one in the field's <label> would be what clicking the label presses. */}
             <span role="button" className="recipient-remove" aria-label={t('Remove {address}', { address: chip.address })} onMouseDown={(e) => e.preventDefault()} onClick={(e) => (e.preventDefault(), remove(i))}>

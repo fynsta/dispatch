@@ -5,7 +5,8 @@ import { apiStream, call, type Account, type Attachment, type ClosedLink, type C
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
-import { isAddress, recipients, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
+import { addressIn } from '../../../server/mail/addresses.js'
+import { isRecipient, recipients, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
 import { type RichText } from './Editor'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
@@ -230,7 +231,7 @@ export function Composer(props: Props) {
 
   // Addresses nobody reads, as a reply to a shop's noreply@ has: asked about before sending.
   const noReply = useMemo(
-    () => [...new Set([draft.to, draft.cc ?? '', draft.bcc ?? ''].flatMap(recipients).filter(isAddress).map(addressIn).filter(takesNoReplies))],
+    () => [...new Set([draft.to, draft.cc ?? '', draft.bcc ?? ''].flatMap(recipients).filter(isRecipient).map(addressIn).filter(takesNoReplies))],
     [draft.to, draft.cc, draft.bcc],
   )
   /** The no-reply addresses taken out, back to writing. */
@@ -622,7 +623,7 @@ export function Composer(props: Props) {
   // with a PGP key, it can look for theirs.
   const [unencryptable, setUnencryptable] = useState<{ problem: string; missing: string[] } | null>(null)
   const [looked, setLooked] = useState<'looking' | number>(0)
-  const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',') : ''
+  const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',') : ''
   useEffect(() => {
     setUnencryptable(null)
     if (!lockedTo || looked === 'looking') return
@@ -639,7 +640,7 @@ export function Composer(props: Props) {
   // and recipients stop changing (the `files` permission).
   const [closed, setClosed] = useState<ClosedLink[]>([])
   const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
-  const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',')
+  const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',')
   useEffect(() => {
     if (!linked || !everyone) return setClosed([])
     let stale = false
@@ -672,7 +673,7 @@ export function Composer(props: Props) {
 
   function addressed() {
     const entries = [draft.to, draft.cc, draft.bcc].flatMap(recipients)
-    const wrong = entries.filter((e) => !isAddress(e))
+    const wrong = entries.filter((e) => !isRecipient(e))
     if (!entries.length) setAddressError(t('Add at least one recipient.'))
     else if (wrong.length) {
       const addresses = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(wrong.map((w) => t('“{address}”', { address: w })))
@@ -973,11 +974,8 @@ export function newPassword() {
   return chosen.match(/.{4}/g)!.join('-')
 }
 
-/** The address in a recipient as typed, “Anna <anna@example.com>” or the address alone. */
 // How many people of a contact group in To and Cc may see each other's addresses before the composer says so.
 const EXPOSED = 10
-
-const addressIn = (entry: string) => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
 const named = (d: Draft) => {

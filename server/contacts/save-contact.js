@@ -4,6 +4,7 @@ import { needsAccess } from '../accounts/apis.js'
 import { doer, say, told, wait } from './writing.js'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.js'
 import * as log from '../log.js'
+import { isAddress } from '../mail/addresses.js'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.js'
 import { forget, savedContacts } from './pictures.js'
 import { phrase, t } from '../words.js'
@@ -37,7 +38,7 @@ export async function saveContact(account, { address, name = '', organization = 
   address = String(address ?? '').trim().toLowerCase()
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
-  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error(t('That isn’t an address to save.'))
+  if (!isAddress(address)) throw new Error(t('That isn’t an address to save.'))
   if (!account.book && account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
   if (account.book && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
   // Someone saved in any account is saved: a second contact would only be a duplicate to merge.

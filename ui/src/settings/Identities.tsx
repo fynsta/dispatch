@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { isAddress } from '../../../server/mail/addresses.js'
 import { accountName, type Account, type Identity, type Settings } from '../api'
 import { phrase, t } from '../i18n'
 
@@ -12,8 +13,6 @@ const HINT = {
   microsoft: phrase('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.'),
   password: phrase('An alias or another address your mail server lets you send from.'),
 }
-
-const isAddress = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 
 /** Only addresses that look like one, each once, in lower case. */
 const cleaned = (typed: Record<string, Typed[]>) =>

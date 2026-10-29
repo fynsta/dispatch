@@ -36,7 +36,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`); `hotels.js` its
   hotel stays. `markup.js` reads the schema.org items both find in mail.
   `languages.js` detects the mail's languages and selects the fallback patterns in `vocabulary.js`; `dates.js` supplies
-  locale month names. `quoting.js` shares quote boundaries between the reader, drafts and AI.
+  locale month names. `quoting.js` shares quote boundaries between the reader, drafts and AI; `addresses.js` what an
+  address is, for the server and every field in the window that takes one.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy

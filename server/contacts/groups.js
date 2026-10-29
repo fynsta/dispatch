@@ -1,5 +1,6 @@
 import { getAccount, listAccounts } from '../accounts/accounts.js'
 import * as addressBooks from './addressbooks.js'
+import { isAddress } from '../mail/addresses.js'
 import * as cache from '../mail/cache.js'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from '../accounts/graph.js'
 import { identities } from '../accounts/identities.js'
@@ -54,7 +55,7 @@ export function newGroup(place, name) {
 /** Puts someone in a contact group (`add`, { address, name }) or takes whoever has an address out of it (`remove`). */
 export function changeGroup(place, id, change) {
   const address = String(change.add?.address ?? change.remove ?? '').trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error(t('That isn’t an address.'))
+  if (!isAddress(address)) throw new Error(t('That isn’t an address.'))
   place = placeOf(place)
   wait({ kind: 'members', line: lineOf(place), place, group: current(String(id)), ...(change.add ? { add: { address, name: String(change.add.name ?? '') } } : { remove: address }) })
   told()

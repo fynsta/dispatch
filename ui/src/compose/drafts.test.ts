@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from '../api'
 import { markdownToHtml } from '../../../server/mail/markdown.js'
-import { blankDraft, firstName, forwardAllDraft, identityFor, isAddress, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, takesNoReplies, withFirstName } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -324,8 +324,8 @@ describe('recipients', () => {
   })
 
   it('takes an address alone or after a name, and nothing else', () => {
-    expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isAddress)).toBe(true)
-    expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isAddress)).toBe(false)
+    expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isRecipient)).toBe(true)
+    expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isRecipient)).toBe(false)
   })
 })
 

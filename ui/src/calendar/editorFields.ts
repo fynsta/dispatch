@@ -1,3 +1,4 @@
+import { isAddress } from '../../../server/mail/addresses.js'
 import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 
@@ -47,7 +48,7 @@ export function peopleIn(text: string): Person[] {
           }
         : { name: '', address: part.toLowerCase() }
     })
-    .filter((p) => /^[^\s@]+@[^\s@]+$/.test(p.address))
+    .filter((p) => isAddress(p.address))
 }
 
 export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {

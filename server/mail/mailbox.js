@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isAddress } from './addresses.js'
 import { localRules, saveLocalRules, settings, updateSettings } from '../accounts/accounts.js'
 import { forgetGraphFolders, gmail, graph, graphFolders } from '../accounts/apis.js'
 import { htmlToMarkdown, htmlToText, markdownToHtml } from './format.js'
@@ -274,7 +275,7 @@ async function cleanRule(account, rule, can) {
   )
   const sender = text(rule?.when?.sender).toLowerCase()
   if (sender) {
-    if (!/^[^\s@]+@[^\s@]+$/.test(sender)) throw new Error(t('“{address}” is no address.', { address: sender }))
+    if (!isAddress(sender)) throw new Error(t('“{address}” is no address.', { address: sender }))
     // The address says more than part of one.
     delete when.from
     when.sender = sender
