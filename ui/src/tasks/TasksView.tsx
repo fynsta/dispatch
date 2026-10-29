@@ -356,12 +356,12 @@ export const TasksView = forwardRef<
   }
 
   /** Tab: the task picked becomes a step of the task above it, in its list, where the list keeps steps. */
-  function makeStep(task: Task) {
-    if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return
+  function makeStep(task: Task): boolean {
+    if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return false
     const above = rows.slice(0, at).findLast((t) => !t.parent && t.list === task.list && t.id !== task.id)
-    if (!above) return
-    if (all.some((t) => t.parent === task.id)) return
+    if (!above || above.id === task.parent || all.some((t) => t.parent === task.id)) return false
     actions.change(task, { parent: above.id })
+    return true
   }
 
   useImperativeHandle(ref, () => ({
@@ -417,8 +417,7 @@ export const TasksView = forwardRef<
           return Boolean(task)
         }
         case 'task-step':
-          if (task) makeStep(task)
-          return Boolean(task)
+          return Boolean(task && makeStep(task))
         case 'task-up':
         case 'task-down':
           if (task && !task.done) shift(task, id === 'task-up' ? -1 : 1)

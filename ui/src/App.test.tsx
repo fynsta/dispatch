@@ -1390,6 +1390,21 @@ describe('sidebar', () => {
     expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current')
   })
 
+  // A real keyboard sends keyCode with the key, which fireEvent leaves out unless given.
+  it('leaves Tab to move the focus where there are no inboxes to go through', async () => {
+    await start(twoAccounts())
+    openFolder('All accounts', 'Sent')
+    await waitFor(() => expect(folderItems('All accounts')[2]).toHaveAttribute('aria-current'))
+    expect(press('Tab', { keyCode: 9 })).toBe(true)
+    expect(press('Tab', { keyCode: 9, shiftKey: true })).toBe(true)
+    expect(folderItems('All accounts')[2]).toHaveAttribute('aria-current')
+  })
+
+  it('leaves Tab to move the focus with one account, which has one inbox', async () => {
+    await start()
+    expect(press('Tab', { keyCode: 9 })).toBe(true)
+  })
+
   it('marks where the list is with one account too', async () => {
     await start()
     expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current')

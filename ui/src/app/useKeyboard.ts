@@ -54,15 +54,10 @@ export function useKeyboard(scope: UseKeyboardScope) {
       }
       // ⌘S saves the search typed, from its field too.
       if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
-      // Where Tab does nothing of Dispatch's, as in an open conversation, it moves the focus as anywhere else.
+      // Where Tab does nothing of Dispatch's, as in an open conversation or a folder, it moves the focus as anywhere else.
       if (key === 'Tab' || key === '⇧Tab') {
-        if (tasksOpen && key === 'Tab') {
-          e.preventDefault()
-          tasksView.current?.act('task-step')
-        } else if (!tasksOpen && !openThread && !calendarOpen) {
-          e.preventDefault()
-          cycleInbox(e.shiftKey ? -1 : 1)
-        }
+        const took = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
+        if (took) e.preventDefault()
         return
       }
       if (found === 'sequence') {
@@ -128,7 +123,7 @@ export type UseKeyboardScope = {
   tasks: ReturnType<typeof useTasks>
   setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
   tasksView: ReturnType<typeof useTasks>['tasksView']
-  cycleInbox: (delta: number) => void
+  cycleInbox: (delta: number) => boolean
   calendarView: ReturnType<typeof useCalendar>['calendarView']
   personThread: ReturnType<typeof usePeople>['personThread']
   people: ReturnType<typeof usePeople>

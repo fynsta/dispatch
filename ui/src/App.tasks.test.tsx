@@ -140,6 +140,14 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ parent: 't1' }))
   })
 
+  // A real keyboard sends keyCode with the key, which fireEvent leaves out unless given.
+  it('leaves Tab to move the focus when the task picked has none above to be a step of', async () => {
+    await openTasks()
+    expect(picked()).toBe('Check the cost estimate')
+    expect(press('Tab', { keyCode: 9 })).toBe(true)
+    expect(server.calls.filter((c) => c.method === 'PATCH')).toEqual([])
+  })
+
   it('adds a file to a task from its page, shows it with a paperclip on its row, and takes it away', async () => {
     const server = await openTasks()
     const input = document.querySelector<HTMLInputElement>('.task-files input[type=file]')!

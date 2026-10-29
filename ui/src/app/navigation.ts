@@ -131,12 +131,14 @@ export function appNavigation(scope: AppNavigationScope) {
 
   const short = (a: Account) => shortName(a, accounts ?? [])
 
-  /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
-  function cycleInbox(delta: number) {
-    if (view.folder || view.role || search || inContacts || !accounts || accounts.length < 2) return
+  /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. Says whether there was one to go to. */
+  function cycleInbox(delta: number): boolean {
+    if (view.folder || view.role || search || !accounts || accounts.length < 2) return false
     const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
     const at = inboxes.findIndex((v) => v.account === view.account)
+    if (at < 0) return false
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
+    return true
   }
   return { showLabel, dismissWarning, goTo, openSection, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, searchAll, short, cycleInbox }
 }
