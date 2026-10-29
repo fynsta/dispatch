@@ -1,22 +1,24 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { listAccounts } from '../accounts/accounts.js'
 import { dataDir } from '../platform.js'
 import * as caldav from '../calendar/caldav.js'
 import * as gtasks from './gtasks.js'
-import { calendarOf, isDay, readTodo, repeatOf } from '../calendar/ical.js'
+import { isDay, repeatOf } from '../calendar/ical.js'
 import * as log from '../log.js'
-import { during } from '../stalls.js'
 import { openStore } from '../store.js'
 import * as mstodo from './mstodo.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 import { computer } from '../system.js'
 import { t } from '../words.js'
-import * as scheduler from '../scheduler.js'
-import { current, deleteLater, flush, making, putLater, reaching, remoteOf, soon, sourcesWaiting, unwait, unwaitTask, wait, waitingIn, waitsFor, waitsUnreached } from './waiting.js'
+import { attach, attachCopy, file } from './files.js'
+import { accountOf, refresh, taskIdFor } from './syncing.js'
+import { current, deleteLater, making, putLater, reaching, remoteOf, soon, unwaitTask, wait, waitsUnreached } from './waiting.js'
 import { dayKey, due, nextOf } from './when.js'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.js'
+export { attach, detach, file } from './files.js'
+export { onNotice, refresh, refreshNow, showReminders, start, stop } from './syncing.js'
 
 /*
  * Tasks (see TASKS.md), in tasks.db beside the settings: the list on this Mac, which is Dispatch's own and held nowhere
@@ -115,9 +117,6 @@ export const LARGEST = 25_000_000
 export const LOCAL = 'local'
 /** The source of Reminders' lists, which tasks.js takes as an account's. */
 export const REMINDERS = 'reminders'
-// An account's lists are fetched every five minutes; after failing, twice as long each time, up to a day.
-const EVERY = 5 * 60_000
-const LONGEST = 24 * 3600_000
 // Tasks done longer ago than this are not listed, though kept.
 const DONE_SHOWN = 30 * 86_400_000
 
@@ -142,6 +141,8 @@ export function close() {
 
 export const data = () => db ?? open()
 
+export const listRow = (id) => data().prepare('SELECT * FROM lists WHERE id = ?').get(id)
+
 export function inTransaction(work) {
   data().exec('BEGIN')
   try {
@@ -154,14 +155,10 @@ export function inTransaction(work) {
   }
 }
 
-const hash = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16)
-const listIdFor = (source, remote) => `${source}:${hash(remote)}`
 // Google's, Microsoft's and Reminders' sources, by the kind of account.
 export const SOURCES = { google: gtasks, microsoft: mstodo, reminders }
 // What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, steps, and a reminder.
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
-/** A CalDAV task's ID: the same for as long as it is in its list. */
-export const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
 // --- Lists and tasks
 
@@ -235,7 +232,7 @@ export function deleteList(id) {
   if (list.source !== LOCAL) throw new Error(t('{list} is deleted where it is kept.', { list: list.name }))
   if (data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL).n < 2) throw new Error(computer(t('The last list on this Mac can’t be deleted.')))
   const { n } = data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id)
-  drop(id)
+  dropList(id)
   log.info('tasks: list deleted', { tasks: n })
   return n
 }
@@ -319,286 +316,17 @@ const filesOf = (id) => data().prepare('SELECT id, name, type, size FROM files W
 
 /** Forgets the lists of an account that is removed, or whose calendars are no longer shown. */
 export function forget(accountId) {
-  for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(accountId)) drop(id)
+  for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(accountId)) dropList(id)
   data().prepare('DELETE FROM waiting WHERE source = ?').run(accountId)
 }
 
-function drop(id) {
+/** Forgets a list and its tasks here. */
+export function dropList(id) {
   inTransaction(() => {
     for (const table of ['links', 'positions']) db.prepare(`DELETE FROM ${table} WHERE task IN (SELECT id FROM tasks WHERE list = ?)`).run(id)
     for (const table of ['tasks', 'resources']) db.prepare(`DELETE FROM ${table} WHERE list = ?`).run(id)
     db.prepare('DELETE FROM lists WHERE id = ?').run(id)
   })
-}
-
-// --- Keeping the accounts' lists in step
-
-let remindersShown = false
-/** Reminders as an account, which shows its tasks while Settings says so. */
-const remindersAccount = () => ({ id: REMINDERS, kind: 'reminders', tasks: remindersShown })
-export const accountOf = (source) => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a) => a.id === source) ?? null))
-
-/** Keeps a row for each list an account has, and drops those it no longer has; returns whether any came or went. */
-function ensureRows(source, found) {
-  const before = new Set(data().prepare('SELECT id FROM lists WHERE source = ?').all(source).map((l) => l.id))
-  const ids = new Set(found.map((l) => listIdFor(source, l.remote)))
-  inTransaction(() => {
-    for (const list of found) {
-      db.prepare(
-        `INSERT INTO lists (id, source, remote, name, color, writable) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET remote = excluded.remote, name = excluded.name, color = coalesce(excluded.color, color), writable = excluded.writable`,
-      ).run(listIdFor(source, list.remote), source, list.remote, list.name, list.color ?? null, list.writable ? 1 : 0)
-    }
-  })
-  const gone = [...before].filter((id) => !ids.has(id))
-  gone.forEach(drop)
-  return gone.length > 0 || [...ids].some((id) => !before.has(id))
-}
-
-/**
- * Asks each account whose tasks are shown, or the one `source` names, which task lists it has; returns whether any came
- * or went. An account whose tasks are no longer shown loses its lists.
- */
-async function discover(source) {
-  let changed = false
-  for (const account of [...listAccounts(), remindersAccount()].filter((a) => !source || a.id === source)) {
-    const from = account.kind === 'password' ? (caldav.of(account) ? caldav.taskLists : null) : SOURCES[account.kind]?.of(account) ? SOURCES[account.kind].lists : null
-    if (!from) {
-      if (data().prepare('SELECT 1 FROM lists WHERE source = ?').get(account.id)) (forget(account.id), (changed = true))
-      continue
-    }
-    try {
-      changed = ensureRows(account.id, await from(account)) || changed
-    } catch (error) {
-      log.failing(`tasks ${account.id}`, 'tasks: could not list an account’s task lists', { account: account.id, error })
-    }
-  }
-  return changed
-}
-
-/** Takes what the server says changed into a list: its resources, their tasks, and its cursor for next time. */
-function apply(list, { cursor, all, changed = [], removed = [] }) {
-  inTransaction(() => {
-    if (all) {
-      const hrefs = new Set(all.map((r) => r.href))
-      for (const { href } of db.prepare('SELECT href FROM resources WHERE list = ?').all(list.id)) if (!hrefs.has(href)) removed.push(href)
-    }
-    for (const href of removed) {
-      db.prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
-      db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
-      db.prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
-    }
-    for (const resource of [...(all ?? []), ...changed]) store(list, resource)
-    db.prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
-  })
-  return Boolean(all || changed.length || removed.length)
-}
-
-/** Keeps a resource and the tasks in it, which take the place of those it had. */
-export function store(list, { href, etag, ics }) {
-  const read = calendarOf(ics)
-  const todos = (read?.todos ?? []).map((t) => readTodo(t, read.zones)).filter((t) => t.uid && !t.cancelled)
-  db.prepare('INSERT OR REPLACE INTO resources (list, href, etag, ics) VALUES (?, ?, ?, ?)').run(list.id, href, etag ?? null, todos.length ? ics : null)
-  const kept = new Set(todos.map((t) => taskIdFor(list.id, t.uid)))
-  // A task that says not when it was made keeps when it was first seen, so that those never put in order keep theirs.
-  const seen = new Map()
-  for (const { id, created } of db.prepare('SELECT id, created FROM tasks WHERE list = ? AND href = ?').all(list.id, href)) {
-    seen.set(id, created)
-    if (!kept.has(id)) db.prepare('DELETE FROM links WHERE task = ?').run(id)
-  }
-  db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
-  for (const todo of todos) {
-    const id = taskIdFor(list.id, todo.uid)
-    db.prepare('INSERT OR REPLACE INTO tasks (id, list, href, uid, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      id,
-      list.id,
-      href,
-      todo.uid,
-      todo.parent ? taskIdFor(list.id, todo.parent) : null,
-      todo.title,
-      todo.notes,
-      todo.due,
-      todo.important ? 1 : 0,
-      todo.done,
-      todo.created ?? seen.get(id) ?? new Date().toISOString(),
-      todo.remind,
-      todo.repeat,
-    )
-    setFiles(id, todo.attachments.map((a) => ({ ...a, remote: a.id })))
-    // The mail a task came from, as the server keeps it, where this Mac knows no more of it.
-    if (todo.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id) VALUES (?, ?)').run(id, todo.messageId)
-  }
-}
-
-/** Takes the files a source says a task has in the place of those it had: [{ remote, name, type, size, content? }], `content` base64. */
-export function setFiles(task, found) {
-  db.prepare('DELETE FROM files WHERE task = ?').run(task)
-  for (const f of found) {
-    db.prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      `f${hash(`${task}\n${f.remote ?? randomUUID()}`)}`,
-      task,
-      f.remote ?? null,
-      f.name,
-      f.type,
-      f.size,
-      f.content ? Buffer.from(f.content, 'base64') : null,
-    )
-  }
-}
-
-export const listRow = (id) => data().prepare('SELECT * FROM lists WHERE id = ?').get(id)
-
-/**
- * Takes what Google or Microsoft says changed into a list: each task, and a task's steps where it gives them, in the
- * place of those it had.
- */
-function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
-  const idOf = (remote) => taskIdFor(list.id, remote)
-  inTransaction(() => {
-    const drop = (id) => {
-      for (const table of ['links', 'tasks']) db.prepare(`DELETE FROM ${table} WHERE ${table === 'links' ? 'task' : 'id'} IN (SELECT id FROM tasks WHERE id = ? OR parent = ?)`).run(id, id)
-    }
-    const given = [...(all ?? []), ...changed]
-    if (all) {
-      const kept = new Set(given.flatMap((t) => [t.remote, ...(t.steps ?? []).map((s) => s.remote)]).map(idOf))
-      for (const { id } of db.prepare('SELECT id FROM tasks WHERE list = ?').all(list.id)) if (!kept.has(id)) drop(id)
-    }
-    for (const remote of removed) drop(idOf(remote))
-    const put = (t) => {
-      const id = idOf(t.remote)
-      // Where it stands among tasks never put in order is by when it was first seen: Google says only when a task last changed.
-      const first = db.prepare('SELECT created FROM tasks WHERE id = ?').get(id)?.created
-      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat, assigned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-        id,
-        list.id,
-        t.remote,
-        t.parent ? idOf(t.parent) : null,
-        t.title,
-        t.notes ?? '',
-        t.due ?? null,
-        t.important ? 1 : 0,
-        t.done ?? null,
-        first ?? t.created ?? new Date().toISOString(),
-        t.remind ?? null,
-        t.repeat ?? null,
-        t.assigned ? 1 : 0,
-      )
-      if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
-      if (t.attachments) setFiles(id, t.attachments)
-      if (!t.steps) return
-      const steps = new Set(t.steps.map((s) => idOf(s.remote)))
-      for (const { id: step } of db.prepare('SELECT id FROM tasks WHERE parent = ?').all(id)) if (!steps.has(step)) drop(step)
-      t.steps.forEach(put)
-    }
-    given.forEach(put)
-    db.prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
-  })
-  return Boolean(all || changed.length || removed.length)
-}
-
-/** Fetches what changed in one of an account's lists; returns whether anything did. */
-export async function refresh(id) {
-  const list = listRow(id)
-  const kind = list && kindOf(list)
-  const account = kind && kind !== LOCAL && accountOf(list.source)
-  // What waits for the account would be taken back by what its server has now.
-  if (!account || waitsFor(list.source)) return false
-  const key = `tasks ${id}`
-  try {
-    const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id).map((r) => [r.href, r.etag]))
-    const changed = kind === 'caldav' ? apply(list, await caldav.changes(account, { ...list, etags })) : applyTasks(list, await SOURCES[kind].changes(account, list))
-    if (log.recovered(key)) log.info('tasks: working again', { list: id })
-    return changed
-  } catch (error) {
-    // Access withdrawn says so on the list; a list deleted at the account's host goes once the account says which it has.
-    if ([404, 410].includes(error.status) && (await discover(list.source)) && !listRow(id)) return true
-    data().prepare('UPDATE lists SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), error.message, id)
-    log.failing(key, 'tasks: could not fetch', { list: id, error })
-    return false
-  }
-}
-
-/** Fetches now what may have changed: one account's lists, after asking it which it has, or all of them. */
-export async function refreshNow(source) {
-  let changed = false
-  for (const waiting of sourcesWaiting().filter((s) => !source || s === source)) changed = (await flush(waiting)) || changed
-  changed = (await discover(source)) || changed
-  const rows = data().prepare(`SELECT id FROM lists WHERE source != ?${source ? ' AND source = ?' : ''}`).all(LOCAL, ...(source ? [source] : []))
-  for (const { id } of rows) changed = (await refresh(id)) || changed
-  return changed
-}
-
-let timer = null
-let notify = null
-export let tell = () => {}
-/** Tells the windows the copy changed, with `renamed`, { [a task's stand-in ID]: the ID it has now }, once made. */
-export const told = (renamed) => notify?.(renamed)
-let unwatch = null
-
-/**
- * Shows Reminders' lists or no longer: shown, they are fetched with the others, and again whenever Reminders says it
- * changed; no longer, they are forgotten here, and stay in Reminders.
- */
-export async function showReminders(shown) {
-  remindersShown = Boolean(shown)
-  watchReminders()
-  return refreshNow(REMINDERS)
-}
-
-/** Fetches Reminders' lists again whenever Reminders changes, while they are shown and the lists are fetched. */
-function watchReminders() {
-  unwatch?.()
-  unwatch = null
-  if (!remindersShown || !timer?.running) return
-  let busy = null
-  unwatch = reminders.watch(() => {
-    busy ??= refreshNow(REMINDERS)
-      .then((changed) => changed && notify?.())
-      .catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
-      .finally(() => (busy = null))
-  })
-}
-
-/** Hears `(text, alert)` that changes wait for an account's server, and what became of them once it answered. */
-export function onNotice(listener) {
-  tell = listener
-}
-
-/** Fetches each list when it is due, one at a time, after doing what waits for its account, and calls `onChange` when any changed. */
-export function start(onChange) {
-  notify = onChange
-  if (timer?.running) return
-  let busy = false
-  let listed = 0
-  const round = async () => {
-    if (busy) return
-    busy = true
-    try {
-      let changed = false
-      for (const source of sourcesWaiting()) changed = (await flush(source)) || changed
-      if (Date.now() - listed > LONGEST / 4) (changed = await discover()), (listed = Date.now())
-      for (const list of data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL)) {
-        const wait = Math.min(EVERY * 2 ** list.failures, LONGEST)
-        if (!list.checked || Date.parse(list.checked) + wait <= Date.now()) changed = (await refresh(list.id)) || changed
-      }
-      if (changed) onChange()
-    } catch (error) {
-      log.warn('tasks: could not check', { error })
-    } finally {
-      busy = false
-    }
-  }
-  const marked = () => during('tasks', round)
-  marked()
-  timer = scheduler.every(60_000, marked)
-  watchReminders()
-}
-
-export function stop() {
-  timer?.stop()
-  timer = null
-  unwatch?.()
-  unwatch = null
 }
 
 // --- Writing
@@ -607,7 +335,7 @@ export function stop() {
  * A list that tasks can be written to, with the account it is in and the source that writes it (null for this Mac's and
  * CalDAV's, which are written here); throws for one that can't be.
  */
-function writerFor(id) {
+export function writerFor(id) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
   const kind = kindOf(list)
@@ -617,7 +345,7 @@ function writerFor(id) {
   return { list, account, source: SOURCES[kind] ?? null }
 }
 
-const row = (id) => {
+export const row = (id) => {
   const found = data().prepare('SELECT * FROM tasks WHERE id = ?').get(id)
   if (!found) throw new Error(t('That task is no longer there.'))
   return found
@@ -801,79 +529,11 @@ function setRow(id, before, fields) {
  * Changes a CalDAV task's resource by `patch` (see todos.js) in the copy, and at the server behind, which refuses it if
  * it changed elsewhere meanwhile.
  */
-function writeTodo(list, before, patch) {
+export function writeTodo(list, before, patch) {
   const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
   if (!resource?.ics) throw new Error(t('That task is no longer there.'))
   putLater(list, before.href, changeTodo(resource.ics, before.uid, patch), { etag: resource.etag, title: before.title })
   soon(list.source)
-}
-
-// --- Files
-
-const megabytes = (bytes) => `${Math.round(bytes / 100_000) / 10} MB`
-
-/**
- * Adds a file to a task: { filename, contentType, content }, its bytes in base64. This Mac's tasks keep it here, CalDAV's
- * as an ATTACH line, To Do's as a file attachment; Google's and Reminders' keep none, and say so. Returns the task.
- */
-export async function attach(id, given) {
-  id = current(id)
-  const before = row(id)
-  if (before.parent) throw new Error(t('A step can’t have files.'))
-  const { list, account, source } = writerFor(before.list)
-  if (source && !source.KEEPS.files) throw new Error(t('{list} keeps no files.', { list: list.name }))
-  const content = typeof given.content === 'string' ? given.content : ''
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
-  const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
-  const type = typeof given.contentType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(given.contentType) ? given.contentType : 'application/octet-stream'
-  const size = Buffer.from(content, 'base64').length
-  const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
-  if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
-  const file = { name, type, content, size }
-  // Kept here, and for an account's list as being added, until its server has it (see waiting.js).
-  if (source || !account) {
-    const fileId = source ? `w${randomUUID()}` : randomUUID()
-    data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
-    if (source) await reaching(list, null, () => wait(list, { kind: 'attach', task: id, file: fileId, name, title: before.title }))
-  } else {
-    writeTodo(list, before, { attach: file })
-  }
-  log.info('tasks: file added', { list: list.id })
-  return task(id)
-}
-
-/** Takes a file away from a task; returns the task. */
-export async function detach(id, fileId) {
-  id = current(id)
-  const before = row(id)
-  const file = data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id)
-  if (!file) throw new Error(t('That file is no longer there.'))
-  const { list, account, source } = writerFor(before.list)
-  if (source || !account) data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
-  if (source) {
-    // One still being added is never added.
-    const adding = waitingIn(list).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
-    if (adding) unwait(adding.seq)
-    else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, file: fileId, remote: file.remote, name: file.name, title: before.title }))
-  } else if (account) {
-    writeTodo(list, before, { detach: file.remote })
-  }
-  log.info('tasks: file taken away', { list: list.id })
-  return task(id)
-}
-
-const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
-
-/** A task's file, to open or save: { name, type, content }, its bytes; null once it has gone. */
-export async function file(fileId) {
-  const found = data().prepare('SELECT * FROM files WHERE id = ?').get(fileId)
-  if (!found) return null
-  const content = found.content ? Buffer.from(found.content) : null
-  if (content) return { name: found.name, type: found.type, content }
-  const before = row(found.task)
-  const { list, account, source } = writerFor(before.list)
-  if (!source?.download) return null
-  return { name: found.name, type: found.type, content: Buffer.from(await source.download(account, list, { remote: before.remote }, found.remote), 'base64') }
 }
 
 /** A task made again with `fields` in its own list, as a step of another or one no longer, and deleted where it was. */

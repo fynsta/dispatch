@@ -3,7 +3,8 @@ import * as caldav from '../calendar/caldav.js'
 import * as log from '../log.js'
 import { queue, standIns } from '../queue.js'
 import { phrase, t } from '../words.js'
-import { REMINDERS, SOURCES, accountOf, data, db, deleteRow, inTransaction, kindOf, listRow, refresh, setFiles, store, taskIdFor, tell, told } from './tasks.js'
+import { accountOf, refresh, setFiles, store, taskIdFor, tell, told } from './syncing.js'
+import { REMINDERS, SOURCES, data, db, deleteRow, inTransaction, kindOf, listRow } from './tasks.js'
 
 // --- What waits for an account's server
 

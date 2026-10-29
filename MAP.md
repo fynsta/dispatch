@@ -45,7 +45,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   (`scripts/update-windows-zones.mjs`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, and
   `eventDrafts.ts` what they share.
-- `tasks/`: tasks, their providers and Apple's Reminders.
+- `tasks/`: tasks, their providers and Apple's Reminders; `syncing.js` keeps the accounts' lists in step, `waiting.js`
+  queues changes for their servers, `files.js` holds a task's files.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.js` queues
   blocking, saving and groups for their accounts, behind what the windows show at once.
 - `feeds/` (server): feeds.
