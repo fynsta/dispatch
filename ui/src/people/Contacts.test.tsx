@@ -78,7 +78,7 @@ describe('contacts', () => {
   it('lists everyone you have mail with from the sidebar, the one picked in the panel beside', async () => {
     const server = await start()
     await openContacts()
-    expect(document.querySelector('.sidebar [aria-current]')?.textContent).toBe('People')
+    expect(document.querySelector('.section-rail [aria-current]')?.textContent).toBe('People')
     expect(document.querySelector('.row.contact .place')?.textContent).toBe('Product Lead · Acme GmbH')
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     expect(panel()).toHaveClass('always')
@@ -545,9 +545,9 @@ describe('blocking someone with more mail than a page holds', () => {
 })
 
 describe('turning Calendar and People off', () => {
-  it('takes them out of the sidebar, the palette and their keys, until Settings turns them on', async () => {
+  it('takes them out of the rail, the palette and their keys, until Settings turns them on', async () => {
     const server = await start({ calendar: false, people: false })
-    const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent)
+    const sidebar = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
     expect(sidebar()).not.toContain('People')
     expect(sidebar()).not.toContain('Calendar')
     press('g')

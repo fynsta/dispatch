@@ -10,8 +10,8 @@ type Kb = (id: string) => ReactNode
 const key = (keys: string) => <kbd key={keys}>{shown(keys)}</kbd>
 /** A text with keys in it, each piece keyed by its place, as a text may show the same key twice. */
 const keyed = (pieces: ReactNode[]) => <>{pieces.map((piece, i) => <Fragment key={i}>{piece}</Fragment>)}</>
-/** A sidebar item, found by its name in the language shown. */
-const sidebarItem = (name: string) => `nav .item[title^="${name}"]`
+/** A section of the rail, or Settings at its foot, found by its name in the language shown. */
+const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
 
 /**
  * The tour of the window, which the first account's inbox starts with: the list, a conversation, the toolbar and the
@@ -131,7 +131,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
       optional: true,
     },
     {
-      target: `nav .item[title^="${t('Settings')}"]`,
+      target: railItem(t('Settings')),
       title: t('Settings → AI'),
       text: <>{t('The provider, its models, whose mail may be sent, and what this month has cost.')}</>,
       action: aiReady ? { label: t('AI settings'), run: setUpAi.run } : setUpAi,
@@ -311,7 +311,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
     ...(calendar
       ? [
           {
-            target: sidebarItem(t('Calendar')),
+            target: railItem(t('Calendar')),
             title: t('Your calendar'),
             text: keyed(tx('{key}, or Calendar here, opens your calendars. Open it now.', { key: kb('calendar') })),
             optional: true,
@@ -356,7 +356,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
     ...(tasks
       ? [
           {
-            target: sidebarItem(t('Tasks')),
+            target: railItem(t('Tasks')),
             title: t('Your tasks'),
             text: keyed(tx('{key}, or Tasks here, shows what is due and every list. Open it now.', { key: kb('tasks') })),
             optional: true,
@@ -484,7 +484,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
     ...(people
       ? [
           {
-            target: sidebarItem(t('People')),
+            target: railItem(t('People')),
             title: t('People'),
             text: keyed(tx('{key}, or People here, lists everyone you’ve written to. Open it now.', { key: kb('contacts') })),
             optional: true,
@@ -564,7 +564,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
       },
     },
     {
-      target: sidebarItem(t('Settings')),
+      target: railItem(t('Settings')),
       title: t('Your own keys'),
       text: <>{t('In Settings → Shortcuts, click a key to change it, or add a second.')}</>,
       action: { label: t('Shortcuts'), run: () => settings('shortcuts') },

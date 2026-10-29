@@ -1,4 +1,4 @@
-/* The sidebar: accounts, folders, labels, feeds and their folders, dragging, the rail; then Settings → Advanced's file and the saved searches under the search field. */
+/* The sidebar: accounts, folders, labels, feeds and their folders, dragging; then Settings → Advanced's file and the saved searches under the search field. */
 
 /* Sidebar: all accounts together, then each account with its folders, and Calendar and People at the foot. */
 .sidebar {
@@ -55,10 +55,6 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.sidebar.rail .sidebar-heading {
-  display: none;
 }
 
 /* A Gmail label's tag, filled with its color where it has one. */
@@ -133,10 +129,6 @@
 
 .feed-folder > .fold[aria-expanded='true'] .chevron {
   transform: rotate(90deg);
-}
-
-.sidebar.rail .feed-folder > .fold {
-  display: none;
 }
 
 /* A feed dragged: onto a folder, which lights up, or out of its folder, below the line, which does. */
@@ -299,83 +291,11 @@
   color: var(--accent-fg);
 }
 
-/* Calendar and People stay in view below the accounts and feeds, which scroll above them. */
+/* What stays in view at a sidebar's foot, below what scrolls above it. */
 .sidebar-foot {
   flex: none;
   padding: var(--s2);
   border-top: 1px solid var(--line);
-}
-
-/* The sidebar as icons: each row its icon alone, its name on hover, and what is unread on the icon. */
-.sidebar.rail .sidebar-top {
-  justify-content: center;
-  padding: 0;
-}
-
-/* The window's buttons sit where the button to hide the sidebar would, which ⌃⌘S does as well. */
-.electron .sidebar.rail .sidebar-top button {
-  display: none;
-}
-
-.electron > .sidebar.rail ~ .content .top {
-  padding-left: calc(92px - var(--sidebar-width));
-}
-
-.sidebar.rail .sidebar-list {
-  padding: 0 var(--s2) var(--s4);
-  scrollbar-width: none;
-}
-
-.sidebar.rail .item,
-.sidebar.rail .sidebar-account .item {
-  position: relative;
-  justify-content: center;
-  height: 34px;
-  padding: 0;
-  gap: 0;
-}
-
-.sidebar.rail .name,
-.sidebar.rail .chevron,
-.sidebar.rail .item .alert,
-.sidebar.rail .account-head .icon,
-.sidebar.rail .sidebar-calendar .icon,
-.sidebar.rail .sidebar-add .icon,
-.sidebar.rail .feeds-divider {
-  display: none;
-}
-
-.sidebar.rail .account-head {
-  flex-direction: column;
-  height: auto;
-}
-
-.sidebar.rail .account-head .toggle {
-  flex: none;
-  position: relative;
-  width: 100%;
-  height: 30px;
-  justify-content: center;
-  padding: 0;
-}
-
-.sidebar.rail .count {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-size: 9px;
-  line-height: 15px;
-  text-align: center;
-}
-
-.sidebar.rail .item.on .count {
-  color: var(--accent-fg);
 }
 
 /* An account's initial on its color, in the avatars' tints. */

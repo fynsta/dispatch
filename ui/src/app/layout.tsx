@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, ShieldAlert, Star, Tag, Trash2 } from 'lucide-react'
+import { AppWindow, ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, Settings, ShieldAlert, Star, Tag, Trash2 } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
@@ -10,6 +10,7 @@ import { Contacts } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
 import { Reader } from '../mail/Reader'
 import { Sidebar } from '../mail/Sidebar'
+import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
@@ -19,7 +20,8 @@ import { Action, fitting, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { dueCount } from '../tasks/tasks'
 import { labelsOn } from './shared'
-import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIDEBAR_RAIL, SIDEBAR_SNAP, TASK_DETAIL_WIDTH } from './sizes'
+import { placeOf, SECTIONS, type SectionId } from './sections'
+import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { mailOf } from './useTasks'
 import type { AppScope } from './scope'
 import type * as React from 'react'
@@ -31,6 +33,8 @@ import type * as React from 'react'
 export function appLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { sizeOf, dropping, listWidth, listHeight, overlays } = scope
+  // A sidebar once dragged down to its icons, which the rail has now, opens as wide as it starts.
+  const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
   return (
     <Keys.Provider value={keymap}>
     <div
@@ -38,7 +42,7 @@ export function appLayout(scope: AppLayoutScope) {
       {...dropping}
       style={
         {
-          '--sidebar-width': `${sizeOf('sidebar')}px`,
+          '--sidebar-width': `${sidebarWidth}px`,
           '--list-width': `${listWidth}px`,
           '--list-height': `${listHeight}px`,
           '--person-width': `${sizeOf('person')}px`,
@@ -48,6 +52,7 @@ export function appLayout(scope: AppLayoutScope) {
         } as CSSProperties
       }
     >
+      {railPane(scope)}
       {sidebarPane(scope)}
       <div className="content">
         <SectionHeads>
@@ -63,19 +68,54 @@ export function appLayout(scope: AppLayoutScope) {
   )
 }
 
+/** The rail of sections, with what is unread or due in each; none in a window opened at one thing. */
+function railPane(scope: AppLayoutScope) {
+  const { k, unread, feedUnread, desktop } = scope.data
+  const { openSettings, overlay } = scope.screen
+  const { openSection } = scope.nav
+  const { draggedOne } = scope.triage
+  const { linkOf, newWindow } = scope.windows
+  const { tasks, sections, section } = scope
+  if (focusedWindow) return null
+  const counts: Partial<Record<SectionId, number>> = {
+    mail: Object.values(unread).reduce((sum, n) => sum + n, 0),
+    tasks: dueCount(tasks.taskData?.tasks ?? []),
+    feeds: feedUnread.INBOX,
+  }
+  const settingsOpen = overlay?.name === 'settings'
+  return (
+    <Rail
+      items={sections.map((s) => {
+        const link = desktop.windows ? linkOf(placeOf(s.id)) : undefined
+        return {
+          id: s.id,
+          label: t(s.label),
+          icon: s.icon,
+          keys: k(s.shortcut),
+          count: counts[s.id],
+          current: s.id === section && !settingsOpen,
+          open: () => openSection(s),
+          inWindow: link ? () => newWindow(link) : undefined,
+          // A conversation dragged onto Tasks is made a task.
+          takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined) } : undefined,
+        }
+      })}
+      settings={{ icon: Settings, keys: k('settings'), current: settingsOpen, open: () => openSettings('general') }}
+    />
+  )
+}
+
 /** The sidebar, and the sash that sizes it. */
 function sidebarPane(scope: AppLayoutScope) {
-  const { folderOps, feedOps, calendar, tasks } = scope
+  const { folderOps, feedOps } = scope
   const { folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop } = scope.data
-  const { setOverlay, openSettings, overlay } = scope.screen
+  const { setOverlay, openSettings } = scope.screen
   const { view } = scope.looking
-  const { takesThreads, dropThreads, draggedOne } = scope.triage
+  const { takesThreads, dropThreads } = scope.triage
   const { splitsShown, inboxView, searches } = scope.saved
   const { linkOf, newWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
-  const { calendarOn, calendarOpen } = calendar
-  const { tasksOn, tasksOpen, taskData } = tasks
-  const { accounts, sidebar, together, saveSidebar, show, collapse, peopleOn, toggleSidebar, rail, sash, setDragged } = scope
+  const { accounts, sidebar, together, saveSidebar, show, collapse, toggleSidebar, sash, setDragged } = scope
   return (
     <>
       {!sidebar.hidden && (
@@ -115,21 +155,8 @@ function sidebarPane(scope: AppLayoutScope) {
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('feeds')}
           onMoveFeed={feedOps.moveFeed}
-          calendar={calendarOn}
-          people={peopleOn}
-          calendarOpen={calendarOpen}
-          onCalendar={calendar.openCalendar}
-          tasks={tasksOn}
-          tasksOpen={tasksOpen}
-          tasksDue={dueCount(taskData?.tasks ?? [])}
-          onTasks={tasks.openTasks}
-          onManageCalendars={() => openSettings('calendars')}
           onHide={toggleSidebar}
-          settingsOpen={overlay?.name === 'settings'}
-          onSettingsWindow={() => openSettings('general')}
-          rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
-          toTask={{ fits: () => Boolean(tasksOn && draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined) }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
           inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
         />
@@ -137,10 +164,7 @@ function sidebarPane(scope: AppLayoutScope) {
           label="sidebar"
           sizes="before"
           {...sash('sidebar')}
-          snap={[
-            { below: SIDEBAR_HIDE, to: 0 },
-            { below: SIDEBAR_SNAP, to: SIDEBAR_RAIL },
-          ]}
+          snap={[{ below: SIDEBAR_HIDE, to: 0 }]}
           onDone={(size) => (size === 0 ? (setDragged({}), saveSidebar({ hidden: true })) : sash('sidebar').onDone(size))}
         />
         </>
@@ -538,65 +562,26 @@ function sidePanels(scope: AppLayoutScope) {
   )
 }
 
-/** The hints at the window's foot. */
+/**
+ * The hints at the window's foot: the section's, as sections.ts lists them, each the first key of its shortcuts and what
+ * they do; one whose shortcuts have no key is left out. People reading a conversation hint at what mail does.
+ */
 function hintsFooter(scope: AppLayoutScope) {
-  const { calendarOpen } = scope.calendar
-  const { tasksOpen } = scope.tasks
+  const { k } = scope.data
   const { openThread } = scope.list
-  const { inContacts, mailOnly, hint } = scope
+  const { section } = scope
+  const shown = section === 'people' && openThread ? 'mail' : section
   return (
-    <>
-        {calendarOpen ? (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            {hint(t('Back, ahead'), 'calendar-back', 'calendar-ahead')}
-            {hint(t('Today'), 'calendar-today')}
-            {hint(t('Events'), 'calendar-next', 'calendar-previous')}
-            {hint(t('Day, week, month, agenda'), 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda')}
-            {hint(t('New event'), 'calendar-new')}
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        ) : tasksOpen ? (
-          <footer className="hints">
-            {hint(t('Done'), 'task-done')}
-            {hint(t('Another day'), 'task-due')}
-            {hint(t('Star'), 'task-important')}
-            {hint(t('Select'), 'task-select')}
-            {hint(t('Another list'), 'task-list')}
-            {hint(t('Delete'), 'task-delete')}
-            {hint(t('Actions'), 'task-menu')}
-            <span>
-              <kbd>↵</kbd> {t('Edit')}
-            </span>
-            <span>
-              <kbd>Tab</kbd> {t('Make a step')}
-            </span>
-            {hint(t('Its conversation'), 'task-mail')}
-            {hint(t('New task'), 'task-new')}
-            {hint(t('Today, upcoming, anytime, lists'), 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists')}
-          </footer>
-        ) : inContacts && !openThread ? (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            <span><kbd>C</kbd> {t('New contact')}</span>
-            <span><kbd>↵</kbd> {t('All mail')}</span>
-            <span><kbd>.</kbd> {t('Actions')}</span>
-            <span><kbd>/</kbd> {t('Find')}</span>
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        ) : (
-          <footer className="hints">
-            {hint(t('Commands'), 'palette')}
-            {hint(t('Compose'), 'compose')}
-            {hint(t('Done'), 'done')}
-            {mailOnly && hint(t('Snooze'), 'snooze')}
-            {hint(t('Select'), 'select')}
-            {hint(t('Undo'), 'undo')}
-            {hint(t('Search'), 'search')}
-            {hint(t('Shortcuts'), 'shortcuts')}
-          </footer>
-        )}
-    </>
+    <footer className="hints">
+      {SECTIONS.find((s) => s.id === shown)!.hints.map(({ label, ids = [], pressed }) => {
+        const keys = pressed ? [pressed] : ids.map(k).filter((key) => key !== undefined)
+        return keys.length > 0 && (
+          <span key={label}>
+            {keys.map((key) => <kbd key={key}>{key}</kbd>).flatMap((el, i) => (i ? [' ', el] : [el]))} {t(label)}
+          </span>
+        )
+      })}
+    </footer>
   )
 }
 

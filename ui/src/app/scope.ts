@@ -69,7 +69,6 @@ export type AppScope = {
   feedOfView: Folder | undefined
   filesOver: 'compose' | 'import' | null
   fresh: { label: string; key: string; icon: JSX.Element; run: () => void }
-  hint: (label: string, ...ids: string[]) => false | JSX.Element
   inContacts: boolean
   inFeeds: boolean
   /** The section shown, and those turned on, in the rail's order. */
@@ -93,7 +92,6 @@ export type AppScope = {
   panelMax: number | undefined
   peopleOn: boolean
   picked: number
-  rail: boolean
   readOnOpen: (summary: Summary) => void
   reader: RefObject<ReaderControl | null>
   refresh: () => Promise<void>

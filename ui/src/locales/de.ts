@@ -42,6 +42,7 @@ import Recipients from './de/Recipients'
 import SaveContact from './de/SaveContact'
 import SearchField from './de/SearchField'
 import SearchSettings from './de/SearchSettings'
+import Rail from './de/Rail'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
@@ -114,6 +115,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   SearchField: SearchField,
   SearchSettings: SearchSettings,
   ServerSettings: ServerSettings,
+  Rail: Rail,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,

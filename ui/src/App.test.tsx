@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
 import type { Summary } from './api'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo } from '../../test/app'
 import { applyAppearance } from './mail/appearance'
 
 afterEach(() => {
@@ -485,33 +485,21 @@ describe('moving around', () => {
     expect(width()).toBe('232px')
   })
 
-  it('snaps the sidebar to its icons when dragged narrow, and out again', async () => {
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
-    const server = await start(twoAccounts())
-    const edge = screen.getByRole('separator', { name: 'Resize the sidebar' })
-    const nav = () => screen.getByRole('navigation', { name: 'Accounts' })
-    fireEvent.pointerDown(edge, { button: 0, clientX: 232 })
-    fireEvent.pointerMove(edge, { clientX: 140 })
-    expect(nav()).not.toHaveClass('rail')
-    fireEvent.pointerMove(edge, { clientX: 100 })
-    expect(nav()).toHaveClass('rail')
-    fireEvent.pointerUp(edge)
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sizes: { sidebar: 60 } })
-    // Each row is its icon, named for the pointer and for VoiceOver, with what is unread on it.
-    expect(folderItems('All accounts')[0]).toHaveAttribute('title', 'Inbox, all accounts')
-    expect(within(nav()).getByRole('button', { name: /^People/ })).toHaveAttribute('title', expect.stringMatching(/^People/))
-    emit({ type: 'command', id: 'sidebar-rail' })
-    await waitFor(() => expect(nav()).not.toHaveClass('rail'))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: false }, sizes: {} })
+  it('opens a sidebar once dragged down to its icons as wide as it starts, beside the rail that has them now', async () => {
+    const server = twoAccounts()
+    server.settings = { sizes: { sidebar: 60 } }
+    await start(server)
+    expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
+    expect(railItem(/^People/)).toHaveAttribute('title', 'People  G P')
   })
 
-  it('hides the sidebar when dragged past its icons to the window’s edge, unless dragged back before letting go', async () => {
+  it('hides the sidebar when dragged narrow, leaving the rail, unless dragged back before letting go', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
     const server = await start()
     const edge = screen.getByRole('separator', { name: 'Resize the sidebar' })
     const hiding = () => document.querySelector('.app')!.classList.contains('sidebar-hiding')
     fireEvent.pointerDown(edge, { button: 0, clientX: 232 })
-    fireEvent.pointerMove(edge, { clientX: 100 })
+    fireEvent.pointerMove(edge, { clientX: 150 })
     expect(hiding()).toBe(false)
     fireEvent.pointerMove(edge, { clientX: 10 })
     expect(hiding()).toBe(true)

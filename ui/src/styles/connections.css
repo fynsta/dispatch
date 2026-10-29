@@ -1,26 +1,5 @@
 /* Calendars, task lists and address books in Settings, shortcuts, views, found events, splits, new contacts, labels. */
 
-/* The sidebar's Calendar, at the foot beside People, its settings showing on hover as an account's do. */
-.sidebar-calendar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.sidebar-calendar .icon {
-  opacity: 0;
-  transition: opacity var(--fast) ease;
-}
-
-.sidebar-calendar:hover .icon,
-.sidebar-calendar .icon:focus-visible {
-  opacity: 1;
-}
-
-.sidebar-calendar .item {
-  flex: 1;
-}
-
 /* Calendars, task lists and address books in their settings (Connections.tsx): by account and then the rest, each
  * group's name above a card of its lines, as Accounts lists accounts. */
 .connections .calendar-group {

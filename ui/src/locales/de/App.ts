@@ -297,8 +297,6 @@ export default {
   'Show feeds oldest first': 'Feeds: älteste zuerst',
   'Show mail newest first': 'Mail: neueste zuerst',
   'Show mail oldest first': 'Mail: älteste zuerst',
-  'Show the sidebar in full': 'Seitenleiste ganz anzeigen',
-  'Show the sidebar as icons': 'Seitenleiste als Symbole anzeigen',
   'Hide person panel': 'Personenbereich ausblenden',
   'Show person panel': 'Personenbereich einblenden',
   Appearance: 'Erscheinungsbild',

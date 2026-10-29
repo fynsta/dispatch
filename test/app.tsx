@@ -95,6 +95,8 @@ export const command = (name: string) => {
 }
 export const typeInPalette = (placeholder: string, text: string) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: text } })
 export const sidebarRow = (name: string | RegExp) => within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name })
+/** A section in the rail, or Settings at its foot, by its name. */
+export const railItem = (name: string | RegExp) => within(document.querySelector('.section-rail') as HTMLElement).getByRole('button', { name })
 export const sheet = () => within(document.querySelector('.sheet') as HTMLElement)
 export const sidebar = () => document.querySelector<HTMLElement>('nav.sidebar')
 /** The folders the sidebar lists under an account, by its name there. */

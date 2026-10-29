@@ -5,6 +5,9 @@ import type { View } from '../mail/Sidebar'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
 
+/** A hint at the window's foot: what its keys do, and the shortcuts they are, by their IDs in keys.ts, or a key as it is pressed. */
+export type Hint = { label: string; ids?: string[]; pressed?: string }
+
 export type Section = {
   id: SectionId
   label: string
@@ -13,15 +16,75 @@ export type Section = {
   shortcut: string
   /** The palette's command for it in a new window; none where it has no link of its own. */
   inWindow?: string
+  hints: Hint[]
 }
+
+const hint = (label: string, ...ids: string[]): Hint => ({ label, ids })
+const pressed = (label: string, key: string): Hint => ({ label, pressed: key })
+const COMMANDS = hint(phrase('Commands'), 'palette')
+const SHORTCUTS = hint(phrase('Shortcuts'), 'shortcuts')
 
 /** The parts of the window, in the rail's order: each with its own sidebar, head and keys. */
 export const SECTIONS: Section[] = [
-  { id: 'mail', label: phrase('Mail'), icon: Inbox, shortcut: 'inbox' },
-  { id: 'calendar', label: phrase('Calendar'), icon: CalendarDays, shortcut: 'calendar', inWindow: phrase('Calendar in a new window') },
-  { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck, shortcut: 'tasks', inWindow: phrase('Tasks in a new window') },
-  { id: 'people', label: phrase('People'), icon: Users, shortcut: 'contacts', inWindow: phrase('People in a new window') },
-  { id: 'feeds', label: phrase('Feeds'), icon: Rss, shortcut: 'feeds' },
+  {
+    id: 'mail',
+    label: phrase('Mail'),
+    icon: Inbox,
+    shortcut: 'inbox',
+    hints: [COMMANDS, hint(phrase('Compose'), 'compose'), hint(phrase('Done'), 'done'), hint(phrase('Snooze'), 'snooze'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
+  },
+  {
+    id: 'calendar',
+    label: phrase('Calendar'),
+    icon: CalendarDays,
+    shortcut: 'calendar',
+    inWindow: phrase('Calendar in a new window'),
+    hints: [
+      COMMANDS,
+      hint(phrase('Back, ahead'), 'calendar-back', 'calendar-ahead'),
+      hint(phrase('Today'), 'calendar-today'),
+      hint(phrase('Events'), 'calendar-next', 'calendar-previous'),
+      hint(phrase('Day, week, month, agenda'), 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'),
+      hint(phrase('New event'), 'calendar-new'),
+      SHORTCUTS,
+    ],
+  },
+  {
+    id: 'tasks',
+    label: phrase('Tasks'),
+    icon: CircleCheck,
+    shortcut: 'tasks',
+    inWindow: phrase('Tasks in a new window'),
+    hints: [
+      hint(phrase('Done'), 'task-done'),
+      hint(phrase('Another day'), 'task-due'),
+      hint(phrase('Star'), 'task-important'),
+      hint(phrase('Select'), 'task-select'),
+      hint(phrase('Another list'), 'task-list'),
+      hint(phrase('Delete'), 'task-delete'),
+      hint(phrase('Actions'), 'task-menu'),
+      pressed(phrase('Edit'), '↵'),
+      pressed(phrase('Make a step'), 'Tab'),
+      hint(phrase('Its conversation'), 'task-mail'),
+      hint(phrase('New task'), 'task-new'),
+      hint(phrase('Today, upcoming, anytime, lists'), 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists'),
+    ],
+  },
+  {
+    id: 'people',
+    label: phrase('People'),
+    icon: Users,
+    shortcut: 'contacts',
+    inWindow: phrase('People in a new window'),
+    hints: [COMMANDS, pressed(phrase('New contact'), 'C'), pressed(phrase('All mail'), '↵'), pressed(phrase('Actions'), '.'), pressed(phrase('Find'), '/'), SHORTCUTS],
+  },
+  {
+    id: 'feeds',
+    label: phrase('Feeds'),
+    icon: Rss,
+    shortcut: 'feeds',
+    hints: [COMMANDS, hint(phrase('Compose'), 'compose'), hint(phrase('Done'), 'done'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
+  },
 ]
 
 /** The section shown: the calendar or Tasks, which show over the list, or else the list's own. */

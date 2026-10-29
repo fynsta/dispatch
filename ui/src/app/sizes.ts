@@ -21,13 +21,10 @@ export const TASK_DETAIL_WIDTH = 320
 export const READER_WIDTH = 640
 export const READER_BESIDE_LIST = 520
 export const READER_BELOW_LIST = 300
-// The sidebar as icons only, which it snaps to when dragged narrower than SIDEBAR_SNAP; between the two, no size reads well.
-export const SIDEBAR_RAIL = 60
-export const SIDEBAR_SNAP = 130
 // The person panel dragged this much narrower than it goes hides, as with I; dragged back before letting go, it stays.
 export const PERSON_HIDE = 160
-// The sidebar dragged this close to the window's edge hides, past its icons; the day this narrow closes.
-export const SIDEBAR_HIDE = 40
+// The sidebar dragged this narrow hides, as ⌃⌘S does, leaving the rail; the day this narrow closes.
+export const SIDEBAR_HIDE = 120
 export const DAY_HIDE = 160
 // The list beside an open conversation dragged this narrow (or low) gives it its place, as with the reading pane off.
 export const LIST_HIDE = 160

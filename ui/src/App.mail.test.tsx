@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, sidebar, folderItems, dragTo } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
 
@@ -1182,7 +1182,7 @@ describe('folders', () => {
     const server = twoAccounts()
     server.settings = { appearance: { allAccounts: false } }
     await start(server)
-    fireEvent.click(sidebarRow(/^People/))
+    fireEvent.click(railItem(/^People/))
     go('t')
     expect(screen.getByPlaceholderText('Type a command or folder…')).toHaveValue('Sent')
     expect(palette().getAllByText('Sent')).toHaveLength(2)

@@ -1,13 +1,13 @@
-import { Bookmark, CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { Bookmark, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from '../api'
+import { accountName, FEEDS, hueOf, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { FeedIcon } from '../settings/Feeds'
 import { folderName, GMAIL_OWN, mayIn, moved, roleName, sidebarFolders } from './folders'
 import { phrase, t } from '../i18n'
 import type { Command } from '../components/Palette'
-import { shown, titled, useKey } from '../keys'
+import { shown, useKey } from '../keys'
 import { mac } from '../platform'
 
 /**
@@ -94,33 +94,14 @@ type Props = {
   onManageFeeds: () => void
   /** A feed dragged onto a folder of feeds, by the folder's name, or out of its folder, with ''. */
   onMoveFeed: (feedId: string, folder: string) => void
-  /** Whether the calendar shows, in place of mail; it is opened, and its calendars managed, from its row. */
-  /** Whether Calendar and People are on, in Settings → Views; off, they are not in the sidebar. */
-  calendar: boolean
-  people: boolean
-  calendarOpen: boolean
-  onCalendar: () => void
-  onManageCalendars: () => void
-  /** Whether Tasks are on, in Settings → Views; whether they show, in place of mail; and how many are due today or overdue. */
-  tasks: boolean
-  tasksOpen: boolean
-  tasksDue: number
-  onTasks: () => void
   onHide: () => void
-  /** Settings, always at the foot of the sidebar, where people look for it; whether its window is open. */
-  settingsOpen: boolean
-  onSettingsWindow: () => void
-  /** Dragged down to its icons: each row its icon alone, its name on hover, and what is unread on the icon. */
-  rail?: boolean
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
-  /** A conversation dragged from the list onto Tasks: whether it can be made a task, and it dropped there. */
-  toTask?: { fits: () => boolean; onDrop: () => void }
   /**
    * In the app, what opens a row in a new window, which a right-click offers and a ⌘-click does; undefined for a row
    * that can't be.
    */
-  newWindow?: (to: View | 'calendar' | 'tasks') => (() => void) | undefined
+  newWindow?: (to: View) => (() => void) | undefined
   /** The splits of an inbox to list under it, where Settings → Searches shows them in the sidebar, with what is unread in each. */
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
   /** What is unread in an inbox's own list once splits take theirs out of it; undefined for an inbox nothing splits. */
@@ -128,9 +109,8 @@ type Props = {
 }
 
 /**
- * The accounts on the left, as in Outlook: All accounts, their inboxes and other folders together, then each account with
- * its folders, both in the order they are dragged into; then the feeds. Calendar and People stay at the foot, whatever
- * scrolls above them.
+ * Mail's sidebar, the accounts as in Outlook: All accounts, their inboxes and other folders together, then each account
+ * with its folders, both in the order they are dragged into; then the feeds.
  */
 export function Sidebar({
   accounts,
@@ -159,30 +139,16 @@ export function Sidebar({
   onSubscribe,
   onManageFeeds,
   onMoveFeed,
-  calendar,
-  people,
-  calendarOpen,
-  onCalendar,
-  onManageCalendars,
-  tasks,
-  tasksOpen,
-  tasksDue,
-  onTasks,
   onHide,
-  settingsOpen,
-  onSettingsWindow,
-  rail = false,
   conversations,
-  toTask,
   newWindow,
   splits,
   inboxUnread,
 }: Props) {
   const key = useKey()
-  const [taskOver, setTaskOver] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   /** A row's right-click menu: what folderMenu has for an account or folder, and opening it in a new window. */
-  const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View | 'calendar' | 'tasks') => {
+  const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
     const items = [
       ...((accountId !== undefined && folderMenu?.(accountId, path)) || []),
@@ -274,14 +240,14 @@ export function Sidebar({
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   /** A ⌘-click, which opens the row in a new window where it can be: whether it did. */
-  const opensWindow = (e: MouseEvent, to: View | 'calendar' | 'tasks') => {
+  const opensWindow = (e: MouseEvent, to: View) => {
     const opening = (mac ? e.metaKey : e.ctrlKey) && newWindow?.(to)
     if (opening) opening()
     return Boolean(opening)
   }
   // `own`: a folder of the user's own, not one the server keeps such as Inbox, which can be renamed and colored.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string, own?: boolean) => {
-    const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
+    const on = to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
@@ -303,8 +269,7 @@ export function Sidebar({
         onDragEnd={dragged && end}
         onDragOver={(e) => (reorder?.onDragOver(e), take.onDragOver(e))}
         onDrop={(e) => (reorder?.onDrop(e), take.onDrop(e))}
-        title={title ?? (rail ? label : undefined)}
-        aria-label={rail ? label : undefined}
+        title={title}
         onClick={(e) => (opensWindow(e, to) ? undefined : onView(to))}
         onContextMenu={(e) => openMenu(e, dragged?.account, dragged?.folder, to)}
       />
@@ -319,54 +284,16 @@ export function Sidebar({
     return (
       <Fragment key={`inbox:${to.account ?? ''}`}>
         {row}
-        {under.map((s) => item({ ...to, split: s.id }, s.name, Hash, s.unread, 1, rail ? s.name : undefined))}
+        {under.map((s) => item({ ...to, split: s.id }, s.name, Hash, s.unread, 1))}
       </Fragment>
     )
   }
 
-  // Calendar, Tasks, People and Settings, apart from the mail, which scrolls above them.
-  const foot = (
-    <>
-      {calendar && (
-        <div className="sidebar-calendar">
-          <NavItem icon={CalendarDays} label={t('Calendar')} current={calendarOpen} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')} />
-          <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
-            <Settings2 size={13} />
-          </button>
-        </div>
-      )}
-      {tasks && (
-        <NavItem
-          icon={CircleCheck}
-          label={t('Tasks')}
-          current={tasksOpen}
-          className={taskOver ? 'drop-into' : undefined}
-          after={
-            tasksDue > 0 && (
-              <span className="count" title={t('Due today or overdue')}>
-                {tasksDue}
-              </span>
-            )
-          }
-          title={titled(t('Tasks'), key('tasks'))}
-          aria-label={rail ? t('Tasks') : undefined}
-          onClick={(e) => opensWindow(e, 'tasks') || onTasks()}
-          onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}
-          onDragOver={(e) => toTask?.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setTaskOver(true))}
-          onDragLeave={() => setTaskOver(false)}
-          onDrop={(e) => toTask?.fits() && (e.preventDefault(), setTaskOver(false), toTask.onDrop())}
-        />
-      )}
-      {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
-      <NavItem icon={Settings} label={t('Settings')} current={settingsOpen} title={titled(t('Settings'), key('settings'))} aria-label={rail ? t('Settings') : undefined} onClick={onSettingsWindow} />
-    </>
-  )
-
   return (
-    <SideNav className={rail ? 'rail' : undefined} label={t('Accounts')} hideKey={key('sidebar')} onHide={onHide} {...nowhere} foot={foot}>
+    <SideNav label={t('Accounts')} hideKey={key('sidebar')} onHide={onHide} {...nowhere}>
         {addLine && (
           <div className="sidebar-add">
-            <button className="item" title={rail ? t('Add account') : undefined} aria-label={rail ? t('Add account') : undefined} onClick={onAdd}>
+            <button className="item" onClick={onAdd}>
               <Plus size={15} />
               <span className="name">{t('Add account')}</span>
             </button>
@@ -387,13 +314,12 @@ export function Sidebar({
             open={!collapsed.includes(ALL_ACCOUNTS)}
             onToggle={() => onCollapse(ALL_ACCOUNTS)}
             count={total}
-            title={rail ? t('All accounts') : undefined}
             actions={<AddAccount onAdd={onAdd} />}
           >
             {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
               role === 'inbox'
-                ? inbox({}, total, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
-                : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
+                ? inbox({}, total)
+                : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0),
             )}
           </NavGroup>
         )}
@@ -410,7 +336,7 @@ export function Sidebar({
               open={open}
               onToggle={() => onCollapse(a.id)}
               count={unread[a.id]}
-              title={rail ? `${name}${a.label ? `, ${a.email}` : ''}` : a.label ? a.email : undefined}
+              title={a.label ? a.email : undefined}
               head={{ draggable: true, onDragStart: (e) => start(e, { account: a.id }), onDragEnd: end, onContextMenu: (e) => openMenu(e, a.id) }}
               actions={
                 <>
@@ -454,7 +380,6 @@ export function Sidebar({
             open={!collapsed.includes(FEEDS)}
             collapsed={collapsed}
             item={item}
-            rail={rail}
             onCollapse={onCollapse}
             onSubscribe={onSubscribe}
             onManage={onManageFeeds}
@@ -515,7 +440,6 @@ function FeedsSection({
   open,
   collapsed,
   item,
-  rail,
   onCollapse,
   onSubscribe,
   onManage,
@@ -526,7 +450,6 @@ function FeedsSection({
   unread: Record<string, number>
   open: boolean
   collapsed: string[]
-  rail: boolean
   item: (to: View, label: string, Icon: LucideIcon | ReactElement, count?: number, depth?: number, title?: string, dragged?: Drag, alert?: boolean) => ReactElement
   onCollapse: (id: string) => void
   onSubscribe: () => void
@@ -543,7 +466,7 @@ function FeedsSection({
     <div
       key={f.path}
       className="feed-drag"
-      draggable={!rail}
+      draggable
       onDragStart={(e) => {
         e.stopPropagation()
         e.dataTransfer?.setData('text/plain', f.name)
@@ -588,7 +511,6 @@ function FeedsSection({
       open={open}
       onToggle={() => onCollapse(FEEDS)}
       count={unread.INBOX}
-      title={rail ? t('Feeds') : undefined}
       head={{ onContextMenu: (e) => onMenu(e) }}
       actions={
         <>

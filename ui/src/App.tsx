@@ -48,7 +48,6 @@ import {
   READER_BELOW_LIST,
   READER_BESIDE_LIST,
   READER_WIDTH,
-  SIDEBAR_RAIL,
   SIZES,
 } from './app/sizes'
 import { useOpenedOut } from './app/useOpenedOut'
@@ -101,11 +100,6 @@ function Main() {
   const { overlay, setOverlay, undoLast } = screen
   const { view, setView, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
-  /** A hint at the window's foot: the first key of each shortcut, and what they do; nothing if none has a key. */
-  const hint = (label: string, ...ids: string[]) => {
-    const keys = ids.map(k).filter((key) => key !== undefined)
-    return keys.length > 0 && <span>{keys.map((key) => <kbd key={key}>{key}</kbd>).flatMap((el, i) => (i ? [' ', el] : [el]))} {label}</span>
-  }
   // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
@@ -123,8 +117,6 @@ function Main() {
   // The sizes kept, and one being dragged, which is kept once let go.
   const [dragged, setDragged] = useState<Sizes>({})
   const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
-  // The sidebar dragged down to its icons.
-  const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
   // The search closed while reading what it found: it ends as that conversation is left, which stays open till then.
@@ -760,9 +752,9 @@ function Main() {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, feedOps, folderOps,
     accounts, accountsOf, answering, arrived, asking, bccRequest, besideList, collapse, cramped, dictating,
-    dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, hint, inContacts, inFeeds, isFeed, kb,
+    dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
-    openConversationLength, openMail, pane, panelMax, peopleOn, picked, rail, readOnOpen, reader, refresh,
+    openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
     setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
     toggleSidebar, touring, tourLive, trust,

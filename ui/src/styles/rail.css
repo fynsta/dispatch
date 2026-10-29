@@ -1,0 +1,83 @@
+/* The rail (Rail.tsx): the window's sections down its left, each an icon over its name with what is unread or due on
+   it, and Settings at the foot. In the Mac app the window's buttons sit at its top. */
+.section-rail {
+  flex: none;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--s3) 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+  -webkit-app-region: drag;
+}
+
+.electron > .section-rail {
+  padding-top: 48px;
+}
+
+.section-rail-item {
+  position: relative;
+  width: 64px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 0 5px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  -webkit-app-region: no-drag;
+}
+
+.section-rail-icon {
+  width: 40px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  transition: background var(--fast);
+}
+
+.section-rail-item:hover {
+  color: var(--fg);
+}
+
+.section-rail-item:hover .section-rail-icon {
+  background: var(--sidebar-hover);
+}
+
+.section-rail-item[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.section-rail-item[aria-current] .section-rail-icon,
+.section-rail-item.drop-into .section-rail-icon {
+  background: var(--selected);
+}
+
+.section-rail-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-rail-count {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

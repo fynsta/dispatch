@@ -94,7 +94,6 @@ const ALSO: Record<string, string> = {
   'manage-feeds': 'rss atom opml settings einstellungen',
   'list-order': 'sort order reverse chronological oldest newest sortieren reihenfolge älteste neueste',
   sidebar: 'navigation panel',
-  'sidebar-rail': 'icons compact navigation',
   'window-new': 'tab',
   'save-search': 'bookmark smart folder',
   'filter-from-search': 'rule',

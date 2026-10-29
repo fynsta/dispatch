@@ -9,7 +9,6 @@ import { folderName, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
 import { timeOf } from './shared'
-import { SIDEBAR_RAIL } from './sizes'
 import type { AppScope } from './scope'
 
 /** The commands for what shows and what is picked, each with its group, keys and what it does. */
@@ -251,17 +250,11 @@ function feedAndAiCommands(scope: AppScope): Command[] {
 /** The sidebar and the person panel. */
 function viewCommands(scope: AppScope): Command[] {
   const { people } = scope
-  const { k, saveSettings, settings } = scope.data
-  const { sidebar, toggleSidebar, rail } = scope
+  const { k } = scope.data
+  const { sidebar, toggleSidebar } = scope
   const { personThread, personVisible, shownPerson } = people
   return [
     { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
-    {
-      id: 'sidebar-rail',
-      label: rail ? t('Show the sidebar in full') : t('Show the sidebar as icons'),
-      group: t('Actions'),
-      run: () => saveSettings({ sidebar: { ...sidebar, hidden: false }, sizes: { ...settings.sizes, sidebar: rail ? undefined : SIDEBAR_RAIL } }),
-    },
     ...(personThread ? [{ id: 'person-panel', label: personVisible ? t('Hide person panel') : t('Show person panel'), group: t('Actions'), keys: k('person-panel'), run: people.togglePerson }] : []),
     ...(shownPerson ? people.personCommands(shownPerson) : []),
   ]

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, mail } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, recipientsIn, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, sidebar, toasted } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, recipientsIn, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted } from '../../test/app'
 
 // What the Mac app hands the window, links and commands from the menu bar, and windows of their own in the app.
 
@@ -367,9 +367,9 @@ describe('new windows, in the app', () => {
     command('Calendar in a new window')
     command('People in a new window')
     await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://calendar', 'dispatch://people']))
-    fireEvent.contextMenu(sidebarRow(/^Tasks/))
+    fireEvent.contextMenu(railItem(/^Tasks/))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
-    fireEvent.click(sidebarRow(/^Calendar/), { metaKey: true })
+    fireEvent.click(railItem(/^Calendar/), { metaKey: true })
     await waitFor(() => expect(server.mainWindows.slice(2)).toEqual(['dispatch://tasks', 'dispatch://calendar']))
     // A ⌘-click opens it there, and leaves this window where it was.
     expect(document.querySelector('.calendar')).toBeNull()
@@ -390,7 +390,7 @@ describe('new windows, in the app', () => {
     expect(paletteItems()).toEqual([])
     press('Escape')
     press('n', { metaKey: true })
-    fireEvent.contextMenu(sidebarRow(/^Tasks/))
+    fireEvent.contextMenu(railItem(/^Tasks/))
     expect(screen.queryByRole('menuitem', { name: 'Open in a new window' })).toBeNull()
     expect(server.requests('POST windows/main')).toEqual([])
   })

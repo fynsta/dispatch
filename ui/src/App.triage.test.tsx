@@ -154,7 +154,7 @@ describe('a folder another user shares to be read only', () => {
     server.folders.a1 = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Archive', name: 'Archive', role: 'archive' }, { path: 'Trash', name: 'Trash', role: 'trash' }, support]
     server.mail.push(mail({ subject: 'Refund for order 1182', folder: support.path, from: anna, date: day(10) }))
     await start(server)
-    const nav = screen.getByRole('navigation')
+    const nav = screen.getByRole('navigation', { name: 'Accounts' })
     expect(within(nav).getByText('Shared')).toBeInTheDocument()
     fireEvent.click(within(nav).getByRole('button', { name: /Support/ }))
     await waitFor(() => expect(subjects()).toEqual(['Refund for order 1182']))
@@ -163,7 +163,7 @@ describe('a folder another user shares to be read only', () => {
 
   it('is listed under Shared, whose it is said on hover', async () => {
     await startIn()
-    expect(within(screen.getByRole('navigation')).getByRole('button', { name: /Support/ })).toHaveAttribute('title', 'Shared by team@example.com · Read only')
+    expect(within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })).toHaveAttribute('title', 'Shared by team@example.com · Read only')
   })
 
   it('keeps its mail where it is: E, # and V say so, and the row’s menu offers none of them', async () => {

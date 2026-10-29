@@ -4,7 +4,7 @@ import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { msOf, type Occurrence } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
-import { showsFeeds, showsPeople } from './sections'
+import { sectionOf, showsFeeds, showsPeople, type Section } from './sections'
 import type { Overlay } from './shared'
 import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
@@ -32,6 +32,16 @@ export function appNavigation(scope: AppNavigationScope) {
         : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
     setSettings((s) => ({ ...s, ...changes }))
     call('POST /api/settings', changes).catch((e) => notify(e.message))
+  }
+
+  /**
+   * A section picked in the rail: Mail, the feeds or People where they were left, under the calendar or Tasks; else where
+   * G and its key go.
+   */
+  function openSection(section: Section) {
+    const under = sectionOf(false, false, view)
+    if (under === section.id && (calendar.calendarOpen || tasks.tasksOpen)) return show(view)
+    goTo(section.shortcut)
   }
 
   /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
@@ -122,7 +132,7 @@ export function appNavigation(scope: AppNavigationScope) {
     const at = inboxes.findIndex((v) => v.account === view.account)
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
-  return { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox }
+  return { showLabel, dismissWarning, goTo, openSection, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox }
 }
 
 export type AppNavigationScope = {
