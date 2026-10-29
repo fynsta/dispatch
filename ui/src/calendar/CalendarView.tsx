@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
@@ -7,6 +7,7 @@ import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eve
 import type { EventActions } from './Events'
 import { locale, phrase, t } from '../i18n'
 import { Sash } from '../components/Sash'
+import { SectionHead } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
@@ -440,8 +441,7 @@ export const CalendarView = forwardRef<
 
   return (
     <div className="calendar">
-      <div className="calendar-head">
-        <h1>{titleOf(mode, days)}</h1>
+      <SectionHead title={titleOf(mode, days)}>
         <div className="calendar-nav">
           <button className="icon" title={titled(t('Back'), key('calendar-back'))} aria-label={t('Back')} onClick={() => stepBy(-1)}>
             <ChevronLeft size={16} />
@@ -460,9 +460,6 @@ export const CalendarView = forwardRef<
             </button>
           ))}
         </div>
-        <button className="icon" title={titled(t('New event'), key('calendar-new'))} aria-label={t('New event')} onClick={() => actions.create()}>
-          <Plus size={16} />
-        </button>
         {onBookingLink && (
           <button className="icon" title={t('Get a booking link')} aria-label={t('Get a booking link')} onClick={onBookingLink}>
             <CalendarClock size={16} />
@@ -471,7 +468,7 @@ export const CalendarView = forwardRef<
         <button className="icon" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
-      </div>
+      </SectionHead>
       {error && <p className="error">{error}</p>}
       {!calendars.length ? (
         <div className="calendar-empty">

@@ -574,7 +574,7 @@ describe('tasks in the calendar', () => {
     go('i')
     await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
     emit({ type: 'task' })
-    await waitFor(() => expect(document.querySelector('.tasks-head h1')?.textContent).toMatch(/^Today/))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^Today/))
   })
 })
 

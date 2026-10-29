@@ -153,6 +153,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['go-spam'], phrase('Spam')],
       [['go-trash'], phrase('Trash')],
       [['contacts'], phrase('People')],
+      [['feeds'], phrase('Feeds')],
     ],
   ],
   [

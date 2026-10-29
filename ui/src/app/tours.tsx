@@ -306,7 +306,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
  * something goes on once it is done. What Settings → Views turned off is left out.
  */
 export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
-  const view = () => document.querySelector('.calendar-head .segmented [aria-pressed="true"]')?.textContent
+  const view = () => document.querySelector('header .segmented [aria-pressed="true"]')?.textContent
   return [
     ...(calendar
       ? [
@@ -319,7 +319,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           },
           // Goes on at once where there is a calendar to make events in.
           {
-            target: `.calendar-head button[aria-label="${t('Manage calendars')}"]`,
+            target: `header button[aria-label="${t('Manage calendars')}"]`,
             title: t('Add a calendar'),
             text: <>{t('There is no calendar to make events in yet. Add your account’s, then come back here.')}</>,
             optional: true,
@@ -327,7 +327,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
             action: { label: t('Add a calendar'), run: addCalendar },
           },
           {
-            target: '.calendar-head .segmented',
+            target: 'header .segmented',
             title: t('Day, week, month, agenda'),
             text: keyed(tx('{day}, {week}, {month} and {agenda} switch the view; {back}, {ahead} and {today} move through it. Switch the view now.', { day: kb('calendar-day'), week: kb('calendar-week'), month: kb('calendar-month'), agenda: kb('calendar-agenda'), back: kb('calendar-back'), ahead: kb('calendar-ahead'), today: kb('calendar-today') })),
             optional: true,
@@ -337,7 +337,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
             },
           },
           {
-            target: `.calendar-head button[aria-label="${t('New event')}"]`,
+            target: `header button[aria-label="${t('New event')}"]`,
             title: t('An event from a line'),
             text: keyed(tx('{key}, from anywhere, makes an event from one line. Press it now.', { key: kb('new-event') })),
             optional: true,
@@ -363,7 +363,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
             watch: () => () => Boolean(document.querySelector('.tasks-view')),
           },
           {
-            target: '.tasks-head',
+            target: 'header .section-head-title',
             title: t('A task from a line'),
             text: keyed(tx('{key}, from anywhere, makes a task from one line; {task} makes one from a conversation. Press {key} now.', { key: kb('new-task'), task: kb('task') })),
             optional: true,
@@ -492,7 +492,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
           },
           // Goes on at once where People has someone; it waits a moment for them to come.
           {
-            target: '.contacts-head',
+            target: 'header .section-head-title',
             title: t('No one here yet'),
             text: <>{t('People fills up as you write to people. Add an address book to have your contacts here now.')}</>,
             optional: true,

@@ -108,7 +108,7 @@ describe('contacts', () => {
   it('heads the list as Tasks and Calendar do, and shows the saved contacts alone', async () => {
     await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
     await openContacts()
-    expect(document.querySelector('.contacts-head h1')?.textContent).toBe('People 3 people')
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people')
     // No mail buttons in the toolbar: Write and All mail are the panel's.
     expect(screen.queryByRole('button', { name: /^Copy address/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
@@ -151,7 +151,7 @@ describe('contacts', () => {
     const server = await start()
     await openContacts()
     fireEvent.click(within(document.querySelector('header') as HTMLElement).getByRole('button', { name: /^Search/ }))
-    await userEvent.type(document.querySelector('header .search input') as HTMLInputElement, 'hello{Enter}')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'hello{Enter}')
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
     expect(document.querySelector('.contacts')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
@@ -196,7 +196,7 @@ describe('groups', () => {
     await openContacts()
     fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    expect(document.querySelector('.contacts-head h1')?.textContent).toBe('People 2 groups')
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 2 groups')
     press('j')
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('k')

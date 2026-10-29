@@ -460,25 +460,6 @@ kbd {
   background: none;
 }
 
-/* Where the list is, shown only when the sidebar is hidden. */
-.where,
-.where-in {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.where {
-  margin: 0 0 0 var(--s1);
-  font: 600 var(--text-md) / 1.2 var(--font);
-}
-
-.where-in {
-  margin-right: var(--s2);
-}
-
 /* Read out, never seen. Put in the window's corner: at its own place, under a long conversation or list, it would lie
    outside their scrollers and make the whole window scroll, which scrolling anything into view then does. */
 .visually-hidden {

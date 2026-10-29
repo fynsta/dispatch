@@ -3,6 +3,7 @@
  * one before it of the same weight. base.css has the design language: its tokens, and the dark scheme.
  */
 @import './styles/base.css';
+@import './styles/head.css';
 @import './styles/sidebar.css';
 @import './styles/list.css';
 @import './styles/reader.css';

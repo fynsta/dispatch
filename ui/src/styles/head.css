@@ -1,0 +1,48 @@
+/* A section's head (SectionHead.tsx): its title, then the ways to show it, in the window's head beside what every
+   section has; on a section shown by itself, in a head of its own. */
+.section-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.section-head-title,
+.section-head-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.section-head-title {
+  flex: 0 1 auto;
+  margin-right: var(--s2);
+}
+
+.section-head-title:empty,
+.section-head-controls:empty {
+  display: none;
+}
+
+.section-head-heading {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title);
+  letter-spacing: var(--display-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.section-head-heading .muted {
+  margin-left: var(--s1);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0;
+}

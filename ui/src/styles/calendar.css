@@ -1,35 +1,12 @@
 /* The calendar: its views, a day's hours, a month, an event opened, the day beside the mail. */
 
-/* The calendar, in place of the list: its title and ways about it, then a week or day of hours, or the agenda, with the
-   event opened beside it. Each event is tinted with its calendar's color, set inline as --event. */
+/* The calendar, in place of the list: a week or day of hours, or the agenda, with the event opened beside it; its title
+   and ways about it are in the head. Each event is tinted with its calendar's color, set inline as --event. */
 .calendar {
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.calendar-head {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  padding: var(--s3) var(--s4);
-  border-bottom: 1px solid var(--line);
-}
-
-/* The title keeps its room, and the ways about go under it when the window is narrow. */
-.calendar-head h1 {
-  flex: 1 0 auto;
-  max-width: 100%;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--title);
-  letter-spacing: var(--display-tracking);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .calendar-nav {

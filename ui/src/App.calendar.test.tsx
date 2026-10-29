@@ -157,7 +157,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     press('4', { metaKey: true })
     await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
-    expect(document.querySelector('.calendar-head h1')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
+    expect(document.querySelector('.section-head-heading')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
     const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
     const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
     await waitFor(() => expect(cell(0).textContent).toContain('Planning'))
@@ -763,7 +763,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     await waitFor(() => expect(screen.getByRole('button', { name: /^Day/ })).toHaveAttribute('aria-pressed', 'true'))
     const title = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dayOf(1)}T00:00:00`))
-    await waitFor(() => expect(document.querySelector('.calendar-head h1')!.textContent).toBe(title))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')!.textContent).toBe(title))
   })
 
   it('shows the event a reminder was clicked for', async () => {

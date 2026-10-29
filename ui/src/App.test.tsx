@@ -1521,22 +1521,20 @@ describe('sidebar', () => {
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
   })
 
-  it('hides with ⌃⌘S, and the toolbar then says where the list is', async () => {
+  it('hides with ⌃⌘S, and the head says where the list is with it or without', async () => {
     const server = await start(twoAccounts())
-    expect(header().getByRole('heading', { name: 'Inbox' })).toHaveClass('visually-hidden')
+    expect(header().getByRole('heading', { name: 'Inbox' })).toBeVisible()
     press('s', { metaKey: true, ctrlKey: true })
     expect(sidebar()).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: true } })
     expect(server.requests('POST flag')).toHaveLength(0)
-    expect(header().getByRole('heading', { name: 'Inbox' })).toHaveClass('where')
     press('Tab')
     press('Tab')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
-    expect(header().getByText('me@work.org')).toHaveClass('where-in')
+    expect(header().getByRole('heading', { name: 'Inbox me@work.org' })).toBeVisible()
 
     fireEvent.click(header().getByRole('button', { name: 'Show sidebar' }))
     expect(folderItems('me@work.org')[0]).toHaveAttribute('aria-current')
-    expect(header().queryByText('me@work.org')).toBeNull()
   })
 
   it('stays hidden when it was hidden last time', async () => {

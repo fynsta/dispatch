@@ -67,7 +67,8 @@ export const subjects = () => rows().map((r) => r.querySelector('.subject')!.tex
 export const selected = () => document.querySelector('.row[data-selected] .subject')?.textContent
 export const picked = () => parseInt(document.querySelector('.picked')?.textContent ?? '0')
 export const toast = () => screen.getByRole('status')
-export const title = () => document.querySelector('header h1')?.textContent
+/** The head's title, without what it shows in muted words after it. */
+export const title = () => document.querySelector('header h1')?.firstChild?.textContent
 export const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 export const go = (key: string) => (press('g'), press(key))
 export const reading = () => document.querySelector('.reader')

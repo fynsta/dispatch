@@ -6,6 +6,7 @@ import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { Avatar } from '../mail/Reader'
 import { Empty } from '../components/EmptyArt'
+import { SectionHead } from '../components/SectionHead'
 
 /** The contacts whose name, address or organisation has every word of `filter`, in the order they came. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
@@ -96,19 +97,17 @@ export function Contacts({ contacts, filter, shown, index, field, onFilter, onSh
 
   return (
     <div className="contacts">
-      <header className="contacts-head">
-        <h1>
-          {t('People')}{' '}
-          {contacts && (
-            <span className="muted">
-              {shown === 'groups'
-                ? tn(contacts.filter((c) => c.group).length, '{n} group', '{n} groups')
-                : filter
-                  ? tn(contacts.length, '{n} found', '{n} found')
-                  : tn(contacts.length, '{n} person', '{n} people')}
-            </span>
-          )}
-        </h1>
+      <SectionHead
+        title={t('People')}
+        subtitle={
+          contacts &&
+          (shown === 'groups'
+            ? tn(contacts.filter((c) => c.group).length, '{n} group', '{n} groups')
+            : filter
+              ? tn(contacts.length, '{n} found', '{n} found')
+              : tn(contacts.length, '{n} person', '{n} people'))
+        }
+      >
         <label className="search contacts-find">
           <Search size={15} />
           <input ref={field} aria-label={t('Find someone')} placeholder={t('Find someone by name, address or organisation')} value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
@@ -132,7 +131,7 @@ export function Contacts({ contacts, filter, shown, index, field, onFilter, onSh
         <button className="icon" title={t('Manage address books')} aria-label={t('Manage address books')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
-      </header>
+      </SectionHead>
       {!contacts ? (
         <div className="empty">
           <span className="spinner" />

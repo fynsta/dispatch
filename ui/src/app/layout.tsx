@@ -11,6 +11,7 @@ import { PersonPanel } from '../people/PersonPanel'
 import { Reader } from '../mail/Reader'
 import { Sidebar } from '../mail/Sidebar'
 import { Sash } from '../components/Sash'
+import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
 import type { Thread } from '../mail/threads'
@@ -49,8 +50,10 @@ export function appLayout(scope: AppLayoutScope) {
     >
       {sidebarPane(scope)}
       <div className="content">
-        {headerBar(scope)}
-        {besidePane(scope)}
+        <SectionHeads>
+          {headerBar(scope)}
+          {besidePane(scope)}
+        </SectionHeads>
         {hintsFooter(scope)}
       </div>
 
@@ -149,18 +152,15 @@ function sidebarPane(scope: AppLayoutScope) {
 /** The header: where this is, what is done to the conversation read or the list, searching, and composing. */
 function headerBar(scope: AppLayoutScope) {
   const { k } = scope.data
-  const { search } = scope.looking
   const { openThread } = scope.list
-  const { calendarOpen } = scope.calendar
-  const { tasksOpen } = scope.tasks
-  const { sidebar, toggleSidebar, title, subtitle, elsewhere, inContacts } = scope
+  const { sidebar, toggleSidebar, title, subtitle, section, lone } = scope
+  const listed = section === 'mail' || section === 'feeds'
   return (
         <header ref={fitting} className="top">
           {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
-          {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
-          {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
-          {elsewhere ? null : openThread ? threadActions(scope, openThread) : inContacts ? null : listActions(scope)}
+          <HeadSlot place="title" />
+          {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
+          {!listed ? null : openThread ? threadActions(scope, openThread) : listActions(scope)}
           {headerTools(scope)}
         </header>
   )
@@ -270,6 +270,7 @@ function headerTools(scope: AppLayoutScope) {
   return (
     <>
           <span className="spacer" />
+          <HeadSlot place="controls" />
           {openThread && !elsewhere && (
             <div className="actions dispensable">
               {!lone && (

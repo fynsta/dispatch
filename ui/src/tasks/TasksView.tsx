@@ -2,6 +2,7 @@ import { CalendarDays, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paper
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import type { Account, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../api'
 import { Sash } from '../components/Sash'
+import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
 import { dayKey, startOfDay } from '../calendar/calendar'
@@ -477,10 +478,7 @@ export const TasksView = forwardRef<
 
   return (
     <div className="tasks-view">
-      <header className="tasks-head">
-        <h1>
-          {heading} {subtitle && <span className="muted">{subtitle}</span>}
-        </h1>
+      <SectionHead title={heading} subtitle={subtitle}>
         {finding !== null ? (
           <label className="search tasks-find">
             <Search size={15} />
@@ -518,7 +516,7 @@ export const TasksView = forwardRef<
         <button className="icon" title={t('Manage task lists')} aria-label={t('Manage task lists')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
-      </header>
+      </SectionHead>
       {!data ? (
         <div className="empty">
           <span className="spinner" />

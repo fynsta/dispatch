@@ -56,7 +56,8 @@ const SEARCH_ROOM = 240
 export function fitting(top: HTMLElement | null) {
   if (!top || typeof ResizeObserver === 'undefined') return
   const overflows = () => {
-    const search = top.querySelector<HTMLElement>('.search')
+    // The search field, not a section's own field to find in, as People's.
+    const search = top.querySelector<HTMLElement>(':scope > .search')
     return (
       top.scrollWidth > top.clientWidth ||
       [...top.querySelectorAll<HTMLElement>('.actions')].some((a) => a.scrollWidth > a.clientWidth) ||
