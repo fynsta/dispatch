@@ -110,7 +110,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, rightClick, dra
   await tour('Tour: Search')
   await press('/', key('/'))
   await then('Gmail’s words')
-  const field = $('header .search input')
+  const field = $('header .search-field input')
   await typeIn(field, 'from:le', 90)
   await sleep(900)
   await press('Tab', () => keydown(field, 'Tab'))

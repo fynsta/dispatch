@@ -75,7 +75,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
 
   return (
     <form
-      className="search"
+      className="search-field"
       onSubmit={(e) => {
         e.preventDefault()
         if (picked) return choose(picked)

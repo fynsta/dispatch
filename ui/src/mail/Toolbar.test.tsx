@@ -27,7 +27,7 @@ function Top({ buttons }: { buttons: number }) {
   return (
     <header ref={fitting} className="top" data-buttons={buttons}>
       <div className="actions" />
-      <div className="search" />
+      <div className="search-field" />
     </header>
   )
 }

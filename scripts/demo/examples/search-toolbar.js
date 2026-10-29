@@ -5,12 +5,12 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   const header = () => $('header.top')
   const shown = () =>
     [...header().querySelectorAll('button')].filter((b) => b.offsetParent && b.getAttribute('aria-label')).map((b) => b.getAttribute('aria-label'))
-  const state = () => `crowded ${header().dataset.crowded}, search field ${$('.search input') ? 'open' : 'closed'}, ${$('.reader') ? 'reading' : 'list'}`
+  const state = () => `crowded ${header().dataset.crowded}, search field ${$('.search-field input') ? 'open' : 'closed'}, ${$('.reader') ? 'reading' : 'list'}`
 
   await say('Searching, then opening what it found', 1600)
   await press('/', () => keydown(document.body, '/'))
   await sleep(400)
-  await typeIn($('.search input'), 'numbers')
+  await typeIn($('.search-field input'), 'numbers')
   await press('↵', () => keyHere('Enter'))
   await sleep(1500)
   await press('↵', () => keydown(document.body, 'Enter'))
@@ -19,7 +19,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   await say('The toolbar leaves out what doesn’t fit beside the search field', 2600)
 
   await say('× closes the search, and the conversation stays open', 1400)
-  await click($('.search button[title^="Close"]'))
+  await click($('.search-field button[title^="Close"]'))
   await sleep(1200)
   seen.push(`after ×: ${state()}; buttons: ${shown().join(', ')}`)
   await say('With the field gone, what it left out comes back', 2400)

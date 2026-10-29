@@ -496,7 +496,7 @@
   filter: brightness(1.08);
 }
 
-.search {
+.search-field {
   position: relative;
   display: flex;
   align-items: center;
@@ -511,11 +511,11 @@
   -webkit-app-region: no-drag;
 }
 
-.search:focus-within {
+.search-field:focus-within {
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-.search input {
+.search-field input {
   flex: 1;
   min-width: 0;
   text-overflow: ellipsis;

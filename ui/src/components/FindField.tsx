@@ -32,7 +32,7 @@ export function FindField({
   const all = onSearchAll && text.trim() ? () => onSearchAll(text.trim()) : undefined
   return (
     <HeadSearch>
-      <label className="search">
+      <label className="search-field">
         <Search size={17} />
         <input
           ref={field}

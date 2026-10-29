@@ -606,7 +606,7 @@ function Main() {
     setView(where)
     searchFor(query)
     // The search shows what found it, but the keys go to the conversation, as after searching with ↵.
-    setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur())
+    setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur())
   }
 
   /** A view picked in the sidebar, which ends a search. */

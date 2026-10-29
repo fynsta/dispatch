@@ -90,7 +90,7 @@ export function appNavigation(scope: AppNavigationScope) {
       leaveContacts()
       searchFor(query)
       // As after ↵ on a search typed: the keys go to what it found, and / changes it.
-      ;(document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur()
+      ;(document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
     } catch (e) {
       notify((e as Error).message)
     } finally {

@@ -125,7 +125,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
       text: keyed(tx('In a message, {key} writes from a line, or rewrites what you wrote: shorter, friendlier, in German.', { key: kb('ai') })),
     },
     {
-      target: `header .search, header button[aria-label="${t('Search')}"]`,
+      target: `header .search-field, header button[aria-label="${t('Search')}"]`,
       title: t('Search as you’d say it'),
       text: keyed(tx('Search with {key}, then type ? and what you want: “? invoices from last spring with a PDF”.', { key: kb('search') })),
       optional: true,
@@ -403,24 +403,24 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
  * as you'd say it, and splitting the inbox by a saved search. Each step that asks for something goes on once it is done.
  */
 export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady: boolean; live: Live; setUpAi: () => void; searches: () => void }): TourStep[] {
-  const field = () => document.querySelector<HTMLInputElement>('header .search input')
+  const field = () => document.querySelector<HTMLInputElement>('header .search-field input')
   return [
     {
-      target: `header .search, header button[aria-label="${t('Search')}"]`,
+      target: `header .search-field, header button[aria-label="${t('Search')}"]`,
       title: t('Search everything'),
       text: keyed(tx('{key} searches all your accounts, but Spam and Trash. Press it now.', { key: kb('search') })),
       optional: true,
-      watch: () => () => Boolean(document.activeElement?.closest('header .search')),
+      watch: () => () => Boolean(document.activeElement?.closest('header .search-field')),
     },
     {
-      target: 'header .search',
+      target: 'header .search-field',
       title: t('Gmail’s words'),
       text: keyed(tx('from:, to:, subject:, has:attachment and is:unread work as in Gmail. Type from: and a few letters of a name; {tab} takes the address.', { tab: key('Tab') })),
       optional: true,
       watch: () => () => /\bfrom:\S*@/.test(field()?.value ?? ''),
     },
     {
-      target: 'header .search',
+      target: 'header .search-field',
       title: t('Search'),
       text: keyed(tx('Press {enter} to search.', { enter: key('↵') })),
       optional: true,
@@ -438,16 +438,16 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
       },
     },
     aiReady
-      ? { target: 'header .search', title: t('As you’d say it'), text: <>{t('Type ? and what you want: “? the flight to Lisbon in May”.')}</>, optional: true }
+      ? { target: 'header .search-field', title: t('As you’d say it'), text: <>{t('Type ? and what you want: “? the flight to Lisbon in May”.')}</>, optional: true }
       : {
-          target: 'header .search',
+          target: 'header .search-field',
           title: t('As you’d say it'),
           text: <>{t('With AI, ? and what you want finds it: “? the flight to Lisbon in May”.')}</>,
           optional: true,
           action: { label: t('Set up AI'), run: setUpAi },
         },
     {
-      target: 'nav.splits, header .search',
+      target: 'nav.splits, header .search-field',
       title: t('Split the inbox'),
       text: keyed(tx('A saved search can be a tab of its own in the inbox, like Team for from:@northwind.com. {inbox} and the keys after it switch tabs.', { inbox: kb('split-1') })),
       action: { label: t('Saved searches'), run: searches },

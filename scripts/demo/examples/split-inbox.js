@@ -20,7 +20,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   await say('Split off another: a search for newsletters and lists')
   await press('/', () => keydown(document.body, '/'))
   await sleep(400)
-  await typeIn($('.search input'), 'is:bulk', 70)
+  await typeIn($('.search-field input'), 'is:bulk', 70)
   await press('↵', () => $('form.search').requestSubmit())
   await sleep(1500)
   await say('It finds the newsletters', 1400)

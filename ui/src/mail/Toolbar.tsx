@@ -56,7 +56,7 @@ const SEARCH_ROOM = 240
 export function fitting(top: HTMLElement | null) {
   if (!top || typeof ResizeObserver === 'undefined') return
   const overflows = () => {
-    const search = top.querySelector<HTMLElement>(':scope > .search, .section-head-search > .search')
+    const search = top.querySelector<HTMLElement>(':scope > .search-field, .section-head-search > .search-field')
     return (
       top.scrollWidth > top.clientWidth ||
       // A section's title cut short, or its controls, count as the buttons do.

@@ -40,7 +40,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await say('↵ shows all mail with them')
   await press('↵', () => keyHere('Enter'))
   await sleep(1800)
-  seen.push(`search: ${$('.search input')?.value}; list: ${list().join(', ')}`)
+  seen.push(`search: ${$('.search-field input')?.value}; list: ${list().join(', ')}`)
 
   await say('G P goes back to People')
   await key('G')
@@ -59,7 +59,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(1200)
   await choose('Files with')
   await sleep(1800)
-  seen.push(`search: ${$('.search input')?.value}; list: ${list().join(', ')}`)
+  seen.push(`search: ${$('.search-field input')?.value}; list: ${list().join(', ')}`)
 
   await say('And in a conversation, a right-click on someone')
   await press('Esc', () => keydown(document.body, 'Escape'))
