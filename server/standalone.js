@@ -28,10 +28,11 @@ const data = process.env.DISPATCH_DATA || '/data'
 mkdirSync(data, { recursive: true })
 const token = process.env.DISPATCH_TOKEN || kept(join(data, 'token'))
 const port = Number(process.env.DISPATCH_PORT) || 4517
+const host = process.env.DISPATCH_HOST || '0.0.0.0'
 
 const server = await startServer({
   platform: { dataDir: data, secrets: sealer(key), version, packaged: false },
-  host: process.env.DISPATCH_HOST || '0.0.0.0',
+  host,
   anyHost: true,
   // The booking pages people outside book time through (booking.js), never on the app's own server.
   booking: true,
@@ -49,6 +50,12 @@ const server = await startServer({
 // The token never goes to the log: it is the one given, or the one kept in the data folder.
 const where = process.env.DISPATCH_TOKEN ? 'DISPATCH_TOKEN' : join(data, 'token')
 console.log(`Dispatch is listening on port ${port}. Its token is in ${where}.`)
+// It answers plain HTTP, and the token goes with every request. Docker's port and the service file keep it on this
+// machine behind a proxy, which DISPATCH_TRUST_PROXY names; without one, anyone on the way to an open port can read it.
+const loopback = host === 'localhost' || host === '::1' || host.startsWith('127.')
+if (!loopback && !process.env.DISPATCH_TRUST_PROXY) {
+  console.warn(`Dispatch answers plain HTTP on ${host}:${port}, where the token travels unencrypted. Put a proxy with HTTPS in front and set DISPATCH_TRUST_PROXY, or reach it only through Tailscale or an SSH tunnel.`)
+}
 
 // Docker and systemd stop it with SIGTERM; Node, as its first process, would otherwise wait to be killed. It logs out of the
 // mail servers first, for at most three seconds, as they count a connection only cut off against the account a while longer.
