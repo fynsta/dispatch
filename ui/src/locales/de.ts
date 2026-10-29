@@ -38,6 +38,7 @@ import Palette from './de/Palette'
 import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
 import Reader from './de/Reader'
+import Recipients from './de/Recipients'
 import SaveContact from './de/SaveContact'
 import SearchField from './de/SearchField'
 import SearchSettings from './de/SearchSettings'
@@ -108,6 +109,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   PersonPanel: PersonPanel,
   PgpKey: PgpKey,
   Reader: Reader,
+  Recipients: Recipients,
   SaveContact: SaveContact,
   SearchField: SearchField,
   SearchSettings: SearchSettings,

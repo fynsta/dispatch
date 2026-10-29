@@ -15,6 +15,7 @@ import { locale, t, tx } from '../i18n'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
+import { FIELDS, Named, Recipients, type Field } from './Recipients'
 import { hostOf, imagesOn, linkCommands } from './reading'
 
 /**
@@ -189,6 +190,19 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     scrollTo.current = next.id
   }
 
+  // The recipient lines unfolded to show everyone, as `${message id} ${field}`.
+  const [unfolded, setUnfolded] = useState(new Set<string>())
+  /** Unfolds the message's lines of these fields, or folds them if any is unfolded. */
+  function unfold(m: Summary, fields: Field[]) {
+    setUnfolded((was) => {
+      const keys = fields.map((field) => `${m.id} ${field}`)
+      const open = keys.some((k) => was.has(k))
+      const next = new Set(was)
+      for (const k of keys) open ? next.delete(k) : next.add(k)
+      return next
+    })
+  }
+
   /** O: opens every message, or with all of them open folds all but the one N and P are on. */
   function openAll() {
     const all = list.every(isOpen)
@@ -287,6 +301,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     act(id) {
       if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
       else if (id === 'open-all') openAll()
+      else if (id === 'recipients' && list[focused]) unfold(list[focused], FIELDS)
       else if (id === 'find') openFind()
       // Esc closes find first, before it leaves the conversation.
       else if (id === 'close-find' && finding.open) closeFind()
@@ -508,13 +523,17 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           {m.draft && <span className="draft-tag">{tag}</span>}
                         </div>
                         {m.accountId !== FEEDS && (
-                          <div className="muted small">
-                            {tx('to {people}', {
-                              people: m.to.length ? <PeopleList people={m.to} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} /> : t('undisclosed recipients'),
-                            })}
-                          </div>
+                          <Recipients
+                            summary={m}
+                            bodies={bodies}
+                            version={safetyVersion}
+                            unfolded={(field) => unfolded.has(`${m.id} ${field}`)}
+                            onToggle={(field) => unfold(m, [field])}
+                            onPerson={onPerson}
+                            onPersonMenu={onPersonMenu}
+                            own={own}
+                          />
                         )}
-                        {m.accountId !== FEEDS && <Copied summary={m} bodies={bodies} version={safetyVersion} onPerson={onPerson} onPersonMenu={onPersonMenu} own={own} />}
                       </div>
                       <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
                       {/* In a conversation of more than one, each message can be answered or passed on by itself. Pressing a
@@ -608,65 +627,6 @@ export function SignedMark({ summary, bodies, version }: { summary: Summary; bod
     <span className="signed-mark" role="img" title={label} aria-label={label}>
       <ShieldCheck size={13} />
     </span>
-  )
-}
-
-/** The names in a header's line, each opening its person. */
-function PeopleList({ people, own, onPerson, onPersonMenu }: { people: Person[]; own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }) {
-  return (
-    <>
-      {people.map((p, i) => (
-        <span key={`${p.address}${i}`}>
-          {i > 0 && ', '}
-          <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu}>
-            {displayName(p)}
-          </Named>
-        </span>
-      ))}
-    </>
-  )
-}
-
-/** The lines under a message's recipients saying whom it was copied to and blind copied to, once its header is loaded. */
-function Copied({ summary, bodies, version, own, onPerson, onPersonMenu }: { summary: Summary; bodies: Bodies; version?: Props['safetyVersion']; own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }) {
-  const [copied, setCopied] = useState(() => {
-    const m = bodies.ready(summary)
-    return { cc: m?.cc ?? [], bcc: m?.bcc ?? [] }
-  })
-  useEffect(() => {
-    let current = true
-    bodies.get(summary).then((m) => current && setCopied({ cc: m.cc ?? [], bcc: m.bcc ?? [] }), () => {})
-    return () => {
-      current = false
-    }
-  }, [summary.id, version])
-  return (
-    <>
-      {copied.cc.length > 0 && <div className="muted small copied">{tx('cc {people}', { people: <PeopleList people={copied.cc} own={own} onPerson={onPerson} onPersonMenu={onPersonMenu} /> })}</div>}
-      {copied.bcc.length > 0 && <div className="muted small copied">{tx('bcc {people}', { people: <PeopleList people={copied.bcc} own={own} onPerson={onPerson} onPersonMenu={onPersonMenu} /> })}</div>}
-    </>
-  )
-}
-
-/** A name in a message's header, which shows its person in the panel, and their menu on a right-click. */
-function Named({ person, onPerson, onMenu, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; children: ReactNode }) {
-  if (!onPerson || !person.address) return <>{children}</>
-  return (
-    <button
-      className="person-name"
-      title={t('About {name}', { name: displayName(person) })}
-      onClick={(e) => (e.stopPropagation(), onPerson(person))}
-      onContextMenu={
-        onMenu &&
-        ((e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          onMenu(person, { x: e.clientX, y: e.clientY })
-        })
-      }
-    >
-      {children}
-    </button>
   )
 }
 

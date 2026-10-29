@@ -24,6 +24,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['next-message', 'previous-message'], phrase('Next / previous message, reading')],
       [['page-down', 'page-up'], phrase('Page down / up, reading')],
       [['open-all'], phrase('Open or fold all, reading')],
+      [['recipients'], phrase('Show all recipients, reading')],
       [['find-in'], phrase('Find in the conversation, reading; then ↵ / ⇧↵ next / previous')],
       [['search'], phrase('Search')],
       [['palette'], phrase('Commands and folders')],

@@ -1,0 +1,55 @@
+/* A message's To, Cc and Bcc in the reader: a line each, with the names that fit and a count of the rest, which unfolds it. */
+.who > .recipients-line {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  /* The label's space is dropped where it meets the names. */
+  column-gap: 0.3em;
+  overflow: visible;
+}
+
+.recipients-names {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.recipients-person,
+.recipients-last {
+  white-space: nowrap;
+}
+
+/* The comma after the last name shown folded, where the count follows. */
+.recipients-comma {
+  visibility: hidden;
+}
+
+.recipients-count {
+  flex: none;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--chip);
+  color: var(--fg);
+  font: 600 var(--text-xs) / 17px var(--font);
+  cursor: pointer;
+}
+
+.recipients-count:hover {
+  background: var(--selected);
+}
+
+/* Unfolded: the label, then every name wrapping under the first. */
+.who > .recipients-line.open {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  white-space: normal;
+}
+
+.recipients-line.open .recipients-names {
+  overflow: visible;
+}
+
+.recipients-line.open .recipients-count {
+  margin-left: 0.3em;
+}

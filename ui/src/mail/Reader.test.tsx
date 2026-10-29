@@ -202,13 +202,63 @@ describe('the conversation', () => {
     const carol = { name: 'Carol Diaz', address: 'carol@example.com' }
     const dan = { name: 'Dan Lee', address: 'dan@example.com' }
     open([mail({ messageId: '<cc@test>', to: [anna] })], {}, { '<cc@test>': { cc: [carol], bcc: [dan] } })
-    await waitFor(() => expect([...document.querySelectorAll('.copied')].map((e) => e.textContent)).toEqual(['cc Carol Diaz', 'bcc Dan Lee']))
+    await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt', 'cc Carol Diaz', 'bcc Dan Lee']))
   })
 
   it('shows no copy line for a message nobody was copied on', async () => {
     const { server } = open([mail({ messageId: '<plain@test>', to: [anna] })])
     await waitFor(() => expect(fetched(server)).toHaveLength(1))
-    expect(document.querySelector('.copied')).toBeNull()
+    expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt'])
+  })
+
+  describe('with more recipients than fit on a line', () => {
+    // jsdom lays nothing out: a line is 200px wide, its names start 20px in, and each name is 60px with 4px between.
+    beforeEach(() => {
+      const width = (e: HTMLElement) => (e.classList.contains('recipients-person') ? 60 : e.classList.contains('recipients-count') ? 28 : 0)
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('recipients-line') ? 200 : 0
+      })
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return width(this)
+      })
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('recipients-names')) return 20
+        const persons = [...(this.closest('.recipients-names')?.querySelectorAll('.recipients-person') ?? [])]
+        return Math.max(0, persons.indexOf(this)) * 64
+      })
+    })
+    const many = (n: number, at: string) => Array.from({ length: n }, (_, i) => ({ name: `Person ${i + 1}`, address: `p${i + 1}@${at}` }))
+    const line = (field: string) => [...document.querySelectorAll<HTMLElement>('.recipients-line')].find((e) => e.textContent?.startsWith(`${field} `))!
+    const showing = (field: string) => [...line(field).querySelectorAll<HTMLElement>('.recipients-person')].filter((p) => p.style.visibility !== 'hidden').map((p) => p.textContent)
+
+    it('shows the names that fit whole and counts the rest, which unfolds that line alone', async () => {
+      open([mail({ messageId: '<many@test>', to: many(5, 'to.example') })], {}, { '<many@test>': { cc: many(4, 'cc.example') } })
+      await waitFor(() => expect(line('cc')).toBeTruthy())
+      expect(showing('to')).toEqual(['Person 1,', 'Person 2,'])
+      expect(within(line('to')).getByRole('button', { name: '+3' })).toHaveAttribute('aria-expanded', 'false')
+      expect(within(line('cc')).getByRole('button', { name: '+2' })).toBeInTheDocument()
+      fireEvent.click(within(line('to')).getByRole('button', { name: '+3' }))
+      expect(showing('to')).toHaveLength(5)
+      expect(within(line('to')).getByRole('button', { name: 'Fewer' })).toHaveAttribute('aria-expanded', 'true')
+      expect(showing('cc')).toEqual(['Person 1,', 'Person 2,'])
+      fireEvent.click(within(line('to')).getByRole('button', { name: 'Fewer' }))
+      expect(showing('to')).toHaveLength(2)
+    })
+
+    it('unfolds every line of the message ⇧R is on, and folds them again', async () => {
+      const c = { current: null as ReaderControl | null }
+      open([mail({ messageId: '<many@test>', to: many(5, 'to.example') })], { control: c }, { '<many@test>': { cc: many(4, 'cc.example') } })
+      await waitFor(() => expect(line('cc')).toBeTruthy())
+      act(() => void c.current!.act('recipients'))
+      expect([showing('to').length, showing('cc').length]).toEqual([5, 4])
+      act(() => void c.current!.act('recipients'))
+      expect([showing('to').length, showing('cc').length]).toEqual([2, 2])
+    })
+
+    it('gives each name its address on hover', () => {
+      open([mail({ to: many(5, 'to.example') })], { onPerson: vi.fn() })
+      expect(within(line('to')).getByRole('button', { name: 'Person 2' })).toHaveAttribute('title', 'p2@to.example')
+    })
   })
 
   it('names the subject of a conversation without one', () => {

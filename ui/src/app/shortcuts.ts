@@ -85,6 +85,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'page-down':
     case 'page-up':
     case 'open-all':
+    case 'recipients':
       return Boolean(openThread && reader.current?.act(id))
     case 'find-in':
       return Boolean(openThread && reader.current?.act('find'))
