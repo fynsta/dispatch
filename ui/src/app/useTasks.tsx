@@ -69,10 +69,22 @@ export function useTasks({
     if (!tasksOpen) (setTaskMode('today'), setTaskFocus(null))
     setTasksOpen(true)
   }
-  /** Tasks on one of their views, a list alone, or with a task shown, once Tasks are there to show it. */
-  const showMode = (mode: TaskMode) => (openTasks(), setTimeout(() => tasksView.current?.setMode(mode)))
-  const showList = (id: string | null) => (openTasks(), setTimeout(() => tasksView.current?.showList(id)))
-  const showTask = (id: string) => (openTasks(), setTimeout(() => tasksView.current?.show(id)))
+  // What Tasks are asked to show, from a reminder, a link or the palette, done once they are there with the tasks loaded.
+  const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)
+  useEffect(() => {
+    if (!toShow || !tasksOpen || !taskData || !tasksView.current) return
+    toShow.show(tasksView.current)
+    setToShow(null)
+  }, [toShow, tasksOpen, taskData])
+  function showing(show: (view: TasksHandle) => void) {
+    if (!tasksOn) return
+    openTasks()
+    setToShow({ show })
+  }
+  /** Tasks on one of their views, a list alone, or with a task shown. */
+  const showMode = (mode: TaskMode) => showing((view) => view.setMode(mode))
+  const showList = (id: string | null) => showing((view) => view.showList(id))
+  const showTask = (id: string) => showing((view) => view.show(id))
 
   // What changes tasks, from Tasks, the reader and the palette; Tab in the line that makes one shows it in Tasks.
   const taskDialogs = useTaskActions({

@@ -653,6 +653,21 @@ describe('tasks in the calendar', () => {
     emit({ type: 'task' })
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^Today/))
   })
+
+  it('opens a task from its reminder clicked before the tasks are loaded', async () => {
+    server = withTasks()
+    server.install()
+    let letGo!: () => void
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    const answer = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => (String(input) === '/api/tasks' && init?.method === 'GET' ? (await held, answer(input, init)) : answer(input, init)))
+    render(<App />)
+    await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+    emit({ type: 'task', id: 't4444' })
+    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+    letGo()
+    await waitFor(() => expect(picked()).toBe('Read Lea’s notes'))
+  })
 })
 
 describe('a task’s reminder', () => {
