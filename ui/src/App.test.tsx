@@ -1400,6 +1400,19 @@ describe('sidebar', () => {
     expect(folderItems('All accounts')[2]).toHaveAttribute('aria-current')
   })
 
+  it('leaves ↵ and Space to press the button Tab went to in a conversation', async () => {
+    await start(twoAccounts())
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    const button = reading()!.querySelector<HTMLElement>('.avatar-button')!
+    button.focus()
+    // A real keyboard sends keyCode, which fireEvent leaves out unless given; jsdom takes any focus as the keyboard's.
+    expect(fireEvent.keyDown(button, { key: 'Enter', keyCode: 13 })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: ' ', keyCode: 32 })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: 'Tab', keyCode: 9 })).toBe(true)
+  })
+
   it('leaves Tab to move the focus with one account, which has one inbox', async () => {
     await start()
     expect(press('Tab', { keyCode: 9 })).toBe(true)

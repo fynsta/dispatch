@@ -13,6 +13,7 @@ import { useTasks } from './useTasks'
 const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
 // How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
 const SETTLING = 600
+const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
 /** The keys pressed in the window, each to its shortcut where it is pressed, and sequences such as G I. */
 export function useKeyboard(scope: UseKeyboardScope) {
@@ -54,6 +55,9 @@ export function useKeyboard(scope: UseKeyboardScope) {
       }
       // ⌘S saves the search typed, from its field too.
       if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
+      // A control the keyboard went to, rather than one clicked, takes the keys that press it or move on from it.
+      const target = e.target as HTMLElement
+      if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
       // Where Tab does nothing of Dispatch's, as in an open conversation or a folder, it moves the focus as anywhere else.
       if (key === 'Tab' || key === '⇧Tab') {
         const took = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)

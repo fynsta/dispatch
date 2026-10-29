@@ -81,7 +81,8 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       if (!openThread || besideList) pickAll()
       return true
     case 'open':
-      if (!openThread) open(index)
+      if (openThread) return false
+      open(index)
       return true
     case 'back':
       // Esc closes find in the conversation before it leaves it.
