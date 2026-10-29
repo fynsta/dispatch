@@ -4,7 +4,7 @@ import { has } from '../../../server/fold.js'
 import { t, tx } from '../i18n'
 import { byId, clashes, commanded, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, SHORTCUTS, type Keymap } from '../keys'
 import { mac } from '../platform'
-import { Hint } from './Settings'
+import { Hint } from '../components/Controls'
 import { spoken } from '../components/Shortcuts'
 
 // How long a key waits for a second one after it, to make a sequence such as G I.

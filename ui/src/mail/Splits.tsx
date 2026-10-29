@@ -5,7 +5,7 @@ import { Dialog } from '../components/Dialog'
 import { phrase, t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
-import { Hint, Switch } from '../settings/Settings'
+import { Hint, Switch } from '../components/Controls'
 import type { View } from './Sidebar'
 import { threadsOf, type Thread } from './threads'
 

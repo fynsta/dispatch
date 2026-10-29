@@ -5,7 +5,7 @@ import { phrase, t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
 import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
-import { Choice, Switch } from './Settings'
+import { Choice, Switch } from '../components/Controls'
 
 // What a split's bell says it does, where each system shows Dispatch's unread mail (as Settings → Notifications names it).
 const NOTIFIED = {

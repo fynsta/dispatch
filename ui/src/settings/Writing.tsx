@@ -5,7 +5,7 @@ import { phrase, t, tx } from '../i18n'
 import { shown } from '../keys'
 import { system } from '../platform'
 import { DictationSettings } from '../voice/Dictation'
-import { Hint, Switch } from './Settings'
+import { Hint, Switch } from '../components/Controls'
 
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>

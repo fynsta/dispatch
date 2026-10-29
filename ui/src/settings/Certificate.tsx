@@ -4,7 +4,7 @@ import { call, type Account, type Certificate, type KeychainIdentity } from '../
 import { language, locale, phrase, t } from '../i18n'
 import { shown } from '../keys'
 import { mac } from '../platform'
-import { Switch } from './Settings'
+import { Switch } from '../components/Controls'
 
 // In English as the British write it, 3 November 2026; otherwise as the language shown does.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })

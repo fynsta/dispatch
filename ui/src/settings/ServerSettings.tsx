@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { call, type ServerState } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
-import { Hint } from './Settings'
+import { Hint } from '../components/Controls'
 
 /**
  * Settings → Dispatch server: linking this Mac to a Dispatch server of the user's own, by its address and token, and

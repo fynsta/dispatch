@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { call, type Account, type AiCatalog, type AiChanges, type AiProvider, type AiState } from '../api'
 import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
-import { Hint, Switch } from './Settings'
+import { Hint, Switch } from '../components/Controls'
 
 /** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
 const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {

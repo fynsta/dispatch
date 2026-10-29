@@ -3,7 +3,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { call, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
-import { Choice, Hint, Switch } from './Settings'
+import { Choice, Hint, Switch } from '../components/Controls'
 
 /** A feed's site's icon, or the feeds' own where it has none. */
 export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | null; size?: number }) {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call, type BookingLink, type CalendarInfo, type FreeTimes } from '../api'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
-import { Switch } from '../settings/Settings'
+import { Switch } from '../components/Controls'
 
 const DAYS = 14
 

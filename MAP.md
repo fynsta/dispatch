@@ -57,7 +57,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   AI stays in `settings/`.
 - `voice/`: dictation.
 - `settings/` (UI): Settings and its sections, the welcome, About.
-- `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips, date and time pickers.
+- `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips, date and time pickers,
+  avatars, and the switches and choices settings are made of (`Controls.tsx`).
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.js`, which opens
 every SQLite file and brings it to its version. `server/queue.js` is the one queue every area's copy-first changes wait

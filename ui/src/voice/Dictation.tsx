@@ -6,7 +6,7 @@ import { commandOf, fitted, withNames, type Command } from './spoken'
 import { phrase, t, tn, tx } from '../i18n'
 import { shown, titled } from '../keys'
 import { computer, mac, system } from '../platform'
-import { Choice, Hint, Switch } from '../settings/Settings'
+import { Choice, Hint, Switch } from '../components/Controls'
 import { download, listen, VoiceError, type Listening } from './voice'
 
 /*

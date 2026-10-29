@@ -2,7 +2,7 @@ import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type BookingChanges, type BookingState, type CalendarInfo } from '../api'
 import { locale, t, tn } from '../i18n'
-import { Choice, Hint, Switch } from '../settings/Settings'
+import { Choice, Hint, Switch } from '../components/Controls'
 
 /**
  * Settings → Booking, once Dispatch is linked to a server with a public address (see AVAILABILITY.md): the user's own
