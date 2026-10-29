@@ -36,6 +36,8 @@ const { mail, mailbox } = vi.hoisted(() => ({
 // What says where folders go, and keeps their list, is mail.js's own; what asks the server is not.
 vi.mock('./mail.js', async (original) => ({ ...(await original()), ...mail }))
 vi.mock('./mailbox.js', async (original) => ({ ...(await original()), ...mailbox }))
+const junkReport = vi.hoisted(() => ({ reportMoved: vi.fn() }))
+vi.mock('./junkreport.js', () => junkReport)
 
 import { keepFolders, keptFolders } from './mail.js'
 import * as mute from './mute.js'
@@ -118,6 +120,18 @@ describe('while the server answers', () => {
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([20])
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
     expect(notices()).toEqual([])
+  })
+
+  it('has a move into Junk, and its undoing, reported once the server did each', async () => {
+    mail.folderFor.mockImplementation(async (a, role) => ({ spam: 'Junk', trash: 'Trash' })[role])
+    mail.move.mockResolvedValue({ accountId: account.id, from: 'Junk', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
+    mail.restore.mockResolvedValue([{ was: 2, uid: 30 }])
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'spam' })
+    await done()
+    expect(junkReport.reportMoved).toHaveBeenCalledWith(account, 'INBOX', 'Junk', ['<m2@example.com>'])
+    await outbox.restore(account, undo)
+    await done()
+    expect(junkReport.reportMoved).toHaveBeenLastCalledWith(account, 'Junk', 'INBOX', ['<m2@example.com>'])
   })
 
   it('undoes a move the server is doing once it is done, by the UIDs it gave', async () => {

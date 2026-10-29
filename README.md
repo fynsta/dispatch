@@ -100,7 +100,7 @@ organisational directory and personal Microsoft accounts.
 
 - Redirect URI `http://localhost/oauth/callback` on the *Mobile and desktop applications* platform.
 - Delegated Microsoft Graph permissions, asked for at sign-in: `IMAP.AccessAsUser.All`, `Mail.Send`,
-  `MailboxSettings.ReadWrite`, `Mail.ReadBasic`, `Files.Read.All`, `Files.ReadWrite` (files too large to send, put in
+  `MailboxSettings.ReadWrite`, `Mail.ReadBasic`, `Mail.ReadWrite` (reporting junk), `Files.Read.All`, `Files.ReadWrite` (files too large to send, put in
   OneDrive), `offline_access`, `openid`, `email`, `profile`.
 - Asked for later or allowed by an admin apart: `ProfilePhoto.Read.All` (pictures), `User.Read.All` (colleagues'
   titles), `Contacts.Read` and `Contacts.ReadWrite` (People, Save to contacts), `Calendars.ReadWrite`,

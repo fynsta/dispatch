@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const graph = vi.hoisted(() => vi.fn())
-vi.mock('./accounts/apis.js', () => ({ graph }))
+vi.mock('./accounts/apis.js', () => ({ graphMessages: graph }))
 const { webpageOf } = await import('./handoff.js')
 
 beforeEach(() => graph.mockReset())
@@ -14,16 +14,16 @@ describe('the page Handoff offers a device without Dispatch', () => {
   })
 
   it('is the link Outlook gives the message, asked of Graph once', async () => {
-    graph.mockResolvedValue({ value: [{ webLink: 'https://outlook.office365.com/owa/?ItemID=AAMk&exvsurl=1&viewmodel=ReadMessageItem' }] })
+    graph.mockResolvedValue([{ webLink: 'https://outlook.office365.com/owa/?ItemID=AAMk&exvsurl=1&viewmodel=ReadMessageItem' }])
     const account = { id: 'm', kind: 'microsoft', email: 'me@work.example' }
     expect(await webpageOf(account, '<it’s@work.example>')).toBe('https://outlook.office365.com/owa/?ItemID=AAMk&exvsurl=1&viewmodel=ReadMessageItem')
     expect(await webpageOf(account, '<it’s@work.example>')).toBe('https://outlook.office365.com/owa/?ItemID=AAMk&exvsurl=1&viewmodel=ReadMessageItem')
     expect(graph).toHaveBeenCalledTimes(1)
-    expect(decodeURIComponent(graph.mock.calls[0][1])).toBe("me/messages?$filter=internetMessageId eq '<it’s@work.example>'&$select=webLink&$top=1")
+    expect(graph).toHaveBeenCalledWith(account, 'it’s@work.example', { select: 'webLink' })
   })
 
   it('is none where Graph can’t say, asked again next time, nor for other hosts', async () => {
-    graph.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce({ value: [] })
+    graph.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce([])
     const account = { id: 'm2', kind: 'microsoft', email: 'me@work.example' }
     expect(await webpageOf(account, '<x@y>')).toBeNull()
     expect(await webpageOf(account, '<x@y>')).toBeNull()

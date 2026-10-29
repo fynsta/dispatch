@@ -3,6 +3,7 @@ import { getAccount, listAccounts, outbox as kept, saveOutbox } from '../account
 import * as cache from './cache.js'
 import { holdFolders } from './folders.js'
 import * as gmailCopy from './gmail-copy.js'
+import * as junkReport from './junkreport.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
@@ -43,7 +44,8 @@ import { phrase, t, tn } from '../words.js'
  * an account before it syncs it, or the server's state from before would come back. Things are done in the order they
  * were done. What the server refuses is put back in the copy as it was, the folders it named are synced again, and a
  * notice says so.
- * Snoozing and muting are moves to Snoozed and Done here; what they keep besides is on this Mac already.
+ * Snoozing and muting are moves to Snoozed and Done here; what they keep besides is on this Mac already. A move into a
+ * Microsoft account's Junk or out of it is reported to Microsoft once done (junkreport.js).
  */
 
 const PROBE = 30_000 // how often an offline account, or one with something waiting, is tried again
@@ -557,10 +559,12 @@ async function replay(account, action) {
       const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await mail.uidFor(account, action.destination, m.messageId) : null)
       if (!m.kept) settle(account.id, action.destination, m.uid, uid)
     }
+    void junkReport.reportMoved(account, action.folder, action.destination, present.map((m) => m.messageId))
   } else if (action.kind === 'restore') {
     const { from, to, messages } = action.move
     const restored = await mail.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: uid > 0 ? uid : null, messageId })) })
     for (const m of messages) settle(account.id, to, m.stand, restored.find((r) => r.was === m.was)?.uid ?? null)
+    void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
   } else if (action.kind === 'make') {
     await mail.makeFolderOnServer(account, action.path)
   } else if (action.kind === 'rename') {

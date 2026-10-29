@@ -31,6 +31,7 @@ import { sharedOf } from './accounts/shared.js'
 import * as pictures from './contacts/pictures.js'
 import * as peopleWriting from './contacts/writing.js'
 import { withGroups, withTasks } from './mail/query.js'
+import * as junkReport from './mail/junkreport.js'
 import * as reach from './mail/reach.js'
 import { reputation } from './trust/reputation.js'
 import * as schedule from './mail/schedule.js'
@@ -360,6 +361,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
       tried.delete(signIn.accountId)
       forgetGroupAddresses()
       mailbox.forget(signIn.accountId)
+      junkReport.forget(signIn.accountId)
       const missing = await leftOut(signIn)
       res.send(
         notice({

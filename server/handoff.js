@@ -1,4 +1,4 @@
-import { graph } from './accounts/apis.js'
+import { graphMessages } from './accounts/apis.js'
 import * as log from './log.js'
 
 /*
@@ -22,9 +22,7 @@ export async function webpageOf(account, messageId) {
   if (kept.has(key)) return kept.get(key)
   let link = null
   try {
-    const filter = `internetMessageId eq '${`<${bare}>`.replace(/'/g, "''")}'`
-    const found = await graph(account, `me/messages?$filter=${encodeURIComponent(filter)}&$select=webLink&$top=1`)
-    link = found?.value?.[0]?.webLink ?? null
+    link = (await graphMessages(account, bare, { select: 'webLink' }))[0]?.webLink ?? null
   } catch (error) {
     // Not kept: Graph may answer next time.
     log.warn('handoff: Outlook could not say where the message is', { account: account.id, error })

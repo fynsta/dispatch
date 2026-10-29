@@ -77,12 +77,12 @@ describe('startSignIn', () => {
     )
   })
 
-  it('opens Microsoft’s sign-in, which comes back to localhost and consents to Graph too, for sending and the mailbox’s settings', () => {
+  it('opens Microsoft’s sign-in, which comes back to localhost and consents to Graph too, for sending, the mailbox’s settings and reporting junk', () => {
     const { url } = startSignIn('microsoft', 'me@company.com', 5000)
     expect(url.startsWith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?')).toBe(true)
     const params = paramsOf(url)
     expect(params.redirect_uri).toBe('http://localhost:5000/oauth/callback')
-    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Files.ReadWrite`)
+    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Files.Read.All https://graph.microsoft.com/Files.ReadWrite`)
     expect(params.prompt).toBe('select_account')
     expect(params.login_hint).toBe('me@company.com')
     expect(params.client_id).toBe('microsoft-id')
@@ -416,6 +416,7 @@ describe('permissions', () => {
         admin: false,
         granted: false,
       },
+      { id: 'report', what: 'Report junk to Microsoft', scopes: ['https://graph.microsoft.com/Mail.ReadWrite'], admin: false, granted: false },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: false },
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
       { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: ['https://graph.microsoft.com/Contacts.Read'], admin: false, granted: false },
@@ -448,7 +449,7 @@ describe('permissions', () => {
       { id: 'uploads', what: 'Send files too large for mail as links to your OneDrive', scopes: ['https://graph.microsoft.com/Files.ReadWrite'], admin: false, granted: false },
     ])
     // A personal account has no admin to ask, and may allow its contacts, calendars, tasks and files itself.
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'report', 'contacts', 'calendars', 'save-contacts', 'tasks', 'files', 'uploads'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

@@ -5,6 +5,9 @@ export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
 // Signing in asks for these with mail.
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'
+// Telling Microsoft that mail is junk or not, as Outlook's Report does, so its filter learns (see junkreport.js). Mail
+// itself stays on IMAP; this is for what only Graph does to a message.
+export const MAIL_WRITE_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite'
 // Shared mailboxes (see GROUPS.md), opened and sent from through the account of someone with Full Access to them: their
 // folders read through Graph, and mail sent from them. People may allow both themselves; adding a shared mailbox asks.
 export const SHARED_READ_SCOPE = 'https://graph.microsoft.com/Mail.Read.Shared'
