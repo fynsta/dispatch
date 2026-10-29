@@ -16,13 +16,14 @@ import type { Routes as Later } from './later.js'
 import type { Routes as Link } from './link.js'
 import type { Routes as Mail } from './mail.js'
 import type { Routes as People } from './people.js'
+import type { Routes as Session } from './session.js'
 import type { Routes as Settings } from './settings.js'
 import type { Routes as Tasks } from './tasks.js'
 import type { Routes as Trust } from './trust.js'
 import type { Routes as Voice } from './voice.js'
 
 /** Every route of the API. */
-export type All = Accounts & Ai & Calendar & Compose & Desktop & Feeds & Files & Later & Link & Mail & People & Settings & Tasks & Trust & Voice
+export type All = Accounts & Ai & Calendar & Compose & Desktop & Feeds & Files & Later & Link & Mail & People & Session & Settings & Tasks & Trust & Voice
 
 /**
  * A route: `body`, what is posted to it as JSON; `query`, what a GET's address asks, each a string (another method takes

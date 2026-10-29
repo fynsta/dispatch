@@ -223,7 +223,7 @@ export const query = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
 
 /** Has the server set the cookie that stands in for the token in addresses the page fetches by itself; before the first. */
-export const openSession = () => fetch('/api/session', { method: 'POST', headers: { 'x-dispatch-token': token } }).catch(() => {})
+export const openSession = () => call('POST /api/session').catch(() => {})
 
 // Addresses the page fetches by itself go without the token: the server's cookie stands in for it.
 export const taskFileUrl = (id: string) => `/api/tasks/files/${encodeURIComponent(id)}`
@@ -281,7 +281,7 @@ export const opmlUrl = () => `/api/feeds/opml`
 export const settingsFileUrl = () => `/api/settings/file`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
-export const events = (window?: string) => new EventSource(`/api/events?${query(window ? { window } : mainWindow ? { main: mainWindow } : {})}`)
+export const events = (window?: string) => new EventSource(`/api/${where('GET /api/events')}?${query(window ? { window } : mainWindow ? { main: mainWindow } : {})}`)
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 

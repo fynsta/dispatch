@@ -422,10 +422,35 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     }
     res.status(401).json({ error: t('Not authorised.') })
   })
-  app.post('/api/session', (req, res) => {
-    if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
-    res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
-  })
+  /**
+   * The window's own routes: the cookie its addresses go with, and the events it hears.
+   * @param {import('./api/session.js').App} app
+   */
+  function sessionRoutes(app) {
+    app.post('/api/session', (req, res) => {
+      if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
+      res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
+    })
+
+    app.get('/api/events', (req, res) => {
+      res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
+      if (req.query.window) {
+        const id = String(req.query.window)
+        windowListeners.set(id, res)
+        return req.on('close', () => windowListeners.get(id) === res && windowListeners.delete(id))
+      }
+      listeners.add(res)
+      const main = req.query.main && String(req.query.main)
+      if (main) {
+        mains.set(main, res)
+        heldFor.get(main)?.forEach((event) => write(res, event))
+        heldFor.delete(main)
+      }
+      held.splice(0).forEach((event) => write(res, event))
+      req.on('close', () => (listeners.delete(res), main && mains.get(main) === res && mains.delete(main)))
+    })
+  }
+  sessionRoutes(app)
   // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
   // says so rather than this. Only the routes that carry drafts, templates or a task's files take that much.
   const withFiles = /^\/(drafts|send|schedule|kept|templates|cloud\/upload|link\/jobs|tasks\/[^/]+\/files)$/
@@ -437,24 +462,6 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   app.use('/api', (req, res, next) => {
     if (req.method !== 'GET' && !req.path.startsWith('/link') && !req.path.startsWith('/server') && req.path !== '/mbox') res.on('finish', link.soon)
     next()
-  })
-
-  app.get('/api/events', (req, res) => {
-    res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
-    if (req.query.window) {
-      const id = String(req.query.window)
-      windowListeners.set(id, res)
-      return req.on('close', () => windowListeners.get(id) === res && windowListeners.delete(id))
-    }
-    listeners.add(res)
-    const main = req.query.main && String(req.query.main)
-    if (main) {
-      mains.set(main, res)
-      heldFor.get(main)?.forEach((event) => write(res, event))
-      heldFor.delete(main)
-    }
-    held.splice(0).forEach((event) => write(res, event))
-    req.on('close', () => (listeners.delete(res), main && mains.get(main) === res && mains.delete(main)))
   })
 
   /**
