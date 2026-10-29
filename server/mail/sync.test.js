@@ -322,6 +322,50 @@ describe('a message the server fails on', () => {
 })
 
 
+describe('stopping', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('connects no more for an account stopped as its sync ends, though more of the folder waits to be fetched', async () => {
+    // More than one sync keeps as they came, so the sync asks for another.
+    host.add('INBOX', Array.from({ length: 201 }, (_, i) => ({ subject: `Message ${i + 1}`, date: new Date(Date.now() - DAY) })))
+    const sweep = cache.sweep
+    let stopped = null
+    let connected
+    vi.spyOn(cache, 'sweep').mockImplementation(() => {
+      // As removing the account does, after the sync's last step that asks the server.
+      connected ??= host.connections.length
+      stopped ??= sync.stop(account.id)
+      return sweep()
+    })
+    await sync.soon(account, 'INBOX')
+    await stopped
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(host.connections).toHaveLength(connected)
+  })
+
+  it('logs out a connection made while the one before was still logging out', async () => {
+    host.add('INBOX', [{ subject: 'Hi', date: new Date() }])
+    vi.spyOn(cache, 'put').mockImplementationOnce(() => {
+      throw new Error('Disk full')
+    })
+    // The failed sync's connection takes its time to log out, as a server does.
+    let loggedOut
+    const logout = ImapFlow.prototype.logout
+    vi.spyOn(ImapFlow.prototype, 'logout').mockImplementationOnce(async function () {
+      await new Promise((resolve) => (loggedOut = resolve))
+      return logout.call(this)
+    })
+    await sync.soon(account, 'INBOX')
+    host.add('INBOX', { subject: 'Again', date: new Date() })
+    await sync.soon(account, 'INBOX')
+    const [first, second] = host.connections.filter((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+    loggedOut()
+    await vi.waitFor(() => expect(first.loggedOut).toBe(true))
+    await sync.stop(account.id)
+    expect(second.loggedOut).toBe(true)
+  })
+})
+
 describe('what the user does while a folder syncs', () => {
   /**
    * Holds the next call of `name` that `when` picks, on any connection. With `answered`, the server answers it as things

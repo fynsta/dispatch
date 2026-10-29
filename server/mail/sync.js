@@ -291,9 +291,11 @@ async function connection(account, syncer) {
   const open = await syncer.client?.catch(() => null)
   if (open?.usable) return open
   // With QRESYNC, opening a folder says what changed in it since the last sync.
-  syncer.client = mail.connection(account, { qresync: true })
-  const client = await syncer.client
-  client.on('close', () => syncers.get(account.id) === syncer && (syncer.client = null))
+  const connecting = mail.connection(account, { qresync: true })
+  syncer.client = connecting
+  const client = await connecting
+  // One let go of closes later, once the next may be open: that one is still to log out.
+  client.on('close', () => syncer.client === connecting && (syncer.client = null))
   return client
 }
 
@@ -378,7 +380,9 @@ async function sync(account, syncer, path) {
   if (changes || ids || bodies || html || images || files || zones || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ids, bodies, html, images, files, zones, sources })
   // New HTML can give rows a page to point to and a better preview.
   if (changes || html || ids) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || sources === SOURCES) soon(account, path)
+  const more = bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || sources === SOURCES
+  // Not for an account stopped meanwhile, which soon() would start syncing again.
+  if (more && syncers.get(account.id) === syncer) soon(account, path)
   return changes
 }
 
