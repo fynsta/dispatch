@@ -29,6 +29,18 @@ report that you did. Never write:
 
 What it does say, it says in as few words as that takes, in the voice of the page it belongs to.
 
+## Working style
+
+Always try to look for places to improve the app's code, design and user experience. If you see a way to make something better, do it, and say in your report what you did and why.
+
+Particularly look for improvements in:
+
+- Code architecture (no duplication, clear separation of concerns, ...)
+- User experience (keyboard-first, discoverable, consistent, ...)
+- Design (typography, spacing, color, ...)
+
+If you disagree with a change, ask why it is done that way. If you still disagree, say so in your report, and leave it out of the commit.
+
 ## One rule, one place
 
 Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there
