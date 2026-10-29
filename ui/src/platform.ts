@@ -28,7 +28,3 @@ export function computer(text: string | ReactNode[]) {
   if (mac) return text
   return typeof text === 'string' ? offMac(text) : text.map((piece) => (typeof piece === 'string' ? offMac(piece) : piece))
 }
-/** The system's name, for what it keeps or asks itself. */
-export const systemName = { mac: 'macOS', windows: 'Windows', linux: 'Linux' }[system]
-/** Who keeps the key Dispatch's secrets are encrypted with. */
-export const keyKeeper = { mac: 'a key macOS keeps in the Keychain', windows: 'a key Windows keeps for your account', linux: 'a key your keyring keeps' }[system]
