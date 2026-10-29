@@ -5,12 +5,14 @@ import { resetData } from '../test/platform.js'
 import { jobs, removeAccount, saveAccount, saveCalendarChoices, saveJobs, saveLocalRules, saveMuted, setSecret, settings, updateSettings } from './accounts/accounts.js'
 import * as calendars from './calendar/calendars.js'
 import * as link from './link.js'
+import * as scheduler from './scheduler.js'
 
 // A Dispatch server as link.js sees it: what it was handed, and what it answers.
 let server
 let url
 const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
 let down = false
+let listening = 0 // the streams of its news open
 const refuse = new Set() // account IDs the server refuses
 let pages = true // whether its booking pages answer
 
@@ -36,7 +38,12 @@ beforeAll(async () => {
     return job ? res.json({ job }) : res.status(404).json({ error: 'Gone.' })
   })
   app.post('/api/link/forget', (req, res) => (held.forgot.push(req.body), res.json({})))
-  app.get('/api/events', (req, res) => (held.eventsTo ? res.redirect(307, held.eventsTo) : res.set('content-type', 'text/event-stream').flushHeaders()))
+  app.get('/api/events', (req, res) => {
+    if (held.eventsTo) return res.redirect(307, held.eventsTo)
+    listening += 1
+    req.on('close', () => (listening -= 1))
+    res.set('content-type', 'text/event-stream').flushHeaders()
+  })
   server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   url = `http://127.0.0.1:${server.address().port}`
@@ -57,7 +64,8 @@ afterEach(async () => {
 
 // soon() hands over half a second on; this waits until a hand-over has ended, however long it took.
 let ticks = 0
-link.start((event) => event.type === 'server' && ticks++)
+const told = (event) => event.type === 'server' && ticks++
+link.start(told)
 async function handedOver() {
   const was = ticks
   link.soon()
@@ -272,6 +280,17 @@ describe('linked', () => {
     await handedOver()
     await link.unlink()
     expect(held.booking).toEqual({ settings: null })
+  })
+
+  it('stops listening to the server’s news once the server here closes', async () => {
+    await link.link(url, 'tok')
+    await vi.waitFor(() => expect(listening).toBe(1))
+    try {
+      scheduler.stopAll()
+      await vi.waitFor(() => expect(listening).toBe(0))
+    } finally {
+      link.start(told)
+    }
   })
 })
 

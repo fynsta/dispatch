@@ -443,13 +443,11 @@ async function fetchJobs() {
 /** Listens to the server's news while linked, and tells the window what it says: mail sent or not, replies not come. */
 function listen() {
   stopListening()
-  const controller = new AbortController()
-  events = controller
   let wait = 5_000
-  const connect = async () => {
+  events = scheduler.retrying(async (again, signal) => {
     try {
       // Not sent on to another place either, as in `call`: the token goes to the server linked to alone.
-      const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, redirect: 'manual', signal: controller.signal })
+      const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, redirect: 'manual', signal })
       if (!res.ok) throw new Error(t('The server answered {status}.', { status: res.status }))
       wait = 5_000
       let rest = ''
@@ -463,18 +461,16 @@ function listen() {
         }
       }
     } catch (error) {
-      if (controller.signal.aborted) return
+      if (signal.aborted) return
       log.failing('link-events', 'link: not hearing the Dispatch server', { error })
     }
-    if (controller.signal.aborted) return
-    setTimeout(connect, wait).unref?.()
+    again(wait)
     wait = Math.min(wait * 2, 5 * 60_000)
-  }
-  connect()
+  })
 }
 
 function stopListening() {
-  events?.abort()
+  events?.stop()
   events = null
 }
 

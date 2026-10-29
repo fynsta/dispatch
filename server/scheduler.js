@@ -26,7 +26,37 @@ export function every(ms, fn) {
   return loop
 }
 
-/** Stops every loop started with `every`. */
+/**
+ * A loop that says how long to wait each time, as one that connects again after longer waits does: `fn(again, signal)`
+ * runs now, and `again(ms)` has it run once more `ms` later. `stop` ends it, aborting `signal`, so that what it has
+ * under way, such as a fetch, ends too, and asks for no more.
+ * @returns {{ stop: () => void, readonly running: boolean }}
+ */
+export function retrying(fn) {
+  const controller = new AbortController()
+  let timer = null
+  const loop = {
+    stop() {
+      clearTimeout(timer)
+      controller.abort()
+      running.delete(loop)
+    },
+    get running() {
+      return running.has(loop)
+    },
+  }
+  const again = (ms) => {
+    if (!loop.running) return
+    clearTimeout(timer)
+    timer = setTimeout(() => fn(again, controller.signal), ms)
+    timer.unref?.()
+  }
+  running.add(loop)
+  fn(again, controller.signal)
+  return loop
+}
+
+/** Stops every loop started with `every` or `retrying`. */
 export function stopAll() {
   for (const loop of [...running]) loop.stop()
 }
