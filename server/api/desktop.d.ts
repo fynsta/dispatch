@@ -83,6 +83,8 @@ export type Routes = {
   // The newest `limit` (10 unless given) messages `q` finds.
   'GET /api/shortcuts/find': { query: { account?: string; q?: string; limit?: string }; answer: { messages: ShortcutsMessage[] } }
   'GET /api/desktop': { answer: Desktop }
+  // A message about a bug: its address and subject, `about` the build and system it ran on, and the newest of the log.
+  'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }
   // What the window in front reads, for Handoff; nothing, without them.
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
   'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }

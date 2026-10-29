@@ -338,6 +338,7 @@ function helpCommands(scope: AppScope): Command[] {
   return [
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
     { id: 'about', label: t('About Dispatch'), group: t('Help'), run: () => setOverlay({ name: 'about' }) },
+    { id: 'report-bug', label: t('Report a bug'), group: t('Help'), run: scope.composer.reportBug },
     ...TOURS.map(([tour, label]) => ({ id: tour === 'window' ? 'tour' : `tour-${tour}`, label: t(label), group: t('Help'), run: () => setTouring(tour) })),
   ]
 }

@@ -566,7 +566,7 @@ function setMenu() {
           ? [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, ...newWindows.slice(1), separator, standard('front', 'Bring All to Front')]
           : [standard('minimize', 'Minimize Window'), separator, ...newWindows.slice(1)],
       },
-      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(updates ? [{ label: t('Check for Updates…'), click: () => updates.check({ manual: true }) }] : []), ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')])] },
+      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), command(t('Report a Bug…'), 'report-bug'), ...(updates ? [{ label: t('Check for Updates…'), click: () => updates.check({ manual: true }) }] : []), ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')])] },
     ]),
   )
   setTrayMenu()

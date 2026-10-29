@@ -76,6 +76,7 @@ export const GERMAN = {
   'Show Original': 'Original anzeigen',
   'Keyboard Shortcuts': 'Tastaturkurzbefehle',
   'Check for Updates…': 'Nach Updates suchen …',
+  'Report a Bug…': 'Fehler melden …',
   // main.js: the standard menus, whose labels Electron gives in English only.
   'About {name}': 'Über {name}',
   Services: 'Dienste',

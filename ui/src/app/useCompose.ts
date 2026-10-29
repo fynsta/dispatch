@@ -175,6 +175,20 @@ export function useCompose({
       notify((e as Error).message)
     }
   }
+  /** Help → Report a Bug: a message to Dispatch's maker, below the text the build and system it ran on, and the newest of the log. */
+  async function reportBug() {
+    const id = writingAccount()
+    if (!id) return
+    try {
+      const { about, ...fields } = await call('GET /api/bug-report')
+      const draft = blankDraft(id, settings.signatures?.[id])
+      setOverlay(null)
+      showDraft({ draft: { ...draft, ...fields, text: `\n\n${about}${draft.text}` } })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** A new message in a window of its own, where the Mac app has them; else in the composer here. */
   function composeInWindow() {
     const id = writingAccount()
@@ -407,6 +421,7 @@ export function useCompose({
     compose,
     composeWith,
     composeInWindow,
+    reportBug,
     showDraft,
     openWindow,
     startFrom,

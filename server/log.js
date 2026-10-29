@@ -36,6 +36,9 @@ export function openLog(dir = join(dataDir(), 'logs')) {
   info('Dispatch started', { version: version(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
 }
 
+/** The file the log is written to, once it is open. */
+export const logFile = () => file
+
 export const info = (text, fields) => write('INFO', text, fields)
 export const warn = (text, fields) => write('WARN', text, fields)
 export const error = (text, fields) => write('ERROR', text, fields)

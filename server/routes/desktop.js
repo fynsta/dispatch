@@ -7,6 +7,7 @@ import * as spotlight from '../spotlight.js'
 import { activityOf, webpageOf } from '../handoff.js'
 import { t } from '../words.js'
 import { perAccount } from '../accounts/peraccount.js'
+import { bugReport } from '../report.js'
 
 /**
  * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.
@@ -84,6 +85,8 @@ export function desktopRoutes(app, { broadcast, desktop, filesKey, tell, unreadC
   // keyring keeps the key secrets are encrypted with, which only Linux can be without, whether mail can go into Spotlight,
   // whether what is read is offered to Handoff, and the default browser's name (null where it isn't known).
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
+  app.get('/api/bug-report', (req, res) => res.json(bugReport()))
+
   app.get('/api/desktop', async (req, res) =>
     res.json({
       quickLook: Boolean(desktop?.quickLook),

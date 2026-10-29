@@ -659,6 +659,7 @@ describe('the menu bar', () => {
       'Tasks in New Window': undefined,
       'People in New Window': undefined,
       'Keyboard Shortcuts': '?',
+      'Report a Bug…': undefined,
     })
   })
 
@@ -1098,7 +1099,7 @@ describe('on Windows and Linux', () => {
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type).slice(-7)).toEqual([
       'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'close', 'quit',
     ])
-    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Check for Updates…', 'separator', 'About Dispatch'])
+    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Check for Updates…', 'separator', 'About Dispatch'])
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
     expect(items()['Show or Hide Sidebar'].accelerator).toBe('Ctrl+Shift+S')
