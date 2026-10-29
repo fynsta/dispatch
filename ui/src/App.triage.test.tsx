@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
+import { account, day, emit, FakeServer, mail, Refusal } from '../../test/fake-backend'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -131,6 +131,20 @@ describe('while the server does what was done', () => {
     release()
     await waitFor(() => expect(server.requests('GET unread').length).toBeGreaterThan(1))
     expect(count()).toBe('1')
+  })
+
+  it('takes a star back when the server can’t set it, and leaves nothing for Z to undo', async () => {
+    const server = await start()
+    server.on('POST flag', () => {
+      throw new Refusal('me@example.com can’t be reached.')
+    })
+    press('s')
+    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    await waitFor(() => expect(toast()).toHaveTextContent('me@example.com can’t be reached.'))
+    await waitFor(() => expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(0))
+    press('z')
+    await waitFor(() => expect(toast()).toHaveTextContent('Nothing to undo'))
+    expect(server.requests('POST flag')).toHaveLength(1)
   })
 
   it('keeps a star as it was set when mail is announced before the server has it', async () => {

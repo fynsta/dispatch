@@ -49,7 +49,7 @@ export function useTriage({
   unfollow: (ids: string[]) => void
 }) {
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
-  const { setOverlay, remember } = useScreen()
+  const { setOverlay, remember, forget } = useScreen()
   const { view, viewRole, viewKey, latestView } = useView()
   // `bulk`: every conversation of the view or search, picked with ⌘A, which an action on it asks about first.
   const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading, openThread, openConversation } = useList()
@@ -255,18 +255,25 @@ export function useTriage({
       setMessages((all) => all.map((m) => (ids.has(m.id) ? { ...m, [name]: to } : m)))
       const request = call('POST /api/flag', { items: ms.map(itemOf), flag: name, value: to })
       hold(ids, (m) => ({ ...m, [name]: to }), request)
+      let set = true
       try {
         await request
       } catch (e) {
         notify((e as Error).message)
+        load()
+        set = false
       }
       if (name === 'seen') refreshUnread()
+      return set
     }
+    let undo: Undo | null = null
     if (done) {
-      remember({ run: () => (apply(before, !value), notify(t('Undone'))) })
+      undo = { run: () => (apply(before, !value), notify(t('Undone'))) }
+      remember(undo)
       notify(done, true)
     }
-    await apply(list, value)
+    // What the server refused is shown as it was again, with nothing to undo.
+    if (!(await apply(list, value)) && undo) forget(undo)
   }
 
   function star(list: Thread[]) {
