@@ -378,8 +378,6 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     }
   })
 
-  // Mail dragged out of the window to the Finder is fetched by the browser, which says no token; it goes with a key of its
-  // own, which only reads messages as files, as macOS may keep where a file came from.
   // Secrets are compared as digests in constant time, so how long a wrong one takes says nothing of how much of it was
   // right: a server of its own is reached over the network.
   const digest = (text) => createHash('sha256').update(String(text)).digest()
@@ -388,9 +386,10 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     return (given) => typeof given === 'string' && timingSafeEqual(digest(given), expected)
   }
   const isToken = matching(token)
-  const filesKey = randomBytes(24).toString('base64url')
-  const isFilesKey = matching(filesKey)
-  const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && isFilesKey(req.query.key)
+  // Mail dragged out of the window to the Finder is fetched by the browser, which says no token: messages the window
+  // handed over (POST /api/mbox) are fetched by the random ID it gave them alone, once, as macOS keeps where a file came from.
+  const handed = new Map()
+  const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && handed.has(req.query.selection)
   // Dispatch's actions in Shortcuts go with a key of their own, which only reads, under /api/shortcuts/ (shortcuts.js).
   const shortcutsKey = randomBytes(24).toString('base64url')
   const isShortcutsKey = matching(shortcutsKey)
@@ -529,7 +528,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files share of this closure (routes/).
-  const ctx = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, filesKey, forgetAccount, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app, ctx)
   composeRoutes(app, ctx)

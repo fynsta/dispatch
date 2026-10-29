@@ -795,25 +795,24 @@ describe('import and export', () => {
     await waitFor(() => expect(title()).toBe('Personal'))
   })
 
-  it('gives a conversation dragged out to the Finder as a file: one message as .eml, more as mbox, without the token', async () => {
+  it('gives a conversation dragged out to the Finder as a file: one message as .eml, more as mbox, by an address that names no message and no token', async () => {
     const server = inbox()
-    server.desktop = { quickLook: false, mailApp: null, filesKey: 'files-key' }
     await start(server)
-    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     const dragged = (subject: string) => {
       const data: Record<string, string> = {}
       const row = screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.row')!
       fireEvent.dragStart(row, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), setDragImage: vi.fn(), effectAllowed: '' } })
-      return data.DownloadURL
+      const [type, name, ...address] = data.DownloadURL.split(':')
+      return { type, name, url: new URL(address.join(':')), handed: server.requests('POST mbox').at(-1)!.body }
     }
     const numbers = server.mail.find((m) => m.subject === 'Quarterly numbers')!
-    expect(dragged('Quarterly numbers')).toBe(`message/rfc822:Quarterly numbers.eml:http://localhost:3000/api/eml?account=a1&folder=INBOX&uid=${numbers.uid}&key=files-key`)
-    const [type, name, ...address] = dragged('Lunch on Friday?').split(':')
-    expect([type, name]).toEqual(['application/mbox', 'Lunch on Friday.mbox'])
-    const url = new URL(address.join(':'))
-    expect([url.pathname, url.searchParams.get('key'), url.searchParams.get('token')]).toEqual(['/api/mbox', 'files-key', null])
-    const [{ body: chosen }] = server.requests('POST mbox')
-    expect([url.searchParams.get('selection'), chosen.items.length]).toEqual([chosen.selection, 2])
+    const one = dragged('Quarterly numbers')
+    expect([one.type, one.name, one.url.origin, one.url.pathname]).toEqual(['message/rfc822', 'Quarterly numbers.eml', 'http://localhost:3000', '/api/eml'])
+    expect([...one.url.searchParams]).toEqual([['selection', one.handed.selection]])
+    expect(one.handed.items).toEqual([{ accountId: 'a1', folder: 'INBOX', uid: numbers.uid }])
+    const more = dragged('Lunch on Friday?')
+    expect([more.type, more.name, more.url.pathname]).toEqual(['application/mbox', 'Lunch on Friday.mbox', '/api/mbox'])
+    expect([more.url.searchParams.get('selection'), more.url.searchParams.get('token'), more.handed.items.length]).toEqual([more.handed.selection, null, 2])
   })
 
   it('imports into an account’s inbox, shown without a folder named', async () => {

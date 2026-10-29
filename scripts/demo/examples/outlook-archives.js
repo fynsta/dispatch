@@ -180,7 +180,12 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   const download = dragged.getData('DownloadURL')
   row.dispatchEvent(new DragEvent('dragend', { dataTransfer: dragged, bubbles: true }))
   const [type, name, ...address_] = download.split(':')
-  const response = await fetch(address_.join(':'))
+  // As the Finder fetches it on the drop, without the cookie, once the window has handed the message over.
+  let response
+  for (let tries = 0; tries < 50 && (!response || response.status === 401); tries++) {
+    if (tries) await sleep(100)
+    response = await fetch(address_.join(':'), { credentials: 'omit' })
+  }
   const text = await response.text()
   seen.push(`drag carries ${type} named ${name}, fetched without the token: ${response.status}, ${/^Subject: .*$/m.exec(text)?.[0]}`)
   await say(`It goes as “${name}”, for the Finder to save where it is dropped`, 2800)

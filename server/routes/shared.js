@@ -16,7 +16,7 @@ import { t } from '../words.js'
  *   tell: import('../events.js').Tell,
  *   unreadCounts: () => Promise<import('../api/desktop.js').Unread>,
  *   desktop: import('../api/desktop.js').Abilities | undefined,
- *   filesKey: string,
+ *   handed: Map<string, { accountId: string, folder: string, uid: number }[]>,
  * } & Record<string, any>} Context
  */
 

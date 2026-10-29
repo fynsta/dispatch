@@ -35,11 +35,10 @@ export type Abilities = {
 /**
  * What the app offers beyond the browser: Quick Look; whether it opens mail links ('default'), could ('other') or can't
  * (null); whether it opens at login (null where it can't); its updates, where it updates itself; printing, PDFs, drafts in
- * windows of their own, pages opened behind it, a folder to save into; the key mail dragged out to the Finder is fetched
- * with; whether a keyring keeps the key secrets are encrypted with, which only Linux can be without; Spotlight; Handoff; and
- * the default browser's name, where it is known.
+ * windows of their own, pages opened behind it, a folder to save into; whether a keyring keeps the key secrets are
+ * encrypted with, which only Linux can be without; Spotlight; Handoff; and the default browser's name, where it is known.
  */
-export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
+export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 /**
  * What is unread: in the inboxes, all told as the Dock counts them and by account ID; in each split of an account's inbox,
  * by its ID, '' the inbox's own list; and in the feeds, by path. With what each account has in Drafts and the conversations

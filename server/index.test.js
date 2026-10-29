@@ -139,25 +139,34 @@ describe('who may ask', () => {
     await expect(startServer({ port: 0, token: '  ' })).rejects.toThrow('token')
   })
 
-  it('lets mail dragged out to the Finder be fetched with the files key, which reads only messages as files', async () => {
+  it('lets mail dragged out to the Finder be fetched once by the selection handed over, which reads only those messages as files', async () => {
     const { id } = account('files@example.com')
     mail.sources.mockImplementation(async function* () {
       yield { source: Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set(['\\Seen']) }
     })
     mail.original.mockResolvedValue(Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'))
-    const { filesKey } = (await api('desktop')).body
-    expect(filesKey).toMatch(/^[\w-]{32}$/)
-    const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=${filesKey}`)
+    const items = [{ accountId: id, folder: 'INBOX', uid: 7 }]
+    await api('mbox', { selection: 'dragged-one', items })
+    const eml = await fetch(`${base}/api/eml?selection=dragged-one`)
     expect(eml.status).toBe(200)
+    expect(mail.original).toHaveBeenLastCalledWith(expect.objectContaining({ id }), 'INBOX', 7)
     expect(eml.headers.get('content-disposition')).toBe(`attachment; filename="Gr??e.eml"; filename*=UTF-8''Gr%C3%BC%C3%9Fe.eml`)
     expect(eml.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
     expect(await eml.text()).toBe('Subject: Grüße\r\n\r\nHello\r\n')
-    const mbox = await fetch(`${base}/api/mbox?account=${id}&folder=INBOX&name=Inbox&key=${filesKey}`)
+    // macOS keeps the address as where the file came from: by then it reads nothing.
+    expect((await fetch(`${base}/api/eml?selection=dragged-one`)).status).toBe(401)
+    await api('mbox', { selection: 'dragged-two', items })
+    const mbox = await fetch(`${base}/api/mbox?selection=dragged-two&name=Inbox`)
     expect(mbox.headers.get('x-content-type-options')).toBe('nosniff')
     expect(await mbox.text()).toBe('From MAILER-DAEMON Mon Jan  5 09:04:03 2026\nStatus: RO\nSubject: Grüße\n\nHello\n\n')
-    expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=wrong`)).status).toBe(401)
-    expect((await fetch(`${base}/api/settings?key=${filesKey}`)).status).toBe(401)
-    expect((await fetch(`${base}/api/import?account=${id}&folder=INBOX&key=${filesKey}`, { method: 'POST', body: 'x' })).status).toBe(401)
+    expect((await fetch(`${base}/api/mbox?selection=dragged-two&name=Inbox`)).status).toBe(401)
+    // Nor does it say any other message, or anything else.
+    await api('mbox', { selection: 'dragged-three', items })
+    expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=8&selection=dragged-three`)).status).toBe(200)
+    expect(mail.original).toHaveBeenLastCalledWith(expect.objectContaining({ id }), 'INBOX', 7)
+    await api('mbox', { selection: 'dragged-four', items })
+    expect((await fetch(`${base}/api/settings?selection=dragged-four`)).status).toBe(401)
+    expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`)).status).toBe(401)
   })
 
   it('saves a message as .eml from the copy while its server can’t be reached, as it came', async () => {
@@ -187,17 +196,16 @@ describe('who may ask', () => {
     }
   })
 
-  it('saves as mbox more messages than an address can name, handed over first, with the token or the files key', async () => {
+  it('saves as mbox more messages than an address can name, handed over first, with the token or without', async () => {
     const { id } = account('many@example.com')
     mail.sources.mockImplementation(async function* (_account, _folder, uids) {
       for (const uid of uids) yield { source: Buffer.from(`Subject: ${uid}\r\n\r\nHi\r\n`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
     })
     // 150 of them in the address itself was more than the server reads of one, and it answered 431.
     const items = Array.from({ length: 150 }, (_, i) => ({ accountId: id, folder: 'INBOX', uid: i + 1 }))
-    expect((await api('mbox', { selection: 's1', items })).status).toBe(200)
-    const { filesKey } = (await api('desktop')).body
-    for (const [pass, headers] of [['', { 'x-dispatch-token': token }], [`&key=${filesKey}`, {}]]) {
-      const mbox = await fetch(`${base}/api/mbox?selection=s1&name=Chosen${pass}`, { headers })
+    for (const headers of [{ 'x-dispatch-token': token }, {}]) {
+      expect((await api('mbox', { selection: 's1', items })).status).toBe(200)
+      const mbox = await fetch(`${base}/api/mbox?selection=s1&name=Chosen`, { headers })
       expect(mbox.status).toBe(200)
       expect(mbox.headers.get('content-disposition')).toBe('attachment; filename=Chosen.mbox')
       expect((await mbox.text()).match(/^From MAILER-DAEMON /gm)).toHaveLength(150)
@@ -2413,7 +2421,6 @@ describe('the Mac app', () => {
       windows: false,
       open: false,
       saveAll: false,
-      filesKey: expect.any(String),
       keyring: true,
       spotlight: false,
       handoff: false,
@@ -2520,7 +2527,6 @@ describe('the Mac app', () => {
         windows: true,
         open: true,
         saveAll: true,
-        filesKey: expect.any(String),
         keyring: true,
         spotlight: false,
         handoff: true,

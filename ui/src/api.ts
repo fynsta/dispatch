@@ -232,35 +232,29 @@ export const attachmentUrl = (m: Summary, index: number) =>
   `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index })}`
 
 /**
- * A message as an .eml file to save, named after its subject. With `key`, the server's key for mail dragged out to the
- * Finder, it is a whole address the browser fetches without the cookie.
- */
-export const emlUrl = (m: Summary, key?: string) =>
-  `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, key })}`
-/**
  * A message as an .eml file, fetched before it is saved, so that an error says why rather than being saved as a file;
  * named as the server names it, after its subject.
  */
 export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }> {
-  const response = await fetch(emlUrl(m))
+  const response = await fetch(`/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
   const disposition = response.headers.get('content-disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   const name = encoded ? decodeURIComponent(encoded) : (/filename="([^"]*)"/i.exec(disposition)?.[1] ?? 'Message.eml')
   return { blob: await response.blob(), name }
 }
-/** A folder as an mbox file to save, named `name`; `key` as for emlUrl. */
-export const mboxUrl = (of: { account: string; folder: string; name: string }, key?: string) =>
-  `${key ? location.origin : ''}/api/mbox?${query({ ...of, key })}`
+/** A folder as an mbox file to save, named `name`. */
+export const mboxUrl = (of: { account: string; folder: string; name: string }) => `/api/mbox?${query(of)}`
 
 /**
- * These messages as an mbox file to save, named `name`; `key` as for emlUrl. They are handed to the server first, as
- * there may be more than an address can name: the address has them once `ready` has.
+ * These messages as a file to save, an mbox named `name`, or with `eml` the one message as an .eml file. They are handed
+ * to the server first, as there may be more than an address can name: the address has them once `ready` has. It needs
+ * no token or cookie, so the Finder can fetch mail dragged out to it, and reads them once.
  */
-export function mboxOf(messages: Summary[], name: string, key?: string) {
+export function handOver(messages: Summary[], name: string, { eml = false } = {}) {
   const selection = crypto.randomUUID()
   const ready = call('POST /api/mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
-  return { url: `${key ? location.origin : ''}/api/mbox?${query({ selection, name, key })}`, ready }
+  return { url: `${location.origin}/api/${eml ? `eml?${query({ selection })}` : `mbox?${query({ selection, name })}`}`, ready }
 }
 
 /**

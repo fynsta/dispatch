@@ -2,10 +2,9 @@ import { useRef, useState, type DragEvent } from 'react'
 import {
   call,
   displayName,
-  emlUrl,
   FEEDS,
+  handOver,
   itemOf,
-  mboxOf,
   shownColor,
   type Answer,
   type DraftReply,
@@ -525,7 +524,7 @@ export function useTriage({
     if (list.some(isFeed)) return e.preventDefault()
     draggedThreads.current = list
     e.dataTransfer.setData('text/plain', list.map((t) => t.subject).join('\n'))
-    if (canOpen.filesKey) e.dataTransfer.setData('DownloadURL', downloadOf(list, canOpen.filesKey))
+    e.dataTransfer.setData('DownloadURL', downloadOf(list))
     e.dataTransfer.effectAllowed = 'copyMove'
     if (list.length < 2) return
     // More than one shows as how many, rather than as the row the pointer took.
@@ -536,14 +535,14 @@ export function useTriage({
   }
 
   /** What the Finder saves of conversations dropped there, as the browser takes it: "type:name:address". */
-  function downloadOf(list: Thread[], key: string) {
+  function downloadOf(list: Thread[]) {
     const messages = list.flatMap((t) => t.messages)
-    if (messages.length === 1) return `message/rfc822:${fileName(messages[0].subject, 'eml')}:${emlUrl(messages[0], key)}`
+    const eml = messages.length === 1
     const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
     // Handed to the server as the drag starts, long before the Finder asks for them on the drop.
-    const { url, ready } = mboxOf(messages, name, key)
+    const { url, ready } = handOver(messages, name, { eml })
     ready.catch(() => {})
-    return `application/mbox:${fileName(name, 'mbox')}:${url}`
+    return eml ? `message/rfc822:${fileName(messages[0].subject, 'eml')}:${url}` : `application/mbox:${fileName(name, 'mbox')}:${url}`
   }
 
   const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))

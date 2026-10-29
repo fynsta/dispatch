@@ -17,7 +17,7 @@ import { inert } from './shared.js'
  * @param {import('../api/files.js').App} app
  * @param {import('./shared.js').Context} context
  */
-export function filesRoutes(app, { broadcast, desktop, page }) {
+export function filesRoutes(app, { broadcast, desktop, handed, page }) {
   // The files a message lists, with their content, for a forward of it to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query
@@ -34,7 +34,9 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
 
   // A message to keep or take to another app, as an .eml file named after its subject.
   app.get('/api/eml', async (req, res) => {
-    const { account, folder, uid } = req.query
+    const chosen = req.query.selection && taken(req.query.selection)?.[0]
+    if (req.query.selection && !chosen) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
+    const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : req.query
     // While the server can't be reached, as the copy on this Mac keeps recent mail as it came.
     const copy = () => cache.keptSource(account, folder, Number(uid))
     let source = reach.isDown(account) ? copy() : null
@@ -50,20 +52,24 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
     inert(res).attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
   })
 
-  // Messages chosen to save as mbox, [{ accountId, folder, uid }], by the ID the window gave them: there may be more than
-  // an address can carry. Kept an hour, for the download, or the Finder, to fetch by `selection`.
-  const selections = new Map()
+  // Messages chosen to save as a file, [{ accountId, folder, uid }], by the ID the window gave them: there may be more than
+  // an address can carry. Kept an hour, for the download, or the Finder, to fetch once by `selection`.
   app.post('/api/mbox', (req, res) => {
     const id = String(req.body.selection)
-    selections.set(id, req.body.items)
-    setTimeout(() => selections.delete(id), 60 * 60_000).unref()
+    handed.set(id, req.body.items)
+    setTimeout(() => handed.delete(id), 60 * 60_000).unref()
     res.json({})
   })
+  const taken = (id) => {
+    const items = handed.get(id)
+    handed.delete(id)
+    return items
+  }
 
   // Mail as an mbox file, which other mail apps import: a whole folder, or the messages of a `selection`, named `name`.
   // It is written as it is read, so that a large folder is never held at once.
   app.get('/api/mbox', async (req, res) => {
-    const items = req.query.selection ? selections.get(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
+    const items = req.query.selection ? taken(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
     if (!items) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const groups = Map.groupBy(items, (i) => JSON.stringify([i.accountId, i.folder]))
     inert(res).attachment(fileName(req.query.name, 'mbox')).type('application/mbox')

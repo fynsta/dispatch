@@ -14,7 +14,7 @@ import { bugReport } from '../report.js'
  * @param {import('../api/desktop.js').App} app
  * @param {import('./shared.js').Context} context
  */
-export function desktopRoutes(app, { broadcast, desktop, filesKey, tell, unreadCounts, withTaskMail }) {
+export function desktopRoutes(app, { broadcast, desktop, tell, unreadCounts, withTaskMail }) {
   // Drafts in windows of their own, by the ID each window has, while it is open: the window reads its draft here, and
   // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
   const windows = new Map()
@@ -98,7 +98,6 @@ export function desktopRoutes(app, { broadcast, desktop, filesKey, tell, unreadC
       windows: Boolean(desktop?.windows),
       open: Boolean(desktop?.open),
       saveAll: Boolean(desktop?.chooseFolder),
-      filesKey,
       keyring: desktop?.keyring !== false,
       spotlight: spotlight.available(),
       handoff: Boolean(desktop?.reading),

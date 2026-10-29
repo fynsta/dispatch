@@ -16,10 +16,11 @@ export type Routes = {
   // The files a message lists, with their content, for a forward of it to carry.
   'GET /api/attachments': { query: MessageAt; answer: Omit<Attachment, 'cid'>[] }
   'GET /api/source': { query: MessageAt; answer: { source: string } }
-  'GET /api/eml': { query: MessageAt; answer: Elsewhere }
-  // Messages to save as one mbox file, by `selection`, which GET /api/mbox then fetches.
+  // A message, or the one of a `selection`, which needs no token and is fetched once.
+  'GET /api/eml': { query: Partial<MessageAt> & { selection?: string }; answer: Elsewhere }
+  // Messages to save as a file, by `selection`, which GET /api/mbox, or /api/eml for one, then fetches.
   'POST /api/mbox': { body: { selection: string; items: { accountId: string; folder: string; uid: number }[] }; answer: {} }
-  // A whole folder, or the messages of a `selection`.
+  // A whole folder, or the messages of a `selection`, which needs no token and is fetched once.
   'GET /api/mbox': { query: { selection?: string; account?: string; folder?: string; name: string }; answer: Elsewhere }
   // Its body is the file itself.
   'POST /api/import': { query: { account: string; folder: string; name: string }; answer: ImportedMail }

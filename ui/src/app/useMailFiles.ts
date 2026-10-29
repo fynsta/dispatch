@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { apiFile, attachmentUrl, call, emlFile, FEEDS, importMail, mboxOf, type Summary } from '../api'
+import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail, type Summary } from '../api'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { pdfName, printDocument } from '../mail/print'
@@ -94,7 +94,7 @@ export function useMailFiles({
   function saveMbox(list: Thread[]) {
     const messages = list.filter((t) => !isFeed(t)).flatMap((t) => (t === openThread ? (openConversation ?? t.messages) : t.messages))
     if (!messages.length) return
-    const { url, ready } = mboxOf(messages, list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }))
+    const { url, ready } = handOver(messages, list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }))
     ready.then(() => download(url), (e) => notify((e as Error).message))
   }
 
