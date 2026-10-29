@@ -27,16 +27,30 @@ export async function personOf(address) {
   const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email))
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
   const saved = (await savedContacts().catch(() => new Map())).has(address)
+  // Their other addresses are theirs too: the mail with each counts as mail with them.
+  const others = (profile.addresses ?? []).map((a) => a.toLowerCase()).filter((a) => a !== address && !own.has(a) && !NO_REPLY.test(a))
+  const theirs = new Set([address, ...others])
+  const seen = new Set()
   const messages = accounts
     .flatMap((account) => {
       const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
-      return cache.withAddress(account.id, address, skip)
+      return [...theirs].flatMap((a) => cache.withAddress(account.id, a, skip))
     })
-    .filter((m) => !m.draft)
+    .filter((m) => !m.draft && !seen.has(`${m.accountId} ${m.messageId ?? m.id}`) && seen.add(`${m.accountId} ${m.messageId ?? m.id}`))
     .sort((a, b) => b.date.localeCompare(a.date))
-  const isThem = (p) => p?.address?.toLowerCase() === address
+  const isThem = (p) => theirs.has(p?.address?.toLowerCase())
   const fromThem = messages.filter((m) => isThem(m.from))
   const fromYou = messages.filter((m) => own.has(m.from?.address?.toLowerCase()))
+  // When each of their addresses was last written from or to, the newest first.
+  const used = [...theirs]
+    .map((a) => ({ address: a, last: messages.find((m) => m.from?.address?.toLowerCase() === a || m.to.some((p) => p.address?.toLowerCase() === a))?.date ?? null }))
+    .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
+  // Their newest message waits for an answer while it is in the inbox, was written to you and you haven't written since.
+  const newest = fromThem[0]
+  const waiting =
+    newest && !newest.bulk && !newest.answered && newest.date > (fromYou[0]?.date ?? '') && newest.to.some((p) => own.has(p.address?.toLowerCase()))
+      ? cache.inInbox(newest.accountId, newest.messageId)
+      : null
 
   const conversations = []
   for (const group of Map.groupBy(messages, (m) => `${m.accountId} ${m.threadId ?? m.parents[0] ?? m.messageId ?? m.id}`).values()) {
@@ -73,8 +87,13 @@ export async function personOf(address) {
   const zoned = fromThem.find((m) => m.zone)
   return {
     address,
-    name: relay ? '' : (group && known.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
-    addresses: relay ? [] : (profile.addresses ?? []).filter((a) => !NO_REPLY.test(a)),
+    // A saved contact goes by the name it is saved with.
+    name: relay
+      ? ''
+      : (group && known.name) || (saved && profile.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
+    addresses: relay ? [] : others,
+    used: relay ? [] : used,
+    unanswered: waiting,
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
@@ -111,7 +130,7 @@ export async function contactsOf() {
   const people = new Map()
   const of = (address) => {
     let person = people.get(address)
-    if (!person) people.set(address, (person = { address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null }))
+    if (!person) people.set(address, (person = blank(address)))
     return person
   }
   for (const account of accounts) {
@@ -126,6 +145,7 @@ export async function contactsOf() {
           person.count++
           person.fromYou++
           if (!person.last || m.date > person.last) person.last = m.date
+          if (!person.lastYou || m.date > person.lastYou) person.lastYou = m.date
         }
       } else if (sender) {
         const person = of(sender)
@@ -133,18 +153,51 @@ export async function contactsOf() {
         person.fromThem++
         if (m.from.name?.trim()) person.names.push(m.from.name)
         if (!person.last || m.date > person.last) person.last = m.date
+        if (!person.lastThem || m.date > person.lastThem.date) person.lastThem = { date: m.date, waits: m.inbox && !m.bulk && !m.answered && m.direct.some((a) => own.has(a)) }
       }
     }
   }
   const contacts = []
-  for (const person of people.values()) {
-    const profile = saved.get(person.address)
-    // Who never had a line from you is a contact only if saved: the rest is mostly lists, receipts and strangers.
-    if (!person.fromYou && !profile) continue
-    contacts.push(contact(person, profile))
+  for (const addresses of together(saved, own)) {
+    const merged = addresses.map((a) => people.get(a) ?? blank(a)).reduce(merge)
+    // The address they last wrote from, or wrote to, stands for them; without mail, the contact's first.
+    const main = addresses.map((a) => people.get(a)).filter(Boolean).sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))[0]?.address ?? addresses[0]
+    contacts.push(contact({ ...merged, address: main }, saved.get(main) ?? saved.get(addresses.find((a) => saved.has(a))), addresses.filter((a) => a !== main)))
+    for (const a of addresses) people.delete(a)
   }
-  for (const [address, profile] of saved) if (!people.has(address) && !own.has(address)) contacts.push(contact({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null }, profile))
+  // Who never had a line from you is a contact only if saved: the rest is mostly lists, receipts and strangers.
+  for (const person of people.values()) if (person.fromYou) contacts.push(contact(person, undefined, []))
   return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
+}
+
+const blank = (address) => ({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null, lastYou: null, lastThem: null })
+
+/** Two addresses' mail as one person's. */
+const merge = (a, b) => ({
+  address: a.address,
+  names: [...a.names, ...b.names],
+  toNames: [...a.toNames, ...b.toNames],
+  count: a.count + b.count,
+  fromYou: a.fromYou + b.fromYou,
+  fromThem: a.fromThem + b.fromThem,
+  last: [a.last, b.last].filter(Boolean).sort().at(-1) ?? null,
+  lastYou: [a.lastYou, b.lastYou].filter(Boolean).sort().at(-1) ?? null,
+  lastThem: [a.lastThem, b.lastThem].filter(Boolean).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null,
+})
+
+/**
+ * The saved contacts' addresses, those of one person together: a contact's addresses are one person's, and two contacts
+ * that share an address are one person too. Never the user's own.
+ */
+export function together(saved, own = new Set()) {
+  const groupOf = new Map()
+  for (const [address, profile] of saved) {
+    const addresses = [address, ...(profile.addresses ?? [])].map((a) => a.toLowerCase()).filter((a) => !own.has(a) && !NO_REPLY.test(a))
+    const found = [...new Set(addresses.map((a) => groupOf.get(a)).filter(Boolean))]
+    const group = [...new Set([...found.flat(), ...addresses])]
+    for (const a of group) groupOf.set(a, group)
+  }
+  return [...new Set(groupOf.values())].filter((g) => g.length)
 }
 
 // Addresses no one answers, which are never suggested as recipients.
@@ -189,11 +242,14 @@ export async function suggestionsOf(accounts) {
     .sort((a, b) => b.weight - a.weight)
 }
 
-function contact(person, profile) {
+function contact(person, profile, others) {
   const domain = person.address.split('@')[1]
+  const theyWrote = person.lastThem && (!person.lastYou || person.lastThem.date > person.lastYou)
   return {
     address: person.address,
-    name: many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames) || profile?.name || '',
+    addresses: others,
+    // A saved contact goes by the name it is saved with.
+    name: profile?.name || (many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames)) || '',
     organization: profile?.organization ?? null,
     title: profile?.title ?? null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
@@ -202,6 +258,8 @@ function contact(person, profile) {
     fromYou: person.fromYou,
     fromThem: person.fromThem,
     last: person.last,
+    lastFrom: person.last ? (theyWrote ? 'them' : 'you') : null,
+    unanswered: Boolean(theyWrote && person.lastThem.waits),
   }
 }
 

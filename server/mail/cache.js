@@ -732,10 +732,13 @@ export function correspondence(accountId, skip = []) {
   if (!db) return []
   const rows = db
     .prepare(
-      `SELECT message_id, sender, to_text, cc_text, date FROM messages
+      `SELECT message_id, folder, sender, to_text, cc_text, date, bulk, answered FROM messages
        WHERE account = ? AND draft = 0 AND folder NOT IN (${skip.map(() => '?').join(', ')}) ORDER BY date DESC`,
     )
     .all(accountId, ...skip)
+  // A message is in the inbox where any of its copies is, as Gmail keeps one in All Mail too.
+  const inbox = folderList(accountId)?.find((f) => f.role === 'inbox')?.path ?? 'INBOX'
+  const inInbox = new Set(rows.filter((row) => row.folder === inbox && row.message_id).map((row) => row.message_id))
   const seen = new Set()
   return rows
     .filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id)))
@@ -743,8 +746,21 @@ export function correspondence(accountId, skip = []) {
       from: JSON.parse(row.sender),
       // As people() wrote them: "Name <address>", joined by commas.
       to: recipientsOf(`${row.to_text}, ${row.cc_text}`),
+      // Whom it was written to, not copied.
+      direct: recipientsOf(row.to_text).map((p) => p.address),
       date: row.date,
+      bulk: Boolean(row.bulk),
+      answered: Boolean(row.answered),
+      inbox: row.folder === inbox || inInbox.has(row.message_id),
     }))
+}
+
+/** The copy of a message in the account's inbox, as the list shows it, or null where it isn't there. */
+export function inInbox(accountId, messageId) {
+  if (!db || !messageId) return null
+  const inbox = folderList(accountId)?.find((f) => f.role === 'inbox')?.path ?? 'INBOX'
+  const row = db.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND message_id = ? LIMIT 1').get(accountId, inbox, messageId)
+  return row ? (withWoke(accountId, [summary(row)])[0] ?? null) : null
 }
 
 /**

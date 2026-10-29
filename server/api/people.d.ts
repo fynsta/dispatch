@@ -47,8 +47,12 @@ export type PersonFile = { name: string; size: number; type: string; date: strin
 export type PersonInfo = {
   address: string
   name: string
-  /** Their other addresses. */
+  /** Their other addresses, whose mail counts as theirs too. */
   addresses: string[]
+  /** Each of their addresses, the one shown too, with when mail last went from or to it; the newest first. */
+  used: { address: string; last: string | null }[]
+  /** Their newest message, in the inbox, while it waits for your answer: written to you, and you haven't written since. */
+  unanswered: Summary | null
   organization: string | null
   title: string | null
   department: string | null
@@ -76,7 +80,9 @@ export type PersonInfo = {
 }
 /** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
 export type Correspondent = {
+  /** The address they last wrote from or were written to at; a saved contact's others follow in `addresses`. */
   address: string
+  addresses?: string[]
   name: string
   organization: string | null
   title: string | null
@@ -91,6 +97,10 @@ export type Correspondent = {
   fromThem: number
   /** When the last mail went either way; null for a saved contact without any. */
   last: string | null
+  /** Who wrote that last mail. */
+  lastFrom?: 'you' | 'them' | null
+  /** Their newest message waits for your answer in the inbox: see PersonInfo's `unanswered`. */
+  unanswered?: boolean
 }
 
 /** An address book to add, as the Address books sheet gives it: see `AddressBook`; `password` is kept apart from it. */
