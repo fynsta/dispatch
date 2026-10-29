@@ -9,6 +9,7 @@ import { FakeHost, GMAIL_FOLDERS, ImapFlow } from '../../test/fake-imap.js'
 import { saveAccount, setSecret, updateSettings } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 import * as sync from './sync.js'
 
 vi.mock('imapflow', () => import('../../test/fake-imap.js'))
@@ -320,6 +321,114 @@ describe('a message the server fails on', () => {
   })
 })
 
+
+describe('what the user does while a folder syncs', () => {
+  /**
+   * Holds the next call of `name` that `when` picks, on any connection. With `answered`, the server answers it as things
+   * stand, and the answer comes once released, as one read before the user acted; else the server does it once released.
+   */
+  function held(name, { answered = false, when = () => true } = {}) {
+    const original = ImapFlow.prototype[name]
+    let release
+    let reach
+    const gate = new Promise((resolve) => (release = resolve))
+    const reached = new Promise((resolve) => (reach = resolve))
+    gates.push(release)
+    const spy = vi.spyOn(ImapFlow.prototype, name).mockImplementation(async function (...args) {
+      if (!when(...args)) return original.apply(this, args)
+      spy.mockRestore()
+      const answer = answered ? await original.apply(this, args) : null
+      reach()
+      await gate
+      return answered ? answer : original.apply(this, args)
+    })
+    return { reached, release }
+  }
+  let gates
+  const uids = (path) => cache.uids(account.id, path).toSorted()
+  const message = (path, uid) => ({ uid, messageId: cache.described(account.id, path, [uid])[0].messageId })
+
+  beforeEach(async () => {
+    gates = []
+    await mail.folders(account)
+    host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Again' }])
+    // A folder with nothing in it is not searched.
+    host.add('Archive', { subject: 'Filed' })
+    await Promise.all(['INBOX', 'Archive', 'Trash'].map((path) => sync.soon(account, path)))
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    gates.forEach((release) => release())
+    await outbox.flush(account.id).catch(() => {})
+    outbox.forget(account.id)
+  })
+
+  it('leaves a message archived meanwhile out of the inbox', async () => {
+    const search = held('search', { answered: true })
+    const moving = held('messageMove')
+    const syncing = sync.soon(account, 'INBOX', { heard: true })
+    await search.reached
+    await outbox.move(account, 'INBOX', [message('INBOX', 1)], { role: 'archive' })
+    search.release()
+    await syncing
+    expect(uids('INBOX')).toEqual([2])
+    moving.release()
+    await outbox.flush(account.id)
+    expect(uids('INBOX')).toEqual([2])
+    expect(uids('Archive')).toEqual([1, 2])
+  })
+
+  it('keeps a message moved into the folder meanwhile, before and after the server gave it its UID', async () => {
+    for (const first of ['sync', 'move']) {
+      const search = held('search', { answered: true })
+      const moving = held('messageMove')
+      const syncing = sync.soon(account, 'Archive', { heard: true })
+      await search.reached
+      await outbox.move(account, 'INBOX', [message('INBOX', uids('INBOX')[0])], { role: 'archive' })
+      if (first === 'move') (moving.release(), await outbox.flush(account.id))
+      search.release()
+      await syncing
+      expect(cache.count(account.id, 'Archive')).toBe(first === 'sync' ? 2 : 3)
+      moving.release()
+      await outbox.flush(account.id)
+    }
+    expect(uids('Archive')).toEqual([1, 2, 3])
+    expect(uids('INBOX')).toEqual([])
+  })
+
+  it('keeps a message marked read meanwhile read', async () => {
+    const flags = held('fetchAll', { answered: true, when: (range, query) => query.flags && !query.envelope })
+    const marking = held('messageFlagsAdd')
+    const syncing = sync.soon(account, 'INBOX', { heard: true })
+    await flags.reached
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    flags.release()
+    await syncing
+    expect(seen(1)).toBe(true)
+    marking.release()
+    await outbox.flush(account.id)
+    expect(seen(1)).toBe(true)
+  })
+
+  it('leaves Trash cleared meanwhile empty', async () => {
+    host.add('Trash', [{ subject: 'Old' }, { subject: 'Older' }])
+    await sync.soon(account, 'Trash')
+    expect(cache.count(account.id, 'Trash')).toBe(2)
+    host.add('Trash', { subject: 'Oldest' })
+    const search = held('search', { answered: true })
+    const clearing = held('messageDelete')
+    const syncing = sync.soon(account, 'Trash')
+    await search.reached
+    outbox.empty(account, 'Trash')
+    search.release()
+    await syncing
+    expect(cache.count(account.id, 'Trash')).toBe(0)
+    clearing.release()
+    await outbox.flush(account.id)
+    expect(host.messages('Trash')).toEqual([])
+  })
+})
 
 describe('a host with too many connections open', () => {
   const TOO_MANY = '[ALERT] Too many simultaneous connections. (Failure)'

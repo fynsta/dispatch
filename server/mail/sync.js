@@ -52,7 +52,7 @@ const HANG_UPS = 6
 // open connections against an account (Gmail allows 15, for every app), and the next round connects again.
 export const timing = { pause: 2000, idle: 60_000 } // in milliseconds; tests shorten them
 
-const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid">, suspect: Map<path, Set<uid>>, hangUps: number }
+const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid">, suspect: Map<path, Set<uid>>, hangUps: number, touched: outbox.watch of the folder syncing }
 let onChange = null
 let timer = null
 
@@ -111,8 +111,10 @@ export function soon(account, path, { heard = false } = {}) {
     syncer.waiting.delete(path)
     if (syncers.get(account.id) !== syncer) return 0
     try {
-      // What the user did offline goes to the server first, or the sync would bring back what was there before.
+      // What the user did offline goes to the server first, or the sync would bring back what was there before; what they
+      // do while it syncs, it leaves alone.
       await outbox.ready(account.id)
+      syncer.touched = outbox.watch(account.id, path)
       const changes = await during('sync', () => sync(account, syncer, path))
       log.recovered(`sync ${account.id} ${path}`)
       return changes
@@ -123,6 +125,9 @@ export function soon(account, path, { heard = false } = {}) {
       syncer.client = null
       was?.then((client) => client.logout()).catch(() => {})
       return 0
+    } finally {
+      syncer.touched?.stop()
+      syncer.touched = null
     }
   })
   syncer.waiting.set(path, run)
@@ -273,9 +278,12 @@ async function headersOf(account, syncer, path, uids, keep) {
   }
 }
 
-/** Throws, as a stop, once the account's syncing has been stopped: what a sync under way then does is dropped, not kept. */
+/**
+ * Throws, as a stop, once the account's syncing has been stopped, or the folder was cleared, renamed or deleted while it
+ * synced: what a sync under way then does is dropped, not kept.
+ */
 function alive(account, syncer) {
-  if (syncers.get(account.id) !== syncer) throw Object.assign(new Error('The sync was stopped.'), { stopped: true })
+  if (syncers.get(account.id) !== syncer || syncer.touched?.whole()) throw Object.assign(new Error('The sync was stopped.'), { stopped: true })
 }
 
 async function connection(account, syncer) {
@@ -338,7 +346,8 @@ async function sync(account, syncer, path) {
     syncer.suspect.delete(path)
     state = null
   }
-  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live))) || (await compared(account, client, path, state, box, modseq, live))
+  const { touched } = syncer
+  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live, touched))) || (await compared(account, client, path, state, box, modseq, live, touched))
   const { gone, flags } = found
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched) => {
@@ -374,7 +383,6 @@ async function sync(account, syncer, path) {
 }
 
 /**
-/**
  * SELECTs a folder, also one open already: it says what the folder has now; only this queue uses the connection. With
  * QRESYNC and a folder synced before it is asked what changed since: `vanished`, the UIDs that went, and `flagged`, the
  * flags that changed, by UID.
@@ -398,33 +406,40 @@ async function open(client, path, state) {
 
 /**
  * What changed in a folder as QRESYNC told it, and the new mail above the UIDNEXT the last sync saw; null if the copy
- * would then not have as many messages as the folder, which compared() puts right.
+ * would then not have as many messages as the folder, which compared() puts right. What the user changed meanwhile
+ * (`touched`) is left as the copy has it.
  */
-async function resynced(account, client, path, state, box, vanished, flagged, live) {
+async function resynced(account, client, path, state, box, vanished, flagged, live, touched) {
   const known = new Set(cache.uids(account.id, path))
-  const gone = vanished.filter((uid) => known.has(uid))
+  const gone = touched.untouched(vanished.filter((uid) => known.has(uid)))
   // `n:*` always names the newest message, even one below n.
   const newer = Number(box.uidNext) > state.uidnext ? await searched(client, { uid: `${state.uidnext}:*` }) : []
   live()
-  const missing = newer.filter((uid) => uid >= state.uidnext && !known.has(uid)).sort((a, b) => b - a)
-  if (known.size - gone.length + missing.length !== box.exists) return null
+  const missing = touched.untouched(newer.filter((uid) => uid >= state.uidnext && !known.has(uid))).sort((a, b) => b - a)
+  // Stand-ins wait for the server's UIDs: the folder does not count them.
+  const there = [...known].filter((uid) => uid > 0).length
+  if (there - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
   const inDrafts = mail.isDrafts(account.id, path)
-  const flags = cache.putFlags(account.id, path, new Map([...flagged].map(([uid, list]) => [uid, mail.flagsOf({ flags: list }, inDrafts)])))
+  const changed = new Set(touched.untouched([...flagged.keys()]))
+  const flags = cache.putFlags(account.id, path, new Map([...flagged].filter(([uid]) => changed.has(uid)).map(([uid, list]) => [uid, mail.flagsOf({ flags: list }, inDrafts)])))
   return { gone, missing, flags, state, qresync: true }
 }
 
-/** What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them. */
-async function compared(account, client, path, state, box, modseq, live) {
+/**
+ * What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them; what
+ * the user changed meanwhile (`touched`) is left as the copy has it.
+ */
+async function compared(account, client, path, state, box, modseq, live, touched) {
   const there = box.exists ? await searched(client, { all: true }) : []
   live()
   const kept = cache.uids(account.id, path)
   const has = new Set(there)
-  const gone = kept.filter((uid) => !has.has(uid))
+  const gone = touched.untouched(kept.filter((uid) => !has.has(uid)))
   cache.remove(account.id, path, gone)
-  const { flags, all } = state ? await changedFlags(account, client, path, state, modseq, kept.filter((uid) => has.has(uid))) : { flags: 0, all: false }
+  const { flags, all } = state ? await changedFlags(account, client, path, state, modseq, kept.filter((uid) => has.has(uid)), live, touched) : { flags: 0, all: false }
   const known = new Set(kept)
-  const missing = there.filter((uid) => !known.has(uid)).sort((a, b) => b - a)
+  const missing = touched.untouched(there.filter((uid) => !known.has(uid))).sort((a, b) => b - a)
   return { gone, missing, flags, allFlags: all, state }
 }
 
@@ -443,9 +458,10 @@ const allFlagsDue = (state) => !state?.flagsChecked || Date.parse(state.flagsChe
 
 /**
  * Brings the flags kept up to date, and on Gmail the labels: what changed since `state.modseq` with CONDSTORE, else those of
- * the newest messages, and once a day those of all. Says how many changed, and whether all were fetched.
+ * the newest messages, and once a day those of all, but for those the user changed meanwhile (`touched`). Says how many
+ * changed, and whether all were fetched.
  */
-async function changedFlags(account, client, path, state, modseq, uids) {
+async function changedFlags(account, client, path, state, modseq, uids, live, touched) {
   if (!uids.length) return { flags: 0, all: false }
   const query = { uid: true, flags: true, labels: account.kind === 'google' }
   let fetched
@@ -458,6 +474,9 @@ async function changedFlags(account, client, path, state, modseq, uids) {
   } else {
     fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
+  live()
+  const changed = new Set(touched.untouched(fetched.map((m) => m.uid)))
+  fetched = fetched.filter((m) => changed.has(m.uid))
   const inDrafts = mail.isDrafts(account.id, path)
   const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mail.flagsOf(m, inDrafts)])))
   return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)]))), all }

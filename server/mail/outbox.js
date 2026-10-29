@@ -41,7 +41,8 @@ import { phrase, t, tn } from '../words.js'
  * On Gmail, where a message is in every folder of its labels at once, its other copies change with it (gmail-copy.js), and
  * an action that names messages keeps `gmail`, { roles, states }, how they were before it, to put them back if called off.
  * The copy (cache.js) changes at once, so lists, search and conversations show it done; sync.js does all that waits for
- * an account before it syncs it, or the server's state from before would come back. Things are done in the order they
+ * an account before it syncs it, and leaves alone what is kept while it does (watch), or the server's state from before
+ * would come back. Things are done in the order they
  * were done. What the server refuses is put back in the copy as it was, the folders it named are synced again, and a
  * notice says so.
  * Snoozing and muting are moves to Snoozed and Done here; what they keep besides is on this Mac already. A move into a
@@ -71,6 +72,7 @@ const calledOff = new Set() // what hears that an action that waited was called 
 const discarding = new Set() // what hears a draft read at the server just before it went, for Undo
 // Stand-in UIDs the server has since given UIDs, by account, folder and stand-in, for undoing a move made offline after it went.
 const replaced = new Map()
+const watchers = new Set() // syncs under way, which hear what is kept and settled meanwhile (watch)
 
 const update = (change) => saveOutbox(change(kept()))
 const changed = () => emit({ type: 'outbox' })
@@ -403,6 +405,38 @@ export async function ready(accountId) {
   if (waits(accountId)) await flush(accountId)
 }
 
+/**
+ * For a sync of an account's folder, from before it asks the server: what the user does to the folder meanwhile is in the
+ * copy before the server has it, so the sync leaves it alone. `untouched(uids)` leaves out the UIDs that what waits, or
+ * was kept or done since, names, and stand-ins while anything is; `whole()` says whether such an action took the folder
+ * whole, clearing, renaming or deleting it. `stop` ends it.
+ */
+export function watch(accountId, path) {
+  const watcher = { accountId, path, kept: kept().filter((a) => a.accountId === accountId), settled: new Set() }
+  watchers.add(watcher)
+  const actions = () => [...watcher.kept, ...kept().filter((a) => a.accountId === accountId)]
+  return {
+    untouched(uids) {
+      const all = actions()
+      const named = new Set([...watcher.settled, ...all.flatMap((a) => uidsIn(a, path))])
+      return uids.filter((uid) => (uid < 0 ? !all.length : !named.has(uid)))
+    },
+    whole: () => actions().some((a) => ['empty', 'make', 'rename', 'delete'].includes(a.kind) && [...pathsOf(a), ...(a.moved ?? []).flatMap((m) => [m.from, m.to])].includes(path)),
+    stop: () => void watchers.delete(watcher),
+  }
+}
+
+/** The UIDs in `path` of the messages an action changes there, on Gmail their copies too. */
+function uidsIn(action, path) {
+  const uids = (action.gmail?.states ?? []).flatMap((s) => (s.at && path in s.at ? [s.at[path]] : []))
+  if ((action.kind === 'flag' || action.kind === 'discard') && action.folder === path) uids.push(...(action.uids ?? [action.uid]))
+  if (action.kind === 'move' && action.folder === path) uids.push(...action.messages.map((m) => m.was))
+  if (action.kind === 'move' && action.destination === path) uids.push(...action.messages.map((m) => m.uid))
+  if (action.kind === 'restore' && action.move.from === path) uids.push(...action.move.messages.map((m) => m.uid))
+  if (action.kind === 'restore' && action.move.to === path) uids.push(...action.move.messages.map((m) => m.stand))
+  return uids
+}
+
 /** Resolves once the action `id` is no longer waiting, done or refused, as the run doing it goes on. */
 async function doneWith(accountId, id) {
   while (kept().some((a) => a.id === id) && accounts.running(accountId)) await accounts.running(accountId).catch(() => {})
@@ -520,7 +554,9 @@ function keep(action) {
   const down = reach.isDown(action.accountId)
   const first = down && !kept().some((a) => a.accountId === action.accountId && a.offline)
   const id = action.id ?? randomUUID()
-  update((list) => [...list, { ...action, id, at: new Date().toISOString(), ...(down && { offline: true }) }])
+  const waiting = { ...action, id, at: new Date().toISOString(), ...(down && { offline: true }) }
+  update((list) => [...list, waiting])
+  for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(waiting)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
   if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(action.accountId).email }) })
   changed()
@@ -640,6 +676,7 @@ function settle(accountId, folder, stand, uid) {
   if (uid) cache.copy(accountId, folder, folder, [{ from: stand, to: uid }])
   else cache.remove(accountId, folder, [stand])
   replaced.set(key(accountId, folder, stand), uid)
+  for (const watcher of watchers) if (uid && watcher.accountId === accountId && watcher.path === folder) watcher.settled.add(uid)
   for (const listener of settling) listener(accountId, folder, stand, uid)
   const swap = (u) => (u === stand ? uid : u)
   update((list) =>
