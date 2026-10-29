@@ -665,6 +665,8 @@ export const GERMAN = {
   // templates.js
   'A template needs a name.': 'Eine Vorlage braucht einen Namen.',
   'There is a template called ;{name} already.': 'Es gibt schon eine Vorlage namens ;{name}.',
+  // public-only.js
+  'That address is inside your own network.': 'Diese Adresse liegt in deinem eigenen Netzwerk.',
   // unsubscribe.js
   'Its unsubscribe link points into your own network, so Dispatch did not follow it.': 'Ihr Abmeldelink zeigt in dein eigenes Netzwerk, darum ist Dispatch ihm nicht gefolgt.',
   'The sender refused the unsubscribe ({status}).': 'Der Absender hat die Abmeldung abgelehnt ({status}).',

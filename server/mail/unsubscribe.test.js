@@ -196,16 +196,6 @@ describe('unsubscribe', () => {
       await expect(unsubscribe(account, headers(['https://mixed.example/u']))).rejects.toMatchObject(refusal)
     })
 
-    it('checks the single address a lookup without `all` gives', async () => {
-      await unsubscribe(account, headers(['https://list.example/u']))
-      const { lookup: publicOnly } = sender.posts[0].options
-      addresses['inside.example'] = [{ address: '127.0.0.53', family: 4 }]
-      const refused = await new Promise((resolve) => publicOnly('inside.example', {}, resolve))
-      expect(refused).toMatchObject(refusal)
-      const passed = await new Promise((resolve) => publicOnly('list.example', {}, (...args) => resolve(args)))
-      expect(passed).toEqual([null, '93.184.216.34', 4])
-    })
-
     it('passes on a failed lookup as it is, and hands back the page', async () => {
       addresses['gone.example'] = Object.assign(new Error('getaddrinfo ENOTFOUND gone.example'), { code: 'ENOTFOUND' })
       expect(await unsubscribe(account, headers(['https://gone.example/u']))).toEqual({ how: 'page', url: 'https://gone.example/u' })

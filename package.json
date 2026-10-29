@@ -52,6 +52,7 @@
     "pkijs": "^3.4.3",
     "pst-extractor": "^1.12.0",
     "tldts": "^7.4.19",
+    "undici": "^7.30.1",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {

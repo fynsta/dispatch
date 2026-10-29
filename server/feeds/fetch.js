@@ -1,5 +1,5 @@
 // Fetching feeds, pages and icons over HTTP: in the charset they say, as their cache headers allow, and never too large.
-import { reachesInternet } from '../public-only.js'
+import { fetchPublic } from '../public-only.js'
 import { t } from '../words.js'
 import { ICON_LARGEST, hostOf } from './feeds.js'
 
@@ -19,14 +19,12 @@ export async function get(url, { etag, lastModified, accept = ACCEPT, own = host
   let res
   let lasting = true
   for (let hops = 0; ; hops++) {
-    // What a feed names (its site, an item's page, a redirect) may be inside the user's network only where the feed is: `own`,
-    // the host the user gave, which is the only address here that is theirs.
-    if (!(await allowed(address, own))) throw new Error(t('{host} is inside your own network, which a feed may not send Dispatch to.', { host: hostOf(address) }))
-    res = await fetch(address, {
+    res = await fetchFor(own)(address, {
       headers: { 'user-agent': AGENT, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch((error) => {
+      if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which a feed may not send Dispatch to.', { host: hostOf(address) }))
       const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) })
       // Not an answer, which a later try may get.
       throw Object.assign(new Error(message), { unreachable: true })
@@ -88,16 +86,18 @@ export const IMAGES = [
   { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
 ]
 
-/** Whether Dispatch may fetch `address` on a feed's say: on the internet, or on the host `own` the user gave. */
-export const allowed = async (address, own) => hostOf(address) === own || (await reachesInternet(address))
+/**
+ * How Dispatch may fetch what a feed names (its site, an item's page, a redirect): inside the user's network only on
+ * `own`, the host the user gave, which is the only address here that is theirs; elsewhere only on the internet.
+ */
+const fetchFor = (own) => (address, init) => (hostOf(address) === own ? fetch(address, init) : fetchPublic(address, init))
 
 /** An image small enough for an icon, as { type, data }, or null for anything else. */
 export async function getImage(url, own) {
   let address = url
   let res
   for (let hops = 0; ; hops++) {
-    if (!(await allowed(address, own))) return null
-    res = await fetch(address, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
+    res = await fetchFor(own)(address, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
     const location = res.headers.get('location')
     if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
     await res.body?.cancel()

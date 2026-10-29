@@ -773,6 +773,9 @@ describe('icons', () => {
     pages['/hop.png'] = { status: 302, headers: { location: `${elsewhere}/touch.png` }, body: '' }
     pages['/'] = { type: 'text/html', body: `<head><link rel="icon" href="/hop.png"></head>` }
     expect((await feeds.subscribe(`${base}/feed.xml`).catch(() => ({ icon: null }))).icon).toBeNull()
+    // Nor by a name that leads inside, checked as it is connected to.
+    pages['/hop.png'] = { status: 302, headers: { location: `http://localhost.:${server.address().port}/touch.png` }, body: '' }
+    expect((await feeds.subscribe(`${base}/feed.xml`).catch(() => ({ icon: null }))).icon).toBeNull()
     expect(asked.map((a) => a.path)).not.toContain('/touch.png')
   })
 

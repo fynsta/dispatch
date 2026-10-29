@@ -1,5 +1,7 @@
-import { lookup } from 'node:dns/promises'
+import { lookup } from 'node:dns'
 import { BlockList, isIP } from 'node:net'
+import { Agent, fetch } from 'undici'
+import { t } from './words.js'
 
 /*
  * Addresses that come from mail or from a site (an unsubscribe link, a feed's icon) may only reach the internet, never
@@ -49,24 +51,46 @@ export function isPrivate(address, family) {
   return PRIVATE.check(address, 'ipv6') || (inside !== null && PRIVATE.check(inside, 'ipv4'))
 }
 
+const refused = () => Object.assign(new Error(t('That address is inside your own network.')), { code: 'PRIVATE' })
+
 /**
- * Whether a web address leads to the internet: not to an address by number, nor to a name, that is private. The name is
- * looked up here, so a name that changes its answer between this and the connection gets through; for what is only
- * fetched, never shown, that is enough.
+ * Whether a web address names a place inside: a private address by number, or this Mac or its network by name. A name's
+ * addresses are not known here; `publicLookup` checks them.
  */
-export async function reachesInternet(url) {
+export function pointsInside(url) {
   let host
   try {
     host = new URL(url).hostname.replace(/^\[|\]$/g, '')
   } catch {
-    return false
+    return true
   }
-  if (isIP(host)) return !isPrivate(host, isIP(host))
-  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false
-  try {
-    const found = await lookup(host, { all: true })
-    return found.length > 0 && !found.some((a) => isPrivate(a.address, a.family))
-  } catch {
-    return false
-  }
+  if (isIP(host)) return isPrivate(host, isIP(host))
+  return !host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')
+}
+
+/**
+ * Looks up a host as `dns.lookup` does, failing with the code PRIVATE if any of its addresses is private. Given to a
+ * connection as its `lookup`, it checks the addresses the connection is made to, so a name cannot answer one way to a
+ * check and another to the connection. An address by number is connected to without a lookup: see `pointsInside`.
+ */
+export function publicLookup(hostname, options, callback) {
+  lookup(hostname, options, (error, address, family) => {
+    if (error) return callback(error)
+    const all = Array.isArray(address) ? address : [{ address, family }]
+    if (all.some((a) => isPrivate(a.address, a.family))) return callback(refused())
+    callback(null, address, family)
+  })
+}
+
+const internet = new Agent({ connect: { lookup: publicLookup } })
+
+/**
+ * `fetch`, to the internet only, failing with the code PRIVATE for a place inside. It follows no redirect: each place a
+ * caller is sent on to is fetched with this again, and so checked.
+ */
+export async function fetchPublic(url, init = {}) {
+  if (pointsInside(url)) throw refused()
+  return fetch(url, { ...init, redirect: 'manual', dispatcher: internet }).catch((error) => {
+    throw error.cause?.code === 'PRIVATE' ? error.cause : error
+  })
 }

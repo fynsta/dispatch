@@ -1,8 +1,6 @@
-import { lookup } from 'node:dns'
 import { request } from 'node:https'
-import { isIP } from 'node:net'
 import * as log from '../log.js'
-import { isPrivate } from '../public-only.js'
+import { pointsInside, publicLookup } from '../public-only.js'
 import * as smtp from './send.js'
 import { t } from '../words.js'
 
@@ -54,26 +52,14 @@ export async function unsubscribe(account, headers) {
 // The link comes from the mail, so it may only reach the internet, never this Mac or the network it is on.
 const refusal = () => Object.assign(new Error(t('Its unsubscribe link points into your own network, so Dispatch did not follow it.')), { code: 'PRIVATE' })
 
-/** Looks up a host as usual, and refuses it if any of its addresses is private; checked as the connection is made, so DNS cannot change it after. */
-function publicOnly(hostname, options, callback) {
-  lookup(hostname, options, (error, address, family) => {
-    if (error) return callback(error)
-    const all = Array.isArray(address) ? address : [{ address, family }]
-    if (all.some((a) => isPrivate(a.address, a.family))) return callback(refusal())
-    callback(null, address, family)
-  })
-}
-
 /** The one-click POST, which follows no redirect: any answer short of an error is the sender's confirmation. */
 function post(url) {
   const body = 'List-Unsubscribe=One-Click'
-  // A link that names an address is connected to without a lookup, so the address is checked here.
-  const host = new URL(url).hostname.replace(/^\[|\]$/g, '')
-  if (isIP(host) && isPrivate(host, isIP(host))) return Promise.reject(refusal())
+  if (pointsInside(url)) return Promise.reject(refusal())
   return new Promise((resolve, reject) => {
     const req = request(url, {
       method: 'POST',
-      lookup: publicOnly,
+      lookup: publicLookup,
       timeout: 15_000,
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(body) },
     })
@@ -83,7 +69,7 @@ function post(url) {
       else reject(new Error(t('The sender refused the unsubscribe ({status}).', { status: res.statusCode })))
     })
     req.on('timeout', () => req.destroy(new Error(t('The sender did not answer the unsubscribe.'))))
-    req.on('error', reject)
+    req.on('error', (error) => reject(error.code === 'PRIVATE' ? refusal() : error))
     req.end(body)
   })
 }

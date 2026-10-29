@@ -3,7 +3,7 @@ import { createHash, X509Certificate } from 'node:crypto'
 import { promisify } from 'node:util'
 import { peopleKeys, savePeopleKeys } from '../accounts/accounts.js'
 import * as log from '../log.js'
-import { reachesInternet } from '../public-only.js'
+import { fetchPublic } from '../public-only.js'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.js'
 import { addressesOf, unusable } from './smime.js'
 import { t } from '../words.js'
@@ -197,8 +197,7 @@ export function directoryUrls(address) {
 // The place comes from an address in mail, so it may only be on the internet, and so may each place it sends on to.
 async function fetched(url) {
   for (let hops = 0; hops < 5; hops++) {
-    if (!(await reachesInternet(url))) return null
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'manual' }).catch(() => null)
+    const response = await fetchPublic(url, { signal: AbortSignal.timeout(8000) }).catch(() => null)
     const location = response?.headers.get('location')
     if (response && [301, 302, 303, 307, 308].includes(response.status) && location && URL.canParse(location, url)) {
       url = new URL(location, url).href
