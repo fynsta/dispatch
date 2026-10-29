@@ -166,7 +166,7 @@ describe('dictating a message', () => {
     expect(ear.stopped).toEqual(['stopped'])
   })
 
-  it('listens in the language of what is answered, and ⌘⇧D listens again in the other', async () => {
+  it('listens in the language of what is answered, and ⇧⌘D listens again in the other', async () => {
     open({ to: 'anna@example.org', quote: '<p>Hallo, kannst du am Donnerstag? Ich bringe die Folien mit, wenn du willst.</p>', inReplyTo: '<1@x>' })
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('DE'))
@@ -239,7 +239,7 @@ describe('when dictation can’t listen', () => {
     expect(strip()).toHaveTextContent('Listening…')
   })
 
-  it('offers a language’s download at once on ⌘⇧D, and listens in it once it is in', async () => {
+  it('offers a language’s download at once on ⇧⌘D, and listens in it once it is in', async () => {
     const { VoiceError } = await import('./voice')
     let german = false
     ear.refuse = (language) => {
@@ -258,7 +258,7 @@ describe('when dictation can’t listen', () => {
     await waitFor(() => expect(strip()).toHaveTextContent('DE'))
   })
 
-  it('listens next in the language ⌘⇧D picked while it wasn’t listening', async () => {
+  it('listens next in the language ⇧⌘D picked while it wasn’t listening', async () => {
     open()
     dictate({ shiftKey: true })
     dictate()

@@ -15,12 +15,12 @@ describe('Shortcuts', () => {
     expect(caps('Next / previous')).toEqual(['J', 'K'])
     expect(keys('Delete')?.textContent).toBe('# or ⌘⌫')
     expect(keys('Unsubscribe')?.textContent).toBe('⌘U')
-    expect(keys('Send later')?.textContent).toBe('⌘⇧↵')
+    expect(keys('Send later')?.textContent).toBe('⇧⌘↵')
     expect(keys('Trash')?.textContent).toBe('G then #')
     expect(caps('Trash')).toEqual(['G', '#'])
     expect(keys('Next / previous inbox')?.textContent).toBe('Tab / ⇧Tab')
     expect(keys('Mute / unmute')?.textContent).toBe('⇧M')
-    expect(keys('Quote')?.textContent).toBe('⌘⇧9')
+    expect(keys('Quote')?.textContent).toBe('⇧⌘9')
     expect(keys('Link, in a message')?.textContent).toBe('⌘K')
     // What search takes is written as it is typed, not as keys.
     expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
@@ -29,10 +29,10 @@ describe('Shortcuts', () => {
   it('lists the composer’s keys as the reference does', () => {
     render(<Shortcuts onClose={() => {}} />)
     const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent
-    expect(keys('Send, and mark the conversation Done')).toBe('⌘⌥↵')
-    expect(keys('Strikethrough / code')).toBe('⌘⇧X / ⌘E')
+    expect(keys('Send, and mark the conversation Done')).toBe('⌥⌘↵')
+    expect(keys('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
     expect(keys('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
-    expect(keys('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⌘⇧D')
+    expect(keys('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')
     expect(keys('In To, Cc or Bcc with nothing typed, remove the last recipient')).toBe('⌫')
   })
 

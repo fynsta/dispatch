@@ -355,7 +355,7 @@
   caret-color: transparent;
 }
 
-/* ⌘F in the composer: what to find, and with ⌘⌥F what to put in its place. */
+/* ⌘F in the composer: what to find, and with ⌥⌘F what to put in its place. */
 .find-bar {
   display: flex;
   flex-wrap: wrap;

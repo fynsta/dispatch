@@ -20,7 +20,7 @@ export function Action({
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
-    <button className={className ? `icon ${className}` : 'icon'} title={keys ? `${label}  ${keys}` : label} aria-label={label} disabled={disabled} onClick={onClick}>
+    <button className={className ? `icon ${className}` : 'icon'} title={titled(label, keys)} aria-label={label} disabled={disabled} onClick={onClick}>
       {icon}
     </button>
   )

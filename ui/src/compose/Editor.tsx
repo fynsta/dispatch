@@ -16,7 +16,7 @@ import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { shown as keysShown } from '../keys'
+import { shown as keysShown, titled } from '../keys'
 import { looksLikeMarkdown, normalized, onlyShowsText, parseMarkdown, schema, serialize, sliceOfMarkdown, toOffset, toPosition, type Edit, type Written } from './rich'
 
 /** The editor's element, which answers as a text area does, in positions in the Markdown it holds. */
@@ -247,7 +247,7 @@ export function Editor(props: Props) {
         return false
       },
       handlePaste: paste,
-      // Plain text pasted is Markdown where it looks like it, else lines as they are; ⌘⇧V pastes it plain always.
+      // Plain text pasted is Markdown where it looks like it, else lines as they are; ⇧⌘V pastes it plain always.
       clipboardTextParser(text, _, plain) {
         if (!plain && looksLikeMarkdown(text)) return sliceOfMarkdown(text)
         const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n')
@@ -557,19 +557,19 @@ export function Editor(props: Props) {
       <div className="rich-tools" role="toolbar" aria-label={t('Formatting')}>
         <Tool icon={<Bold size={15} />} label={t('Bold')} keys="⌘B" active={state && markActive(state, strong)} onClick={run(toggleMark(strong))} />
         <Tool icon={<Italic size={15} />} label={t('Italic')} keys="⌘I" active={state && markActive(state, em)} onClick={run(toggleMark(em))} />
-        <Tool icon={<Strikethrough size={15} />} label={t('Strikethrough')} keys="⌘⇧X" active={state && markActive(state, strike)} onClick={run(toggleMark(strike))} />
+        <Tool icon={<Strikethrough size={15} />} label={t('Strikethrough')} keys="⇧⌘X" active={state && markActive(state, strike)} onClick={run(toggleMark(strike))} />
         <Tool icon={<Code size={15} />} label={t('Code')} keys="⌘E" active={state && markActive(state, code)} onClick={run(toggleMark(code))} />
         <Tool icon={<Link size={15} />} label={t('Link')} keys="⌘K" active={state && markActive(state, link)} onClick={() => !props.readOnly && openLink()} />
         <span className="rich-gap" />
         <Tool icon={<Heading size={15} />} label={t('Heading')} active={state?.selection.$from.parent.type === heading} onClick={run(toggleHeading)} />
-        <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys="⌘⇧9" active={state && around(state, blockquote) >= 0} onClick={run(toggleQuote)} />
-        <Tool icon={<List size={15} />} label={t('Bulleted list')} keys="⌘⇧8" active={inList(bullet_list)} onClick={run(toggleList(bullet_list))} />
-        <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys="⌘⇧7" active={inList(ordered_list)} onClick={run(toggleList(ordered_list))} />
+        <Tool icon={<TextQuote size={15} />} label={t('Quote')} keys="⇧⌘9" active={state && around(state, blockquote) >= 0} onClick={run(toggleQuote)} />
+        <Tool icon={<List size={15} />} label={t('Bulleted list')} keys="⇧⌘8" active={inList(bullet_list)} onClick={run(toggleList(bullet_list))} />
+        <Tool icon={<ListOrdered size={15} />} label={t('Numbered list')} keys="⇧⌘7" active={inList(ordered_list)} onClick={run(toggleList(ordered_list))} />
         <Tool icon={<IndentDecrease size={15} />} label={t('Less indented')} keys="⇧Tab" disabled={!state || !liftListItem(list_item)(state)} onClick={run(liftListItem(list_item))} />
         <Tool icon={<IndentIncrease size={15} />} label={t('More indented')} keys="Tab" disabled={!state || !sinkListItem(list_item)(state)} onClick={run(sinkListItem(list_item))} />
         <span className="rich-gap" />
         <Tool icon={<Undo2 size={15} />} label={t('Undo')} keys="⌘Z" disabled={!state || !undoDepth(state)} onClick={run(undo)} />
-        <Tool icon={<Redo2 size={15} />} label={t('Redo')} keys="⌘⇧Z" disabled={!state || !redoDepth(state)} onClick={run(redo)} />
+        <Tool icon={<Redo2 size={15} />} label={t('Redo')} keys="⇧⌘Z" disabled={!state || !redoDepth(state)} onClick={run(redo)} />
       </div>
       )}
       <div className="rich-scroll">
@@ -615,7 +615,7 @@ function Tool({ icon, label, keys, active, disabled, onClick }: { icon: ReactNod
       className="icon small"
       aria-label={label}
       aria-pressed={active === undefined ? undefined : active}
-      title={keys ? `${label}  ${keysShown(keys)}` : label}
+      title={titled(label, keys && keysShown(keys))}
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}

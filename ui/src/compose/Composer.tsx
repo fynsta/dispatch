@@ -49,7 +49,7 @@ type Props = {
    * what was written since; `saved` is the copy in Drafts once a save already under way is done, for the app to remove.
    */
   onSend: (draft: Draft, saved: Promise<Saved | undefined>) => void
-  /** Where the message answers or passes on a conversation that can be marked done: sending it and marking it done, ⌘⌥↵. */
+  /** Where the message answers or passes on a conversation that can be marked done: sending it and marking it done, ⌥⌘↵. */
   onSendAndDone?: (draft: Draft, saved: Promise<Saved | undefined>) => void
   /** Sending later is the app's too. */
   onSendLater: (draft: Draft, at: Date, saved: Promise<Saved | undefined>) => void

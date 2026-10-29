@@ -5,7 +5,7 @@ import type { RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { textOf } from './rich'
 
-/** Find and replace in the text: ⌘F finds, ⌘⌥F replaces too. What was looked for stays for the next time it opens. */
+/** Find and replace in the text: ⌘F finds, ⌥⌘F replaces too. What was looked for stays for the next time it opens. */
 export function useFind(scope: UseFindScope) {
   const {
     draft, body, running
@@ -56,7 +56,7 @@ export function useFind(scope: UseFindScope) {
     if ('query' in change || 'matchCase' in change) setCurrent(nearest(matchesIn(shownText, next.query, next.matchCase), findFrom.current))
   }
 
-  /** ⌘G and ↵ go to the next match, ⌘⇧G and ⇧↵ to the one before, round again at the ends. */
+  /** ⌘G and ↵ go to the next match, ⇧⌘G and ⇧↵ to the one before, round again at the ends. */
   function go(step: 1 | -1) {
     if (!matches.length) return
     setCurrent((match + step + matches.length) % matches.length)

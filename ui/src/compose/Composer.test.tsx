@@ -281,8 +281,8 @@ describe('sending', () => {
   it('shows the buttons below the message as icons, each with its name and key in its tip', () => {
     open()
     expect(screen.getByRole('button', { name: 'Later' })).toHaveTextContent('')
-    expect(screen.getByRole('button', { name: 'Later' })).toHaveAttribute('title', 'Send later  ⌘⇧↵')
-    expect(screen.getByRole('button', { name: 'Remind' })).toHaveAttribute('title', 'Remind me if nobody answers  ⌘⇧H')
+    expect(screen.getByRole('button', { name: 'Later' })).toHaveAttribute('title', 'Send later  ⇧⌘↵')
+    expect(screen.getByRole('button', { name: 'Remind' })).toHaveAttribute('title', 'Remind me if nobody answers  ⇧⌘H')
     expect(screen.getByRole('button', { name: 'Discard' })).toHaveAttribute('title', 'Discard the draft')
   })
 
@@ -326,7 +326,7 @@ describe('signing', () => {
   const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
   const sign = () => screen.queryByRole('button', { name: /Signed|Unsigned/ })
 
-  it('signs mail from an address the account’s certificate is for, unless ⌘⇧S says not', async () => {
+  it('signs mail from an address the account’s certificate is for, unless ⇧⌘S says not', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
     expect(sign()).toHaveAccessibleName('Signed')
     expect(sign()).toHaveAttribute('aria-pressed', 'true')
@@ -351,7 +351,7 @@ describe('encrypting', () => {
   const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
   const lock = () => screen.queryByRole('button', { name: /Encrypted|Not encrypted/ })
 
-  it('encrypts what ⌘⇧E says to, and saves its draft encrypted too', async () => {
+  it('encrypts what ⇧⌘E says to, and saves its draft encrypted too', async () => {
     const { server, onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
     expect(lock()).toHaveAccessibleName('Not encrypted')
     fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
@@ -435,7 +435,7 @@ describe('encrypting', () => {
 describe('protecting with a password', () => {
   const protect = () => screen.getByRole('button', { name: /Password/ })
 
-  it('makes a password with ⌘⇧L, copies it, sends with it, and never saves it with the draft', async () => {
+  it('makes a password with ⇧⌘L, copies it, sends with it, and never saves it with the draft', async () => {
     const user = userEvent.setup()
     const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
     fireEvent.keyDown(body(), { key: 'L', metaKey: true, shiftKey: true })
@@ -468,7 +468,7 @@ describe('protecting with a password', () => {
 })
 
 describe('asking for a read receipt', () => {
-  it('asks with ⌘⇧R or the Receipt button, keeps it in the saved draft, and sends with it; again takes it back', async () => {
+  it('asks with ⇧⌘R or the Receipt button, keeps it in the saved draft, and sends with it; again takes it back', async () => {
     const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
     const receipt = () => screen.getByRole('button', { name: 'Receipt' })
     expect(receipt()).toHaveAttribute('aria-pressed', 'false')
@@ -487,7 +487,7 @@ describe('asking for a read receipt', () => {
 })
 
 describe('sending later', () => {
-  it('opens the picker with ⌘⇧↵, and picking passes the draft and the time at once', async () => {
+  it('opens the picker with ⇧⌘↵, and picking passes the draft and the time at once', async () => {
     const { onSendLater, onSend } = open({ subject: 'Hi' })
     type(field('To')!, 'anna@example.com')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
@@ -818,7 +818,7 @@ describe('fields', () => {
 })
 
 describe('a window of its own', () => {
-  it('opens the draft in one with ⌘⇧O and with the button, saved first', async () => {
+  it('opens the draft in one with ⇧⌘O and with the button, saved first', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const onPopOut = vi.fn()
     const { server } = open({}, { onPopOut })
@@ -1184,7 +1184,7 @@ describe('formatting', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('makes lists and quotes with ⌘⇧8, ⌘⇧7 and ⌘⇧9, and carries a list on with Enter', () => {
+  it('makes lists and quotes with ⇧⌘8, ⇧⌘7 and ⇧⌘9, and carries a list on with Enter', () => {
     open({ text: 'bread' })
     select(5)
     fireEvent.keyDown(body(), { key: '*', code: 'Digit8', metaKey: true, shiftKey: true })

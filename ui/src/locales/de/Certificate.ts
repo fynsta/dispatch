@@ -6,8 +6,8 @@ export default {
   'It isn’t for {email}, so only mail from {addresses} can be signed with it.':
     'Es gilt nicht für {email}, daher kann damit nur E-Mail von {addresses} signiert werden.',
   'Sign new mail with it': 'Neue E-Mails damit signieren',
-  'Sign each message or not with ⌘⇧S in the composer. Encrypted mail opens in Dispatch.':
-    'Mit ⌘⇧S beim Schreiben signierst du jede Nachricht oder nicht. Verschlüsselte E-Mails öffnen sich in Dispatch.',
+  'Sign each message or not with ⇧⌘S in the composer. Encrypted mail opens in Dispatch.':
+    'Mit ⇧⌘S beim Schreiben signierst du jede Nachricht oder nicht. Verschlüsselte E-Mails öffnen sich in Dispatch.',
   'Remove certificate': 'Zertifikat entfernen',
   'Password for {file}': 'Passwort für {file}',
   'Add certificate': 'Zertifikat hinzufügen',

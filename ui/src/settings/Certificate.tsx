@@ -105,7 +105,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
           )}
           <Switch label={t('Sign new mail with it')} checked={certificate.sign} disabled={busy} onChange={setSigning} />
           <p className="muted small hint">
-            {shown(t('Sign each message or not with ⌘⇧S in the composer. Encrypted mail opens in Dispatch.'))}
+            {shown(t('Sign each message or not with ⇧⌘S in the composer. Encrypted mail opens in Dispatch.'))}
             {certificate.keychain && ` ${t('Its key stays in your Keychain; macOS asks once whether Dispatch may use it.')}`}
           </p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>

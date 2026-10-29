@@ -257,14 +257,14 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Later')}"]`),
       title: t('Send later'),
-      text: keyed(tx('{key} sends it at a time you pick, such as tomorrow morning or “mon 9am”.', { key: key('⌘⇧↵') })),
+      text: keyed(tx('{key} sends it at a time you pick, such as tomorrow morning or “mon 9am”.', { key: key('⇧⌘↵') })),
       optional: true,
       over: true,
     },
     {
       target: inComposer(`.composer-foot button[aria-label="${t('Remind')}"]`),
       title: t('Remind me'),
-      text: keyed(tx('{key} brings the message back to your inbox if nobody answers by a time you pick.', { key: key('⌘⇧H') })),
+      text: keyed(tx('{key} brings the message back to your inbox if nobody answers by a time you pick.', { key: key('⇧⌘H') })),
       optional: true,
       over: true,
     },
@@ -285,7 +285,7 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
     {
       target: inComposer(`.composer-head button[aria-label="${t('Open in its own window')}"]`),
       title: t('A window of its own'),
-      text: keyed(tx('{key} moves the message to a window of its own, to read your mail beside it.', { key: key('⌘⇧O') })),
+      text: keyed(tx('{key} moves the message to a window of its own, to read your mail beside it.', { key: key('⇧⌘O') })),
       optional: true,
       over: true,
     },

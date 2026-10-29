@@ -60,7 +60,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             <span>{draft.subject || t('New message')}</span>
             <span className="composer-head-actions">
               {onPopOut && (
-                <button className="icon" onClick={popOut} title={`${t('Open in its own window')}  ${shown('⌘⇧O')}`} aria-label={t('Open in its own window')}>
+                <button className="icon" onClick={popOut} title={titled(t('Open in its own window'), shown('⇧⌘O'))} aria-label={t('Open in its own window')}>
                   <SquareArrowOutUpRight size={15} />
                 </button>
               )}
@@ -125,14 +125,14 @@ export function composerLayout(scope: ComposerLayoutScope) {
               <button className="icon small" aria-pressed={finding.matchCase} aria-label={t('Match case')} title={t('Match case')} onMouseDown={(e) => e.preventDefault()} onClick={() => look({ matchCase: !finding.matchCase })}>
                 <CaseSensitive size={15} />
               </button>
-              <button className="icon small" aria-label={t('Previous match')} title={`${t('Previous match')}  ${shown('⌘⇧G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(-1)}>
+              <button className="icon small" aria-label={t('Previous match')} title={titled(t('Previous match'), shown('⇧⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(-1)}>
                 <ChevronUp size={15} />
               </button>
-              <button className="icon small" aria-label={t('Next match')} title={`${t('Next match')}  ${shown('⌘G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(1)}>
+              <button className="icon small" aria-label={t('Next match')} title={titled(t('Next match'), shown('⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(1)}>
                 <ChevronDown size={15} />
               </button>
               {findBar === 'find' && (
-                <button className="ghost small" onClick={() => openFind('replace')} title={shown('⌘⌥F')}>
+                <button className="ghost small" onClick={() => openFind('replace')} title={shown('⌥⌘F')}>
                   {t('Replace')}
                 </button>
               )}
@@ -457,11 +457,11 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <button className="primary" onClick={() => send()}>
             {t('Send')} <kbd>{shown('⌘↵')}</kbd>
           </button>
-          {onSendAndDone && <Action icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys="⌘⌥↵" onClick={() => send(true)} />}
-          <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⌘⇧↵" onClick={later} />
+          {onSendAndDone && <Action icon={<CheckCheck size={15} />} label={t('Send and mark done')} tip={t('Send, and mark the conversation done')} keys="⌥⌘↵" onClick={() => send(true)} />}
+          <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⇧⌘↵" onClick={later} />
           {draft.remind ? (
             <span className="reminder">
-              <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Back in the inbox then, if nobody answers')}  ${shown('⌘⇧H')}`}>
+              <button className="ghost" onClick={() => setPicking('remind')} title={titled(t('Back in the inbox then, if nobody answers'), shown('⇧⌘H'))}>
                 <BellRing size={15} /> {describe(new Date(draft.remind))}
               </button>
               <button className="icon small" aria-label={t('No reminder')} title={t('No reminder')} onClick={() => setDraft(({ remind, ...d }) => d)}>
@@ -469,12 +469,12 @@ export function composerLayout(scope: ComposerLayoutScope) {
               </button>
             </span>
           ) : (
-            <Action icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys="⌘⇧H" onClick={() => setPicking('remind')} />
+            <Action icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys="⇧⌘H" onClick={() => setPicking('remind')} />
           )}
           <Action
             icon={<MailCheck size={15} />}
             label={t('Receipt')}
-            keys="⌘⇧R"
+            keys="⇧⌘R"
             aria-pressed={Boolean(draft.receipt)}
             onClick={toggleReceipt}
             tip={draft.receipt ? t('Send it without asking for a read receipt') : t('Ask for a read receipt, which their mail app may send when they open it')}
@@ -511,7 +511,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             <Action
               icon={signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />}
               label={signing ? t('Signed') : t('Unsigned')}
-              keys="⌘⇧S"
+              keys="⇧⌘S"
               aria-pressed={signing}
               onClick={toggleSign}
               tip={signing ? t('Send it unsigned') : t('Sign it, so people can tell it is yours')}
@@ -520,7 +520,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <Action
             icon={<FileLock size={15} />}
             label={t('Password')}
-            keys="⌘⇧L"
+            keys="⇧⌘L"
             aria-pressed={protecting}
             onClick={toggleProtect}
             tip={protecting ? t('Send it as it is') : t('Protect it with a password, for people encryption can’t reach')}
@@ -529,7 +529,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             <Action
               icon={encrypting ? <Lock size={15} /> : <LockOpen size={15} />}
               label={encrypting ? t('Encrypted') : t('Not encrypted')}
-              keys="⌘⇧E"
+              keys="⇧⌘E"
               aria-pressed={encrypting}
               onClick={toggleEncrypt}
               tip={encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}

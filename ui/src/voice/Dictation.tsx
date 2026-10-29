@@ -4,7 +4,7 @@ import { call, type AiState, type Heard, type SpeechProvider, type VoiceChanges,
 import { size } from '../compose/largest'
 import { commandOf, fitted, withNames, type Command } from './spoken'
 import { phrase, t, tn, tx } from '../i18n'
-import { shown } from '../keys'
+import { shown, titled } from '../keys'
 import { computer, mac, system } from '../platform'
 import { Choice, Hint, Switch } from '../settings/Settings'
 import { download, listen, VoiceError, type Listening } from './voice'
@@ -87,7 +87,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
 
   // The names of this session, asked as it starts.
   const known = useRef<string[]>([])
-  // The language ⌘⇧D picked here, which goes on being the one listened in.
+  // The language ⇧⌘D picked here, which goes on being the one listened in.
   const chosen = useRef<VoiceLanguage | null>(null)
   // The end of the session listening, once everything after it is done too.
   const ending = useRef<Promise<void>>(Promise.resolve())
@@ -177,7 +177,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   }
 
   /**
-   * ⌘D tapped starts and stops; held, it listens until ⌘ is let go of (on Windows and Linux, either key); ⌘⇧D switches the
+   * ⌘D tapped starts and stops; held, it listens until ⌘ is let go of (on Windows and Linux, either key); ⇧⌘D switches the
    * language. Whether the key was dictation's.
    */
   function key(e: KeyboardEvent | ReactKeyboardEvent): boolean {
@@ -265,7 +265,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
     return (
       <div className="dictation" role="status" aria-label={t('Dictation')} data-held={d.held || undefined}>
         <span className="listening" ref={(el) => void (d.dot.current = el)} aria-hidden />
-        <button className="language" onMouseDown={(e) => e.preventDefault()} onClick={d.switchLanguage} title={`${t('Switch the language')}  ${shown('⌘⇧D')}`} disabled={!other}>
+        <button className="language" onMouseDown={(e) => e.preventDefault()} onClick={d.switchLanguage} title={titled(t('Switch the language'), shown('⇧⌘D'))} disabled={!other}>
           {SHORT[d.language]}
         </button>
         {d.problem && d.phase === 'listening' ? (
@@ -281,7 +281,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
           {other && !d.held && (
             <>
               {' '}
-              <kbd>{shown('⌘⇧D')}</kbd> {OWN_NAMES[other]}
+              <kbd>{shown('⇧⌘D')}</kbd> {OWN_NAMES[other]}
             </>
           )}
         </span>
@@ -583,7 +583,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                 />
               )
             })}
-            <Hint>{tx('The conversation’s to begin with; {key} switches.', { key: <kbd key="key">{shown('⌘⇧D')}</kbd> })}</Hint>
+            <Hint>{tx('The conversation’s to begin with; {key} switches.', { key: <kbd key="key">{shown('⇧⌘D')}</kbd> })}</Hint>
           </div>
 
           <Choice label={t('Recognise speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />

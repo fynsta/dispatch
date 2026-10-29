@@ -41,7 +41,7 @@ describe('remindChoices', () => {
 })
 
 describe('reminding in the composer', () => {
-  it('picks a time with ⌘⇧H, shows it, and sends with it', async () => {
+  it('picks a time with ⇧⌘H, shows it, and sends with it', async () => {
     const { onSend } = open()
     fireEvent.keyDown(body(), { key: 'H', metaKey: true, shiftKey: true })
     await userEvent.click(screen.getByText('In 3 days'))

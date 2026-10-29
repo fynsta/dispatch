@@ -568,7 +568,7 @@ describe('sending', () => {
     expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', from: 'help@example.com', to: 'Ben Okafor <ben@example.com>' })
   })
 
-  it('sends a reply and marks its conversation done with ⌘⌥↵, which Z takes back together', async () => {
+  it('sends a reply and marks its conversation done with ⌥⌘↵, which Z takes back together', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     const numbers = itemsOf(server, 'Quarterly numbers')[0]
