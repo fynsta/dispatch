@@ -1,6 +1,7 @@
 import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type SavedSearch } from '../api'
+import { Dialog } from '../components/Dialog'
 import { phrase, t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
@@ -54,53 +55,51 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
 
   const unread = found?.filter((thread) => thread.messages.some((m) => !m.seen)).length ?? 0
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <form className="sheet split-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
-        <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-          <X size={16} />
-        </button>
-        <h2>{t('Split off a search')}</h2>
-        <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
-        <label className="stacked">
-          <span>{t('Name')}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />
-        </label>
-        <label className="stacked">
-          <span>{t('Search for')}</span>
-          <input className="query" value={words} onChange={(e) => setWords(e.target.value)} placeholder="is:bulk" spellCheck={false} autoFocus={!start} />
-        </label>
-        {typed && (
-          <div className="finds" aria-live="polite">
-            <div className="finds-head">
-              <Inbox size={14} />
-              <span>
-                {found === null
-                  ? t('Looking in the inbox…')
-                  : found.length
-                    ? tn(found.length, '{n} conversation in the inbox now, {unread} unread', '{n} conversations in the inbox now, {unread} unread', { unread })
-                    : t('Nothing in the inbox now')}
-              </span>
-            </div>
-            {found?.slice(0, 3).map((thread) => (
-              <div key={thread.id} className="finds-row">
-                <span className="who">{thread.latest.from.name || thread.latest.from.address}</span>
-                <span>{thread.subject || t('(no subject)')}</span>
-              </div>
-            ))}
+    <Dialog as="form" className="sheet split-sheet" label={t('Split off a search')} onClose={onClose} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
+      <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
+        <X size={16} />
+      </button>
+      <h2>{t('Split off a search')}</h2>
+      <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
+      <label className="stacked">
+        <span>{t('Name')}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />
+      </label>
+      <label className="stacked">
+        <span>{t('Search for')}</span>
+        <input className="query" value={words} onChange={(e) => setWords(e.target.value)} placeholder="is:bulk" spellCheck={false} autoFocus={!start} />
+      </label>
+      {typed && (
+        <div className="finds" aria-live="polite">
+          <div className="finds-head">
+            <Inbox size={14} />
+            <span>
+              {found === null
+                ? t('Looking in the inbox…')
+                : found.length
+                  ? tn(found.length, '{n} conversation in the inbox now, {unread} unread', '{n} conversations in the inbox now, {unread} unread', { unread })
+                  : t('Nothing in the inbox now')}
+            </span>
           </div>
-        )}
-        <Switch label={t('Notify me of new mail here')} checked={loud} onChange={setLoud} />
-        <Hint>{t(loud ? COUNTED[system] : UNCOUNTED[system])}</Hint>
-        <div className="sheet-buttons">
-          <button type="button" className="ghost" onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button type="submit" className="primary" disabled={!typed}>
-            {t('Split off')} <kbd>↵</kbd>
-          </button>
+          {found?.slice(0, 3).map((thread) => (
+            <div key={thread.id} className="finds-row">
+              <span className="who">{thread.latest.from.name || thread.latest.from.address}</span>
+              <span>{thread.subject || t('(no subject)')}</span>
+            </div>
+          ))}
         </div>
-      </form>
-    </div>
+      )}
+      <Switch label={t('Notify me of new mail here')} checked={loud} onChange={setLoud} />
+      <Hint>{t(loud ? COUNTED[system] : UNCOUNTED[system])}</Hint>
+      <div className="sheet-buttons">
+        <button type="button" className="ghost" onClick={onClose}>
+          {t('Cancel')}
+        </button>
+        <button type="submit" className="primary" disabled={!typed}>
+          {t('Split off')} <kbd>↵</kbd>
+        </button>
+      </div>
+    </Dialog>
   )
 }
 

@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { accountName, call, type Account, type Audience, type AutoReply, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder, type SavedSearch } from '../api'
 import { AllowAccess } from './Access'
+import { Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
 import { phrase, t } from '../i18n'
 import { titled } from '../keys'
@@ -22,15 +23,13 @@ const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: 
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet writing mailbox" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-          <X size={16} />
-        </button>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
+    <Dialog className="sheet writing mailbox" label={title} onClose={onClose}>
+      <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
+        <X size={16} />
+      </button>
+      <h2>{title}</h2>
+      {children}
+    </Dialog>
   )
 }
 

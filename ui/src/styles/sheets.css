@@ -12,6 +12,11 @@
   animation: fade var(--fast) ease-out;
 }
 
+/* A dialog holds focus while nothing in it does, which shows no ring (Dialog.tsx). */
+.dialog:focus {
+  outline: none;
+}
+
 /* Before the first account there is nothing behind the dialog to dim. */
 .scrim.welcome {
   background: var(--bg);

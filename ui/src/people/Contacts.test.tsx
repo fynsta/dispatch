@@ -134,10 +134,10 @@ describe('contacts', () => {
     await waitFor(() => expect(rows()).toHaveLength(3))
     press('j')
     press('c')
-    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
     expect(document.querySelector('.composer')).toBeNull()
     press('Escape')
-    expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     // What is done to the one picked is in the window's head, as for a task or an event.
     const tools = screen.getByRole('toolbar', { name: 'Ben Okafor' })
@@ -152,7 +152,7 @@ describe('contacts', () => {
     const button = document.querySelector('header button.compose') as HTMLElement
     expect(button).toHaveAccessibleName('New contact')
     fireEvent.click(button)
-    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
   it('searches all mail for the words of its search with ⌘↵, as Tasks do', async () => {
@@ -233,7 +233,7 @@ describe('groups', () => {
   it('makes a new contact from anywhere with ⇧P', async () => {
     await start()
     press('P', { shiftKey: true })
-    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
   it('puts someone in a group, takes a member out, and makes a new one, where Google keeps them', async () => {
@@ -389,7 +389,7 @@ describe('saving someone to contacts', () => {
 describe('a new contact', () => {
   const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
   const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
-  const sheet = () => screen.getByRole('form', { name: 'New contact' })
+  const sheet = () => screen.getByRole('dialog', { name: 'New contact' })
   const fill = (label: string, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } })
 
   it('starts from what People was filtered by, saves to the account picked, and lists them picked', async () => {
@@ -409,7 +409,7 @@ describe('a new contact', () => {
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lea Vogel to me@outlook.com’s contacts'))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a2', address: 'lea@vogel.example', name: 'Lea Vogel', organization: 'Vogel & Co' })
-    expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull()
     expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lea Vogel'])
     await waitFor(() => expect(document.querySelector('.row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
   })
@@ -460,7 +460,7 @@ describe('a new contact', () => {
     press('k', { metaKey: true })
     fireEvent.change(screen.getByPlaceholderText(/Type a command/), { target: { value: 'new contact' } })
     fireEvent.click(screen.getByText('New contact'))
-    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 })
 

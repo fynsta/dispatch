@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Dialog } from './Dialog'
 
 /**
  * A question with two answers, asked in a dialog of its own: ↵ answers yes, Esc no. `careful`, for what can't be taken
@@ -43,28 +44,26 @@ export function Confirm({
   }
 
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className={careful ? 'sheet confirm careful' : 'sheet confirm'} role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <h2>{title}</h2>
-        <p className="muted">{detail}</p>
-        {careful && <p className="warning">{careful}</p>}
-        <div className="confirm-actions">
-          <button className="ghost" onClick={onClose}>
-            {cancel} <kbd>Esc</kbd>
-          </button>
-          <button
-            ref={yes}
-            className={danger ? 'ghost danger' : 'primary'}
-            disabled={waiting}
-            onClick={() => {
-              onClose()
-              onConfirm()
-            }}
-          >
-            {confirm} <kbd>↵</kbd>
-          </button>
-        </div>
+    <Dialog high alert className={careful ? 'sheet confirm careful' : 'sheet confirm'} label={title} onClose={onClose} onKeyDown={onKeyDown}>
+      <h2>{title}</h2>
+      <p className="muted">{detail}</p>
+      {careful && <p className="warning">{careful}</p>}
+      <div className="confirm-actions">
+        <button className="ghost" onClick={onClose}>
+          {cancel} <kbd>Esc</kbd>
+        </button>
+        <button
+          ref={yes}
+          className={danger ? 'ghost danger' : 'primary'}
+          disabled={waiting}
+          onClick={() => {
+            onClose()
+            onConfirm()
+          }}
+        >
+          {confirm} <kbd>↵</kbd>
+        </button>
       </div>
-    </div>
+    </Dialog>
   )
 }

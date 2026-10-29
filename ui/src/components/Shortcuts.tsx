@@ -1,6 +1,7 @@
 import { Fragment, useContext } from 'react'
 import { phrase, t } from '../i18n'
 import { Keys, shown, type Keymap } from '../keys'
+import { Dialog } from './Dialog'
 
 /** A line of the sheet: the shortcuts it shows the keys of, by ID (see keys.ts), or keys that never change, and what they do. */
 // In English, as are the few keys written out; `t` gives them in the language shown.
@@ -235,35 +236,33 @@ function Caps({ ways, between }: { ways: string[][]; between: string }) {
 export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet shortcuts" onMouseDown={(e) => e.stopPropagation()}>
-        <header>
-          <h2>{t('Keyboard shortcuts')}</h2>
-          {onChange && (
-            <button className="ghost change-keys" onClick={onChange}>
-              {t('Change shortcuts')}
-            </button>
-          )}
-        </header>
-        <div className="columns">
-          {GROUPS.map(([title, lines, typed]) => (
-            <section key={title}>
-              <h3>{t(title)}</h3>
-              {lines.map(([ids, label]) => {
-                const keys = typeof ids === 'string' ? { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' } : keysOf(keymap, ids)
-                return (
-                  keys.ways.length > 0 && (
-                    <div key={label} className="shortcut">
-                      <span>{shown(t(label))}</span>
-                      {typed ? <code>{t(ids as string)}</code> : <Caps {...keys} />}
-                    </div>
-                  )
+    <Dialog className="sheet shortcuts" label={t('Keyboard shortcuts')} onClose={onClose}>
+      <header>
+        <h2>{t('Keyboard shortcuts')}</h2>
+        {onChange && (
+          <button className="ghost change-keys" onClick={onChange}>
+            {t('Change shortcuts')}
+          </button>
+        )}
+      </header>
+      <div className="columns">
+        {GROUPS.map(([title, lines, typed]) => (
+          <section key={title}>
+            <h3>{t(title)}</h3>
+            {lines.map(([ids, label]) => {
+              const keys = typeof ids === 'string' ? { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' } : keysOf(keymap, ids)
+              return (
+                keys.ways.length > 0 && (
+                  <div key={label} className="shortcut">
+                    <span>{shown(t(label))}</span>
+                    {typed ? <code>{t(ids as string)}</code> : <Caps {...keys} />}
+                  </div>
                 )
-              })}
-            </section>
-          ))}
-        </div>
+              )
+            })}
+          </section>
+        ))}
       </div>
-    </div>
+    </Dialog>
   )
 }
