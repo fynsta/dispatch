@@ -384,6 +384,8 @@ function Main() {
   function open(i: number, at?: string) {
     const thread = threads[i]
     if (!thread) return
+    // The conversation already being read, beside the list, goes to the message; another opens at it.
+    if (at && openThread?.id === thread.id) return void reader.current?.show(at)
     setStartAt(at ? { thread: thread.id, message: at } : undefined)
     setSelectedId(thread.latest.id)
     // A draft opens in the composer, to carry on writing it.

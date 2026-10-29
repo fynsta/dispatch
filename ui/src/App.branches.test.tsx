@@ -84,6 +84,20 @@ describe('the list', () => {
     expect(document.querySelector('[data-focused] strong')?.textContent).toBe('Me')
   })
 
+  it('goes to another message of the conversation being read, open, as it is clicked in the list beside it', async () => {
+    await start(branched({ listing: 'messages', readingPane: 'right' }))
+    const row = (who: string) => [...document.querySelectorAll<HTMLElement>('.row-message')].filter((o) => o.textContent?.startsWith(who)).at(-1)!
+    await waitFor(() => expect(row('me')).toBeDefined())
+    fireEvent.click(row('me'))
+    await waitFor(() => expect(messages()).toHaveLength(4))
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    // The oldest, Anna's first message, folded as one read and not the newest.
+    fireEvent.click(row('Anna'))
+    await waitFor(() => expect(messages()[0].hasAttribute('data-focused')).toBe(true))
+    expect(messages()[0].querySelector('.meta') !== null).toBe(true)
+    expect(scrolled.mock.contexts.includes(messages()[0])).toBe(true)
+  })
+
   it('lists no messages below the rows a row each', async () => {
     await start(branched())
     await waitFor(() => expect(lunch()).toHaveAttribute('aria-selected', 'true'))

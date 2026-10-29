@@ -1,0 +1,83 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila",
+  "settings": {
+    "appearance": {
+      "listing": "messages",
+      "readingPane": "right"
+    }
+  },
+  "messages": [
+    {
+      "id": "m0",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Jonas Klein <jonas@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Offsite plans",
+      "text": "Hi both,\n\nshall we hold the offsite in Mainz this year? Thursday or Friday both work for me. I'd like a day for the roadmap and an evening by the river.\n\nWhat I have in mind for the day:\n\n- the roadmap for spring, with a draft from each of us\n- the hiring plan\n- an hour on how we work together\n\nTell me what's missing.\n\nAnna",
+      "minutesAgo": 3000,
+      "seen": true
+    },
+    {
+      "id": "m1",
+      "from": "Jonas Klein <jonas@test.local>",
+      "to": "Anna Weber <anna@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Mainz sounds good. I called the venue by the Rhine: they have a room for twenty, a projector and a terrace. They need an answer by Monday, and a deposit of 200 euros.\n\nThey also do lunch, and dinner if we tell them by Wednesday.\n\nJonas",
+      "minutesAgo": 2600,
+      "seen": true,
+      "replyTo": "m0"
+    },
+    {
+      "id": "m2",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Anna Weber <anna@test.local>, Jonas Klein <jonas@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Friday suits me better than Thursday. I can bring the roadmap draft and the numbers from the last quarter.\n\nCould we start at ten? The first train from Frankfurt gets in at nine.\n\nMila",
+      "minutesAgo": 2200,
+      "seen": true,
+      "replyTo": "m1",
+      "folder": "Sent"
+    },
+    {
+      "id": "m3",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Jonas Klein <jonas@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Friday at ten it is. Jonas, can you book the room and pay the deposit? I'll send the agenda round on Monday.\n\nAnna",
+      "minutesAgo": 1800,
+      "seen": true,
+      "replyTo": "m2"
+    },
+    {
+      "id": "m4",
+      "from": "Jonas Klein <jonas@test.local>",
+      "to": "Anna Weber <anna@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Booked and paid. The room is called Rheinblick, on the second floor. Dinner is at seven on the terrace, if the weather holds.\n\nJonas",
+      "minutesAgo": 1400,
+      "seen": true,
+      "replyTo": "m3"
+    },
+    {
+      "id": "m5",
+      "from": "Anna Weber <anna@test.local>",
+      "to": "Jonas Klein <jonas@test.local>, Mila Krause <mila@test.local>",
+      "subject": "Re: Offsite plans",
+      "text": "Perfect, thank you both! Agenda attached in the next mail. See you on Friday.\n\nAnna",
+      "minutesAgo": 1000,
+      "seen": true,
+      "replyTo": "m4"
+    },
+    {
+      "from": "Tom Becker <tom@becker-legal.test>",
+      "to": "Mila Krause <mila@test.local>",
+      "subject": "Contract draft",
+      "text": "Hi Mila,\n\nplease find the draft below.\n\nTom",
+      "minutesAgo": 4000,
+      "seen": true
+    }
+  ]
+}

@@ -26,6 +26,8 @@ export type ReaderControl = {
   /** Runs one of the shortcuts for reading, by its ID (see keys.ts); returns whether it was one. */
   act: (id: string) => boolean
   focused: () => Summary | undefined
+  /** Goes to one of the conversation's messages by its ID, open, as one listed below its row is clicked while it is read. */
+  show: (id: string) => void
   /**
    * The message R, A and F answer, if not the newest: the one text is chosen in, with that text to quote alone, or else
    * the one N, P or a click went to.
@@ -302,6 +304,10 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       return true
     },
     focused: () => list[focused],
+    show(id) {
+      const m = list.find((m) => m.id === id)
+      if (m) show(m)
+    },
     answering: () => chosenText() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
     printable: (one) => ({
       messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft),
