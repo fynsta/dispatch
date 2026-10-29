@@ -14,8 +14,9 @@ or component by name. A new area or a folder that moves updates this map in the 
   side. `standalone.js` runs the same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It
   imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.js`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
-  (the list, triage, the composer, keys, the palette's commands, server events), which read what they share from the
-  providers `data.tsx` (what the server keeps), `screen.tsx` (overlay, undo), `view.tsx` (view, search) and `listing.tsx` (the list, the conversation read).
+  (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
+  but `api.ts`, `styles` and `locales`. The hooks read what they share from the providers `data.tsx` (what the server
+  keeps), `screen.tsx` (overlay, undo), `view.tsx` (view, search) and `listing.tsx` (the list, the conversation read).
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
   shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows and groups.
@@ -67,6 +68,16 @@ in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its 
 loop that runs while the server does (`every`, and `retrying` for one that waits longer each time), so closing it is one
 `stopAll`; use it in place of `setInterval` or a chain of `setTimeout`s.
 `server/arrivals.js` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
+The rest of the top of `server/`, by what it is for:
+
+- `link.js` (with `routes/link.js` and `routes/later.js`): this Mac linked to a Dispatch server of its own, which runs
+  the snoozes, sends and reminders while the Mac sleeps; `sealing.js` keeps that server's secrets.
+- On the Mac: `handoff.js` (Handoff), `spotlight.js` (mail in Spotlight), `shortcuts.js` (what Shortcuts actions
+  read), `reminding.js` (events' reminders), `notifications.js` and `notified.js` (which mail notifies, and taking
+  those notifications back), `updates.js` (updating on Windows and Linux), `report.js` (Report a Bug).
+- What every area uses: `words.js` (the server's own text, with `system.js` for "this Mac"), `dav.js` (WebDAV for
+  CalDAV and CardDAV), `public-only.js` (addresses from mail or a site reach only the internet), `settings-file.js`
+  (settings exported to another Mac), `stalls.js` (what held the main process up), `log.js`.
 
 ## Tests
 
