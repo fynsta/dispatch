@@ -24,6 +24,26 @@ afterEach(() => {
 })
 
 describe('a body', () => {
+  it('of a feed item whose article is still coming is what the feed sent until the article has come, which takes its place', async () => {
+    const item = mail()
+    const server = new FakeServer({ accounts: [me], mail: [item] }).install()
+    let arrive = () => {}
+    server.on('GET message', async ({ params }: Call) => {
+      if (!params.get('whole')) return { subject: '', html: '<p>What the feed sent</p>', text: '', attachments: [], fetching: true }
+      await new Promise<void>((resolve) => (arrive = resolve))
+      return { subject: '', html: '<p>The article</p>', text: 'The article', attachments: [] }
+    })
+    const bodies = bodyStore()
+    // Fetched ahead, it opens at once with what the feed sent.
+    bodies.ahead([item])
+    await waitFor(() => expect(bodies.ready(item)?.fetching).toBe(true))
+    expect((await bodies.get(item)).html).toBe('<p>What the feed sent</p>')
+    const whole = bodies.whole(item)
+    arrive()
+    expect((await whole).html).toBe('<p>The article</p>')
+    expect((await bodies.get(item)).html).toBe('<p>The article</p>')
+    expect(server.requests('GET message').map((c) => c.params.get('whole'))).toEqual([null, '1'])
+  })
   it('recomputes safety evidence for mail after a feed update', async () => {
     const message = mail()
     const server = new FakeServer({ accounts: [me], mail: [message] }).install()

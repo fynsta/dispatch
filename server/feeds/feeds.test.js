@@ -24,6 +24,7 @@ const server = createServer((req, res) => {
   asked.push({ path: req.url, etag: req.headers['if-none-match'] })
   const page = pages[req.url]
   if (!page) return res.writeHead(404).end()
+  if (page.after) return void setTimeout(() => res.writeHead(200, { 'content-type': page.type }).end(page.body), page.after)
   if (page.etag && req.headers['if-none-match'] === page.etag) return res.writeHead(304).end()
   res.writeHead(page.status ?? 200, { 'content-type': page.type ?? 'application/rss+xml', ...(page.etag && { etag: page.etag }), ...page.headers })
   res.end(page.body)
@@ -468,6 +469,21 @@ describe('feed items as messages', () => {
     // Search finds what only the article says.
     expect(subjects(feeds.search('INBOX', 'anyone'))).toEqual(['Post 3'])
     await feeds.message(three.uid)
+    expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
+  })
+
+  it('shows what the feed sent at once while a slow page is fetched, and the article once asked for it whole', async () => {
+    const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
+    // As Techmeme's pages take seconds to come.
+    pages['/posts/3'] = { type: 'text/html', after: 3000, body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
+    const [three] = feeds.page('INBOX').messages
+    const started = Date.now()
+    const first = await feeds.message(three.uid, { peek: true })
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(first).toMatchObject({ html: '<p>Words of post 3</p>', fetching: true })
+    const whole = await feeds.message(three.uid, { peek: true, whole: true })
+    expect(whole.html).toContain('Feeds keep the web open')
+    expect(whole.fetching).toBeUndefined()
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 

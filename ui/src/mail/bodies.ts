@@ -9,6 +9,8 @@ export type Bodies = {
   ready: (m: Summary) => Message | undefined
   /** The body, from what is kept or else fetched now, ahead of anything waiting to be fetched in the background. */
   get: (m: Summary) => Promise<Message>
+  /** For a feed's item that `get` gave `fetching`, the item with its article, once that has come; else what `get` gives. */
+  whole: (m: Summary) => Promise<Message>
   /** Fetches bodies in the background, one at a time and in this order, in place of those asked for before and not begun yet. */
   ahead: (ms: Summary[]) => void
   /** Lets go of mail signed or encrypted with S/MIME, which reads otherwise once a certificate is added or removed. */
@@ -23,9 +25,12 @@ export type Bodies = {
 // setting for whole articles; past this many characters the least recently used go.
 const LIMIT = 20_000_000
 
+// A body kept, or being fetched; with the feed a feed's item is of, and its article while that is still coming.
+type Entry = { loading: Promise<Message>; message?: Message; size: number; feed?: string; whole?: Promise<Message> }
+
 export function bodyStore(limit = LIMIT): Bodies {
-  // By message ID, the least recently used first; with the feed a feed's item is of.
-  const kept = new Map<string, { loading: Promise<Message>; message?: Message; size: number; feed?: string }>()
+  // By message ID, the least recently used first.
+  const kept = new Map<string, Entry>()
   let used = 0
   let waiting: Summary[] = []
   let busy = false
@@ -38,7 +43,7 @@ export function bodyStore(limit = LIMIT): Bodies {
       return entry.loading
     }
     const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1' })
-    const fresh: { loading: Promise<Message>; message?: Message; size: number; feed?: string } = { loading, size: 0, feed: m.feed }
+    const fresh: Entry = { loading, size: 0, feed: m.feed }
     kept.set(m.id, fresh)
     loading.then(
       (message) => {
@@ -46,6 +51,23 @@ export function bodyStore(limit = LIMIT): Bodies {
         // Read from the copy while offline, it is fetched in full once its server answers.
         if (message.offline) return void (kept.get(m.id) === fresh && kept.delete(m.id))
         fresh.message = message
+        // A feed's item whose article is still coming is asked for again, to wait for it; that takes its place once it has.
+        if (message.fetching) {
+          fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1', whole: '1' }).then(
+            (article) => {
+              if (kept.get(m.id) !== fresh) return article
+              const size = (article.html?.length ?? 0) + article.text.length
+              kept.set(m.id, { loading: Promise.resolve(article), message: article, size, feed: m.feed })
+              used += size - fresh.size
+              return article
+            },
+            (error) => {
+              if (kept.get(m.id) === fresh) (kept.delete(m.id), (used -= fresh.size))
+              throw error
+            },
+          )
+          fresh.whole.catch(() => {})
+        }
         fresh.size = (message.html?.length ?? 0) + message.text.length
         used += fresh.size
         for (const [id, e] of kept) {
@@ -77,6 +99,7 @@ export function bodyStore(limit = LIMIT): Bodies {
   return {
     ready: (m) => kept.get(m.id)?.message,
     get,
+    whole: (m) => kept.get(m.id)?.whole ?? get(m),
     ahead(ms) {
       waiting = ms.filter((m, i) => !kept.has(m.id) && ms.findIndex((n) => n.id === m.id) === i)
       next()

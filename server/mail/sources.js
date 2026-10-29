@@ -314,7 +314,7 @@ const feedSource = {
     return feeds.page(path, at, oldest)
   },
   search: async (path, q, deep, at, most) => ({ messages: feeds.search(path, q, undefined, most) }),
-  message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
+  message: async (path, uid, { peek, whole } = {}) => feeds.message(uid, { peek, whole }),
   // An item is a conversation of its own.
   conversation: async () => [],
   inFolder: async () => [],

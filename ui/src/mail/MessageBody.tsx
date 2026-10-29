@@ -210,9 +210,16 @@ export function MessageBody({
 
   useEffect(() => {
     let current = true
+    // What a feed sent shows while its article is fetched, and the article once it is.
+    const show = (m: Message): void => {
+      if (!current) return
+      setMessage(m)
+      onLoaded(summary, m)
+      if (m.fetching) bodies.whole(summary).then(show, () => current && setMessage({ ...m, fetching: false }))
+    }
     bodies
       .get(summary)
-      .then((m) => current && (setMessage(m), onLoaded(summary, m)))
+      .then(show)
       .catch((e) => current && setError(e.message))
     return () => {
       current = false

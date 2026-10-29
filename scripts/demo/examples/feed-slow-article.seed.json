@@ -1,0 +1,23 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [],
+  "feeds": [
+    {
+      "title": "Slow News",
+      "items": [
+        {
+          "title": "The open web keeps its feeds",
+          "author": "Ada Example",
+          "minutesAgo": 20,
+          "slow": 7000,
+          "summary": "<p>What the feed sends: a line about why feeds still matter.</p>",
+          "text": "What the feed sends: a line about why feeds still matter. And the whole article, from the site's own page.\n\nFeeds keep the web open to anyone who wants to follow it, without an account, an algorithm or an app of the site's own. Feeds keep the web open to anyone who wants to follow it, without an account, an algorithm or an app of the site's own.\n\nA reader asks each site for what is new, keeps it, and shows it in one place. Feeds keep the web open to anyone who wants to follow it, without an account, an algorithm or an app of the site's own.\n\nFeeds keep the web open to anyone who wants to follow it, without an account, an algorithm or an app of the site's own."
+        }
+      ]
+    }
+  ]
+}

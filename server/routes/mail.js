@@ -190,11 +190,12 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
     return { all, pathOf, splitOf, queryOf }
   }
 
-  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
+  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is; with `whole`, a feed's
+  // item waits for its article (see feeds.message).
   app.get('/api/message', async (req, res) => {
-    const { account, folder, uid, peek } = req.query
+    const { account, folder, uid, peek, whole } = req.query
     // Whom the user has written to tells mail that may not be from whom it says; see phishing.js.
-    res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', writtenTo }))
+    res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', whole: whole === '1', writtenTo }))
     if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
   })
 

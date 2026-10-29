@@ -152,6 +152,8 @@ export type Message = {
   link?: string | null
   /** For a feed's item that is a post about a page elsewhere, as Daring Fireball's linked ones are, that page; `link` is the post's. */
   external?: string | null
+  /** For a feed's item, that its article is still being fetched: what the feed sent shows until it is asked for `whole`. */
+  fetching?: boolean
   /** The page on its sender's site it points to, as Gmail's buttons do, with the sender's name for it (or ''). */
   action?: { name: string; url: string } | null
   /** The one-time code it brings, as a sign-in's or a verification's, to copy. */
@@ -270,7 +272,7 @@ export type Routes = {
   // `more` where an account has more than the most it gives.
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   // `peek: '1'` leaves it unread.
-  'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string }; answer: Message }
+  'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string; whole?: string }; answer: Message }
   // A message's flights again, as the calendars change.
   'GET /api/flights': { query: { account: string; folder: string; uid: string }; answer: Flight[] }
   // A message's hotel stays again, likewise.

@@ -161,6 +161,8 @@ const KEEP = 30 * 24 * 3600_000
 const PAGE = 50
 const FOUND = 200
 const ACCEPT_PAGE = 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1'
+// How long opening an item waits for its article before it shows what the feed sent.
+const ARTICLE_WAIT = 1000
 // An article no longer than what the feed sent, or not much longer, adds nothing: the feed sent it whole.
 const LONGER = 1.2
 
@@ -757,15 +759,18 @@ function summary(row, path) {
 
 /**
  * An item as the reader shows a message, with the page it links to; opening it marks it read, unless `peek`. The first time,
- * the whole article is fetched from that page, and shows in place of what the feed sent when it is more.
+ * the whole article is fetched from that page, and shows in place of what the feed sent when it is more. A page slower than
+ * ARTICLE_WAIT leaves what the feed sent `fetching`, to be asked for again `whole`, which waits for the page.
  */
-export async function message(uid, { peek = false } = {}) {
+export async function message(uid, { peek = false, whole = false } = {}) {
   const find = () => data().prepare(`${SELECT} WHERE uid = ? AND forgotten = 0`).get(Number(uid))
   let row = find()
   if (!row) throw new Error(t('This item is gone.'))
   const articles = Boolean(row.feed_articles)
+  let fetching = false
   if (articles && row.link && !row.article_checked) {
-    await fetchArticle(row)
+    const fetched = fetchArticle(row).then(() => true)
+    fetching = !(await (whole ? fetched : Promise.race([fetched, new Promise((resolve) => setTimeout(resolve, ARTICLE_WAIT, false))])))
     row = find() ?? row
   }
   if (!peek && !row.seen) db.prepare('UPDATE items SET seen = 1, read_at = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
@@ -784,6 +789,7 @@ export async function message(uid, { peek = false } = {}) {
     attachments: [],
     link: row.link,
     external: row.external,
+    ...(fetching && { fetching }),
   }
 }
 
