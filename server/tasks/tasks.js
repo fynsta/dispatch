@@ -36,10 +36,10 @@ export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
  * (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the task it is a step of;
- * `mail` the conversation it was made from, { messageId, accountId, subject, from, date }, or null.
+ * `mail` the conversation it was made from, { messageId, accountId, subject, from, address, date }, or null.
  */
 
-const VERSION = 2
+const VERSION = 3
 const SCHEMA = `
   CREATE TABLE lists (
     id TEXT PRIMARY KEY,
@@ -66,7 +66,7 @@ const SCHEMA = `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE INDEX tasks_by_list ON tasks (list, href);
   -- The conversation a task was made from, by its Message-ID, with what the task shows of it.
-  CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT);
+  CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT, address TEXT);
   CREATE INDEX links_by_message ON links (message_id);
 `
 // A task's files: on this Mac and on CalDAV they are kept whole (`content`), as CalDAV's ATTACH lines are read; To Do's are fetched when one is opened.
@@ -106,6 +106,8 @@ const MIGRATIONS = {
     db.exec(`${FILES}${WAITING}${POSITIONS}${TYPED}`)
     if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
   },
+  // 3: the address of whom the mail is from, beside their name.
+  3: 'ALTER TABLE links ADD COLUMN address TEXT',
 }
 /** The most a task can be given in one file, in bytes; a source may take less. */
 export const LARGEST = 25_000_000
@@ -282,13 +284,13 @@ const shape = (row, files = []) => ({
   created: row.created,
   position: row.position ?? null,
   attachments: files,
-  mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
+  mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, address: row.address ?? null, date: row.date ?? null } : null,
 })
 
 // A file waiting to be added at its list's server has a stand-in ID, `w…` (see attach), as no other has.
 const fileShape = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size, ...(f.id.startsWith('w') && { adding: true }) })
 
-const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date, p.position FROM tasks t LEFT JOIN links k ON k.task = t.id LEFT JOIN positions p ON p.task = t.id'
+const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date, k.address, p.position FROM tasks t LEFT JOIN links k ON k.task = t.id LEFT JOIN positions p ON p.task = t.id'
 
 /** Every task not done, and those done in the last month, in the lists shown. */
 export function all(now = Date.now()) {
@@ -708,10 +710,10 @@ function insertRow(id, list, parent, fields) {
 }
 
 /** Keeps the conversation a task came from, with what the task shows of it. */
-function link(id, { messageId, accountId, subject, from, date }) {
+function link(id, { messageId, accountId, subject, from, address, date }) {
   data()
-    .prepare('INSERT OR REPLACE INTO links (task, message_id, account, subject, sender, date) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, String(messageId), accountId ?? null, subject ?? null, from ?? null, date ?? null)
+    .prepare('INSERT OR REPLACE INTO links (task, message_id, account, subject, sender, date, address) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(messageId), accountId ?? null, subject ?? null, from ?? null, date ?? null, address ?? null)
 }
 
 /**

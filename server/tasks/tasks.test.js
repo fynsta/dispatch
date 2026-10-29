@@ -37,12 +37,24 @@ describe('the list on this Mac', () => {
     tasks.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
     old.exec(`DROP TRIGGER files_gone; DROP TABLE files; DROP TABLE positions; DROP TABLE typed; ALTER TABLE tasks DROP COLUMN assigned;
-      INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
+      ALTER TABLE links DROP COLUMN address; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
     old.close()
     tasks.open(dir)
     expect(tasks.all()).toEqual([made])
     expect(tasks.data().prepare('SELECT count(*) AS n FROM waiting').get().n).toBe(1)
     expect(tasks.data().prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)).toContain('assigned')
+  })
+
+  it('keeps the address of whom a task’s mail is from, and takes up a file of the second version without it', async () => {
+    const mail = { messageId: '<offsite@acme.de>', accountId: 'a1', subject: 'Offsite', from: 'Anna Weber', address: 'anna@acme.de', date: null }
+    const made = await tasks.create('local', { title: 'Book the room' }, { mail })
+    expect(tasks.all().find((t) => t.id === made.id).mail).toEqual(mail)
+    tasks.close()
+    const old = new DatabaseSync(join(dir, 'tasks.db'))
+    old.exec('ALTER TABLE links DROP COLUMN address; PRAGMA user_version = 2')
+    old.close()
+    tasks.open(dir)
+    expect(tasks.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })
   })
 
   it('is not made again from a newer Dispatch’s file, which this one cannot read', async () => {
@@ -73,7 +85,7 @@ describe('the list on this Mac', () => {
   it('keeps the conversation a task was made from', async () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'work', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
     const made = await tasks.create('local', { title: 'Check the cost estimate' }, { mail })
-    expect(made.mail).toEqual(mail)
+    expect(made.mail).toEqual({ ...mail, address: null })
   })
 
   it('marks a task done and not done again, keeping when it was first done', async () => {

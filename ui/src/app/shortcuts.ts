@@ -8,6 +8,7 @@ import type { Appearance } from '../mail/appearance'
 import type { ReaderControl } from '../mail/Reader'
 import type { Thread } from '../mail/threads'
 import type { TasksHandle } from '../tasks/TasksView'
+import type { Section } from './sections'
 import type { Desktop, Overlay } from './shared'
 import { useCalendar } from './useCalendar'
 import { useCompose, type Answering } from './useCompose'
@@ -44,12 +45,19 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     shownPerson, splits, showSplit, saveSearch, search, lone, setOverlay, desktop, searchText, settings,
     openThread, step, extend, check, index, pickAll, setReading, targets, threads, reader, commandsRef, markDone,
     remove, spam, chooseFolder, chooseLabels, star, snooze, toggleRead, toggleMute, unsubscribe, openInBrowser,
-    reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds
+    reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds,
+    sections, openSection
   } = scope
   if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
   if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
   if (id.startsWith('people-')) return people.actContacts(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
+  // ⌘1 on: the rail's sections, in its order.
+  if (id.startsWith('section-')) {
+    const section = sections[Number(id.slice('section-'.length)) - 1]
+    if (section) openSection(section)
+    return Boolean(section)
+  }
   // ⌘1 the inbox's own list, ⌘2 on its splits, while the list of an inbox they split shows.
   if (id.startsWith('split-')) {
     const n = Number(id.slice('split-'.length))
@@ -275,4 +283,6 @@ export type ShortcutScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'for
   tasks: ReturnType<typeof useTasks>
   people: ReturnType<typeof usePeople>
   inFeeds: boolean
+  sections: Section[]
+  openSection: (section: Section) => void
 }

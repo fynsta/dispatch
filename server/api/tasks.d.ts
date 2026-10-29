@@ -24,7 +24,8 @@ export type TaskList = {
   waiting?: boolean
 }
 /** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
-export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
+/** `from` is the sender's name as the task shows it, `address` theirs, where known. */
+export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; address?: string | null; date: string | null }
 /** A file kept with a task; `taskFileUrl` opens or saves it. `adding` while its list's server doesn't have it yet. */
 export type TaskFile = { id: string; name: string; type: string; size: number; adding?: boolean }
 /**

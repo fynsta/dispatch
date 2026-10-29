@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Paperclip, Plus, Repeat, Star, Trash2, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Paperclip, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { taskFileUrl, type Account, type Task, type TaskFile, type TaskList, type TaskMail } from '../api'
 import { Editor } from '../compose/Editor'
@@ -77,6 +77,7 @@ export function TaskPage({
   titleField,
   onOpenMail,
   onPickList,
+  onPerson,
 }: {
   task: Task
   all: Task[]
@@ -86,6 +87,8 @@ export function TaskPage({
   titleField: RefObject<HTMLInputElement | null>
   onOpenMail: (mail: TaskMail) => void
   onPickList: (tasks: Task[]) => void
+  /** Whom the mail is from, shown in People. */
+  onPerson?: (address: string) => void
 }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
@@ -148,6 +151,11 @@ export function TaskPage({
             {task.mail.date && <time>{new Date(task.mail.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</time>}
             <span className="muted">{task.mail.from ? t('From {name}', { name: task.mail.from }) : t('Opens where it is now')}</span>
           </button>
+          {task.mail.address && onPerson && (
+            <button className="ghost task-person" title={t('Show in People')} onClick={() => onPerson(task.mail!.address!)}>
+              <UserRound size={15} /> {t('{name} in People', { name: task.mail.from || task.mail.address })}
+            </button>
+          )}
         </section>
       )}
 

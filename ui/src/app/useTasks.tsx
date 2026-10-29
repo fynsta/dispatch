@@ -17,7 +17,7 @@ import { useTaskActions } from '../tasks/taskActions'
 export function mailOf(thread: Thread): TaskMail | undefined {
   const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
   if (!message.messageId) return undefined
-  return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, date: message.date }
+  return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, address: message.from?.address ?? null, date: message.date }
 }
 
 /**

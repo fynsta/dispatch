@@ -5,4 +5,6 @@ export default {
   'Untitled event': 'Ereignis ohne Titel',
   'Show fewer': 'Weniger zeigen',
   'Show {n} more': '{n} weitere zeigen',
+  '{n} task': '{n} Aufgabe',
+  '{n} tasks': '{n} Aufgaben',
 }

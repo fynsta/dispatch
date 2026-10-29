@@ -546,6 +546,11 @@
   font-size: var(--text-sm);
 }
 
+/* Whom it is from, in People, below the card. */
+.task-person {
+  margin-top: var(--s2);
+}
+
 /* Where a task is kept, and deleting it, at the foot of its page. */
 .task-foot {
   display: flex;

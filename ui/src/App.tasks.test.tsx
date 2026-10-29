@@ -94,14 +94,14 @@ describe('the Tasks view', () => {
 
   it('shows what is upcoming, what has no day and each list with ⌘2, ⌘3 and ⌘6, and steps in their task', async () => {
     await openTasks()
-    press('2', { metaKey: true })
+    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(rows()).toEqual(['Slides for the offsite']))
     expect(groups()[0]).toMatch(/^Tomorrow/)
     expect(document.querySelector('.task-about')?.textContent).toContain('1/1')
     expect(screen.getByDisplayValue('Usage numbers')).toBeInTheDocument()
-    press('3', { metaKey: true })
+    press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment', 'Slides for the offsite', 'Read Lea’s notes']))
     expect(groups()).toEqual(['On this Mac 4'])
   })
@@ -133,7 +133,7 @@ describe('the Tasks view', () => {
 
   it('makes the task picked a step of the one above with Tab', async () => {
     const server = await openTasks()
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(rows()).toHaveLength(4))
     press('j')
     press('Tab')
@@ -183,6 +183,15 @@ describe('the Tasks view', () => {
     fireEvent.change(field, { target: { value: 'notes' } })
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
     expect(document.querySelector('.section-head-heading')).toHaveTextContent('Tasks 1 found')
+  })
+
+  it('shows whom a task’s mail is from in People, as an event’s guests', async () => {
+    const server = withTasks()
+    server.tasks[0] = { ...server.tasks[0], mail: { ...server.tasks[0].mail!, address: 'anna@acme.de' } }
+    await openTasks(server)
+    fireEvent.click(screen.getByRole('button', { name: /Anna Weber in People/ }))
+    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@acme.de')
   })
 
   it('lists Tasks’ own commands first in ⌘K', async () => {
@@ -265,7 +274,7 @@ describe('putting tasks in order', () => {
 
   it('moves the task picked down and up its list with ⌥↓ and ⌥↑, and Z puts it back', async () => {
     await openTasks()
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(rows()).toHaveLength(4))
     press('ArrowDown', { altKey: true })
     await waitFor(() => expect(rows()).toEqual(['Make the passport appointment', 'Check the cost estimate', 'Slides for the offsite', 'Read Lea’s notes']))
@@ -295,7 +304,7 @@ describe('putting tasks in order', () => {
 
   it('moves a task by dragging it onto another in its list', async () => {
     await openTasks()
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(rows()).toHaveLength(4))
     const row = (title: string) => [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes(title))!
     const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
@@ -507,7 +516,7 @@ describe('managing task lists', () => {
     server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
     server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
     await openTasks(server)
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     const heading = (name: string) => [...document.querySelectorAll('.task-group')].find((g) => g.textContent?.startsWith(name))!
     await waitFor(() => expect(heading('Errands')).toBeTruthy())
     fireEvent.contextMenu(heading('Errands'))
@@ -541,7 +550,7 @@ describe('managing task lists', () => {
     server.taskLists[0] = { ...server.taskLists[0], waiting: true }
     await openTasks(server)
     expect(screen.getByText(/What you change in it waits until its server can be reached\./)).toBeInTheDocument()
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(groups()).toEqual(['On this Mac 4 changes waiting']))
   })
 
@@ -763,10 +772,10 @@ describe('starring and putting off tasks', () => {
     const server = withTasks()
     server.tasks.push(task('d1', 'File the receipts', { done: new Date().toISOString() }))
     await openTasks(server)
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
     expect(screen.getByRole('button', { name: /^Starred/ })).toHaveTextContent('Starred1')
-    press('5', { metaKey: true })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['File the receipts']))
     expect(groups()).toEqual(['Today 1'])
   })
@@ -834,7 +843,7 @@ describe('Lists’ column', () => {
     server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
     server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
     await openTasks(server)
-    press('6', { metaKey: true })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
     await waitFor(() => expect(item('Errands')).toHaveTextContent('Errands1'))
     fireEvent.click(item('Errands'))
     await waitFor(() => expect(rows()).toEqual(['Buy stamps']))
@@ -868,7 +877,7 @@ describe('a task’s page', () => {
 
   it('changes a step where it is, makes pasted lines a step each, and ⇧Tab makes a step a task of its own', async () => {
     const server = await openTasks()
-    press('2', { metaKey: true })
+    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
     const step = await screen.findByDisplayValue('Usage numbers')
     fireEvent.change(step, { target: { value: 'Usage numbers for Q3' } })
     fireEvent.blur(step)

@@ -66,7 +66,7 @@ export const SHORTCUTS: Shortcut[] = [
   move('person-menu', phrase('What to do with the person shown')),
   move('menu', phrase('What to do with a conversation'), '.'),
   move('day-panel', phrase('Show / hide the day'), 'D'),
-  // The tabs of an inbox searches split: its own list, then each split, as ⌘1 on go through each section's views.
+  // The tabs of an inbox searches split: its own list, then each split, as ⇧⌘1 on go through each section's views.
   ...[
     phrase('Inbox tab'),
     phrase('Second tab'),
@@ -77,7 +77,7 @@ export const SHORTCUTS: Shortcut[] = [
     phrase('Seventh tab'),
     phrase('Eighth tab'),
     phrase('Ninth tab'),
-  ].map((label, i) => shortcut(phrase('Move around'), ['list'])(`split-${i + 1}`, label, `⌘${i + 1}`)),
+  ].map((label, i) => shortcut(phrase('Move around'), ['list'])(`split-${i + 1}`, label, `⇧⌘${i + 1}`)),
   anywhere('settings', phrase('Settings'), '⌘,'),
   // In the app: another window, and what shows in one of its own.
   anywhere('window-new', phrase('New window'), '⌘N'),
@@ -117,6 +117,10 @@ export const SHORTCUTS: Shortcut[] = [
   goTo('inbox', phrase('Inbox'), 'G I'),
   goTo('contacts', phrase('People'), 'G P'),
   goTo('feeds', phrase('Feeds'), 'G F'),
+  // ⌘1 on: the sections in the rail's order, whichever are on.
+  ...[phrase('First section'), phrase('Second section'), phrase('Third section'), phrase('Fourth section'), phrase('Fifth section')].map((label, i) =>
+    goTo(`section-${i + 1}`, label, `⌘${i + 1}`),
+  ),
   goTo('go-starred', phrase('Starred'), 'G S'),
   goTo('go-sent', phrase('Sent'), 'G T'),
   goTo('go-drafts', phrase('Drafts'), 'G D'),
@@ -133,10 +137,10 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-previous', phrase('Previous event'), 'K'),
   calendar('calendar-open', phrase('Open an event'), 'O'),
   calendar('calendar-close', phrase('Close an event'), 'U'),
-  calendar('calendar-day', phrase('Day'), 'D', '⌘1'),
-  calendar('calendar-week', phrase('Week'), 'W', '⌘2'),
-  calendar('calendar-month', phrase('Month'), 'M', '⌘3'),
-  calendar('calendar-agenda', phrase('Agenda'), 'A', '⌘4'),
+  calendar('calendar-day', phrase('Day'), 'D', '⇧⌘1'),
+  calendar('calendar-week', phrase('Week'), 'W', '⇧⌘2'),
+  calendar('calendar-month', phrase('Month'), 'M', '⇧⌘3'),
+  calendar('calendar-agenda', phrase('Agenda'), 'A', '⇧⌘4'),
   calendar('calendar-new', phrase('New event'), 'C'),
   calendar('calendar-edit', phrase('Edit an event'), 'E'),
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
@@ -167,12 +171,12 @@ export const SHORTCUTS: Shortcut[] = [
   tasks('task-down', phrase('Move a task down'), '⌥↓'),
   tasks('task-find', phrase('Search tasks'), '/'),
   // In the sidebar's order.
-  tasks('tasks-today', phrase('Today'), '⌘1'),
-  tasks('tasks-upcoming', phrase('Upcoming'), '⌘2'),
-  tasks('tasks-anytime', phrase('Anytime'), '⌘3'),
-  tasks('tasks-starred', phrase('Starred'), '⌘4'),
-  tasks('tasks-done', phrase('Done'), '⌘5'),
-  tasks('tasks-lists', phrase('All lists'), '⌘6'),
+  tasks('tasks-today', phrase('Today'), '⇧⌘1'),
+  tasks('tasks-upcoming', phrase('Upcoming'), '⇧⌘2'),
+  tasks('tasks-anytime', phrase('Anytime'), '⇧⌘3'),
+  tasks('tasks-starred', phrase('Starred'), '⇧⌘4'),
+  tasks('tasks-done', phrase('Done'), '⇧⌘5'),
+  tasks('tasks-lists', phrase('All lists'), '⇧⌘6'),
 
   people('people-next', phrase('Next person'), 'J'),
   people('people-previous', phrase('Previous person'), 'K'),
@@ -180,9 +184,9 @@ export const SHORTCUTS: Shortcut[] = [
   people('people-new', phrase('New contact here'), 'C'),
   people('people-menu', phrase('What to do with a person'), '.'),
   people('people-search', phrase('Search people'), '/'),
-  people('people-all', phrase('Everyone'), '⌘1'),
-  people('people-saved', phrase('Saved'), '⌘2'),
-  people('people-groups', phrase('Groups'), '⌘3'),
+  people('people-all', phrase('Everyone'), '⇧⌘1'),
+  people('people-saved', phrase('Saved'), '⇧⌘2'),
+  people('people-groups', phrase('Groups'), '⇧⌘3'),
 
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),

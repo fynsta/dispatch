@@ -81,13 +81,13 @@ function railPane(scope: AppLayoutScope) {
   const settingsOpen = overlay?.name === 'settings'
   return (
     <Rail
-      items={sections.map((s) => {
+      items={sections.map((s, i) => {
         const link = desktop.windows ? linkOf(placeOf(s.id)) : undefined
         return {
           id: s.id,
           label: t(s.label),
           icon: s.icon,
-          keys: k(s.shortcut),
+          keys: k(`section-${i + 1}`) ?? k(s.shortcut),
           badge: badges[s.id],
           current: s.id === section && !settingsOpen,
           open: () => openSection(s),
@@ -373,6 +373,7 @@ function mainPane(scope: AppLayoutScope) {
               listMenu={tasks.taskListMenu}
               sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)}
               onSearchAll={searchAll}
+              onPerson={people.showPerson}
             />
           ) : openThread ? (
             <Reader

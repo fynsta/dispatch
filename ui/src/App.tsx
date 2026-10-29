@@ -15,14 +15,19 @@ import {
   FEEDS,
   hueOf,
   type Account,
+  type Correspondent,
   type Draft,
   type Invite,
   type Saved,
   type Settings,
   type Sizes,
   type Summary,
+  type Task,
   focusedWindow,
 } from './api'
+import type { FoundElse } from './mail/Found'
+import { filterContacts } from './people/Contacts'
+import { matches, topLevel } from './tasks/tasks'
 import { carriesFiles } from './compose/Composer'
 import { folderName, roleName } from './mail/folders'
 import { parseLink, resolveLink } from './links'
@@ -660,6 +665,7 @@ function Main() {
       openThread, step, extend, check, index, pickAll, setReading, targets, threads, reader, commandsRef, markDone,
       remove, spam, chooseFolder, chooseLabels, star, snooze, toggleRead, toggleMute, unsubscribe, openInBrowser,
       reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds,
+      sections, openSection: nav.openSection,
     })
   }
 
@@ -678,18 +684,33 @@ function Main() {
     setChecked, movedUnder,
   })
 
-  // The events the search finds too, over the mail it finds; none for feeds and people, which have none.
+  // The events, tasks and people the search finds too, over the mail it finds; none in the feeds. Tasks and people are
+  // found by its words, without what is written as from:, is: and the like, which only mail has.
+  const searched = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
+  const words = searched.replace(/(^|\s)-?[\w-]+:("[^"]*"|\S+)/g, ' ').trim()
   const [foundEvents, setFoundEvents] = useState<Occurrence[]>([])
-  const eventsSearched = search && !leavingSearch && calendar.calendarOn && !inFeeds && !inContacts ? search : ''
+  const [everyone, setEveryone] = useState<Correspondent[] | null>(null)
   useEffect(() => {
-    if (!eventsSearched) return setFoundEvents([])
+    if (!searched || !calendar.calendarOn) return setFoundEvents([])
     let gone = false
-    call('GET /api/occurrences/search', { q: eventsSearched }).then(
+    call('GET /api/occurrences/search', { q: searched }).then(
       (events) => !gone && setFoundEvents(events),
       () => !gone && setFoundEvents([]),
     )
     return () => void (gone = true)
-  }, [eventsSearched, calendar.calendarVersion])
+  }, [searched, calendar.calendarOn, calendar.calendarVersion])
+  useEffect(() => {
+    if (!words || !peopleOn) return
+    call('GET /api/people').then(setEveryone, () => setEveryone([]))
+  }, [words, peopleOn])
+  const found: FoundElse = useMemo(() => {
+    const open = (t: Task) => (t.done ? 1 : 0)
+    return {
+      events: foundEvents,
+      tasks: words && tasks.tasksOn ? topLevel(tasks.taskData?.tasks ?? []).filter((t) => matches(t, words)).sort((a, b) => open(a) - open(b)) : [],
+      people: words && peopleOn ? filterContacts(everyone ?? [], words) : [],
+    }
+  }, [foundEvents, words, tasks.tasksOn, tasks.taskData, peopleOn, everyone])
 
   if (!accounts) return <div className="app"><div className="empty"><span className="spinner" /></div></div>
   if (!accounts.length)
@@ -775,7 +796,7 @@ function Main() {
     splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
     index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
     feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
-    loading, hasMore, title, searching, foundEvents, calendar, openEvent, doneWithAll, notify, setOverlay,
+    loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
     trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
     markDone, star, remove,
   })

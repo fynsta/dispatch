@@ -108,7 +108,7 @@ describe('the calendar', () => {
     await start()
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
     // J starts at the first event not yet over, whenever the test runs, and goes on from there.
     press('j')
@@ -132,7 +132,7 @@ describe('the calendar', () => {
   it('shows an event in full: where, the link to join, who comes and what it says', async () => {
     await start()
     go('c')
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
@@ -155,7 +155,7 @@ describe('the calendar', () => {
     const server = await start()
     server.on('POST maps', () => ({}))
     go('c')
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
@@ -230,7 +230,7 @@ describe('the calendar', () => {
   it('loads again when the server says the calendars changed', async () => {
     const server = await start()
     go('c')
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toHaveLength(4))
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
     emit({ type: 'calendar' })
@@ -240,7 +240,7 @@ describe('the calendar', () => {
   it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
     const server = await start()
     go('c')
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     await screen.findByRole('complementary', { name: 'Event' })
@@ -461,7 +461,7 @@ describe('making and changing events', () => {
   const openAgenda = async () => {
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('4', { metaKey: true })
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Dentist'))
   }
   const pick = (summary: string) => fireEvent.click([...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes(summary))!)

@@ -18,6 +18,7 @@ export default {
   'All mail with them, or write to a group, also ↵': 'Alle E-Mails mit ihnen, oder einer Gruppe schreiben, auch ↵',
   'Search people; ⌘↵ there searches all mail': 'Personen durchsuchen; ⌘↵ dort durchsucht alle E-Mails',
   'Everyone / saved / groups': 'Alle / gesichert / Gruppen',
+  'The sections, in the rail’s order; with ⇧ each one’s views': 'Die Bereiche, in der Reihenfolge der Leiste; mit ⇧ die Ansichten jedes Bereichs',
   'Print, reading': 'Drucken, beim Lesen',
   'Compose in its own window, in the app': 'Neue E-Mail in eigenem Fenster, in der App',
   'Reply / reply all / forward': 'Antworten / allen antworten / weiterleiten',

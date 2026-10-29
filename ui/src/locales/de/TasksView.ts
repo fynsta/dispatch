@@ -56,6 +56,7 @@ export default {
   'Search tasks by their words': 'Aufgaben nach ihren Wörtern durchsuchen',
   'Search all mail and events': 'Alle E-Mails und Ereignisse durchsuchen',
   '{name}, hidden': '{name}, ausgeblendet',
+  '{name} in People': '{name} in Personen',
   'Manage task lists': 'Aufgabenlisten verwalten',
   'could not be fetched': 'konnte nicht geladen werden',
   'Nothing to do here.': 'Hier ist nichts zu tun.',

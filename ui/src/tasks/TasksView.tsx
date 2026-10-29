@@ -231,8 +231,10 @@ export const TasksView = forwardRef<
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
     /** The words searched for in all mail and events, from the search, with ⌘↵. */
     onSearchAll?: (text: string) => void
+    /** Whom a task's mail is from, shown in People. */
+    onPerson?: (address: string) => void
   }
->(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll, onPerson }, ref) {
   const key = useKey()
   const [selected, setSelected] = useState<string | null>(null)
   // Tasks picked beside the one the keys are at, with X, ⇧J and ⇧K, ⌘A, or a click with ⌘ or ⇧.
@@ -584,7 +586,7 @@ export const TasksView = forwardRef<
             {chosen.length > 1 ? (
               <Picked tasks={chosen} />
             ) : (
-              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
+              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} />
             )}
           </div>
         </div>

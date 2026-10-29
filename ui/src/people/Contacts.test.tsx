@@ -217,16 +217,16 @@ describe('groups', () => {
     )
   })
 
-  it('lists each group by its name in the sidebar, to show it alone, and ⌘1 to ⌘3 go through Everyone, Saved and Groups', async () => {
+  it('lists each group by its name in the sidebar, to show it alone, and ⇧⌘1 to ⇧⌘3 go through Everyone, Saved and Groups', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     const sidebar = screen.getByRole('navigation', { name: 'People' })
     await waitFor(() => expect(within(sidebar).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
     fireEvent.click(within(sidebar).getByRole('button', { name: /^Family/ }))
     await waitFor(() => expect(rows()).toEqual(['Family', 'Ben Okafor']))
-    press('3', { metaKey: true })
+    press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    press('2', { metaKey: true })
+    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
   })
 

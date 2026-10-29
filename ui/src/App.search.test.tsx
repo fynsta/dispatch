@@ -30,6 +30,33 @@ describe('search and the palette', () => {
     expect(searchField()).toBeNull()
   })
 
+  it('finds tasks and people by the search’s words too, over the mail, each opening where it is', async () => {
+    const server = inbox()
+    server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
+    server.tasks = [{ id: 't1', list: 'local', title: 'Book lunch with Anna', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }]
+    server.on('GET people', () => [{ name: 'Anna Lunchtime', address: 'anna@lunch.example', organization: null, title: null, domain: 'lunch.example', saved: true, count: 1, fromYou: 0, fromThem: 1, last: null }])
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    const tasks = await screen.findByRole('region', { name: 'Tasks' })
+    expect(tasks).toHaveTextContent('Book lunch with Anna')
+    const people = await screen.findByRole('region', { name: 'People' })
+    expect(people).toHaveTextContent('Anna Lunchtime')
+    fireEvent.click(within(people).getByRole('button', { name: /Anna Lunchtime/ }))
+    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
+  })
+
+  it('goes to the rail’s sections with ⌘1 and on, in its order', async () => {
+    await start()
+    press('2', { metaKey: true, code: 'Digit2' })
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('3', { metaKey: true, code: 'Digit3' })
+    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+    press('1', { metaKey: true, code: 'Digit1' })
+    await waitFor(() => expect(title()).toBe('Inbox'))
+  })
+
   it('searches with /, and Escape ends the search', async () => {
     const server = await start()
     press('/')
@@ -363,15 +390,16 @@ describe('a split inbox', () => {
     expect(sidebarRow(/^Inbox/)).toHaveTextContent('Inbox1')
   })
 
-  it('goes between them with ⌘1, ⌘2 and on', async () => {
+  it('goes between them with ⇧⌘1, ⇧⌘2 and on, as each section goes through its views', async () => {
     await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
-    press('2', { metaKey: true, code: 'Digit2' })
+    // A real keyboard sends the key's code, Digit2 for ⇧⌘2 where the key is @; fireEvent sends what it is given.
+    press('@', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
-    press('1', { metaKey: true, code: 'Digit1' })
+    press('!', { metaKey: true, shiftKey: true, code: 'Digit1' })
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
     // No fourth tab: nothing happens.
-    press('4', { metaKey: true, code: 'Digit4' })
+    press('$', { metaKey: true, shiftKey: true, code: 'Digit4' })
     expect(title()).toBe('Inbox')
   })
 

@@ -255,8 +255,8 @@
   text-decoration: underline;
 }
 
-/* The events a search finds, over the mail it finds (FoundEvents.tsx). */
-.found-events {
+/* The events, tasks and people a search finds, a group each, over the mail it finds (Found.tsx). */
+.found {
   display: flex;
   flex-direction: column;
   margin: var(--s1) var(--s2) var(--s2);
@@ -265,7 +265,7 @@
   background: var(--hover);
 }
 
-.found-events-title {
+.found-title {
   display: flex;
   align-items: center;
   gap: var(--s1);
@@ -276,7 +276,7 @@
   font-weight: 600;
 }
 
-.found-event {
+.found-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--s2);
@@ -286,42 +286,46 @@
   text-align: left;
 }
 
-.found-event:hover,
-.found-event:focus-visible {
+.found-row:hover,
+.found-row:focus-visible {
   background: var(--selected);
 }
 
-.found-event-color {
+.found-row-color {
   grid-row: span 2;
   align-self: stretch;
   width: 3px;
   border-radius: 2px;
 }
 
-.found-event-what,
-.found-event-when {
+.found-row-what,
+.found-row-when {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.found-event-what {
+.found-row-what {
   font-weight: 600;
 }
 
-.found-event-when {
+.found-row-when {
   font-size: var(--text-sm);
 }
 
-.found-event.past .found-event-what {
+.found-row.past .found-row-what {
   color: var(--muted);
 }
 
-.found-event.cancelled .found-event-what {
+.found-row.cancelled .found-row-what {
   text-decoration: line-through;
 }
 
-.found-events-more {
+.found-row.late .found-row-when {
+  color: var(--danger);
+}
+
+.found-more {
   align-self: flex-start;
   padding: var(--s1) var(--s2);
   font-size: var(--text-sm);

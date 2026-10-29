@@ -4,7 +4,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
   const search = () => $('form.search input')
   const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(' | ') || 'none'
-  const events = () => [...document.querySelectorAll('.found-event-what')].map((e) => e.textContent).join(' | ') || 'none'
+  const events = () => [...document.querySelectorAll('section.found[aria-label="Events"] .found-row-what')].map((e) => e.textContent).join(' | ') || 'none'
   const submit = () => press('↵', () => search().form.requestSubmit())
   const until = async (test, timeout = 8000) => {
     for (const end = Date.now() + timeout; Date.now() < end && !test(); ) await sleep(100)
@@ -39,7 +39,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click }) => {
   await ask('? dentist tomorrow', 'tomorrow')
   await sleep(600)
   await say('A click opens it in the calendar', 600)
-  await click($('.found-event'))
+  await click($('section.found[aria-label="Events"] .found-row'))
   await until(() => document.querySelector('.calendar') && document.querySelector('[aria-label="Event"]'))
   await sleep(2200)
   seen.push(`opened: ${document.querySelector('[aria-label="Event"]')?.textContent.slice(0, 120) ?? 'nothing'}`)

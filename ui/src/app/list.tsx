@@ -4,7 +4,7 @@ import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import type { Occurrence } from '../calendar/calendar'
-import { FoundEvents } from '../calendar/FoundEvents'
+import { Found, type FoundElse } from '../mail/Found'
 import { MessageList } from '../mail/MessageList'
 import type { View } from '../mail/Sidebar'
 import { shown } from '../keys'
@@ -15,6 +15,7 @@ import { labelsOn, sizeKey, type Overlay, type Trash } from './shared'
 import { useOpenedOut } from './useOpenedOut'
 import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
+import { usePeople } from './usePeople'
 import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
@@ -29,7 +30,7 @@ export function appList(scope: AppListScope) {
     splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
     index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
     feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
-    loading, hasMore, title, searching, foundEvents, calendar, openEvent, doneWithAll, notify, setOverlay,
+    loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
     trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
     markDone, star, remove
   } = scope
@@ -81,7 +82,20 @@ export function appList(scope: AppListScope) {
       // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
       empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
-      found={searching && foundEvents.length > 0 && <FoundEvents events={foundEvents} calendars={calendar.calendars} onOpen={openEvent} />}
+      found={
+        searching &&
+        found.events.length + found.tasks.length + found.people.length > 0 && (
+          <Found
+            found={found}
+            calendars={calendar.calendars}
+            lists={tasks.taskData?.lists ?? []}
+            accounts={accounts}
+            onEvent={openEvent}
+            onTask={(task) => tasks.showTask(task.id)}
+            onPerson={people.showPerson}
+          />
+        )
+      }
       banner={
         <>
           {splitShown && !search && (
@@ -154,8 +168,9 @@ export type AppListScope = {
   hasMore: ReturnType<typeof useMailList>['hasMore']
   title: string
   searching: "" | boolean
-  foundEvents: Occurrence[]
+  found: FoundElse
   calendar: ReturnType<typeof useCalendar>
+  people: ReturnType<typeof usePeople>
   openEvent: (o: Occurrence) => void
   doneWithAll: ReturnType<typeof useSearches>['doneWithAll']
   notify: (text: string, undo?: boolean, duration?: number) => void

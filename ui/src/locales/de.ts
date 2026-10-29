@@ -29,7 +29,7 @@ import Events from './de/Events'
 import EventEditor from './de/EventEditor'
 import QuickEvent from './de/QuickEvent'
 import Feeds from './de/Feeds'
-import FoundEvents from './de/FoundEvents'
+import Found from './de/Found'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
 import KeySettings from './de/KeySettings'
@@ -103,7 +103,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Events: Events,
   EventEditor: EventEditor,
   QuickEvent: QuickEvent,
-  FoundEvents: FoundEvents,
+  Found: Found,
   Feeds: Feeds,
   Identities: Identities,
   Invite: Invite,

@@ -14,13 +14,13 @@ import { shown } from './shared.js'
  */
 export function tasksRoutes(app, { broadcast, openExternal, remindersShown, showTasks, tasksOn }) {
   // Tasks (see tasks.js): the lists and every task, and making, changing, deleting and fetching them. A task made from
-  // mail carries `mail`, { messageId, accountId, subject, from, date }; one whose server alone knew its mail gets what the
-  // copy of mail on this Mac has of it.
+  // mail carries `mail`, { messageId, accountId, subject, from, address, date }; one whose server alone knew its mail, or
+  // made before the sender's address was kept, gets what the copy of mail on this Mac has of it.
   const withMail = (task) => {
-    if (!task?.mail || task.mail.subject) return task
+    if (!task?.mail || (task.mail.subject && task.mail.address)) return task
     for (const account of listAccounts()) {
       const found = cache.withMessageId(account.id, task.mail.messageId)
-      if (found) return { ...task, mail: { ...task.mail, accountId: account.id, subject: found.subject, from: found.from?.name || found.from?.address || null, date: found.date } }
+      if (found) return { ...task, mail: { ...task.mail, accountId: account.id, subject: found.subject, from: found.from?.name || found.from?.address || null, address: found.from?.address ?? null, date: found.date } }
     }
     return task
   }

@@ -491,7 +491,7 @@ describe('moving around', () => {
     server.settings = { sizes: { sidebar: 60 } }
     await start(server)
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
-    expect(railItem(/^People/)).toHaveAttribute('title', 'People  G P')
+    expect(railItem(/^People/)).toHaveAttribute('title', 'People  ⌘4')
   })
 
   it('hides the sidebar when dragged narrow, leaving the rail, unless dragged back before letting go', async () => {
@@ -756,7 +756,7 @@ describe('news from the server', () => {
 
   it('opens a notification’s message from a split, where the inbox’s own list has it', async () => {
     const server = await start(splitInbox())
-    press('2', { metaKey: true, code: 'Digit2' })
+    press('@', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
     clicked(server.mail.find((m) => m.messageId === '<lunch-3@test>')!)
     await opened('Re: Lunch on Friday?')

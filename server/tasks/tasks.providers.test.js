@@ -112,7 +112,7 @@ describe('Google Tasks', () => {
   })
 
   it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
-    expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, date: null })
+    expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, address: null, date: null })
   })
 
   it('makes, changes, makes a step of and deletes tasks in Google, a time on its day kept as the day', async () => {
