@@ -7,7 +7,7 @@ describe('Shortcuts', () => {
   it('lists the keys by what they are for', () => {
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Tasks', 'Go to', 'Search for'])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Tasks', 'People', 'Go to', 'Search for'])
     // The keys a line shows, each a key cap of its own.
     const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling
     const caps = (label: string) => [...keys(label)!.querySelectorAll('kbd')].map((k) => k.textContent)

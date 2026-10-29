@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, railItem, folderItems, openFolder, toasted } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, railItem, toasted } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
 
@@ -30,9 +30,9 @@ describe('feeds', () => {
     const feeds = within(document.querySelector<HTMLElement>('.section-rail')!).queryByRole('button', { name: /^Feeds/ })
     if (feeds && !screen.queryByRole('navigation', { name: 'Feeds' })) fireEvent.click(feeds)
   }
-  const feedRows = () => (toFeeds(), folderItems('Feeds'))
+  const feedRows = () => (toFeeds(), [...(screen.queryByRole('navigation', { name: 'Feeds' })?.querySelectorAll<HTMLElement>('.sidebar-list .item') ?? [])])
   const feedItems = () => feedRows().map((item) => item.textContent)
-  const openFeed = (folder: string) => (toFeeds(), openFolder('Feeds', folder))
+  const openFeed = (folder: string) => fireEvent.click(feedRows().find((item) => item.querySelector('.name')?.textContent === folder)!)
   const inFeeds = () => (toFeeds(), within(sidebar()!))
   const railNames = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
   /** The inbox, with feeds turned on in Settings, and none followed yet. */
@@ -51,14 +51,19 @@ describe('feeds', () => {
     await userEvent.type(palette, 'feed')
     expect(screen.queryByText('Subscribe to a feed')).toBeNull()
     await userEvent.type(palette, '{Enter}')
-    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
+    // They are turned on with the other sections; their own settings say so until they are.
+    expect(screen.getByRole('tab', { name: 'Sections' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Reading feeds' }))
     expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
-
+    fireEvent.click(screen.getByRole('button', { name: 'Turn them on' }))
+    expect(screen.getByRole('tab', { name: 'Sections' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true })
     await waitFor(() => expect(railNames()).toContain('Feeds'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Reading feeds' }))
     expect(screen.getByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(railNames()).not.toContain('Feeds'))
   })
@@ -70,7 +75,7 @@ describe('feeds', () => {
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(title()).toBe('Inbox'))
     expect(railNames()).not.toContain('Feeds')
@@ -82,7 +87,7 @@ describe('feeds', () => {
     expect(subjects()).not.toContain('New post')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
     // A line sets the views of every feed apart from the feeds.
-    const divider = sidebar()!.querySelector('.sidebar-feeds .feeds-divider')!
+    const divider = sidebar()!.querySelector('.feeds-divider')!
     expect(divider.previousElementSibling).toHaveTextContent('Starred')
     expect(divider.nextElementSibling).toHaveTextContent('A Blog')
     openFeed('A Blog')
@@ -189,6 +194,19 @@ describe('feeds', () => {
     expect(server.requests('POST feeds')[0].body).toEqual({ url: 'https://news.example/' })
     await waitFor(() => expect(title()).toBe('news.example'))
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'news.example'])
+  })
+
+  it('subscribes from the button at the head’s end, and with C, where Mail composes', async () => {
+    await start(feedsOn())
+    toFeeds()
+    const button = document.querySelector('header button.compose') as HTMLElement
+    expect(button).toHaveAccessibleName('Subscribe')
+    fireEvent.click(button)
+    expect(screen.getByRole('textbox', { name: 'Feed or site address' })).toBeInTheDocument()
+    press('Escape')
+    press('c')
+    expect(screen.getByRole('textbox', { name: 'Feed or site address' })).toBeInTheDocument()
+    expect(document.querySelector('.composer')).toBeNull()
   })
 
   it('says why a feed could not be subscribed to, and lets the address be changed', async () => {
@@ -420,14 +438,14 @@ describe('feeds', () => {
     expect(faces[1]!.textContent).toBe('P')
   })
 
-  it('makes a folder of feeds from the Feeds head’s menu, moves a feed into it from the feed’s, and folds it away', async () => {
+  it('makes a folder of feeds from the menu among them, moves a feed into it from the feed’s, and folds it away', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     await start(server)
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1', 'Plain']))
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
 
-    fireEvent.contextMenu(document.querySelector('.sidebar-feeds .account-head')!)
+    fireEvent.contextMenu(document.querySelector('.feed-tree')!)
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'New folder…', 'Subscribe to a feed…', 'Feed settings…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
     typeInPalette('Name of the new folder of feeds…', 'Reading')

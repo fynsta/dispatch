@@ -23,9 +23,20 @@
   margin-right: var(--s2);
 }
 
+/* The ways a section shows keep their size: the title and the search field give way first, then what fitting() takes out. */
+.section-head-controls {
+  flex: none;
+}
+
 .section-head-title:empty,
 .section-head-controls:empty {
   display: none;
+}
+
+/* What is done to the thing picked, and the search field, stand in the head as Mail's own do. */
+.section-head-actions,
+.section-head-search {
+  display: contents;
 }
 
 .section-head-heading {

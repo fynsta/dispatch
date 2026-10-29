@@ -9,10 +9,6 @@
   min-height: 0;
 }
 
-.tasks-find {
-  flex: 0 1 320px;
-}
-
 .tasks-body {
   flex: 1;
   min-height: 0;
@@ -329,23 +325,6 @@
   flex: none;
   margin-top: 2px;
   color: var(--faint);
-}
-
-/* The buttons over the tasks picked, as the toolbar is over a conversation. */
-.task-tools {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: var(--s2) var(--s4);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.task-tools-gap {
-  flex: 1;
 }
 
 .task-picked {

@@ -1,4 +1,4 @@
-import { Ellipsis, Search, Users, X } from 'lucide-react'
+import { Ellipsis, Users } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.js'
 import { displayName, type ContactGroup, type Correspondent } from '../api'
@@ -6,6 +6,7 @@ import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { Avatar } from '../mail/Reader'
 import { Empty } from '../components/EmptyArt'
+import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
 
 /** The contacts whose name, address or organisation has every word of `filter`, in the order they came. */
@@ -51,6 +52,11 @@ type Props = {
   shown: ContactsShown
   index: number
   field: RefObject<HTMLInputElement | null>
+  /** Whether the search is open, in the window's head, and the key that opens it. */
+  finding: boolean
+  findKey?: string
+  onFinding: (open: boolean) => void
+  onSearchAll?: (text: string) => void
   onFilter: (filter: string) => void
   onSelect: (index: number) => void
   /** ↵ or a double click: all mail with them. */
@@ -64,25 +70,23 @@ type Props = {
 
 /**
  * People: everyone you have mail with, the last you wrote with first, your saved contacts or your groups, as their
- * sidebar picks; the one picked shows in the person panel beside. Typing filters them by name, address and organisation,
+ * sidebar picks; the one picked shows in the person panel beside. Its search filters them by name, address and organisation,
  * and adds whom the company directories have for it.
  */
-export function Contacts({ contacts, filter, shown, index, field, onFilter, onSelect, onOpen, onWriteGroup, onMenu }: Props) {
+export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu }: Props) {
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
 
-  // In the field, ↑ and ↓ still go through the list, ↵ opens the one picked, and Esc clears the filter, then leaves the field.
+  // In the field, ↑ and ↓ still go through the list, and ↵ opens the one picked.
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (step && contacts?.length) onSelect(Math.min(Math.max(index + step, 0), contacts.length - 1))
-    else if (e.key === 'Enter' && contacts?.[index]) open(contacts[index])
-    else if (e.key === 'Escape') filter ? onFilter('') : e.currentTarget.blur()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
+    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) open(contacts[index])
+    else return false
+    return true
   }
   const open = (row: ContactRow) => (row.group ? onWriteGroup(row.group) : onOpen(row))
   const menu = (contact: ContactRow, i: number) => (e: MouseEvent<HTMLElement>) => {
@@ -105,17 +109,21 @@ export function Contacts({ contacts, filter, shown, index, field, onFilter, onSe
               ? tn(contacts.length, '{n} found', '{n} found')
               : tn(contacts.length, '{n} person', '{n} people'))
         }
-      >
-        <label className="search contacts-find">
-          <Search size={15} />
-          <input ref={field} aria-label={t('Find someone')} placeholder={t('Find someone by name, address or organisation')} value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
-          {filter && (
-            <button className="icon small" title={t('Clear the filter')} aria-label={t('Clear the filter')} onClick={() => (onFilter(''), field.current?.focus())}>
-              <X size={14} />
-            </button>
-          )}
-        </label>
-      </SectionHead>
+      />
+      {finding ? (
+        <FindField
+          text={filter}
+          onText={onFilter}
+          label={t('Search people')}
+          placeholder={t('Search people by name, address or organisation')}
+          field={field}
+          onKeyDown={onKey}
+          onClose={() => onFinding(false)}
+          onSearchAll={onSearchAll}
+        />
+      ) : (
+        <FindButton keys={findKey} onOpen={() => onFinding(true)} />
+      )}
       {!contacts ? (
         <div className="empty">
           <span className="spinner" />

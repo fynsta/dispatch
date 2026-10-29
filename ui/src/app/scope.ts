@@ -106,7 +106,7 @@ export type AppScope = {
   setTouring: Dispatch<SetStateAction<TourName | null>>
   show: (next: View) => void
   showOriginal: () => void
-  sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; addDismissed?: boolean }
+  sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
   sizeOf: (name: keyof Sizes) => number
   spamLabel: string
   squeezed: boolean

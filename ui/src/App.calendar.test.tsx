@@ -104,11 +104,11 @@ describe('the calendar', () => {
     expect(document.querySelector('.row')).toBeTruthy()
   })
 
-  it('lists the agenda with ⌘3, goes through events with J and K, and opens one with ↵', async () => {
+  it('lists the agenda with ⌘4, as its button comes last, goes through events with J and K, and opens one with ↵', async () => {
     await start()
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
     // J starts at the first event not yet over, whenever the test runs, and goes on from there.
     press('j')
@@ -132,7 +132,7 @@ describe('the calendar', () => {
   it('shows an event in full: where, the link to join, who comes and what it says', async () => {
     await start()
     go('c')
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
@@ -141,13 +141,21 @@ describe('the calendar', () => {
     expect(detail).toHaveTextContent('Team')
     expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Going')
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
+    // What is done to it stands in the window's head, as a conversation's does, and Close comes first.
+    const tools = screen.getByRole('toolbar', { name: 'Event' })
+    expect(tools.closest('header.top')).toBeTruthy()
+    expect(within(tools).getAllByRole('button')[0]).toHaveAccessibleName('Close')
+    // A guest shows in People.
+    fireEvent.click(within(detail).getByRole('button', { name: 'Anna' }))
+    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
   })
 
   it('shows the place of an event on a map when it is clicked', async () => {
     const server = await start()
     server.on('POST maps', () => ({}))
     go('c')
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
@@ -168,14 +176,14 @@ describe('the calendar', () => {
     expect(fromOf(2)).toBe(fromOf(0))
   })
 
-  it('shows the month with ⌘4, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
+  it('shows the month with M, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
     server.occurrences.push(occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'c2' }))
     await start(server)
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('4', { metaKey: true })
+    press('m')
     await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
     expect(document.querySelector('.section-head-heading')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
     const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
@@ -203,7 +211,7 @@ describe('the calendar', () => {
     await start(server)
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('4', { metaKey: true })
+    press('m')
     const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
     const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
     await waitFor(() => expect(cell(0).textContent).toContain('Yoga'))
@@ -222,7 +230,7 @@ describe('the calendar', () => {
   it('loads again when the server says the calendars changed', async () => {
     const server = await start()
     go('c')
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toHaveLength(4))
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
     emit({ type: 'calendar' })
@@ -232,7 +240,7 @@ describe('the calendar', () => {
   it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
     const server = await start()
     go('c')
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     await screen.findByRole('complementary', { name: 'Event' })
@@ -453,7 +461,7 @@ describe('making and changing events', () => {
   const openAgenda = async () => {
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    press('3', { metaKey: true })
+    press('4', { metaKey: true })
     await waitFor(() => expect(agendaRows()).toContain('Dentist'))
   }
   const pick = (summary: string) => fireEvent.click([...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes(summary))!)

@@ -86,8 +86,10 @@ export function useTasks({
   })
   // Moving a task and opening its conversation are the app's, which a task's menu offers wherever it shows.
   const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (tasks) => chooseTaskList(tasks), openMail: (mail) => openTaskMail(mail) }
-  // Tasks on their days in the calendar and the day beside the mail, unless Settings → Views leaves them out.
-  const calendarTasks = tasksOn && settings.calendarTasks !== false ? { data: taskData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
+  // Tasks on their days in the calendar and the day beside the mail, but those of the lists its sidebar unticks.
+  const leftOut = settings.calendarTasksHidden ?? []
+  const calendarData = useMemo(() => taskData && { ...taskData, tasks: taskData.tasks.filter((task) => !leftOut.includes(task.list)) }, [taskData, leftOut.join()])
+  const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   // The open tasks made from mail, by the mail's Message-ID: a conversation with one shows it.
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (t: Thread): Task | undefined => t.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
@@ -103,7 +105,7 @@ export function useTasks({
     setOverlay({ name: 'palette', commands: own.map((l) => ({ id: `list:${l.id}`, label: listName(l, all), group: computer(t('On this Mac')), swatch: listColor(l, all), run: () => onPick(l) })), placeholder })
   }
 
-  async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color'>>, done: string) {
+  async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color' | 'hidden'>>, done: string) {
     try {
       await call('PATCH /api/tasks/lists/:id', { id: list.id }, patch)
       await refreshTasks()
@@ -125,6 +127,10 @@ export function useTasks({
       typed: (to) => ({ id: 'name', ...named('Rename {list} to {name}', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
     })
   }
+
+  /** A list hidden, its tasks with it, or shown again, from its menu in the sidebar. */
+  const hideTaskList = (list: TaskList, hidden: boolean) =>
+    changeTaskList(list, { hidden }, hidden ? t('Hid {list}', { list: listName(list, all) }) : t('Showing {list}', { list: listName(list, all) }))
 
   /** A list renamed where it shows, in Lists' column. */
   const renameTaskListTo = (list: TaskList, name: string) => changeTaskList(list, { name }, t('Renamed {list} to {name}', { list: listName(list, all), name }))
@@ -189,9 +195,10 @@ export function useTasks({
         ? [
             { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameTaskList(list) },
             { id: 'menu:color', label: t('Color…'), group: '', run: () => colorTaskList(list) },
-            ...(more ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
           ]
         : []),
+      { id: 'menu:hide', label: list.hidden ? t('Show') : t('Hide'), group: '', run: () => hideTaskList(list, !list.hidden) },
+      ...(own && more ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
     ]
   }
 

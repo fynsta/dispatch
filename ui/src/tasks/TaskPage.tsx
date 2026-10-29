@@ -39,10 +39,11 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
 export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => !task.parent && lists.find((l) => l.id === task.list)?.keeps.important !== false)
 
 /**
- * The buttons over the tasks picked, as the toolbar is over a conversation: done, another day, star, another list,
- * repeat, remind, its conversation and delete, each with its key; those for one task alone where one is picked.
+ * What is done to the tasks picked, in the window's head as it is to a conversation: close, then done, another day,
+ * star, another list, repeat, remind, its conversation and delete, each with its key; those for one task alone where
+ * one is picked.
  */
-export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void }) {
+export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClose: () => void }) {
   const key = useKey()
   const one = tasks.length === 1 ? tasks[0] : null
   const list = one && lists.find((l) => l.id === one.list)
@@ -50,7 +51,9 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail }: { t
   const done = tasks.length > 0 && tasks.every((task) => task.done)
   const starred = tasks.length > 0 && tasks.every((task) => task.important)
   return (
-    <div className="task-tools" role="toolbar" aria-label={t('Task')}>
+    <>
+      <Action icon={<X size={18} />} label={t('Close')} keys="Esc" onClick={onClose} />
+      <span className="divider" />
       <Action icon={<Check size={18} />} label={done ? t('Not done') : t('Done')} keys={key('task-done')} disabled={!tasks.length} onClick={() => actions.toggleDone(tasks)} />
       <Action icon={<Clock size={18} />} label={t('Another day…')} keys={key('task-due')} disabled={!tasks.length} onClick={() => actions.pickDue(tasks)} />
       <Action icon={<Star size={18} className={starred ? 'star' : undefined} />} label={starred ? t('Unstar') : t('Star')} keys={key('task-important')} disabled={!starrable(tasks, lists)} onClick={() => actions.star(tasks, !starred)} />
@@ -58,9 +61,9 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail }: { t
       <Action icon={<Repeat size={18} />} label={t('Repeat…')} keys={key('task-repeat')} disabled={!own || list?.keeps.repeat === false} onClick={() => one && actions.pickRepeat(one)} />
       <Action icon={<Bell size={18} />} label={t('Remind…')} keys={key('task-remind')} disabled={!own || list?.keeps.reminder === false} onClick={() => one && actions.pickRemind(one)} />
       {one?.mail && <Action icon={<Mail size={18} />} label={t('Open the conversation')} keys={key('task-mail')} onClick={() => onOpenMail(one.mail!)} />}
-      <span className="task-tools-gap" />
+      <span className="divider" />
       <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('task-delete')} disabled={!tasks.length} onClick={() => actions.remove(tasks)} />
-    </div>
+    </>
   )
 }
 

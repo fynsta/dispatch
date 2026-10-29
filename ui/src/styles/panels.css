@@ -555,15 +555,6 @@
   min-height: 0;
 }
 
-.contacts-find {
-  flex: 0 1 320px;
-}
-
-.contacts-find input {
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-
 .contacts .list {
   flex: 1;
   min-height: 0;

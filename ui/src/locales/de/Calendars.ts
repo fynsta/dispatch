@@ -2,7 +2,7 @@ export default {
   'Calendar address': 'Kalenderadresse',
   'Subscribe to a calendar… its .ics or webcal:// address': 'Kalender abonnieren … seine .ics- oder webcal://-Adresse',
   'Fetching the calendar…': 'Kalender wird geladen …',
-  'Press Enter to subscribe. Its events show in the calendar, fetched every hour.': 'Drücke Enter zum Abonnieren. Seine Ereignisse erscheinen im Kalender und werden stündlich geladen.',
+  'Press Enter to subscribe.': 'Drücke Enter zum Abonnieren.',
   'Show {name}': '{name} einblenden',
   'Color of {name}': 'Farbe von {name}',
   'Name of {name}': 'Name von {name}',
@@ -13,8 +13,6 @@ export default {
   'Unsubscribe from {name}': '{name} abbestellen',
   'Close  Esc': 'Schließen  Esc',
   Calendars: 'Kalender',
-  'Accounts’ calendars refresh every five minutes, subscriptions every hour.':
-    'Kalender der Konten aktualisieren sich alle fünf Minuten, Abonnements stündlich.',
   'No calendars yet.': 'Noch keine Kalender.',
   'Stop showing its calendars': 'Seine Kalender nicht mehr zeigen',
   'Access its calendars': 'Auf seine Kalender zugreifen',

@@ -1,6 +1,6 @@
 export default {
-  'Find someone': 'Jemanden finden',
-  'Find someone by name, address or organisation': 'Jemanden nach Name, Adresse oder Organisation finden',
+  'Search people': 'Personen durchsuchen',
+  'Search people by name, address or organisation': 'Personen nach Name, Adresse oder Organisation durchsuchen',
   'Nobody matches.': 'Niemand passt.',
   'The people you write to show here.': 'Hier erscheinen die Personen, denen du schreibst.',
   People: 'Personen',
@@ -14,7 +14,6 @@ export default {
   '{n} person': '{n} Person',
   '{n} people': '{n} Personen',
   '{n} found': '{n} gefunden',
-  'Clear the filter': 'Filter leeren',
   'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gesichert sind',
   'No saved contacts yet.': 'Noch keine gesicherten Kontakte.',
   'Manage address books': 'Adressbücher verwalten',

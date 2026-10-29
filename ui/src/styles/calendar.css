@@ -488,19 +488,12 @@
   padding-inline: var(--s4);
 }
 
-.event-detail-tools {
+/* In the day panel, which has no head of its own, what is done to the event stands over it. */
+.event-detail > .actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 2px;
-  margin: 0 calc(-1 * var(--s2)) var(--s1) 0;
-}
-
-.event-detail-tools .icon {
-  color: var(--muted);
-}
-
-.event-detail-tools .icon:hover {
-  color: var(--fg);
+  margin: 0 0 var(--s2) calc(-1 * var(--s2));
 }
 
 /* What and when, beside a bar in the calendar's color. */
@@ -710,6 +703,19 @@
   white-space: nowrap;
 }
 
+button.attendee-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.attendee-name:hover {
+  text-decoration: underline;
+}
+
 .event-detail .attendee-answer {
   flex: none;
   color: var(--muted);
@@ -752,6 +758,15 @@
 
 .day-panel-head .spacer {
   flex: 1;
+}
+
+/* The day's name, as a section's title is in the head, a size down. */
+.day-panel-title {
+  margin: 0 0 0 var(--s1);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: var(--display-tracking);
+  white-space: nowrap;
 }
 
 .day-panel .all-day {

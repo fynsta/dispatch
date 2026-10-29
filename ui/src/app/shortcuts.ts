@@ -44,10 +44,11 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     shownPerson, splits, showSplit, saveSearch, search, lone, setOverlay, desktop, searchText, settings,
     openThread, step, extend, check, index, pickAll, setReading, targets, threads, reader, commandsRef, markDone,
     remove, spam, chooseFolder, chooseLabels, star, snooze, toggleRead, toggleMute, unsubscribe, openInBrowser,
-    reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print
+    reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds
   } = scope
   if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
   if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
+  if (id.startsWith('people-')) return people.actContacts(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
   // ⌘1 the inbox's own list, ⌘2 on its splits, while the list of an inbox they split shows.
   if (id.startsWith('split-')) {
@@ -79,8 +80,13 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       if (openThread && reader.current?.act('close-find')) return true
       if (lone) window.close()
       else if (openThread) setReading(false)
-      else if (search) closeSearch()
+      else if (search || searchText !== null) closeSearch()
       else return false
+      return true
+    // Esc in the calendar, once no event is open: the search field open over it.
+    case 'close-search':
+      if (!search && searchText === null) return false
+      closeSearch()
       return true
     case 'next-message':
     case 'previous-message':
@@ -142,8 +148,10 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'forward-all':
       forwardAll()
       return true
+    // C in the feeds subscribes to one, as their head's button does.
     case 'compose':
-      compose()
+      if (inFeeds && !openThread) setOverlay({ name: 'subscribe' })
+      else compose()
       return true
     case 'open-out':
     case 'fold-in':
@@ -161,6 +169,18 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'new-task':
       if (tasksOn) tasks.actions.create()
       return tasksOn
+    case 'new-contact':
+      if (settings.people === false) return false
+      people.newContact()
+      return true
+    // .: the menu of the conversation picked or read, under its row, else under the head.
+    case 'menu': {
+      const at = openThread ? threads.findIndex((t) => t.id === openThread.id) : index
+      if (!threads[at]) return false
+      const box = (document.querySelector('.row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
+      openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
+      return true
+    }
     case 'task':
       return tasks.taskFrom(targets()[0])
     case 'compose-window':
@@ -219,7 +239,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
 /** What the shortcuts take of App: what its hooks give, as they give it, and its own state and doings. */
 export type ShortcutScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'> &
   Pick<ReturnType<typeof useMailList>, 'openThread' | 'targets' | 'pickAll' | 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'> &
-  Pick<ReturnType<typeof useTriage>, 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe' | 'toggleMute' | 'spam' | 'openInBrowser'> &
+  Pick<ReturnType<typeof useTriage>, 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe' | 'toggleMute' | 'spam' | 'openInBrowser' | 'openRowMenu'> &
   Pick<ReturnType<typeof useMailFiles>, 'print'> &
   Pick<ReturnType<typeof useSearches>, 'splits' | 'showSplit' | 'saveSearch'> & {
   calendarOpen: boolean
@@ -254,4 +274,5 @@ export type ShortcutScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'for
   calendar: ReturnType<typeof useCalendar>
   tasks: ReturnType<typeof useTasks>
   people: ReturnType<typeof usePeople>
+  inFeeds: boolean
 }

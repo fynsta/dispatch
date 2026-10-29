@@ -14,24 +14,16 @@ import { computer, system } from '../platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
-/** The sections, in groups under a heading each, the first group's with none. */
+/** The sections, in groups under a heading each, the first group's with none; then one group for each of the rail's sections. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
   {
     sections: [
       { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
+      { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
+      { id: 'views', label: phrase('Sections'), icon: LayoutGrid },
       { id: 'notifications', label: phrase('Notifications'), icon: Bell },
       { id: 'appearance', label: phrase('Appearance'), icon: Palette },
       { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
-    ],
-  },
-  {
-    heading: phrase('Your accounts'),
-    sections: [
-      { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
-      { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
-      { id: 'booking', label: phrase('Booking'), icon: CalendarClock },
-      { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck },
-      { id: 'address-books', label: phrase('Address books'), icon: BookUser },
     ],
   },
   {
@@ -43,10 +35,18 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     ],
   },
   {
+    heading: phrase('Calendar'),
+    sections: [
+      { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
+      { id: 'booking', label: phrase('Booking'), icon: CalendarClock },
+    ],
+  },
+  { heading: phrase('Tasks'), sections: [{ id: 'tasks', label: phrase('Task lists'), icon: CircleCheck }] },
+  { heading: phrase('People'), sections: [{ id: 'address-books', label: phrase('Address books'), icon: BookUser }] },
+  { heading: phrase('Feeds'), sections: [{ id: 'feeds', label: phrase('Reading feeds'), icon: Rss }] },
+  {
     heading: phrase('More'),
     sections: [
-      { id: 'views', label: phrase('Views'), icon: LayoutGrid },
-      { id: 'feeds', label: phrase('Feeds'), icon: Rss },
       { id: 'ai', label: phrase('AI'), icon: Sparkles },
       { id: 'server', label: phrase('Dispatch server'), icon: Server },
       { id: 'advanced', label: phrase('Advanced'), icon: Wrench },
@@ -75,6 +75,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Play a sound'), section: 'notifications' },
   { label: phrase('Show a preview'), section: 'notifications', also: 'subject text privacy' },
   { label: phrase('VIPs'), section: 'notifications', also: 'important senders always notify' },
+  { label: phrase('Event reminders'), section: 'notifications', also: 'calendar alarm alert meeting starts' },
   { label: phrase('Tasks due today'), section: 'notifications', also: 'morning reminder' },
   { label: phrase('Theme'), section: 'appearance', also: 'light dark' },
   { label: phrase('Turn HTML mail dark in the dark theme'), section: 'appearance', also: 'dark mode' },
@@ -100,12 +101,11 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Send-as addresses'), section: 'identities', also: 'aliases identities from' },
   { label: phrase('Saved searches'), section: 'searches', also: 'filters' },
   { label: phrase('Splits of the inbox'), section: 'searches', also: 'split inbox tabs' },
-  { label: phrase('Calendar'), section: 'views', also: 'turn off' },
-  { label: phrase('Tasks in the calendar'), section: 'views', also: 'overdue due day reminders' },
-  { label: phrase('People'), section: 'views', also: 'contacts' },
-  { label: phrase('Blocked'), section: 'views', also: 'unblock' },
+  { label: phrase('Calendar'), section: 'views', also: 'turn off views rail' },
+  { label: phrase('People'), section: 'views', also: 'contacts turn off' },
+  { label: phrase('Feeds'), section: 'views', also: 'rss atom turn on' },
+  { label: phrase('Blocked'), section: 'address-books', also: 'unblock' },
   { label: phrase('Address books'), section: 'address-books', also: 'carddav ldap contacts google outlook icloud' },
-  { label: phrase('Feeds'), section: 'feeds', also: 'rss atom' },
   { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse' },
   { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read' },
   { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
@@ -714,6 +714,8 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             </Connection>
           )}
 
+          {settings.calendar !== false && <Switch label={t('Event reminders')} checked={notifications.events !== false} onChange={(events) => set({ events })} />}
+
           {settings.tasks !== false && (
             <>
               <Choice
@@ -870,67 +872,40 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 }
 
 /**
- * Calendar, Tasks and People, each of which can be turned off: off, they leave the sidebar, the palette and their
- * keys, and calendars and tasks are not fetched. Under People, the address books, and who is blocked, to unblock.
- * Feeds have a section of their own, Feeds.tsx's `FeedSettings`.
+ * The sections beside Mail, each turned on or off as the rail shows them: off, a section leaves the rail, the palette
+ * and its keys, and calendars, tasks and feeds are not fetched. Feeds are off until turned on; what they brought is
+ * kept for when they are on again.
  */
-export function ViewSettings({
-  settings,
-  onSave,
-  onManageCalendars,
-  onManageAddressBooks,
-  onUnblock,
-}: {
-  settings: Settings
-  onSave: (changes: Partial<Settings>) => void
-  onManageCalendars: () => void
-  onManageAddressBooks: () => void
-  onUnblock: (address: string) => void
-}) {
-  const blocked = Object.keys(settings.blocked ?? {}).sort()
+export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; onFeeds: (on: boolean) => void }) {
   return (
     <div className="views">
-      <h2>{t('Views')}</h2>
+      <h2>{t('Sections')}</h2>
       <Switch label={t('Calendar')} checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
-      <Hint>
-        {t('In the sidebar, the palette and beside the mail.')}{' '}
-        {settings.calendar !== false && (
-          <button className="link" onClick={onManageCalendars}>
-            {t('Manage calendars')}
-          </button>
-        )}
-      </Hint>
       <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>{t('In the sidebar, the palette and beside the mail.')}</Hint>
-      {settings.tasks !== false && settings.calendar !== false && (
-        <>
-          <Switch label={t('Tasks in the calendar')} checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
-          <Hint>{t('Each task on its day, above the hours, in the calendar and beside the mail; today also shows overdue ones.')}</Hint>
-        </>
-      )}
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
-      <Hint>
-        {t('Everyone you’ve written to and your contacts.')}{' '}
-        <button className="link" onClick={onManageAddressBooks}>
-          {t('Address books')}
-        </button>
-      </Hint>
-      {blocked.length > 0 && (
-        <div className="stacked">
-          <span>{t('Blocked')}</span>
-          <ul className="blocked">
-            {blocked.map((address) => (
-              <li key={address}>
-                <span>{address}</span>
-                <button className="ghost" onClick={() => onUnblock(address)}>
-                  {t('Unblock')}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Hint>{t('Their mail goes to Trash.')}</Hint>
-        </div>
-      )}
+      <Switch label={t('Feeds')} checked={settings.feeds === true} onChange={onFeeds} />
+    </div>
+  )
+}
+
+/** Who is blocked, to unblock: their mail goes to Trash. */
+export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
+  const blocked = Object.keys(settings.blocked ?? {}).sort()
+  if (!blocked.length) return null
+  return (
+    <div className="stacked">
+      <span>{t('Blocked')}</span>
+      <ul className="blocked">
+        {blocked.map((address) => (
+          <li key={address}>
+            <span>{address}</span>
+            <button className="ghost" onClick={() => onUnblock(address)}>
+              {t('Unblock')}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Hint>{t('Their mail goes to Trash.')}</Hint>
     </div>
   )
 }

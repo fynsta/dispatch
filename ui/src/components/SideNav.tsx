@@ -64,9 +64,9 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
 /** A row's icon that is a color, as a task list's. */
 export const ColorDot = ({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
 
-/** A row's icon that is a color ticked while it shows, as a calendar's. */
-export const CheckDot = ({ color, on }: { color: string; on: boolean }) => (
-  <span className="sidebar-check" style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
+/** A row's icon that is a color ticked while it shows, as a calendar's; round as a task's ring, for a list's tasks. */
+export const CheckDot = ({ color, on, round }: { color: string; on: boolean; round?: boolean }) => (
+  <span className={round ? 'sidebar-check sidebar-check-round' : 'sidebar-check'} style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
     {on && <Check size={10} strokeWidth={3} />}
   </span>
 )

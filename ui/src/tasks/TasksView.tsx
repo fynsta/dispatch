@@ -1,8 +1,9 @@
-import { CalendarDays, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Star, X } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Star } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import type { Account, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../api'
+import { FindButton, FindField } from '../components/FindField'
 import { Sash } from '../components/Sash'
-import { SectionHead } from '../components/SectionHead'
+import { HeadActions, SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
 import { dayKey, startOfDay } from '../calendar/calendar'
@@ -203,9 +204,9 @@ const EMPTY: Record<TaskMode, string> = {
 }
 
 /**
- * The Tasks view: a head that finds tasks by their words, the tasks shown in groups on the left, and on the right the
- * buttons over the tasks picked and the one picked on its page. Which way they show, and in Lists the list shown alone,
- * Tasks' sidebar picks.
+ * The Tasks view: in the window's head its title, what is done to the tasks picked and the search by their words; the
+ * tasks shown in groups on the left, and on the right the one picked on its page. Which way they show, and in Lists the
+ * list shown alone, Tasks' sidebar picks.
  */
 export const TasksView = forwardRef<
   TasksHandle,
@@ -228,8 +229,10 @@ export const TasksView = forwardRef<
     listMenu: (list: TaskList) => Command[]
     /** What sizes the list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
+    /** The words searched for in all mail and events, from the search, with ⌘↵. */
+    onSearchAll?: (text: string) => void
   }
->(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll }, ref) {
   const key = useKey()
   const [selected, setSelected] = useState<string | null>(null)
   // Tasks picked beside the one the keys are at, with X, ⇧J and ⇧K, ⌘A, or a click with ⌘ or ⇧.
@@ -271,6 +274,9 @@ export const TasksView = forwardRef<
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
+  // The page of the task picked, closed with Esc or its Close until another is picked or it is opened.
+  const [shut, setShut] = useState(false)
+  useEffect(() => setShut(false), [pickedId])
 
   // What the keys and buttons act on: the tasks picked, in their order, else the one the keys are at.
   const chosen = marked.size ? rows.filter((r) => marked.has(r.id)) : picked ? [picked] : []
@@ -365,7 +371,8 @@ export const TasksView = forwardRef<
         case 'task-previous':
           return move(-1), true
         case 'task-open':
-          titleField.current?.focus()
+          setShut(false)
+          setTimeout(() => titleField.current?.focus())
           return Boolean(task)
         case 'task-select':
           if (task) pick(task.id, 'add')
@@ -421,10 +428,12 @@ export const TasksView = forwardRef<
           setFinding((f) => f ?? '')
           setTimeout(() => findField.current?.focus())
           return true
+        // Esc: the tasks picked let go, then the search closed, then the task's page.
         case 'task-close':
           if (marked.size) return setMarked(new Set()), true
-          if (finding === null) return false
-          setFinding(null)
+          if (finding !== null) return setFinding(null), true
+          if (shut || !picked) return false
+          setShut(true)
           return true
         case 'tasks-today':
         case 'tasks-upcoming':
@@ -453,9 +462,9 @@ export const TasksView = forwardRef<
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
   // A list shown alone is headed by its name, as the sidebar picked it.
   const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
-  const heading = finding !== null ? t('Find') : alone ? listName(alone, accounts) : t(TASK_MODES.find((m) => m.mode === mode)!.label)
+  const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : t(TASK_MODES.find((m) => m.mode === mode)!.label)
   const subtitle =
-    finding !== null ? null
+    finding?.trim() ? tn(groups.reduce((n, g) => n + g.tasks.length + (g.done?.length ?? 0), 0), '{n} found', '{n} found')
     : mode === 'today' ? now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
     : mode === 'upcoming' ? t('from tomorrow')
     : mode === 'anytime' ? t('without a day')
@@ -474,7 +483,7 @@ export const TasksView = forwardRef<
       selected={task.id === pickedId}
       marked={marked.has(task.id)}
       onSelect={(how) => pick(task.id, how)}
-      onOpen={() => (pick(task.id, 'one'), done || setTimeout(() => titleField.current?.focus()))}
+      onOpen={() => (pick(task.id, 'one'), setShut(false), done || setTimeout(() => titleField.current?.focus()))}
       onToggle={() => actions.toggleDone(task)}
       onStar={() => actions.star([task], !task.important)}
       onMenu={(x, y) => setMenu({ task, x, y })}
@@ -484,32 +493,26 @@ export const TasksView = forwardRef<
 
   return (
     <div className="tasks-view">
-      <SectionHead title={heading} subtitle={subtitle}>
-        {finding !== null ? (
-          <label className="search tasks-find">
-            <Search size={15} />
-            <input
-              ref={findField}
-              autoFocus
-              aria-label={t('Find tasks')}
-              placeholder={t('Find tasks by their words')}
-              value={finding}
-              onChange={(e) => setFinding(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setFinding(null))
-                else if (e.key === 'Enter' || e.key === 'ArrowDown') (e.preventDefault(), e.currentTarget.blur())
-              }}
-            />
-            <button className="icon small" title={titled(t('Close'), 'Esc')} aria-label={t('Close')} onClick={() => setFinding(null)}>
-              <X size={14} />
-            </button>
-          </label>
-        ) : (
-          <button className="icon" title={titled(t('Find tasks'), key('task-find'))} aria-label={t('Find tasks')} onClick={() => (setFinding(''), setTimeout(() => findField.current?.focus()))}>
-            <Search size={16} />
-          </button>
-        )}
-      </SectionHead>
+      <SectionHead title={heading} subtitle={subtitle} />
+      {finding !== null ? (
+        <FindField
+          text={finding}
+          onText={setFinding}
+          label={t('Search tasks')}
+          placeholder={t('Search tasks by their words')}
+          field={findField}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === 'ArrowDown') && (e.currentTarget.blur(), true)}
+          onClose={() => setFinding(null)}
+          onSearchAll={onSearchAll}
+        />
+      ) : (
+        <FindButton keys={key('task-find')} onOpen={() => setFinding('')} />
+      )}
+      {chosen.length > 0 && !(shut && !marked.size) && (
+        <HeadActions label={t('Task')}>
+          <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} onClose={() => (marked.size ? setMarked(new Set()) : setShut(true))} />
+        </HeadActions>
+      )}
       {!data ? (
         <div className="empty">
           <span className="spinner" />
@@ -578,11 +581,10 @@ export const TasksView = forwardRef<
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
-            {chosen.length > 0 && <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} />}
             {chosen.length > 1 ? (
               <Picked tasks={chosen} />
             ) : (
-              picked && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
+              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
             )}
           </div>
         </div>

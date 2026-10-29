@@ -15,7 +15,7 @@ import { IdentitySettings } from '../settings/Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from '../settings/Mailbox'
 import { Confirm } from '../components/Confirm'
 import { Palette, type Command } from '../components/Palette'
-import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings } from '../settings/Settings'
+import { AdvancedSettings, AppearanceSettings, Blocked, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings } from '../settings/Settings'
 import { ServerSettings } from '../settings/ServerSettings'
 import { BookingSettings } from '../calendar/BookingSettings'
 import { ShortcutSettings } from '../settings/KeySettings'
@@ -263,7 +263,12 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'calendars' && (
             <CalendarSettings accounts={accounts} onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })} onChanged={() => (calendar.refreshCalendars(), refreshAccounts())} />
           )}
-          {overlay.section === 'address-books' && <AddressBookSettings accounts={accounts} onChanged={people.addressBooksChanged} />}
+          {overlay.section === 'address-books' && (
+            <>
+              <AddressBookSettings accounts={accounts} onChanged={people.addressBooksChanged} />
+              <Blocked settings={settings} onUnblock={(address) => people.unblockPerson(address)} />
+            </>
+          )}
           {overlay.section === 'tasks' && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
           {overlay.section === 'writing' && (
             <WritingSettings
@@ -278,18 +283,12 @@ function settingsOverlay(scope: AppOverlaysScope) {
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
-            <ViewSettings
-              settings={settings}
-              onSave={saveSettings}
-              onManageCalendars={() => openSettings('calendars')}
-              onManageAddressBooks={() => openSettings('address-books')}
-              onUnblock={(address) => people.unblockPerson(address)}
-            />
+            <ViewSettings settings={settings} onSave={saveSettings} onFeeds={feedOps.turnFeeds} />
           )}
           {overlay.section === 'feeds' && (
             <FeedSettings
               on={settings.feeds === true}
-              onTurn={feedOps.turnFeeds}
+              onSections={() => openSettings('views')}
               behind={settings.feedsBehind === true}
               browser={desktop.browser ?? null}
               order={settings.feedOrder ?? 'newest'}

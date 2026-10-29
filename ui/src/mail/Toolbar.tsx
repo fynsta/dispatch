@@ -1,5 +1,5 @@
 import { Check, Minus } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 
@@ -17,7 +17,7 @@ export function Action({
   keys?: string
   disabled?: boolean
   className?: string
-  onClick: () => void
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
     <button className={className ? `icon ${className}` : 'icon'} title={keys ? `${label}  ${keys}` : label} aria-label={label} disabled={disabled} onClick={onClick}>
@@ -56,11 +56,11 @@ const SEARCH_ROOM = 240
 export function fitting(top: HTMLElement | null) {
   if (!top || typeof ResizeObserver === 'undefined') return
   const overflows = () => {
-    // The search field, not a section's own field to find in, as People's.
-    const search = top.querySelector<HTMLElement>(':scope > .search')
+    const search = top.querySelector<HTMLElement>(':scope > .search, .section-head-search > .search')
     return (
       top.scrollWidth > top.clientWidth ||
-      [...top.querySelectorAll<HTMLElement>('.actions')].some((a) => a.scrollWidth > a.clientWidth) ||
+      // A section's title cut short, or its controls, count as the buttons do.
+      [...top.querySelectorAll<HTMLElement>('.actions, .section-head-heading, .section-head-controls')].some((a) => a.scrollWidth > a.clientWidth) ||
       Boolean(search && search.clientWidth < SEARCH_ROOM)
     )
   }

@@ -393,7 +393,13 @@ export default {
   Next: 'Nächste',
   'Hide person': 'Person ausblenden',
   'Show person': 'Person einblenden',
-  'Search, as in Gmail: from:, is:unread… or ? and words': 'Suchen wie in Gmail: from:, is:unread … oder ? und Wörter',
+  'Search mail, as in Gmail: from:, is:unread… or ? and words': 'E-Mails suchen wie in Gmail: from:, is:unread … oder ? und Wörter',
+  'Search events and mail': 'Ereignisse und E-Mails suchen',
+  'Search feeds': 'Feeds durchsuchen',
+  'Open its page': 'Seite öffnen',
+  'Hid {list}': '{list} ausgeblendet',
+  'Showing {list}': '{list} wird gezeigt',
+  'Hide': 'Ausblenden',
   Close: 'Schließen',
   'Open the selected conversation here': 'Ausgewählte Konversation hier öffnen',
   'Back, ahead': 'Zurück, vor',
@@ -549,10 +555,7 @@ export default {
   'Turn on Tasks': 'Aufgaben einschalten',
   'Task': 'Aufgabe',
   'Another day': 'Anderer Tag',
-  'Another list': 'Andere Liste',
   'Make a step': 'Zum Schritt machen',
-  'Its conversation': 'Ihre Konversation',
-  'Today, upcoming, anytime, lists': 'Heute, demnächst, irgendwann, Listen',
   'Clear recent searches': 'Letzte Suchen löschen',
   'Cleared recent searches': 'Letzte Suchen gelöscht',
   // Windows, in the app.
@@ -699,13 +702,13 @@ export default {
   'Press {enter} to search.':
     'Drück {enter}, um zu suchen.',
   '{key} keeps this search by a name, below the field. Save it now.': '{key} sichert diese Suche unter einem Namen, unter dem Feld. Sichere sie jetzt.',
-  'Click their picture, or press {key}, to write to them, find your mail with them, save or block them. Try it now.':
-    'Klick auf ihr Bild oder drück {key}, um ihnen zu schreiben, eure E-Mails zu finden, sie zu sichern oder zu blockieren. Probier es aus.',
+  'Click their picture to write to them, find your mail with them, save or block them. Try it now.':
+    'Klick auf ihr Bild, um ihnen zu schreiben, eure E-Mails zu finden, sie zu sichern oder zu blockieren. Probier es aus.',
   'No one here yet':
     'Noch niemand hier',
   'People fills up as you write to people. Add an address book to have your contacts here now.':
     'Personen füllt sich, während du Leuten schreibst. Füg ein Adressbuch hinzu, um deine Kontakte gleich hier zu haben.',
-  '{key} finds someone by name, address or organisation. Try it now.': '{key} findet jemanden nach Name, Adresse oder Organisation. Probier es jetzt.',
+  '{key} searches people by name, address or organisation. Try it now.': '{key} durchsucht Personen nach Name, Adresse oder Organisation. Probier es jetzt.',
   'A conversation opens in place of the list, to its right, or below it. Try another now.': 'Eine Konversation öffnet sich anstelle der Liste, rechts davon oder darunter. Probier jetzt eine andere Art.',
   'Drag this edge to resize the panel; double-click it to reset. Drag it now.': 'Zieh diesen Rand, um die Größe zu ändern; ein Doppelklick setzt sie zurück. Zieh ihn jetzt.',
   'Right-click your folder → Color…, or {key} → Folder color. Color it now.': 'Rechtsklick auf deinen Ordner → Farbe …, oder {key} → Ordnerfarbe. Färb ihn jetzt.',

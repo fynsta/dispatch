@@ -10,7 +10,7 @@ import type { AppScope } from './scope'
 /** The sidebar of the section shown: Mail's accounts and folders, the calendar's month and calendars, Tasks' ways and lists, People's, or the feeds. */
 export function sectionSidebar(scope: AppScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
-  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, desktop, notify } = scope.data
+  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, desktop, notify, settings, saveSettings } = scope.data
   const { setOverlay, openSettings } = scope.screen
   const { view } = scope.looking
   const { takesThreads, dropThreads } = scope.triage
@@ -37,6 +37,12 @@ export function sectionSidebar(scope: AppScope) {
           onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
           onManage={() => openSettings('calendars')}
           onHide={toggleSidebar}
+          taskLists={tasks.tasksOn ? tasks.taskData?.lists : undefined}
+          tasksHidden={settings.calendarTasksHidden}
+          onTasksShown={(list, shown) => {
+            const hidden = (settings.calendarTasksHidden ?? []).filter((id) => id !== list.id)
+            saveSettings({ calendarTasksHidden: shown ? hidden : [...hidden, list.id] })
+          }}
         />
       )
     case 'tasks':
@@ -60,7 +66,17 @@ export function sectionSidebar(scope: AppScope) {
         />
       )
     case 'people':
-      return <PeopleSidebar shown={people.contactsShown} onShow={people.showContacts} onNewGroup={people.newGroup} onManage={() => openSettings('address-books')} onHide={toggleSidebar} />
+      return (
+        <PeopleSidebar
+          shown={people.contactsShown}
+          groups={people.groups ?? []}
+          groupShown={people.groupShown}
+          onShow={people.showContacts}
+          onNewGroup={people.newGroup}
+          onManage={() => openSettings('address-books')}
+          onHide={toggleSidebar}
+        />
+      )
     case 'feeds':
       return (
         <FeedsSidebar
@@ -89,8 +105,6 @@ export function sectionSidebar(scope: AppScope) {
           drafts={draftCounts}
           view={splitsShown === 'sidebar' ? view : inboxView}
           together={together}
-          addLine={!together && !sidebar.addDismissed}
-          onDismissAdd={() => saveSidebar({ addDismissed: true })}
           collapsed={collapsed}
           folderOrder={sidebar.folders ?? {}}
           onView={show}
@@ -108,6 +122,7 @@ export function sectionSidebar(scope: AppScope) {
               : undefined
           }
           onAdd={() => openSettings('accounts', { name: 'email' })}
+          onManage={() => openSettings('accounts')}
           onHide={toggleSidebar}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}

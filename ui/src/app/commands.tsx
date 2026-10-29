@@ -8,12 +8,13 @@ import { copyCode } from '../mail/Code'
 import { folderName, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
+import { SECTIONS } from './sections'
 import { timeOf } from './shared'
 import type { AppScope } from './scope'
 
-/** The commands for what shows and what is picked, each with its group, keys and what it does. */
+/** The commands for what shows and what is picked, each with its group, keys and what it does; the section shown's first. */
 export function appCommands(scope: AppScope): Command[] {
-  return withWords([
+  const all = [
     ...writingCommands(scope),
     ...planningCommands(scope),
     ...conversationCommands(scope),
@@ -24,7 +25,10 @@ export function appCommands(scope: AppScope): Command[] {
     ...helpCommands(scope),
     ...pendingCommands(scope),
     ...goToCommands(scope),
-  ])
+  ]
+  const section = SECTIONS.find((s) => s.id === scope.section)!
+  const own = section.id === 'mail' ? null : t(section.label)
+  return withWords(own ? [...all.filter((c) => c.group === own), ...all.filter((c) => c.group !== own)] : all)
 }
 
 /** Composing, dictating, and the windows. */
@@ -227,7 +231,7 @@ function feedAndAiCommands(scope: AppScope): Command[] {
           { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
           ...feedOps.commands(),
         ]
-      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('feeds') }]),
+      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),
     // Off, AI's commands give way to the one that turns it on.
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)

@@ -10,6 +10,8 @@ import { filterContacts, groupRows } from './Contacts'
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
 const self = { name: 'Me', address: 'me@example.com' }
+/** People's search, in the window's head: / opens it where it is closed. */
+const findField = () => screen.queryByRole('textbox', { name: 'Search people' }) ?? (fireEvent.keyDown(window, { key: '/' }), screen.getByRole('textbox', { name: 'Search people' }))
 
 const contact = (c: Partial<Correspondent> & { address: string }): Correspondent => ({
   name: '',
@@ -93,8 +95,11 @@ describe('contacts', () => {
     const server = await start()
     await openContacts()
     press('/')
-    const field = screen.getByRole('textbox', { name: 'Find someone' })
+    const field = findField()
     expect(document.activeElement).toBe(field)
+    // In the window's head, where Mail's is, and the only search there.
+    expect(field.closest('header.top')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Search' })).toBeNull()
     fireEvent.change(field, { target: { value: 'acme' } })
     expect(rows()).toEqual(['Anna Schmidt'])
     fireEvent.change(field, { target: { value: 'nobody' } })
@@ -134,7 +139,10 @@ describe('contacts', () => {
     press('Escape')
     expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
-    fireEvent.click(within(panel()!).getByRole('button', { name: /^Write/ }))
+    // What is done to the one picked is in the window's head, as for a task or an event.
+    const tools = screen.getByRole('toolbar', { name: 'Ben Okafor' })
+    expect(tools.closest('header.top')).toBeTruthy()
+    fireEvent.click(within(tools).getByRole('button', { name: /^Write/ }))
     await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@gmail.com>'))
   })
 
@@ -147,12 +155,15 @@ describe('contacts', () => {
     expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
   })
 
-  it('searches all mail from the search at the top, as from the calendar', async () => {
+  it('searches all mail for the words of its search with ⌘↵, as Tasks do', async () => {
     const server = await start()
     await openContacts()
     fireEvent.click(within(document.querySelector('header') as HTMLElement).getByRole('button', { name: /^Search/ }))
-    await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'hello{Enter}')
+    const field = screen.getByRole('textbox', { name: 'Search people' })
+    fireEvent.change(field, { target: { value: 'hello' } })
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
+    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('hello')
     expect(document.querySelector('.contacts')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
   })
@@ -204,6 +215,25 @@ describe('groups', () => {
     await waitFor(() =>
       expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@acme.example', 'treasurer@club.example']),
     )
+  })
+
+  it('lists each group by its name in the sidebar, to show it alone, and ⌘1 to ⌘3 go through Everyone, Saved and Groups', async () => {
+    await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
+    await openContacts()
+    const sidebar = screen.getByRole('navigation', { name: 'People' })
+    await waitFor(() => expect(within(sidebar).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
+    fireEvent.click(within(sidebar).getByRole('button', { name: /^Family/ }))
+    await waitFor(() => expect(rows()).toEqual(['Family', 'Ben Okafor']))
+    press('3', { metaKey: true })
+    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
+    press('2', { metaKey: true })
+    await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
+  })
+
+  it('makes a new contact from anywhere with ⇧P', async () => {
+    await start()
+    press('P', { shiftKey: true })
+    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
   })
 
   it('puts someone in a group, takes a member out, and makes a new one, where Google keeps them', async () => {
@@ -367,7 +397,7 @@ describe('a new contact', () => {
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
     press('/')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'Lea Vogel' } })
+    fireEvent.change(findField(), { target: { value: 'Lea Vogel' } })
     expect(screen.getByText('Nobody matches.')).toBeTruthy()
     fireEvent.click(document.querySelector('header button.compose')!)
     expect(within(sheet()).getByLabelText('Name')).toHaveValue('Lea Vogel')
@@ -391,7 +421,7 @@ describe('a new contact', () => {
     })
     await openContacts()
     press('/')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'lea@vogel.example' } })
+    fireEvent.change(findField(), { target: { value: 'lea@vogel.example' } })
     fireEvent.click(document.querySelector('header button.compose')!)
     expect(within(sheet()).getByLabelText('Address')).toHaveValue('lea@vogel.example')
     expect(within(sheet()).getByLabelText('Name')).toHaveValue('')
@@ -455,7 +485,7 @@ describe('address books', () => {
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toHaveLength(3))
     press('/')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'kra' } })
+    fireEvent.change(findField(), { target: { value: 'kra' } })
     await waitFor(() => expect(rows()).toEqual(['Lena Kraus']))
     expect(server.requests('GET directory').at(-1)!.params.get('q')).toBe('kra')
     expect(document.querySelector('.row.contact .place')?.textContent).toBe('Engineer · Example GmbH')
@@ -473,7 +503,7 @@ describe('address books', () => {
     const server = await start({}, [me], (server) => server.on('GET address-books', () => [icloud]))
     await openContacts()
     press('/')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'kra' } })
+    fireEvent.change(findField(), { target: { value: 'kra' } })
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(server.requests('GET directory')).toEqual([])
   })
@@ -558,7 +588,7 @@ describe('turning Calendar and People off', () => {
     expect(screen.getByText('Turn on the calendar')).toBeTruthy()
 
     fireEvent.click(screen.getByText('Turn on People'))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Views' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Sections' })).toBeTruthy())
     fireEvent.click(screen.getByRole('switch', { name: 'People' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))
     await waitFor(() => expect(sidebar()).toContain('People'))

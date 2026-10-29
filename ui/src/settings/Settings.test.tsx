@@ -158,10 +158,10 @@ describe('the settings file', () => {
   })
 })
 
-describe('Settings search of Views', () => {
-  it('finds Tasks in the calendar, in Views', () => {
-    expect(findSettings('tasks in the calendar')[0]).toMatchObject({ label: 'Tasks in the calendar', section: 'views' })
-    expect(findSettings('overdue').map((e) => e.label)).toContain('Tasks in the calendar')
+describe('Settings search of the sections', () => {
+  it('finds feeds turned on in Sections, with the others, and who is blocked under Address books', () => {
+    expect(findSettings('rss')[0]).toMatchObject({ label: 'Feeds', section: 'views' })
+    expect(findSettings('unblock')[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
   })
 })
 

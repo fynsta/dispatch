@@ -16,6 +16,8 @@ export default {
   Cancelled: 'Abgesagt',
   'Remove from calendar': 'Aus dem Kalender entfernen',
   Edit: 'Bearbeiten',
+  Duplicate: 'Duplizieren',
+  'Show in People': 'In Personen zeigen',
   Delete: 'Löschen',
   'Going?': 'Teilnehmen?',
   Yes: 'Ja',

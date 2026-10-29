@@ -2,7 +2,7 @@ import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
-import { Connection, LineSwitch, Offer } from '../settings/Connections'
+import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
@@ -60,7 +60,7 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
               {error}
             </div>
           ) : (
-            <div className="palette-item muted">{t('Press Enter to subscribe. Its events show in the calendar, fetched every hour.')}</div>
+            <div className="palette-item muted">{t('Press Enter to subscribe.')}</div>
           )}
         </div>
       </form>
@@ -179,11 +179,6 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
             <Trash2 size={15} />
           </button>
         ))}
-      <LineSwitch
-        label={t('Show {name}', { name: calendar.name })}
-        checked={!calendar.hidden}
-        onChange={(checked) => run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { hidden: !checked }))}
-      />
     </div>
   )
 
@@ -197,7 +192,6 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
   return (
     <div className="calendars connections">
       <h2>{t('Calendars')}</h2>
-      <p className="muted small">{t('Accounts’ calendars refresh every five minutes, subscriptions every hour.')}</p>
       {calendars === null && !error && <span className="spinner" />}
 
       {shown.map((account) => {
@@ -255,6 +249,11 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
       </Connection>
 
       {error && <div className="error">{error}</div>}
+      <div className="feed-actions">
+        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => call('POST /api/calendars/refresh', {}))}>
+          <RotateCw size={15} /> {t('Fetch all again')}
+        </button>
+      </div>
     </div>
   )
 }

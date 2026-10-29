@@ -123,6 +123,12 @@ export function appNavigation(scope: AppNavigationScope) {
     if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
   }
 
+  /** ⌘↵ in a section's own search: the words searched for in all mail and events, shown in the field there. */
+  function searchAll(query: string) {
+    setSearchText(query)
+    searchTyped(query)
+  }
+
   const short = (a: Account) => shortName(a, accounts ?? [])
 
   /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
@@ -132,7 +138,7 @@ export function appNavigation(scope: AppNavigationScope) {
     const at = inboxes.findIndex((v) => v.account === view.account)
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
-  return { showLabel, dismissWarning, goTo, openSection, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, short, cycleInbox }
+  return { showLabel, dismissWarning, goTo, openSection, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, searchAll, short, cycleInbox }
 }
 
 export type AppNavigationScope = {

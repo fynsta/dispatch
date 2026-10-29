@@ -68,9 +68,6 @@ type Props = {
   view: View
   /** Whether All accounts shows, above the accounts: with more than one, unless Settings → Appearance says not. */
   together: boolean
-  /** Without All accounts, whose head has a + for it, whether Add account heads the list, until its × dismisses it. */
-  addLine: boolean
-  onDismissAdd: () => void
   /** The accounts whose folders are folded away. */
   collapsed: string[]
   /** The order folders were dragged into, by account ID. */
@@ -83,6 +80,8 @@ type Props = {
   /** What a right-click on an account's folder, or with no path on the account, offers. */
   folderMenu?: (accountId: string, path?: string) => Command[]
   onAdd: () => void
+  /** The accounts' settings, from the sidebar's foot. */
+  onManage: () => void
   onHide: () => void
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
@@ -99,7 +98,7 @@ type Props = {
 
 /**
  * Mail's sidebar, the accounts as in Outlook: All accounts, their inboxes and other folders together, then each account
- * with its folders, both in the order they are dragged into.
+ * with its folders, both in the order they are dragged into; at its foot, adding an account and the accounts' settings.
  */
 export function Sidebar({
   accounts,
@@ -111,8 +110,6 @@ export function Sidebar({
   onOffline,
   view,
   together,
-  addLine,
-  onDismissAdd,
   collapsed,
   folderOrder,
   onView,
@@ -122,6 +119,7 @@ export function Sidebar({
   onSettings,
   folderMenu,
   onAdd,
+  onManage,
   onHide,
   conversations,
   newWindow,
@@ -273,18 +271,18 @@ export function Sidebar({
   }
 
   return (
-    <SideNav label={t('Accounts')} hideKey={key('sidebar')} onHide={onHide} {...nowhere}>
-        {addLine && (
-          <div className="sidebar-add">
-            <button className="item" onClick={onAdd}>
-              <Plus size={15} />
-              <span className="name">{t('Add account')}</span>
-            </button>
-            <button className="icon small" title={shown(t('Hide this; ⌘K → Add account still adds one'))} aria-label={t('Hide Add account')} onClick={onDismissAdd}>
-              <X size={13} />
-            </button>
-          </div>
-        )}
+    <SideNav
+      label={t('Accounts')}
+      hideKey={key('sidebar')}
+      onHide={onHide}
+      foot={
+        <>
+          <NavItem icon={Plus} label={t('Add account')} onClick={onAdd} />
+          <NavItem icon={Settings2} label={t('Manage accounts')} onClick={onManage} />
+        </>
+      }
+      {...nowhere}
+    >
         {together && (
           <NavGroup
             className="sidebar-together"
@@ -297,7 +295,6 @@ export function Sidebar({
             open={!collapsed.includes(ALL_ACCOUNTS)}
             onToggle={() => onCollapse(ALL_ACCOUNTS)}
             count={total}
-            actions={<AddAccount onAdd={onAdd} />}
           >
             {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
               role === 'inbox'
@@ -366,12 +363,6 @@ function sharedTitle(f: Folder) {
   const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')
   return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
 }
-
-const AddAccount = ({ onAdd }: { onAdd: () => void }) => (
-  <button className="icon small" title={t('Add account')} aria-label={t('Add account')} onClick={onAdd}>
-    <Plus size={13} />
-  </button>
-)
 
 /**
  * By an account whose server can't be reached, or that is still doing what was done offline, with on hover what that

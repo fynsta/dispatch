@@ -13,14 +13,13 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 }
 
 /**
- * Settings → Feeds: whether there are feeds at all, off until turned on; and once on, the order items list in, what a
- * click on one does, where their pages open, and following feeds, or bringing them from another reader's OPML file and
- * taking them to one. Each feed is renamed, moved, fetched or unsubscribed from with a right-click in the sidebar. Off,
- * they leave the sidebar and the palette and are not fetched, but what they brought is kept for when they are on again.
+ * Settings → Feeds, once Sections has turned them on: the order items list in, what a click on one does, where their
+ * pages open, and following feeds, or bringing them from another reader's OPML file and taking them to one. Each feed is
+ * renamed, moved, fetched or unsubscribed from with a right-click in the sidebar.
  */
 export function FeedSettings({
   on,
-  onTurn,
+  onSections,
   behind,
   onBehind,
   browser,
@@ -31,8 +30,9 @@ export function FeedSettings({
   onSubscribe,
   onChanged,
 }: {
+  /** Whether there are feeds, which Settings → Sections turns on with the other sections. */
   on: boolean
-  onTurn: (on: boolean) => void
+  onSections: () => void
   /** Whether items' pages open behind Dispatch; without `onBehind`, as outside the Mac app, there is no choosing. */
   behind: boolean
   onBehind?: (behind: boolean) => void
@@ -50,8 +50,16 @@ export function FeedSettings({
   return (
     <div className="feeds">
       <h2>{t('Feeds')}</h2>
-      <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
-      <Hint>{t('Read items go after a month unless starred.')}</Hint>
+      {on ? (
+        <Hint>{t('Read items go after a month unless starred.')}</Hint>
+      ) : (
+        <Hint>
+          {t('Feeds are off.')}{' '}
+          <button className="link" onClick={onSections}>
+            {t('Turn them on')}
+          </button>
+        </Hint>
+      )}
       {on && (
         <>
           <Choice

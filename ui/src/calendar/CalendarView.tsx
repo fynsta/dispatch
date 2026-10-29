@@ -288,8 +288,10 @@ export const CalendarView = forwardRef<
     tasks?: CalendarTasks
     /** What sizes the event opened beside the calendar by its edge (see `sash` in App). */
     eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
+    /** A guest of an event, shown in People. */
+    onPerson?: (address: string) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash }, ref) {
+>(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash, onPerson }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -564,7 +566,7 @@ export const CalendarView = forwardRef<
           )}
           {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} />}
+          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}

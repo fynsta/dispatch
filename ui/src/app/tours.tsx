@@ -477,7 +477,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
     {
       target: 'aside.person .profile',
       title: t('What to do with them'),
-      text: keyed(tx('Click their picture, or press {key}, to write to them, find your mail with them, save or block them. Try it now.', { key: kb('person-menu') })),
+      text: t('Click their picture to write to them, find your mail with them, save or block them. Try it now.'),
       optional: true,
       watch: () => () => Boolean(document.querySelector('.context-menu')),
     },
@@ -503,8 +503,8 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
           // Left out while People has no one to find.
           {
             target: '.contacts .list',
-            title: t('Find someone'),
-            text: keyed(tx('{key} finds someone by name, address or organisation. Try it now.', { key: kb('search') })),
+            title: t('Search people'),
+            text: keyed(tx('{key} searches people by name, address or organisation. Try it now.', { key: kb('people-search') })),
             optional: true,
             watch: () => () => live.contactFilter().trim() !== '',
           },

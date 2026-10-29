@@ -12,14 +12,14 @@ import { mac, system } from './platform'
  * writes a key as the system says it, Ctrl+K for ⌘K.
  */
 
-/** Where a shortcut works: the list of mail, a conversation being read, the calendar, or Tasks. */
-export type Place = 'list' | 'reading' | 'calendar' | 'tasks'
+/** Where a shortcut works: the list of mail, a conversation being read, the calendar, Tasks or People. */
+export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
 export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[] }
 /** The keys of every shortcut, by its ID. */
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
-const ANYWHERE: Place[] = ['list', 'reading', 'calendar', 'tasks']
+const ANYWHERE: Place[] = ['list', 'reading', 'calendar', 'tasks', 'people']
 const shortcut = (group: string, places: Place[]) => (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys })
 
 const move = shortcut(phrase('Move around'), MAIL)
@@ -29,6 +29,7 @@ const act = shortcut(phrase('Act'), MAIL)
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
 const calendar = shortcut(phrase('Calendar'), ['calendar'])
 const tasks = shortcut(phrase('Tasks'), ['tasks'])
+const people = shortcut(phrase('People'), ['people'])
 const more = shortcut(phrase('More'), MAIL)
 
 // Their labels and groups are in English; `t` gives them in the language shown, where they show.
@@ -52,7 +53,7 @@ export const SHORTCUTS: Shortcut[] = [
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
   reading('recipients', phrase('Show all recipients, reading'), '⇧R'),
   reading('find-in', phrase('Find in the conversation, reading'), '⌘F'),
-  // In Tasks, / finds tasks.
+  // In Tasks and People, / searches what they list.
   shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),
   // Ctrl with the Windows key is the system's, so it is Ctrl+Shift+S there.
@@ -61,9 +62,11 @@ export const SHORTCUTS: Shortcut[] = [
   move('person-into', phrase('Into the person panel, and out'), '⇧I'),
   move('person-previous', phrase('Previous person'), '['),
   move('person-next', phrase('Next person'), ']'),
-  move('person-menu', phrase('What to do with the person shown'), '.'),
+  // . is for what is picked, as in Tasks and People; in the person panel, after ⇧I, it is for the person.
+  move('person-menu', phrase('What to do with the person shown')),
+  move('menu', phrase('What to do with a conversation'), '.'),
   move('day-panel', phrase('Show / hide the day'), 'D'),
-  // The tabs of an inbox searches split: its own list, then each split, as ⌘1 to ⌘4 go through Calendar's and Tasks' views.
+  // The tabs of an inbox searches split: its own list, then each split, as ⌘1 on go through each section's views.
   ...[
     phrase('Inbox tab'),
     phrase('Second tab'),
@@ -97,6 +100,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('compose', phrase('Compose'), 'C'),
   shortcut(phrase('Act'), ANYWHERE)('new-event', phrase('New event'), 'B'),
   shortcut(phrase('Act'), ANYWHERE)('new-task', phrase('New task'), '⇧T'),
+  shortcut(phrase('Act'), ANYWHERE)('new-contact', phrase('New contact'), '⇧P'),
   act('task', phrase('Task from this conversation'), 'T'),
   shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
@@ -131,14 +135,14 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-close', phrase('Close an event'), 'U'),
   calendar('calendar-day', phrase('Day'), 'D', '⌘1'),
   calendar('calendar-week', phrase('Week'), 'W', '⌘2'),
-  calendar('calendar-month', phrase('Month'), '⌘4'),
-  calendar('calendar-agenda', phrase('Agenda'), 'A', '⌘3'),
+  calendar('calendar-month', phrase('Month'), 'M', '⌘3'),
+  calendar('calendar-agenda', phrase('Agenda'), 'A', '⌘4'),
   calendar('calendar-new', phrase('New event'), 'C'),
   calendar('calendar-edit', phrase('Edit an event'), 'E'),
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
   calendar('calendar-duplicate', phrase('Duplicate an event'), '⌘D'),
   calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
-  calendar('calendar-maybe', phrase('Going: Maybe'), 'M'),
+  calendar('calendar-maybe', phrase('Going: Maybe'), '⇧M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),
 
   tasks('task-next', phrase('Next task'), 'J'),
@@ -157,16 +161,28 @@ export const SHORTCUTS: Shortcut[] = [
   tasks('task-delete', phrase('Delete a task'), '#', '⌘⌫'),
   tasks('task-mail', phrase('Open its conversation'), '⇧O'),
   tasks('task-menu', phrase('What to do with a task'), '.'),
+  tasks('task-close', phrase('Close a task'), 'U'),
   tasks('task-new', phrase('New task here'), 'C'),
   tasks('task-up', phrase('Move a task up'), '⌥↑'),
   tasks('task-down', phrase('Move a task down'), '⌥↓'),
-  tasks('task-find', phrase('Find tasks'), '/'),
+  tasks('task-find', phrase('Search tasks'), '/'),
+  // In the sidebar's order.
   tasks('tasks-today', phrase('Today'), '⌘1'),
   tasks('tasks-upcoming', phrase('Upcoming'), '⌘2'),
   tasks('tasks-anytime', phrase('Anytime'), '⌘3'),
-  tasks('tasks-lists', phrase('Lists'), '⌘4'),
-  tasks('tasks-starred', phrase('Starred'), '⌘5'),
-  tasks('tasks-done', phrase('Done'), '⌘6'),
+  tasks('tasks-starred', phrase('Starred'), '⌘4'),
+  tasks('tasks-done', phrase('Done'), '⌘5'),
+  tasks('tasks-lists', phrase('All lists'), '⌘6'),
+
+  people('people-next', phrase('Next person'), 'J'),
+  people('people-previous', phrase('Previous person'), 'K'),
+  people('people-open', phrase('All mail with them, or write to a group'), 'O'),
+  people('people-new', phrase('New contact here'), 'C'),
+  people('people-menu', phrase('What to do with a person'), '.'),
+  people('people-search', phrase('Search people'), '/'),
+  people('people-all', phrase('Everyone'), '⌘1'),
+  people('people-saved', phrase('Saved'), '⌘2'),
+  people('people-groups', phrase('Groups'), '⌘3'),
 
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),
@@ -190,6 +206,7 @@ export const FIXED: Record<Place, Record<string, string>> = {
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
   tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open', Tab: 'task-step' },
+  people: { '↓': 'people-next', '↑': 'people-previous', '↵': 'people-open' },
 }
 /**
  * Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, ⌘+, ⌘− and ⌘0 zoom

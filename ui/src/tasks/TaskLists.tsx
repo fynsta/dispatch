@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { Connection, LineSwitch, Offer } from '../settings/Connections'
+import { Connection, Offer } from '../settings/Connections'
 import { accountName, call, type Account, type TaskList } from '../api'
 import { t } from '../i18n'
 import { computer, mac } from '../platform'
@@ -91,11 +91,6 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
           </span>
         )}
       </div>
-      <LineSwitch
-        label={t('Show {name}', { name: nameOf(list) })}
-        checked={!list.hidden}
-        onChange={(checked) => run(list.id, () => call('PATCH /api/tasks/lists/:id', { id: list.id }, { hidden: !checked }))}
-      />
     </div>
   )
 
@@ -104,7 +99,6 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   return (
     <div className="calendars connections">
       <h2>{t('Tasks')}</h2>
-      <p className="muted small">{t('Accounts’ lists refresh every five minutes; your changes go to them.')}</p>
       {lists === null && !error && <span className="spinner" />}
 
       {shown.map((account) => {
@@ -182,7 +176,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
             {lists && !fromReminders.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
           </>
         ) : (
-          <Offer text={t('Your lists from Reminders, which iCloud syncs with your iPhone. macOS asks once whether Dispatch may see them.')}>
+          <Offer text={t('Your lists from Reminders. macOS asks once whether Dispatch may see them.')}>
             <button className="ghost" disabled={busy !== null} onClick={showReminders}>
               <CircleCheck size={15} /> {t('Show your Reminders')}
             </button>

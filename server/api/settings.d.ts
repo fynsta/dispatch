@@ -46,7 +46,7 @@ export type Settings = {
    * Whether the sidebar is hidden, which accounts' folders it folds away, the order accounts and folders were dragged into,
    * and whether its Add account line, there without All accounts, was dismissed.
    */
-  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; addDismissed?: boolean }
+  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
   /** The sizes dragged at the panels' edges, in pixels; what is left out has its standard size. */
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
@@ -86,11 +86,11 @@ export type Settings = {
   feedOrder?: ListOrder
   /** What a click on a feed's item does, 'read' it here unless 'page': Settings → Feeds. */
   feedClick?: FeedClick
-  /** Whether Calendar and People show, in the sidebar and the palette: Settings → Views. On unless turned off. */
+  /** Whether Calendar and People show, in the rail and the palette: Settings → Sections. On unless turned off. */
   calendar?: boolean
-  /** Whether tasks show in the calendar and the day beside the mail, on their day. On unless turned off. */
-  calendarTasks?: boolean
-  /** Whether Tasks show, in the sidebar, the palette and beside the mail: Settings → Views. On unless turned off. */
+  /** The task lists whose tasks the calendar leaves out, by ID, as its sidebar unticks them; every other list's show there on their day. */
+  calendarTasksHidden?: string[]
+  /** Whether Tasks show, in the rail and the palette: Settings → Sections. On unless turned off. */
   tasks?: boolean
   people?: boolean
   /** Who is blocked, by address, with the filters blocks made before had of their own, until they go; see server/mail/block.js. */
@@ -125,6 +125,8 @@ export type Notifications = {
   from?: 'everyone' | 'people' | 'vips'
   left?: string[]
   tasksAt?: string | null
+  /** Whether events remind before they start, as each says; on unless false. */
+  events?: boolean
   /** Whether a notification shows the start of the message; on unless false. */
   preview?: boolean
   /** The addresses, lowercased, whose mail always notifies. */

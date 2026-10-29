@@ -209,12 +209,12 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* Settings → Views: the link to the calendars in its hint, and who is blocked, to unblock. */
-.views .hint .link {
+/* A link in a setting's hint, as Feeds' to Sections; and who is blocked, to unblock, under Address books. */
+.settings-body .hint .link {
   color: var(--accent);
 }
 
-.views .hint .link:hover {
+.settings-body .hint .link:hover {
   text-decoration: underline;
 }
 

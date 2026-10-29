@@ -27,6 +27,7 @@ export type Section = {
 
 const hint = (label: string, ...ids: string[]): Hint => ({ label, ids })
 const pressed = (label: string, key: string): Hint => ({ label, pressed: key })
+// Every section's key bar starts with the palette and ends with the shortcuts.
 const COMMANDS = hint(phrase('Commands'), 'palette')
 const SHORTCUTS = hint(phrase('Shortcuts'), 'shortcuts')
 
@@ -62,18 +63,16 @@ export const SECTIONS: Section[] = [
     shortcut: 'tasks',
     inWindow: phrase('Tasks in a new window'),
     hints: [
+      COMMANDS,
+      hint(phrase('New task'), 'task-new'),
       hint(phrase('Done'), 'task-done'),
       hint(phrase('Another day'), 'task-due'),
       hint(phrase('Star'), 'task-important'),
       hint(phrase('Select'), 'task-select'),
-      hint(phrase('Another list'), 'task-list'),
-      hint(phrase('Delete'), 'task-delete'),
       hint(phrase('Actions'), 'task-menu'),
-      pressed(phrase('Edit'), '↵'),
       pressed(phrase('Make a step'), 'Tab'),
-      hint(phrase('Its conversation'), 'task-mail'),
-      hint(phrase('New task'), 'task-new'),
-      hint(phrase('Today, upcoming, anytime, lists'), 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists'),
+      hint(phrase('Search'), 'task-find'),
+      SHORTCUTS,
     ],
   },
   {
@@ -82,14 +81,15 @@ export const SECTIONS: Section[] = [
     icon: Users,
     shortcut: 'contacts',
     inWindow: phrase('People in a new window'),
-    hints: [COMMANDS, pressed(phrase('New contact'), 'C'), pressed(phrase('All mail'), '↵'), pressed(phrase('Actions'), '.'), pressed(phrase('Find'), '/'), SHORTCUTS],
+    hints: [COMMANDS, hint(phrase('New contact'), 'people-new'), hint(phrase('All mail'), 'people-open'), hint(phrase('Actions'), 'people-menu'), hint(phrase('Search'), 'people-search'), SHORTCUTS],
   },
   {
     id: 'feeds',
     label: phrase('Feeds'),
     icon: Rss,
     shortcut: 'feeds',
-    hints: [COMMANDS, hint(phrase('Compose'), 'compose'), hint(phrase('Done'), 'done'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
+    // Feeds go by Mail's keys; Done marks an item read.
+    hints: [COMMANDS, hint(phrase('Subscribe'), 'compose'), hint(phrase('Mark read'), 'done'), hint(phrase('Star'), 'star'), hint(phrase('Open its page'), 'browser'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
 ]
 

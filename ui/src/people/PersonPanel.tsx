@@ -10,6 +10,8 @@ import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { clock } from '../times'
 import { size } from '../mail/reading'
+import { Action } from '../mail/Toolbar'
+import { HeadActions } from '../components/SectionHead'
 
 /** A line of the panel the keys go up and down while they are in it: a conversation, or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
@@ -101,12 +103,20 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
             {people.length > PEOPLE && <span className="more">+{people.length - PEOPLE}</span>}
           </div>
         )}
-        {onMenu && (
+        {onMenu && !always && (
           <button className="icon" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
             <Ellipsis size={16} />
           </button>
         )}
       </div>
+      {/* In People, what is done to the one picked stands in the window's head, as it does for a task or an event. */}
+      {always && (
+        <HeadActions label={name}>
+          {!info?.bulk && <Action icon={<SquarePen size={18} />} label={t('Write to {name}', { name: firstName })} onClick={onWrite} />}
+          <Action icon={<Mails size={18} />} label={t('All mail with {name}', { name: firstName })} keys={key('people-open')} onClick={() => onSearch(`with:${address}`)} />
+          {onMenu && <Action icon={<Ellipsis size={18} />} label={t('More for {name}', { name: firstName })} keys={key('people-menu')} onClick={menu} />}
+        </HeadActions>
+      )}
 
       <header className="person-head">
         {onMenu ? (
@@ -126,16 +136,18 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         </button>
       </header>
 
-      <div className="person-actions">
-        {!info?.bulk && (
-          <button className="write" title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
-            <SquarePen size={15} /> {t('Write')}
+      {!always && (
+        <div className="person-actions">
+          {!info?.bulk && (
+            <button className="write" title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
+              <SquarePen size={15} /> {t('Write')}
+            </button>
+          )}
+          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
+            <Mails size={15} /> {t('All mail')}
           </button>
-        )}
-        <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
-          <Mails size={15} /> {t('All mail')}
-        </button>
-      </div>
+        </div>
+      )}
 
       {(place || group || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0))) && (
         <dl className="person-facts">

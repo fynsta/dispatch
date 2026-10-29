@@ -5,7 +5,7 @@ import * as scheduler from './scheduler.js'
 import * as tasks from './tasks/tasks.js'
 
 /**
- * Events remind before they start, while the calendar is on and notifications are; what came due while Dispatch was
+ * Events remind before they start, while the calendar is on and notifications are, unless their reminders are turned off; what came due while Dispatch was
  * closed is not told again. A reminder snoozed comes again five minutes on, while Dispatch runs. `onReminder`,
  * `onTaskReminder` and `onTasksDue` are the app's, as startServer says; `calendarOn` and `tasksOn` say what is shown.
  * @returns {{ snoozeReminder: (occurrence: any, minutes?: number) => void }}
@@ -22,7 +22,7 @@ export function startReminding({ onReminder, onTaskReminder, onTasksDue, calenda
     if (notifications.on === false) return
     const sound = notifications.sound !== false
     try {
-      if (calendarOn()) {
+      if (calendarOn() && notifications.events !== false) {
         for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound })
         for (const { occurrence } of snoozedReminders.filter((s) => s.at <= now)) onReminder?.(occurrence, { sound })
         snoozedReminders = snoozedReminders.filter((s) => s.at > now)

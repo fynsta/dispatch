@@ -80,6 +80,21 @@ export function listName(list: TaskList | undefined, accounts: Account[]) {
   return account ? `${shortName(account, accounts)} · ${list.name}` : list.name
 }
 
+/**
+ * The lists as the sidebars show them, under a head each as calendars are: an account's, those on this Mac, and those
+ * of Reminders; each list by its own name under it. `id` is what `collapsed` keeps for a group folded away.
+ */
+export function listGroups(lists: TaskList[], accounts: Account[]): { id: string; name: string; account?: Account; lists: TaskList[] }[] {
+  return [
+    ...accounts.map((account) => ({ id: `tasks:${account.id}`, name: shortName(account, accounts), account, lists: lists.filter((l) => l.source === account.id) })),
+    { id: 'tasks:local', name: computer(t('On this Mac')), lists: lists.filter((l) => l.source === 'local') },
+    { id: 'tasks:reminders', name: t('Reminders'), lists: lists.filter((l) => l.kind === 'reminders') },
+  ].filter((g) => g.lists.length > 0)
+}
+
+/** A list's name under its group's head: the list on this Mac named in the language shown, any other as it is. */
+export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name)
+
 /** A list's color: the server's, else its account's, else the accent for the list on this Mac. */
 export function listColor(list: TaskList | undefined, accounts: Account[]) {
   if (list?.color) return list.color

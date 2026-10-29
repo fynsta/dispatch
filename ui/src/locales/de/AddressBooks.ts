@@ -32,7 +32,6 @@ export default {
   'Address books': 'Adressbücher',
   'Google and Outlook contacts come with their accounts.': 'Google- und Outlook-Kontakte kommen mit ihren Konten.',
   'None yet.': 'Noch keine.',
-  'Your accounts': 'Deine Konten',
   'Not read yet': 'Noch nicht gelesen',
   'Access its contacts': 'Auf seine Kontakte zugreifen',
   'Its contacts couldn’t be read.': 'Seine Kontakte ließen sich nicht lesen.',

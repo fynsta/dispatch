@@ -31,6 +31,7 @@ export function DayPanel({
   onDay: setDay,
   onClose,
   tasks,
+  onPerson,
 }: {
   day: Date
   proposed: { start: string; end: string; summary: string } | null
@@ -44,6 +45,8 @@ export function DayPanel({
   onClose: () => void
   /** The day's tasks, shown above its hours. */
   tasks?: CalendarTasks
+  /** A guest of an event, shown in People. */
+  onPerson?: (address: string) => void
 }) {
   const key = useKey()
   const [open, setOpen] = useState<Occurrence | null>(null)
@@ -67,20 +70,20 @@ export function DayPanel({
   return (
     <aside className="day-panel" aria-label={t('Day')}>
       <div className="day-panel-head">
-        <button className="icon" aria-label={t('Day before')} title={t('Day before')} onClick={() => setDay(addDays(day, -1))}>
-          <ChevronLeft size={15} />
-        </button>
-        <strong>{sameDay(day, new Date()) ? t('Today') : new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</strong>
-        <button className="icon" aria-label={t('Day after')} title={t('Day after')} onClick={() => setDay(addDays(day, 1))}>
-          <ChevronRight size={15} />
-        </button>
+        <h2 className="day-panel-title">{sameDay(day, new Date()) ? t('Today') : new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</h2>
         <span className="spacer" />
+        <button className="icon" aria-label={t('Day before')} title={t('Day before')} onClick={() => setDay(addDays(day, -1))}>
+          <ChevronLeft size={16} />
+        </button>
+        <button className="icon" aria-label={t('Day after')} title={t('Day after')} onClick={() => setDay(addDays(day, 1))}>
+          <ChevronRight size={16} />
+        </button>
         <button className="icon" aria-label={t('Hide the day')} title={titled(t('Hide the day'), key('day-panel'))} onClick={onClose}>
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} />
+        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}

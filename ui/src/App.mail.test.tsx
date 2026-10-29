@@ -46,6 +46,19 @@ describe('triage', () => {
     expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], flag: 'starred', value: true })
   })
 
+  it('opens that menu with ., for the conversation picked or read, as . does for a task or a person', async () => {
+    await start()
+    press('j')
+    press('.')
+    expect(screen.getAllByRole('menuitem')[0].firstChild?.textContent).toBe('Open')
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Star/ }))
+    expect(selected()).toBe('Lunch on Friday?')
+    press('o')
+    await waitFor(() => expect(reading()).toBeTruthy())
+    press('.')
+    expect(screen.getByRole('menuitem', { name: /^Mark unread/ })).toBeInTheDocument()
+  })
+
   it('right-click on one of the picked conversations acts on all of them, and on another, on it alone', async () => {
     const server = await start()
     press('x')
@@ -1172,17 +1185,14 @@ describe('folders', () => {
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current'))
   })
 
-  it("opens on the first account's inbox without All accounts, where Add account heads the sidebar until dismissed", async () => {
+  it("opens on the first account's inbox without All accounts, with Add account at the sidebar's foot as every section's", async () => {
     const server = twoAccounts()
     server.settings = { appearance: { allAccounts: false } }
     await start(server)
     await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
     expect(folderItems('All accounts')).toEqual([])
-    const line = () => sidebar()!.querySelector<HTMLElement>('.sidebar-list > .sidebar-add')
-    expect(line()).toHaveTextContent('Add account')
-    fireEvent.click(within(line()!).getByRole('button', { name: 'Hide Add account' }))
-    expect(line()).toBeNull()
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { addDismissed: true } })
+    const foot = sidebar()!.querySelector<HTMLElement>('.sidebar-foot')!
+    expect([...foot.querySelectorAll('.item')].map((b) => b.textContent)).toEqual(['Add account', 'Manage accounts'])
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a1')

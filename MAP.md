@@ -18,7 +18,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
   shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows and groups.
-  Each section's title and controls go in the window's one head through `components/SectionHead.tsx`.
+  Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
+  through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`.
   App hands `commands.tsx`, `overlays.tsx` and `layout.tsx` one `scope` (typed in `scope.ts`): its hooks' results, each as an area, and what it works out of them. `api.ts` calls the routes (`call`) and
   names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
 

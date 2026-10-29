@@ -97,7 +97,12 @@ export default {
   'Star a task': 'Aufgabe mit Stern markieren',
   'Open its conversation': 'Ihre Konversation öffnen',
   'New task here': 'Neue Aufgabe hier',
-  'Find tasks': 'Aufgaben finden',
+  'Search tasks': 'Aufgaben durchsuchen',
+  'Close a task': 'Aufgabe schließen',
+  'What to do with a conversation': 'Aktionen für eine Konversation',
+  'New contact here': 'Neuer Kontakt hier',
+  'What to do with a person': 'Aktionen für eine Person',
+  'All mail with them, or write to a group': 'Alle E-Mails mit ihnen, oder einer Gruppe schreiben',
   // Windows, in the app.
   'New window': 'Neues Fenster',
   'Open in a new window': 'In neuem Fenster öffnen',

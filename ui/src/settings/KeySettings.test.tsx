@@ -26,7 +26,7 @@ afterEach(() => vi.useRealTimers())
 describe('Settings → Shortcuts', () => {
   it('lists every shortcut with its keys, by what it is for', () => {
     setup()
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'More'])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'People', 'More'])
     expect(keysOf('Delete')).toEqual(['#', '⌘⌫'])
     expect(keysOf('Inbox')).toEqual(['G I'])
     expect(keysOf('Save as PDF')).toEqual([])

@@ -6,17 +6,17 @@ import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
-import { dueCount, groupsOf, listColor, listName, TASK_MODES, topLevel, type TaskMode } from './tasks'
+import { AccountBadge } from '../mail/Sidebar'
+import { dueCount, groupsOf, listColor, listGroups, listName, ownName, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './TasksView'
 
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
-/** Lists' group among what `collapsed` keeps folded away. */
-export const TASK_LISTS = 'tasks:lists'
 
 /**
- * Tasks' sidebar: the ways they show, Today's due and overdue and those starred counted beside them, then the lists,
- * each with its open tasks, to show it alone. A double-click renames a list on this Mac, a right-click shows its menu,
- * and tasks dropped on a list move there.
+ * Tasks' sidebar: the ways they show, Today's due and overdue and those starred counted beside them, all lists, then the
+ * lists under their accounts, each with its open tasks, to show it alone. A list hidden, from its menu, shows faint. A
+ * double-click renames a list on this Mac, a right-click shows its menu, and tasks dropped on a list move there; at its
+ * foot, a new list and the lists' settings.
  */
 export function TasksSidebar({
   data,
@@ -65,7 +65,17 @@ export function TasksSidebar({
   const takes = (list: TaskList) => Boolean(dragged?.length && list.writable && dragged.some((task) => task.list !== list.id && !task.parent))
 
   return (
-    <SideNav label={t('Tasks')} hideKey={key('sidebar')} onHide={onHide}>
+    <SideNav
+      label={t('Tasks')}
+      hideKey={key('sidebar')}
+      onHide={onHide}
+      foot={
+        <>
+          <NavItem icon={Plus} label={t('New list')} onClick={onNewList} />
+          <NavItem icon={Settings2} label={t('Manage task lists')} onClick={onManage} />
+        </>
+      }
+    >
       {TASK_MODES.filter((m) => m.mode !== 'lists').map((m) => (
         <NavItem
           key={m.mode}
@@ -77,26 +87,11 @@ export function TasksSidebar({
           onClick={() => onMode(m.mode)}
         />
       ))}
-      <NavGroup
-        name={t('Lists')}
-        open={!collapsed.includes(TASK_LISTS)}
-        onToggle={() => onCollapse(TASK_LISTS)}
-        actions={
-          <>
-            <button className="icon small" title={t('New list')} aria-label={t('New list')} onClick={onNewList}>
-              <Plus size={13} />
-            </button>
-            <button className="icon small" title={t('Manage task lists')} aria-label={t('Manage task lists')} onClick={onManage}>
-              <Settings2 size={13} />
-            </button>
-          </>
-        }
-      >
-        <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} />
-        {lists
-          .filter((l) => !l.hidden)
-          .map((list) => {
-            const name = listName(list, accounts)
+      <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} />
+      {listGroups(lists, accounts).map((g) => (
+        <NavGroup key={g.id} name={g.name} badge={g.account && <AccountBadge account={g.account} />} open={!collapsed.includes(g.id)} onToggle={() => onCollapse(g.id)}>
+          {g.lists.map((list) => {
+            const name = ownName(list)
             const dot = <ColorDot color={listColor(list, accounts)} />
             return renaming === list.id ? (
               <form
@@ -127,8 +122,8 @@ export function TasksSidebar({
                 label={name}
                 count={open.filter((task) => task.list === list.id).length}
                 current={mode === 'lists' && focus === list.id}
-                className={over === list.id && takes(list) ? 'drop-into' : undefined}
-                title={name}
+                className={[over === list.id && takes(list) && 'drop-into', list.hidden && 'sidebar-left-out'].filter(Boolean).join(' ') || undefined}
+                title={list.hidden ? t('{name}, hidden', { name: listName(list, accounts) }) : listName(list, accounts)}
                 onClick={() => onList(list.id)}
                 onDoubleClick={() => list.source === 'local' && setRenaming(list.id)}
                 onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: listMenu(list) }))}
@@ -138,7 +133,8 @@ export function TasksSidebar({
               />
             )
           })}
-      </NavGroup>
+        </NavGroup>
+      ))}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </SideNav>
   )

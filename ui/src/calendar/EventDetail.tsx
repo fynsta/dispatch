@@ -1,4 +1,4 @@
-import { AlignLeft, MapPin, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Copy, MapPin, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type CalendarEvent } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
@@ -6,8 +6,10 @@ import type { EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
 import { ContextMenu } from '../components/ContextMenu'
 import { named } from '../components/Palette'
+import { HeadActions } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
 import { linkify } from '../mail/MessageBody'
+import { Action } from '../mail/Toolbar'
 import { mac } from '../platform'
 
 /** An event's place: web addresses in it as links; else the place itself, which shows in Maps, or off the Mac on Google Maps, when clicked. */
@@ -28,8 +30,11 @@ function placeOf(place: string, meeting: string | null) {
 
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
-/** One occurrence in full, beside the calendar or in the day panel. */
-export function EventDetail({ id, color, version, actions, onClose }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void }) {
+/**
+ * One occurrence in full, beside the calendar or in the day panel, what is done to it in the window's head where it has
+ * one; a guest clicked shows in People.
+ */
+export function EventDetail({ id, color, version, actions, onClose, onPerson }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const key = useKey()
@@ -54,21 +59,17 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
     .trim()
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
-      <div className="event-detail-tools">
-        {actions && event?.writable && event.mine && (
-          <button className="icon" aria-label={t('Edit')} title={titled(t('Edit'), key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
-            <Pencil size={15} />
-          </button>
+      <HeadActions label={t('Event')}>
+        <Action icon={<X size={18} />} label={t('Close')} keys="Esc" onClick={onClose} />
+        {actions && event?.writable && (
+          <>
+            <span className="divider" />
+            {event.mine && <Action icon={<Pencil size={18} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />}
+            <Action icon={<Copy size={18} />} label={t('Duplicate')} keys={key('calendar-duplicate')} onClick={() => actions.duplicate(event.id)} />
+            {(event.mine || event.cancelled) && <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('calendar-delete')} onClick={() => actions.remove(event)} />}
+          </>
         )}
-        {actions && event?.writable && (event.mine || event.cancelled) && (
-          <button className="icon" aria-label={t('Delete')} title={titled(t('Delete'), key('calendar-delete'))} onClick={() => actions.remove(event)}>
-            <Trash2 size={15} />
-          </button>
-        )}
-        <button className="icon" aria-label={t('Close')} onClick={onClose} title={t('Close  Esc')}>
-          <X size={16} />
-        </button>
-      </div>
+      </HeadActions>
       {error && <p className="error">{error}</p>}
       {!event && !error && <span className="spinner" />}
       {event && at && (
@@ -154,7 +155,13 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
                         <span className="initials" aria-hidden>
                           {initialsOf(a.name || a.address || '?')}
                         </span>
-                        <span className="attendee-name">{a.name || a.address}</span>
+                        {onPerson && a.address ? (
+                          <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(a.address!)}>
+                            {a.name || a.address}
+                          </button>
+                        ) : (
+                          <span className="attendee-name">{a.name || a.address}</span>
+                        )}
                         <span className="attendee-answer">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
                       </li>
                     ))}

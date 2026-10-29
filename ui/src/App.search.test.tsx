@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted } from '../../test/app'
 
 // Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
 
@@ -12,6 +12,24 @@ afterEach(() => {
 })
 
 describe('search and the palette', () => {
+  it('closes the search field left empty with Esc once it has lost the focus, and leaves it behind going to another section', async () => {
+    await start()
+    press('/')
+    searchField()!.blur()
+    press('Escape')
+    expect(searchField()).toBeNull()
+    // Opened and left empty, it doesn't follow to the calendar, where Esc closes it too.
+    press('/')
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    expect(searchField()).toBeNull()
+    press('/')
+    expect(searchField()).toHaveAttribute('placeholder', 'Search events and mail')
+    searchField()!.blur()
+    press('Escape')
+    expect(searchField()).toBeNull()
+  })
+
   it('searches with /, and Escape ends the search', async () => {
     const server = await start()
     press('/')
@@ -118,7 +136,7 @@ describe('search and the palette', () => {
     await start()
     press('/')
     // ? and words work with AI off too.
-    expect(searchField()).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread… or ? and words')
+    expect(searchField()).toHaveAttribute('placeholder', 'Search mail, as in Gmail: from:, is:unread… or ? and words')
   })
 
   it('ignores keys typed in a field', async () => {

@@ -1,6 +1,7 @@
 import {
   CalendarPlus,
   CirclePlus,
+  Rss,
   SquarePen,
   UserPlus,
 } from 'lucide-react'
@@ -258,6 +259,7 @@ function Main() {
     showDraft: (shown) => showDraft(shown),
     searchFor,
     showView: () => setView({}),
+    showPeople: () => (calendar.close(), tasks.close(), setView({ account: CONTACTS })),
     openFrom,
     quickLook: (summary, index) => quickLook(summary, index),
     trust,
@@ -317,6 +319,11 @@ function Main() {
     if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
     else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
   }, [accounts, view.account, together])
+
+  // A search field opened and left empty doesn't follow to another section.
+  useEffect(() => {
+    if (!search && !searchText?.trim()) setSearchText(null)
+  }, [section])
 
   // Turned off in Settings, People leave the screen.
   useEffect(() => {
@@ -652,7 +659,7 @@ function Main() {
       shownPerson, splits, showSplit, saveSearch, search, lone, setOverlay, desktop, searchText, settings,
       openThread, step, extend, check, index, pickAll, setReading, targets, threads, reader, commandsRef, markDone,
       remove, spam, chooseFolder, chooseLabels, star, snooze, toggleRead, toggleMute, unsubscribe, openInBrowser,
-      reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print,
+      reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds,
     })
   }
 
@@ -741,8 +748,10 @@ function Main() {
     : section === 'tasks'
       ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => runShortcut('task-new') }
       : section === 'people' && !openThread
-        ? { label: t('New contact'), key: 'compose', icon: <UserPlus size={17} />, run: people.newContact }
-        : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
+        ? { label: t('New contact'), key: 'people-new', icon: <UserPlus size={17} />, run: people.newContact }
+        : section === 'feeds' && !openThread
+          ? { label: t('Subscribe'), key: 'compose', icon: <Rss size={17} />, run: () => setOverlay({ name: 'subscribe' }) }
+          : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
   // A shortcut's first key, as the hints and the tours show it.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>

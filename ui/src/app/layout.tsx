@@ -133,7 +133,7 @@ function headerBar(scope: AppLayoutScope) {
           {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           <HeadSlot place="title" />
           {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
-          {!listed ? null : openThread ? threadActions(scope, openThread) : listActions(scope)}
+          {!listed ? <HeadSlot place="actions" /> : openThread ? threadActions(scope, openThread) : listActions(scope)}
           {headerTools(scope)}
         </header>
   )
@@ -239,7 +239,10 @@ function headerTools(scope: AppLayoutScope) {
   const { linkHere, openHereInWindow } = scope.windows
   const { setOverlay } = scope.screen
   const { personThread, personVisible } = people
-  const { elsewhere, lone, asking, inFeeds, inContacts, fresh } = scope
+  const { elsewhere, lone, asking, inFeeds, inContacts, fresh, section } = scope
+  // Tasks and People search what they list, in a field of their own in the same place.
+  const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
+  const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
   return (
     <>
           <span className="spacer" />
@@ -258,12 +261,14 @@ function headerTools(scope: AppLayoutScope) {
               {personThread && <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={people.togglePerson} />}
             </div>
           )}
-          {lone ? null : searchText !== null ? (
+          {lone ? null : ownSearch ? (
+            <HeadSlot place="search" />
+          ) : searchText !== null ? (
             <SearchField
               text={searchText}
               onText={setSearchText}
               asking={asking}
-              placeholder={t('Search, as in Gmail: from:, is:unread… or ? and words')}
+              placeholder={placeholder}
               searches={searches}
               recent={settings.recentSearches ?? []}
               shown={shownSaved}
@@ -284,7 +289,7 @@ function headerTools(scope: AppLayoutScope) {
           ) : (
             <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
           )}
-          {desktop.windows && !focusedWindow && (elsewhere || inContacts || openThread) && linkHere() && (
+          {desktop.windows && !focusedWindow && linkHere() && (
             <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
@@ -329,13 +334,13 @@ function besidePane(scope: AppLayoutScope) {
 /** What is read, or the calendar, Tasks or People in its place, or else the list. */
 function mainPane(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
-  const { settings, desktop, identities, bodies } = scope.data
+  const { settings, desktop, identities, bodies, k } = scope.data
   const { openSettings } = scope.screen
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
   const { quickLook, saveAttachments } = scope.files
-  const { dismissWarning, showLabel } = scope.nav
+  const { dismissWarning, showLabel, searchAll } = scope.nav
   const { calendarOn, calendarOpen, calendarView } = calendar
   const { tasksOn, tasksOpen, taskData, tasksView } = tasks
   const { isMe } = people
@@ -349,6 +354,7 @@ function mainPane(scope: AppLayoutScope) {
               onManage={() => openSettings('calendars')}
               tasks={tasks.calendarTasks}
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
+              onPerson={people.showPerson}
             />
           ) : tasksOpen ? (
             <TasksView
@@ -366,6 +372,7 @@ function mainPane(scope: AppLayoutScope) {
               onPickList={tasks.chooseTaskList}
               listMenu={tasks.taskListMenu}
               sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)}
+              onSearchAll={searchAll}
             />
           ) : openThread ? (
             <Reader
@@ -435,6 +442,10 @@ function mainPane(scope: AppLayoutScope) {
               shown={people.contactsShown}
               index={people.contactAt}
               field={people.contactField}
+              finding={people.contactFinding}
+              findKey={k('people-search')}
+              onFinding={people.findContacts}
+              onSearchAll={searchAll}
               onFilter={people.filterContacts}
               onSelect={people.pickContact}
               onOpen={(c) => people.searchWith(`with:${c.address}`)}
@@ -516,6 +527,7 @@ function sidePanels(scope: AppLayoutScope) {
             onDay={setDayShown}
             onClose={() => setDayShown(null)}
             tasks={tasks.calendarTasks}
+            onPerson={people.showPerson}
           />
         )}
     </>

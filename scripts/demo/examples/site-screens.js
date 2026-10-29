@@ -138,7 +138,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   key('g')
   key('f')
   await sleep(800)
-  const feed = [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === 'Six Colors')
+  const feed = [...document.querySelectorAll('nav.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === 'Six Colors')
   await click(feed)
   await sleep(1500)
   seen.push(`feed rows: ${document.querySelectorAll('.row').length}`)

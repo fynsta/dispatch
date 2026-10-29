@@ -29,7 +29,7 @@ export function useKeyboard(scope: UseKeyboardScope) {
       // The second key of a sequence, such as I after G, finishes it, whatever it is.
       const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
       sequence.current = null
-      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : 'list'
+      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : inContacts ? 'people' : 'list'
       const ctrl = asCommand(key)
       // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) work too, after those of reading.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
@@ -77,11 +77,15 @@ export function useKeyboard(scope: UseKeyboardScope) {
         return
       }
       if (calendarOpen) {
-        if (key === 'Esc' ? calendarView.current?.act('calendar-close') : found && runShortcut(found)) e.preventDefault()
+        if (key === 'Esc' ? calendarView.current?.act('calendar-close') || runShortcut('close-search') : found && runShortcut(found)) e.preventDefault()
         return
       }
       if (tasksOpen) {
         if (key === 'Esc' ? tasksView.current?.act('task-close') : found && runShortcut(found)) e.preventDefault()
+        return
+      }
+      if (place === 'people') {
+        if (key === 'Esc' ? people.actContacts('people-close') || runShortcut('back') : found && runShortcut(found)) e.preventDefault()
         return
       }
       // In the person panel, after ⇧I, its keys come first.
@@ -93,11 +97,6 @@ export function useKeyboard(scope: UseKeyboardScope) {
       if (personThread && people.personOver && key === 'Esc') {
         e.preventDefault()
         people.setPersonOver(false)
-        return
-      }
-      // In People, its own keys come first.
-      if (inContacts && !openThread && people.onContactsKey(typed)) {
-        e.preventDefault()
         return
       }
       if (key === 'Esc') {

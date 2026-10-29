@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type MouseEvent, type ReactElement } 
 import { FEEDS, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
-import { NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { NavItem, SideNav } from '../components/SideNav'
 import { phrase, t } from '../i18n'
 import { useKey } from '../keys'
 import { FeedIcon } from '../settings/Feeds'
@@ -16,10 +16,10 @@ export const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NA
 
 /**
  * The feeds' sidebar: All feeds, Today, Unread and Starred, then below a line the folders of feeds, each folding away the
- * feeds in it, and the feeds in none. Folded, a folder is in `collapsed` as `feeds:` and its path, as the feeds themselves are as
- * `feeds`. A feed whose last fetch failed says so, and why on hover. A right-click on the feeds or below them makes a
- * folder; on the feeds' own folders, a folder or a feed, it offers what can be done with it. A feed dragged onto a folder,
- * or onto one of the feeds in it, goes into it; dropped anywhere else among the feeds, it leaves its folder.
+ * feeds in it, and the feeds in none; at its foot, subscribing and the feeds' settings. Folded, a folder is in `collapsed`
+ * as `feeds:` and its path. A feed whose last fetch failed says so, and why on hover. A right-click among the feeds makes
+ * a folder; on the feeds' own folders, a folder or a feed, it offers what can be done with it. A feed dragged onto a
+ * folder, or onto one of the feeds in it, goes into it; dropped anywhere else among the feeds, it leaves its folder.
  */
 export function FeedsSidebar({
   folders,
@@ -113,30 +113,17 @@ export function FeedsSidebar({
     },
   })
   return (
-    <SideNav label={t('Feeds')} hideKey={key('sidebar')} onHide={onHide}>
-      <NavGroup
-        className="sidebar-feeds"
-        name={t('Feeds')}
-        badge={
-          <span className="badge feeds" aria-hidden>
-            <Rss size={11} strokeWidth={2.75} />
-          </span>
-        }
-        open={!collapsed.includes(FEEDS)}
-        onToggle={() => onCollapse(FEEDS)}
-        count={unread.INBOX}
-        head={{ onContextMenu: (e) => openMenu(e) }}
-        actions={
-          <>
-            <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
-              <Plus size={13} />
-            </button>
-            <button className="icon small" title={t('Feed settings')} aria-label={t('Feed settings')} onClick={onManage}>
-              <Settings2 size={13} />
-            </button>
-          </>
-        }
-      >
+    <SideNav
+      label={t('Feeds')}
+      hideKey={key('sidebar')}
+      onHide={onHide}
+      foot={
+        <>
+          <NavItem icon={Plus} label={t('Subscribe to a feed')} onClick={onSubscribe} />
+          <NavItem icon={Settings2} label={t('Feed settings')} onClick={onManage} />
+        </>
+      }
+    >
         {all
           .filter((f) => f.role && f.role !== 'folder')
           .map((f) =>
@@ -162,7 +149,6 @@ export function FeedsSidebar({
             })}
           {all.filter((f) => !f.role && !f.parent).map((f) => feed(f, 0))}
         </div>
-      </NavGroup>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </SideNav>
   )
