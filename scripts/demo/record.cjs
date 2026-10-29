@@ -240,6 +240,8 @@ app.whenReady().then(async () => {
     // A real mouse move, so that what shows on hover shows: the drawn pointer alone moves none.
     const mouse = /^demo-mouse:([\d.]+) ([\d.]+)$/.exec(event.message ?? '')
     if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })
+    const wheel = /^demo-wheel:([\d.]+) ([\d.]+) (-?[\d.]+) (-?[\d.]+)$/.exec(event.message ?? '')
+    if (wheel) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Number(wheel[1]), y: Number(wheel[2]), deltaX: Number(wheel[3]), deltaY: Number(wheel[4]) })
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })

@@ -568,6 +568,8 @@ export const frameStyle = (dark: boolean, size: number) => {
   body { box-sizing: border-box; }
   /* Mail sized to its frame would grow the frame it is measured by, without end. */
   html, body { height: auto !important; min-height: 0 !important; }
+  /* The frame is as tall as the mail: scrolling up and down is the reader's, which a frame able to would take from it. */
+  html { overflow-y: hidden !important; }
   img, video { max-width: 100%; height: auto; }
   /* An image left off keeps its place as a box, shown on a click. */
   img[data-blocked-src] { display: inline-block; min-width: 24px; min-height: 24px; border-radius: 4px; background: color-mix(in srgb, ${ink} 7%, transparent) url("data:image/svg+xml,${IMAGE_OFF(muted)}") center / 16px no-repeat; vertical-align: middle; cursor: pointer; }

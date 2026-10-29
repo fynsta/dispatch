@@ -142,6 +142,24 @@ window.demo = (() => {
     await sleep(hold)
   }
 
+  /**
+   * Scrolls with the wheel over `el`, `dy` down and `dx` across, as a trackpad gesture of its own does: a real wheel event
+   * (see record.cjs), which scrolls what the browser picks under the pointer, where a synthetic one would scroll nothing.
+   */
+  async function wheel(el, dy, dx = 0) {
+    const r = rectOf(el)
+    // The middle of what shows of it, as a frame taller than the window has its own middle below it.
+    const x = r.left + r.width / 2
+    const y = (Math.max(r.top, 0) + Math.min(r.top + r.height, innerHeight)) / 2
+    pointer.style.opacity = 1
+    pointer.style.left = `${x - 4}px`
+    pointer.style.top = `${y - 2}px`
+    mouseTo(x, y)
+    await sleep(300)
+    console.log(`demo-wheel:${x} ${y} ${dx} ${dy}`)
+    await sleep(600)
+  }
+
   /** Moves the pointer onto `el` and clicks it. */
   async function click(el) {
     if (!el) throw new Error('Nothing to click')
@@ -531,6 +549,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, wheel, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

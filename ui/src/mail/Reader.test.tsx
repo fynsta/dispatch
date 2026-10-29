@@ -941,6 +941,16 @@ describe('HTML mail', () => {
     host.remove()
   })
 
+  it('never scrolls up and down in the frame, as scrolling up and down is the reader’s', () => {
+    // A frame able to, even by the few pixels a sideways scrollbar took, took gestures begun on it from the reader in
+    // Chromium; jsdom scrolls nothing, so this checks the rule that keeps it from scrolling.
+    const host = document.createElement('div')
+    host.innerHTML = frameStyle(false, 16)
+    document.body.append(host)
+    expect(getComputedStyle(document.documentElement).overflowY).toBe('hidden')
+    host.remove()
+  })
+
   it('has every link open in a window of its own, whatever target the mail names, but leaves places in the mail alone', () => {
     const doc = new DOMParser().parseFromString('<a id="self" href="https://example.com/" target="_self">a</a><a id="top" href="https://example.com/" target="_top">b</a><a id="plain" href="https://example.com/">c</a><a id="note" href="#n" target="_self">d</a>', 'text/html')
     opensOutside(doc)
