@@ -2267,6 +2267,17 @@ describe('a server of its own without the UI', () => {
     expect(listAccounts()).toEqual([])
   })
 
+  it('refuses an address that says one wrong token after another for a while, so the token can’t be guessed, and no other', async () => {
+    const from = (ip, token) => fetch(`${bare}/api/link`, { headers: { 'x-forwarded-for': ip, 'x-dispatch-token': token } })
+    for (let i = 0; i < 20; i++) expect((await from('203.0.113.9', `guess-${i}`)).status).toBe(401)
+    const refused = await from('203.0.113.9', 'bare-token')
+    expect([refused.status, (await refused.json()).error]).toEqual([429, 'Too many wrong tokens from here. Try again in a few minutes.'])
+    expect((await from('203.0.113.10', 'bare-token')).status).toBe(200)
+    // This machine itself never is, as the app's window is not: a wrong token there is a mistake, not a guess.
+    for (let i = 0; i < 21; i++) await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'wrong' } })
+    expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
+  })
+
   it('says booking links need an address people reach it by, rather than making ones to null/', async () => {
     expect((await hand('PUT', '/booking', { settings: { name: 'Fynn', lengths: [30] }, personal: { id: 'fynn-abc234', open: true }, address: null })).status).toBe(200)
     const res = await hand('POST', '/booking/links', { length: 30 })

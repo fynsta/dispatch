@@ -409,9 +409,20 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
       return undefined
     }
   }
-  app.use('/api', (req, res, next) =>
-    isToken(req.get('x-dispatch-token') ?? fromCookie(req)) || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
-  )
+  // An address that says 20 wrong ones in ten minutes is refused until they are older, so a token can't be guessed by
+  // trying; this machine's own never is, as the app's window and a proxy beside the server are.
+  const wrong = new Map()
+  const wrongLately = (ip, now = Date.now()) => (wrong.get(ip) ?? []).filter((at) => at > now - 10 * 60_000)
+  const local = (ip) => /^(127\.|::1$|::ffff:127\.)/.test(ip ?? '')
+  app.use('/api', (req, res, next) => {
+    if (!local(req.ip) && wrongLately(req.ip).length >= 20) return res.status(429).json({ error: t('Too many wrong tokens from here. Try again in a few minutes.') })
+    if (isToken(req.get('x-dispatch-token') ?? fromCookie(req)) || asFile(req) || fromShortcuts(req)) return next()
+    if (!local(req.ip)) {
+      wrong.set(req.ip, [...wrongLately(req.ip), Date.now()])
+      if (wrong.size > 10_000) for (const ip of wrong.keys()) if (!wrongLately(ip).length) wrong.delete(ip)
+    }
+    res.status(401).json({ error: t('Not authorised.') })
+  })
   app.post('/api/session', (req, res) => {
     if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
     res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})

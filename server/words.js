@@ -491,6 +491,7 @@ export const GERMAN = {
   'Close this tab and go back to Dispatch.': 'Schließ diesen Tab und geh zurück zu Dispatch.',
   'Not signed in': 'Nicht angemeldet',
   'Not authorised.': 'Nicht berechtigt.',
+  'Too many wrong tokens from here. Try again in a few minutes.': 'Zu viele falsche Tokens von hier. Versuch es in ein paar Minuten noch einmal.',
   'This certificate isn’t for an email address, so it can’t sign mail.': 'Dieses Zertifikat ist für keine E-Mail-Adresse, darum kann es keine E-Mails signieren.',
   'This key isn’t for an email address, so it can’t sign mail.': 'Dieser Schlüssel ist für keine E-Mail-Adresse, darum kann er keine E-Mails signieren.',
   'Only Trash can be cleared.': 'Nur der Papierkorb kann geleert werden.',
