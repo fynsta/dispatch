@@ -3,10 +3,7 @@ import { addDays, dayKey } from '../calendar/calendar'
 import { locale, t, tx } from '../i18n'
 import { mac } from '../platform'
 import { clock } from '../times'
-import { useBooked } from './Flights'
-
-/** A day by the hotel's clock, '2026-12-03', in local time so its weekday and date are that day's. */
-const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
+import { dayOf, useBooked } from './Flights'
 
 /** A time of a stay's, as the hotel's clock says it; '' for a day without one. */
 const at = (time: string) => (time.length > 10 ? clock(new Date(time)) : '')

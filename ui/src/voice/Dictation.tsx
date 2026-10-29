@@ -1,8 +1,9 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { call, type AiState, type Heard, type SpeechProvider, type VoiceChanges, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceState } from '../api'
+import { size } from '../compose/largest'
 import { commandOf, fitted, withNames, type Command } from './spoken'
-import { locale, phrase, t, tn, tx } from '../i18n'
+import { phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { computer, mac, system } from '../platform'
 import { Choice, Hint, Switch } from '../settings/Settings'
@@ -253,8 +254,6 @@ export function useSpokenLine({ voice, value, setValue, onAsk, hint }: { voice: 
   return d
 }
 
-const megabytes = (bytes: number) => t('{n} MB', { n: Math.round(bytes / 1_000_000).toLocaleString(locale()) })
-
 /**
  * The strip at the foot of what is written while dictation listens: the dot that follows the voice, the language, the words
  * not yet sure, and the keys; else why it isn't listening, with what to do about it; else `after`, what the composer says
@@ -361,7 +360,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
           {voice?.engines.whisper
             ? tx('How should Dispatch hear you? {whisper} works offline, {size}; {provider} uses your key.', {
                 whisper: <b key="whisper">Whisper</b>,
-                size: megabytes(turbo),
+                size: size(turbo),
                 provider: <b key="provider">{t('A speech provider')}</b>,
               })
             : t('Dictation needs a speech provider, such as Groq, and your key.')}
@@ -382,7 +381,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   } else if (problem.needs === 'download')
     body = (
       <>
-        <span className="said">{computer(t('Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.', { size: megabytes(voice?.models[voice.model].size ?? 0) }))}</span>
+        <span className="said">{computer(t('Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.', { size: size(voice?.models[voice.model].size ?? 0) }))}</span>
         {downloading}
         {progress === null && voice && (
           <button className="ghost small" onClick={() => fetchModel({ model: voice.model })}>
@@ -601,7 +600,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                 <div key={model} className="check-row">
                   <label className="check">
                     <input type="radio" name="whisper-model" checked={state.model === model} onChange={() => save({ model })} />
-                    {model === 'turbo' ? t('Accurate, {size}', { size: megabytes(state.models.turbo.size) }) : t('Fast, {size}', { size: megabytes(state.models.small.size) })}
+                    {model === 'turbo' ? t('Accurate, {size}', { size: size(state.models.turbo.size) }) : t('Fast, {size}', { size: size(state.models.small.size) })}
                   </label>
                   {downloading(model) ||
                     (state.models[model].here ? (

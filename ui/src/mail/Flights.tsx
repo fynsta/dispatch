@@ -34,8 +34,8 @@ const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) 
 /** How long between two times, as "5 h 40". */
 const length = (minutes: number) => (minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 }))
 
-/** A day by the clock of the airport it is at, '2026-12-09', in local time so its weekday and date are that day's. */
-const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
+/** A day by the clock of the place it is at, an airport or a hotel, '2026-12-09', in local time so its weekday and date are that day's. */
+export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
 
 /** How many days after it leaves a flight lands, by the clocks at its airports: "+1" for the next day. */
 function later(flight: Flight) {
