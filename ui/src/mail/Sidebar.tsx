@@ -1,7 +1,8 @@
-import { Bookmark, CalendarDays, Check,ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
-import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
+import { Bookmark, CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
+import { NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { FeedIcon } from '../settings/Feeds'
 import { folderName, GMAIL_OWN, mayIn, moved, roleName, sidebarFolders } from './folders'
 import { phrase, t } from '../i18n'
@@ -283,30 +284,30 @@ export function Sidebar({
     const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
-    const base = [on ? 'item on' : 'item', own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
+    const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
     const reorder = dragged && target(dragged)
     const take = takes(to)
     return (
-      <button
+      <NavItem
         key={to.split ? `split:${to.split}` : (to.folder ?? to.account ?? to.role ?? 'inbox')}
+        icon={Icon}
+        label={label}
+        count={count}
+        current={on}
+        depth={depth}
+        color={color}
+        after={alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
         className={dragged ? marked(dragged, base) : base}
         draggable={!!dragged}
         onDragStart={dragged && ((e) => start(e, dragged))}
         onDragEnd={dragged && end}
         onDragOver={(e) => (reorder?.onDragOver(e), take.onDragOver(e))}
         onDrop={(e) => (reorder?.onDrop(e), take.onDrop(e))}
-        aria-current={on || undefined}
-        style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
         title={title ?? (rail ? label : undefined)}
         aria-label={rail ? label : undefined}
         onClick={(e) => (opensWindow(e, to) ? undefined : onView(to))}
         onContextMenu={(e) => openMenu(e, dragged?.account, dragged?.folder, to)}
-      >
-        {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
-        <span className="name">{label}</span>
-        {alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
-        {count > 0 && <span className="count">{count}</span>}
-      </button>
+      />
     )
   }
 
@@ -323,14 +324,46 @@ export function Sidebar({
     )
   }
 
+  // Calendar, Tasks, People and Settings, apart from the mail, which scrolls above them.
+  const foot = (
+    <>
+      {calendar && (
+        <div className="sidebar-calendar">
+          <NavItem icon={CalendarDays} label={t('Calendar')} current={calendarOpen} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')} />
+          <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
+            <Settings2 size={13} />
+          </button>
+        </div>
+      )}
+      {tasks && (
+        <NavItem
+          icon={CircleCheck}
+          label={t('Tasks')}
+          current={tasksOpen}
+          className={taskOver ? 'drop-into' : undefined}
+          after={
+            tasksDue > 0 && (
+              <span className="count" title={t('Due today or overdue')}>
+                {tasksDue}
+              </span>
+            )
+          }
+          title={titled(t('Tasks'), key('tasks'))}
+          aria-label={rail ? t('Tasks') : undefined}
+          onClick={(e) => opensWindow(e, 'tasks') || onTasks()}
+          onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}
+          onDragOver={(e) => toTask?.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setTaskOver(true))}
+          onDragLeave={() => setTaskOver(false)}
+          onDrop={(e) => toTask?.fits() && (e.preventDefault(), setTaskOver(false), toTask.onDrop())}
+        />
+      )}
+      {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
+      <NavItem icon={Settings} label={t('Settings')} current={settingsOpen} title={titled(t('Settings'), key('settings'))} aria-label={rail ? t('Settings') : undefined} onClick={onSettingsWindow} />
+    </>
+  )
+
   return (
-    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label={t('Accounts')} {...nowhere}>
-      <div className="sidebar-top">
-        <button className="icon" title={titled(t('Hide sidebar'), key('sidebar'))} aria-label={t('Hide sidebar')} onClick={onHide}>
-          <PanelLeftClose size={16} />
-        </button>
-      </div>
-      <div className="sidebar-list">
+    <SideNav className={rail ? 'rail' : undefined} label={t('Accounts')} hideKey={key('sidebar')} onHide={onHide} {...nowhere} foot={foot}>
         {addLine && (
           <div className="sidebar-add">
             <button className="item" title={rail ? t('Add account') : undefined} aria-label={rail ? t('Add account') : undefined} onClick={onAdd}>
@@ -343,45 +376,52 @@ export function Sidebar({
           </div>
         )}
         {together && (
-          <section className="sidebar-account sidebar-together">
-            <div className="account-head">
-              <button className="toggle" aria-expanded={!collapsed.includes(ALL_ACCOUNTS)} title={rail ? t('All accounts') : undefined} onClick={() => onCollapse(ALL_ACCOUNTS)}>
-                <ChevronRight size={13} className="chevron" />
-                <span className="badge together" aria-hidden>
-                  <Layers size={11} strokeWidth={2.75} />
-                </span>
-                <span className="name">{t('All accounts')}</span>
-                {collapsed.includes(ALL_ACCOUNTS) && total > 0 && <span className="count">{total}</span>}
-              </button>
-              <AddAccount onAdd={onAdd} />
-            </div>
-            {!collapsed.includes(ALL_ACCOUNTS) &&
-              TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
-                role === 'inbox'
-                  ? inbox({}, total, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
-                  : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
-              )}
-          </section>
+          <NavGroup
+            className="sidebar-together"
+            name={t('All accounts')}
+            badge={
+              <span className="badge together" aria-hidden>
+                <Layers size={11} strokeWidth={2.75} />
+              </span>
+            }
+            open={!collapsed.includes(ALL_ACCOUNTS)}
+            onToggle={() => onCollapse(ALL_ACCOUNTS)}
+            count={total}
+            title={rail ? t('All accounts') : undefined}
+            actions={<AddAccount onAdd={onAdd} />}
+          >
+            {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
+              role === 'inbox'
+                ? inbox({}, total, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
+                : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
+            )}
+          </NavGroup>
         )}
         {accounts.map((a) => {
           const open = !collapsed.includes(a.id)
           const name = accountName(a)
           return (
-            <section key={a.id} className={marked({ account: a.id }, 'sidebar-account')} {...target({ account: a.id })}>
-              <div className="account-head" draggable onDragStart={(e) => start(e, { account: a.id })} onDragEnd={end} onContextMenu={(e) => openMenu(e, a.id)}>
-                <button className="toggle" aria-expanded={open} title={rail ? `${name}${a.label ? `, ${a.email}` : ''}` : a.label ? a.email : undefined} onClick={() => onCollapse(a.id)}>
-                  <ChevronRight size={13} className="chevron" />
-                  <AccountBadge account={a} />
-                  <span className="name">{name}</span>
-                  {!open && unread[a.id] > 0 && <span className="count">{unread[a.id]}</span>}
-                </button>
-                {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
-                <button className="icon small" title={t('Account settings')} aria-label={t('Settings for {name}', { name })} onClick={() => onSettings(a.id)}>
-                  <Settings2 size={13} />
-                </button>
-              </div>
-              {open &&
-                listed(a).map(({ folder: f, depth, parent }, i, all) => {
+            <NavGroup
+              key={a.id}
+              className={marked({ account: a.id }, '')}
+              {...target({ account: a.id })}
+              name={name}
+              badge={<AccountBadge account={a} />}
+              open={open}
+              onToggle={() => onCollapse(a.id)}
+              count={unread[a.id]}
+              title={rail ? `${name}${a.label ? `, ${a.email}` : ''}` : a.label ? a.email : undefined}
+              head={{ draggable: true, onDragStart: (e) => start(e, { account: a.id }), onDragEnd: end, onContextMenu: (e) => openMenu(e, a.id) }}
+              actions={
+                <>
+                  {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
+                  <button className="icon small" title={t('Account settings')} aria-label={t('Settings for {name}', { name })} onClick={() => onSettings(a.id)}>
+                    <Settings2 size={13} />
+                  </button>
+                </>
+              }
+            >
+              {listed(a).map(({ folder: f, depth, parent }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, dragged)
                   // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
@@ -404,7 +444,7 @@ export function Sidebar({
                   if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
                   return row
                 })}
-            </section>
+            </NavGroup>
           )
         })}
         {feeds && (
@@ -422,49 +462,8 @@ export function Sidebar({
             onMenu={(e, path) => openMenu(e, FEEDS, path)}
           />
         )}
-      </div>
-      {/* Calendar, Tasks, People and Settings, apart from the mail, which scrolls above them. */}
-      <div className="sidebar-foot">
-        {calendar && (
-          <div className="sidebar-calendar">
-            <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')}>
-              <CalendarDays size={15} />
-              <span className="name">{t('Calendar')}</span>
-            </button>
-            <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
-              <Settings2 size={13} />
-            </button>
-          </div>
-        )}
-        {tasks && (
-          <button
-            className={[tasksOpen ? 'item on' : 'item', taskOver && 'drop-into'].filter(Boolean).join(' ')}
-            aria-current={tasksOpen || undefined}
-            title={titled(t('Tasks'), key('tasks'))}
-            aria-label={rail ? t('Tasks') : undefined}
-            onClick={(e) => opensWindow(e, 'tasks') || onTasks()}
-            onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}
-            onDragOver={(e) => toTask?.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setTaskOver(true))}
-            onDragLeave={() => setTaskOver(false)}
-            onDrop={(e) => toTask?.fits() && (e.preventDefault(), setTaskOver(false), toTask.onDrop())}
-          >
-            <CircleCheck size={15} />
-            <span className="name">{t('Tasks')}</span>
-            {tasksDue > 0 && (
-              <span className="count" title={t('Due today or overdue')}>
-                {tasksDue}
-              </span>
-            )}
-          </button>
-        )}
-        {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
-        <button className={settingsOpen ? 'item on' : 'item'} aria-current={settingsOpen || undefined} title={titled(t('Settings'), key('settings'))} aria-label={rail ? t('Settings') : undefined} onClick={onSettingsWindow}>
-          <Settings size={15} />
-          <span className="name">{t('Settings')}</span>
-        </button>
-      </div>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
-    </nav>
+    </SideNav>
   )
 }
 
@@ -578,24 +577,30 @@ function FeedsSection({
     },
   })
   return (
-    <section className="sidebar-account sidebar-feeds">
-      <div className="account-head" onContextMenu={(e) => onMenu(e)}>
-        <button className="toggle" aria-expanded={open} title={rail ? t('Feeds') : undefined} onClick={() => onCollapse(FEEDS)}>
-          <ChevronRight size={13} className="chevron" />
-          <span className="badge feeds" aria-hidden>
-            <Rss size={11} strokeWidth={2.75} />
-          </span>
-          <span className="name">{t('Feeds')}</span>
-          {!open && unread.INBOX > 0 && <span className="count">{unread.INBOX}</span>}
-        </button>
-        <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
-          <Plus size={13} />
-        </button>
-        <button className="icon small" title={t('Feed settings')} aria-label={t('Feed settings')} onClick={onManage}>
-          <Settings2 size={13} />
-        </button>
-      </div>
-      {open && (
+    <NavGroup
+      className="sidebar-feeds"
+      name={t('Feeds')}
+      badge={
+        <span className="badge feeds" aria-hidden>
+          <Rss size={11} strokeWidth={2.75} />
+        </span>
+      }
+      open={open}
+      onToggle={() => onCollapse(FEEDS)}
+      count={unread.INBOX}
+      title={rail ? t('Feeds') : undefined}
+      head={{ onContextMenu: (e) => onMenu(e) }}
+      actions={
+        <>
+          <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
+            <Plus size={13} />
+          </button>
+          <button className="icon small" title={t('Feed settings')} aria-label={t('Feed settings')} onClick={onManage}>
+            <Settings2 size={13} />
+          </button>
+        </>
+      }
+    >
         <>
           {all
             .filter((f) => f.role && f.role !== 'folder')
@@ -625,8 +630,7 @@ function FeedsSection({
             {all.filter((f) => !f.role && !f.parent).map((f) => feed(f, 0))}
           </div>
         </>
-      )}
-    </section>
+    </NavGroup>
   )
 }
 
