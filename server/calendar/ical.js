@@ -4,6 +4,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { ruleOfParts, ruleParts } from './rrule.js'
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 export const DAY = 86_400_000
@@ -109,17 +110,12 @@ const RULE_PARTS = {
  * month), until its UNTIL or for its COUNT; FREQ and INTERVAL first. Null for none, or one it can't follow.
  */
 export function repeatOf(rule) {
-  const parts = Object.fromEntries(
-    rule
-      .split(';')
-      .filter((p) => p.includes('='))
-      .map((p) => [p.slice(0, p.indexOf('=')).trim().toUpperCase(), p.slice(p.indexOf('=') + 1).trim().toUpperCase()]),
-  )
+  const parts = ruleParts(rule)
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
   const interval = Number(parts.INTERVAL ?? 1)
   if (!Number.isInteger(interval) || interval < 1 || interval > 999) return null
   const kept = Object.keys(RULE_PARTS).filter((name) => parts[name] && RULE_PARTS[name].test(parts[name]))
-  return [`FREQ=${parts.FREQ}`, ...(interval > 1 ? [`INTERVAL=${interval}`] : []), ...kept.map((name) => `${name}=${parts[name]}`)].join(';')
+  return ruleOfParts({ FREQ: parts.FREQ, ...(interval > 1 && { INTERVAL: interval }), ...Object.fromEntries(kept.map((name) => [name, parts[name]])) })
 }
 
 /**
@@ -316,7 +312,7 @@ function onsetIn(part, year) {
   const start = first(part, 'DTSTART')?.value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/)
   if (!start) return null
   const [, y, mo, d, h, mi, s] = start.map(Number)
-  const rule = Object.fromEntries((first(part, 'RRULE')?.value ?? '').split(';').filter(Boolean).map((p) => p.split('=')))
+  const rule = ruleParts(first(part, 'RRULE')?.value)
   if (!rule.FREQ) return year >= y ? Date.UTC(y, mo - 1, d, h, mi, s) : null
   if (rule.FREQ !== 'YEARLY' || year < y) return null
   const month = rule.BYMONTH ? +rule.BYMONTH - 1 : mo - 1

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
+import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.js'
 import { locale, phrase, t, tn } from '../i18n'
 
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
@@ -229,10 +230,6 @@ export function linkOf(typed: string) {
 const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const WORKDAYS = 'MO,TU,WE,TH,FR'
 
-/** A rule's parts, by name. */
-export const ruleParts = (rule: string): Record<string, string> => Object.fromEntries(rule.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1).toUpperCase()]))
-const ruleOfParts = (parts: Record<string, string>) => Object.entries(parts).map(([k, v]) => `${k}=${v}`).join(';')
-
 /** A rule without its end, COUNT or UNTIL: how often, as the editor picks it. */
 export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([k]) => k !== 'COUNT' && k !== 'UNTIL')))
 
@@ -261,7 +258,7 @@ function plain(rule: string, start: Date) {
   if (parts.FREQ === 'WEEKLY' && parts.BYDAY === CODES[start.getDay()]) delete parts.BYDAY
   if ((parts.FREQ === 'MONTHLY' || parts.FREQ === 'YEARLY') && parts.BYMONTHDAY === String(start.getDate())) delete parts.BYMONTHDAY
   if (parts.FREQ === 'YEARLY' && parts.BYMONTH === String(start.getMonth() + 1)) delete parts.BYMONTH
-  return Object.keys(parts).sort().map((k) => `${k}=${parts[k]}`).join(';')
+  return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
 }
 
 /** Whether two rules repeat an event starting `start` alike, however they end. */

@@ -1,6 +1,7 @@
 import { needsAccess } from '../accounts/apis.js'
 import { TASKS_SCOPE } from '../accounts/graph.js'
 import { repeatOf } from '../calendar/ical.js'
+import { ruleParts } from '../calendar/rrule.js'
 import { accessToken } from '../accounts/oauth.js'
 import { phrase, t } from '../words.js'
 
@@ -231,7 +232,7 @@ function ruleOf(recurrence, due) {
  * gives it) is the weekly pattern that repeats as it, and the last day of a month the last of any day of the week.
  */
 function recurrenceOf(rule, due) {
-  const parts = Object.fromEntries(rule.split(';').map((p) => p.toUpperCase().split('=')))
+  const parts = ruleParts(rule)
   const freq = parts.FREQ
   const day = due ? (due.length === 10 ? new Date(`${due}T00:00:00`) : new Date(due)) : new Date()
   const byday = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)

@@ -7,6 +7,7 @@ import { htmlToText } from '../mail/format.js'
 import { calendarOf, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from '../accounts/oauth.js'
 import { movedRule, parseRule } from './recur.js'
+import { ruleParts } from './rrule.js'
 import { phrase, t } from '../words.js'
 
 /*
@@ -234,7 +235,6 @@ function notesOf(event) {
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const INDEXES = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', '-1': 'last' }
-const partsOf = (rule) => Object.fromEntries(rule.split(';').filter(Boolean).map((p) => p.split('=')))
 const dateOf = (digits) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
 const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
@@ -243,7 +243,7 @@ const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay()
  * clock in `zone`: its pattern and its range, which ends on a day, after a number of times, or never.
  */
 export function recurrenceOf(rule, startDate, zone) {
-  const parts = partsOf(rule)
+  const parts = ruleParts(rule)
   const interval = Number(parts.INTERVAL ?? 1)
   const byDay = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)
   const daysOfWeek = byDay.length ? byDay.map(([, , d]) => WEEKDAYS[CODES.indexOf(d)]) : [WEEKDAYS[weekdayOf(startDate)]]

@@ -40,7 +40,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
-  first and queues them for their server, `reading.js` reads an event, its meeting link and search from it; `data/` holds Outlook's Windows zone names in IANA's
+  first and queues them for their server, `reading.js` reads an event, its meeting link and search from it; `rrule.js`
+  reads a repeat rule into its parts and writes it back, for the server and the UI alike; `data/` holds Outlook's Windows zone names in IANA's
   (`scripts/update-windows-zones.mjs`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, and
   `eventDrafts.ts` what they share.

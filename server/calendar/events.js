@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.js'
 import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
+import { ruleOfParts, ruleParts } from './rrule.js'
 import { t } from '../words.js'
 
 /*
@@ -380,8 +381,6 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
 
 const RULE_PARTS = ['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'COUNT', 'UNTIL', 'WKST']
 const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
-const partsOfRule = (value) => Object.fromEntries(value.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1)]))
-const ruleText = (parts) => Object.entries(parts).map(([k, v]) => `${k}=${v}`).join(';')
 
 /**
  * A rule as the UI sends one, with the parts Dispatch repeats by (those of RULE_PARTS) in their usual order: null for none;
@@ -389,14 +388,13 @@ const ruleText = (parts) => Object.entries(parts).map(([k, v]) => `${k}=${v}`).j
  */
 export function ruleOf(value) {
   if (value == null || value === '') return null
-  const parts = String(value).replace(/^RRULE:/i, '').toUpperCase().split(';').filter(Boolean).map((p) => p.split('='))
+  const rule = ruleParts(value)
   const NOT = 'That is not a way an event can repeat.'
-  if (parts.some(([k, v, more]) => !RULE_PARTS.includes(k) || !v || more !== undefined || !/^[A-Z0-9,+-]+$/.test(v))) throw new Error(NOT)
-  const rule = Object.fromEntries(parts)
+  if (Object.entries(rule).some(([k, v]) => !RULE_PARTS.includes(k) || !/^[A-Z0-9,+-]+$/.test(v))) throw new Error(NOT)
   if (!FREQUENCIES.includes(rule.FREQ) || (rule.COUNT && rule.UNTIL)) throw new Error(NOT)
   if (['INTERVAL', 'COUNT'].some((k) => k in rule && !(/^\d{1,4}$/.test(rule[k]) && +rule[k] > 0))) throw new Error(NOT)
   if (rule.UNTIL && !/^\d{8}(T\d{6}Z?)?$/.test(rule.UNTIL)) throw new Error(NOT)
-  return RULE_PARTS.filter((k) => k in rule).map((k) => `${k}=${rule[k]}`).join(';')
+  return ruleOfParts(Object.fromEntries(RULE_PARTS.filter((k) => k in rule).map((k) => [k, rule[k]])))
 }
 
 /**
@@ -404,7 +402,7 @@ export function ruleOf(value) {
  * instant in UTC, a day alone being until its end on the clock in `zone` (or this Mac's).
  */
 export function untilFor(rule, { allDay, zone }) {
-  const until = rule && partsOfRule(rule).UNTIL
+  const until = rule && ruleParts(rule).UNTIL
   if (!until) return rule
   let value = until.slice(0, 8)
   if (!allDay && until.endsWith('Z')) value = until
@@ -412,7 +410,7 @@ export function untilFor(rule, { allDay, zone }) {
     const read = wallTime({ name: 'UNTIL', params: knownZone(zone) ? { TZID: zone } : {}, value: until.length === 8 ? `${until}T235959` : until })
     value = stamp(new Date(read.instant(read.wall)))
   }
-  return ruleText({ ...partsOfRule(rule), UNTIL: value })
+  return ruleOfParts({ ...ruleParts(rule), UNTIL: value })
 }
 
 /** Makes an event repeat as `rule` says, after its times; or, with none, happen once, without the occurrences it changed. */
@@ -442,15 +440,15 @@ export function splitRule(master, zones, key) {
   const rrule = first(master, 'RRULE')
   const start = time(first(master, 'DTSTART'), zones)
   if (!rrule || !start || key <= start.at) return null
-  const { COUNT, UNTIL: _, ...rest } = partsOfRule(rrule.value)
+  const { COUNT, UNTIL: _, ...rest } = ruleParts(rrule.value)
   // A timed one ends with the day before, on the clock of its zone, as the editor's "last day" says it (not a second before
   // the occurrence, which that day's name would make the occurrence's own day).
   const zone = seriesZone(master) ?? here()
   const before = day(wallMs(wallIn(ms(key), zone)) - DAY).replace(/-/g, '')
   const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/)[1]
   return {
-    before: ruleText({ ...rest, UNTIL: until }),
-    after: COUNT ? ruleText({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
+    before: ruleOfParts({ ...rest, UNTIL: until }),
+    after: COUNT ? ruleOfParts({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
   }
 }
 

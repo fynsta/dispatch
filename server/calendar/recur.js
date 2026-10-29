@@ -1,4 +1,5 @@
 import { DAY, day, duration, first, text, time, wallTime } from './ical.js'
+import { ruleOfParts, ruleParts } from './rrule.js'
 
 /*
  * When a repeating event happens (RFC 5545, 3.3.10 and 3.8.5): its RRULE worked out in the wall time of its start, so that a
@@ -25,7 +26,7 @@ const numbers = (value) => (value ? value.split(',').map(Number).filter((n) => N
 
 /** An RRULE's value as { freq, interval, count, until, byDay: [{ nth, weekday }], byMonthDay, byMonth, bySetPos, wkst, supported }. */
 export function parseRule(value) {
-  const parts = Object.fromEntries(value.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1).toUpperCase()]))
+  const parts = ruleParts(value)
   const byDay = (parts.BYDAY ?? '')
     .split(',')
     .map((d) => d.match(/^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/))
@@ -279,12 +280,8 @@ export function movedRule(value, from, to) {
   const rule = parseRule(value)
   const [was, now] = [new Date(from), new Date(to)]
   const monthly = rule.freq === 'MONTHLY' || (rule.freq === 'YEARLY' && rule.byMonth.length > 0)
-  const parts = value.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1)])
-  const set = (name, v) => {
-    const at = parts.findIndex(([k]) => k === name)
-    if (at >= 0) parts[at][1] = v
-    else parts.push([name, v])
-  }
+  const parts = ruleParts(value)
+  const set = (name, v) => (parts[name] = v)
   if (rule.byDay.length) {
     const byDay = rule.byDay.map(({ nth, weekday: wd }) => {
       const moved = WEEKDAYS[mod(wd + days, 7)]
@@ -305,5 +302,5 @@ export function movedRule(value, from, to) {
   }
   const months = now.getUTCFullYear() * 12 + now.getUTCMonth() - (was.getUTCFullYear() * 12 + was.getUTCMonth())
   if (rule.byMonth.length && months) set('BYMONTH', rule.byMonth.map((m) => mod(m + months, 12) + 1).join(','))
-  return parts.map(([k, v]) => `${k}=${v}`).join(';')
+  return ruleOfParts(parts)
 }
