@@ -73,7 +73,7 @@ describe('Sieve on Dovecot', () => {
     expect(await sieve.script(account, 'dispatch')).not.toContain('vacation :days')
   })
 
-  it('blocks senders exactly in one filter, not others whose addresses have theirs in them, and unblocks them', async () => {
+  it('blocks senders exactly in one filter, to Spam, not others whose addresses have theirs in them, and unblocks them', async () => {
     expect(block('Anne@Company.com')).toEqual({ blocked: true })
     block('ben@company.com')
     await settled()
@@ -84,8 +84,8 @@ describe('Sieve on Dovecot', () => {
     await deliver(account, raw({ from: 'Ben <ben@company.com>', to: account.email, subject: 'From Ben' }))
     await deliver(account, raw({ from: 'Marianne <marianne@company.com>', to: account.email, subject: 'From Marianne' }))
     await deliver(account, raw({ from: 'Anne <anne@company.com.au>', to: account.email, subject: 'From Australia' }))
-    await eventually(async () => (await inFolder('Trash')).length === 2 && (await inFolder('INBOX')).length === 3)
-    expect((await inFolder('Trash')).map((m) => m.subject).sort()).toEqual(['From Anne', 'From Ben'])
+    await eventually(async () => (await inFolder('Junk')).length === 2 && (await inFolder('INBOX')).length === 3)
+    expect((await inFolder('Junk')).map((m) => [m.subject, m.flags]).sort()).toEqual([['From Anne', ['\\Seen']], ['From Ben', ['\\Seen']]])
     expect((await inFolder('INBOX')).map((m) => m.subject)).toEqual(expect.arrayContaining(['From Marianne', 'From Australia']))
 
     unblock('anne@company.com')

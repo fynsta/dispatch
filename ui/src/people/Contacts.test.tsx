@@ -480,7 +480,7 @@ describe('address books', () => {
 })
 
 describe('blocking someone', () => {
-  it('blocks from the menu, moves their inbox mail to Trash, and Z takes both back', async () => {
+  it('blocks from the menu, moves their inbox mail to Spam, and Z takes both back', async () => {
     const server = await start()
     const hello = server.mail[0]
     let blocked: Record<string, unknown> = {}
@@ -493,9 +493,9 @@ describe('blocking someone', () => {
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Block' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 1 message moved to Trash/))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 1 message moved to Spam/))
     expect(server.requests('POST block')[0].body).toEqual({ address: 'anna@acme.example' })
-    expect(server.requests('POST move').at(-1)!.body.to).toBe('trash')
+    expect(server.requests('POST move').at(-1)!.body.to).toBe('spam')
     press('.')
     expect(menu().at(-1)).toBe('Unblock')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
@@ -527,7 +527,7 @@ describe('blocking someone in another window', () => {
 })
 
 describe('blocking someone with more mail than a page holds', () => {
-  it('moves what is on every page of it to Trash', async () => {
+  it('moves what is on every page of it to Spam', async () => {
     const server = await start()
     const hello = server.mail[0]
     const later = { ...hello, id: 'later', subject: 'Later' }
@@ -539,7 +539,7 @@ describe('blocking someone with more mail than a page holds', () => {
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Block' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 2 messages moved to Trash/))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 2 messages moved to Spam/))
     expect(server.requests('POST move').at(-1)!.body.items).toHaveLength(2)
   })
 })

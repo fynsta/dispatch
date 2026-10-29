@@ -227,7 +227,7 @@ const BLOCK_NAME = 'Blocked in Dispatch'
 const BLOCK_SIZE = { google: 50, microsoft: 100 }
 
 /**
- * Makes the filters the account's blocked senders share hold `senders`, sending their mail to Trash, read: one where the
+ * Makes the filters the account's blocked senders share hold `senders`, sending their mail to Spam, read: one where the
  * host takes them all. `made` is [{ id, senders }], those made before, as this returns them now: one that holds what it
  * should is left as it is, one deleted on the host is made again, and none are left once no one is blocked. A failure
  * carries `made` as it is by then.
@@ -237,6 +237,8 @@ export async function setBlocked(account, senders, made = []) {
   const host = keeper(where)
   const { rules, foreign } = await host.list(account)
   const there = new Set([...rules, ...foreign].map((r) => r.id))
+  // Gmail's filters can't send mail to Spam (Google refuses the SPAM label in them): there, to Trash.
+  const then = where === 'google' ? { trash: true, read: true } : { spam: true, read: true }
   const size = BLOCK_SIZE[where] ?? senders.length
   const sorted = [...senders].sort()
   const parts = Array.from({ length: sorted.length && Math.ceil(sorted.length / size) }, (_, i) => sorted.slice(i * size, (i + 1) * size))
@@ -248,7 +250,7 @@ export async function setBlocked(account, senders, made = []) {
         now.push(before)
         continue
       }
-      const id = await host.save(account, { when: { senders: part }, then: { trash: true, read: true }, name: BLOCK_NAME }, before?.id)
+      const id = await host.save(account, { when: { senders: part }, then, name: BLOCK_NAME }, before?.id)
       now.push({ id, senders: part })
     }
     for (const old of made.slice(parts.length)) {
@@ -434,7 +436,8 @@ function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled },
 
 async function saveGraphRule(account, { when, then, name }, id) {
   const folders = await graphFolders(account)
-  const folderId = then.folder ? folders.byPath.get(then.folder.toLowerCase()) : then.archive ? folders.archive : null
+  const junk = [...folders.builtIn].find(([, name]) => name === 'junkemail')?.[0] ?? null
+  const folderId = then.folder ? folders.byPath.get(then.folder.toLowerCase()) : then.archive ? folders.archive : then.spam ? junk : null
   if ((then.folder || then.archive) && !folderId) throw new Error(then.folder ? t('Outlook has no folder “{folder}”.', { folder: then.folder }) : t('Outlook has no Archive folder.'))
   const existing = id ? null : (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const body = {
@@ -452,7 +455,8 @@ async function saveGraphRule(account, { when, then, name }, id) {
     actions: {
       ...(folderId && { moveToFolder: folderId }),
       ...(then.read && { markAsRead: true }),
-      ...(then.trash && { delete: true }),
+      // A mailbox without Junk sends what would go there to Deleted Items.
+      ...((then.trash || (then.spam && !junk)) && { delete: true }),
     },
   }
   if (id) await graph(account, `me/mailFolders/inbox/messageRules/${encodeURIComponent(id)}`, { method: 'PATCH', body })
@@ -477,6 +481,7 @@ export function describe({ when, then }) {
     then.folder && `move to ${then.folder}`,
     then.archive && 'archive',
     then.trash && 'delete',
+    then.spam && 'move to Junk',
     then.read && 'mark read',
     then.star && 'star',
   ].filter(Boolean)
@@ -501,7 +506,7 @@ async function saveSieve(account, change) {
   const state = { ...(await sieveState(account)), ...change }
   const can = await sieve.available(account)
   const addresses = (await identities(account)).map((i) => i.email)
-  const paths = { archive: await mail.folderFor(account, 'archive'), trash: await mail.folderFor(account, 'trash') }
+  const paths = { archive: await mail.folderFor(account, 'archive'), trash: await mail.folderFor(account, 'trash'), spam: await mail.folderFor(account, 'spam') }
   await sieve.putActive(account, SCRIPT, (active) => sieveScript({ ...state, include: active ?? state.include ?? null }, { extensions: can?.extensions ?? [], addresses, paths, domain: domainOf(account) }))
 }
 
@@ -532,7 +537,7 @@ const str = (text) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
 
 /**
  * The text of Dispatch's Sieve script: the auto-reply, then the filters in order, then the script that was active before.
- * `paths` are the account's Archive and Trash folders, `addresses` those it receives mail as, which the auto-reply answers.
+ * `paths` are the account's Archive, Trash and Spam folders, `addresses` those it receives mail as, which the auto-reply answers.
  */
 export function sieveScript({ rules = [], autoReply = null, include = null }, { extensions, addresses = [], paths = {}, domain = '' }) {
   const needs = new Set()
@@ -566,8 +571,9 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
       when.attachment && `header :contains "content-type" "multipart/mixed"`,
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
-    const to = then.trash ? paths.trash : then.folder ?? (then.archive ? paths.archive : null)
-    if ((then.trash || then.archive) && !to) throw new Error(then.trash ? t('There is no Trash folder to move mail to.') : t('There is no Archive folder to move mail to.'))
+    // Without a Spam folder, what would go there goes to Trash.
+    const to = then.spam ? (paths.spam ?? paths.trash) : then.trash ? paths.trash : then.folder ?? (then.archive ? paths.archive : null)
+    if ((then.trash || then.archive || then.spam) && !to) throw new Error(then.archive ? t('There is no Archive folder to move mail to.') : t('There is no Trash folder to move mail to.'))
     const test = `allof (${tests.join(', ')})`
     if (flags.length) {
       needs.add('imap4flags')

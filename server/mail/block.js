@@ -6,7 +6,7 @@ import { unreachable } from './reach.js'
 import { t } from '../words.js'
 
 // Blocking someone: their address in settings.blocked, and in every account the filters that send blocked senders' mail
-// to Trash, read, kept where the account keeps its filters (Gmail, Outlook, Sieve, or Dispatch for other hosts), so they
+// to Spam (Trash on Gmail), read, kept where the account keeps its filters (Gmail, Outlook, Sieve, or Dispatch for other hosts), so they
 // work with Dispatch closed wherever the host runs them. Blocked senders share them, one filter where the host takes them
 // all, named “Blocked in Dispatch” in Outlook, so an account's rules don't fill with one per person (mailbox.setBlocked).
 // What each account's hold is kept in settings.blockFilters, { [accountId]: [{ id, senders }] }, and they are left out of

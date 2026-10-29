@@ -27,7 +27,10 @@ export function matches({ when }, m) {
 }
 
 /** Whether one of the account's filters takes a message out of the inbox, as `apply` would. */
-export const movesOut = (account, m) => (localRules()[account.id] ?? []).some((r) => matches(r, m) && (r.then.folder || r.then.archive || r.then.trash))
+export const movesOut = (account, m) => (localRules()[account.id] ?? []).some((r) => matches(r, m) && mover(r))
+
+/** Whether a filter moves the mail it is for out of the inbox. */
+const mover = ({ then }) => Boolean(then.folder || then.archive || then.trash || then.spam)
 
 /**
  * Runs the account's filters on `messages`, new in its inbox, and returns those left there. Each message is marked as every
@@ -42,9 +45,10 @@ export async function apply(account, messages) {
     const hits = rules.filter((r) => matches(r, m))
     if (hits.some((r) => r.then.read)) flags['\\Seen'].push(m)
     if (hits.some((r) => r.then.star)) flags['\\Flagged'].push(m)
-    const mover = hits.find((r) => r.then.folder || r.then.archive || r.then.trash)
-    if (!mover) continue
-    const to = mover.then.trash ? 'role:trash' : mover.then.archive ? 'role:archive' : `path:${mover.then.folder}`
+    const moving = hits.find(mover)
+    if (!moving) continue
+    const { then } = moving
+    const to = then.spam ? 'role:spam' : then.trash ? 'role:trash' : then.archive ? 'role:archive' : `path:${then.folder}`
     moves.set(to, [...(moves.get(to) ?? []), m])
   }
   if (!moves.size && !flags['\\Seen'].length && !flags['\\Flagged'].length) return messages

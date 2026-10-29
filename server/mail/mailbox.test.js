@@ -345,6 +345,7 @@ describe('the filters blocked senders share', () => {
   /** Outlook's rules as Graph keeps them, made, changed and deleted through it. */
   function outlook(rules = []) {
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
+    routes['GET me/mailFolders/junkemail'] = { id: 'junk' }
     routes['GET me/mailFolders/archive'] = { id: 'ar' }
     routes['GET me/mailFolders'] = { value: [] }
     routes['GET me/mailFolders/inbox/messageRules'] = () => ({ value: rules })
@@ -369,7 +370,7 @@ describe('the filters blocked senders share', () => {
     expect(rules[1]).toMatchObject({
       displayName: 'Blocked in Dispatch',
       conditions: { fromAddresses: [{ emailAddress: { address: 'spam@a.example' } }, { emailAddress: { address: 'spam@b.example' } }] },
-      actions: { delete: true, markAsRead: true },
+      actions: { moveToFolder: 'junk', markAsRead: true },
     })
     // Settings lists the user's own filters, not blocking's.
     updateSettings({ blockFilters: { [a.id]: made } })
@@ -392,7 +393,15 @@ describe('the filters blocked senders share', () => {
     expect(rules).toHaveLength(1)
   })
 
-  it('are Gmail filters for one sender OR another, a second past fifty, each made anew to change', async () => {
+  it('send blocked mail to Deleted Items in a mailbox without Junk', async () => {
+    const a = account('microsoft', 'me@company.com')
+    const rules = outlook()
+    delete routes['GET me/mailFolders/junkemail']
+    await mailbox.setBlocked(a, ['spam@a.example'])
+    expect(rules[0].actions).toEqual({ markAsRead: true, delete: true })
+  })
+
+  it('are Gmail filters for one sender OR another, to Trash as they can’t send to Spam, a second past fifty, each made anew to change', async () => {
     const a = account('google', 'me@gmail.com')
     const made = []
     let n = 0
@@ -415,18 +424,19 @@ describe('the filters blocked senders share', () => {
     expect(made.map((f) => f.id)).toEqual(['f3'])
   })
 
-  it('come first among Dispatch’s own filters and Sieve’s, so blocked mail goes to Trash whatever the others say', async () => {
+  it('come first among Dispatch’s own filters and Sieve’s, so blocked mail goes to Spam whatever the others say', async () => {
     const a = account('password', 'me@example.com')
     await mailbox.saveFilter(a, { when: { from: 'spam' }, then: { folder: 'Receipts' } })
     const [{ id }] = await mailbox.setBlocked(a, ['spam@a.example', 'spam@b.example'])
     expect(localRules()[a.id].map((r) => r.id)[0]).toBe(id)
-    expect(localRules()[a.id][0]).toEqual({ id, when: { senders: ['spam@a.example', 'spam@b.example'] }, then: { trash: true, read: true } })
+    expect(localRules()[a.id][0]).toEqual({ id, when: { senders: ['spam@a.example', 'spam@b.example'] }, then: { spam: true, read: true } })
     const { matches } = await import('./rules.js')
     expect(matches(localRules()[a.id][0], { from: { address: 'Spam@B.example' } })).toBe(true)
     expect(matches(localRules()[a.id][0], { from: { address: 'other@b.example' } })).toBe(false)
-    expect(mailbox.sieveScript({ rules: localRules()[a.id] }, { extensions: ['fileinto', 'imap4flags'], paths: { trash: 'Trash' } })).toContain(
-      'if allof (address :all :is "from" ["spam@a.example", "spam@b.example"]) {\n  fileinto "Trash";\n}',
-    )
+    const script = (paths) => mailbox.sieveScript({ rules: localRules()[a.id] }, { extensions: ['fileinto', 'imap4flags'], paths })
+    expect(script({ trash: 'Trash', spam: 'Junk' })).toContain('if allof (address :all :is "from" ["spam@a.example", "spam@b.example"]) {\n  fileinto "Junk";\n}')
+    // A host with no Spam folder: to Trash.
+    expect(script({ trash: 'Trash' })).toContain('fileinto "Trash";')
   })
 })
 

@@ -504,7 +504,7 @@ export function usePeople({
   }
 
   /**
-   * Blocks someone: a filter in every account sends their mail to Trash from now on, and what is in the inbox from them goes
+   * Blocks someone: a filter in every account sends their mail to Spam from now on, and what is in the inbox from them goes
    * there now. Z takes both back.
    */
   async function blockPerson(address: string, name: string) {
@@ -522,7 +522,7 @@ export function usePeople({
       } while (at && found.length < 5000)
       const gone = found.filter((m) => m.from.address?.toLowerCase() === address)
       dropMail(new Set(gone.map((m) => m.id)))
-      const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'trash' }) : Promise.resolve({ undo: [] as Moved[] })
+      const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'spam' }) : Promise.resolve({ undo: [] as Moved[] })
       remember({
         run: async () => {
           await unblockPerson(address, false)
@@ -533,7 +533,7 @@ export function usePeople({
         },
       })
       await moved
-      notify(gone.length ? tn(gone.length, 'Blocked {name}; {n} message moved to Trash', 'Blocked {name}; {n} messages moved to Trash', { name }) : t('Blocked {name}', { name }), true)
+      notify(gone.length ? tn(gone.length, 'Blocked {name}; {n} message moved to Spam', 'Blocked {name}; {n} messages moved to Spam', { name }) : t('Blocked {name}', { name }), true)
     } catch (e) {
       notify((e as Error).message)
     }
