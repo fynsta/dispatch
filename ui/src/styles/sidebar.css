@@ -491,8 +491,7 @@
   font-weight: 600;
 }
 
-.compose:hover,
-.primary:hover:not(:disabled) {
+.compose:hover {
   filter: brightness(1.08);
 }
 

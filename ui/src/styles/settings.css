@@ -619,6 +619,10 @@ summary {
   font-weight: 600;
 }
 
+.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
 .primary:disabled {
   opacity: 0.45;
   cursor: default;
