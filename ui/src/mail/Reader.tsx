@@ -343,7 +343,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     const text = selection && !selection.isCollapsed ? selection.toString().trim() : ''
     const node = selection?.anchorNode
     const within = frame ?? (node instanceof Element ? node : node?.parentElement)
-    const id = text ? within?.closest<HTMLElement>('section.message[data-id]')?.dataset.id : undefined
+    const id = text ? within?.closest<HTMLElement>('section.reader-message[data-id]')?.dataset.id : undefined
     const message = id ? list.find((m) => m.id === id && !m.draft) : undefined
     return message && { message, part: text }
   }
@@ -477,7 +477,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
               <Fragment key={m.id}>
                 {jump}
                 {isOpen(m) ? (
-                  <section className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} aria-label={heard(m)} {...marks}>
+                  <section className={m.draft ? `reader-message is-draft${going ? ' is-sending' : ''}` : 'reader-message'} aria-label={heard(m)} {...marks}>
                     <div
                       className="meta"
                       onClick={list.length > 1 ? () => toggle(m) : undefined}
@@ -585,7 +585,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     )}
                   </section>
                 ) : (
-                  <button className="message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
+                  <button className="reader-message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                     <Avatar person={m.from} small />
                     <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                     <span className="snippet">{m.draft ? tag : m.snippet}</span>

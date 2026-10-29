@@ -66,7 +66,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(1200)
   await click([...document.querySelectorAll('.list-row')].find((r) => /Team offsite/.test(r.textContent)))
   await sleep(1500)
-  await rightClick($('.reader .message .meta strong'))
+  await rightClick($('.reader .reader-message .meta strong'))
   seen.push(`in the reader: ${menu().join(' | ')}`)
   await sleep(1400)
   await say('Write to them, from any of these')

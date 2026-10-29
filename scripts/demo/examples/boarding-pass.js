@@ -11,7 +11,7 @@ async ({ sleep, $, say, click, row }) => {
   await click(row(/boarding pass/))
   await until(() => $('.flight-stubs'))
   await sleep(1500)
-  seen.push(`text: ${$('.message .plain')?.textContent.trim().slice(0, 80)}`)
+  seen.push(`text: ${$('.reader-message .plain')?.textContent.trim().slice(0, 80)}`)
   seen.push(`card: ${lines().join(' | ')}`)
   await say('Its flight shows above the mail', 3000)
   await say('')

@@ -306,7 +306,7 @@ a {
 
   .list-row[data-selected]::before,
   .task[data-selected]::before,
-  .message[data-focused]::before,
+  .reader-message[data-focused]::before,
   .unread .dot,
   .list-row[data-checked] .box,
   .switch input:checked {

@@ -586,7 +586,7 @@ describe('unsubscribing', () => {
     press('j')
     press('o')
     const folded = await waitFor(() => {
-      const [first] = [...document.querySelectorAll<HTMLElement>('button.message.folded')]
+      const [first] = [...document.querySelectorAll<HTMLElement>('button.reader-message.folded')]
       expect(first).toBeTruthy()
       return first
     })
@@ -701,7 +701,7 @@ describe('import and export', () => {
     const clicked = downloads()
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     server.on('GET eml', () => new Response('Subject: Re: Lunch on Friday?\r\n\r\nSee you.\r\n', { headers: { 'content-disposition': `attachment; filename="Re: Lunch.eml"; filename*=UTF-8''Re%20Lunch%20on%20Friday%3F.eml` } }))
     const saved: { download: string; href: string }[] = []
     vi.stubGlobal('URL', class extends URL {
@@ -730,7 +730,7 @@ describe('import and export', () => {
     const clicked = downloads()
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     server.on('GET eml', () => {
       throw new Error('This message is gone; it may have been moved.')
     })

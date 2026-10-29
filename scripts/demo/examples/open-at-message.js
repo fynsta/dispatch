@@ -6,7 +6,7 @@ async ({ sleep, say, click, row }) => {
   }
   const seen = []
   const listed = (who) => [...document.querySelectorAll('.row-message')].filter((m) => m.textContent.startsWith(who))
-  const messages = () => [...document.querySelectorAll('.conversation .message')]
+  const messages = () => [...document.querySelectorAll('.conversation .reader-message')]
   const state = () =>
     messages()
       .map((m) => `${m.querySelector('strong')?.textContent}${m.hasAttribute('data-focused') ? '*' : ''}${m.querySelector('.meta') ? ' open' : ''}`)

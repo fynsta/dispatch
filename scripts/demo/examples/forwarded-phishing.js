@@ -4,7 +4,7 @@
 async ({ sleep, $, say, press, keydown, click, pointAt, row, shot }) => {
   const seen = []
   const note = () => $('.caution')?.innerText.replace(/\s+/g, ' ').trim() ?? 'no note'
-  const inMail = (selector) => $('.message iframe')?.contentDocument?.querySelector(selector)
+  const inMail = (selector) => $('.reader-message iframe')?.contentDocument?.querySelector(selector)
   const status = () => $('.link-tip')?.innerText.trim() ?? 'none'
   const asked = () => $('.link-ask')?.innerText.replace(/\s+/g, ' ').trim() ?? 'not asked'
   const back = async () => {

@@ -236,14 +236,14 @@ describe('a folder another user shares to be read only', () => {
 
 describe('reading', () => {
   const focused = () => document.querySelector('[data-focused] strong')?.textContent
-  const open = () => document.querySelectorAll('section.message').length
+  const open = () => document.querySelectorAll('section.reader-message').length
 
   it('goes between messages with N and P, and opens or folds them all with O', async () => {
     await start()
     press('j')
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.reader-message')).toHaveLength(3))
     // Read, the newest one is open and the others fold.
     expect([focused(), open()]).toEqual(['Anna Schmidt', 1])
     press('p')
@@ -261,7 +261,7 @@ describe('reading', () => {
     press('j')
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.reader-message')).toHaveLength(3))
     press('f', { metaKey: true, code: 'KeyF' })
     const field = screen.getByRole('textbox', { name: 'Find' })
     expect(field).toHaveFocus()
@@ -269,7 +269,7 @@ describe('reading', () => {
     await waitFor(() => expect(screen.getByRole('search', { name: 'Find' })).toHaveTextContent('1 of 3'))
     fireEvent.keyDown(field, { key: 'Escape' })
     expect(screen.queryByRole('search', { name: 'Find' })).toBeNull()
-    expect(document.querySelectorAll('.message')).toHaveLength(3)
+    expect(document.querySelectorAll('.reader-message')).toHaveLength(3)
   })
 
   it('shows a message as it came', async () => {

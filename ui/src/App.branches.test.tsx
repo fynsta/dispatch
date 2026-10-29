@@ -17,7 +17,7 @@ function branched(appearance = {}) {
 }
 
 const lunch = () => rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!
-const messages = () => [...document.querySelectorAll<HTMLElement>('.conversation .message')]
+const messages = () => [...document.querySelectorAll<HTMLElement>('.conversation .reader-message')]
 const names = () => messages().map((m) => m.querySelector('strong')?.textContent)
 
 async function read(appearance = {}) {

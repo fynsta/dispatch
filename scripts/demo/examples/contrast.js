@@ -16,8 +16,8 @@ async ({ $, say, press, keydown, row, shot, sleep }) => {
   await shot('list')
 
   await press('↵', () => row(/Q3 numbers/).click())
-  for (let i = 0; i < 40 && !$('.reader section.message'); i++) await sleep(250)
-  seen.push(`reader: message named "${$('.reader section.message')?.getAttribute('aria-label')}"`)
+  for (let i = 0; i < 40 && !$('.reader section.reader-message'); i++) await sleep(250)
+  seen.push(`reader: message named "${$('.reader section.reader-message')?.getAttribute('aria-label')}"`)
   await shot('reader')
   return seen
 }

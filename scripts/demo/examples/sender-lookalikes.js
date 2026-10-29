@@ -9,7 +9,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   const show = async (subject, expected) => {
     await until(() => row(subject))
     await click(row(subject))
-    await until(() => $('.message'))
+    await until(() => $('.reader-message'))
     await sleep(500)
     const actual = note()
     if (expected ? !actual.includes(expected) : actual !== 'no warning') throw new Error(`Unexpected warning: ${actual}`)
@@ -23,7 +23,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
 
   await show(/^.*GitHub account alert/, 'glthub.com, which looks like github.com')
   await say('A GitHub lookalike, even without previous correspondence', 3000)
-  const link = $('.message iframe')?.contentDocument?.querySelector('a')
+  const link = $('.reader-message iframe')?.contentDocument?.querySelector('a')
   if (!link) throw new Error('Expected the message’s link')
   await click(link)
   await until(() => $('.link-ask'))

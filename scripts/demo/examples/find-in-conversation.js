@@ -4,7 +4,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
   const seen = []
   const bar = () => $('.reader-find')
   const count = () => bar()?.querySelector('[aria-live]')?.textContent ?? 'no bar'
-  const opened = () => document.querySelectorAll('.message:not(.folded)').length
+  const opened = () => document.querySelectorAll('.reader-message:not(.folded)').length
   // What is marked, in the page and in each frame, as the CSS Custom Highlight API holds it.
   const marked = () =>
     [document, ...[...document.querySelectorAll('iframe.mail')].map((f) => f.contentDocument)].flatMap((doc) =>
@@ -13,9 +13,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
 
   for (let i = 0; i < 40 && !row(/Offsite venue/); i++) await sleep(250)
   await press('↵', () => keydown(document.body, 'Enter'))
-  for (let i = 0; i < 40 && !$('.message'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.reader-message'); i++) await sleep(250)
   await sleep(1200)
-  seen.push(`open: ${opened()} of ${document.querySelectorAll('.message').length} messages`)
+  seen.push(`open: ${opened()} of ${document.querySelectorAll('.reader-message').length} messages`)
   await say('⌘F finds in the conversation', 1600)
   await press('⌘F', () => keydown(document.body, 'f', { metaKey: true, code: 'KeyF' }))
   await sleep(500)

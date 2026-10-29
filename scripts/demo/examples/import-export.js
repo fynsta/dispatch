@@ -110,7 +110,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
   await click(folderItem('Inbox'))
   await sleep(900)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Team offsite')))
-  await until(() => document.querySelectorAll('.conversation .message').length === 3, 'the conversation open')
+  await until(() => document.querySelectorAll('.conversation .reader-message').length === 3, 'the conversation open')
   await sleep(600)
   await palette('save this message as .eml')
   await sleep(1200)

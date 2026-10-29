@@ -8,7 +8,7 @@ async ({ sleep, $, say, click, row, deliver, network }) => {
       await sleep(200)
     }
   }
-  const shown = () => $('.message iframe')?.contentDocument?.body?.innerText.replace(/\s+/g, ' ').trim() ?? $('.message .body, .message')?.innerText.replace(/\s+/g, ' ').trim() ?? ''
+  const shown = () => $('.reader-message iframe')?.contentDocument?.body?.innerText.replace(/\s+/g, ' ').trim() ?? $('.reader-message .body, .reader-message')?.innerText.replace(/\s+/g, ' ').trim() ?? ''
 
   try {
     await say('Lena sends the venue options', 2000)

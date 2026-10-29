@@ -13,7 +13,7 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn, nextPdf, showPage })
   await say('Printing a conversation', 1600)
   await click(row(/Team offsite/))
   await sleep(1200)
-  seen.push(`reading: ${document.querySelectorAll('.message.folded').length} folded, ${document.querySelectorAll('.message:not(.folded)').length} open`)
+  seen.push(`reading: ${document.querySelectorAll('.reader-message.folded').length} folded, ${document.querySelectorAll('.reader-message:not(.folded)').length} open`)
   await say('Dark mode, the older messages folded', 2200)
 
   await say('⌘P prints it')

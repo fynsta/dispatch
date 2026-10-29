@@ -7,11 +7,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const until = async (done, ms = 20000) => {
     for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
   }
-  const text = () => $('.message .plain')?.textContent.trim().slice(0, 60)
+  const text = () => $('.reader-message .plain')?.textContent.trim().slice(0, 60)
 
   await say('A message in German', 1600)
   await click(row(/Mietvertrag/))
-  await until(() => $('.message .plain'))
+  await until(() => $('.reader-message .plain'))
   await sleep(1200)
   seen.push(`opened: ${text()}`)
   await say('⌘K → Translate this message')

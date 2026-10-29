@@ -14,6 +14,13 @@
   text-wrap: balance;
 }
 
+.page h1 .tag {
+  vertical-align: middle;
+  margin-left: var(--s2);
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+
 .meta {
   display: flex;
   align-items: center;
@@ -58,7 +65,7 @@
   color: var(--muted);
 }
 
-.in-reply-to + .message {
+.in-reply-to + .reader-message {
   border-top: 0;
 }
 
@@ -79,28 +86,28 @@
 }
 
 /* As a tree: a reply under what it answers, indented by how deep it is, with a rule down its left. */
-.message[data-depth] {
+.reader-message[data-depth] {
   margin-left: calc(var(--depth) * var(--s5));
   padding-left: var(--s4);
   border-left: 2px solid var(--line);
 }
 
 /* In lanes: by time, a branch set in and ruled in a colour of its own, none the accent that marks the message N and P are on. */
-.message[data-lane] {
+.reader-message[data-lane] {
   margin-left: calc(var(--lane) * var(--s5));
   padding-left: var(--s4);
   border-left: 3px solid var(--rail, var(--line));
 }
 
-.message[data-lane='1'] {
+.reader-message[data-lane='1'] {
   --rail: hsl(265 45% 58%);
 }
 
-.message[data-lane='2'] {
+.reader-message[data-lane='2'] {
   --rail: hsl(160 45% 40%);
 }
 
-.message[data-lane='3'] {
+.reader-message[data-lane='3'] {
   --rail: hsl(30 70% 48%);
 }
 
@@ -114,13 +121,13 @@
   margin-top: var(--s2);
 }
 
-.message {
+.reader-message {
   display: block;
   padding: var(--s5) 0;
   border-top: 1px solid var(--line);
 }
 
-.message:first-child {
+.reader-message:first-child {
   border-top: 0;
   padding-top: 0;
 }
@@ -130,7 +137,7 @@
 }
 
 /* A message already read, folded to one line until it is clicked. */
-.message.folded {
+.reader-message.folded {
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -140,21 +147,21 @@
   color: var(--muted);
 }
 
-.message.folded:first-child {
+.reader-message.folded:first-child {
   padding-top: 0;
 }
 
-.message.folded strong {
+.reader-message.folded strong {
   flex: none;
   color: var(--fg);
   font-weight: 600;
 }
 
-.message.folded:hover strong {
+.reader-message.folded:hover strong {
   color: var(--accent);
 }
 
-.message.folded .snippet {
+.reader-message.folded .snippet {
   flex: 1;
   min-width: 0;
   white-space: nowrap;
@@ -162,9 +169,35 @@
   text-overflow: ellipsis;
 }
 
-.message .mail-frame,
-.message .plain {
+.reader-message .mail-frame,
+.reader-message .plain {
   margin-top: var(--s5);
+}
+
+/* The message N and P are on, in a conversation of several. */
+.reader-message {
+  position: relative;
+  scroll-margin-top: 60px;
+}
+
+.reader-message[data-focused]::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: var(--s5);
+  bottom: var(--s5);
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.reader-message.folded[data-focused]::before {
+  top: var(--s2);
+  bottom: var(--s2);
+}
+
+.reader-message:first-child[data-focused]::before {
+  top: 0;
 }
 
 .images-off {

@@ -355,8 +355,8 @@ describe('moving around', () => {
       ids: ['<lunch-1@test>', '<lunch-3@test>', '<lunch-2@test>'],
     })
     // The reply from Sent sits between the two messages, folded, as mine.
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
-    expect(document.querySelectorAll('.conversation .message')[1]).toHaveTextContent('Me')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
+    expect(document.querySelectorAll('.conversation .reader-message')[1]).toHaveTextContent('Me')
     await screen.findByText('Text of Re: Lunch on Friday?')
     press('u')
     expect(reading()).toBeNull()
@@ -534,7 +534,7 @@ describe('moving around', () => {
     const server = await start()
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     await screen.findByText('Text of Re: Lunch on Friday?')
     const before = server.requests('GET message').length
     press('j')

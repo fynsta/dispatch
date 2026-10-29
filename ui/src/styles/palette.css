@@ -344,38 +344,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The message N and P are on, in a conversation of several. */
-.message {
-  position: relative;
-  scroll-margin-top: 60px;
-}
-
-.message[data-focused]::before {
-  content: '';
-  position: absolute;
-  left: -18px;
-  top: var(--s5);
-  bottom: var(--s5);
-  width: 3px;
-  border-radius: 3px;
-  background: var(--accent);
-}
-
-.message.folded[data-focused]::before {
-  top: var(--s2);
-  bottom: var(--s2);
-}
-
-.message:first-child[data-focused]::before {
-  top: 0;
-}
-
-.page h1 .tag {
-  vertical-align: middle;
-  margin-left: var(--s2);
-  font-family: var(--font);
-  letter-spacing: 0;
-}
 
 /* The time a message comes back if nobody answers, with a way to take it off. */
 .reminder {

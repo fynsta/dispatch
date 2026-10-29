@@ -148,7 +148,7 @@
 }
 
 /* A draft in a conversation: dashed and tinted, to read as unsent, with what to do with it below. */
-.message.is-draft {
+.reader-message.is-draft {
   margin: var(--s3) 0;
   padding: var(--s4);
   border: 1px dashed var(--danger);
@@ -157,16 +157,16 @@
 }
 
 /* On its way out: outlined in the accent, solid, as it is no longer to be written on; once sent it is a message like any. */
-.message.is-draft.is-sending {
+.reader-message.is-draft.is-sending {
   border: 1px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-.message.is-sending .draft-tag {
+.reader-message.is-sending .draft-tag {
   color: var(--accent);
 }
 
-.message.is-draft[data-focused]::before {
+.reader-message.is-draft[data-focused]::before {
   top: var(--s4);
 }
 

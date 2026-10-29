@@ -35,7 +35,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, network }) => {
     const first = rows()[0]
     seen.push(`opening: ${first.querySelector('.subject')?.textContent}`)
     await click(first)
-    await until(() => $('.conversation .message'), 'the message open')
+    await until(() => $('.conversation .reader-message'), 'the message open')
     // The copy keeps the message's HTML in its sync round.
     await sleep(9000)
     await say('Now the connection is gone', 1800)

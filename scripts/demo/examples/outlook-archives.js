@@ -135,7 +135,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   seen.push(`TW-Commercial Group: ${subjects().length} conversations, first ${subjects()[0]}`)
   await sleep(600)
   await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes("New OBA's")))
-  await until(() => document.querySelector('.conversation .message'), "New OBA's open")
+  await until(() => document.querySelector('.conversation .reader-message'), "New OBA's open")
   await sleep(500)
   seen.push(`attachments: ${document.querySelectorAll('.conversation .attachments a, .conversation .file').length}`)
   await say('Each with its sender, recipients, date and files', 2600)

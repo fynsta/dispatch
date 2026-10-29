@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
     for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
   }
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const sections = () => [...document.querySelectorAll('section.message')]
+  const sections = () => [...document.querySelectorAll('section.reader-message')]
   const composing = () => !!$('.composer')
   const quoted = () => body()?.value ?? ''
   // The quote of formatted mail, shown in its frame below the text.
@@ -24,7 +24,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
 
   await say('Replying in a conversation', 1600)
   await click(row(/Offsite plans/))
-  await until(() => document.querySelectorAll('.conversation .message').length === 3)
+  await until(() => document.querySelectorAll('.conversation .reader-message').length === 3)
   await sleep(800)
 
   await say('P goes back to the first message')

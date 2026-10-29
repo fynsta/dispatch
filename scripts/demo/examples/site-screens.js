@@ -32,7 +32,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   await sleep(1500)
 
   await open(/Team offsite/)
-  seen.push(`conversation: ${document.querySelectorAll('.message').length} messages`)
+  seen.push(`conversation: ${document.querySelectorAll('.reader-message').length} messages`)
   await shot('conversation')
   await back()
 

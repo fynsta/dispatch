@@ -23,7 +23,7 @@ async ({ sleep, $, row, shot, click, keydown }) => {
   }
   const reading = async () => {
     await click(row(/Offsite plans/))
-    await until(() => document.querySelectorAll('.conversation .message').length >= 6)
+    await until(() => document.querySelectorAll('.conversation .reader-message').length >= 6)
     key('o')
     await sleep(1200)
   }
@@ -40,12 +40,12 @@ async ({ sleep, $, row, shot, click, keydown }) => {
   await sleep(400)
   await close()
   await sleep(800)
-  seen.push(`tree: ${[...document.querySelectorAll('.conversation .message')].map((m) => `${m.style.getPropertyValue('--depth') || 0}:${m.querySelector('strong')?.textContent}`).join(' ')}`)
+  seen.push(`tree: ${[...document.querySelectorAll('.conversation .reader-message')].map((m) => `${m.style.getPropertyValue('--depth') || 0}:${m.querySelector('strong')?.textContent}`).join(' ')}`)
   await shot('tree')
   await setting('In lanes')
   await close()
   await sleep(800)
-  seen.push(`lanes: ${[...document.querySelectorAll('.conversation .message')].map((m) => `${m.dataset.lane}:${m.querySelector('strong')?.textContent}`).join(' ')}`)
+  seen.push(`lanes: ${[...document.querySelectorAll('.conversation .reader-message')].map((m) => `${m.dataset.lane}:${m.querySelector('strong')?.textContent}`).join(' ')}`)
   await shot('lanes')
   await setting('With their messages')
   await close()

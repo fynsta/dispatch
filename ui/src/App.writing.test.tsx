@@ -143,7 +143,7 @@ describe('writing', () => {
     await start(server)
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(4))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(4))
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     expect(body().value).toMatch(/wrote:\n> See you at noon\.$/)
@@ -155,7 +155,7 @@ describe('writing', () => {
     const server = await start()
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     press('p')
     press('p')
     expect(screen.getByRole('button', { name: /^Reply to Anna Schmidt/ })).toBeInTheDocument()
@@ -170,9 +170,9 @@ describe('writing', () => {
     await start()
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     press('o')
-    const first = document.querySelectorAll<HTMLElement>('section.message')[0]
+    const first = document.querySelectorAll<HTMLElement>('section.reader-message')[0]
     fireEvent.click(within(first).getByRole('button', { name: 'Forward this message' }))
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Lunch on Friday?'))
     expect(body().value).toMatch(/Subject: Lunch on Friday\?\nTo: .*\n\nText of Lunch on Friday\?$/)
@@ -203,7 +203,7 @@ describe('writing', () => {
     await start(server)
     press('j')
     press('Enter')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
     press('F', { shiftKey: true })
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Re: Lunch on Friday?'))
     const text = body().value
@@ -285,7 +285,7 @@ describe('writing', () => {
     expect(server.requests('POST drafts/delete')[0].body).toEqual({ items: [expect.objectContaining({ accountId: 'a1', folder: 'Drafts', uid: reply.uid })] })
     expect(server.requests('POST move')).toHaveLength(0)
     await toasted('Draft deleted')
-    await waitFor(() => expect(document.querySelectorAll('.conversation .message.is-draft')).toHaveLength(0))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message.is-draft')).toHaveLength(0))
     press('u')
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toBeNull())
     // Undo saves it to Drafts again, and the mark comes back.
@@ -314,7 +314,7 @@ describe('writing', () => {
 
   /** The open conversation's messages, as [folder, state] from their IDs and outlines. */
   const shown = () =>
-    [...document.querySelectorAll('.conversation .message')].map((m) => [
+    [...document.querySelectorAll('.conversation .reader-message')].map((m) => [
       m.getAttribute('data-id')!.split(':')[1],
       m.classList.contains('is-sending') ? 'sending' : m.classList.contains('is-draft') ? 'draft' : 'message',
     ])
@@ -325,15 +325,15 @@ describe('writing', () => {
     await start(server)
     await openLunch()
     fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(document.querySelector('.message.is-sending .draft-tag')).toHaveTextContent('Sending…'))
+    await waitFor(() => expect(document.querySelector('.reader-message.is-sending .draft-tag')).toHaveTextContent('Sending…'))
     expect(document.querySelector('.draft-actions')).toBeNull()
     // Undone, it is a draft again, with its buttons.
     press('z')
-    await waitFor(() => expect(document.querySelector('.message.is-sending')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.reader-message.is-sending')).toBeNull())
     press('Escape')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(document.querySelector('.message.is-sending')).not.toBeNull())
+    await waitFor(() => expect(document.querySelector('.reader-message.is-sending')).not.toBeNull())
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await toasted('Sent')
     await waitFor(() => expect(shown()).toEqual([['INBOX', 'message'], ['Sent', 'message'], ['INBOX', 'message'], ['Sent', 'message']]))

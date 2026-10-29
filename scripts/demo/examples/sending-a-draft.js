@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top }) => {
   const seen = []
   const states = () =>
-    [...document.querySelectorAll('.conversation .message')].map((m) => `${m.querySelector('strong')?.textContent} in ${m.dataset.id.split(':')[1]}:${m.classList.contains('is-sending') ? 'sending' : m.classList.contains('is-draft') ? 'draft' : 'message'}${m.querySelector('.draft-tag') ? `(${m.querySelector('.draft-tag').textContent})` : ''}`).join(', ')
+    [...document.querySelectorAll('.conversation .reader-message')].map((m) => `${m.querySelector('strong')?.textContent} in ${m.dataset.id.split(':')[1]}:${m.classList.contains('is-sending') ? 'sending' : m.classList.contains('is-draft') ? 'draft' : 'message'}${m.querySelector('.draft-tag') ? `(${m.querySelector('.draft-tag').textContent})` : ''}`).join(', ')
 
   await say('A reply waits in Drafts', 1600)
   await click(row(/Lunch on Thursday/))
@@ -32,7 +32,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
   seen.push(`numbers after ⌘↵: composer ${$('.composer') ? 'open' : 'closed'}; ${states()}`)
   await say('The same: sending…', 2600)
   await sleep(2500)
-  seen.push(`numbers once sent: ${states()}; it says: ${[...document.querySelectorAll('.conversation .message')].at(-1)?.textContent.match(/All good|I looked/g)}`)
+  seen.push(`numbers once sent: ${states()}; it says: ${[...document.querySelectorAll('.conversation .reader-message')].at(-1)?.textContent.match(/All good|I looked/g)}`)
   await say('…then sent', 2600)
   return seen
 }

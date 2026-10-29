@@ -29,8 +29,8 @@ function open(messages: Summary[], props: Partial<ComponentProps<typeof Reader>>
   return { server, thread, ...actions }
 }
 
-const opened = () => [...document.querySelectorAll('.message:not(.folded)')]
-const folded = () => [...document.querySelectorAll<HTMLElement>('.message.folded')]
+const opened = () => [...document.querySelectorAll('.reader-message:not(.folded)')]
+const folded = () => [...document.querySelectorAll<HTMLElement>('.reader-message.folded')]
 const fetched = (server: FakeServer) => server.requests('GET message').map((c) => Number(c.params.get('uid')))
 const frame = () => screen.getByTitle('Message') as HTMLIFrameElement
 
@@ -165,7 +165,7 @@ describe('the conversation', () => {
 
   it('says who a message went to', () => {
     open([mail({ to: [anna, { address: 'ben@example.com' }] })])
-    expect(document.querySelector('.message .who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
+    expect(document.querySelector('.reader-message .who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
   })
 
   it('shows whoever a name in the header names in the person panel, and their menu on a right-click', () => {
@@ -173,7 +173,7 @@ describe('the conversation', () => {
     const onPersonMenu = vi.fn()
     const team = { name: 'Team', address: 'team@example.com' }
     open([mail({ from: anna, to: [team, ben] })], { onPerson, onPersonMenu })
-    const header = document.querySelector('.message .meta') as HTMLElement
+    const header = document.querySelector('.reader-message .meta') as HTMLElement
     fireEvent.click(within(header).getByRole('button', { name: 'Anna Schmidt' }))
     expect(onPerson).toHaveBeenLastCalledWith(anna)
     fireEvent.click(within(header).getByRole('button', { name: 'Team' }))
@@ -186,8 +186,8 @@ describe('the conversation', () => {
     const support = { name: 'Support', address: 'support@example.com' }
     const onPerson = vi.fn()
     open([mail({ messageId: '<behalf@test>', from: support, to: [anna] })], { onPerson }, { '<behalf@test>': { from: support, by: ben, text: 'Sent you a new one.' } })
-    await waitFor(() => expect(document.querySelector('.message .who .by')).not.toBeNull())
-    const by = document.querySelector('.message .who .by') as HTMLElement
+    await waitFor(() => expect(document.querySelector('.reader-message .who .by')).not.toBeNull())
+    const by = document.querySelector('.reader-message .who .by') as HTMLElement
     expect(by).toHaveTextContent('by Ben Okafor')
     fireEvent.click(within(by).getByRole('button', { name: 'Ben Okafor' }))
     expect(onPerson).toHaveBeenCalledWith(ben)
