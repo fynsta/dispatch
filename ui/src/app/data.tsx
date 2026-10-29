@@ -221,9 +221,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [])
 
+  // The count last asked for shows, though an older answer may come after it.
+  const unreadAsked = useRef(0)
   const refreshUnread = useCallback(() => {
+    const asked = ++unreadAsked.current
     call('GET /api/unread')
-      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
+      .then((r) => asked === unreadAsked.current && (setUnread(r.accounts), setSplitUnread(r.splits), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
       .catch(() => {})
   }, [])
 

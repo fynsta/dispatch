@@ -147,6 +147,26 @@ describe('while the server does what was done', () => {
     expect(server.requests('POST flag')).toHaveLength(1)
   })
 
+  it('counts unread mail as the server last said, though an older answer comes later', async () => {
+    const server = await start()
+    const count = () => document.querySelector('.sidebar .count')?.textContent
+    await waitFor(() => expect(count()).toBe('2'))
+    const original = (server as unknown as { routes: Record<string, (call: unknown) => unknown> }).routes['GET unread']
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    // The first count is taken now and answered late; the second, after Lunch? was read elsewhere, at once.
+    const late = original({})
+    server.on('GET unread', async () => (await gate, late as never))
+    emit({ type: 'mail', accountId: 'a1' })
+    server.mail = server.mail.map((m) => (m.subject === 'Lunch?' ? { ...m, seen: true } : m))
+    server.on('GET unread', original as never)
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(count()).toBe('1'))
+    release()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(count()).toBe('1')
+  })
+
   it('keeps a star as it was set when mail is announced before the server has it', async () => {
     const server = await start()
     const release = slow(server, 'POST flag')
