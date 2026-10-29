@@ -1,5 +1,5 @@
 import { needsAccess } from '../accounts/apis.js'
-import { block, calendarOf, components, DAY, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
+import { block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from '../accounts/oauth.js'
@@ -127,8 +127,6 @@ function resourceOf(href, events, stored) {
   return { href, etag: events.at(-1)?.etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
 }
 
-const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
-const name = (person) => (person.displayName ? `;CN="${person.displayName.replace(/"/g, "'")}"` : '')
 const PARTSTAT = { needsAction: 'NEEDS-ACTION', accepted: 'ACCEPTED', declined: 'DECLINED', tentative: 'TENTATIVE' }
 
 /** A start or end as an iCalendar line: a day, or a wall time in the zone Google gives, so the editor shows that zone. */
@@ -154,12 +152,12 @@ function veventOf(event) {
   if (event.end) lines.push(timeLine('DTEND', event.end, repeats))
   lines.push(...(event.recurrence ?? []).filter((l) => /^(RRULE|EXRULE|EXDATE|RDATE)[;:]/i.test(l)))
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`)
-  if (event.summary) lines.push(`SUMMARY:${escape(event.summary)}`)
-  if (event.location) lines.push(`LOCATION:${escape(event.location)}`)
-  if (event.description) lines.push(`DESCRIPTION:${escape(event.description)}`)
+  if (event.summary) lines.push(`SUMMARY:${escapeText(event.summary)}`)
+  if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`)
+  if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`)
   if (event.transparency === 'transparent') lines.push('TRANSP:TRANSPARENT')
-  if (event.organizer?.email) lines.push(`ORGANIZER${name(event.organizer)}:mailto:${event.organizer.email}`)
-  for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${name(a)}:mailto:${a.email}`)
+  if (event.organizer?.email) lines.push(`ORGANIZER${cn(event.organizer.displayName)}:mailto:${event.organizer.email}`)
+  for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${cn(a.displayName)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
   // The calendar's own reminders are Dispatch's own; those the event sets are its own, and none is none.

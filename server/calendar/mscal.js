@@ -4,7 +4,7 @@ import { windowsZones } from './data/windows-zones.js'
 import { NO_ALARM, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { htmlToText } from '../mail/format.js'
-import { calendarOf, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
+import { calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from '../accounts/oauth.js'
 import { movedRule, parseRule } from './recur.js'
 import { ruleParts } from './rrule.js'
@@ -162,8 +162,6 @@ async function filledIn(account, event, series) {
   return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event, ...repeats }
 }
 
-const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
-const name = (who) => (who?.name ? `;CN="${who.name.replace(/"/g, "'")}"` : '')
 const PARTSTAT = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
 /** A time as Graph gives it in UTC ("2026-10-22T08:00:00.0000000"), as an iCalendar value: an instant, or a day alone. */
@@ -189,20 +187,20 @@ function icsOf(account, event) {
     const original = event.originalStart ? { params: event.isAllDay ? ';VALUE=DATE' : '', value: event.isAllDay ? event.originalStart.slice(0, 10).replace(/-/g, '') : stamp(new Date(event.originalStart)) } : start
     if (original) lines.push(`RECURRENCE-ID${original.params}:${original.value}`)
   }
-  if (event.subject) lines.push(`SUMMARY:${escape(event.subject)}`)
+  if (event.subject) lines.push(`SUMMARY:${escapeText(event.subject)}`)
   const where = event.location?.displayName || (event.locations ?? []).map((l) => l.displayName).filter(Boolean).join('; ')
-  if (where) lines.push(`LOCATION:${escape(where)}`)
+  if (where) lines.push(`LOCATION:${escapeText(where)}`)
   const notes = notesOf(event)
-  if (notes) lines.push(`DESCRIPTION:${escape(notes)}`)
+  if (notes) lines.push(`DESCRIPTION:${escapeText(notes)}`)
   if (event.showAs === 'free') lines.push('TRANSP:TRANSPARENT')
   if (event.isCancelled) lines.push('STATUS:CANCELLED')
-  if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${name(event.organizer.emailAddress)}:mailto:${event.organizer.emailAddress.address}`)
+  if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${cn(event.organizer.emailAddress.name)}:mailto:${event.organizer.emailAddress.address}`)
   const me = account.email.toLowerCase()
   const mine = addressesOf(account)
   for (const a of event.attendees ?? []) {
     const address = a.emailAddress?.address
     if (!address || mine.includes(address.toLowerCase())) continue
-    lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.status?.response] ?? 'NEEDS-ACTION'}${name(a.emailAddress)}:mailto:${address}`)
+    lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.status?.response] ?? 'NEEDS-ACTION'}${cn(a.emailAddress.name)}:mailto:${address}`)
   }
   // How the account answered is Graph's own, as its attendee line says it for others.
   if (event.responseStatus?.response && event.responseStatus.response !== 'none' && !event.isOrganizer) {
