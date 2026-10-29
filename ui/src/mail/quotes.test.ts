@@ -15,6 +15,11 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(`<div>Yes.<br><div><br><blockquote type="cite"><div>On 20 Oct, Anna wrote:</div><div>Coming?</div></blockquote></div></div>`))).toBe('Yes.')
   })
 
+  it('hides iPhone Mail’s quote, whose attribution is a cited blockquote of its own beside the quoted message', () => {
+    const html = `<div dir="ltr">Hast du das gesehen?</div><div dir="ltr"><br><blockquote type="cite">On 6. Jan 2026, at 14:55, niklas@example.org wrote:<br><br></blockquote></div><blockquote type="cite"><div dir="ltr">Hier der Link.</div></blockquote>`
+    expect(shown(trimQuote(html))).toBe('Hast du das gesehen?')
+  })
+
   it('hides Outlook’s header and everything after it', () => {
     const html = `<div>Approved.</div><div id="appendonsend"></div><hr style="display:inline-block;width:98%"><div id="divRplyFwdMsg"><b>From:</b> Anna<br><b>Subject:</b> Budget</div><div>The budget is attached.</div>`
     expect(shown(trimQuote(html))).toBe('Approved.')

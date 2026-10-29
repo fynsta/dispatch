@@ -63,7 +63,9 @@ export function trimQuoteDocument(document, subject = '') {
   if (!above) return false
   if (!toEnd)
     for (let node = quote; node && node !== document.body; node = node.parentNode) {
-      for (let sibling = node.nextSibling; sibling; sibling = sibling.nextSibling) if (says(sibling)) return false
+      // iPhone Mail cites its attribution and the quoted message in separate blockquotes, side by side.
+      for (let sibling = node.nextSibling; sibling; sibling = sibling.nextSibling)
+        if (says(sibling) && !(sibling.nodeType === 1 && sibling.matches(QUOTES))) return false
     }
   for (
     let from = start, parent = start.parentNode;
