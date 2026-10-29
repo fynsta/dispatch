@@ -5,6 +5,12 @@ import type { View } from '../mail/Sidebar'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
 
+/**
+ * What a section shows on its place in the rail: how many things there want looking at, or a dot where it is no number,
+ * red where something is wrong, and what that is in words, for the tip and for VoiceOver.
+ */
+export type Badge = { count?: number; dot?: boolean; alert?: boolean; label: string }
+
 /** A hint at the window's foot: what its keys do, and the shortcuts they are, by their IDs in keys.ts, or a key as it is pressed. */
 export type Hint = { label: string; ids?: string[]; pressed?: string }
 

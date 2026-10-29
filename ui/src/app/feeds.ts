@@ -2,7 +2,8 @@ import { call, FEEDS, type Feed, type Folder, type Settings } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import { feedName, type View } from '../mail/Sidebar'
+import { feedName } from '../mail/FeedsSidebar'
+import type { View } from '../mail/Sidebar'
 import type { Shared } from './shared'
 
 /**

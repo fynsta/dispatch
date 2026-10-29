@@ -38,6 +38,10 @@ export function useTasks({
   const { setOverlay, openSettings, remember } = useScreen()
   const { viewKey } = useView()
   const [tasksOpen, setTasksOpen] = useState(false)
+  // The way Tasks show, and in Lists the list shown alone, which their sidebar picks; and the tasks dragged onto a list there.
+  const [taskMode, setTaskMode] = useState<TaskMode>('today')
+  const [taskFocus, setTaskFocus] = useState<string | null>(null)
+  const [draggedTasks, setDraggedTasks] = useState<Task[] | null>(null)
   const [taskData, setTaskData] = useState<TaskData | null>(null)
   const tasksView = useRef<TasksHandle | null>(null)
   const tasksOn = settings.tasks !== false
@@ -61,10 +65,13 @@ export function useTasks({
   function openTasks() {
     if (!tasksOn) return
     leave()
+    // Opened again, they show Today.
+    if (!tasksOpen) (setTaskMode('today'), setTaskFocus(null))
     setTasksOpen(true)
   }
-  /** Tasks on one of their views, or with a task shown, once Tasks are there to show it. */
+  /** Tasks on one of their views, a list alone, or with a task shown, once Tasks are there to show it. */
   const showMode = (mode: TaskMode) => (openTasks(), setTimeout(() => tasksView.current?.setMode(mode)))
+  const showList = (id: string | null) => (openTasks(), setTimeout(() => tasksView.current?.showList(id)))
   const showTask = (id: string) => (openTasks(), setTimeout(() => tasksView.current?.show(id)))
 
   // What changes tasks, from Tasks, the reader and the palette; Tab in the line that makes one shows it in Tasks.
@@ -294,7 +301,14 @@ export function useTasks({
     calendarTasks,
     taskOf,
     openTasks,
+    taskMode,
+    setTaskMode,
+    taskFocus,
+    setTaskFocus,
+    draggedTasks,
+    setDraggedTasks,
     showMode,
+    showList,
     showTask,
     taskListMenu,
     newTaskList,

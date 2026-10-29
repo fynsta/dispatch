@@ -319,7 +319,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           },
           // Goes on at once where there is a calendar to make events in.
           {
-            target: `header button[aria-label="${t('Manage calendars')}"]`,
+            target: `nav[aria-label="${t('Calendar')}"] .sidebar-foot`,
             title: t('Add a calendar'),
             text: <>{t('There is no calendar to make events in yet. Add your account’s, then come back here.')}</>,
             optional: true,

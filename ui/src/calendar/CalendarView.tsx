@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Settings2 } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
@@ -282,15 +282,14 @@ export const CalendarView = forwardRef<
     /** A new event's time, drawn until it shows (see useEventActions), which `onSettled` says. */
     pending?: Pending | null
     onSettled?: () => void
+    /** Adds a calendar, where there is none yet. */
     onManage: () => void
-    /** Makes a booking link to send, from the times free in it; only with a Dispatch server people book through. */
-    onBookingLink?: () => void
     /** The tasks shown on their days, unless Settings leaves them out. */
     tasks?: CalendarTasks
     /** What sizes the event opened beside the calendar by its edge (see `sash` in App). */
     eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, onBookingLink, tasks, eventSash }, ref) {
+>(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -460,14 +459,6 @@ export const CalendarView = forwardRef<
             </button>
           ))}
         </div>
-        {onBookingLink && (
-          <button className="icon" title={t('Get a booking link')} aria-label={t('Get a booking link')} onClick={onBookingLink}>
-            <CalendarClock size={16} />
-          </button>
-        )}
-        <button className="icon" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManage}>
-          <Settings2 size={16} />
-        </button>
       </SectionHead>
       {error && <p className="error">{error}</p>}
       {!calendars.length ? (

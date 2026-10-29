@@ -1,4 +1,4 @@
-import { ChevronRight, PanelLeftClose, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, PanelLeftClose, type LucideIcon } from 'lucide-react'
 import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { titled } from '../keys'
@@ -60,6 +60,16 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
     </button>
   )
 }
+
+/** A row's icon that is a color, as a task list's. */
+export const ColorDot = ({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
+
+/** A row's icon that is a color ticked while it shows, as a calendar's. */
+export const CheckDot = ({ color, on }: { color: string; on: boolean }) => (
+  <span className="sidebar-check" style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
+    {on && <Check size={10} strokeWidth={3} />}
+  </span>
+)
 
 type GroupProps = {
   name: string

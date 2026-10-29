@@ -1,0 +1,118 @@
+import { call, FEEDS } from '../api'
+import { CalendarSidebar } from '../calendar/CalendarSidebar'
+import { FeedsSidebar } from '../mail/FeedsSidebar'
+import { splitsIn, unreadIn } from '../mail/searches'
+import { Sidebar } from '../mail/Sidebar'
+import { PeopleSidebar } from '../people/PeopleSidebar'
+import { TasksSidebar } from '../tasks/TasksSidebar'
+import type { AppScope } from './scope'
+
+/** The sidebar of the section shown: Mail's accounts and folders, the calendar's month and calendars, Tasks' ways and lists, People's, or the feeds. */
+export function sectionSidebar(scope: AppScope) {
+  const { folderOps, feedOps, calendar, tasks, people, section } = scope
+  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, desktop, notify } = scope.data
+  const { setOverlay, openSettings } = scope.screen
+  const { view } = scope.looking
+  const { takesThreads, dropThreads } = scope.triage
+  const { splitsShown, inboxView, searches } = scope.saved
+  const { linkOf, newWindow } = scope.windows
+  const { waitingCommands, showWaiting } = scope.outboxOps
+  const { bookable } = scope.booking
+  const { accounts, sidebar, together, saveSidebar, show, collapse, toggleSidebar } = scope
+  const collapsed = sidebar.collapsed ?? []
+  switch (section) {
+    case 'calendar':
+      return (
+        <CalendarSidebar
+          calendars={calendar.calendars}
+          accounts={accounts}
+          collapsed={collapsed}
+          onCollapse={collapse}
+          onDay={(day) => calendar.calendarView.current?.show(day)}
+          onShown={(c, shown) =>
+            call('PATCH /api/calendars/:id', { id: c.id }, { hidden: !shown })
+              .then(() => calendar.refreshCalendars())
+              .catch((e) => notify((e as Error).message))
+          }
+          onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
+          onManage={() => openSettings('calendars')}
+          onHide={toggleSidebar}
+        />
+      )
+    case 'tasks':
+      return (
+        <TasksSidebar
+          data={tasks.taskData}
+          accounts={accounts}
+          mode={tasks.taskMode}
+          focus={tasks.taskFocus}
+          dragged={tasks.draggedTasks}
+          collapsed={collapsed}
+          onCollapse={collapse}
+          onMode={tasks.showMode}
+          onList={tasks.showList}
+          onMoveTo={tasks.moveTasks}
+          onRename={tasks.renameTaskListTo}
+          onNewList={tasks.newTaskList}
+          listMenu={tasks.taskListMenu}
+          onManage={() => openSettings('tasks')}
+          onHide={toggleSidebar}
+        />
+      )
+    case 'people':
+      return <PeopleSidebar shown={people.contactsShown} onShow={people.showContacts} onNewGroup={people.newGroup} onManage={() => openSettings('address-books')} onHide={toggleSidebar} />
+    case 'feeds':
+      return (
+        <FeedsSidebar
+          folders={folders[FEEDS]}
+          unread={feedUnread}
+          view={view}
+          collapsed={collapsed}
+          onCollapse={collapse}
+          onView={show}
+          onSubscribe={() => setOverlay({ name: 'subscribe' })}
+          onManage={() => openSettings('feeds')}
+          onMoveFeed={feedOps.moveFeed}
+          folderMenu={folderOps.folderMenu}
+          onHide={toggleSidebar}
+        />
+      )
+    case 'mail':
+      return (
+        <Sidebar
+          accounts={accounts}
+          folders={folders}
+          unread={unread}
+          offline={outbox.offline}
+          waiting={waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))}
+          onOffline={showWaiting}
+          drafts={draftCounts}
+          view={splitsShown === 'sidebar' ? view : inboxView}
+          together={together}
+          addLine={!together && !sidebar.addDismissed}
+          onDismissAdd={() => saveSidebar({ addDismissed: true })}
+          collapsed={collapsed}
+          folderOrder={sidebar.folders ?? {}}
+          onView={show}
+          onCollapse={collapse}
+          onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
+          onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
+          onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
+          folderMenu={folderOps.folderMenu}
+          newWindow={
+            desktop.windows
+              ? (to) => {
+                  const link = linkOf(to)
+                  return link ? () => newWindow(link) : undefined
+                }
+              : undefined
+          }
+          onAdd={() => openSettings('accounts', { name: 'email' })}
+          onHide={toggleSidebar}
+          conversations={{ fits: takesThreads, onDrop: dropThreads }}
+          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
+          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
+        />
+      )
+  }
+}

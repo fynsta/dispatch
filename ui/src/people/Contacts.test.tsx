@@ -105,7 +105,7 @@ describe('contacts', () => {
     expect(document.querySelector('.contacts')).toBeNull()
   })
 
-  it('heads the list as Tasks and Calendar do, and shows the saved contacts alone', async () => {
+  it('heads the list as Tasks and Calendar do, and shows the saved contacts alone from the sidebar', async () => {
     await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
     await openContacts()
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people')
@@ -114,7 +114,7 @@ describe('contacts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
     expect(rows()).toEqual(['Zoë Quiet'])
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Everyone' }))
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())

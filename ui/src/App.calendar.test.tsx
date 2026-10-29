@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
+import { railItem } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -47,8 +48,27 @@ afterEach(() => {
   }
 })
 
+describe('the calendar’s sidebar', () => {
+  it('hides a calendar and shows it again with a click, and goes to a day picked in its month', async () => {
+    const server = await start()
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const team = within(sidebar).getByRole('button', { name: 'Team' })
+    expect(team).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(team)
+    await waitFor(() => expect(server.requests('PATCH calendars/c1')[0]?.body).toEqual({ hidden: true }))
+    await waitFor(() => expect(within(sidebar).getByRole('button', { name: 'Team' })).toHaveAttribute('aria-pressed', 'false'))
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Team' }))
+    await waitFor(() => expect(server.requests('PATCH calendars/c1')[1]?.body).toEqual({ hidden: false }))
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Month after' }))
+    const next = new Date(today.getFullYear(), today.getMonth() + 1, 15)
+    fireEvent.click(within(sidebar).getByRole('gridcell', { name: next.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toContain(next.toLocaleDateString('en', { month: 'long' })))
+  })
+})
+
 describe('the calendar', () => {
-  it('opens with G then C in place of the list, as the week, and goes back to mail with a folder', async () => {
+  it('opens with G then C in place of the list, as the week, and goes back to mail from the rail', async () => {
     const server = await start()
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
@@ -61,7 +81,7 @@ describe('the calendar', () => {
     const events = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
     await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(events))
     expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Inbox/ }))
+    fireEvent.click(railItem(/^Mail/))
     await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
     expect(document.querySelector('.row')).toBeTruthy()
   })

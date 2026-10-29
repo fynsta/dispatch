@@ -1,4 +1,4 @@
-import { Ellipsis, Search, Settings2, Users, X } from 'lucide-react'
+import { Ellipsis, Search, Users, X } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.js'
 import { displayName, type ContactGroup, type Correspondent } from '../api'
@@ -52,9 +52,6 @@ type Props = {
   index: number
   field: RefObject<HTMLInputElement | null>
   onFilter: (filter: string) => void
-  onShow: (shown: ContactsShown) => void
-  /** Settings for the address books and the accounts' contacts. */
-  onManage: () => void
   onSelect: (index: number) => void
   /** ↵ or a double click: all mail with them. */
   onOpen: (contact: Correspondent) => void
@@ -66,10 +63,11 @@ type Props = {
 }
 
 /**
- * People, in the sidebar: everyone you have mail with, the last you wrote with first, and your saved contacts; the one picked shows in the person panel
- * beside. Typing filters them by name, address and organisation, and adds whom the company directories have for it.
+ * People: everyone you have mail with, the last you wrote with first, your saved contacts or your groups, as their
+ * sidebar picks; the one picked shows in the person panel beside. Typing filters them by name, address and organisation,
+ * and adds whom the company directories have for it.
  */
-export function Contacts({ contacts, filter, shown, index, field, onFilter, onShow, onManage, onSelect, onOpen, onWriteGroup, onMenu }: Props) {
+export function Contacts({ contacts, filter, shown, index, field, onFilter, onSelect, onOpen, onWriteGroup, onMenu }: Props) {
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -117,20 +115,6 @@ export function Contacts({ contacts, filter, shown, index, field, onFilter, onSh
             </button>
           )}
         </label>
-        <div className="segmented" role="group" aria-label={t('Show')}>
-          <button aria-pressed={shown === 'all'} onClick={() => onShow('all')}>
-            {t('All')}
-          </button>
-          <button aria-pressed={shown === 'saved'} title={t('The contacts saved in your accounts and address books')} onClick={() => onShow('saved')}>
-            {t('Saved')}
-          </button>
-          <button aria-pressed={shown === 'groups'} title={t('The groups kept among your contacts')} onClick={() => onShow('groups')}>
-            {t('Groups')}
-          </button>
-        </div>
-        <button className="icon" title={t('Manage address books')} aria-label={t('Manage address books')} onClick={onManage}>
-          <Settings2 size={16} />
-        </button>
       </SectionHead>
       {!contacts ? (
         <div className="empty">

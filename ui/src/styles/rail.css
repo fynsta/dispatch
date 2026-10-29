@@ -65,7 +65,8 @@
   white-space: nowrap;
 }
 
-.section-rail-count {
+/* A section's badge: how many want looking at, or a dot, red where something is wrong. */
+.section-rail-badge {
   position: absolute;
   top: 2px;
   right: 6px;
@@ -80,4 +81,19 @@
   line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.section-rail-badge.alert {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.section-rail-badge.dot {
+  top: 6px;
+  right: 14px;
+  min-width: 0;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  box-shadow: 0 0 0 2px var(--sidebar);
 }

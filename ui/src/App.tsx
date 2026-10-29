@@ -63,7 +63,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { sectionOf, sectionsOn, showsPeople } from './app/sections'
+import { sectionOf, sectionsOn, showsFeeds, showsPeople } from './app/sections'
 import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
 import type { AppScope } from './app/scope'
@@ -323,13 +323,13 @@ function Main() {
     if (!peopleOn && inContacts) setView({})
   }, [peopleOn, inContacts])
 
-  // A feed unsubscribed from takes its view with it, to all feeds, or after the last one to the inbox.
+  // A feed unsubscribed from takes its view with it, to all feeds; feeds turned off, to the inbox.
   useEffect(() => {
     if (view.account !== FEEDS || !accounts) return
     const list = folders[FEEDS]
-    if (!list) setView({})
-    else if (view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
-  }, [folders, view, accounts])
+    if (!showsFeeds(settings)) setView({})
+    else if (list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
+  }, [folders, view, accounts, settings.feeds])
 
   // New mail every minute, without moving the list under the reader, unless the list shows beside it; the server's events
   // bring it sooner where the host allows.

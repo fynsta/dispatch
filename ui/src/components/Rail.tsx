@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
 import { titled } from '../keys'
+import type { Badge } from '../app/sections'
 import { mac } from '../platform'
 import { ContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
@@ -11,8 +12,7 @@ export type RailItem = {
   label: string
   icon: LucideIcon
   keys?: string
-  /** What is unread or due there. */
-  count?: number
+  badge?: Badge
   current: boolean
   open: () => void
   /** Opens it in a new window, where it can be: on a ⌘-click, and from a right-click. */
@@ -26,7 +26,7 @@ export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<Ra
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const button = (item: RailItem) => {
-    const { id, label, icon: Icon, keys, count = 0, current, open, inWindow, takes } = item
+    const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes } = item
     const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
     const menuOf = (e: MouseEvent) => {
       if (!inWindow) return
@@ -43,7 +43,8 @@ export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<Ra
         key={id}
         className={['section-rail-item', over === id && 'drop-into'].filter(Boolean).join(' ')}
         aria-current={current || undefined}
-        title={titled(label, keys)}
+        aria-label={badge ? `${label}, ${badge.label}` : undefined}
+        title={badge ? `${titled(label, keys)}\n${badge.label}` : titled(label, keys)}
         onClick={click}
         onContextMenu={menuOf}
         {...drop}
@@ -52,7 +53,11 @@ export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<Ra
           <Icon size={19} />
         </span>
         <span className="section-rail-label">{label}</span>
-        {count > 0 && <span className="section-rail-count">{count}</span>}
+        {badge && (badge.count || badge.dot) && (
+          <span className={['section-rail-badge', badge.alert && 'alert', !badge.count && 'dot'].filter(Boolean).join(' ')} aria-hidden>
+            {badge.count || ''}
+          </span>
+        )}
       </button>
     )
   }

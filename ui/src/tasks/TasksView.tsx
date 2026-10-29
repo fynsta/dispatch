@@ -8,9 +8,8 @@ import { ContextMenu } from '../components/ContextMenu'
 import { dayKey, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
-import { ListColumn } from './ListColumn'
 import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueCount, dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, repeatText, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, repeatText, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 
 /*
  * Tasks (see TASKS.md and design/tasks.html): the view that takes the list's and the reader's place, the task picked on
@@ -192,7 +191,7 @@ function TaskRow({
 }
 
 /** What the view does with keys, by shortcut, as keys.ts names them; and a task to pick and show. */
-export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void }
+export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void; showList: (id: string | null) => void }
 
 const EMPTY: Record<TaskMode, string> = {
   today: phrase('Nothing is due today.'),
@@ -204,9 +203,9 @@ const EMPTY: Record<TaskMode, string> = {
 }
 
 /**
- * The Tasks view: a head that switches between its ways of showing them and finds tasks by their words, the tasks shown
- * in groups on the left, with Lists' column beside them, and on the right the buttons over the tasks picked and the one
- * picked on its page.
+ * The Tasks view: a head that finds tasks by their words, the tasks shown in groups on the left, and on the right the
+ * buttons over the tasks picked and the one picked on its page. Which way they show, and in Lists the list shown alone,
+ * Tasks' sidebar picks.
  */
 export const TasksView = forwardRef<
   TasksHandle,
@@ -216,25 +215,25 @@ export const TasksView = forwardRef<
     renamed?: Record<string, string>
     accounts: Account[]
     actions: TaskActions
+    mode: TaskMode
+    onMode: (mode: TaskMode) => void
+    /** In Lists, the list shown alone; null for all of them. */
+    focus: string | null
+    onFocus: (id: string | null) => void
+    /** The tasks being dragged, which a list in the sidebar takes; null once they are let go. */
+    onDragging: (tasks: Task[] | null) => void
     onOpenMail: (mail: TaskMail) => void
     onPickList: (tasks: Task[]) => void
-    onMoveTo: (tasks: Task[], list: TaskList) => void
-    onRenameList: (list: TaskList, name: string) => void
-    onManage: () => void
-    onNewList: () => void
     /** What a right-click on a list's heading offers, as a folder's does in the sidebar. */
     listMenu: (list: TaskList) => Command[]
     /** What sizes the list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function TasksView({ data, renamed, accounts, actions, onOpenMail, onPickList, onMoveTo, onRenameList, onManage, onNewList, listMenu, sash }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash }, ref) {
   const key = useKey()
-  const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
   // Tasks picked beside the one the keys are at, with X, ⇧J and ⇧K, ⌘A, or a click with ⌘ or ⇧.
   const [marked, setMarked] = useState<Set<string>>(new Set())
-  // In Lists, the list shown alone.
-  const [focus, setFocus] = useState<string | null>(null)
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
@@ -280,7 +279,7 @@ export const TasksView = forwardRef<
   }, [rows, marked])
 
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
-  const switchTo = (next: TaskMode) => (setMode(next), setFinding(null), (lastAt.current = 0), setSelected(null), setMarked(new Set()))
+  const switchTo = (next: TaskMode) => (onMode(next), setFinding(null), (lastAt.current = 0), setSelected(null), setMarked(new Set()))
 
   /** A click on a row: it alone; with ⌘ added to those picked or taken from them; with ⇧ every row from the one at to it. */
   function pick(id: string, how: 'one' | 'add' | 'range') {
@@ -305,6 +304,8 @@ export const TasksView = forwardRef<
 
   /** The tasks dragged: those picked, where the row dragged is one, else the row alone. */
   const draggedTasks = dragging ? (marked.has(dragging.id) ? chosen : all.filter((t) => t.id === dragging.id)) : null
+  const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
+  useEffect(() => onDragging(draggedTasks), [draggedIds])
 
   /** ⌥↑ and ⌥↓: the task picked goes up or down its group, but past a task of another day where tasks go by their day. */
   function shift(task: Task, by: number) {
@@ -438,11 +439,15 @@ export const TasksView = forwardRef<
     },
     show(id) {
       const task = all.find((t) => t.id === id)
-      if (task && !groups.some((g) => g.tasks.some((t) => t.id === id))) (setMode('lists'), setFocus(null))
+      if (task && !groups.some((g) => g.tasks.some((t) => t.id === id))) (onMode('lists'), onFocus(null))
       setMarked(new Set())
       setSelected(id)
     },
     setMode: switchTo,
+    showList(id) {
+      switchTo('lists')
+      onFocus(id)
+    },
   }))
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
@@ -455,8 +460,6 @@ export const TasksView = forwardRef<
     : mode === 'lists' ? tn(lists.length, '{n} list', '{n} lists')
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
-  // How many each way shows, beside its name: Today's due and overdue, and those starred.
-  const counts: Partial<Record<TaskMode, number>> = { today: dueCount(all, now), starred: groupsOf('starred', all, lists, now)[0].tasks.length }
   const row = (g: TaskGroup, task: Task, done = false) => (
     <TaskRow
       key={task.id}
@@ -499,23 +502,10 @@ export const TasksView = forwardRef<
             </button>
           </label>
         ) : (
-          <div className="segmented" role="group" aria-label={t('Show')}>
-            {TASK_MODES.map((m) => (
-              <button key={m.mode} aria-pressed={mode === m.mode} title={titled(t(m.label), key(`tasks-${m.mode}`))} onClick={() => switchTo(m.mode)}>
-                {t(m.label)}
-                {Boolean(counts[m.mode]) && <span className="tasks-count">{counts[m.mode]}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        {finding === null && (
           <button className="icon" title={titled(t('Find tasks'), key('task-find'))} aria-label={t('Find tasks')} onClick={() => (setFinding(''), setTimeout(() => findField.current?.focus()))}>
             <Search size={16} />
           </button>
         )}
-        <button className="icon" title={t('Manage task lists')} aria-label={t('Manage task lists')} onClick={onManage}>
-          <Settings2 size={16} />
-        </button>
       </SectionHead>
       {!data ? (
         <div className="empty">
@@ -523,20 +513,6 @@ export const TasksView = forwardRef<
         </div>
       ) : (
         <div className="tasks-body">
-          {mode === 'lists' && !finding && (
-            <ListColumn
-              lists={lists}
-              accounts={accounts}
-              tasks={all}
-              focus={focus}
-              dragged={draggedTasks}
-              onFocus={(id) => (setFocus(id), setMarked(new Set()))}
-              onMenu={(l, x, y) => setListAt({ list: l, x, y })}
-              onRename={onRenameList}
-              onDrop={(l) => (draggedTasks && onMoveTo(draggedTasks, l), setDragging(null))}
-              onNewList={onNewList}
-            />
-          )}
           <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')} aria-multiselectable>
             {groups.map((g) => (
               <div key={g.key} className="task-group-block">

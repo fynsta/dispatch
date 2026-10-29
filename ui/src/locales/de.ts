@@ -15,7 +15,9 @@ import Accounts from './de/Accounts'
 import Ai from './de/Ai'
 import App from './de/App'
 import CalendarView from './de/CalendarView'
+import badges from './de/badges'
 import Calendars from './de/Calendars'
+import CalendarSidebar from './de/CalendarSidebar'
 import Certificate from './de/Certificate'
 import ComposeWindow from './de/ComposeWindow'
 import Composer from './de/Composer'
@@ -87,7 +89,9 @@ export const TABLES: Record<string, Record<string, string>> = {
   Ai: Ai,
   App: App,
   CalendarView: CalendarView,
+  badges: badges,
   Calendars: Calendars,
+  CalendarSidebar: CalendarSidebar,
   Certificate: Certificate,
   ComposeWindow: ComposeWindow,
   Composer: Composer,

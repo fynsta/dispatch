@@ -992,6 +992,7 @@ describe('settings', () => {
     const server = twoAccounts()
     server.settings.feeds = true
     await start(server)
+    fireEvent.click(railItem(/^Feeds/))
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Feed settings' }))
     expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
     press('Escape')

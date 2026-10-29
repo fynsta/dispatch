@@ -2,14 +2,13 @@ import { AppWindow, ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, C
 import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
-import { FEEDS, focusedWindow } from '../api'
+import { focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
 import { SearchField } from '../mail/SearchField'
-import { splitsIn, splittable, unreadIn } from '../mail/searches'
+import { splittable } from '../mail/searches'
 import { Contacts } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
 import { Reader } from '../mail/Reader'
-import { Sidebar } from '../mail/Sidebar'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
@@ -18,9 +17,10 @@ import { mac } from '../platform'
 import type { Thread } from '../mail/threads'
 import { Action, fitting, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
-import { dueCount } from '../tasks/tasks'
 import { labelsOn } from './shared'
-import { placeOf, SECTIONS, type SectionId } from './sections'
+import { sectionBadges } from './badges'
+import { placeOf, SECTIONS } from './sections'
+import { sectionSidebar } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { mailOf } from './useTasks'
 import type { AppScope } from './scope'
@@ -70,18 +70,14 @@ export function appLayout(scope: AppLayoutScope) {
 
 /** The rail of sections, with what is unread or due in each; none in a window opened at one thing. */
 function railPane(scope: AppLayoutScope) {
-  const { k, unread, feedUnread, desktop } = scope.data
+  const { k, desktop } = scope.data
   const { openSettings, overlay } = scope.screen
   const { openSection } = scope.nav
   const { draggedOne } = scope.triage
   const { linkOf, newWindow } = scope.windows
   const { tasks, sections, section } = scope
   if (focusedWindow) return null
-  const counts: Partial<Record<SectionId, number>> = {
-    mail: Object.values(unread).reduce((sum, n) => sum + n, 0),
-    tasks: dueCount(tasks.taskData?.tasks ?? []),
-    feeds: feedUnread.INBOX,
-  }
+  const badges = sectionBadges(scope)
   const settingsOpen = overlay?.name === 'settings'
   return (
     <Rail
@@ -92,7 +88,7 @@ function railPane(scope: AppLayoutScope) {
           label: t(s.label),
           icon: s.icon,
           keys: k(s.shortcut),
-          count: counts[s.id],
+          badge: badges[s.id],
           current: s.id === section && !settingsOpen,
           open: () => openSection(s),
           inWindow: link ? () => newWindow(link) : undefined,
@@ -107,59 +103,12 @@ function railPane(scope: AppLayoutScope) {
 
 /** The sidebar, and the sash that sizes it. */
 function sidebarPane(scope: AppLayoutScope) {
-  const { folderOps, feedOps } = scope
-  const { folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop } = scope.data
-  const { setOverlay, openSettings } = scope.screen
-  const { view } = scope.looking
-  const { takesThreads, dropThreads } = scope.triage
-  const { splitsShown, inboxView, searches } = scope.saved
-  const { linkOf, newWindow } = scope.windows
-  const { waitingCommands, showWaiting } = scope.outboxOps
-  const { accounts, sidebar, together, saveSidebar, show, collapse, toggleSidebar, sash, setDragged } = scope
+  const { sidebar, saveSidebar, sash, setDragged } = scope
   return (
     <>
       {!sidebar.hidden && (
         <>
-        <Sidebar
-          accounts={accounts}
-          folders={folders}
-          unread={unread}
-          offline={outbox.offline}
-          waiting={waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))}
-          onOffline={showWaiting}
-          feeds={settings.feeds === true}
-          feedFolders={folders[FEEDS]}
-          feedUnread={feedUnread}
-          drafts={draftCounts}
-          view={splitsShown === 'sidebar' ? view : inboxView}
-          together={together}
-          addLine={!together && !sidebar.addDismissed}
-          onDismissAdd={() => saveSidebar({ addDismissed: true })}
-          collapsed={sidebar.collapsed ?? []}
-          folderOrder={sidebar.folders ?? {}}
-          onView={show}
-          onCollapse={collapse}
-          onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
-          onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
-          onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
-          folderMenu={folderOps.folderMenu}
-          newWindow={
-            desktop.windows
-              ? (to) => {
-                  const link = linkOf(to)
-                  return link ? () => newWindow(link) : undefined
-                }
-              : undefined
-          }
-          onAdd={() => openSettings('accounts', { name: 'email' })}
-          onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onManageFeeds={() => openSettings('feeds')}
-          onMoveFeed={feedOps.moveFeed}
-          onHide={toggleSidebar}
-          conversations={{ fits: takesThreads, onDrop: dropThreads }}
-          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
-          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
-        />
+        {sectionSidebar(scope)}
         <Sash
           label="sidebar"
           sizes="before"
@@ -381,7 +330,7 @@ function besidePane(scope: AppLayoutScope) {
 function mainPane(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
   const { settings, desktop, identities, bodies } = scope.data
-  const { setOverlay, openSettings } = scope.screen
+  const { openSettings } = scope.screen
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
@@ -390,7 +339,6 @@ function mainPane(scope: AppLayoutScope) {
   const { calendarOn, calendarOpen, calendarView } = calendar
   const { tasksOn, tasksOpen, taskData, tasksView } = tasks
   const { isMe } = people
-  const { bookable } = scope.booking
   const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, trust, removeInvite, openMail } = scope
   return (
         <main>
@@ -399,12 +347,26 @@ function mainPane(scope: AppLayoutScope) {
               pending={calendar.dialogs.pending}
               onSettled={calendar.dialogs.settle}
               onManage={() => openSettings('calendars')}
-              onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
               tasks={tasks.calendarTasks}
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} renamed={tasks.renamed} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onMoveTo={tasks.moveTasks} onRenameList={tasks.renameTaskListTo} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
+            <TasksView
+              ref={tasksView}
+              data={taskData}
+              renamed={tasks.renamed}
+              accounts={accounts}
+              actions={tasks.actions}
+              mode={tasks.taskMode}
+              onMode={tasks.setTaskMode}
+              focus={tasks.taskFocus}
+              onFocus={tasks.setTaskFocus}
+              onDragging={tasks.setDraggedTasks}
+              onOpenMail={tasks.openTaskMail}
+              onPickList={tasks.chooseTaskList}
+              listMenu={tasks.taskListMenu}
+              sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)}
+            />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -471,8 +433,6 @@ function mainPane(scope: AppLayoutScope) {
               contacts={people.contacts}
               filter={people.contactFilter}
               shown={people.contactsShown}
-              onShow={people.showContacts}
-              onManage={() => openSettings('address-books')}
               index={people.contactAt}
               field={people.contactField}
               onFilter={people.filterContacts}

@@ -167,7 +167,7 @@ describe('the Tasks view', () => {
     server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
     press('v')
-    fireEvent.click(await screen.findByText('example.com · Reminders'))
+    fireEvent.click(await screen.findByText('example.com · Reminders', { selector: '.palette *' }))
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ list: 'work' }))
   })
 
@@ -750,7 +750,7 @@ describe('several tasks picked', () => {
     press('a', { metaKey: true })
     expect(document.querySelectorAll('.task[data-marked]')).toHaveLength(2)
     press('v')
-    fireEvent.click(await screen.findByText('Work'))
+    fireEvent.click(await screen.findByText('Work', { selector: '.palette *' }))
     await waitFor(() => expect([patches('t1')[0]?.body, patches('t22')[0]?.body]).toEqual([{ list: 'work' }, { list: 'work' }]))
     press('a', { metaKey: true })
     press('Escape')
@@ -759,7 +759,7 @@ describe('several tasks picked', () => {
 })
 
 describe('Lists’ column', () => {
-  const item = (name: string) => within(screen.getByRole('navigation', { name: 'Lists' })).getByRole('button', { name: new RegExp(`^${name}`) })
+  const item = (name: string) => within(screen.getByRole('navigation', { name: 'Tasks' })).getByRole('button', { name: new RegExp(`^${name}`) })
 
   it('shows a list alone, renames one on this Mac with a double-click, and takes tasks dropped on it', async () => {
     const server = withTasks()

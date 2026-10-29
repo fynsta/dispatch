@@ -1,11 +1,10 @@
-import { Bookmark, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Sun, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { accountName, FEEDS, hueOf, shownColor, type Account, type Folder } from '../api'
+import { accountName, hueOf, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { FeedIcon } from '../settings/Feeds'
 import { folderName, GMAIL_OWN, mayIn, moved, roleName, sidebarFolders } from './folders'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { shown, useKey } from '../keys'
 import { mac } from '../platform'
@@ -66,12 +65,6 @@ type Props = {
   waiting: string[]
   /** Lists what waits for an account, to call it off, or tries it again. */
   onOffline: (accountId: string) => void
-  /** Whether feeds are on, in Settings → Feeds; off, they are not in the sidebar at all. */
-  feeds: boolean
-  /** The feeds' folders, once one is followed: all feeds, Unread, Starred, then each feed. */
-  feedFolders?: Folder[]
-  /** Unread items in all feeds (INBOX) and in each, by its ID. */
-  feedUnread: Record<string, number>
   view: View
   /** Whether All accounts shows, above the accounts: with more than one, unless Settings → Appearance says not. */
   together: boolean
@@ -90,10 +83,6 @@ type Props = {
   /** What a right-click on an account's folder, or with no path on the account, offers. */
   folderMenu?: (accountId: string, path?: string) => Command[]
   onAdd: () => void
-  onSubscribe: () => void
-  onManageFeeds: () => void
-  /** A feed dragged onto a folder of feeds, by the folder's name, or out of its folder, with ''. */
-  onMoveFeed: (feedId: string, folder: string) => void
   onHide: () => void
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
@@ -110,7 +99,7 @@ type Props = {
 
 /**
  * Mail's sidebar, the accounts as in Outlook: All accounts, their inboxes and other folders together, then each account
- * with its folders, both in the order they are dragged into; then the feeds.
+ * with its folders, both in the order they are dragged into.
  */
 export function Sidebar({
   accounts,
@@ -120,9 +109,6 @@ export function Sidebar({
   offline,
   waiting,
   onOffline,
-  feeds,
-  feedFolders,
-  feedUnread,
   view,
   together,
   addLine,
@@ -136,9 +122,6 @@ export function Sidebar({
   onSettings,
   folderMenu,
   onAdd,
-  onSubscribe,
-  onManageFeeds,
-  onMoveFeed,
   onHide,
   conversations,
   newWindow,
@@ -373,20 +356,6 @@ export function Sidebar({
             </NavGroup>
           )
         })}
-        {feeds && (
-          <FeedsSection
-            folders={feedFolders}
-            unread={feedUnread}
-            open={!collapsed.includes(FEEDS)}
-            collapsed={collapsed}
-            item={item}
-            onCollapse={onCollapse}
-            onSubscribe={onSubscribe}
-            onManage={onManageFeeds}
-            onMoveFeed={onMoveFeed}
-            onMenu={(e, path) => openMenu(e, FEEDS, path)}
-          />
-        )}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </SideNav>
   )
@@ -414,145 +383,6 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
     </button>
-  )
-}
-
-const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
-/** The names of the feeds' own folders, by role, in English as the server has them; `t` gives them in the language shown. */
-const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), today: phrase('Today'), unread: phrase('Unread'), starred: phrase('Starred') }
-export const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
-
-/**
- * The feeds, below the accounts and set apart from them: all feeds, Today, Unread and Starred, then a line, then each feed. Its head
- * subscribes to another and manages them, where an account's opens its settings. A feed whose last fetch failed says so,
- * and why on hover. How many are unread shows by Unread, which is what the number counts, and by Today and each feed.
- */
-/**
- * The feeds: All feeds, Today, Unread and Starred, then below a line the folders of feeds, each folding away the feeds in it, and
- * the feeds in none. Folded, a folder is in `collapsed` as `feeds:` and its path, as the feeds themselves are as `feeds`.
- * A right-click on the head makes a folder; on the feeds' own folders, a folder or a feed, it offers what can be done with it.
- * A feed dragged onto a folder, or onto one of the feeds in it, goes into it; dropped anywhere else below the line, it
- * leaves its folder.
- */
-function FeedsSection({
-  folders,
-  unread,
-  open,
-  collapsed,
-  item,
-  onCollapse,
-  onSubscribe,
-  onManage,
-  onMoveFeed,
-  onMenu,
-}: {
-  folders?: Folder[]
-  unread: Record<string, number>
-  open: boolean
-  collapsed: string[]
-  item: (to: View, label: string, Icon: LucideIcon | ReactElement, count?: number, depth?: number, title?: string, dragged?: Drag, alert?: boolean) => ReactElement
-  onCollapse: (id: string) => void
-  onSubscribe: () => void
-  onManage: () => void
-  onMoveFeed: (feedId: string, folder: string) => void
-  /** A right-click: on the head or the space below the feeds without a path, else on one of the feeds' own folders, a folder of feeds or a feed. */
-  onMenu: (e: MouseEvent, path?: string) => void
-}) {
-  const all = folders ?? []
-  // The feed being dragged, read from the ref as the sidebar's own drags are; and the folder it is over, '' for none.
-  const moving = useRef<Folder | null>(null)
-  const [over, setOver] = useState<string | null>(null)
-  const feed = (f: Folder, depth: number) => (
-    <div
-      key={f.path}
-      className="feed-drag"
-      draggable
-      onDragStart={(e) => {
-        e.stopPropagation()
-        e.dataTransfer?.setData('text/plain', f.name)
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-        moving.current = f
-      }}
-      onDragEnd={() => ((moving.current = null), setOver(null))}
-      onContextMenu={(e) => onMenu(e, f.path)}
-    >
-      {item({ account: FEEDS, folder: f.path }, f.name, <FeedIcon id={f.path} icon={f.icon} />, unread[f.path], depth, f.error ? `${f.url}\n${f.error}` : f.url, undefined, Boolean(f.error))}
-    </div>
-  )
-  /** Where a feed dragged goes: into the folder at `path`, or with '' out of any. Where it already is takes nothing. */
-  const into = (path: string) => ({
-    onDragOver: (e: DragEvent<HTMLElement>) => {
-      if (!moving.current) return
-      e.stopPropagation()
-      if ((moving.current.parent ?? '') === path) return setOver(null)
-      e.preventDefault()
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-      if (over !== path) setOver(path)
-    },
-    onDrop: (e: DragEvent<HTMLElement>) => {
-      const f = moving.current
-      if (!f) return
-      e.preventDefault()
-      e.stopPropagation()
-      moving.current = null
-      setOver(null)
-      if ((f.parent ?? '') !== path) onMoveFeed(f.path, path && all.find((g) => g.path === path)!.name)
-    },
-  })
-  return (
-    <NavGroup
-      className="sidebar-feeds"
-      name={t('Feeds')}
-      badge={
-        <span className="badge feeds" aria-hidden>
-          <Rss size={11} strokeWidth={2.75} />
-        </span>
-      }
-      open={open}
-      onToggle={() => onCollapse(FEEDS)}
-      count={unread.INBOX}
-      head={{ onContextMenu: (e) => onMenu(e) }}
-      actions={
-        <>
-          <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
-            <Plus size={13} />
-          </button>
-          <button className="icon small" title={t('Feed settings')} aria-label={t('Feed settings')} onClick={onManage}>
-            <Settings2 size={13} />
-          </button>
-        </>
-      }
-    >
-        <>
-          {all
-            .filter((f) => f.role && f.role !== 'folder')
-            .map((f) => (
-              <div key={f.path} onContextMenu={(e) => onMenu(e, f.path)}>
-                {f.role === 'inbox'
-                  ? item({ account: FEEDS }, feedName(f), Rss)
-                  : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : f.role === 'today' ? unread.today : 0)}
-              </div>
-            ))}
-          <hr className="feeds-divider" />
-          <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')} onContextMenu={(e) => onMenu(e)}>
-            {all
-              .filter((f) => f.role === 'folder')
-              .map((g) => {
-                const shut = collapsed.includes(`${FEEDS}:${g.path}`)
-                return (
-                  <div key={g.path} className={over === g.path ? 'feed-folder drop-into' : 'feed-folder'} {...into(g.path)} onContextMenu={(e) => onMenu(e, g.path)}>
-                    <button className="fold" aria-expanded={!shut} aria-label={shut ? t('Unfold {folder}', { folder: g.name }) : t('Fold {folder}', { folder: g.name })} onClick={() => onCollapse(`${FEEDS}:${g.path}`)}>
-                      <ChevronRight size={12} className="chevron" />
-                    </button>
-                    {item({ account: FEEDS, folder: g.path }, g.name, FolderIcon, unread[g.path])}
-                    {!shut && all.filter((f) => !f.role && f.parent === g.path).map((f) => feed(f, 1))}
-                  </div>
-                )
-              })}
-            {all.filter((f) => !f.role && !f.parent).map((f) => feed(f, 0))}
-          </div>
-        </>
-    </NavGroup>
   )
 }
 
