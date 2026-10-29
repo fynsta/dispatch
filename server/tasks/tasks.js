@@ -14,7 +14,7 @@ import { changeTodo, newTodo } from './todos.js'
 import { computer } from '../system.js'
 import { t } from '../words.js'
 import * as scheduler from '../scheduler.js'
-import { current, deleteLater, flush, putLater, reaching, remoteOf, soon, sourcesWaiting, unwait, unwaitTask, wait, waitingIn, waitsFor, waitsUnreached } from './waiting.js'
+import { current, deleteLater, flush, making, putLater, reaching, remoteOf, soon, sourcesWaiting, unwait, unwaitTask, wait, waitingIn, waitsFor, waitsUnreached } from './waiting.js'
 import { dayKey, due, nextOf } from './when.js'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.js'
 
@@ -81,8 +81,9 @@ const FILES = `
 `
 // What waits for an account's server, in the order it was done: a CalDAV resource to put or delete, { kind: 'put', href,
 // ics, etag, create } or { kind: 'delete', href, etag }; or a task of Google's or Microsoft's to make, change or delete,
-// { kind: 'create', task, fields, parent, mail }, { kind: 'update', task, was, patch }, { kind: 'remove', remote, parent },
-// naming tasks by their IDs here. Each with the `title` of its task, to say what it was.
+// { kind: 'create', task, fields, parent, mail }, { kind: 'update', task, was, patch }, { kind: 'remove', task, remote, parent },
+// naming tasks by their IDs here; or a file of To Do's to add or take away, { kind: 'attach', task, file } or { kind:
+// 'detach', task, file, remote }. Each with the `title` of its task, to say what it was.
 const WAITING = `
   CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, list TEXT NOT NULL, action TEXT NOT NULL);
 `
@@ -851,9 +852,9 @@ export async function detach(id, fileId) {
   if (source || !account) data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
   if (source) {
     // One still being added is never added.
-    const adding = waitingIn(list.id).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
+    const adding = waitingIn(list).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
     if (adding) unwait(adding.seq)
-    else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, remote: file.remote, name: file.name, title: before.title }))
+    else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, file: fileId, remote: file.remote, name: file.name, title: before.title }))
   } else if (account) {
     writeTodo(list, before, { detach: file.remote })
   }
@@ -934,16 +935,18 @@ async function removeRows(rows) {
     const { list, account, source } = writerFor(r.list)
     if (source) {
       const parent = r.parent ? remoteOf(r.parent) : null
-      // One made while its account couldn't be reached was never there: what waits to make and change it goes with it.
+      // One not made at its server yet was never there: what waits to make and change it goes with it. One being made
+      // just now is deleted once it is.
       if (!r.remote) {
         unwaitTask(r.id)
         deleteRow(r.id)
+        if (making(list.source, r.id)) await reaching(list, null, () => wait(list, { kind: 'remove', task: r.id, remote: null, parent, title: r.title }))
         continue
       }
       await reaching(
         list,
         () => source.remove(account, list, { remote: r.remote, parent }),
-        () => (unwaitTask(r.id), deleteRow(r.id), wait(list, { kind: 'remove', remote: r.remote, parent, title: r.title })),
+        () => (unwaitTask(r.id), deleteRow(r.id), wait(list, { kind: 'remove', task: r.id, remote: r.remote, parent, title: r.title })),
       )
       continue
     }

@@ -156,6 +156,50 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
   })
 
+  describe('while a change is being put', () => {
+    /** Holds Dispatch's PUTs until `letGo()`; `reached` resolves once the first is sent. */
+    function holdPuts() {
+      let letGo
+      let sent
+      const held = new Promise((resolve) => (letGo = resolve))
+      const reached = new Promise((resolve) => (sent = resolve))
+      const answer = globalThis.fetch
+      vi.stubGlobal('fetch', async (input, init) => {
+        if (init?.method === 'PUT') (sent(), await held)
+        return answer(input, init)
+      })
+      return { reached, letGo }
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('puts a change made meanwhile after it', async () => {
+      await put(path, 'plants', todo('plants', 'Water the plants'))
+      await tasks.refreshNow(account.id)
+      const plants = tasks.all().find((t) => t.title === 'Water the plants')
+      const { reached, letGo } = holdPuts()
+      await tasks.change(plants.id, { title: 'Water the plants on the balcony' })
+      await reached
+      await tasks.change(plants.id, { done: true })
+      letGo()
+      await settled()
+      const [ics] = await onServer(path)
+      expect(ics).toContain('SUMMARY:Water the plants on the balcony')
+      expect(ics).toContain('STATUS:COMPLETED')
+    })
+
+    it('deletes a task deleted while it is being made', async () => {
+      await tasks.refreshNow(account.id)
+      const { reached, letGo } = holdPuts()
+      const made = await tasks.create(ownList(), { title: 'Never kept' })
+      await reached
+      await tasks.remove(made.id)
+      letGo()
+      await settled()
+      expect(await onServer(path)).toEqual([])
+      expect(tasks.all().map((t) => t.title)).not.toContain('Never kept')
+    })
+  })
+
   it('forgets an account’s lists when it goes', async () => {
     await tasks.refreshNow(account.id)
     expect(tasks.lists().filter(mine).length).toBe(2)

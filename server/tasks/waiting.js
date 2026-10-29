@@ -11,13 +11,33 @@ export const sourcesWaiting = () => data().prepare('SELECT source FROM waiting G
 
 export const waitsFor = (source) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE source = ?').get(source))
 
-export const waitingIn = (listId) => data().prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq').all(listId).map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
+/**
+ * What waits in a list, but what is being done at its server just now: that is no longer to be changed or called off,
+ * and what changes it meanwhile waits after it.
+ */
+export const waitingIn = (list) =>
+  data()
+    .prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq')
+    .all(list.id)
+    .filter((w) => w.seq !== lines.doing(list.source))
+    .map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
 
 export const setWaiting = (seq, action) => data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(action), seq)
 
 export const unwait = (seq) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq)
 
-export const unwaitTask = (id) => data().prepare("DELETE FROM waiting WHERE json_extract(action, '$.task') = ?").run(id)
+/** Calls off what waits for a task, but what is being done at its server just now. */
+export function unwaitTask(id) {
+  for (const w of data().prepare("SELECT seq, source FROM waiting WHERE json_extract(action, '$.task') = ?").all(id)) if (lines.doing(w.source) !== w.seq) unwait(w.seq)
+}
+
+/** Whether a task made in the copy first is being made at its server just now. */
+export function making(source, id) {
+  const seq = lines.doing(source)
+  const doing = seq != null && data().prepare('SELECT action FROM waiting WHERE seq = ?').get(seq)
+  const action = doing && JSON.parse(doing.action)
+  return action?.kind === 'create' && action.task === id
+}
 
 /** A task's ID at its source, or null for one not there yet, or gone. */
 export const remoteOf = (id) => data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id)?.remote ?? null
@@ -51,7 +71,7 @@ export const waitsUnreached = (source) => lines.isDown(source) && waitsFor(sourc
 /** A CalDAV resource changed here, to put once the server answers: in what waits to put it already, if anything does. */
 export function putLater(list, href, ics, { etag = null, create = false, title }) {
   inTransaction(() => store(list, { href, etag, ics }))
-  const waiting = waitingIn(list.id).find((w) => w.action.href === href)
+  const waiting = waitingIn(list).find((w) => w.action.href === href)
   if (waiting) setWaiting(waiting.seq, { ...waiting.action, ics })
   else wait(list, { kind: 'put', href, ics, etag, create, title })
 }
@@ -63,7 +83,7 @@ export function deleteLater(list, href, etag, title) {
     db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
     db.prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
   })
-  const waiting = waitingIn(list.id).find((w) => w.action.href === href)
+  const waiting = waitingIn(list).find((w) => w.action.href === href)
   if (waiting?.action.create) unwait(waiting.seq)
   else if (waiting) setWaiting(waiting.seq, { kind: 'delete', href, etag: waiting.action.etag, title })
   else wait(list, { kind: 'delete', href, etag, title })
@@ -126,7 +146,13 @@ export const settled = lines.settled
 /** Does at its server what waited for it. */
 export async function replay(list, account, action) {
   const url = action.href && new URL(action.href, list.remote).href
-  if (action.kind === 'put') return void (await caldav.put(account, url, action.ics, action.create ? {} : { etag: action.etag, create: false }))
+  if (action.kind === 'put') {
+    const { etag } = await caldav.put(account, url, action.ics, action.create ? {} : { etag: action.etag, create: false })
+    // What changes it next changes it as it is now.
+    for (const w of waitingIn(list).filter((w) => w.action.href === action.href)) setWaiting(w.seq, { ...w.action, etag })
+    data().prepare('UPDATE resources SET etag = ? WHERE list = ? AND href = ?').run(etag, list.id, action.href)
+    return
+  }
   if (action.kind === 'delete') return void (await caldav.remove(account, url, { etag: action.etag }))
   const source = SOURCES[kindOf(list)]
   if (!source) throw new Error(t('{name} cannot be changed from Dispatch', { name: list.name }))
@@ -147,11 +173,16 @@ export async function replay(list, account, action) {
   if (action.kind === 'attach' || action.kind === 'detach') {
     const remote = remoteOf(action.task)
     if (!remote) throw new Error(t('it is no longer there'))
-    if (action.kind === 'detach') await source.detach(account, list, { remote }, action.remote)
-    else {
+    if (action.kind === 'detach') {
+      // A file whose adding was refused was never there.
+      if (!action.remote) return
+      await source.detach(account, list, { remote }, action.remote)
+    } else {
       const file = data().prepare('SELECT name, type, size, content FROM files WHERE id = ?').get(action.file)
       if (!file) return
-      await source.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from(file.content).toString('base64') })
+      const added = await source.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from(file.content).toString('base64') })
+      // Taken away while it was being added, it is taken away by the ID it has there now.
+      for (const w of waitingIn(list).filter((w) => w.action.kind === 'detach' && w.action.file === action.file)) setWaiting(w.seq, { ...w.action, remote: added })
     }
     const kept = await source.files(account, list, { remote })
     inTransaction(() => setFiles(action.task, kept))
@@ -178,7 +209,15 @@ export function renamed(made, listId, remote) {
     for (const w of db.prepare('SELECT seq, action FROM waiting').all()) {
       const action = JSON.parse(w.action)
       const swap = (value) => (value === made ? id : value)
-      const next = { ...action, task: swap(action.task), parent: swap(action.parent), was: swap(action.was), ...(action.patch && { patch: { ...action.patch, ...('parent' in action.patch && { parent: swap(action.patch.parent) }) } }) }
+      const next = {
+        ...action,
+        task: swap(action.task),
+        parent: swap(action.parent),
+        was: swap(action.was),
+        ...(action.patch && { patch: { ...action.patch, ...('parent' in action.patch && { parent: swap(action.patch.parent) }) } }),
+        // Deleted while it was being made, it is deleted by the ID its server gave it.
+        ...(action.kind === 'remove' && action.task === made && { remote }),
+      }
       if (JSON.stringify(next) !== JSON.stringify(action)) setWaiting(w.seq, next)
     }
   })

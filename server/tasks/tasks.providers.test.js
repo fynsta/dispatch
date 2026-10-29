@@ -24,11 +24,15 @@ let fake
 let asked
 // While true, no server can be reached, as without a network.
 let down
+// What holds a request until it may go, given its method (see holdPosts).
+let gate
 beforeEach(() => {
   fake = fakeTasks()
   asked = []
   down = false
+  gate = null
   vi.stubGlobal('fetch', async (input, init) => {
+    await gate?.(init?.method ?? 'GET')
     if (down) throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) })
     const url = new URL(String(input))
     asked.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.pathname)}`)
@@ -45,6 +49,16 @@ afterEach(async () => {
   oauth.hasScope.mockImplementation(async () => true)
   oauth.accessToken.mockImplementation(async () => 'token')
 })
+
+/** Holds every POST until `letGo()`; `reached` resolves once the first is sent. */
+function holdPosts() {
+  let letGo
+  let sent
+  const held = new Promise((resolve) => (letGo = resolve))
+  const reached = new Promise((resolve) => (sent = resolve))
+  gate = (method) => method === 'POST' && (sent(), held)
+  return { reached, letGo }
+}
 
 const own = (account) => tasks.lists().filter((l) => l.source === account.id)
 const titles = (list = tasks.all()) => list.map((t) => t.title).sort()
@@ -192,6 +206,7 @@ describe('Google Tasks', () => {
     tasks.onNotice((text, alert) => heard.push([text, Boolean(alert)]))
     down = true
     const made = await tasks.create(listId, { title: 'Water the plants' })
+    await settled()
     await tasks.change(made.id, { important: true })
     await tasks.remove(made.id)
     await tasks.change(named('Check the cost estimate').id, { title: 'Check the estimate' })
@@ -203,6 +218,19 @@ describe('Google Tasks', () => {
     expect(asked.filter((a) => a.startsWith('POST'))).toEqual([])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Slides for the offsite', 'Usage numbers'])
     expect(heard.at(-1)).toEqual([`${account.email} would not do this: Change “Check the cost estimate” (Not found.).`, true])
+  })
+
+  it('deletes a task deleted while Google is making it, once Google has made it', async () => {
+    const { reached, letGo } = holdPosts()
+    const made = await tasks.create(listId, { title: 'Never kept' })
+    await reached
+    await tasks.remove(made.id)
+    expect(titles()).not.toContain('Never kept')
+    letGo()
+    await settled()
+    const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
+    expect(google.filter((t) => t.title === 'Never kept' && !t.deleted)).toEqual([])
+    expect(titles()).not.toContain('Never kept')
   })
 
   it('fetches what changed in Google since, and what was deleted there', async () => {
@@ -347,11 +375,24 @@ describe('Microsoft To Do', () => {
     down = true
     const receipts = named('Send the receipts')
     const added = await tasks.attach(receipts.id, { filename: 'receipt.txt', content: 'YQ==' })
+    await settled()
     expect((await tasks.detach(receipts.id, added.attachments[0].id)).attachments).toEqual([])
     down = false
     asked.length = 0
     await tasks.refreshNow(account.id)
     expect(asked.filter((a) => !a.startsWith('GET'))).toEqual([])
+  })
+
+  it('takes away a file taken away while To Do is adding it, once To Do has it', async () => {
+    const receipts = named('Send the receipts')
+    const { reached, letGo } = holdPosts()
+    const added = await tasks.attach(receipts.id, { filename: 'receipt.txt', content: 'YQ==' })
+    await reached
+    await tasks.detach(receipts.id, added.attachments[0].id)
+    letGo()
+    await settled()
+    expect(todo().find((t) => t.title === 'Send the receipts').attachments).toEqual([])
+    expect(named('Send the receipts').attachments).toEqual([])
   })
 
   it('refuses a file larger than To Do takes in one go', async () => {
