@@ -431,8 +431,8 @@ describe('labels', () => {
     // In Work, the row shows no Work; read, the conversation does, and the click shows the list without it open.
     expect(labelsOf('Flights to Lisbon')).toEqual([])
     fireEvent.click(document.querySelector('.list-row')!)
-    await waitFor(() => expect(document.querySelector('.page h1 .tag.label')).toBeTruthy())
-    fireEvent.click(within(document.querySelector<HTMLElement>('.page h1')!).getByRole('button', { name: 'Work' }))
+    await waitFor(() => expect(document.querySelector('.reader-page h1 .tag.label')).toBeTruthy())
+    fireEvent.click(within(document.querySelector<HTMLElement>('.reader-page h1')!).getByRole('button', { name: 'Work' }))
     await waitFor(() => expect(document.querySelector('.reader')).toBeNull())
     expect(subjects()).toEqual(['Flights to Lisbon'])
   })

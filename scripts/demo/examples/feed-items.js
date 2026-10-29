@@ -27,7 +27,7 @@ async ({ sleep, $, say, click, pointAt }) => {
   seen.push(`Daring Fireball: “${doc().body.textContent.trim().replace(/\s+/g, ' ').slice(0, 160)}”; menu shown: ${/The Talk Show|Colophon/.test(doc().body.textContent)}`)
   await say('A Daring Fireball linked post shows as the feed sent it, without the site around it', 3200)
   const card = $('.linked-page')
-  seen.push(`card: ${card ? `“${card.textContent}” to ${card.href}, ${Math.round(card.getBoundingClientRect().width)} wide beside a post ${Math.round($('.reader .page').getBoundingClientRect().width)} wide` : 'missing'}`)
+  seen.push(`card: ${card ? `“${card.textContent}” to ${card.href}, ${Math.round(card.getBoundingClientRect().width)} wide beside a post ${Math.round($('.reader .reader-page').getBoundingClientRect().width)} wide` : 'missing'}`)
   await pointAt(card)
   await say('The page it is about is a card above it, and ⇧O opens it too', 3000)
   await pointAt(null)

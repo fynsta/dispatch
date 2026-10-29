@@ -384,7 +384,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
 
   return (
     <div className="reader" ref={root}>
-      <article className="page">
+      <article className="reader-page">
         <h1
           // A double-click beside the title selects it, where Chromium would select the gap to the message below.
           onDoubleClick={(e) => {
