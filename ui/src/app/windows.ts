@@ -3,6 +3,7 @@ import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
+import { placeOf, type Section, type SectionId } from './sections'
 import type { Shared } from './shared'
 import { mailOf } from './useTasks'
 
@@ -19,25 +20,17 @@ export function windowLinks({
   view,
   search,
   current,
-  calendarOn,
-  calendarOpen,
-  tasksOn,
-  tasksOpen,
-  peopleOn,
+  section,
+  sections,
 }: Pick<Shared, 'accounts' | 'notify' | 'k'> & {
   view: View
   search: string
   /** The conversation read, or else the one selected. */
   current: Thread | undefined
-  calendarOn: boolean
-  calendarOpen: boolean
-  tasksOn: boolean
-  tasksOpen: boolean
-  peopleOn: boolean
+  section: SectionId
+  sections: Section[]
 }) {
-  const inContacts = view.account === CONTACTS
-  const inFeeds = view.account === FEEDS
-  const elsewhere = calendarOpen || tasksOpen
+  const inFeeds = section === 'feeds'
 
   /** Another main window, at `link`, or at the inbox without one. */
   function newWindow(link?: string) {
@@ -65,8 +58,7 @@ export function windowLinks({
    * or the folder.
    */
   function linkHere(): string | undefined {
-    if (calendarOpen || tasksOpen) return linkOf(calendarOpen ? 'calendar' : 'tasks')
-    if (inContacts) return linkOf(view)
+    if (section !== 'mail' && section !== 'feeds') return linkOf(placeOf(section))
     const conversation = linkToThread(current)
     if (conversation) return conversation
     if (search && !inFeeds) return `dispatch://search?${query({ q: search, account: view.account && addressOf(view.account) })}`
@@ -83,15 +75,15 @@ export function windowLinks({
   /** In the app: a new window, and what shows, the calendar, Tasks or People in one of their own. */
   const windowCommands = (): Command[] => {
     const here = linkHere()
-    const thread = !elsewhere && !inContacts && linkToThread(current)
+    const thread = (section === 'mail' || section === 'feeds') && linkToThread(current)
     return [
       { id: 'window-new', label: t('New window'), group: t('Windows'), keys: k('window-new'), run: () => newWindow() },
       ...(here
         ? [{ id: 'window-open', label: thread ? t('Open the conversation in a new window') : t('Open in a new window'), group: t('Windows'), keys: k('window-open'), run: () => newWindow(here) }]
         : []),
-      ...(calendarOn && !calendarOpen ? [{ id: 'window-calendar', label: t('Calendar in a new window'), group: t('Windows'), run: () => newWindow(linkOf('calendar')) }] : []),
-      ...(tasksOn && !tasksOpen ? [{ id: 'window-tasks', label: t('Tasks in a new window'), group: t('Windows'), run: () => newWindow(linkOf('tasks')) }] : []),
-      ...(peopleOn && !inContacts ? [{ id: 'window-people', label: t('People in a new window'), group: t('Windows'), run: () => newWindow(linkOf({ account: CONTACTS })) }] : []),
+      ...sections
+        .filter((s) => s.inWindow && s.id !== section)
+        .map((s) => ({ id: `window-${s.id}`, label: t(s.inWindow!), group: t('Windows'), run: () => newWindow(linkOf(placeOf(s.id))) })),
     ]
   }
 

@@ -64,6 +64,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
+import { sectionOf, sectionsOn, showsPeople } from './app/sections'
 import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
 import type { AppScope } from './app/scope'
@@ -240,10 +241,11 @@ function Main() {
     onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
     onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
   })
-  // People are on unless turned off in Settings → Views.
   // Dictation, ⌘D, where this copy of Dispatch can hear at all.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
-  const peopleOn = settings.people !== false
+  const peopleOn = showsPeople(settings)
+  const section = sectionOf(calendarOpen, tasksOpen, view)
+  const sections = sectionsOn(settings, calendarOn, tasksOn)
   // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
@@ -362,7 +364,7 @@ function Main() {
   }, [lone, openThread])
   useEffect(() => {
     if (!focusedWindow || !arrived) return
-    document.title = lone ? openThread?.subject || t('(no subject)') : calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : inContacts ? t('People') : title
+    document.title = lone ? openThread?.subject || t('(no subject)') : calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title
   })
 
   useEffect(() => {
@@ -663,7 +665,7 @@ function Main() {
   }
 
   // Windows of their own, and the links that open them; what waits for servers that can't be reached.
-  const windows = windowLinks({ ...shared, view, search, current, calendarOn, calendarOpen, tasksOn, tasksOpen, peopleOn })
+  const windows = windowLinks({ ...shared, view, search, current, section, sections })
   const { newWindow, openHereInWindow } = windows
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
@@ -742,11 +744,11 @@ function Main() {
 
   // The button at the header's end does what C does here: a new event in the calendar, a new task in Tasks, a new contact
   // in People, and a new message elsewhere.
-  const fresh = calendarOpen
+  const fresh = section === 'calendar'
     ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => runShortcut('calendar-new') }
-    : tasksOpen
+    : section === 'tasks'
       ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => runShortcut('task-new') }
-      : inContacts && !openThread
+      : section === 'people' && !openThread
         ? { label: t('New contact'), key: 'compose', icon: <UserPlus size={17} />, run: people.newContact }
         : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
@@ -761,7 +763,7 @@ function Main() {
     dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, hint, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
     openConversationLength, openMail, pane, panelMax, peopleOn, picked, rail, readOnOpen, reader, refresh,
-    removeInvite, room, safetyVersion, sash, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
+    removeInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
     setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
     toggleSidebar, touring, tourLive, trust,
   }

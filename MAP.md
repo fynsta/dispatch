@@ -15,6 +15,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), which read what they share from the
   providers `data.tsx` (what the server keeps), `screen.tsx` (overlay, undo), `view.tsx` (view, search) and `listing.tsx` (the list, the conversation read).
+  `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the keys, the palette and
+  the window links go to.
   App hands `commands.tsx`, `overlays.tsx` and `layout.tsx` one `scope` (typed in `scope.ts`): its hooks' results, each as an area, and what it works out of them. `api.ts` calls the routes (`call`) and
   names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
 

@@ -261,7 +261,6 @@ export function useTasks({
    * makes a task of the conversation shown, `suggest` asks AI for tasks in the one read.
    */
   const taskCommands = ({ fromConversation, suggest }: { fromConversation?: () => void; suggest?: () => void }): Command[] => [
-    { id: 'tasks', label: t('Tasks'), group: t('Tasks'), keys: k('tasks'), run: openTasks },
     { id: 'new-task', label: t('New task'), group: t('Tasks'), keys: k('new-task'), run: () => taskActions.create() },
     ...(fromConversation ? [{ id: 'task', label: t('Task from this conversation'), group: t('Tasks'), keys: k('task'), run: fromConversation }] : []),
     ...(suggest ? [{ id: 'ai-tasks', label: t('Suggest tasks from this conversation'), group: t('Tasks'), run: suggest }] : []),

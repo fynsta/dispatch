@@ -1,5 +1,5 @@
 // ⌘K’s commands: every one the palette lists, by what is shown and what can be done to it, as App hands them its state.
-import { accountName, CONTACTS, FEEDS, mboxUrl, type ListOrder, type Summary } from '../api'
+import { accountName, FEEDS, mboxUrl, type ListOrder, type Summary } from '../api'
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
@@ -379,7 +379,8 @@ function pendingCommands(scope: AppScope): Command[] {
 function goToCommands(scope: AppScope): Command[] {
   const { k, folders } = scope.data
   const { setView } = scope.looking
-  const { accounts, together, show, peopleOn } = scope
+  const { goTo } = scope.nav
+  const { accounts, together, show, sections } = scope
   return [
     { id: 'inbox', label: t('Inbox'), group: t('All accounts'), keys: k('inbox'), run: () => setView({}) },
     ...(together
@@ -390,7 +391,7 @@ function goToCommands(scope: AppScope): Command[] {
           run: () => show({ role }),
         }))
       : []),
-    ...(peopleOn ? [{ id: 'contacts', label: t('People'), group: t('All accounts'), keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
+    ...sections.filter((s) => s.id !== 'mail').map((s) => ({ id: s.shortcut, label: t(s.label), group: t('Go to'), keys: k(s.shortcut), run: () => goTo(s.shortcut) })),
     ...accounts.flatMap((a) => [
       ...(folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,

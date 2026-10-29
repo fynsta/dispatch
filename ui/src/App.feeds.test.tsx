@@ -86,6 +86,16 @@ describe('feeds', () => {
     expect(subjects()).toEqual(['New post'])
   })
 
+  it('goes to the feeds with G F, and back to the mail with G I', async () => {
+    await start(withFeed())
+    press('g')
+    press('f')
+    await waitFor(() => expect(title()).toBe('All feeds'))
+    press('g')
+    press('i')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+  })
+
   /** A feed of 68 unread posts, Post 1 the oldest, with the list paged 50 at a time, as the server pages it. */
   function longFeed() {
     const server = inbox()

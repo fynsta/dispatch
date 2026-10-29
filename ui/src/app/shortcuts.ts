@@ -24,6 +24,8 @@ const GO_TO: Record<string, string> = {
   calendar: 'calendar',
   tasks: 'tasks',
   inbox: 'inbox',
+  contacts: 'contacts',
+  feeds: 'feeds',
   'go-starred': 'starred',
   'go-sent': 'sent',
   'go-drafts': 'drafts',

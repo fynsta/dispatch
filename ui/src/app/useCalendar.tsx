@@ -99,7 +99,6 @@ export function useCalendar({ leave }: { leave: () => void }) {
 
   /** The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise. */
   const calendarCommands = (threadId?: string): Command[] => [
-    { id: 'calendar', label: t('Calendar'), group: t('Calendar'), keys: k('calendar'), run: openCalendar },
     ...(calendarOpen
       ? [
           { id: 'calendar-today', label: t('Today'), group: t('Calendar'), keys: k('calendar-today'), run: () => calendarView.current?.today() },

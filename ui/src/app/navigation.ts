@@ -1,9 +1,10 @@
 import { t } from '../i18n'
-import { call, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
+import { call, CONTACTS, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { msOf, type Occurrence } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
+import { showsFeeds, showsPeople } from './sections'
 import type { Overlay } from './shared'
 import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
@@ -37,7 +38,9 @@ export function appNavigation(scope: AppNavigationScope) {
   function goTo(role: string) {
     if (role === 'calendar') return calendar.openCalendar()
     if (role === 'tasks') return tasks.openTasks()
-    if (role === 'inbox') return show(view.account && !inContacts ? { account: view.account } : {})
+    if (role === 'inbox') return show(view.account && !inContacts && !inFeeds ? { account: view.account } : {})
+    if (role === 'contacts') return showsPeople(settings) && show({ account: CONTACTS })
+    if (role === 'feeds') return showsFeeds(settings) && show({ account: FEEDS })
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
     // Starred of several accounts, where some have no folder for it, is all their starred mail together: Gmail's folder

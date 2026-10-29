@@ -7,6 +7,7 @@ import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { appNavigation } from './navigation'
 import { outboxActions } from './outbox'
+import type { Section, SectionId } from './sections'
 import { settingsActions } from './settings'
 import { windowLinks } from './windows'
 import { feedActions } from './feeds'
@@ -71,6 +72,9 @@ export type AppScope = {
   hint: (label: string, ...ids: string[]) => false | JSX.Element
   inContacts: boolean
   inFeeds: boolean
+  /** The section shown, and those turned on, in the rail's order. */
+  section: SectionId
+  sections: Section[]
   isFeed: (t: Thread) => boolean
   kb: (id: string) => '' | JSX.Element
   labelling: boolean

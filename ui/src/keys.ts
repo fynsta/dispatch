@@ -112,6 +112,7 @@ export const SHORTCUTS: Shortcut[] = [
   goTo('tasks', phrase('Tasks'), 'G K'),
   goTo('inbox', phrase('Inbox'), 'G I'),
   goTo('contacts', phrase('People'), 'G P'),
+  goTo('feeds', phrase('Feeds'), 'G F'),
   goTo('go-starred', phrase('Starred'), 'G S'),
   goTo('go-sent', phrase('Sent'), 'G T'),
   goTo('go-drafts', phrase('Drafts'), 'G D'),
