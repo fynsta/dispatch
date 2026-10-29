@@ -3,6 +3,7 @@ import { addressBooks, getAccount, removeSecret, saveAddressBooks, setSecret } f
 import * as carddav from './carddav.js'
 import { hostOf } from '../dav.js'
 import * as ldap from './ldap.js'
+import { withContact, withName } from './vcard.js'
 import * as log from '../log.js'
 import { t } from '../words.js'
 
@@ -141,7 +142,8 @@ const directories = () => addressBooks().filter((b) => b.kind === 'ldap')
 /** The people in CardDAV books, by address, as pictures.js keeps profiles: saved contacts, with their pictures. */
 export async function saved() {
   const people = new Map()
-  for (const { contacts } of await Promise.all(cardBooks().map(contactsOf))) {
+  const books = cardBooks()
+  for (const [i, { contacts }] of (await Promise.all(books.map(contactsOf))).entries()) {
     for (const card of contacts) {
       for (const address of card.addresses) {
         if (people.has(address)) continue
@@ -153,6 +155,8 @@ export async function saved() {
           department: card.department,
           photo: card.photo,
           saved: true,
+          // Where it is kept, to change it.
+          place: { book: books[i].id },
         })
       }
     }
@@ -294,6 +298,26 @@ export async function changeGroup(id, group, { add, remove }) {
     const address = String(remove).trim().toLowerCase()
     await carddav.changeGroup(book, target, { remove: [`mailto:${address}`, ...cards(address).map((c) => `urn:uuid:${c.uid}`)] })
   }
+  forget(id)
+}
+
+/** A group of the book `id`, by its ID, as `groups` gives it, renamed `name` (`rename`) or deleted. */
+export async function changeGroupCard(id, group, { rename }) {
+  const book = cardBooks().find((b) => b.id === id)
+  if (!book) throw new Error(t('That address book is no longer there.'))
+  const target = (await contactsOf(book)).groups.find((g) => groupId(book, g) === group)
+  if (!target) throw new Error(t('That group is no longer there.'))
+  await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
+  forget(id)
+}
+
+/** The card with `address` in the book `id` given its name, organisation, title and addresses, as vcard.js `withContact` writes them. */
+export async function editContact(id, address, fields) {
+  const book = cardBooks().find((b) => b.id === id)
+  if (!book) throw new Error(t('That address book is no longer there.'))
+  const card = (await contactsOf(book)).contacts.find((c) => c.addresses.includes(address))
+  if (!card) throw new Error(t('{name} is no longer in {book}.', { name: address, book: book.name }))
+  await carddav.rewrite(book, card, withContact(card.card, fields))
   forget(id)
 }
 

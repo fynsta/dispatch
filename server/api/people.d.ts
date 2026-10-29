@@ -1,5 +1,6 @@
 // People's routes (server/routes/people.js): contacts, pictures, the person panel, groups, blocking, address books.
 import type { Summary } from './mail.js'
+import type { Occurrence } from './calendar.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 
 export type Contact = { name: string; address: string; weight: number }
@@ -53,11 +54,15 @@ export type PersonInfo = {
   used: { address: string; last: string | null }[]
   /** Their newest message, in the inbox, while it waits for your answer: written to you, and you haven't written since. */
   unanswered: Summary | null
+  /** The next few events of the shown calendars they organize or are invited to. */
+  events: Occurrence[]
   organization: string | null
   title: string | null
   department: string | null
   /** Whether an account has them among its saved contacts. */
   saved: boolean
+  /** The account's address or the address book's name their contact is kept in, which Edit contact changes; null for none. */
+  savedIn: string | null
   /** Their address's domain, unless it is free mail. */
   domain: string | null
   /** Whether everything from them came from a list or a machine. */
@@ -120,10 +125,15 @@ export type Routes = {
   'POST /api/groups': { body: { place: GroupPlace; name: string }; answer: { id: string } }
   // Puts someone in (`add`) or takes the one with an address out (`remove`).
   'POST /api/groups/members': { body: { place: GroupPlace; id: string; add?: { address: string; name: string }; remove?: string }; answer: { changed: true } }
+  'PATCH /api/groups': { body: { place: GroupPlace; id: string; name: string }; answer: { changed: true } }
+  // Whoever is in it stays a contact.
+  'DELETE /api/groups': { body: { place: GroupPlace; id: string }; answer: { changed: true } }
   // `members` null where nobody Dispatch can ask says.
   'GET /api/group-members': { query: { address: string }; answer: { members: { name: string; address: string }[] | null } }
   // To an account's contacts (`accountId`) or a CardDAV book (`bookId`).
   'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
+  // The saved contact with `address` as given; `addresses` all of theirs, the main one first.
+  'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[] }; answer: { changed: true } }
   'GET /api/address-books': { answer: AddressBook[] }
   'GET /api/account-contacts': { answer: AccountContacts[] }
   'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }

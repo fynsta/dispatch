@@ -8,7 +8,7 @@ import * as log from '../log.js'
 import { t } from '../words.js'
 import { accessToken, mayUse } from '../accounts/oauth.js'
 import { googleGroups } from './pictures.js'
-import { changeGoogleGroup, lineOf, nameOf, newGoogleGroup } from './save-contact.js'
+import { changeGoogleGroup, changeGoogleLabel, lineOf, nameOf, newGoogleGroup } from './save-contact.js'
 import { callOff, current, doer, rewrite, say, standIn, standsIn, told, wait, waitingOf } from './writing.js'
 
 /*
@@ -34,6 +34,11 @@ export async function contactGroups() {
     if (!changed) continue
     if (remove) changed.members = changed.members.filter((m) => m.address !== remove)
     if (add) changed.members = [...changed.members, { name: add.name ?? '', address: add.address }]
+  }
+  for (const { group, rename } of waitingOf('label')) {
+    const changed = found.find((g) => g.id === current(group))
+    if (changed && rename) changed.name = rename
+    else if (changed) found.splice(found.indexOf(changed), 1)
   }
   return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -61,6 +66,17 @@ export function changeGroup(place, id, change) {
   told()
 }
 
+/** Names a contact group `rename`, or with `rename` null deletes it; whoever is in it stays a contact. */
+export function changeLabel(place, id, rename) {
+  if (rename !== null) {
+    rename = String(rename ?? '').trim()
+    if (!rename) throw new Error(t('A group needs a name.'))
+  }
+  place = placeOf(place)
+  wait({ kind: 'label', line: lineOf(place), place, group: current(String(id)), rename })
+  told()
+}
+
 /** A place groups may be kept in, as { account } or { book }; throws for one that can't keep them. */
 function placeOf(place) {
   if (place?.book) {
@@ -81,11 +97,11 @@ doer('group', {
   async run({ place, name, made }) {
     const id = place.book ? await addressBooks.newGroup(place.book, name) : await newGoogleGroup(googleAccount(place), name)
     // What waits to change the group changes the one made, after a restart too.
-    rewrite((a) => (a.kind === 'members' && a.group === made ? { ...a, group: id } : a))
+    rewrite((a) => ((a.kind === 'members' || a.kind === 'label') && a.group === made ? { ...a, group: id } : a))
     return id
   },
   refused({ place, name, made }, error) {
-    callOff((a) => a.kind === 'members' && a.group === made)
+    callOff((a) => (a.kind === 'members' || a.kind === 'label') && a.group === made)
     say(t('Could not make the group {group} in {place}: {error}', { group: name, place: nameOf(place), error: error.message }))
   },
 })
@@ -98,6 +114,17 @@ doer('members', {
     else await changeGoogleGroup(googleAccount(place), group, { add, remove })
   },
   refused: ({ place, add, remove }, error) => say(t('Could not change who is in a group in {place}: {error}', { place: nameOf(place), error: error.message }), Boolean(remove && !add)),
+})
+
+doer('label', {
+  where: (action) => nameOf(action.place),
+  async run({ place, group, rename }) {
+    if (standsIn(group)) throw new Error(t('That group is no longer there.'))
+    if (place.book) await addressBooks.changeGroupCard(place.book, group, { rename })
+    else await changeGoogleLabel(googleAccount(place), group, { rename })
+  },
+  refused: ({ place, rename }, error) =>
+    say(rename ? t('Could not rename a group in {place}: {error}', { place: nameOf(place), error: error.message }) : t('Could not delete a group in {place}: {error}', { place: nameOf(place), error: error.message })),
 })
 
 /*

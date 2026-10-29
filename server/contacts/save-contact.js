@@ -11,7 +11,8 @@ import { phrase, t } from '../words.js'
 
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
 // account's Outlook, so the address book your phone uses has them too. It writes their name, their address and, where
-// Dispatch knows it, their organisation, and never changes or deletes a contact. Each account allows it apart (the
+// Dispatch knows it, their organisation. Edit contact changes a saved one's name, organisation, title and addresses where
+// it is kept; nothing deletes a contact. Each account allows both apart (the
 // `save-contacts` permission in oauth.js), which signing in doesn't ask for. A CardDAV address book (addressbooks.js) takes
 // them too, as a new card in its first address book that may be written to. Password accounts have no contacts of their own.
 
@@ -65,6 +66,85 @@ doer('save', {
   },
   refused: (action, error) => say(t('Could not save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
+
+// Outlook keeps three addresses for a contact.
+const OUTLOOK_ADDRESSES = 3
+
+/**
+ * Changes the saved contact with `address`: its name, organisation, title and addresses, the first its main one, where
+ * it is kept (`place` as pictures.js reads it). An address that is another contact's is refused, as two contacts of one
+ * person are for the provider to merge.
+ */
+export async function editContact(address, fields) {
+  address = String(address ?? '').trim().toLowerCase()
+  const name = String(fields.name ?? '').trim()
+  const organization = String(fields.organization ?? '').trim()
+  const title = String(fields.title ?? '').trim()
+  const addresses = [...new Set((fields.addresses ?? []).map((a) => String(a).trim().toLowerCase()).filter(Boolean))]
+  if (!addresses.length) throw new Error(t('A contact needs an address.'))
+  const wrong = addresses.find((a) => !isAddress(a))
+  if (wrong) throw new Error(t('{address} isn’t an address.', { address: wrong }))
+  const saved = await savedContacts()
+  const contact = saved.get(address)
+  if (!contact?.place) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
+  const theirs = new Set([address, ...(contact.addresses ?? [])])
+  const taken = addresses.find((a) => !theirs.has(a) && saved.has(a))
+  if (taken) throw new Error(t('{address} is another contact’s already.', { address: taken }))
+  const place = contact.place
+  if (place.account) {
+    const account = getAccount(place.account)
+    if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+    if (account.kind === 'microsoft') {
+      if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
+      await outlookToken(account)
+    }
+  }
+  wait({ kind: 'edit', line: lineOf(place.book ? place : { account: place.account }), place, address, name, organization, title, addresses })
+  told()
+}
+
+doer('edit', {
+  where: (action) => nameOf(action.place),
+  async run({ place, address, ...fields }) {
+    if (place.book) return addressBooks.editContact(place.book, address, fields)
+    const account = getAccount(place.account)
+    await (account.kind === 'google' ? googleEdit : outlookEdit)(account, place.contact, fields)
+    forget(account.id)
+    log.info('contacts: changed someone', { account: account.id })
+  },
+  refused: (action, error) => say(t('Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+})
+
+/** Google's People API, `people:updateContact`: an address it had keeps its type, an organisation its department. */
+async function googleEdit(account, contact, { name, organization, title, addresses }) {
+  const person = await googleWrite(account, `${contact}?personFields=names,emailAddresses,organizations`)
+  const bare = ({ metadata, ...rest }) => rest
+  const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
+  await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      etag: person.etag,
+      names: name ? [{ unstructuredName: name }] : [],
+      emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e) => e.value?.toLowerCase() === a) ?? { value: a })),
+      organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
+    }),
+  })
+}
+
+/** Microsoft Graph, `PATCH /me/contacts/{id}`, its name split as Outlook shows it. */
+async function outlookEdit(account, contact, { name, organization, title, addresses }) {
+  const token = await outlookToken(account)
+  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(contact)}`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ displayName: name, givenName: given, surname: rest.join(' '), companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })) }),
+  })
+  if (response.ok) return
+  const answer = await response.json().catch(() => ({}))
+  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
+}
 
 /** A token that may write Outlook's contacts, or what asks for the permission. */
 const outlookToken = (account) =>
@@ -133,6 +213,16 @@ export async function newGoogleGroup(account, name) {
   forget(account.id)
   log.info('contacts: made a label', { account: account.id })
   return made.resourceName
+}
+
+/** A Google label named `rename`, or deleted, the contacts in it kept. */
+export async function changeGoogleLabel(account, group, { rename }) {
+  if (rename) {
+    const label = await googleWrite(account, group)
+    await googleWrite(account, group, { method: 'PUT', body: JSON.stringify({ contactGroup: { name: rename, etag: label.etag } }) })
+  } else await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
+  forget(account.id)
+  log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
 }
 
 /** The account's contacts with `address`, by Google's names for them. */

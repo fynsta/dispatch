@@ -4,9 +4,9 @@ import * as addressBooks from '../contacts/addressbooks.js'
 import { block, unblock } from '../mail/block.js'
 import * as mail from '../mail/mail.js'
 import { contactsOf, personOf, suggestionsOf } from '../contacts/person.js'
-import { changeGroup, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.js'
+import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.js'
 import * as pictures from '../contacts/pictures.js'
-import { saveContact } from '../contacts/save-contact.js'
+import { editContact, saveContact } from '../contacts/save-contact.js'
 import { t } from '../words.js'
 import { perAccount } from '../accounts/peraccount.js'
 
@@ -70,6 +70,8 @@ export function peopleRoutes(app, { broadcast }) {
   // A new contact group, and who is in one changed; see groups.js.
   app.post('/api/groups', (req, res) => res.json({ id: newGroup(req.body.place, req.body.name) }))
   app.post('/api/groups/members', (req, res) => (changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
+  app.patch('/api/groups', (req, res) => (changeLabel(req.body.place, req.body.id, req.body.name), res.json({ changed: true })))
+  app.delete('/api/groups', (req, res) => (changeLabel(req.body.place, req.body.id, null), res.json({ changed: true })))
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
   // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
@@ -77,6 +79,13 @@ export function peopleRoutes(app, { broadcast }) {
     const { accountId, bookId, address, name, organization } = req.body
     await saveContact(bookId ? { book: String(bookId) } : getAccount(accountId), { address, name, organization })
     res.json({ saved: true })
+  })
+
+  // Edit contact, and Same person as…: a saved contact's name, organisation, title and addresses changed where it is kept.
+  app.patch('/api/contacts', async (req, res) => {
+    const { address, name, organization, title, addresses } = req.body
+    await editContact(address, { name, organization, title, addresses })
+    res.json({ changed: true })
   })
 
   // Address books beside the accounts' contacts, CardDAV and LDAP, to add, read again and remove; see addressbooks.js.

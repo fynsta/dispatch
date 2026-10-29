@@ -3,12 +3,15 @@ import * as cache from '../mail/cache.js'
 import { groupAddresses, groupMembers, membersAllowed } from './groups.js'
 import { identities } from '../accounts/identities.js'
 import { profileOf, savedContacts } from './pictures.js'
+import { search as searchEvents } from '../calendar/reading.js'
+import { nameOf } from './save-contact.js'
 
 // What the person panel shows of someone (see PERSON.md): who they are, from the contacts pictures.js reads, and what you
 // have to do with each other, from the copy of mail on this Mac, in every account, without asking a server.
 
 const CONVERSATIONS = 8 // the panel shows five, after leaving out the one open, which may be any of these
 const FILES = 6
+const EVENTS = 3
 // The panel lists this many of a group's members.
 const MEMBERS = 50
 // Domains people get their mail at, which say nothing of where they work.
@@ -26,7 +29,8 @@ export async function personOf(address) {
   const accounts = listAccounts()
   const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email))
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
-  const saved = (await savedContacts().catch(() => new Map())).has(address)
+  const contact = (await savedContacts().catch(() => new Map())).get(address)
+  const saved = Boolean(contact)
   // Their other addresses are theirs too: the mail with each counts as mail with them.
   const others = (profile.addresses ?? []).map((a) => a.toLowerCase()).filter((a) => a !== address && !own.has(a) && !NO_REPLY.test(a))
   const theirs = new Set([address, ...others])
@@ -94,11 +98,14 @@ export async function personOf(address) {
     addresses: relay ? [] : others,
     used: relay ? [] : used,
     unanswered: waiting,
+    events: relay || group ? [] : comingWith(theirs),
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
     // Whether an account has them among its saved contacts, or Save to contacts may add them.
     saved,
+    // Where their contact is kept, by name, while Edit contact may change it there.
+    savedIn: contact?.place ? nameOf(contact.place) || null : null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
     // Mail from a list or a machine says nothing of what you have to do with each other.
     bulk: fromThem.length > 0 && fromThem.every((m) => m.bulk),
@@ -261,6 +268,19 @@ function contact(person, profile, others) {
     lastFrom: person.last ? (theyWrote ? 'them' : 'you') : null,
     unanswered: Boolean(theyWrote && person.lastThem.waits),
   }
+}
+
+/** The next few events of the shown calendars that any of `addresses` organizes or is invited to, soonest first. */
+function comingWith(addresses, now = new Date()) {
+  const found = new Map()
+  for (const address of addresses) {
+    try {
+      for (const o of searchEvents(`with:${address}`, now)) if (Date.parse(o.end) > now.getTime() && o.status !== 'cancelled') found.set(o.id, o)
+    } catch {
+      // Without the calendars' copy there is nothing coming to show.
+    }
+  }
+  return [...found.values()].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, EVENTS)
 }
 
 /**

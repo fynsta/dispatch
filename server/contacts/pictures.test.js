@@ -446,7 +446,7 @@ describe('Outlook contacts', () => {
     graph['fynn@northwind.test'] = {
       'me/contacts': {
         json: {
-          value: [{ displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test' }, { address: 'mara@home.test' }] }],
+          value: [{ id: 'AAMk1', displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test' }, { address: 'mara@home.test' }] }],
           '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/contacts?$skip=500',
         },
       },
@@ -454,10 +454,18 @@ describe('Outlook contacts', () => {
     }
     const saved = await savedContacts()
     expect([...saved.keys()]).toEqual(['mara@northwind.test', 'mara@home.test', 'tom@becker.test'])
-    expect(saved.get('mara@northwind.test')).toEqual({ name: 'Mara Köhler', addresses: ['mara@home.test'], organization: 'Northwind', title: 'Designer', department: undefined, saved: true })
+    expect(saved.get('mara@northwind.test')).toEqual({
+      name: 'Mara Köhler',
+      addresses: ['mara@home.test'],
+      organization: 'Northwind',
+      title: 'Designer',
+      department: undefined,
+      saved: true,
+      place: { account: me.id, contact: 'AAMk1' },
+    })
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
-    expect(graphRequests[0].select).toBe('displayName,emailAddresses,companyName,jobTitle,department')
+    expect(graphRequests[0].select).toBe('id,displayName,emailAddresses,companyName,jobTitle,department')
   })
 
   it('reads every contact folder too, and the folders in those, as Outlook lists them all', async () => {

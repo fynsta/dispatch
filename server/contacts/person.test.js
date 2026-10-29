@@ -13,6 +13,9 @@ vi.mock('./pictures.js', () => pictures)
 // The group addresses known, and who is in each where a directory says (see groups.js).
 const groups = vi.hoisted(() => ({ groupAddresses: vi.fn(async () => []), groupMembers: vi.fn(async () => null), membersAllowed: vi.fn(async () => null) }))
 vi.mock('./groups.js', () => groups)
+// The events a search of the calendars finds (see calendar/reading.js).
+const calendar = vi.hoisted(() => ({ search: vi.fn(() => []) }))
+vi.mock('../calendar/reading.js', () => calendar)
 vi.mock('../accounts/identities.js', () => ({ identities: async (account) => [{ email: account.email }, { email: `alias@${account.email.split('@')[1]}` }] }))
 
 let made = 0
@@ -161,6 +164,18 @@ describe('a person, as the panel shows them', () => {
     expect(await waits('INBOX', { bulk: true })).toBe(false)
     expect(await waits('INBOX', { answered: true })).toBe(false)
     expect(await waits('INBOX', { to: [{ address: 'team@acme.de' }], cc: [{ address: 'me@work.example' }] })).toBe(false)
+  })
+
+  it('gives the next few events with them at any of their addresses, soonest first, without those past or called off', async () => {
+    pictures.profileOf.mockResolvedValue({ addresses: ['anna@weber.de'] })
+    const event = (id, start, rest = {}) => ({ id, start, end: start, status: 'confirmed', summary: id, ...rest })
+    const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString()
+    calendar.search.mockImplementation((query) =>
+      query === 'with:anna@acme.de'
+        ? [event('offsite', later(9)), event('lunch', later(2)), event('past', later(-3)), event('off', later(4), { status: 'cancelled' })]
+        : [event('dinner', later(5)), event('lunch', later(2)), event('call', later(20))],
+    )
+    expect((await personOf('anna@acme.de')).events.map((e) => e.id)).toEqual(['lunch', 'dinner', 'offsite'])
   })
 
   it('gives an address many people send through, as GitHub’s, no name, and none of the addresses gathered under it', async () => {

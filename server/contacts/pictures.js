@@ -57,17 +57,20 @@ export async function profileOf(address) {
   address = address.toLowerCase()
   if (!address.includes('@')) return
   const accounts = listAccounts()
-  const found = []
+  // A change to their contact that waits to be made shows already.
+  const found = waitingOf('edit')
+    .filter((e) => e.addresses.includes(address))
+    .map(({ name, organization, title, addresses }) => ({ name, organization, title, addresses: addresses.filter((a) => a !== address) }))
   for (const { profiles } of await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))) {
-    const { saved, ...profile } = profiles.get(address) ?? {}
+    const { saved, place, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
   for (const profiles of await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))) {
-    const { saved, ...profile } = profiles.get(address) ?? {}
+    const { saved, place, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
   {
-    const { saved, photo, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
+    const { saved, photo, place, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
   found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map((a) => microsoftProfile(a, address)))))
@@ -96,6 +99,13 @@ export async function savedContacts() {
   for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
   // Saved to contacts, they are, while the account or address book still waits to take them.
   for (const { address, name, organization } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, ...(name && { name }), ...(organization && { organization }) })
+  // And changed, while it waits to be.
+  for (const { address, name, organization, title, addresses } of waitingOf('edit')) {
+    const was = saved.get(address)
+    if (!was) continue
+    for (const a of [address, ...(was.addresses ?? [])]) saved.delete(a)
+    for (const a of addresses) saved.set(a, { ...was, name, organization: organization || null, title: title || null, addresses: addresses.filter((o) => o !== a) })
+  }
   return saved
 }
 
@@ -218,6 +228,8 @@ async function contacts(account) {
         title: organization?.title,
         department: organization?.department,
         saved,
+        // Where a saved contact is kept, to change it.
+        ...(saved && { place: { account: account.id, contact: person.resourceName } }),
       })
     }
   }
@@ -329,7 +341,7 @@ async function graphContacts(account) {
     }
     return found
   }
-  const select = '$select=displayName,emailAddresses,companyName,jobTitle,department&$top=500'
+  const select = '$select=id,displayName,emailAddresses,companyName,jobTitle,department&$top=500'
   const contacts = await all(`me/contacts?${select}`)
   const folders = await all('me/contactFolders?$select=id&$top=100')
   for (let i = 0; i < folders.length; i++) {
@@ -349,6 +361,7 @@ async function graphContacts(account) {
         title: contact.jobTitle,
         department: contact.department,
         saved: true,
+        place: { account: account.id, contact: contact.id },
       })
     }
   }

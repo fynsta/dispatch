@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.js'
+import { readCards, readGroups, withContact, withMember, withName, writeCard, writeGroup } from './vcard.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -106,6 +106,36 @@ describe('writing a vCard', () => {
 
   it('names someone without a name by their address', () => {
     expect(readCards(writeCard({ address: 'x@example.com' }))[0].name).toBe('x@example.com')
+  })
+})
+
+describe('changing a vCard', () => {
+  const card = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    'UID:u1',
+    'FN:A. Weber',
+    'N:Weber;A.;;;',
+    'item1.EMAIL;TYPE=INTERNET,pref:anna@acme.de',
+    'EMAIL;TYPE=HOME:anna@old.de',
+    'ORG:Acme;Design',
+    'TEL:+49 30 1234',
+    'END:VCARD',
+    '',
+  ].join('\r\n')
+
+  it('gives a contact its name, organisation, title and addresses, an address it had keeping its type, the rest as it was', () => {
+    const changed = withContact(card, { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.de'] })
+    expect(readCards(changed)).toEqual([{ uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null }])
+    expect(changed).toContain('N:Weber;Anna;;;\r\n')
+    expect(changed).toContain('item1.EMAIL;TYPE=INTERNET,pref:anna@acme.de\r\n')
+    expect(changed).toContain('TEL:+49 30 1234\r\n')
+    expect(changed).not.toContain('anna@old.de')
+  })
+
+  it('renames a group, and keeps who is in it', () => {
+    const renamed = withName(withMember(writeGroup({ uid: 'g1', name: 'Book club' }), { add: 'urn:uuid:a' }), 'Readers')
+    expect(readGroups(renamed)).toEqual([{ uid: 'g1', name: 'Readers', members: [{ uid: 'a' }] }])
   })
 })
 

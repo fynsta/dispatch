@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
 import { saveAccount, settings, updateSettings } from '../accounts/accounts.js'
-import { changeGroup, contactGroups, newGroup } from './groups.js'
+import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.js'
 import { onWrite, reset, resume, settled, standsIn } from './writing.js'
 
 // The account's labels at Google, which `held` holds the answers of until let go, and refuses with `refuse`.
@@ -20,6 +20,13 @@ vi.mock('./save-contact.js', async (importOriginal) => ({
     const id = `contactGroups/${++google.made}`
     google.labels.push({ id, name, members: [], account: account.id })
     return id
+  },
+  changeGoogleLabel: async (account, id, { rename }) => {
+    await google.held
+    if (google.refuse) throw new Error(google.refuse)
+    const at = google.labels.findIndex((l) => l.id === id)
+    if (rename) google.labels[at].name = rename
+    else google.labels.splice(at, 1)
   },
   changeGoogleGroup: async (account, id, { add, remove }) => {
     await google.held
@@ -74,6 +81,25 @@ describe('contact groups', () => {
     changeGroup({ account: me.id }, id, { remove: 'ben@x.de' })
     await settled()
     expect(google.labels[0].members).toEqual([])
+  })
+
+  it('are renamed and deleted at once, a new one too, and at Google behind', async () => {
+    google.labels = [{ id: 'contactGroups/club', name: 'Club', members: [{ name: 'Ben', address: 'ben@x.de' }], account: me.id }]
+    hold()
+    changeLabel({ account: me.id }, 'contactGroups/club', 'Readers')
+    const id = newGroup({ account: me.id }, 'Family')
+    changeLabel({ account: me.id }, id, null)
+    expect(await shown()).toEqual([{ name: 'Readers', members: ['ben@x.de'] }])
+    letGo()
+    await settled()
+    expect(google.labels.map((l) => l.name)).toEqual(['Readers'])
+    hold()
+    changeLabel({ account: me.id }, 'contactGroups/club', null)
+    expect(await shown()).toEqual([])
+    letGo()
+    await settled()
+    expect(google.labels).toEqual([])
+    expect(() => changeLabel({ account: me.id }, 'contactGroups/x', '  ')).toThrow('A group needs a name.')
   })
 
   it('take someone out at once', async () => {

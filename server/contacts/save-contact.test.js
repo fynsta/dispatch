@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
 import { saveAccount } from '../accounts/accounts.js'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.js'
-import { changeGoogleGroup, newGoogleGroup, saveContact } from './save-contact.js'
+import { changeGoogleGroup, changeGoogleLabel, editContact, newGoogleGroup, saveContact } from './save-contact.js'
 import { onWrite, reset, resume, settled, waitingOf } from './writing.js'
 
 // How many times the windows were told, and the notices said.
@@ -179,8 +179,74 @@ describe('what it never does', () => {
   })
 })
 
+describe('editing a contact', () => {
+  const edit = async (address, fields) => (await editContact(address, fields), await settled())
+  const anna = { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.example'] }
+
+  it('changes a Google contact where it is kept, an address it had keeping its type, its department kept too', async () => {
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', addresses: [], saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    answers['people.googleapis.com'] = [200, { etag: 'e1', emailAddresses: [{ value: 'Anna@acme.example', type: 'work', metadata: { primary: true } }], organizations: [{ name: 'Acme', department: 'Design' }] }]
+    await edit('anna@acme.example', anna)
+    const update = requests.find((r) => r.path === '/v1/people/anna:updateContact')
+    expect(update.params.get('updatePersonFields')).toBe('names,emailAddresses,organizations')
+    expect(update.body).toEqual({
+      etag: 'e1',
+      names: [{ unstructuredName: 'Anna Weber' }],
+      emailAddresses: [{ value: 'anna@weber.de' }, { value: 'Anna@acme.example', type: 'work' }],
+      organizations: [{ name: 'Northwind', department: 'Design', title: 'Lead' }],
+    })
+    expect(pictures.forget).toHaveBeenCalledWith(google.id)
+  })
+
+  it('changes an Outlook contact, its name split as Outlook shows it, with three addresses at most', async () => {
+    microsoftAllowed.add(microsoft.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
+    await edit('anna@acme.example', anna)
+    expect(requests[0]).toMatchObject({ path: '/v1.0/me/contacts/AAMk1', method: 'PATCH' })
+    expect(requests[0].body).toEqual({
+      displayName: 'Anna Weber',
+      givenName: 'Anna',
+      surname: 'Weber',
+      companyName: 'Northwind',
+      jobTitle: 'Lead',
+      emailAddresses: [
+        { address: 'anna@weber.de', name: 'Anna Weber' },
+        { address: 'anna@acme.example', name: 'Anna Weber' },
+      ],
+    })
+    await expect(editContact('anna@acme.example', { ...anna, addresses: ['a@x.de', 'b@x.de', 'c@x.de', 'd@x.de'] })).rejects.toThrow('Outlook keeps three addresses for a contact.')
+  })
+
+  it('changes nobody who isn’t saved, takes no address that is another contact’s, and needs one address at least', async () => {
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(
+      new Map([
+        ['anna@acme.example', { name: 'Anna', saved: true, place: { account: google.id, contact: 'people/anna' } }],
+        ['ben@acme.example', { name: 'Ben', saved: true, place: { account: google.id, contact: 'people/ben' } }],
+      ]),
+    )
+    await expect(editContact('nobody@acme.example', anna)).rejects.toThrow('nobody@acme.example isn’t among your saved contacts.')
+    await expect(editContact('anna@acme.example', { ...anna, addresses: ['anna@acme.example', 'ben@acme.example'] })).rejects.toThrow('ben@acme.example is another contact’s already.')
+    await expect(editContact('anna@acme.example', { ...anna, addresses: [] })).rejects.toThrow('A contact needs an address.')
+    await expect(editContact('anna@acme.example', { ...anna, addresses: ['not one'] })).rejects.toThrow('not one isn’t an address.')
+    expect(requests).toEqual([])
+  })
+})
+
 describe('Google labels', () => {
   const sent = (path) => requests.filter((r) => r.path === path).map((r) => r.body)
+
+  it('renames one with its etag, and deletes one keeping the contacts in it', async () => {
+    googleAllowed.add(google.id)
+    answers['people.googleapis.com'] = [200, { etag: 'g1' }]
+    await changeGoogleLabel(google, 'contactGroups/club', { rename: 'Readers' })
+    expect(requests.map((r) => r.method ?? 'GET')).toEqual(['GET', 'PUT'])
+    expect(requests[1].body).toEqual({ contactGroup: { name: 'Readers', etag: 'g1' } })
+    await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
+    expect(requests[2]).toMatchObject({ path: '/v1/contactGroups/club', method: 'DELETE' })
+    expect(requests[2].params.get('deleteContacts')).toBe('false')
+  })
 
   it('makes one, once the account may change its contacts', async () => {
     await expect(newGoogleGroup(google, 'Book club')).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })

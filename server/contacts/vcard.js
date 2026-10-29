@@ -90,14 +90,14 @@ function photoOf(line) {
  * and their organisation. Version 3.0, which every server takes, iCloud's among them.
  */
 export function writeCard({ uid = randomUUID(), name = '', address, organization = '' }) {
-  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
+  const [, n] = nameLines(name)
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
     'PRODID:-//Dispatch//Dispatch//EN',
     `UID:${uid}`,
     `FN:${escapeText(name || address)}`,
-    `N:${escapeText(rest.join(' '))};${escapeText(given)};;;`,
+    n,
     `EMAIL;TYPE=INTERNET:${address}`,
     ...(organization ? [`ORG:${escapeText(organization)}`] : []),
     'END:VCARD',
@@ -114,6 +114,44 @@ export function writeGroup({ uid = randomUUID(), name }) {
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 
+/** A property's name, without its group (`item1.`) or parameters, upper-cased. */
+const local = (line) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
+
+/** vCard `text`'s lines, unfolded, without those `drop` names, with `add` put in before its END:VCARD. */
+function withLines(text, drop, add) {
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const kept = lines.filter((l) => !drop.includes(local(l)))
+  kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, ...add)
+  while (kept.at(-1) === '') kept.pop()
+  return kept.map(fold).join('\r\n') + '\r\n'
+}
+
+/** A name as FN and N give it: whole, and split into family name and given name. */
+const nameLines = (name) => {
+  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
+  return [`FN:${escapeText(name)}`, `N:${escapeText(rest.join(' '))};${escapeText(given)};;;`]
+}
+
+/**
+ * A contact's vCard `text` with its name, organisation, title and addresses as given, the first address preferred. An
+ * address it had keeps its line, with its type; the rest of the card, its department too, stays as it was.
+ */
+export function withContact(text, { name, organization = '', title = '', addresses }) {
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const emails = lines.filter((l) => local(l) === 'EMAIL')
+  const valueOf = (line) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
+  const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
+  return withLines(text, ['FN', 'N', 'EMAIL', 'ORG', 'TITLE'], [
+    ...nameLines(name),
+    ...addresses.map((a) => emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`),
+    ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
+    ...(title ? [`TITLE:${escapeText(title)}`] : []),
+  ])
+}
+
+/** A group's vCard `text` named `name`. */
+export const withName = (text, name) => withLines(text, ['FN', 'N'], [`FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`])
+
 /**
  * A group's vCard `text` with a member put in (`add`, `urn:uuid:<uid>` or `mailto:<address>`) or taken out (`remove`, any
  * of those values), each as the card already names its members: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
@@ -121,7 +159,6 @@ export function writeGroup({ uid = randomUUID(), name }) {
  */
 export function withMember(text, { add = null, remove = [] }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
-  const local = (line) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
   const isMember = (line) => local(line) === 'MEMBER' || local(line) === 'X-ADDRESSBOOKSERVER-MEMBER'
   const valueOf = (line) => line.slice(line.indexOf(':') + 1).trim().toLowerCase()
   const gone = remove.map((r) => r.toLowerCase())
