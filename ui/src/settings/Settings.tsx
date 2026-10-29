@@ -888,7 +888,7 @@ export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings
   )
 }
 
-/** Who is blocked, to unblock: their mail goes to Trash. */
+/** Who is blocked, to unblock. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
   const blocked = Object.keys(settings.blocked ?? {}).sort()
   if (!blocked.length) return null
@@ -905,7 +905,7 @@ export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock
           </li>
         ))}
       </ul>
-      <Hint>{t('Their mail goes to Trash.')}</Hint>
+      <Hint>{t('Their mail goes to Spam; on Gmail, to Trash.')}</Hint>
     </div>
   )
 }
