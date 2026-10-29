@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
-import { type WriteMode } from '../ai/WriteBar'
-import { apiStream, call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState, type WriteRequest } from '../api'
+import { call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
@@ -13,6 +12,7 @@ import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn } from '../i18n'
 import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
+import { useWriteWithAi, type Writing } from './useWriteWithAi'
 import { composerSnippets } from './snippets'
 
 /** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
@@ -86,9 +86,6 @@ export type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'windo
  */
 export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
 
-/** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
-export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
-
 /** A `;` and the start of a snippet's or template's name, typed in the body from `start` to the caret at `end`. */
 export type Typing = { start: number; end: number; name: string }
 export type Offer = { snippet: Snippet } | { template: TemplateInfo }
@@ -121,12 +118,6 @@ export function Composer(props: Props) {
   // The name being typed for Save as template, while it is.
   const [naming, setNaming] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
-  const [writing, setWriting] = useState<Writing | null>(null)
-  const [running, setRunning] = useState(false)
-  const [writeError, setWriteError] = useState<string | null>(null)
-  const stopper = useRef<AbortController | null>(null)
-  // What the text was before AI last wrote in it, which ⌘Z puts back while the text is still as AI left it.
-  const unwrite = useRef<{ before: string; after: string } | null>(null)
   // What was asked about and sent anyway is not asked again.
   const waived = useRef(new Set<Asking['about']>())
   const subject = useRef<HTMLInputElement>(null)
@@ -258,82 +249,7 @@ export function Composer(props: Props) {
     caret.current = null
   }, [draft.text])
 
-  // Closing the composer stops what AI is writing.
-  useEffect(() => () => stopper.current?.abort(), [])
-
-  /** Where what the user wrote ends: before the signature, if the text still has it. */
-  function ownEnd(text: string) {
-    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
-    const at = signature ? text.lastIndexOf(signature) : -1
-    return at < 0 ? text.length : at
-  }
-
-  /** What a reply or forward of plain-text mail quotes: in the text itself, below the signature, which the AI is given apart. */
-  function quotedBelow(text: string) {
-    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
-    const at = signature ? text.lastIndexOf(signature) : -1
-    return at < 0 ? '' : text.slice(at + signature.length).trim()
-  }
-
-  /** ⌘J: what is selected in the text is rewritten, else what is written, else a message or a reply is written. */
-  function openWriting() {
-    if (!ai || writing) return
-    const end = ownEnd(draft.text)
-    const { selectionStart = 0, selectionEnd = 0 } = body.current ?? {}
-    setWriteError(null)
-    if (selectionEnd > selectionStart && selectionEnd <= end) return setWriting({ mode: 'selection', start: selectionStart, end: selectionEnd })
-    setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
-  }
-
-  /** Asks AI to write as `instruction` says, showing its text in the draft as it comes; with `tidy`, tidying what was dictated. */
-  async function write(instruction: string, given: Writing | null = writing, tidy = false) {
-    if (!given) return
-    const { mode, start, end } = given
-    const before = draft.text
-    const own = before.slice(0, ownEnd(before)).trimEnd()
-    const stop = (stopper.current = new AbortController())
-    const placed = (written: string) => before.slice(0, start) + (mode === 'selection' ? written : written.trim()) + before.slice(end)
-    let written = ''
-    let failed = false
-    setRunning(true)
-    setWriteError(null)
-    try {
-      const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding } = draft
-      const original = quote || !(inReplyTo || forwarding || draft.forward) ? '' : quotedBelow(before)
-      // The mail it answers or passes on, by which the server keeps mail of an account left out of AI from the model.
-      const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), ...(inReplyTo && { inReplyTo }), ...(forwarding && { forwarding }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
-      await apiStream('POST /api/ai/write', asked, stop.signal, (text) => {
-        if (!text) return
-        written += text
-        setDraft((d) => ({ ...d, text: placed(written) }))
-      })
-    } catch (e) {
-      failed = !stop.signal.aborted
-      if (failed) setWriteError((e as Error).message)
-    }
-    setRunning(false)
-    // Nothing worth keeping came back: the text is as it was, and the line says so.
-    if (!stop.signal.aborted && !failed && !written.trim()) {
-      if (written) setDraft((d) => ({ ...d, text: before }))
-      return setWriteError(t('The model wrote nothing. Try again.'))
-    }
-    if (written) unwrite.current = { before, after: placed(written) }
-    // What failed keeps the line open, saying why; what came before it stays in the text.
-    if (stop.signal.aborted || failed || !written) return
-    const caretAt = start + (mode === 'selection' ? written : written.trim()).length
-    caret.current = [caretAt, caretAt]
-    setWriting(null)
-    body.current?.focus()
-  }
-
-  /** Esc: stops what AI is writing, keeping what came, and closes the line. */
-  function closeWriting() {
-    stopper.current?.abort()
-    setRunning(false)
-    setWriting(null)
-    setWriteError(null)
-    body.current?.focus()
-  }
+  const { writing, setWriting, running, writeError, setWriteError, unwrite, ownEnd, openWriting, write, closeWriting } = useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, names: peopleNamed })
 
   // Dictation, ⌘D: what is heard goes in where the caret is, in the message or the subject, a phrase at a time, so ⌘Z
   // takes back a phrase while it listens; once stopped, ⌘Z takes back all of it, as it does what AI wrote.

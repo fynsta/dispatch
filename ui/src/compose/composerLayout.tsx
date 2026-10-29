@@ -20,7 +20,8 @@ import { shown, titled } from '../keys'
 import { MailFrame } from '../mail/MessageBody'
 import type * as React from 'react'
 import type { Match } from './find'
-import type { Asking, Offer, Queued, Typing, Writing } from './Composer'
+import type { Asking, Offer, Queued, Typing } from './Composer'
+import type { Writing } from './useWriteWithAi'
 
 
 /** A snippet's or template's name, as the line offering it shows it. */
