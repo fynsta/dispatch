@@ -294,7 +294,7 @@ export function EventEditor({
           )}
           {!keepsAll(kind, fields.reminders) && (
             <p className="muted small event-reminders-note">
-              {computer(kind === 'google' ? t('Google keeps only reminders before an event starts; the others remind on this Mac alone.') : t('Outlook keeps one reminder; the others remind on this Mac alone.'))}
+              {kind === 'google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}
             </p>
           )}
         </div>,

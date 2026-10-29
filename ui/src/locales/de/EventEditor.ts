@@ -33,9 +33,8 @@ export default {
   'Remove reminder {n}': 'Hinweis {n} entfernen',
   'Add another': 'Weiteren hinzufügen',
   'Add a reminder': 'Hinweis hinzufügen',
-  'Google keeps only reminders before an event starts; the others remind on this Mac alone.':
-    'Google behält nur Hinweise vor Beginn eines Ereignisses; die anderen melden sich nur auf diesem Mac.',
-  'Outlook keeps one reminder; the others remind on this Mac alone.': 'Outlook behält einen Hinweis; die anderen melden sich nur auf diesem Mac.',
+  'Google keeps only reminders before an event starts.': 'Google behält nur Hinweise vor Beginn eines Ereignisses.',
+  'Outlook keeps only one reminder.': 'Outlook behält nur einen Hinweis.',
   '{n} minute after it starts': '{n} Minute nach Beginn',
   '{n} minutes after it starts': '{n} Minuten nach Beginn',
   '{n} minute before': '{n} Minute vorher',
