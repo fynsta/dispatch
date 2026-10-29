@@ -586,9 +586,10 @@ export async function restore(account, { from, to, messages }) {
     return present.map((m) => ({ was: m.was, from: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
+    // They are back: one not found, as when the connection fails now, is the next sync of `to`'s to bring.
     await inMailbox(account, to, async (client) => {
       for (const m of restored) m.uid ??= await uidOf(client, m.messageId, gmailIdOf(account, m))
-    })
+    }).catch((error) => log.warn('imap: could not find messages moved back', { ...about(account), error }))
   }
   // With a label the message stays in All Mail as well.
   cache.copy(account.id, from, to, restored.map((m) => ({ from: m.from, to: m.uid })), { keep: Boolean(label) })

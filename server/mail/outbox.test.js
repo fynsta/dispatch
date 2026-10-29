@@ -148,6 +148,20 @@ describe('while the server answers', () => {
     expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 30])
   })
 
+  it('is done with a move the server did, though finding where the message went after fails', async () => {
+    // A host without UIDPLUS says no new UIDs; the connection drops as the message is looked for.
+    mail.move.mockResolvedValue(moved(2, undefined))
+    mail.uidFor.mockRejectedValueOnce(offline())
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
+    await done()
+    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(notices()).toEqual([])
+    // Its next sync brings it to Archive.
+    expect(inFolder('Archive')).toEqual([])
+    await done()
+    expect(mail.move).toHaveBeenCalledTimes(1)
+  })
+
   it('marks a message answered in every folder the copy has it in, and is not stopped by one the server refuses', async () => {
     cache.put(account.id, 'Archive', [record(7, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     mail.setFlag.mockRejectedValueOnce(new Error('NO [READ-ONLY]'))

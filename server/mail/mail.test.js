@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../test/fake-imap.js'
+import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow, rawMessage } from '../../test/fake-imap.js'
 import { setSecret, addWoken, peopleKeys, savePgp } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
@@ -502,6 +502,25 @@ describe('restore', () => {
     expect(await mail.restore(account, undo)).toEqual([{ was: 1, uid: 2 }])
     expect(host.messages('INBOX').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
     expect(host.messages('Archive')).toHaveLength(2)
+  })
+
+  it('is done once the server moved them back, though finding their new UIDs after fails', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false })
+    const account = imapAccount()
+    const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
+    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'archive' })
+    const search = ImapFlow.prototype.search
+    const spy = vi.spyOn(ImapFlow.prototype, 'search').mockImplementation(function (...args) {
+      if (this.mailbox.path === 'INBOX') return Promise.reject(Object.assign(new Error('Connection not available'), { code: 'NoConnection' }))
+      return search.apply(this, args)
+    })
+    try {
+      // Asked again, the server would have nothing left to move: the next sync of the inbox brings them.
+      expect(await mail.restore(account, undo)).toEqual([{ was: 1, uid: null }])
+      expect(host.messages('INBOX').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('skips messages it cannot find', async () => {

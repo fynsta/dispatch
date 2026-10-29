@@ -591,8 +591,11 @@ async function replay(account, action) {
     const items = present.map((m) => ({ uid: m.was, messageId: m.messageId }))
     if (action.destination === action.folder) return void (await mail.move(account, action.folder, items, action.to))
     const record = await mail.move(account, action.folder, items, { path: action.destination })
+    // The server moved them: one not found after, as when the connection fails now, is the next sync's to bring, as asked
+    // again it would have nothing left to move.
+    const find = (messageId) => mail.uidFor(account, action.destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
     for (const m of present) {
-      const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await mail.uidFor(account, action.destination, m.messageId) : null)
+      const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await find(m.messageId) : null)
       if (!m.kept) settle(account.id, action.destination, m.uid, uid)
     }
     void junkReport.reportMoved(account, action.folder, action.destination, present.map((m) => m.messageId))
