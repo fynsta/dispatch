@@ -26,7 +26,7 @@ fi
 # for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 # dispatch: links are Dispatch's own, for Shortcuts, Raycast and scripts.
-# The app holds main.js, the server and its modules, and of dist/ only the UI: the helpers go in as Resources, and the rest
+# The app holds main.js and its desktop/ modules, the server and its modules, and of dist/ only the UI: the helpers go in as Resources, and the rest
 # are builds and zips. What else is in the checkout (demos/ with its videos, the docs, tests, and the caches in
 # node_modules/, as Vite's and Vitest's) stays out, as electron-packager would take it all.
 npx electron-packager . Dispatch \
@@ -36,7 +36,7 @@ npx electron-packager . Dispatch \
   --protocol=dispatch --protocol-name='Dispatch link' \
   --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
-  --ignore='^/(?!(main\.js|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
+  --ignore='^/(?!(main\.js|desktop|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
   --ignore='^/node_modules/\.' --ignore='^/server/.*\.test\.js$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 mkdir -p "$app/Contents/Extensions"

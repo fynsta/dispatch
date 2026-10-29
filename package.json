@@ -112,6 +112,7 @@
     },
     "files": [
       "main.js",
+      "desktop/**/*.js",
       "server/**/*.js",
       "!server/**/*.test.js",
       "dist/ui/**",

@@ -5,7 +5,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 
 ## The three parts
 
-- `main.js`: the Electron app: windows, the menu, notifications, `mailto:` and `dispatch:` links, printing.
+- `main.js`: the Electron app: windows, the menu, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
+  `notify.js` the notifications of mail, events, tasks and alerts, `print.js` printing and PDFs.
 - `server/`: the local HTTP server (`index.js`, `startServer`), which holds the accounts, talks to the mail, calendar
   and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. What the API carries is
   typed once, for both: the events in `events.d.ts`, and each area's routes, what they are given and answer, in

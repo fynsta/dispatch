@@ -25,10 +25,11 @@ describe('words', () => {
     expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue E-Mails')
   })
 
-  // What main.js and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.js speaks to the
+  // What main.js, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.js speaks to the
   // people who book, in their browser's language, from a table of its own.
   const SOURCES = [
     ['main.js', readFileSync(new URL('../main.js', import.meta.url), 'utf8')],
+    ...readdirSync(new URL('../desktop', import.meta.url)).map((file) => [`desktop/${file}`, readFileSync(new URL(`../desktop/${file}`, import.meta.url), 'utf8')]),
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('.', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
