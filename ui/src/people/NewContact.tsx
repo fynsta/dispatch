@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { accountName, type Account, type AddressBook } from '../api'
 import { t } from '../i18n'
+import { titled } from '../keys'
 
 export type NewContactFields = { name: string; address: string; organization: string }
 
@@ -46,7 +47,7 @@ export function NewContactSheet({ places, start = '', onSave, onManage, onClose 
   return (
     <div className="scrim" onMouseDown={onClose}>
       <form className="sheet new-contact" aria-label={t('New contact')} onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <button type="button" className="icon close" onClick={onClose} title={t('Close  Esc')}>
+        <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
           <X size={16} />
         </button>
         <h2>{t('New contact')}</h2>

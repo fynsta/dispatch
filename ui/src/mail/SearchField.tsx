@@ -122,7 +122,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
           <Columns2 size={14} />
         </button>
       )}
-      <button type="button" className="icon small" onClick={onClose} title={`${t('Close')}  Esc`}>
+      <button type="button" className="icon small" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
         <X size={14} />
       </button>
       {items.length > 0 && (

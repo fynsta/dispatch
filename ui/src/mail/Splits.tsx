@@ -56,7 +56,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   return (
     <div className="scrim" onMouseDown={onClose}>
       <form className="sheet split-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => (e.preventDefault(), typed && onSplit({ name: name.trim(), query: typed, notify: loud }))}>
-        <button type="button" className="icon close" onClick={onClose} title={t('Close  Esc')}>
+        <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
           <X size={16} />
         </button>
         <h2>{t('Split off a search')}</h2>

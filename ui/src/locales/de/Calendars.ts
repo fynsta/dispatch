@@ -11,7 +11,6 @@ export default {
   'Fetch {name} now': '{name} jetzt laden',
   Unsubscribe: 'Abbestellen',
   'Unsubscribe from {name}': '{name} abbestellen',
-  'Close  Esc': 'Schließen  Esc',
   Calendars: 'Kalender',
   'No calendars yet.': 'Noch keine Kalender.',
   'Stop showing its calendars': 'Seine Kalender nicht mehr zeigen',

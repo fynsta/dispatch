@@ -48,7 +48,7 @@ export default {
   'Search settings': 'Einstellungen suchen',
   'Clear search': 'Suche leeren',
   'No setting found.': 'Keine Einstellung gefunden.',
-  'Close  Esc': 'Schließen  Esc',
+  Close: 'Schließen',
   Language: 'Sprache',
   System: 'System',
   'Mail links': 'E-Mail-Links',

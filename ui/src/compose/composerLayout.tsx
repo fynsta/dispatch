@@ -16,7 +16,7 @@ import { size } from './largest'
 import { t, tn, tx } from '../i18n'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
-import { shown } from '../keys'
+import { shown, titled } from '../keys'
 import { MailFrame } from '../mail/MessageBody'
 import type * as React from 'react'
 import type { Match } from './find'
@@ -29,7 +29,7 @@ const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offe
 /** A button below the message, its icon alone; resting on it shows `tip`, or its name, with its key. */
 function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode; label: string; tip?: string; keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className="icon action" aria-label={label} title={keys ? `${tip}  ${shown(keys)}` : tip} {...button}>
+    <button className="icon action" aria-label={label} title={titled(tip, keys && shown(keys))} {...button}>
       {icon}
     </button>
   )
@@ -64,7 +64,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                   <SquareArrowOutUpRight size={15} />
                 </button>
               )}
-              <button className="icon" onClick={close} title={`${t('Close and keep the draft')}  Esc`}>
+              <button className="icon" onClick={close} title={titled(t('Close and keep the draft'), 'Esc')} aria-label={t('Close and keep the draft')}>
                 <X size={16} />
               </button>
             </span>
@@ -136,7 +136,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                   {t('Replace')}
                 </button>
               )}
-              <button className="icon small" aria-label={t('Close')} title={`${t('Close')}  Esc`} onClick={closeFind}>
+              <button className="icon small" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={closeFind}>
                 <X size={14} />
               </button>
             </span>

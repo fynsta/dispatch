@@ -8,5 +8,5 @@ export default {
   'Add an address book': 'Adressbuch hinzufügen',
   Cancel: 'Abbrechen',
   Save: 'Sichern',
-  'Close  Esc': 'Schließen  Esc',
+  Close: 'Schließen',
 } satisfies Record<string, string>

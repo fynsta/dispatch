@@ -4,7 +4,6 @@ export default {
   Everyone: 'Allen',
   'Only my contacts': 'Nur meinen Kontakten',
   'Only my organisation': 'Nur meiner Organisation',
-  'Close  Esc': 'Schließen  Esc',
   'Auto-reply for {account}': 'Automatische Antwort für {account}',
   'Auto-reply for all accounts': 'Automatische Antwort für alle Konten',
   'Auto-reply for {n} accounts': 'Automatische Antwort für {n} Konten',

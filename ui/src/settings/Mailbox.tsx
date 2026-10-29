@@ -4,6 +4,7 @@ import { accountName, call, type Account, type Audience, type AutoReply, type Fi
 import { AllowAccess } from './Access'
 import { folderName } from '../mail/folders'
 import { phrase, t } from '../i18n'
+import { titled } from '../keys'
 import { whenOf } from '../mail/searches'
 
 /*
@@ -23,7 +24,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet writing mailbox" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
+        <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
           <X size={16} />
         </button>
         <h2>{title}</h2>

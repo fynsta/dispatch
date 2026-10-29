@@ -28,7 +28,6 @@ export default {
   'The account hasn’t allowed Dispatch its contacts': 'Das Konto hat Dispatch seine Kontakte noch nicht erlaubt',
   Allow: 'Erlauben',
   'Read {name} of {address} again': '{name} von {address} erneut lesen',
-  'Close  Esc': 'Schließen  Esc',
   'Address books': 'Adressbücher',
   'Google and Outlook contacts come with their accounts.': 'Google- und Outlook-Kontakte kommen mit ihren Konten.',
   'None yet.': 'Noch keine.',

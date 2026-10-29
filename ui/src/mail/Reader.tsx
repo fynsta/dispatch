@@ -443,7 +443,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
               <button className="icon small" aria-label={t('Next match')} title={`${t('Next match')}  ${shownKey('⌘G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => goFind(1)}>
                 <ChevronDown size={15} />
               </button>
-              <button className="icon small" aria-label={t('Close')} title={`${t('Close')}  Esc`} onClick={closeFind}>
+              <button className="icon small" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={closeFind}>
                 <X size={14} />
               </button>
             </span>

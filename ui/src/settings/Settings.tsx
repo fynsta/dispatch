@@ -8,7 +8,7 @@ import { PgpSettings } from './PgpKey'
 import { Connection, LineSwitch } from './Connections'
 import { Avatar } from '../mail/Reader'
 import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
-import { shown, useKey } from '../keys'
+import { shown, titled, useKey } from '../keys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, system } from '../platform'
@@ -268,7 +268,7 @@ export function SettingsWindow({
         <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
           {children}
         </div>
-        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
+        <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
           <X size={16} />
         </button>
       </div>
