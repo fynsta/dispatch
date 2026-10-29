@@ -341,6 +341,95 @@ describe('filters', () => {
   })
 })
 
+describe('the filters blocked senders share', () => {
+  /** Outlook's rules as Graph keeps them, made, changed and deleted through it. */
+  function outlook(rules = []) {
+    routes['GET me/mailFolders/inbox'] = { id: 'in' }
+    routes['GET me/mailFolders/archive'] = { id: 'ar' }
+    routes['GET me/mailFolders'] = { value: [] }
+    routes['GET me/mailFolders/inbox/messageRules'] = () => ({ value: rules })
+    routes['POST me/mailFolders/inbox/messageRules'] = (body) => {
+      const made = { ...body, id: `r${rules.length + 1}` }
+      rules.push(made)
+      return made
+    }
+    for (const id of ['r1', 'r2']) {
+      routes[`PATCH me/mailFolders/inbox/messageRules/${id}`] = (body) => (Object.assign(rules.find((r) => r.id === id), body), {})
+      routes[`DELETE me/mailFolders/inbox/messageRules/${id}`] = () => (rules.splice(rules.findIndex((r) => r.id === id), 1), null)
+    }
+    return rules
+  }
+  const writes = () => calls.filter((c) => !c.key.startsWith('GET')).map((c) => c.key)
+
+  it('are one Outlook rule, “Blocked in Dispatch”, changed in place, left alone when it holds them, and gone with the last', async () => {
+    const a = account('microsoft', 'me@company.com')
+    const rules = outlook([{ id: 'r1', displayName: 'Mine', conditions: { senderContains: ['news'] }, actions: { markAsRead: true } }])
+    const made = await mailbox.setBlocked(a, ['spam@b.example', 'spam@a.example'])
+    expect(made).toEqual([{ id: 'r2', senders: ['spam@a.example', 'spam@b.example'] }])
+    expect(rules[1]).toMatchObject({
+      displayName: 'Blocked in Dispatch',
+      conditions: { fromAddresses: [{ emailAddress: { address: 'spam@a.example' } }, { emailAddress: { address: 'spam@b.example' } }] },
+      actions: { delete: true, markAsRead: true },
+    })
+    // Settings lists the user's own filters, not blocking's.
+    updateSettings({ blockFilters: { [a.id]: made } })
+    expect((await mailbox.filters(a)).rules).toEqual([{ id: 'r1', when: { from: 'news' }, then: { read: true } }])
+    expect((await mailbox.filters(a)).foreign).toEqual([])
+
+    calls = []
+    expect(await mailbox.setBlocked(a, ['spam@a.example', 'spam@b.example'], made)).toEqual(made)
+    expect(writes()).toEqual([])
+    expect(await mailbox.setBlocked(a, ['spam@a.example'], made)).toEqual([{ id: 'r2', senders: ['spam@a.example'] }])
+    expect(writes()).toEqual(['PATCH me/mailFolders/inbox/messageRules/r2'])
+    expect(await mailbox.setBlocked(a, [], [{ id: 'r2', senders: ['spam@a.example'] }])).toEqual([])
+    expect(rules.map((r) => r.id)).toEqual(['r1'])
+  })
+
+  it('make one deleted in Outlook again', async () => {
+    const a = account('microsoft', 'me@company.com')
+    const rules = outlook()
+    expect(await mailbox.setBlocked(a, ['spam@a.example'], [{ id: 'gone', senders: ['spam@a.example'] }])).toEqual([{ id: 'r1', senders: ['spam@a.example'] }])
+    expect(rules).toHaveLength(1)
+  })
+
+  it('are Gmail filters for one sender OR another, a second past fifty, each made anew to change', async () => {
+    const a = account('google', 'me@gmail.com')
+    const made = []
+    let n = 0
+    routes['GET labels'] = { labels: [] }
+    routes['GET settings/filters'] = () => ({ filter: made })
+    routes['POST settings/filters'] = (body) => {
+      const filter = { ...body, id: `f${++n}` }
+      made.push(filter)
+      return filter
+    }
+    for (const id of ['f1', 'f2']) routes[`DELETE settings/filters/${id}`] = () => (made.splice(made.findIndex((f) => f.id === id), 1), null)
+    const many = Array.from({ length: 51 }, (_, i) => `s${String(i).padStart(2, '0')}@spam.example`)
+    const kept = await mailbox.setBlocked(a, many)
+    expect(kept.map((f) => [f.id, f.senders.length])).toEqual([['f1', 50], ['f2', 1]])
+    expect(made[0].criteria.from).toBe(many.slice(0, 50).join(' OR '))
+    expect(made[0].action).toEqual({ addLabelIds: ['TRASH'], removeLabelIds: ['INBOX', 'UNREAD'] })
+    // Fifty fit in one again: the first is made anew, the second goes.
+    const fewer = await mailbox.setBlocked(a, many.slice(1), kept)
+    expect(fewer.map((f) => [f.id, f.senders.length])).toEqual([['f3', 50]])
+    expect(made.map((f) => f.id)).toEqual(['f3'])
+  })
+
+  it('come first among Dispatch’s own filters and Sieve’s, so blocked mail goes to Trash whatever the others say', async () => {
+    const a = account('password', 'me@example.com')
+    await mailbox.saveFilter(a, { when: { from: 'spam' }, then: { folder: 'Receipts' } })
+    const [{ id }] = await mailbox.setBlocked(a, ['spam@a.example', 'spam@b.example'])
+    expect(localRules()[a.id].map((r) => r.id)[0]).toBe(id)
+    expect(localRules()[a.id][0]).toEqual({ id, when: { senders: ['spam@a.example', 'spam@b.example'] }, then: { trash: true, read: true } })
+    const { matches } = await import('./rules.js')
+    expect(matches(localRules()[a.id][0], { from: { address: 'Spam@B.example' } })).toBe(true)
+    expect(matches(localRules()[a.id][0], { from: { address: 'other@b.example' } })).toBe(false)
+    expect(mailbox.sieveScript({ rules: localRules()[a.id] }, { extensions: ['fileinto', 'imap4flags'], paths: { trash: 'Trash' } })).toContain(
+      'if allof (address :all :is "from" ["spam@a.example", "spam@b.example"]) {\n  fileinto "Trash";\n}',
+    )
+  })
+})
+
 describe('folder colors', () => {
   it('are Gmail’s label colors, set in Gmail', async () => {
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766' } }, { id: 'INBOX', name: 'INBOX', type: 'system' }] }

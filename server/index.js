@@ -31,6 +31,7 @@ import { sharedOf } from './accounts/shared.js'
 import * as pictures from './contacts/pictures.js'
 import * as peopleWriting from './contacts/writing.js'
 import { withGroups, withTasks } from './mail/query.js'
+import * as blocking from './mail/block.js'
 import * as junkReport from './mail/junkreport.js'
 import * as reach from './mail/reach.js'
 import { reputation } from './trust/reputation.js'
@@ -180,6 +181,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     },
   })
   peopleWriting.resume()
+  blocking.check()
   const calendarNews = (accountId) =>
     calendarOn() &&
     calendars

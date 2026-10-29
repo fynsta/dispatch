@@ -93,7 +93,7 @@ export type Settings = {
   /** Whether Tasks show, in the sidebar, the palette and beside the mail: Settings → Views. On unless turned off. */
   tasks?: boolean
   people?: boolean
-  /** Who is blocked, by address, with the filter made for it in each account; see server/mail/block.js. */
+  /** Who is blocked, by address, with the filters blocks made before had of their own, until they go; see server/mail/block.js. */
   blocked?: Record<string, { accountId: string; id: string }[]>
   appearance?: Appearance
   /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */

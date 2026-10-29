@@ -63,7 +63,7 @@ can't do it just now (`reach.passing`) is asked again a few times first, as now.
 ### One queue
 
 Every area does what waits through [queue.js](../server/queue.js), so the rules above are written once: a run per line
-(an account's mail, a calendar, an account's tasks, an address's blocks or a place's contacts), in order; a line that
+(an account's mail, a calendar, an account's tasks, an account's blocks or a place's contacts), in order; a line that
 can't be reached stops, says so once and once it is back, and is tried again 30 seconds later as well as when its area
 asks (a sync, a round of fetches); a server that can't do it just now is asked again up to ten times; refusals are said
 together, once a run ends (people's each by its own, as each says what it lost); a run asked for while one goes is that run. Each area keeps what waits beside its copy
@@ -203,14 +203,16 @@ from the address books.
 **Built**, in October 2026, in [contacts/writing.js](../server/contacts/writing.js), as above, with these differences:
 
 - What waits is kept on disk, as the other areas' queues are, in settings' `peopleWaiting`, rather than in memory: each
-  action on a line of its own place (an address's blocks, an account's or an address book's contacts and groups), so a
+  action on a line of its own place (an account's blocks, an account's or an address book's contacts and groups), so a
   block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.js`,
   `save-contact.js`, `groups.js`.
-- Blocking while an unblock still waits calls it off, and the other way round; a filter made after the user unblocked,
-  as the block was being made, is taken away by the unblock. An account that can't be reached is tried again a little
-  later and at the next start, the notice naming it; one that refuses isn't asked again. Taken by no account, the
-  address isn't blocked.
-- A filter that won't go shows the address blocked again, with an alert, to unblock again.
+- Blocked senders share one filter per account ("Blocked in Dispatch" in Outlook; Gmail takes 50 addresses a filter,
+  Outlook 100, and more filters hold the rest), which a block or unblock brings to everyone blocked at the time it is
+  done: one change waits per account, however many people are blocked or unblocked meanwhile, and a filter made while
+  someone was unblocked loses them with the next. An account that can't be reached is tried again a little later and at
+  the next start, the notice naming it; one that refuses says so with an alert, and the block stays in the others.
+- Blocks made before kept a filter per person and account; each start, and unblocking them, has those go once the
+  account's shared filter holds everyone, along with accounts added since someone was blocked.
 - Saving still asks for a permission the account hasn't given before it answers, as the sheet that asks for it opens on
   the answer.
 - A new group is listed at once with a stand-in ID (`waiting:…`), which what is put in it meanwhile names; once made,

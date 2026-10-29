@@ -20,7 +20,8 @@ import { t } from '../words.js'
  * A filter is { id, when: { from, sender, to, subject, words, attachment }, then: { folder, archive, read, star, trash } }:
  * the mail it applies to has all of what `when` names (`to` also matches Cc, `words` the subject and text), and `folder`
  * is the path of the folder it moves to, out of the inbox. `from` is part of the sender's name or address, as people type
- * a domain or a name there; `sender` is one address exactly, which every host can match and blocking someone uses (block.js).
+ * a domain or a name there; `sender` is one address exactly, which every host can match; `senders` several, which the
+ * filters blocked senders share hold (setBlocked, block.js).
  */
 
 /** @type {(keyof import('../api/mail.js').FilterWhen)[]} */
@@ -186,15 +187,17 @@ async function setGraphReplies(account, reply) {
  */
 export async function filters(account) {
   const can = (await capabilities(account)).filters
-  const { rules, foreign } = await { google: gmailFilters, microsoft: graphRules, sieve: sieveRules, dispatch: dispatchRules }[can.where](account)
-  return { ...can, rules, foreign }
+  const { rules, foreign } = await keeper(can.where).list(account)
+  // The filters blocked senders share are blocking's, listed as who is blocked (block.js).
+  const blocking = new Set((settings().blockFilters?.[account.id] ?? []).map((f) => f.id))
+  return { ...can, rules: rules.filter((r) => !blocking.has(r.id)), foreign: foreign.filter((r) => !blocking.has(r.id)) }
 }
 
 /** Adds a filter, or with `id` changes that one; returns the filters as the host now has them. */
 export async function saveFilter(account, rule, id) {
   const can = (await capabilities(account)).filters
   const clean = await cleanRule(account, rule, can)
-  await { google: saveGmailFilter, microsoft: saveGraphRule, sieve: saveSieveRule, dispatch: saveDispatchRule }[can.where](account, clean, id)
+  await keeper(can.where).save(account, clean, id)
   log.info(id ? 'mailbox: changed a filter' : 'mailbox: added a filter', { account: account.id, where: can.where })
   return filters(account)
 }
@@ -202,10 +205,65 @@ export async function saveFilter(account, rule, id) {
 /** Deletes a filter, Dispatch's or one made elsewhere; returns the filters as the host now has them. */
 export async function deleteFilter(account, id) {
   const can = (await capabilities(account)).filters
-  await { google: deleteGmailFilter, microsoft: deleteGraphRule, sieve: deleteSieveRule, dispatch: deleteDispatchRule }[can.where](account, id)
+  await keeper(can.where).remove(account, id)
   log.info('mailbox: deleted a filter', { account: account.id, where: can.where })
   return filters(account)
 }
+
+/** Where filters are kept: how the host lists them, saves one (returning its ID) and deletes one. */
+function keeper(where) {
+  return {
+    google: { list: gmailFilters, save: saveGmailFilter, remove: deleteGmailFilter },
+    microsoft: { list: graphRules, save: saveGraphRule, remove: deleteGraphRule },
+    sieve: { list: sieveRules, save: saveSieveRule, remove: deleteSieveRule },
+    dispatch: { list: dispatchRules, save: saveDispatchRule, remove: deleteDispatchRule },
+  }[where]
+}
+
+// What Outlook names the rule blocked senders share; other hosts' filters have no names.
+const BLOCK_NAME = 'Blocked in Dispatch'
+// The most addresses one filter holds where the host limits a filter's length (Gmail its criteria, Outlook a rule's
+// conditions); past it, another filter holds the rest.
+const BLOCK_SIZE = { google: 50, microsoft: 100 }
+
+/**
+ * Makes the filters the account's blocked senders share hold `senders`, sending their mail to Trash, read: one where the
+ * host takes them all. `made` is [{ id, senders }], those made before, as this returns them now: one that holds what it
+ * should is left as it is, one deleted on the host is made again, and none are left once no one is blocked. A failure
+ * carries `made` as it is by then.
+ */
+export async function setBlocked(account, senders, made = []) {
+  const { where } = (await capabilities(account)).filters
+  const host = keeper(where)
+  const { rules, foreign } = await host.list(account)
+  const there = new Set([...rules, ...foreign].map((r) => r.id))
+  const size = BLOCK_SIZE[where] ?? senders.length
+  const sorted = [...senders].sort()
+  const parts = Array.from({ length: sorted.length && Math.ceil(sorted.length / size) }, (_, i) => sorted.slice(i * size, (i + 1) * size))
+  const now = []
+  try {
+    for (const [i, part] of parts.entries()) {
+      const before = made[i] && there.has(made[i].id) ? made[i] : null
+      if (before && before.senders.join('\n') === part.join('\n')) {
+        now.push(before)
+        continue
+      }
+      const id = await host.save(account, { when: { senders: part }, then: { trash: true, read: true }, name: BLOCK_NAME }, before?.id)
+      now.push({ id, senders: part })
+    }
+    for (const old of made.slice(parts.length)) {
+      if (there.has(old.id)) await host.remove(account, old.id)
+      now.push(null)
+    }
+  } catch (error) {
+    throw Object.assign(error, { made: [...now, ...made.slice(now.length)].filter(Boolean) })
+  }
+  log.info('mailbox: set the filters for blocked senders', { account: account.id, where, senders: sorted.length, filters: parts.length })
+  return now.filter(Boolean)
+}
+
+/** A filter list with `saved` in it: blocked senders' first, so their mail goes to Trash whatever other filters say. */
+const withRule = (list, saved) => (saved.when.senders ? [saved, ...list] : [...list, saved])
 
 async function cleanRule(account, rule, can) {
   const text = (v) => (typeof v === 'string' ? v.trim() : '')
@@ -312,7 +370,8 @@ async function saveGmailFilter(account, { when, then }, id) {
   if (then.folder && !label) throw new Error(t('Gmail has no label “{label}”.', { label: then.folder }))
   const body = {
     criteria: {
-      ...((when.sender || when.from) && { from: when.sender ?? when.from }),
+      // Gmail's `from` is a search: several senders are one OR another.
+      ...((when.senders || when.sender || when.from) && { from: when.senders?.join(' OR ') ?? when.sender ?? when.from }),
       ...(when.to && { to: when.to }),
       ...(when.subject && { subject: when.subject }),
       ...(when.words && { query: when.words }),
@@ -324,8 +383,9 @@ async function saveGmailFilter(account, { when, then }, id) {
     },
   }
   // Gmail's filters cannot change: a changed one is a new one in place of the old.
-  await gmail(account, 'settings/filters', { method: 'POST', settings: true, body })
+  const made = await gmail(account, 'settings/filters', { method: 'POST', settings: true, body })
   if (id) await deleteGmailFilter(account, id)
+  return made.id
 }
 
 const deleteGmailFilter = (account, id) => gmail(account, `settings/filters/${encodeURIComponent(id)}`, { method: 'DELETE', settings: true })
@@ -372,18 +432,18 @@ function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled },
   return ruleOf(id, when, then)
 }
 
-async function saveGraphRule(account, { when, then }, id) {
+async function saveGraphRule(account, { when, then, name }, id) {
   const folders = await graphFolders(account)
   const folderId = then.folder ? folders.byPath.get(then.folder.toLowerCase()) : then.archive ? folders.archive : null
   if ((then.folder || then.archive) && !folderId) throw new Error(then.folder ? t('Outlook has no folder “{folder}”.', { folder: then.folder }) : t('Outlook has no Archive folder.'))
   const existing = id ? null : (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const body = {
-    displayName: describe({ when, then }),
+    displayName: name ?? describe({ when, then }),
     isEnabled: true,
     ...(existing && { sequence: Math.max(0, ...existing.map((r) => r.sequence ?? 0)) + 1 }),
     conditions: {
       ...(when.from && { senderContains: [when.from] }),
-      ...(when.sender && { fromAddresses: [{ emailAddress: { address: when.sender } }] }),
+      ...((when.senders || when.sender) && { fromAddresses: (when.senders ?? [when.sender]).map((address) => ({ emailAddress: { address } })) }),
       ...(when.to && { recipientContains: [when.to] }),
       ...(when.subject && { subjectContains: [when.subject] }),
       ...(when.words && { bodyOrSubjectContains: [when.words] }),
@@ -396,7 +456,8 @@ async function saveGraphRule(account, { when, then }, id) {
     },
   }
   if (id) await graph(account, `me/mailFolders/inbox/messageRules/${encodeURIComponent(id)}`, { method: 'PATCH', body })
-  else await graph(account, 'me/mailFolders/inbox/messageRules', { method: 'POST', body })
+  else return (await graph(account, 'me/mailFolders/inbox/messageRules', { method: 'POST', body })).id
+  return id
 }
 
 const deleteGraphRule = (account, id) => graph(account, `me/mailFolders/inbox/messageRules/${encodeURIComponent(id)}`, { method: 'DELETE' })
@@ -406,6 +467,7 @@ export function describe({ when, then }) {
   const which = [
     when.from && `from ${when.from}`,
     when.sender && `from ${when.sender}`,
+    when.senders && `from ${when.senders.join(', ')}`,
     when.to && `to ${when.to}`,
     when.subject && `subject “${when.subject}”`,
     when.words && `with “${when.words}”`,
@@ -450,7 +512,8 @@ async function sieveRules(account) {
 async function saveSieveRule(account, rule, id) {
   const { rules } = await sieveState(account)
   const saved = ruleOf(id ?? randomUUID(), rule.when, rule.then)
-  await saveSieve(account, { rules: id ? rules.map((r) => (r.id === id ? saved : r)) : [...rules, saved] })
+  await saveSieve(account, { rules: id ? rules.map((r) => (r.id === id ? saved : r)) : withRule(rules, saved) })
+  return saved.id
 }
 
 async function deleteSieveRule(account, id) {
@@ -496,6 +559,7 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
       when.from && `header :contains "from" ${str(when.from)}`,
       // The whole address, without regard to case, as Sieve's default comparator has it.
       when.sender && `address :all :is "from" ${str(when.sender)}`,
+      when.senders && `address :all :is "from" [${when.senders.map(str).join(', ')}]`,
       when.to && `header :contains ["to", "cc"] ${str(when.to)}`,
       when.subject && `header :contains "subject" ${str(when.subject)}`,
       when.words && (needs.add('body'), `anyof (header :contains "subject" ${str(when.words)}, body :text :contains ${str(when.words)})`),
@@ -540,7 +604,8 @@ async function saveDispatchRule(account, rule, id) {
   const all = localRules()
   const list = all[account.id] ?? []
   const saved = ruleOf(id ?? randomUUID(), rule.when, rule.then)
-  saveLocalRules({ ...all, [account.id]: id ? list.map((r) => (r.id === id ? saved : r)) : [...list, saved] })
+  saveLocalRules({ ...all, [account.id]: id ? list.map((r) => (r.id === id ? saved : r)) : withRule(list, saved) })
+  return saved.id
 }
 
 async function deleteDispatchRule(account, id) {

@@ -1,123 +1,111 @@
 import { getAccount, listAccounts, settings, updateSettings } from '../accounts/accounts.js'
-import { callOff, doer, rewrite, say, told, wait, waitingOf } from '../contacts/writing.js'
+import { callOff, doer, say, told, wait } from '../contacts/writing.js'
 import * as log from '../log.js'
-import { deleteFilter, filters, saveFilter } from './mailbox.js'
+import { deleteFilter, setBlocked } from './mailbox.js'
 import { unreachable } from './reach.js'
 import { t } from '../words.js'
 
-// Blocking someone: a filter in every account that sends their mail to Trash, read, made where the account keeps its filters
-// (Gmail, Outlook, Sieve, or Dispatch for other hosts), so it works with Dispatch closed wherever the host runs it.
-// The filters made are kept by address in settings.blocked, { [address]: [{ accountId, id }] }, to take away on unblocking.
+// Blocking someone: their address in settings.blocked, and in every account the filters that send blocked senders' mail
+// to Trash, read, kept where the account keeps its filters (Gmail, Outlook, Sieve, or Dispatch for other hosts), so they
+// work with Dispatch closed wherever the host runs them. Blocked senders share them, one filter where the host takes them
+// all, named “Blocked in Dispatch” in Outlook, so an account's rules don't fill with one per person (mailbox.setBlocked).
+// What each account's hold is kept in settings.blockFilters, { [accountId]: [{ id, senders }] }, and they are left out of
+// the filters Settings lists.
+// Blocks made before kept a filter of their own per person and account, in settings.blocked, { [address]: [{ accountId, id }] }:
+// they go once the account's shared filters hold the address, or it is unblocked.
 
-// A block matches the sender's address exactly; one made before `sender` was, and Gmail's read back, have it in `from`.
-const isBlock = (address) => (rule) =>
-  Object.keys(rule.when ?? {}).length === 1 && [rule.when.sender, rule.when.from].some((a) => a?.toLowerCase() === address) && rule.then?.trash
-
-const ids = ({ rules = [], foreign = [] }) => [...rules, ...foreign].map((r) => r.id)
-
-// Blocking is copy-first (see COPY-FIRST.md): the address is in settings.blocked at once, and the filters are made behind,
-// in every account at once, by contacts/writing.js's queue, on a line of the address's own. Unblocking the same way.
-const line = (address) => `block ${address}`
+// Blocking is copy-first (see COPY-FIRST.md): the address is in settings.blocked at once, and the filters change behind,
+// by contacts/writing.js's queue, on a line of each account's own, to hold who is blocked by the time they are done.
+const line = (accountId) => `blocked ${accountId}`
 const normal = (address) => String(address ?? '').trim().toLowerCase()
 const blocked = () => settings().blocked ?? {}
+const madeFor = (accountId) => settings().blockFilters?.[accountId] ?? []
+const keepMade = (accountId, made) => updateSettings({ blockFilters: { ...settings().blockFilters, [accountId]: made } })
+/** The filters of blocks made before that an account still has, of `byAddress` (as settings.blocked). */
+const oldIn = (byAddress, accountId) => Object.values(byAddress).flatMap((list) => list.filter((e) => e.accountId === accountId))
 
-/** Blocks `address` in every account: at once in the windows, and by filters as each account takes one. */
+/** Blocks `address` in every account: at once in the windows, and by filters as each account takes them. */
 export function block(address) {
   address = normal(address)
   if (!address.includes('@')) throw new Error(t('That is no address.'))
-  // An unblock still waiting is called off, and the filters it was to take away are the block again.
-  const off = callOff((a) => a.kind === 'unblock' && a.address === address)
-  updateSettings({ blocked: { ...blocked(), [address]: [...(blocked()[address] ?? []), ...off.flatMap((a) => a.entries)] } })
-  // Blocked before, its filters are looked for again, and made where one has gone or was refused.
-  if (!off.length && !waitingOf('block').some((a) => a.address === address)) wait({ kind: 'block', line: line(address), address })
+  updateSettings({ blocked: { ...blocked(), [address]: blocked()[address] ?? [] } })
+  update()
   told()
   return { blocked: true }
 }
 
-/** Unblocks `address`: at once in the windows, its filters taken away behind. */
+/** Unblocks `address`: at once in the windows, and in the filters behind. */
 export function unblock(address) {
   address = normal(address)
-  const off = callOff((a) => a.kind === 'block' && a.address === address)
-  const { [address]: made = [], ...rest } = blocked()
+  const { [address]: old = [], ...rest } = blocked()
   updateSettings({ blocked: rest })
-  // A block being done hands the filters it makes still to this.
-  const making = !off.length && waitingOf('block').some((a) => a.address === address)
-  if (made.length || making) wait({ kind: 'unblock', line: line(address), address, entries: made })
+  update(old)
   told()
   return {}
 }
 
-/** A filter made for `address`: the block's, or, unblocked meanwhile, that of the unblock waiting to take it away. */
-function made(address, entry) {
-  if (blocked()[address]) return updateSettings({ blocked: { ...blocked(), [address]: [...blocked()[address], entry] } })
-  const unblocking = waitingOf('unblock').find((a) => a.address === address)
-  rewrite((a) => (a.id === unblocking?.id ? { ...a, entries: [...a.entries, entry] } : a))
+/**
+ * Has every account's filters for blocked senders brought to who is blocked, behind; `old` are filters of blocks made before,
+ * of someone unblocked, to take away with it. One change waits per account, as it reads who is blocked when it is done.
+ */
+function update(old = [], accounts = listAccounts()) {
+  for (const account of accounts) {
+    const off = callOff((a) => a.kind === 'blocked' && a.accountId === account.id)
+    const gone = [...off.flatMap((a) => a.old ?? []), ...old.filter((e) => e.accountId === account.id)]
+    wait({ kind: 'blocked', line: line(account.id), accountId: account.id, old: gone })
+  }
 }
 
-doer('block', {
-  where: (action) => action.address,
-  async run(action) {
-    const { address } = action
-    let away = null
-    const refused = []
-    await Promise.all(
-      listAccounts()
-        .filter((account) => !action.refused?.includes(account.id))
-        .map(async (account) => {
-          try {
-            const before = new Set(ids(await filters(account)))
-            if ((blocked()[address] ?? []).some((e) => e.accountId === account.id && before.has(e.id))) return
-            const after = await saveFilter(account, { when: { sender: address }, then: { trash: true, read: true } })
-            // The host answers with all its filters; the one made is the block among those that are new, never one the user had.
-            const rule = after.rules.filter((r) => !before.has(r.id)).find(isBlock(address))
-            if (rule) made(address, { accountId: account.id, id: rule.id })
-          } catch (error) {
-            if (unreachable(error)) return void (away = Object.assign(error, { place: account.email, account: account.id }))
-            refused.push(account.id)
-            say(t('{account} would not block {name}: {error}', { account: account.email, name: address, error: error.message }))
-          }
-        }),
-    )
-    log.info('block: blocked someone', { refused: refused.length, waiting: Boolean(away) })
-    // Taken by no account, they aren't blocked.
-    if (!away && refused.length && !blocked()[address]?.length) {
-      const { [address]: none, ...rest } = blocked()
-      updateSettings({ blocked: rest })
-    }
-    if (!away) return
-    // Tried again later, where it couldn't be reached alone.
-    rewrite((a) => (a.id === action.id ? { ...a, refused: [...(a.refused ?? []), ...refused] } : a))
-    throw away
-  },
-  refused: (action, error) => say(t('Could not block {name}: {error}', { name: action.address, error: error.message })),
-})
+/**
+ * At the start: the accounts whose filters for blocked senders may not hold who is blocked are brought to it, those with
+ * filters of blocks made before, and those added since someone was blocked.
+ */
+export function check() {
+  const someone = Object.keys(blocked()).length > 0
+  update([], listAccounts().filter((a) => oldIn(blocked(), a.id).length || (someone && !settings().blockFilters?.[a.id])))
+}
 
-doer('unblock', {
-  where: (action) => action.address,
+doer('blocked', {
+  where(action) {
+    try {
+      return getAccount(action.accountId).email
+    } catch {
+      return null
+    }
+  },
   async run(action) {
-    const { address } = action
-    const left = []
-    let away = null
-    for (const entry of action.entries) {
+    let account
+    try {
+      account = getAccount(action.accountId)
+    } catch (error) {
+      // A removed account took its filters with it.
+      if (error.code === 'NO_ACCOUNT') return
+      throw error
+    }
+    const located = (error) => (unreachable(error) ? Object.assign(error, { place: account.email, account: account.id }) : error)
+    try {
+      keepMade(account.id, await setBlocked(account, Object.keys(blocked()), madeFor(account.id)))
+    } catch (error) {
+      if (error.made) keepMade(account.id, error.made)
+      throw located(error)
+    }
+    // The shared filters hold everyone now: the filters of blocks made before go.
+    const old = [...action.old, ...oldIn(blocked(), account.id)]
+    for (const entry of old) {
       try {
-        await deleteFilter(getAccount(entry.accountId), entry.id)
+        await deleteFilter(account, entry.id)
       } catch (error) {
-        // An account removed since took its filters with it, and one deleted elsewhere is gone already.
-        if (error.code === 'NO_ACCOUNT' || /not found|no such|404/i.test(error.message)) continue
-        if (unreachable(error)) {
-          away ??= Object.assign(error, { place: getAccount(entry.accountId).email, account: entry.accountId })
-          left.push(entry)
-          continue
-        }
-        // A filter that wouldn't go is the block still there: they show blocked again, to unblock again.
-        say(t('{account} would not unblock {name}: {error}', { account: getAccount(entry.accountId).email, name: address, error: error.message }), true)
-        updateSettings({ blocked: { ...blocked(), [address]: [...(blocked()[address] ?? []), entry] } })
+        if (unreachable(error)) throw located(error)
+        // One deleted elsewhere is gone already; another is left, as the shared filters block them anyway.
+        if (!/not found|no such|404/i.test(error.message)) log.warn('block: an old filter would not go', { account: account.id, error })
       }
     }
-    log.info('block: unblocked someone', { entries: action.entries.length, waiting: left.length })
-    if (!away) return
-    rewrite((a) => (a.id === action.id ? { ...a, entries: left } : a))
-    throw away
+    if (old.length) updateSettings({ blocked: Object.fromEntries(Object.entries(blocked()).map(([address, list]) => [address, list.filter((e) => e.accountId !== account.id)])) })
+    log.info('block: filters hold who is blocked', { account: account.id, old: old.length })
   },
-  refused: (action, error) => say(t('Could not unblock {name}: {error}', { name: action.address, error: error.message }), true),
+  refused: (action, error) => say(t('{account} would not change its filters for blocked senders: {error}', { account: getAccount(action.accountId).email, error: error.message }), true),
 })
+
+// What waited when Dispatch last quit, from before blocked senders shared their filters: done as the shared ones are.
+doer('block', { where: (action) => action.address, run: () => update(), refused: () => {} })
+doer('unblock', { where: (action) => action.address, run: (action) => update(action.entries), refused: () => {} })

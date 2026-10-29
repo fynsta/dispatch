@@ -52,8 +52,8 @@ export function peopleRoutes(app, { broadcast }) {
     res.json(await personOf(address))
   })
 
-  // Blocking someone sends their mail to Trash in every account, by a filter; see block.js. Both answer at once, and the
-  // filters are made and taken away behind (contacts/writing.js), which tells every window, as saving and groups do.
+  // Blocking someone sends their mail to Trash in every account, by the filter blocked senders share; see block.js. Both
+  // answer at once, and the filters change behind (contacts/writing.js), which tells every window, as saving and groups do.
   app.post('/api/block', (req, res) => res.json(block(String(req.body.address ?? ''))))
 
   app.post('/api/unblock', (req, res) => res.json(unblock(String(req.body.address ?? ''))))

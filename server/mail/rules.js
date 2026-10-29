@@ -17,6 +17,7 @@ export function matches({ when }, m) {
   return (
     (!when.from || has(person(m.from), when.from)) &&
     (!when.sender || (m.from?.address ?? '').toLowerCase() === when.sender.toLowerCase()) &&
+    (!when.senders || when.senders.includes((m.from?.address ?? '').toLowerCase())) &&
     (!when.to || [...(m.to ?? []), ...(m.cc ?? [])].some((p) => has(person(p), when.to))) &&
     (!when.subject || has(m.subject, when.subject)) &&
     // Of a message's text only its start is there, as the list shows it.
