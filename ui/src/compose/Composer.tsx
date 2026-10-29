@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
-import { type WriteMode } from '../settings/Ai'
+import { type WriteMode } from '../ai/WriteBar'
 import { apiStream, call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState, type WriteRequest } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'

@@ -1,7 +1,7 @@
 import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
-import { Translation } from '../settings/Ai'
+import { Translation } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { ContextMenu } from '../components/ContextMenu'
