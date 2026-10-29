@@ -61,6 +61,8 @@ type Props = {
   label?: string
   spellCheck?: boolean
   readOnly?: boolean
+  /** Whether the toolbar shows; without it, its keys still format. */
+  tools?: boolean
   /** Below the text, scrolling with it. */
   after?: ReactNode
 }
@@ -551,6 +553,7 @@ export function Editor(props: Props) {
 
   return (
     <div className="rich" ref={frame}>
+      {props.tools !== false && (
       <div className="rich-tools" role="toolbar" aria-label={t('Formatting')}>
         <Tool icon={<Bold size={15} />} label={t('Bold')} keys="⌘B" active={state && markActive(state, strong)} onClick={run(toggleMark(strong))} />
         <Tool icon={<Italic size={15} />} label={t('Italic')} keys="⌘I" active={state && markActive(state, em)} onClick={run(toggleMark(em))} />
@@ -568,6 +571,7 @@ export function Editor(props: Props) {
         <Tool icon={<Undo2 size={15} />} label={t('Undo')} keys="⌘Z" disabled={!state || !undoDepth(state)} onClick={run(undo)} />
         <Tool icon={<Redo2 size={15} />} label={t('Redo')} keys="⌘⇧Z" disabled={!state || !redoDepth(state)} onClick={run(redo)} />
       </div>
+      )}
       <div className="rich-scroll">
         <div className="rich-mount" ref={mount} />
         {props.after}

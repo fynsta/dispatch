@@ -113,6 +113,8 @@ type Props = {
   rail?: boolean
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
+  /** A conversation dragged from the list onto Tasks: whether it can be made a task, and it dropped there. */
+  toTask?: { fits: () => boolean; onDrop: () => void }
   /**
    * In the app, what opens a row in a new window, which a right-click offers and a ⌘-click does; undefined for a row
    * that can't be.
@@ -170,11 +172,13 @@ export function Sidebar({
   onSettingsWindow,
   rail = false,
   conversations,
+  toTask,
   newWindow,
   splits,
   inboxUnread,
 }: Props) {
   const key = useKey()
+  const [taskOver, setTaskOver] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   /** A row's right-click menu: what folderMenu has for an account or folder, and opening it in a new window. */
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View | 'calendar' | 'tasks') => {
@@ -433,7 +437,17 @@ export function Sidebar({
           </div>
         )}
         {tasks && (
-          <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={(e) => opensWindow(e, 'tasks') || onTasks()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}>
+          <button
+            className={[tasksOpen ? 'item on' : 'item', taskOver && 'drop-into'].filter(Boolean).join(' ')}
+            aria-current={tasksOpen || undefined}
+            title={titled(t('Tasks'), key('tasks'))}
+            aria-label={rail ? t('Tasks') : undefined}
+            onClick={(e) => opensWindow(e, 'tasks') || onTasks()}
+            onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}
+            onDragOver={(e) => toTask?.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setTaskOver(true))}
+            onDragLeave={() => setTaskOver(false)}
+            onDrop={(e) => toTask?.fits() && (e.preventDefault(), setTaskOver(false), toTask.onDrop())}
+          >
             <CircleCheck size={15} />
             <span className="name">{t('Tasks')}</span>
             {tasksDue > 0 && (

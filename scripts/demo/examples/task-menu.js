@@ -1,5 +1,5 @@
 // A task's menu: a right-click on a task, in Tasks or in the calendar, lists what can be done with it, each with its key;
-// `.` opens it for the task picked, and the task's page has Delete too.
+// `.` opens it for the task picked, and the buttons over a task have Delete too.
 async ({ sleep, $, say, press, keydown, click, row, pointAt }) => {
   const seen = []
   const body = document.body
@@ -46,11 +46,11 @@ async ({ sleep, $, say, press, keydown, click, row, pointAt }) => {
   await wait(() => rows().some((r) => /landlord/.test(r)))
   await sleep(1200)
 
-  await say('And a task’s page has Delete too')
+  await say('And the buttons over a task have Delete too')
   await click(taskRow(/receipts/))
   await sleep(1000)
-  seen.push(`page foot: ${$('.task-foot')?.textContent}`)
-  await pointAt($('.task-foot button'))
+  seen.push(`toolbar: ${[...document.querySelectorAll('.task-tools button')].map((b) => b.getAttribute('aria-label')).join(' | ')}`)
+  await pointAt($('.task-tools button[aria-label="Delete"]'))
   await sleep(1400)
 
   await say('In the calendar, a right-click on a task works the same')

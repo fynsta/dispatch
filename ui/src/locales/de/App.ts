@@ -539,6 +539,8 @@ export default {
   'and mark the conversation Done': 'und die Konversation als erledigt markieren',
   'There is no other list to move it to.': 'Es gibt keine andere Liste, in die sie verschoben werden könnte.',
   'Move “{title}” to…': '„{title}“ verschieben nach…',
+  'Move {n} task to…': '{n} Aufgabe verschieben nach…',
+  'Move {n} tasks to…': '{n} Aufgaben verschieben nach…',
   'Moved to {list}': 'Nach {list} verschoben',
   'Task from this conversation': 'Aufgabe aus dieser Konversation',
   'Suggest tasks from this conversation': 'Aufgaben aus dieser Konversation vorschlagen',

@@ -78,7 +78,7 @@ export function useTasks({
     onShow: showTask,
   })
   // Moving a task and opening its conversation are the app's, which a task's menu offers wherever it shows.
-  const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (task) => chooseTaskList(task), openMail: (mail) => openTaskMail(mail) }
+  const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (tasks) => chooseTaskList(tasks), openMail: (mail) => openTaskMail(mail) }
   // Tasks on their days in the calendar and the day beside the mail, unless Settings → Views leaves them out.
   const calendarTasks = tasksOn && settings.calendarTasks !== false ? { data: taskData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   // The open tasks made from mail, by the mail's Message-ID: a conversation with one shows it.
@@ -118,6 +118,9 @@ export function useTasks({
       typed: (to) => ({ id: 'name', ...named('Rename {list} to {name}', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
     })
   }
+
+  /** A list renamed where it shows, in Lists' column. */
+  const renameTaskListTo = (list: TaskList, name: string) => changeTaskList(list, { name }, t('Renamed {list} to {name}', { list: listName(list, all), name }))
 
   /** ⌘K → Task list color, or Color… on a list in Tasks: the folders' colors, or none for the accent. */
   function colorTaskList(list?: TaskList) {
@@ -223,15 +226,20 @@ export function useTasks({
     return true
   }
 
-  /** V in Tasks: another list for a task, from the palette. */
-  function chooseTaskList(task: Task) {
-    const lists = (taskData?.lists ?? []).filter((l) => l.writable && !l.hidden && l.id !== task.list)
+  /** V in Tasks: another list for tasks, from the palette. */
+  function chooseTaskList(tasks: Task[]) {
+    const lists = (taskData?.lists ?? []).filter((l) => l.writable && !l.hidden && tasks.some((task) => task.list !== l.id))
     if (!lists.length) return notify(t('There is no other list to move it to.'))
     setOverlay({
       name: 'palette',
-      placeholder: t('Move “{title}” to…', { title: task.title }),
-      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, all), group: t('Lists'), swatch: listColor(l, all), run: () => void taskActions.change(task, { list: l.id }).then((moved) => moved && notify(t('Moved to {list}', { list: listName(l, all) }))) })),
+      placeholder: tasks.length > 1 ? tn(tasks.length, 'Move {n} task to…', 'Move {n} tasks to…') : t('Move “{title}” to…', { title: tasks[0].title }),
+      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, all), group: t('Lists'), swatch: listColor(l, all), run: () => void moveTasks(tasks, l) })),
     })
+  }
+
+  async function moveTasks(tasks: Task[], list: TaskList) {
+    const moved = await Promise.all(tasks.filter((task) => task.list !== list.id).map((task) => taskActions.change(task, { list: list.id })))
+    if (moved.some(Boolean)) notify(t('Moved to {list}', { list: listName(list, all) }))
   }
 
   /** A dispatch: link to Tasks: a view of them, or a new task, in the list it names if there is one. */
@@ -295,6 +303,8 @@ export function useTasks({
     openTaskMail,
     taskFrom,
     chooseTaskList,
+    moveTasks,
+    renameTaskListTo,
     openLink,
     commands: taskCommands,
   }

@@ -4,7 +4,7 @@ import { ROLE_NAMES, roleName } from './mail/folders'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from './compose/mailto'
 import type { View } from './mail/Sidebar'
-import type { TaskMode } from './tasks/tasks'
+import { TASK_MODES, type TaskMode } from './tasks/tasks'
 
 /**
  * What a dispatch: link asks for, as Shortcuts, Raycast or a script opens it:
@@ -15,7 +15,7 @@ import type { TaskMode } from './tasks/tasks'
  *   dispatch://people                                            People
  *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week, month or agenda
  *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
- *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime or lists (today without one)
+ *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime, lists, starred or done (today without one)
  *   dispatch://task?title=…&due=…&notes=…&list=…                 the line that makes a task, filled in
  * A link comes from anywhere, so it only ever opens: nothing is sent, moved, deleted or made for one.
  */
@@ -87,7 +87,7 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
   if (action.toLowerCase() === 'tasks') {
     const view = params.get('view')?.toLowerCase()
-    return { action: 'tasks', view: view === 'today' || view === 'upcoming' || view === 'anytime' || view === 'lists' ? view : null }
+    return { action: 'tasks', view: TASK_MODES.find((m) => m.mode === view)?.mode ?? null }
   }
   if (action.toLowerCase() === 'task') {
     const due = params.get('due') ?? ''

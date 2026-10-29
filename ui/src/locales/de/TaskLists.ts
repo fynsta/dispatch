@@ -19,6 +19,5 @@ export default {
   'Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.':
     'Dispatch darf deine Erinnerungen nicht sehen. Erlaube es unter „Datenschutz & Sicherheit“ → „Erinnerungen“ und zeige sie dann erneut.',
   'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
-  'Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.': 'Rechtsklick auf eine Liste in „Aufgaben“ oder ⌘K legt eine an, benennt sie um, färbt oder löscht sie.',
   'Microsoft doesn’t let apps reach a shared mailbox’s tasks.': 'Microsoft lässt Apps nicht an die Aufgaben eines geteilten Postfachs.',
 } satisfies Record<string, string>

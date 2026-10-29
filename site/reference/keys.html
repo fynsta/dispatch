@@ -145,7 +145,7 @@
                   <li>Turn on Tasks, while they are off</li>
                   <li>New task <kbd>⇧T</kbd></li>
                   <li>Task from this conversation <kbd>T</kbd></li>
-                  <li>Tasks: Today, Upcoming, Anytime, Lists <kbd>⌘1</kbd>–<kbd>⌘4</kbd>, in Tasks</li>
+                  <li>Tasks: Today, Upcoming, Anytime, Lists, Starred, Done <kbd>⌘1</kbd>–<kbd>⌘6</kbd>, in Tasks</li>
                   <li>Suggest tasks from this conversation, reading, once AI is on</li>
                   <li>Manage task lists</li>
                   <li>New task list, Rename task list, Task list color, Delete task list</li>
@@ -328,10 +328,15 @@
                 <table class="keys">
                   <tbody>
                     <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous task</td></tr>
+                    <tr><td><kbd>X</kbd></td><td>Select a task</td></tr>
+                    <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Select the next / previous task too</td></tr>
+                    <tr><td><kbd>⌘A</kbd></td><td>Select all tasks</td></tr>
                     <tr><td><kbd>E</kbd></td><td>Done / not done</td></tr>
                     <tr><td><kbd>H</kbd></td><td>When it is due</td></tr>
+                    <tr><td><kbd>⇧H</kbd></td><td>When to remind</td></tr>
+                    <tr><td><kbd>R</kbd></td><td>How it repeats</td></tr>
                     <tr><td><kbd>V</kbd></td><td>Move to another list</td></tr>
-                    <tr><td><kbd>!</kbd></td><td>Important</td></tr>
+                    <tr><td><kbd>S</kbd> <kbd>!</kbd></td><td>Star a task</td></tr>
                     <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete a task</td></tr>
                     <tr><td><kbd>Enter</kbd> <kbd>O</kbd></td><td>Edit a task</td></tr>
                     <tr><td><kbd>Tab</kbd></td><td>Make it a step of the task above</td></tr>
@@ -340,7 +345,7 @@
                     <tr><td><kbd>C</kbd></td><td>New task</td></tr>
                     <tr><td><kbd>⌥↑</kbd> <kbd>⌥↓</kbd></td><td>Move a task up / down</td></tr>
                     <tr><td><kbd>/</kbd></td><td>Find tasks</td></tr>
-                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd></td><td>Today / upcoming / anytime / lists</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd> <kbd>⌘5</kbd> <kbd>⌘6</kbd></td><td>Today / upcoming / anytime / lists / starred / done</td></tr>
                   </tbody>
                 </table>
                 <h3 id="in-the-composer">In the composer</h3>
@@ -404,7 +409,7 @@
                 <tr><td><code>dispatch://people</code></td><td>People</td><td></td></tr>
                 <tr><td><code>dispatch://calendar</code></td><td>The calendar, at a day, or today</td><td><code>date</code>, <code>view</code> (<code>day</code>, <code>week</code>, <code>month</code> or <code>agenda</code>)</td></tr>
                 <tr><td><code>dispatch://event</code></td><td>The editor, with a new event filled in, to make or not</td><td><code>title</code>, <code>start</code>, <code>end</code>, <code>location</code>, <code>notes</code></td></tr>
-                <tr><td><code>dispatch://tasks</code></td><td>Tasks, in a way to show them, or Today</td><td><code>view</code> (<code>today</code>, <code>upcoming</code>, <code>anytime</code> or <code>lists</code>)</td></tr>
+                <tr><td><code>dispatch://tasks</code></td><td>Tasks, in a way to show them, or Today</td><td><code>view</code> (<code>today</code>, <code>upcoming</code>, <code>anytime</code>, <code>lists</code>, <code>starred</code> or <code>done</code>)</td></tr>
                 <tr><td><code>dispatch://task</code></td><td>The line that makes a task, filled in, to make or not</td><td><code>title</code>, <code>due</code> (a day or a time), <code>notes</code>, <code>list</code> (a list's name)</td></tr>
               </tbody>
             </table>

@@ -10,17 +10,19 @@ import { clock, type TaskLine } from '../times'
  * list and color read. The view and the mail side share these.
  */
 
-/** The ways the Tasks view shows them, ⌘1 to ⌘4. */
-export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'lists'
+/** The ways the Tasks view shows them, ⌘1 to ⌘6. */
+export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'lists' | 'starred' | 'done'
 export const TASK_MODES: { mode: TaskMode; label: string }[] = [
   { mode: 'today', label: phrase('Today') },
   { mode: 'upcoming', label: phrase('Upcoming') },
   { mode: 'anytime', label: phrase('Anytime') },
   { mode: 'lists', label: phrase('Lists') },
+  { mode: 'starred', label: phrase('Starred') },
+  { mode: 'done', label: phrase('Done') },
 ]
 
-/** A group of tasks under its heading: `late` for those overdue. Done tasks fold away under `done`. */
-export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[] }
+/** A group of tasks under its heading: `late` for those overdue. Done tasks fold away under `done`, those to plan in under `later`. */
+export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[]; later?: Task[] }
 
 /** The day a task is due, at its start, or null. */
 export const dueDay = (task: Pick<Task, 'due'>) => (task.due ? startOfDay(new Date(msOf(task.due))) : null)
@@ -47,6 +49,17 @@ export function dueText(due: string, now = new Date(), { full = false, inSentenc
   const near = { 0: inSentence ? t('today') : t('Today'), 1: inSentence ? t('tomorrow') : t('Tomorrow'), [-1]: inSentence ? t('yesterday') : t('Yesterday') }[days]
   const day = near ?? (days > 1 && days < 7 ? short(at, { weekday: 'long' }) : short(at, { weekday: 'short', day: 'numeric', month: 'short', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }))
   return time ? t('{day}, {time}', { day, time }) : day
+}
+
+/** The days a task is given at once: today, tomorrow, the weekend coming, next week's Monday. */
+export function snoozes(now: Date) {
+  const today = startOfDay(now)
+  return [
+    { label: t('Today'), due: dayKey(today) },
+    { label: t('Tomorrow'), due: dayKey(addDays(today, 1)) },
+    { label: t('This weekend'), due: dayKey(addDays(today, (6 - today.getDay() + 7) % 7 || 7)) },
+    { label: t('Next week'), due: dayKey(addDays(today, (1 - today.getDay() + 7) % 7 || 7)) },
+  ]
 }
 
 /** A day or time as a task keeps it: a day as YYYY-MM-DD, a time as an instant. */
@@ -131,6 +144,19 @@ export function withOrder(tasks: Task[], ids: string[]) {
   return tasks.map((t) => ({ ...t, position: placed.get(t.id)! }))
 }
 
+/** The first line of a task's notes, as it reads without its Markdown, for its row. */
+export const notesLine = (notes: string) =>
+  notes
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s*(?:[-*+>]|#{1,3}|\d+\.)\s+/, '')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)/g, '')
+        .trim(),
+    )
+    .find(Boolean) ?? ''
+
 /** Whether a task matches what is typed to find it: every word in its title or notes. */
 export function matches(task: Task, text: string) {
   const words = text.split(/\s+/).filter(Boolean)
@@ -139,7 +165,8 @@ export function matches(task: Task, text: string) {
 }
 
 /**
- * The groups a way of showing tasks has. Today: those overdue, then today's, and those done today folded under them.
+ * The groups a way of showing tasks has. Today: those overdue, then today's, and those done today and those without a
+ * day, to plan in, folded under them.
  * Upcoming: from tomorrow, by day for a week, then by month. Anytime: those without a day. Lists: each list's, in the
  * order the user gave them, those done folded at its foot. Steps are in their task, not here.
  */
@@ -153,10 +180,21 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     const done = tasks.filter((t) => t.done && sameDay(new Date(t.done), now)).sort((a, b) => a.done!.localeCompare(b.done!))
     return [
       ...(overdue.length ? [{ key: 'overdue', label: t('Overdue'), late: true, tasks: overdue }] : []),
-      { key: 'today', label: t('Today'), tasks: due, done },
+      { key: 'today', label: t('Today'), tasks: due, done, later: open.filter((t) => !t.due) },
     ]
   }
   if (mode === 'anytime') return [{ key: 'anytime', label: t('No day'), tasks: open.filter((t) => !t.due) }]
+  if (mode === 'starred') return [{ key: 'starred', label: t('Starred'), tasks: open.filter((t) => t.important) }]
+  if (mode === 'done') {
+    const groups = new Map<string, TaskGroup>()
+    for (const task of tasks.filter((t) => t.done).sort((a, b) => b.done!.localeCompare(a.done!))) {
+      const day = startOfDay(new Date(task.done!))
+      const key = dayKey(day)
+      if (!groups.has(key)) groups.set(key, { key, label: dueText(key, now), tasks: [] })
+      groups.get(key)!.tasks.push(task)
+    }
+    return [...groups.values()]
+  }
   if (mode === 'upcoming') {
     const groups = new Map<string, TaskGroup>()
     for (const task of open.filter((t) => t.due && dueDay(t)! > today)) {

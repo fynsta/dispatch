@@ -6,7 +6,7 @@ import { read as readFile } from '../compose/Composer'
 import { addDays, dayKey, startOfDay } from '../calendar/calendar'
 import { t, tn, tx } from '../i18n'
 import { shown } from '../keys'
-import { dueDay, dueOf, dueText, listColor, listFor, listName, repeatText, withOrder } from './tasks'
+import { dueDay, dueOf, dueText, listColor, listFor, listName, repeatText, snoozes, withOrder } from './tasks'
 import { parseTask, read } from '../times'
 import type { NewTask, TaskActions, TaskData } from './TasksView'
 
@@ -50,7 +50,7 @@ export function useTaskActions({
   onShow: (id: string) => void
 }) {
   const [making, setMaking] = useState<NewTask | null>(null)
-  const [dating, setDating] = useState<Task | null>(null)
+  const [dating, setDating] = useState<Task[] | null>(null)
   const [reminding, setReminding] = useState<Task | null>(null)
   const [repeating, setRepeating] = useState<Task | null>(null)
   const lists = data?.lists ?? []
@@ -82,31 +82,54 @@ export function useTaskActions({
     }
   }
 
-  function toggleDone(task: Task) {
-    const done = !task.done
-    change(task, { done }).then((changed) => {
-      if (!changed) return
-      // A repeating task done makes its next, which Z takes back with it, and the repeat goes back on this one.
-      const next = (changed as Task & { next?: string }).next
-      remember(async () => {
-        if (next) await call('DELETE /api/tasks/:id', { id: next })
-        await change(changed, { done: !done, ...(next && { repeat: task.repeat }) })
-        if (next) reload()
-      })
-      if (next) reload()
-      notify(done ? (next ? t('Done: {title}, the next one is made', { title: task.title }) : t('Done: {title}', { title: task.title })) : t('Not done: {title}', { title: task.title }), true)
+  async function toggleDone(given: Task | Task[]) {
+    const all = [given].flat()
+    const done = !all.every((task) => task.done)
+    const tasks = all.filter((task) => Boolean(task.done) !== done)
+    const changed = (await Promise.all(tasks.map((task) => change(task, { done })))).filter((c): c is Task => Boolean(c))
+    if (!changed.length) return
+    // A repeating task done makes its next, which Z takes back with it, and the repeat goes back on this one.
+    const nexts = changed.map((c) => (c as Task & { next?: string }).next)
+    remember(async () => {
+      await Promise.all(
+        changed.map(async (c, i) => {
+          if (nexts[i]) await call('DELETE /api/tasks/:id', { id: nexts[i]! })
+          await change(c, { done: !done, ...(nexts[i] && { repeat: tasks[i].repeat }) })
+        }),
+      )
+      if (nexts.some(Boolean)) reload()
     })
+    if (nexts.some(Boolean)) reload()
+    const title = tasks[0].title
+    if (tasks.length > 1) notify(done ? tn(tasks.length, '{n} task done', '{n} tasks done') : tn(tasks.length, '{n} task not done', '{n} tasks not done'), true)
+    else notify(done ? (nexts[0] ? t('Done: {title}, the next one is made', { title }) : t('Done: {title}', { title })) : t('Not done: {title}', { title }), true)
   }
 
-  async function remove(task: Task) {
-    setData((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== task.id && t.parent !== task.id) }))
+  async function remove(given: Task | Task[]) {
+    const tasks = [given].flat()
+    const ids = new Set(tasks.map((task) => task.id))
+    setData((d) => ({ ...d, tasks: d.tasks.filter((t) => !ids.has(t.id) && !ids.has(t.parent ?? '')) }))
     try {
-      const { gone } = await call('DELETE /api/tasks/:id', { id: task.id })
+      // A step whose task goes too goes with it.
+      const gone = (await Promise.all(tasks.filter((task) => !ids.has(task.parent ?? '')).map((task) => call('DELETE /api/tasks/:id', { id: task.id })))).flatMap((r) => r.gone)
       remember(() => call('POST /api/tasks/restore', { gone }).then(reload))
-      notify(t('Deleted {title}', { title: task.title }), true)
+      notify(tasks.length > 1 ? tn(tasks.length, 'Deleted {n} task', 'Deleted {n} tasks') : t('Deleted {title}', { title: tasks[0].title }), true)
     } catch (e) {
       failed(e)
     }
+  }
+
+  async function star(tasks: Task[], on: boolean) {
+    const changing = tasks.filter((task) => task.important !== on)
+    const changed = (await Promise.all(changing.map((task) => change(task, { important: on })))).filter((c): c is Task => Boolean(c))
+    if (changed.length) remember(() => void Promise.all(changed.map((c) => change(c, { important: !on }))))
+  }
+
+  async function setDue(tasks: Task[], due: string | null) {
+    const changed = await Promise.all(tasks.map((task) => change(task, { due })))
+    remember(() => void Promise.all(changed.map((c, i) => c && change(c, { due: tasks[i].due }))))
+    const when = due ? dueText(due, new Date(), { full: true, inSentence: true }) : null
+    notify(tasks.length > 1 ? (when ? tn(tasks.length, '{n} task due {when}', '{n} tasks due {when}', { when }) : tn(tasks.length, '{n} task without a day', '{n} tasks without a day')) : when ? t('Due {when}', { when }) : t('No day'), true)
   }
 
   async function addStep(task: Task, title: string) {
@@ -158,7 +181,22 @@ export function useTaskActions({
     return made
   }
 
-  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, attach, detach, make: makeNow, order }
+  const actions: TaskActions = {
+    create: (from = {}) => setMaking(from),
+    change,
+    toggleDone,
+    remove,
+    star,
+    setDue,
+    pickDue: (tasks) => setDating([tasks].flat()),
+    pickRemind: setReminding,
+    pickRepeat: setRepeating,
+    addStep,
+    attach,
+    detach,
+    make: makeNow,
+    order,
+  }
 
   const element = (
     <>
@@ -176,16 +214,7 @@ export function useTaskActions({
           onClose={() => setMaking(null)}
         />
       )}
-      {dating && (
-        <DuePicker
-          task={dating}
-          onPick={(due) => {
-            change(dating, { due }).then((changed) => changed && remember(() => void change(changed, { due: dating.due })))
-            notify(due ? t('Due {when}', { when: dueText(due, new Date(), { full: true, inSentence: true }) }) : t('No day'), true)
-          }}
-          onClose={() => setDating(null)}
-        />
-      )}
+      {dating && <DuePicker tasks={dating} onPick={(due) => setDue(dating, due)} onClose={() => setDating(null)} />}
       {reminding && (
         <RemindPicker
           task={reminding}
@@ -326,21 +355,15 @@ export function QuickTask({
 }
 
 /** When a task is due: today, tomorrow, the weekend, next week, no day, or a day or time typed, as "fri 10:00". */
-export function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string | null) => void; onClose: () => void }) {
+export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
   const now = new Date()
-  const today = startOfDay(now)
-  const weekend = addDays(today, (6 - today.getDay() + 7) % 7 || 7)
-  const monday = addDays(today, (1 - today.getDay() + 7) % 7 || 7)
   const typed = text.trim() ? read(text.trim(), now, { past: true }) : null
   const choices: { label: string; due: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: '', due: typed.timed ? typed.at.toISOString() : dayKey(typed.at), typed: true }] : []),
     ...[
-      { label: t('Today'), due: dayKey(today) },
-      { label: t('Tomorrow'), due: dayKey(addDays(today, 1)) },
-      { label: t('This weekend'), due: dayKey(weekend) },
-      { label: t('Next week'), due: dayKey(monday) },
+      ...snoozes(now),
       { label: t('No day'), due: null },
     ].filter((c) => !text.trim() || has(c.label, text.trim())),
   ]
@@ -367,7 +390,13 @@ export function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due:
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <CalendarDays size={16} />
-          <input autoFocus aria-label={t('When it is due')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: task.title })} />
+          <input
+            autoFocus
+            aria-label={t('When it is due')}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={tasks.length > 1 ? tn(tasks.length, 'When is {n} task due? Or type “fri”, “3.11. 10:00”', 'When are {n} tasks due? Or type “fri”, “3.11. 10:00”') : t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: tasks[0].title })}
+          />
         </label>
         <div className="palette-list">
           {choices.map((c, i) => (

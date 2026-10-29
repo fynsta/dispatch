@@ -558,6 +558,9 @@ export function useTriage({
     if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }
 
+  /** The conversation dragged, where it is one alone, to make a task from. */
+  const draggedOne = () => (draggedThreads.current?.length === 1 ? draggedThreads.current[0] : null)
+
   /** V: the palette, listing the folders of the conversations' account to move them to. */
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'))) return
@@ -803,6 +806,7 @@ export function useTriage({
     dragEnd: () => (draggedThreads.current = null),
     takesThreads,
     dropThreads,
+    draggedOne,
     chooseFolder,
     isGmail,
     shownLabels,

@@ -68,8 +68,9 @@ describe('the Tasks view', () => {
     expect(document.querySelector('.row')).toBeNull()
     expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true')
     expect(within(screen.getByRole('button', { name: /^Tasks/ })).getByText('2')).toBeInTheDocument()
-    expect(groups()).toEqual(['Overdue 1', 'Today 1'])
-    expect(rows()).toEqual(['Check the cost estimate', '!Make the passport appointment'])
+    expect(groups()).toEqual(['Overdue 1 Move all to today', 'Today 1'])
+    expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment'])
+    expect([...document.querySelectorAll('.task-row-star')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
     expect(picked()).toBe('Check the cost estimate')
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Check the cost estimate')
     expect(screen.getByRole('button', { name: /Q4 roadmap review/ })).toBeInTheDocument()
@@ -95,11 +96,11 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(rows()).toEqual(['Slides for the offsite']))
     expect(groups()[0]).toMatch(/^Tomorrow/)
     expect(document.querySelector('.task-about')?.textContent).toContain('1/1')
-    expect(screen.getByText('Usage numbers')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Usage numbers')).toBeInTheDocument()
     press('3', { metaKey: true })
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
     press('4', { metaKey: true })
-    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', '!Make the passport appointment', 'Slides for the offsite', 'Read Lea’s notes']))
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment', 'Slides for the offsite', 'Read Lea’s notes']))
     expect(groups()).toEqual(['On this Mac 4'])
   })
 
@@ -107,9 +108,9 @@ describe('the Tasks view', () => {
     const server = await openTasks()
     press('e')
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ done: true }))
-    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment']))
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
     expect(screen.getByRole('button', { name: /1 done today/ })).toBeInTheDocument()
-    expect(picked()).toBe('!Make the passport appointment')
+    expect(picked()).toBe('Make the passport appointment')
     expect(toast()).toHaveTextContent('Done: Check the cost estimate')
     press('z')
     await waitFor(() => expect(rows()).toContain('Check the cost estimate'))
@@ -119,7 +120,7 @@ describe('the Tasks view', () => {
   it('moves J and K through the tasks, and H gives the one picked another day', async () => {
     const server = await openTasks()
     press('j')
-    expect(picked()).toBe('!Make the passport appointment')
+    expect(picked()).toBe('Make the passport appointment')
     press('h')
     const field = await screen.findByRole('textbox', { name: 'When it is due' })
     fireEvent.change(field, { target: { value: 'tomorrow' } })
@@ -154,7 +155,7 @@ describe('the Tasks view', () => {
   it('deletes the task picked with #, and Z makes it again', async () => {
     const server = await openTasks()
     press('#')
-    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment']))
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
     expect(server.calls.some((c) => c.method === 'DELETE' && c.path === 'tasks/t1')).toBe(true)
     press('z')
     await waitFor(() => expect(server.requests('POST tasks/restore')).toHaveLength(1))
@@ -191,12 +192,12 @@ describe('a task made in an account’s list', () => {
     const server = withTasks()
     server.tasks = [...server.tasks.filter((t) => t.id !== 't1'), task('w1', 'Book the room', { due: dayOf(0) })]
     await openTasks(server)
-    expect(rows()).toEqual(['Book the room', '!Make the passport appointment'])
+    expect(rows()).toEqual(['Book the room', 'Make the passport appointment'])
     expect(picked()).toBe('Book the room')
     // The server made it, under an ID of its own, made later than the appointment, so listed after it.
     server.tasks = [...server.tasks.filter((t) => t.id !== 'w1'), task('t9', 'Book the room', { due: dayOf(0), created: '2026-10-09T09:00:00.000Z' })]
     act(() => emit({ type: 'tasks', renamed: { w1: 't9' } }))
-    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment', 'Book the room']))
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment', 'Book the room']))
     expect(picked()).toBe('Book the room')
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Book the room')
   })
@@ -209,7 +210,7 @@ describe('a task made in an account’s list', () => {
     // As the screen changes, before effects have run: a mutation observer's callback comes between a commit and its effects.
     const seen: (string | null | undefined)[] = []
     const watch = new MutationObserver(() => {
-      if (rows()[0] === '!Make the passport appointment') seen.push(picked())
+      if (rows()[0] === 'Make the passport appointment') seen.push(picked())
     })
     watch.observe(document.body, { childList: true, subtree: true, attributes: true })
     act(() => emit({ type: 'tasks', renamed: { w1: 't9' } }))
@@ -228,7 +229,7 @@ describe('putting tasks in order', () => {
     press('4', { metaKey: true })
     await waitFor(() => expect(rows()).toHaveLength(4))
     press('ArrowDown', { altKey: true })
-    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment', 'Check the cost estimate', 'Slides for the offsite', 'Read Lea’s notes']))
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment', 'Check the cost estimate', 'Slides for the offsite', 'Read Lea’s notes']))
     expect(orders()).toEqual([['t22', 't1']])
     expect(picked()).toBe('Check the cost estimate')
     press('ArrowDown', { altKey: true })
@@ -244,12 +245,12 @@ describe('putting tasks in order', () => {
     const server = withTasks()
     server.tasks.push(task('t666666', 'Call the bank', { due: dayOf(0) }), task('t7777777', 'Pay the invoice', { due: dayOf(-1) }))
     await openTasks(server)
-    expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', '!Make the passport appointment', 'Call the bank'])
+    expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', 'Make the passport appointment', 'Call the bank'])
     press('j')
     press('ArrowUp', { altKey: true })
     press('j')
     press('ArrowDown', { altKey: true })
-    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', 'Call the bank', '!Make the passport appointment']))
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', 'Call the bank', 'Make the passport appointment']))
     expect(orders()).toEqual([['t666666', 't22']])
   })
 
@@ -263,7 +264,7 @@ describe('putting tasks in order', () => {
     fireEvent.dragOver(row('Make the passport appointment'), { dataTransfer })
     expect(row('Make the passport appointment')).toHaveAttribute('data-over', 'above')
     fireEvent.drop(row('Make the passport appointment'), { dataTransfer })
-    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Read Lea’s notes', '!Make the passport appointment', 'Slides for the offsite']))
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Read Lea’s notes', 'Make the passport appointment', 'Slides for the offsite']))
     expect(orders()).toEqual([['t4444', 't22', 't333']])
   })
 })
@@ -275,8 +276,8 @@ describe('a task’s menu', () => {
     const server = await openTasks()
     const row = [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('passport'))!
     fireEvent.contextMenu(row, { clientX: 40, clientY: 80 })
-    expect(picked()).toBe('!Make the passport appointment')
-    expect(items()).toEqual(['DoneE', 'Another day…H', 'Remind…', 'Repeat…', 'Not important!', 'Move to another list…V', 'Delete#'])
+    expect(picked()).toBe('Make the passport appointment')
+    expect(items()).toEqual(['DoneE', 'Tomorrow', 'This weekend', 'Next week', 'Another day…H', 'Remind…⇧H', 'Repeat…R', 'UnstarS', 'Move to another list…V', 'Delete#'])
     fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === 'tasks/t22')).toBe(true))
     expect(document.querySelector('.context-menu')).toBeNull()
@@ -348,6 +349,29 @@ describe('making tasks', () => {
     await waitFor(() => expect(server.requests('POST tasks')).toHaveLength(1))
     expect(server.requests('POST tasks')[0].body).toMatchObject({ title: 'Answer Anna', mail: { messageId: server.mail[0].messageId, accountId: 'a1', subject: 'Re: Q4 roadmap review', from: 'Anna Weber' } })
     await waitFor(() => expect(server.requests('POST move')[0].body.to).toBe('archive'))
+  })
+})
+
+describe('a conversation dropped on Tasks in the sidebar', () => {
+  it('opens the line that makes a task from it, linked to it', async () => {
+    await start()
+    const dataTransfer = { types: ['text/plain'], setData: () => {}, setDragImage: () => {}, effectAllowed: '', dropEffect: '' }
+    fireEvent.dragStart(document.querySelector('.row')!, { dataTransfer })
+    const tasks = screen.getByRole('button', { name: /^Tasks/ })
+    fireEvent.dragOver(tasks, { dataTransfer })
+    fireEvent.drop(tasks, { dataTransfer })
+    expect(await screen.findByRole('textbox', { name: 'New task from this conversation' })).toBeInTheDocument()
+  })
+})
+
+describe('planning the day', () => {
+  it('folds the tasks without a day under Today, and Today in a task’s menu brings one in', async () => {
+    await openTasks()
+    fireEvent.click(screen.getByRole('button', { name: '1 without a day, to plan in' }))
+    expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment', 'Read Lea’s notes'])
+    fireEvent.contextMenu([...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('Lea'))!, { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Today' }))
+    await waitFor(() => expect(patches('t4444')[0]?.body).toEqual({ due: dayOf(0) }))
   })
 })
 
@@ -509,6 +533,25 @@ describe('tasks in the calendar', () => {
     await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
   })
 
+  it('gives a task dragged to another day that day', async () => {
+    const server = withTasks()
+    server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.week-day.today .day-task')).toBeTruthy())
+    const days = [...document.querySelectorAll<HTMLElement>('.week-day')]
+    const at = days.findIndex((d) => d.classList.contains('today'))
+    // The day after today, or before it where today is the week's last.
+    const other = at < days.length - 1 ? at + 1 : at - 1
+    const data = new Map<string, string>()
+    const dataTransfer = { get types() { return [...data.keys()] }, setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' }
+    const passport = [...days[at].querySelectorAll('.day-task')].find((n) => n.textContent?.includes('passport'))!
+    fireEvent.dragStart(passport, { dataTransfer })
+    fireEvent.dragOver(days[other], { dataTransfer })
+    fireEvent.drop(days[other], { dataTransfer })
+    await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ due: dayOf(other - at) }))
+  })
+
   it('shows the day’s tasks beside the mail too', async () => {
     await start()
     press('d')
@@ -631,5 +674,140 @@ describe('⌘J suggesting tasks', () => {
     await waitFor(() => expect(within(list).getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true'))
     fireEvent.keyDown(screen.getByRole('region', { name: 'Suggested tasks' }), { key: 'Tab' })
     expect(await screen.findByRole('textbox', { name: 'New task from this conversation' })).toHaveValue('Book the room')
+  })
+})
+
+describe('starring and putting off tasks', () => {
+  const row = (title: string) => [...document.querySelectorAll<HTMLElement>('.tasks-list .task')].find((n) => n.textContent?.includes(title))!
+
+  it('stars with S, from the star on its row and from the buttons over it, as mail does', async () => {
+    await openTasks()
+    press('s')
+    await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ important: true }))
+    fireEvent.click(within(row('passport')).getByRole('button', { name: 'Star' }))
+    await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ important: false }))
+    press('j')
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Task' })).getByRole('button', { name: 'Star' }))
+    await waitFor(() => expect(patches('t22')[1]?.body).toEqual({ important: true }))
+  })
+
+  it('shows those starred with ⌘5, and those done by the day they were done with ⌘6', async () => {
+    const server = withTasks()
+    server.tasks.push(task('d1', 'File the receipts', { done: new Date().toISOString() }))
+    await openTasks(server)
+    press('5', { metaKey: true })
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
+    expect(screen.getByRole('button', { name: /^Starred/ })).toHaveTextContent('Starred1')
+    press('6', { metaKey: true })
+    await waitFor(() => expect(rows()).toEqual(['File the receipts']))
+    expect(groups()).toEqual(['Today 1'])
+  })
+
+  it('puts a task off from its menu, to tomorrow, the weekend or next week', async () => {
+    await openTasks()
+    fireEvent.contextMenu(row('cost estimate'), { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tomorrow' }))
+    await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ due: dayOf(1) }))
+    expect(toast()).toHaveTextContent('Due tomorrow')
+  })
+
+  it('moves every overdue task to today at once', async () => {
+    const server = withTasks()
+    server.tasks.push(task('t666666', 'Pay the invoice', { due: dayOf(-1) }))
+    await openTasks(server)
+    fireEvent.click(screen.getByRole('button', { name: 'Move all to today' }))
+    await waitFor(() => expect([patches('t1')[0]?.body, patches('t666666')[0]?.body]).toEqual([{ due: dayOf(0) }, { due: dayOf(0) }]))
+    expect(toast()).toHaveTextContent('2 tasks due today')
+  })
+})
+
+describe('several tasks picked', () => {
+  it('are picked with X and ⇧J, or a click with ⌘, and E, # and Z act on all of them', async () => {
+    const server = withTasks()
+    server.tasks.push(task('t666666', 'Pay the invoice', { due: dayOf(-1) }))
+    await openTasks(server)
+    press('x')
+    press('J', { shiftKey: true })
+    expect(document.querySelectorAll('.task[data-marked]')).toHaveLength(2)
+    expect(screen.getByText('2 tasks selected')).toBeInTheDocument()
+    press('e')
+    await waitFor(() => expect([patches('t1')[0]?.body, patches('t666666')[0]?.body]).toEqual([{ done: true }, { done: true }]))
+    expect(toast()).toHaveTextContent('2 tasks done')
+    press('z')
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', 'Make the passport appointment']))
+    const row = (title: string) => [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes(title))!
+    fireEvent.click(row('cost estimate'))
+    fireEvent.click(row('passport'), { metaKey: true })
+    press('#')
+    await waitFor(() => expect(rows()).toEqual(['Pay the invoice']))
+    expect(toast()).toHaveTextContent('Deleted 2 tasks')
+  })
+
+  it('go to another list together with V, and Esc picks the one alone again', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'work', name: 'Work' })
+    await openTasks(server)
+    press('a', { metaKey: true })
+    expect(document.querySelectorAll('.task[data-marked]')).toHaveLength(2)
+    press('v')
+    fireEvent.click(await screen.findByText('Work'))
+    await waitFor(() => expect([patches('t1')[0]?.body, patches('t22')[0]?.body]).toEqual([{ list: 'work' }, { list: 'work' }]))
+    press('a', { metaKey: true })
+    press('Escape')
+    expect(document.querySelectorAll('.task[data-marked]')).toHaveLength(0)
+  })
+})
+
+describe('Lists’ column', () => {
+  const item = (name: string) => within(screen.getByRole('navigation', { name: 'Lists' })).getByRole('button', { name: new RegExp(`^${name}`) })
+
+  it('shows a list alone, renames one on this Mac with a double-click, and takes tasks dropped on it', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
+    server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
+    await openTasks(server)
+    press('4', { metaKey: true })
+    await waitFor(() => expect(item('Errands')).toHaveTextContent('Errands1'))
+    fireEvent.click(item('Errands'))
+    await waitFor(() => expect(rows()).toEqual(['Buy stamps']))
+    fireEvent.doubleClick(item('Errands'))
+    const field = screen.getByRole('textbox', { name: 'New name for Errands…' })
+    fireEvent.change(field, { target: { value: 'Shopping' } })
+    fireEvent.submit(field.closest('form')!)
+    await waitFor(() => expect(server.requests('PATCH tasks/lists/local%3A2')[0]?.body).toEqual({ name: 'Shopping' }))
+    fireEvent.click(item('All lists'))
+    await waitFor(() => expect(rows()).toHaveLength(5))
+    const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    fireEvent.dragStart([...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('Lea'))!, { dataTransfer })
+    fireEvent.dragOver(item('Shopping'), { dataTransfer })
+    fireEvent.drop(item('Shopping'), { dataTransfer })
+    await waitFor(() => expect(patches('t4444')[0]?.body).toEqual({ list: 'local:2' }))
+  })
+})
+
+describe('a task’s page', () => {
+  it('shows its notes formatted, a link in them opening with a click', async () => {
+    const server = withTasks()
+    server.tasks[0] = { ...server.tasks[0], notes: 'Ask **Anna** first\nThe plan: https://example.com/plan' }
+    await openTasks(server)
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const notes = screen.getByRole('textbox', { name: 'Notes' })
+    expect(notes.querySelector('strong')).toHaveTextContent('Anna')
+    fireEvent.mouseDown(within(notes).getByText('https://example.com/plan'))
+    expect(opened).toHaveBeenCalledWith('https://example.com/plan', '_blank', 'noreferrer')
+    expect(document.querySelector('.task-notes-line')).toHaveTextContent('Ask Anna first')
+  })
+
+  it('changes a step where it is, makes pasted lines a step each, and ⇧Tab makes a step a task of its own', async () => {
+    const server = await openTasks()
+    press('2', { metaKey: true })
+    const step = await screen.findByDisplayValue('Usage numbers')
+    fireEvent.change(step, { target: { value: 'Usage numbers for Q3' } })
+    fireEvent.blur(step)
+    await waitFor(() => expect(patches('t55555')[0]?.body).toEqual({ title: 'Usage numbers for Q3' }))
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Add a step' }), { clipboardData: { getData: () => '- Book the room\n- Print the handouts\n' } })
+    await waitFor(() => expect(server.requests('POST tasks').map((c) => [c.body.title, c.body.parent])).toEqual([['Book the room', 't333'], ['Print the handouts', 't333']]))
+    fireEvent.keyDown(screen.getByDisplayValue('Usage numbers for Q3'), { key: 'Tab', shiftKey: true })
+    await waitFor(() => expect(patches('t55555').at(-1)?.body).toEqual({ parent: null }))
   })
 })

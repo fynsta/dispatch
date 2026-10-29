@@ -9,7 +9,7 @@ import { locale, phrase, t } from '../i18n'
 import { Sash } from '../components/Sash'
 import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
-import { DayTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
+import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
 import { DayColumn } from './DayColumn'
 import { EventDetail, EventMenu } from './EventDetail'
 
@@ -194,13 +194,19 @@ function MonthGrid({
               className={['month-day', day.getMonth() !== month && 'other', sameDay(day, now) && 'today', over === i && 'over'].filter(Boolean).join(' ')}
               onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}
               onDragOver={(e) => {
-                if (!from.current) return
+                tasks && takesTasks(day, tasks.data, tasks.actions).onDragOver?.(e)
+                if (!from.current && !e.defaultPrevented) return
                 e.preventDefault()
                 e.dataTransfer.dropEffect = 'move'
                 setOver(i)
               }}
               onDragLeave={(e) => e.currentTarget === e.target && setOver((o) => (o === i ? null : o))}
-              onDrop={(e) => (e.preventDefault(), drop(day))}
+              onDrop={(e) => {
+                tasks && takesTasks(day, tasks.data, tasks.actions).onDrop?.(e)
+                if (e.defaultPrevented) return setOver(null)
+                e.preventDefault()
+                drop(day)
+              }}
             >
               <button className="month-date" aria-label={new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)} onClick={() => onShowDay(day)}>
                 {day.getDate()}
@@ -499,7 +505,7 @@ export const CalendarView = forwardRef<
               {days.map((day) => {
                 const events = list.filter((o) => onDay(o, day))
                 return (
-                  <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'}>
+                  <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
                     <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
                     {tasks && (
                       <div className="agenda-tasks">
@@ -531,7 +537,7 @@ export const CalendarView = forwardRef<
               <div className="week-head">
                 <span className="gutter" />
                 {days.map((day) => (
-                  <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'}>
+                  <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
                     <span className="date">{day.getDate()}</span>
                     <AllDay

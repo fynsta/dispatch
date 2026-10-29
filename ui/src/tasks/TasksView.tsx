@@ -1,15 +1,15 @@
-import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
-import { taskFileUrl, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
+import { CalendarDays, ChevronDown, ChevronRight, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Star, X } from 'lucide-react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import type { Account, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../api'
 import { Sash } from '../components/Sash'
-import { carriesFiles } from '../compose/Composer'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
 import { dayKey, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn } from '../i18n'
-import { shown, titled, useKey } from '../keys'
-import { dueDay, dueText, groupsOf, late, listColor, listName, matches, reordered, repeatText, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
-import { size } from '../mail/reading'
+import { titled, useKey } from '../keys'
+import { ListColumn } from './ListColumn'
+import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskPage'
+import { dueCount, dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, repeatText, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 
 /*
  * Tasks (see TASKS.md and design/tasks.html): the view that takes the list's and the reader's place, the task picked on
@@ -29,10 +29,15 @@ export type TaskActions = {
   /** Opens the line that makes a task. */
   create: (from?: NewTask) => void
   change: (task: Task, patch: TaskFields) => Promise<Task | null>
-  toggleDone: (task: Task) => void
-  remove: (task: Task) => void
-  /** Opens the picker for when a task is due. */
-  pickDue: (task: Task) => void
+  /** Done, or not done where all of them are. */
+  toggleDone: (tasks: Task | Task[]) => void
+  remove: (tasks: Task | Task[]) => void
+  /** Stars tasks, or takes their stars off. */
+  star: (tasks: Task[], on: boolean) => void
+  /** Gives tasks another day, as the picker does, at once. */
+  setDue: (tasks: Task[], due: string | null) => void
+  /** Opens the picker for when tasks are due. */
+  pickDue: (tasks: Task | Task[]) => void
   /** Opens the picker for when to remind of a task. */
   pickRemind: (task: Task) => void
   /** Opens the picker for how a task repeats. */
@@ -46,8 +51,8 @@ export type TaskActions = {
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
   /** Puts tasks in the order `ids` gives among themselves, as reordered in tasks.ts says, and Z puts them back. */
   order: (ids: string[], undoable?: boolean) => Promise<void>
-  /** Picks another list for a task, where the app offers it. */
-  pickList?: (task: Task) => void
+  /** Picks another list for tasks, where the app offers it. */
+  pickList?: (tasks: Task[]) => void
   /** Opens the conversation a task came from, where the app offers it. */
   openMail?: (mail: TaskMail) => void
 }
@@ -60,73 +65,88 @@ export function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
   const own = !task.parent
-  const item = (id: string, label: string, run: () => void, keyOf?: string): Command => ({ id, label, group: 'Task', keys: keyOf && key(keyOf), run })
+  const item = (id: string, label: string, run: () => void, keyOf?: string, group = 'Task'): Command => ({ id, label, group, keys: keyOf && key(keyOf), run })
   const items: Command[] = [
     ...(onOpen ? [item('task-show', t('Open in Tasks'), onOpen)] : []),
     item('task-done', task.done ? t('Not done') : t('Done'), () => actions.toggleDone(task), 'task-done'),
-    item('task-due', t('Another day…'), () => actions.pickDue(task), 'task-due'),
-    ...(own && list?.keeps.reminder !== false ? [item('task-remind', t('Remind…'), () => actions.pickRemind(task))] : []),
-    ...(own && list?.keeps.repeat !== false ? [item('task-repeat', t('Repeat…'), () => actions.pickRepeat(task))] : []),
-    ...(own && list?.keeps.important !== false ? [item('task-important', task.important ? t('Not important') : t('Important'), () => void actions.change(task, { important: !task.important }), 'task-important')] : []),
-    ...(own && actions.pickList ? [item('task-list', t('Move to another list…'), () => actions.pickList!(task), 'task-list')] : []),
+    ...(task.done ? [] : snoozes(new Date()).filter((s) => s.due !== task.due).map((s) => item(`task-snooze-${s.label}`, s.label, () => actions.setDue([task], s.due), undefined, 'Snooze'))),
+    item('task-due', t('Another day…'), () => actions.pickDue(task), 'task-due', 'Snooze'),
+    ...(own && list?.keeps.reminder !== false ? [item('task-remind', t('Remind…'), () => actions.pickRemind(task), 'task-remind')] : []),
+    ...(own && list?.keeps.repeat !== false ? [item('task-repeat', t('Repeat…'), () => actions.pickRepeat(task), 'task-repeat')] : []),
+    ...(own && list?.keeps.important !== false ? [item('task-important', task.important ? t('Unstar') : t('Star'), () => actions.star([task], !task.important), 'task-important')] : []),
+    ...(own && actions.pickList ? [item('task-list', t('Move to another list…'), () => actions.pickList!([task]), 'task-list')] : []),
     ...(task.mail && actions.openMail ? [item('task-mail', t('Open the conversation'), () => actions.openMail!(task.mail!), 'task-mail')] : []),
     item('task-delete', t('Delete'), () => actions.remove(task), 'task-delete'),
   ]
   return <ContextMenu x={x} y={y} items={items} withKeys onClose={onClose} />
 }
 
-const listStyle = (color: string) => ({ '--list': color }) as CSSProperties
-
-/** The ring a task is ticked in, filled once done. */
-function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'title'>; onToggle: () => void; size?: 'row' | 'page' | 'step' }) {
-  const key = useKey()
-  return (
-    <button
-      className={size === 'row' ? 'tick' : `tick tick-${size}`}
-      role="checkbox"
-      aria-checked={Boolean(task.done)}
-      aria-label={task.done ? t('Not done: {title}', { title: task.title }) : t('Done: {title}', { title: task.title })}
-      title={titled(task.done ? t('Not done') : t('Done'), key('task-done'))}
-      onClick={(e) => (e.stopPropagation(), onToggle())}
-    >
-      <Check size={size === 'page' ? 13 : size === 'step' ? 9 : 10} strokeWidth={3} />
-    </button>
-  )
-}
-
 /** What dragging a row to put it in another order takes, and where a task dragged over it would go. */
 type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
 
-/** A task as a row: its ring, its title, and under it when it is due, its list, its steps and the mail it came from. */
-function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, onOpen, onToggle, onMenu, drag = {} }: { task: Task; steps: Task[]; lists: TaskList[]; accounts: Account[]; showList: boolean; selected: boolean; onSelect: () => void; onOpen: () => void; onToggle: () => void; onMenu: (x: number, y: number) => void; drag?: RowDrag }) {
+/**
+ * A task as a row: its ring, its title and star, the first line of its notes, and under it when it is due, its list, its
+ * steps and the mail it came from. A click picks it alone, ⌘ adds it to those picked, ⇧ those up to it.
+ */
+function TaskRow({
+  task,
+  steps,
+  lists,
+  accounts,
+  showList,
+  selected,
+  marked,
+  onSelect,
+  onOpen,
+  onToggle,
+  onStar,
+  onMenu,
+  drag = {},
+}: {
+  task: Task
+  steps: Task[]
+  lists: TaskList[]
+  accounts: Account[]
+  showList: boolean
+  selected: boolean
+  marked: boolean
+  onSelect: (how: 'one' | 'add' | 'range') => void
+  onOpen: () => void
+  onToggle: () => void
+  onStar: () => void
+  onMenu: (x: number, y: number) => void
+  drag?: RowDrag
+}) {
+  const key = useKey()
   const list = lists.find((l) => l.id === task.list)
   const now = new Date()
   const today = dueDay(task)?.getTime() === startOfDay(now).getTime()
   const doneSteps = steps.filter((s) => s.done).length
+  const line = notesLine(task.notes)
   return (
     <div
       className="task"
       role="option"
-      aria-selected={selected}
+      aria-selected={selected || marked}
       data-selected={selected || undefined}
+      data-marked={marked || undefined}
       data-done={task.done ? '' : undefined}
       data-id={task.id}
       data-over={drag.over}
       data-dragging={drag.dragged || undefined}
-      onClick={onSelect}
+      onClick={(e) => onSelect(e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'add' : 'one')}
       onDoubleClick={onOpen}
-      onContextMenu={(e) => (e.preventDefault(), onSelect(), onMenu(e.clientX, e.clientY))}
+      onContextMenu={(e) => (e.preventDefault(), marked || onSelect('one'), onMenu(e.clientX, e.clientY))}
       {...drag.handlers}
     >
       <Tick task={task} onToggle={onToggle} />
-      <span className="task-title">
-        {task.important && (
-          <span className="important" title={t('Important')}>
-            !
-          </span>
-        )}
-        {task.title}
-      </span>
+      <span className="task-title">{task.title}</span>
+      {starrable([task], lists) && !task.done && (
+        <button className="task-row-star" aria-pressed={task.important} aria-label={t('Star')} title={titled(task.important ? t('Unstar') : t('Star'), key('task-important'))} onClick={(e) => (e.stopPropagation(), onStar())}>
+          <Star size={14} className={task.important ? 'star' : undefined} />
+        </button>
+      )}
+      {line && <span className="task-notes-line">{line}</span>}
       <span className="task-about">
         {task.done ? (
           <span>{t('Done {when}', { when: dueText(dayKey(new Date(task.done)), now, { inSentence: true }) })}</span>
@@ -170,198 +190,6 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
   )
 }
 
-/** The task picked, on a page: its title, when it is due, its list, its notes, its steps and the mail it came from. */
-function TaskPage({
-  task,
-  all,
-  lists,
-  accounts,
-  actions,
-  titleField,
-  onOpenMail,
-  onPickList,
-}: {
-  task: Task
-  all: Task[]
-  lists: TaskList[]
-  accounts: Account[]
-  actions: TaskActions
-  titleField: RefObject<HTMLInputElement | null>
-  onOpenMail: (mail: TaskMail) => void
-  onPickList: (task: Task) => void
-}) {
-  const key = useKey()
-  const list = lists.find((l) => l.id === task.list)
-  const steps = stepsOf(all, task.id)
-  const [title, setTitle] = useState(task.title)
-  const [notes, setNotes] = useState(task.notes)
-  const [step, setStep] = useState('')
-  useEffect(() => setTitle(task.title), [task.id, task.title])
-  useEffect(() => setNotes(task.notes), [task.id, task.notes])
-
-  const saveTitle = () => {
-    if (title.trim() && title.trim() !== task.title) actions.change(task, { title: title.trim() })
-    else setTitle(task.title)
-  }
-  const saveNotes = () => notes.trim() !== task.notes && actions.change(task, { notes })
-  // Esc leaves a field for the list's keys, ↵ in the title too.
-  const leave = (e: KeyboardEvent<HTMLElement>, save: () => void) => {
-    if (e.key === 'Escape' || (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT')) {
-      e.preventDefault()
-      e.stopPropagation()
-      save()
-      ;(e.currentTarget as HTMLElement).blur()
-    }
-  }
-  const now = new Date()
-
-  return (
-    <article className="task-page" aria-label={task.title}>
-      <div className="task-heading">
-        <Tick task={task} onToggle={() => actions.toggleDone(task)} size="page" />
-        <input ref={titleField} className="task-title-input" aria-label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => leave(e, saveTitle)} />
-      </div>
-      <div className="task-fields">
-        <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
-          {task.due && task.due.length > 10 ? <Clock size={13} /> : <CalendarDays size={13} />}
-          {task.due ? dueText(task.due, now, { full: true }) : <span className="muted">{t('No day')}</span>}
-          {key('task-due') && <kbd>{key('task-due')}</kbd>}
-        </button>
-        <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} onClick={() => onPickList(task)}>
-          <span className="list-tag" style={listStyle(listColor(list, accounts))}>
-            {listName(list, accounts)}
-          </span>
-          {key('task-list') && <kbd>{key('task-list')}</kbd>}
-        </button>
-        {list?.keeps.repeat !== false && !task.parent && (
-          <button className="task-field" title={t('How it repeats')} onClick={() => actions.pickRepeat(task)}>
-            <Repeat size={13} />
-            {task.repeat ? repeatText(task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
-          </button>
-        )}
-        {list?.keeps.reminder !== false && !task.parent && (
-          <button className="task-field" title={t('When to remind')} onClick={() => actions.pickRemind(task)}>
-            <Bell size={13} />
-            {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">{t('No reminder')}</span>}
-          </button>
-        )}
-        {list?.keeps.important !== false && !task.parent && (
-          <button className="task-field" aria-pressed={task.important} title={titled(task.important ? t('Not important') : t('Important'), key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
-            <span className={task.important ? 'important' : 'muted'}>!</span>
-            {task.important ? t('Important') : <span className="muted">{t('Not important')}</span>}
-          </button>
-        )}
-      </div>
-
-      <section className="task-section">
-        <h3>{t('Notes')}</h3>
-        <textarea className="task-notes" aria-label={t('Notes')} placeholder={t('Notes')} rows={Math.max(2, notes.split('\n').length)} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} onKeyDown={(e) => leave(e, saveNotes)} />
-      </section>
-
-      {!task.parent && list?.keeps.steps !== false && (
-        <section className="task-section">
-          <h3>{t('Steps')}</h3>
-          {steps.map((s) => (
-            <div key={s.id} className="step" data-done={s.done ? '' : undefined}>
-              <Tick task={s} onToggle={() => actions.toggleDone(s)} size="step" />
-              <span>{s.title}</span>
-              <button className="icon small" title={t('Delete the step')} aria-label={t('Delete {title}', { title: s.title })} onClick={() => actions.remove(s)}>
-                <X size={12} />
-              </button>
-            </div>
-          ))}
-          <label className="step add">
-            <Plus size={14} />
-            <input
-              aria-label={t('Add a step')}
-              placeholder={t('Add a step')}
-              value={step}
-              onChange={(e) => setStep(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && step.trim()) {
-                  e.preventDefault()
-                  actions.addStep(task, step.trim())
-                  setStep('')
-                } else leave(e, () => setStep(''))
-              }}
-            />
-          </label>
-        </section>
-      )}
-
-      {!task.parent && <Files task={task} keeps={list?.keeps.files !== false} listName={listName(list, accounts)} actions={actions} />}
-
-      {task.mail && (
-        <section className="task-section">
-          <h3>{t('From the conversation')}</h3>
-          <button className="task-mail" title={titled(t('Open the conversation'), key('task-mail'))} onClick={() => onOpenMail(task.mail!)}>
-            <Mail size={15} />
-            <strong>{task.mail.subject || t('The conversation it was made from')}</strong>
-            {task.mail.date && <time>{new Date(task.mail.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</time>}
-            <span className="muted">{task.mail.from ? t('From {name}', { name: task.mail.from }) : t('Opens where it is now')}</span>
-          </button>
-        </section>
-      )}
-
-      <footer className="task-foot">
-        <p className="task-source">
-          {list?.waiting ? <span className="muted">{t('What you change in it waits until its server can be reached.')}</span> : list?.error && <span className="danger">{list.error}</span>}
-        </p>
-        <button className="ghost small danger" title={titled(t('Delete the task'), key('task-delete'))} onClick={() => actions.remove(task)}>
-          <Trash2 size={13} /> {t('Delete')} {key('task-delete') && <kbd>{key('task-delete')}</kbd>}
-        </button>
-      </footer>
-    </article>
-  )
-}
-
-/** A task's files: each opens or saves, one is taken away with ×, more are added with Add or dropped on the section. */
-function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean; listName: string; actions: TaskActions }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [over, setOver] = useState(false)
-  if (!keeps) {
-    return task.attachments.length || task.parent ? null : (
-      <section className="task-section">
-        <h3>{t('Files')}</h3>
-        <p className="muted">{t('{list} keeps no files.', { list: listName })}</p>
-      </section>
-    )
-  }
-  const add = (files: FileList | null) => files?.length && actions.attach(task, [...files])
-  return (
-    <section
-      className={['task-section', 'task-files', over && 'files-over'].filter(Boolean).join(' ')}
-      aria-label={t('Files')}
-      onDragOver={(e) => carriesFiles(e) && (e.preventDefault(), setOver(true))}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        if (!carriesFiles(e)) return
-        e.preventDefault()
-        setOver(false)
-        add(e.dataTransfer.files)
-      }}
-    >
-      <h3>{t('Files')}</h3>
-      <div className="files">
-        {task.attachments.map((f) => (
-          <span key={f.id} className="attachment">
-            <a className="file" href={taskFileUrl(f.id)} download={f.name}>
-              <Paperclip size={14} /> {f.name} <span className="muted">{f.adding ? t('{size}, being added', { size: size(f.size) }) : size(f.size)}</span>
-            </a>
-            <button className="icon small" title={t('Take the file away')} aria-label={t('Take {file} away', { file: f.name })} onClick={() => actions.detach(task, f)}>
-              <X size={12} />
-            </button>
-          </span>
-        ))}
-        <button className="task-field" onClick={() => input.current?.click()}>
-          <Plus size={13} /> {t('Add a file')}
-        </button>
-        <input ref={input} type="file" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
-      </div>
-    </section>
-  )
-}
-
 /** What the view does with keys, by shortcut, as keys.ts names them; and a task to pick and show. */
 export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void }
 
@@ -370,11 +198,14 @@ const EMPTY: Record<TaskMode, string> = {
   upcoming: phrase('Nothing is due from tomorrow on.'),
   anytime: phrase('Every task has a day.'),
   lists: phrase('There are no tasks.'),
+  starred: phrase('No task is starred.'),
+  done: phrase('No task is done yet.'),
 }
 
 /**
- * The Tasks view: a head that switches between Today, Upcoming, Anytime and Lists and finds tasks by their words, the
- * tasks shown in groups on the left, and the one picked on its page on the right.
+ * The Tasks view: a head that switches between its ways of showing them and finds tasks by their words, the tasks shown
+ * in groups on the left, with Lists' column beside them, and on the right the buttons over the tasks picked and the one
+ * picked on its page.
  */
 export const TasksView = forwardRef<
   TasksHandle,
@@ -385,7 +216,9 @@ export const TasksView = forwardRef<
     accounts: Account[]
     actions: TaskActions
     onOpenMail: (mail: TaskMail) => void
-    onPickList: (task: Task) => void
+    onPickList: (tasks: Task[]) => void
+    onMoveTo: (tasks: Task[], list: TaskList) => void
+    onRenameList: (list: TaskList, name: string) => void
     onManage: () => void
     onNewList: () => void
     /** What a right-click on a list's heading offers, as a folder's does in the sidebar. */
@@ -393,10 +226,14 @@ export const TasksView = forwardRef<
     /** What sizes the list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
   }
->(function TasksView({ data, renamed, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu, sash }, ref) {
+>(function TasksView({ data, renamed, accounts, actions, onOpenMail, onPickList, onMoveTo, onRenameList, onManage, onNewList, listMenu, sash }, ref) {
   const key = useKey()
   const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
+  // Tasks picked beside the one the keys are at, with X, ⇧J and ⇧K, ⌘A, or a click with ⌘ or ⇧.
+  const [marked, setMarked] = useState<Set<string>>(new Set())
+  // In Lists, the list shown alone.
+  const [focus, setFocus] = useState<string | null>(null)
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
@@ -411,12 +248,12 @@ export const TasksView = forwardRef<
   const now = new Date()
 
   const groups: TaskGroup[] = useMemo(() => {
-    const shown = groupsOf(finding?.trim() ? 'lists' : mode, all, lists)
+    const shown = groupsOf(finding?.trim() ? 'lists' : mode, all, lists).filter((g) => finding?.trim() || mode !== 'lists' || !focus || g.key === focus)
     if (!finding?.trim()) return shown
     return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding)), done: g.done?.filter((t) => matches(t, finding)) })).filter((g) => g.tasks.length || g.done?.length)
-  }, [mode, all, lists, finding])
+  }, [mode, all, lists, finding, focus])
   // The rows the keys go through: each group's tasks, and its done ones while unfolded.
-  const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
+  const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
   // A task picked as it was made stays picked once its server made it, under the ID it has there: as the tasks come with
   // the new IDs, so the screen never shows them with none picked.
   const pickedId = (selected && renamed?.[selected]) || selected
@@ -435,8 +272,38 @@ export const TasksView = forwardRef<
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
+  // What the keys and buttons act on: the tasks picked, in their order, else the one the keys are at.
+  const chosen = marked.size ? rows.filter((r) => marked.has(r.id)) : picked ? [picked] : []
+  useEffect(() => {
+    if ([...marked].some((id) => !rows.some((r) => r.id === id))) setMarked((m) => new Set([...m].filter((id) => rows.some((r) => r.id === id))))
+  }, [rows, marked])
+
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
-  const switchTo = (next: TaskMode) => (setMode(next), setFinding(null), (lastAt.current = 0), setSelected(null))
+  const switchTo = (next: TaskMode) => (setMode(next), setFinding(null), (lastAt.current = 0), setSelected(null), setMarked(new Set()))
+
+  /** A click on a row: it alone; with ⌘ added to those picked or taken from them; with ⇧ every row from the one at to it. */
+  function pick(id: string, how: 'one' | 'add' | 'range') {
+    if (how === 'one') return setMarked(new Set()), setSelected(id)
+    const base = new Set(marked.size ? marked : picked ? [picked.id] : [])
+    if (how === 'add') base.has(id) ? base.delete(id) : base.add(id)
+    else {
+      const [from, to] = [Math.max(0, at), rows.findIndex((r) => r.id === id)].sort((a, b) => a - b)
+      for (const r of rows.slice(from, to + 1)) base.add(r.id)
+    }
+    setMarked(base)
+    setSelected(id)
+  }
+
+  /** ⇧J and ⇧K: the task at picked too, and the next or previous with it. */
+  function pickOn(by: number) {
+    if (!picked) return move(by)
+    const next = rows[Math.max(0, Math.min(rows.length - 1, at + by))]
+    setMarked((m) => new Set([...m, picked.id, next.id]))
+    setSelected(next.id)
+  }
+
+  /** The tasks dragged: those picked, where the row dragged is one, else the row alone. */
+  const draggedTasks = dragging ? (marked.has(dragging.id) ? chosen : all.filter((t) => t.id === dragging.id)) : null
 
   /** ⌥↑ and ⌥↓: the task picked goes up or down its group, but past a task of another day where tasks go by their day. */
   function shift(task: Task, by: number) {
@@ -498,21 +365,37 @@ export const TasksView = forwardRef<
         case 'task-open':
           titleField.current?.focus()
           return Boolean(task)
-        case 'task-done':
-          if (task) actions.toggleDone(task)
+        case 'task-select':
+          if (task) pick(task.id, 'add')
           return Boolean(task)
+        case 'task-select-next':
+        case 'task-select-previous':
+          pickOn(id === 'task-select-next' ? 1 : -1)
+          return true
+        case 'task-select-all':
+          setMarked(new Set(rows.map((r) => r.id)))
+          return true
+        case 'task-done':
+          if (chosen.length) actions.toggleDone(chosen)
+          return Boolean(chosen.length)
         case 'task-due':
-          if (task) actions.pickDue(task)
+          if (chosen.length) actions.pickDue(chosen)
+          return Boolean(chosen.length)
+        case 'task-remind':
+          if (task && !task.parent && lists.find((l) => l.id === task.list)?.keeps.reminder !== false) actions.pickRemind(task)
+          return Boolean(task)
+        case 'task-repeat':
+          if (task && !task.parent && lists.find((l) => l.id === task.list)?.keeps.repeat !== false) actions.pickRepeat(task)
           return Boolean(task)
         case 'task-list':
-          if (task && !task.parent) onPickList(task)
-          return Boolean(task)
+          if (chosen.length && chosen.every((t) => !t.parent)) onPickList(chosen)
+          return Boolean(chosen.length)
         case 'task-delete':
-          if (task) actions.remove(task)
-          return Boolean(task)
+          if (chosen.length) actions.remove(chosen)
+          return Boolean(chosen.length)
         case 'task-important':
-          if (task) actions.change(task, { important: !task.important })
-          return Boolean(task)
+          if (starrable(chosen, lists)) actions.star(chosen, !chosen.every((t) => t.important))
+          return Boolean(chosen.length)
         case 'task-mail':
           if (task?.mail) onOpenMail(task.mail)
           return Boolean(task?.mail)
@@ -537,6 +420,7 @@ export const TasksView = forwardRef<
           setTimeout(() => findField.current?.focus())
           return true
         case 'task-close':
+          if (marked.size) return setMarked(new Set()), true
           if (finding === null) return false
           setFinding(null)
           return true
@@ -544,6 +428,8 @@ export const TasksView = forwardRef<
         case 'tasks-upcoming':
         case 'tasks-anytime':
         case 'tasks-lists':
+        case 'tasks-starred':
+        case 'tasks-done':
           switchTo(id.slice(6) as TaskMode)
           return true
       }
@@ -551,7 +437,8 @@ export const TasksView = forwardRef<
     },
     show(id) {
       const task = all.find((t) => t.id === id)
-      if (task && !groupsOf(mode, all, lists).some((g) => g.tasks.some((t) => t.id === id))) setMode('lists')
+      if (task && !groups.some((g) => g.tasks.some((t) => t.id === id))) (setMode('lists'), setFocus(null))
+      setMarked(new Set())
       setSelected(id)
     },
     setMode: switchTo,
@@ -560,8 +447,33 @@ export const TasksView = forwardRef<
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
   const heading = finding !== null ? t('Find') : t(TASK_MODES.find((m) => m.mode === mode)!.label)
   const subtitle =
-    finding !== null ? null : mode === 'today' ? now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }) : mode === 'upcoming' ? t('from tomorrow') : mode === 'anytime' ? t('without a day') : tn(lists.length, '{n} list', '{n} lists')
+    finding !== null ? null
+    : mode === 'today' ? now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
+    : mode === 'upcoming' ? t('from tomorrow')
+    : mode === 'anytime' ? t('without a day')
+    : mode === 'lists' ? tn(lists.length, '{n} list', '{n} lists')
+    : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
+  // How many each way shows, beside its name: Today's due and overdue, and those starred.
+  const counts: Partial<Record<TaskMode, number>> = { today: dueCount(all, now), starred: groupsOf('starred', all, lists, now)[0].tasks.length }
+  const row = (g: TaskGroup, task: Task, done = false) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      steps={stepsOf(all, task.id)}
+      lists={lists}
+      accounts={accounts}
+      showList={mode !== 'lists' && !finding}
+      selected={task.id === pickedId}
+      marked={marked.has(task.id)}
+      onSelect={(how) => pick(task.id, how)}
+      onOpen={() => (pick(task.id, 'one'), done || setTimeout(() => titleField.current?.focus()))}
+      onToggle={() => actions.toggleDone(task)}
+      onStar={() => actions.star([task], !task.important)}
+      onMenu={(x, y) => setMenu({ task, x, y })}
+      drag={done ? undefined : dragFor(g, task)}
+    />
+  )
 
   return (
     <div className="tasks-view">
@@ -593,6 +505,7 @@ export const TasksView = forwardRef<
             {TASK_MODES.map((m) => (
               <button key={m.mode} aria-pressed={mode === m.mode} title={titled(t(m.label), key(`tasks-${m.mode}`))} onClick={() => switchTo(m.mode)}>
                 {t(m.label)}
+                {Boolean(counts[m.mode]) && <span className="tasks-count">{counts[m.mode]}</span>}
               </button>
             ))}
           </div>
@@ -612,7 +525,21 @@ export const TasksView = forwardRef<
         </div>
       ) : (
         <div className="tasks-body">
-          <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')}>
+          {mode === 'lists' && !finding && (
+            <ListColumn
+              lists={lists}
+              accounts={accounts}
+              tasks={all}
+              focus={focus}
+              dragged={draggedTasks}
+              onFocus={(id) => (setFocus(id), setMarked(new Set()))}
+              onMenu={(l, x, y) => setListAt({ list: l, x, y })}
+              onRename={onRenameList}
+              onDrop={(l) => (draggedTasks && onMoveTo(draggedTasks, l), setDragging(null))}
+              onNewList={onNewList}
+            />
+          )}
+          <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')} aria-multiselectable>
             {groups.map((g) => (
               <div key={g.key} className="task-group-block">
                 {(groups.length > 1 || mode !== 'anytime') && (
@@ -633,11 +560,22 @@ export const TasksView = forwardRef<
                     ) : (
                       g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>
                     )}
+                    {g.key === 'overdue' && ' '}
+                    {g.key === 'overdue' && (
+                      <button className="link task-group-action" onClick={() => actions.setDue(g.tasks, dayKey(now))}>
+                        {t('Move all to today')}
+                      </button>
+                    )}
                   </div>
                 )}
-                {g.tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === pickedId} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} drag={dragFor(g, t)} />
-                ))}
+                {g.tasks.map((task) => row(g, task))}
+                {g.later && g.later.length > 0 && !finding?.trim() && (
+                  <button className="task-folded" aria-expanded={unfolded.has(`${g.key}:later`)} onClick={() => fold(`${g.key}:later`)}>
+                    {unfolded.has(`${g.key}:later`) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    {tn(g.later.length, '{n} without a day, to plan in', '{n} without a day, to plan in')}
+                  </button>
+                )}
+                {unfolded.has(`${g.key}:later`) && g.later?.map((task) => row(g, task, true))}
                 {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
                   <button className="task-folded" aria-expanded={unfolded.has(g.key)} onClick={() => fold(g.key)}>
@@ -645,15 +583,9 @@ export const TasksView = forwardRef<
                     {mode === 'today' ? tn(g.done.length, '{n} done today', '{n} done today') : tn(g.done.length, '{n} done', '{n} done')}
                   </button>
                 )}
-                {(unfolded.has(g.key) || finding?.trim()) &&
-                  g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === pickedId} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />)}
+                {(unfolded.has(g.key) || finding?.trim()) && g.done?.map((task) => row(g, task, true))}
               </div>
             ))}
-            {mode === 'lists' && !finding && (
-              <button className="ghost small tasks-new-list" onClick={onNewList}>
-                <Plus size={14} /> {t('New list')}
-              </button>
-            )}
             {!shownCount && !rows.length && (
               <div className="tasks-empty">
                 <p>{finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}</p>
@@ -669,12 +601,11 @@ export const TasksView = forwardRef<
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
-            {picked ? (
-              <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
+            {chosen.length > 0 && <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} />}
+            {chosen.length > 1 ? (
+              <Picked tasks={chosen} />
             ) : (
-              <div className="empty">
-                <span>{rows.length ? t('Pick a task to see it here') : ''}</span>
-              </div>
+              picked && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
             )}
           </div>
         </div>
@@ -704,9 +635,28 @@ export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists:
 }
 
 
+/** What a task dragged carries, its ID, for a day to take it. */
+const TASK_DRAGGED = 'application/x-dispatch-task'
+
+/** What a day in the calendar takes a task dropped on it by: it is due that day then, at the time it had. */
+export function takesTasks(day: Date, data: TaskData | null, actions: TaskActions): Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'> {
+  return {
+    onDragOver: (e) => e.dataTransfer.types.includes(TASK_DRAGGED) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move')),
+    onDrop: (e) => {
+      const task = data?.tasks.find((t) => t.id === e.dataTransfer.getData(TASK_DRAGGED))
+      if (!task) return
+      e.preventDefault()
+      e.stopPropagation()
+      const at = task.due && task.due.length > 10 ? new Date(task.due) : null
+      const due = at ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), at.getHours(), at.getMinutes()).toISOString() : dayKey(day)
+      if (due !== task.due) actions.setDue([task], due)
+    },
+  }
+}
+
 /**
  * A day's tasks in the calendar or the day beside the mail, above its hours with the events of the whole day: each with
- * its ring to tick it off, and a click shows it in Tasks.
+ * its ring to tick it off, and a click shows it in Tasks. Dragged to another day (see `takesTasks`), it is due then.
  */
 export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; data: TaskData | null; accounts: Account[]; actions: TaskActions; onOpen: (task: Task) => void }) {
   const now = new Date()
@@ -721,6 +671,8 @@ export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; 
           key={task.id}
           className="day-task"
           data-done={task.done ? '' : undefined}
+          draggable={!task.done}
+          onDragStart={(e) => (e.stopPropagation(), e.dataTransfer.setData(TASK_DRAGGED, task.id), (e.dataTransfer.effectAllowed = 'move'))}
           style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}
           onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, x: e.clientX, y: e.clientY }))}
         >

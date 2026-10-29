@@ -93,6 +93,7 @@ export default {
   'Move to another list': 'In eine andere Liste verschieben',
   'Important': 'Wichtig',
   'Delete a task': 'Aufgabe löschen',
+  'Star a task': 'Aufgabe mit Stern markieren',
   'Open its conversation': 'Ihre Konversation öffnen',
   'New task here': 'Neue Aufgabe hier',
   'Find tasks': 'Aufgaben finden',
@@ -114,5 +115,9 @@ export default {
   'Move a task down': 'Aufgabe nach unten',
   'Forward the whole conversation': 'Ganze Konversation weiterleiten',
   'Show a conversation’s messages in the list': 'Nachrichten einer Konversation in der Liste zeigen',
+  'Select a task': 'Aufgabe auswählen',
+  'Select the next task too': 'Auch die nächste Aufgabe auswählen',
+  'Select the previous task too': 'Auch die vorige Aufgabe auswählen',
+  'Select all tasks': 'Alle Aufgaben auswählen',
   'Hide a conversation’s messages in the list': 'Nachrichten einer Konversation in der Liste ausblenden',
 } satisfies Record<string, string>

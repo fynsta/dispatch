@@ -66,7 +66,7 @@ function sidebarPane(scope: AppLayoutScope) {
   const { folders, unread, outbox, settings, feedUnread, draftCounts, splitUnread, desktop } = scope.data
   const { setOverlay, openSettings, overlay } = scope.screen
   const { view } = scope.looking
-  const { takesThreads, dropThreads } = scope.triage
+  const { takesThreads, dropThreads, draggedOne } = scope.triage
   const { splitsShown, inboxView, searches } = scope.saved
   const { linkOf, newWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
@@ -126,6 +126,7 @@ function sidebarPane(scope: AppLayoutScope) {
           onSettingsWindow={() => openSettings('general')}
           rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
+          toTask={{ fits: () => Boolean(tasksOn && draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined) }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id, unread) })) : undefined}
           inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox, '', unread) : undefined)}
         />
@@ -378,7 +379,7 @@ function mainPane(scope: AppLayoutScope) {
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} renamed={tasks.renamed} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
+            <TasksView ref={tasksView} data={taskData} renamed={tasks.renamed} accounts={accounts} actions={tasks.actions} onOpenMail={tasks.openTaskMail} onPickList={tasks.chooseTaskList} onMoveTo={tasks.moveTasks} onRenameList={tasks.renameTaskListTo} onManage={() => openSettings('tasks')} onNewList={tasks.newTaskList} listMenu={tasks.taskListMenu} sash={sash('tasks', measured ? room.width - TASK_DETAIL_WIDTH : undefined)} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -558,6 +559,8 @@ function hintsFooter(scope: AppLayoutScope) {
           <footer className="hints">
             {hint(t('Done'), 'task-done')}
             {hint(t('Another day'), 'task-due')}
+            {hint(t('Star'), 'task-important')}
+            {hint(t('Select'), 'task-select')}
             {hint(t('Another list'), 'task-list')}
             {hint(t('Delete'), 'task-delete')}
             {hint(t('Actions'), 'task-menu')}

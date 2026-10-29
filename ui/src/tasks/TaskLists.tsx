@@ -4,7 +4,6 @@ import { AllowAccess } from '../settings/Access'
 import { Connection, LineSwitch, Offer } from '../settings/Connections'
 import { accountName, call, type Account, type TaskList } from '../api'
 import { t } from '../i18n'
-import { shown as keysShown } from '../keys'
 import { computer, mac } from '../platform'
 import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listName } from './tasks'
@@ -201,7 +200,6 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
 
       <Connection title={computer(t('On this Mac'))}>
         {local.map(row)}
-        <p className="settings-card-empty">{keysShown(t('Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.'))}</p>
       </Connection>
 
       {error && <div className="error">{error}</div>}
