@@ -28,12 +28,33 @@ export function useServerEvents(scope: UseServerEventsScope) {
   } = scope
   const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
   const { viewRole, search, setSearch, setSearchText, setView } = useView()
-  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders } = useData()
+  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
+  const mailChanged = () => {
+    refreshUnread()
+    // New mail may show a group it came through.
+    askGroupAddressesAgain()
+    // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
+    if (reading) setConversationAsked((n) => n + 1)
+    if ((!reading || listKept) && !search) load('merge')
+  }
+  // Back after the stream dropped, as after sleep or the server restarting: what changed meanwhile was told no one.
+  const catchUp = useRef(() => {})
+  catchUp.current = () => {
+    refreshAccounts()
+    refreshScheduled()
+    refreshOutbox()
+    refreshMuted()
+    mailChanged()
+    calendar.refreshCalendars()
+    tasks.refreshTasks()
+    people.peopleChanged()
+    booking.refreshBooking()
+  }
   onEvent.current = (event) => {
     if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send') && !ready) {
       waiting.current.push(event)
@@ -60,12 +81,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       bodies.forgetSafety()
       setSafetyVersion((n) => n + 1)
     } else if (event.type === 'mail') {
-      refreshUnread()
-      // New mail may show a group it came through.
-      askGroupAddressesAgain()
-      // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
-      if (reading) setConversationAsked((n) => n + 1)
-      if ((!reading || listKept) && !search) load('merge')
+      mailChanged()
     } else if (event.type === 'open') {
       // A notification was clicked: its message, found by itself, as a dispatch: link finds one, over its account's inbox
       // or the split it went to, whatever list shows and in whichever order.
@@ -113,6 +129,13 @@ export function useServerEvents(scope: UseServerEventsScope) {
   useEffect(() => {
     const source = events()
     source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
+    let dropped = false
+    source.onerror = () => void (dropped = true)
+    source.onopen = () => {
+      if (!dropped) return
+      dropped = false
+      catchUp.current()
+    }
     return () => source.close()
   }, [])
   useEffect(() => {

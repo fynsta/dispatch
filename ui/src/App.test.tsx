@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { day, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
+import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
 import type { Summary } from './api'
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo } from '../../test/app'
@@ -723,6 +723,20 @@ describe('news from the server', () => {
     emit({ type: 'mail', accountId: 'a1' })
     await waitFor(() => expect(subjects()).toEqual(['Are you free tomorrow?', 'Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
     expect(server.requests('GET unread').length).toBe(unread + 1)
+  })
+
+  it('catches up with what changed while the stream from the server was down', async () => {
+    const server = await start()
+    const asked = (route: string) => server.requests(route).length
+    const was = { unread: asked('GET unread'), calendars: asked('GET calendars'), tasks: asked('GET tasks'), folders: asked('GET folders') }
+    const { reconnect } = dropEvents()
+    server.mail.push(mail({ subject: 'Are you free tomorrow?', from: ben, date: day(20) }))
+    reconnect()
+    await waitFor(() => expect(subjects()).toEqual(['Are you free tomorrow?', 'Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
+    expect(asked('GET unread')).toBe(was.unread + 1)
+    expect(asked('GET calendars')).toBe(was.calendars + 1)
+    expect(asked('GET tasks')).toBe(was.tasks + 1)
+    await waitFor(() => expect(asked('GET folders')).toBeGreaterThan(was.folders))
   })
 
   it('opens the message of a notification that was clicked', async () => {

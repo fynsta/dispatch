@@ -957,6 +957,8 @@ export class FakeServer {
 export class FakeEvents {
   static current: FakeEvents | null = null
   onmessage: ((event: { data: string }) => void) | null = null
+  onopen: (() => void) | null = null
+  onerror: (() => void) | null = null
   closed = false
 
   constructor(readonly url: string) {
@@ -971,4 +973,10 @@ export class FakeEvents {
 /** Sends the UI an event, as the server does when mail arrives or a notification is clicked. */
 export function emit(event: object) {
   act(() => FakeEvents.current?.onmessage?.({ data: JSON.stringify(event) }))
+}
+
+/** Drops the UI's EventSource, as sleep or the server restarting does; `reconnect` opens it again, as the browser does. */
+export function dropEvents() {
+  act(() => FakeEvents.current?.onerror?.())
+  return { reconnect: () => act(() => FakeEvents.current?.onopen?.()) }
 }
