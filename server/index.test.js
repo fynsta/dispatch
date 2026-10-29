@@ -331,7 +331,7 @@ describe('sign-in', () => {
     const response = await fetch(`${base}/oauth/callback?state=s1&error=access_denied`)
     expect(response.status).toBe(400)
     const page = await response.text()
-    expect(page).toContain('&lt;script>alert(1)&lt;/script> refused')
+    expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt; refused')
     expect(page).not.toContain('<script>')
   })
 

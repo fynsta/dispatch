@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from '../mail/markdown.js'
 import { language } from '../words.js'
 
 /*
@@ -62,8 +63,6 @@ li + li { border-top: 1px solid var(--line); }
 li svg { flex: none; width: 14px; height: 14px; color: var(--danger); }
 footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 `
-
-const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /**
  * The page: its `title`, a line of `text` below it, the `list` of what the provider left out, if anything, and a

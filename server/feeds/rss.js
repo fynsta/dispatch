@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
+import { escapeHtml as escape } from '../mail/markdown.js'
 import { t } from '../words.js'
 
 // Reads feeds as RSS 2.0 (and RSS 1.0), Atom and JSON Feed write them, into one shape:
@@ -316,12 +317,11 @@ function parseOpml(text) {
  * feeds, and each of `folders` with none an empty one.
  */
 export function toOpml(feeds, now = new Date(), folders = []) {
-  const attr = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const outline = (f, indent) => `${indent}<outline type="rss" text="${attr(f.title)}" title="${attr(f.title)}" xmlUrl="${attr(f.url)}"${f.siteUrl ? ` htmlUrl="${attr(f.siteUrl)}"` : ''}/>`
+  const outline = (f, indent) => `${indent}<outline type="rss" text="${escape(f.title)}" title="${escape(f.title)}" xmlUrl="${escape(f.url)}"${f.siteUrl ? ` htmlUrl="${escape(f.siteUrl)}"` : ''}/>`
   const named = [...new Set([...feeds.map((f) => f.folder).filter(Boolean), ...folders])]
   const outlines = [
     ...named.flatMap((folder) => [
-      `    <outline text="${attr(folder)}" title="${attr(folder)}">`,
+      `    <outline text="${escape(folder)}" title="${escape(folder)}">`,
       ...feeds.filter((f) => f.folder === folder).map((f) => outline(f, '      ')),
       '    </outline>',
     ]),
@@ -431,9 +431,6 @@ function entity(name) {
   return named.get(name)
 }
 
-const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const attribute = (text) => escape(text).replace(/"/g, '&quot;')
-
 /** A title, which some feeds give as HTML, as one line of text. */
 const clean = (text) => (text ? textFromHtml(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
 // A < that starts no HTML tag, comment or closing tag is a character of the title, as in Vec<T> or 5 < 6.
@@ -494,14 +491,14 @@ function media(item, link) {
   const picture = absolute([group['media:thumbnail'] ?? item['media:thumbnail']].flat()[0]?.['@url'], link ?? undefined)
   const described = [group['media:description'] ?? item['media:description']].flat()[0]
   const description = typeof described === 'object' && described?.['@type'] === 'html' ? textOf(described) : plainHtml(textOf(described))
-  const image = picture ? `<img src="${attribute(picture)}" alt="">` : ''
-  return (image && `<p>${link ? `<a href="${attribute(link)}">${image}</a>` : image}</p>`) + description
+  const image = picture ? `<img src="${escape(picture)}" alt="">` : ''
+  return (image && `<p>${link ? `<a href="${escape(link)}">${image}</a>` : image}</p>`) + description
 }
 
 /** An episode or a video a feed sends with an item, to play there; a picture to see. Nothing for one it shows already. */
 function player({ url, type = '' }, html) {
   if (!url || html.includes(url)) return ''
-  const src = attribute(url)
+  const src = escape(url)
   if (/^audio\//i.test(type) || (!type && /\.(?:mp3|m4a|aac|ogg|opus|wav)(?:$|\?)/i.test(url))) return `<audio controls preload="none" src="${src}"></audio>`
   if (/^video\//i.test(type) || (!type && /\.(?:mp4|m4v|mov|webm)(?:$|\?)/i.test(url))) return `<video controls preload="none" src="${src}"></video>`
   if (/^image\//i.test(type)) return `<p><img src="${src}" alt=""></p>`

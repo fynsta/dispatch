@@ -1,4 +1,5 @@
 import { STAMP } from '../accounts/notice.js'
+import { escapeHtml as escape } from '../mail/markdown.js'
 
 /*
  * The booking page a Dispatch server shows people booking time with the user (see booking.js and AVAILABILITY.md). Made
@@ -72,7 +73,6 @@ export function languageOf(accept = '') {
 }
 
 const words = (lang) => (key, vars = {}) => ((lang === 'de' && GERMAN[key]) || key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '')
-const escape = (text) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const query = (fields) => {
   const q = new URLSearchParams(Object.entries(fields).filter(([, v]) => v != null && v !== ''))
   return q.size ? `?${q}` : ''

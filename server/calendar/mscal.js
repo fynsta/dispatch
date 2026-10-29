@@ -4,6 +4,7 @@ import { windowsZones } from './data/windows-zones.js'
 import { NO_ALARM, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { htmlToText } from '../mail/format.js'
+import { escapeHtml } from '../mail/markdown.js'
 import { calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from '../accounts/oauth.js'
 import { movedRule, parseRule } from './recur.js'
@@ -423,8 +424,6 @@ function meetingBlock(html) {
   const start = open.find((i) => !htmlToText(body.slice(i, at).replace(/<[^>]*$/, '')).trim())
   return start === undefined ? null : body.slice(start)
 }
-
-const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /**
  * New notes for an online meeting `id`, as HTML that keeps its join block (meetingBlock), less the text of the block

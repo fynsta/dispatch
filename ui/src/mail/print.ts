@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from '../../../server/mail/markdown.js'
 import { FEEDS, formatPerson, type Message, type Person, type Summary } from '../api'
 import { language, locale, t, tn } from '../i18n'
 import { trackersIn, withoutTrackers } from './images'
@@ -80,8 +81,6 @@ function inert(html: string, images: boolean) {
 function remoteUrls(html: string) {
   return [...html.matchAll(/https?:\/\/[^\s"'<>()\\]+/gi)].map(([url]) => url.replace(/&amp;/g, '&').replace(/[,;]+$/, ''))
 }
-
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 // Always light, whatever the app's scheme, in the colours of the reader's light one.
 const PAGE_STYLE = `

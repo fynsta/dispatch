@@ -3,7 +3,8 @@
  * # headings and ![images](cid:…). One line of it is one line of the message: a single line break stays one, as in any mail.
  * It needs nothing but itself, so the composer's editor reads Markdown with the same rules (ui/src/compose/rich.ts).
  */
-const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** Text as HTML that shows it as written, in an element or a quoted attribute; XML reads it the same. */
+export const escapeHtml = (text) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
@@ -33,21 +34,21 @@ export function inline(text, inLink = false) {
   const kept = []
   const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`
   const marked = text.replace(TOKENS, (whole, ticks, code, escaped, alt, src, label, href, bare) => {
-    if (code !== undefined) return keep(`<code>${escape(code.trim() || code)}</code>`)
-    if (escaped) return keep(escape(escaped))
+    if (code !== undefined) return keep(`<code>${escapeHtml(code.trim() || code)}</code>`)
+    if (escaped) return keep(escapeHtml(escaped))
     if (src !== undefined) {
       const url = address(src)
-      return url ? keep(`<img src="${escape(url)}" alt="${escape(alt)}" style="max-width:100%">`) : keep(escape(whole))
+      return url ? keep(`<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="max-width:100%">`) : keep(escapeHtml(whole))
     }
     // A link's words are no link of their own, which would nest one <a> in another.
-    if (inLink && (label !== undefined || bare)) return keep(escape(whole))
+    if (inLink && (label !== undefined || bare)) return keep(escapeHtml(whole))
     if (label !== undefined) {
       const url = address(href)
-      return url ? keep(`<a href="${escape(url)}">${inline(label, true)}</a>`) : keep(escape(whole))
+      return url ? keep(`<a href="${escapeHtml(url)}">${inline(label, true)}</a>`) : keep(escapeHtml(whole))
     }
-    return keep(`<a href="${escape(bare)}">${escape(bare)}</a>`)
+    return keep(`<a href="${escapeHtml(bare)}">${escapeHtml(bare)}</a>`)
   })
-  return escape(marked)
+  return escapeHtml(marked)
     .replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g, '<em><strong>$1</strong></em>')
     .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '<strong>$2</strong>')
     .replace(/\*(?=[^\s*])([^*]*?[^\s*])\*/g, '<em>$1</em>')

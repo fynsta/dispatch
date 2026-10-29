@@ -22,6 +22,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
+import { escapeHtml as escape } from '../../server/mail/markdown.js'
 
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
@@ -31,8 +32,6 @@ const fetched = new Set()
 // The paths under /web asked for, in order.
 const requested = []
 const base = `http://127.0.0.1:${port}`
-
-const escape = (text = '') => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
 const articleOf = (item) => item.html ?? paragraphs(item.text)
 const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)

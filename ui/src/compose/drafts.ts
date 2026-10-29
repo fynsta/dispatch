@@ -1,4 +1,5 @@
 import { addressIn, isAddress } from '../../../server/mail/addresses.js'
+import { escapeHtml as escape } from '../../../server/mail/markdown.js'
 import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from '../api'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
@@ -106,7 +107,6 @@ const PREFIXES = { 'Re:': 'Re|AW|Antw|Antwort|SV|R', 'Fwd:': 'Fwd|Fw|WG|TR' }
 const prefixed = (prefix: keyof typeof PREFIXES, subject: string) =>
   new RegExp(`^\\s*(?:${PREFIXES[prefix]})\\s*(?:\\[\\d+\\])?\\s*:`, 'i').test(subject) ? subject : `${prefix} ${subject}`
 const when = (message: Message) => new Date(message.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** What is inside a message's <body>, without the <head> whose styles would reach beyond the quote. */
 const bodyOf = (html: string) => (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')).replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, '')
 const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'

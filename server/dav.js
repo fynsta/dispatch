@@ -106,7 +106,7 @@ export const textOf = (value) => String((value && typeof value === 'object' ? va
 export const xml = (body) => `<?xml version="1.0" encoding="utf-8"?>\n${body}`
 export const hrefOf = (value) => (typeof value === 'object' ? [value?.href].flat()[0] : value) ?? null
 export const absolute = (href, base) => new URL(href, base).href
-export const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export { escapeHtml as escape } from './mail/markdown.js'
 /** The privileges a response's current-user-privilege-set names, by their local names. */
 export const privilegesOf = (props) => (props['current-user-privilege-set']?.privilege ?? []).flatMap((p) => Object.keys(Object(p)))
 /** Whether a collection may be written to: when the server names no privileges, it is taken to. */
