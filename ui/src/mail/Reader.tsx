@@ -1,8 +1,9 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
-import { displayName, FEEDS, pictureUrl, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
+import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
 import { ConversationAsk } from '../ai/ConversationAsk'
 import { SuggestedTasks } from '../ai/SuggestedTasks'
+import { Avatar } from '../components/Avatar'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
 import type { Bodies } from './bodies'
@@ -627,31 +628,6 @@ export function SignedMark({ summary, bodies, version }: { summary: Summary; bod
   return (
     <span className="signed-mark" role="img" title={label} aria-label={label}>
       <ShieldCheck size={13} />
-    </span>
-  )
-}
-
-/** A hue of its own for a person or a domain, from its address or name. */
-export const hueFor = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
-
-// Addresses the server had no picture for, and when: most people have none, and every list that shows them would ask again.
-const noPicture = new Map<string, number>()
-const NO_PICTURE_FOR = 10 * 60_000
-/** Asks for every picture again, as after signing in lets the server know more. */
-export const forgetMissingPictures = () => noPicture.clear()
-
-/** The person's initials on their colour, covered by their picture once it has loaded, if they have one. */
-export function Avatar({ person, small, large }: { person: Person; small?: boolean; large?: boolean }) {
-  const name = displayName(person)
-  const initials = name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
-  const hue = hueFor(person.address ?? name)
-  const address = person.address
-  const picture = address && Date.now() - (noPicture.get(address) ?? -Infinity) > NO_PICTURE_FOR && pictureUrl(address)
-  const [loaded, setLoaded] = useState<string>()
-  return (
-    <span className={`avatar${small ? ' small' : ''}${large ? ' large' : ''}`} style={{ '--hue': hue } as CSSProperties}>
-      {initials}
-      {picture && <img src={picture} alt="" className={loaded === picture ? 'loaded' : undefined} onLoad={() => setLoaded(picture)} onError={() => address && noPicture.set(address, Date.now())} />}
     </span>
   )
 }

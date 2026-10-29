@@ -10,7 +10,7 @@ import { titled, useKey } from '../keys'
 import { mac } from '../platform'
 import { useAppearance } from './appearance'
 import { FeedIcon } from '../settings/Feeds'
-import { Avatar } from './Reader'
+import { Avatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 
 type Props = {

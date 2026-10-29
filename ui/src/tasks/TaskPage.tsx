@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { taskFileUrl, type Account, type Task, type TaskFile, type TaskList, type TaskMail } from '../api'
 import { Editor } from '../compose/Editor'
 import { carriesFiles } from '../compose/Composer'
-import { Avatar } from '../mail/Reader'
+import { Avatar } from '../components/Avatar'
 import { Action } from '../mail/Toolbar'
 import { size } from '../mail/reading'
 import { locale, t, tn } from '../i18n'

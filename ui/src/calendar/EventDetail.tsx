@@ -4,6 +4,7 @@ import { call, type CalendarEvent } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
 import type { EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
+import { initialsOf } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { named } from '../components/Palette'
 import { HeadActions } from '../components/SectionHead'
@@ -183,18 +184,6 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson }: 
     </aside>
   )
 }
-
-/** Up to two initials of a name, or an address's first letter. */
-export const initialsOf = (name: string) =>
-  (name.includes('@')
-    ? name[0]
-    : name
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join('')
-  ).toUpperCase()
 
 /**
  * What to do with an event, as a right-click on it offers: open it, edit, duplicate or delete it, join its meeting, and
