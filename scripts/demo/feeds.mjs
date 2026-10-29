@@ -6,7 +6,8 @@
 // A feed is at /<n>/feed.xml (n from 0, in the seed's order), its site at /<n>/ and its items' pages at /<n>/<i>.
 // Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
 // One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
-// followed anew shows only its newest few.
+// followed anew shows only its newest few. A number of times in place of true leaves it out that many times
+// (feed-arrivals.seed.json).
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
 // Daring Fireball's does.
@@ -27,8 +28,9 @@ import { escapeHtml as escape } from '../../server/mail/markdown.js'
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
 const started = Date.now()
-// The feeds fetched before, which list their `later` items now.
-const fetched = new Set()
+// How many times each feed was fetched before, which lists its `later` items once they have been waited out.
+const fetched = new Map()
+const listed = (n) => (item) => !item.later || (fetched.get(n) ?? 0) >= Number(item.later)
 // The paths under /web asked for, in order.
 const requested = []
 const base = `http://127.0.0.1:${port}`
@@ -43,7 +45,7 @@ function rss(feed, n) {
   <link>${base}/${n}/</link>
   <description>${escape(feed.description ?? feed.title)}</description>
 ${feed.items
-  .filter((item) => !item.later || fetched.has(n))
+  .filter(listed(n))
   .map(
     (item) => `  <item>
     <title>${escape(item.title)}</title>
@@ -66,12 +68,12 @@ ${feed.items
 }
 
 function atom(feed, n) {
-  const listed = feed.items.filter((item) => !item.later || fetched.has(n))
+  const shown = feed.items.filter(listed(n))
   return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${escape(feed.title)}</title>
   <link rel="alternate" type="text/html" href="${base}/${n}/"/>
-${listed
+${shown
   .map((item) => {
     const own = `${base}/${n}/${feed.items.indexOf(item)}`
     const links = item.linked
@@ -150,7 +152,7 @@ createServer((req, res) => {
   if (rest === 'feed.xml') {
     const linked = feed.items.some((item) => item.linked)
     const body = linked ? atom(feed, n) : rss(feed, n)
-    fetched.add(n)
+    fetched.set(n, (fetched.get(n) ?? 0) + 1)
     return send(linked ? 'application/atom+xml' : 'application/rss+xml', body)
   }
   const [, i] = rest.match(/^(\d+)\/linked$/) ?? []

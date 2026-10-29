@@ -343,20 +343,20 @@ function Main() {
     else if (list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view, accounts, settings.feeds])
 
-  // New mail every minute, without moving the list under the reader, unless the list shows beside it; the server's events
-  // bring it sooner where the host allows.
+  // New mail every minute, while reading too, which stays on what it reads; the server's events bring it sooner where the
+  // host allows.
   useEffect(() => {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if ((!reading || listKept) && !search) load('merge')
+      if (!search) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
+  }, [search, load, refreshUnread, refreshScheduled])
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    setSafetyVersion, listKept, openMail, calendar, tasks, inboxFor, people, booking,
+    setSafetyVersion, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
@@ -571,7 +571,8 @@ function Main() {
   /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
   async function refresh() {
     if (inFeeds) await call('POST /api/feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
-    load()
+    // Reading, what is read stays open, and in Unread what was read before it stays for J and K.
+    load(reading ? 'merge' : 'replace')
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
   }

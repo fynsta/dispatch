@@ -117,6 +117,9 @@ export function useMailList() {
   const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, threads.length - 1))
   if (found >= 0) lastIndex.current = found
   const openThread = reading && found >= 0 ? threads[found] : null
+  // The conversation read stays listed as the list refreshes, though what was done to it elsewhere would take it out.
+  const read = useRef<Thread | null>(null)
+  read.current = openThread
   // Only once it has been looked up for the open thread: the one before would show, and load, in its place until then.
   const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
   const current = openThread ?? threads[index]
@@ -146,6 +149,8 @@ export function useMailList() {
       setLoading(true)
       // Once the copy's pages of a search have loaded, the next is of what the servers find in older mail.
       const deep = mode === 'more' && !cursor.current && deeperCursor.current
+      // Oldest first, once the list has loaded to its end, what is new comes there: the newest page is the one refreshed.
+      const newestEnd = mode === 'merge' && oldestOnTop && !cursor.current
       const shown = (list: Summary[], m: Summary) => list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId))
       const counted = () => {
         setHasMore(Boolean(cursor.current || deeperCursor.current))
@@ -158,7 +163,7 @@ export function useMailList() {
           role: view.role,
           split: view.split,
           q: search || undefined,
-          order: oldestOnTop ? 'oldest' : undefined,
+          order: oldestOnTop && !newestEnd ? 'oldest' : undefined,
           deep: deep ? '1' : undefined,
           cursor: deep ? JSON.stringify(deeperCursor.current) : mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
         })
@@ -178,7 +183,8 @@ export function useMailList() {
           // In the feeds' Unread, what was read while it shows stays until it is shown again, rather than leaving under the user.
           const readStays = view.account === FEEDS && view.folder === 'unread'
           const last = page.messages.at(-1)
-          const stays = (m: Summary) => (last && byOrder(last, m) < 0) || (readStays && m.seen)
+          const below = newestEnd ? newestFirst : byOrder
+          const stays = (m: Summary) => (last && below(last, m) < 0) || (readStays && m.seen) || read.current?.messages.some((o) => o.id === m.id)
           return [...page.messages, ...list.filter((m) => stays(m) && !page.messages.some((p) => p.id === m.id))].sort(byOrder)
         })
         if (deep) {

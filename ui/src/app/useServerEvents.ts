@@ -24,7 +24,7 @@ export type ServerEvent = Event<Draft>
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    setSafetyVersion, listKept, openMail, calendar, tasks, inboxFor, people, booking,
+    setSafetyVersion, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
   const { viewRole, search, setSearch, setSearchText, setView } = useView()
@@ -40,7 +40,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     askGroupAddressesAgain()
     // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
     if (reading) setConversationAsked((n) => n + 1)
-    if ((!reading || listKept) && !search) load('merge')
+    if (!search) load('merge')
   }
   // Back after the stream dropped, as after sleep or the server restarting: what changed meanwhile was told no one.
   const catchUp = useRef(() => {})
@@ -152,7 +152,6 @@ export type UseServerEventsScope = {
   openWindow: ReturnType<typeof useCompose>['openWindow']
   send: ReturnType<typeof useCompose>['send']
   setSafetyVersion: React.Dispatch<React.SetStateAction<number>>
-  listKept: boolean
   openMail: (messageId: string, accountId?: string, split?: string) => void
   calendar: ReturnType<typeof useCalendar>
   tasks: ReturnType<typeof useTasks>

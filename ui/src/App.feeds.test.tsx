@@ -167,6 +167,65 @@ describe('feeds', () => {
     await waitFor(() => expect(subjects()).toEqual(['Post 4']))
   })
 
+  it('lists what comes while an item is read, which stays open', async () => {
+    const server = inbox()
+    server.settings.feeds = true
+    server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
+    for (let i = 1; i <= 3; i++) server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: `Post ${i}`, from: blog, to: [], feed: 'f1', link: `https://blog.example/${i}`, date: day(10 + i) }))
+    await start(server)
+    openFeed('Unread')
+    await waitFor(() => expect(subjects()).toEqual(['Post 3', 'Post 2', 'Post 1']))
+    press('o')
+    press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument())
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 4', from: blog, to: [], feed: 'f1', link: 'https://blog.example/4', date: day(14) }))
+    emit({ type: 'mail', accountId: 'feeds' })
+    await waitFor(() => expect(screen.getByText('3 of 4')).toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument()
+    press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
+  })
+
+  it('keeps the item read open in Unread on Refresh, with what was read before it', async () => {
+    const server = inbox()
+    server.settings.feeds = true
+    server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
+    for (let i = 1; i <= 3; i++) server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: `Post ${i}`, from: blog, to: [], feed: 'f1', link: `https://blog.example/${i}`, date: day(10 + i) }))
+    await start(server)
+    openFeed('Unread')
+    await waitFor(() => expect(subjects()).toEqual(['Post 3', 'Post 2', 'Post 1']))
+    press('o')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 3' })).toBeInTheDocument())
+    press('j')
+    await waitFor(() => expect(server.mail.filter((m) => m.accountId === 'feeds' && m.seen).map((m) => m.subject)).toEqual(['Post 2', 'Post 3']))
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'refresh{Enter}')
+    await waitFor(() => expect(server.requests('POST feeds/refresh')).toHaveLength(1))
+    await waitFor(() => expect(server.requests('GET messages').at(-1)?.params?.get('folder')).toBe('unread'))
+    expect(screen.getByRole('heading', { name: 'Post 2' })).toBeInTheDocument()
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+  })
+
+  it('lists what comes at the end of a feed oldest first, read to its end, for J to go on to', async () => {
+    const server = longFeed()
+    server.settings.feedOrder = 'oldest'
+    await start(server)
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()[0]).toBe('Post 1'))
+    press('o')
+    for (let n = 2; n <= 68; n++) {
+      press('j')
+      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 68`))
+    }
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 68' })).toBeInTheDocument())
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 69', from: blog, to: [], feed: 'f1', link: 'https://blog.example/69', date: new Date(Date.UTC(2026, 0, 1, 69)).toISOString() }))
+    emit({ type: 'mail', accountId: 'feeds' })
+    await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent('68 of 69'))
+    press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 69' })).toBeInTheDocument())
+  })
+
   it('lists feeds oldest first, as Settings or ⌘K have it, and mail as it was', async () => {
     const server = longFeed()
     await start(server)

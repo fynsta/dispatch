@@ -1,0 +1,55 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 90
+    }
+  ],
+  "settings": { "feedOrder": "oldest" },
+  "feeds": [
+    {
+      "title": "Build Notes",
+      "items": [
+        {
+          "title": "#5: Shipping on Fridays",
+          "author": "Build Notes",
+          "minutesAgo": 5,
+          "text": "Post 5 of a daily log.\n\nShipping on Fridays: why we stopped being afraid of it, and what we check first.\n\nThanks for reading.",
+          "later": 2
+        },
+        {
+          "title": "#4: A week without notifications",
+          "author": "Build Notes",
+          "minutesAgo": 10,
+          "text": "Post 4 of a daily log.\n\nA week without notifications: what we missed, and what we didn't.\n\nThanks for reading.",
+          "later": 2
+        },
+        {
+          "title": "#3: Design reviews that work",
+          "author": "Build Notes",
+          "minutesAgo": 180,
+          "text": "Post 3 of a daily log.\n\nDesign reviews that work: short, written down, and with one person deciding.\n\nThanks for reading."
+        },
+        {
+          "title": "#2: Small teams, big releases",
+          "author": "Build Notes",
+          "minutesAgo": 360,
+          "text": "Post 2 of a daily log.\n\nSmall teams, big releases: a few short paragraphs on what happened this week.\n\nThanks for reading."
+        },
+        {
+          "title": "#1: Hello",
+          "author": "Build Notes",
+          "minutesAgo": 720,
+          "text": "Post 1 of a daily log.\n\nWhy we write this, and what comes next.\n\nThanks for reading."
+        }
+      ]
+    }
+  ]
+}
