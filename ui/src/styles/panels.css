@@ -272,12 +272,6 @@
   color: var(--faint);
 }
 
-.avatar.large {
-  width: 64px;
-  height: 64px;
-  font-size: var(--title);
-}
-
 /* Their picture, name and address, as an event's title and time. */
 .person-head .profile {
   display: block;
