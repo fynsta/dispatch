@@ -3,13 +3,13 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
-  const rows = () => [...document.querySelectorAll('.row.contact strong')].map((s) => s.textContent)
+  const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
   // The backend keeps real time while the page runs faster: wait for what it does by what shows.
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1200)
 
   await say('Your Google labels are groups to write to', 1800)

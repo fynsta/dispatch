@@ -6,13 +6,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   const input = (label) => [...document.querySelectorAll('.address-book-form label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
   const button = (text) => [...document.querySelectorAll('.address-books button')].find((b) => b.textContent.trim().startsWith(text))
   const books = () => [...document.querySelectorAll('.address-books .feed-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
-  const contacts = () => [...document.querySelectorAll('.row.contact')].map((r) => `${r.querySelector('strong').textContent} (${r.querySelector('.date').textContent})`)
+  const contacts = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent} (${r.querySelector('.date').textContent})`)
   const panel = () => [$('aside.person h2')?.textContent, $('aside.person .organization, aside.person .org, aside.person .work')?.textContent].filter(Boolean).join(' · ')
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}; shown: ${$('.address-books .error')?.textContent ?? 'no error'}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 2)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
 
   await say('⌘K → Address books', 1000)

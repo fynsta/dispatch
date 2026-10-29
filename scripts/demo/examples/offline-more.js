@@ -2,7 +2,7 @@
 // snoozing, muting and making and renaming a folder wait with the rest, and are done once the servers are back.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, row, network }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const toast = () => $('[role=status]')?.textContent?.trim() || $('.toast')?.textContent?.trim() || 'no toast'
   const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())

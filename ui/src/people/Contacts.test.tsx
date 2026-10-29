@@ -60,14 +60,14 @@ async function start(settings = {}, accounts = [me], routes: (server: FakeServer
   routes(server)
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
   return server
 }
 
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const panel = () => document.querySelector<HTMLElement>('aside.person')
 const shown = () => panel()?.querySelector('h2')?.textContent
-const rows = () => [...document.querySelectorAll('.row.contact strong')].map((s) => s.textContent)
+const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
 const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
 async function openContacts() {
   fireEvent.click(screen.getByRole('button', { name: /^People/ }))
@@ -81,7 +81,7 @@ describe('contacts', () => {
     const server = await start()
     await openContacts()
     expect(document.querySelector('.section-rail [aria-current]')?.textContent).toBe('People')
-    expect(document.querySelector('.row.contact .place')?.textContent).toBe('Product Lead · Acme GmbH')
+    expect(document.querySelector('.list-row.contact .place')?.textContent).toBe('Product Lead · Acme GmbH')
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     expect(panel()).toHaveClass('always')
     press('j')
@@ -165,7 +165,7 @@ describe('contacts', () => {
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('hello')
     expect(document.querySelector('.contacts')).toBeNull()
-    await waitFor(() => expect([...document.querySelectorAll('.row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
+    await waitFor(() => expect([...document.querySelectorAll('.list-row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
   })
 })
 
@@ -245,7 +245,7 @@ describe('groups', () => {
     })
     await openContacts()
     // Ben, in Family, can go in Board.
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     // In a menu opened on him, it is plain whom it is for.
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add to group…' }))
     const field = await screen.findByPlaceholderText('Add to group…')
@@ -255,7 +255,7 @@ describe('groups', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Board' }))
     await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
 
@@ -315,7 +315,7 @@ describe('what can be done with someone', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await start()
     await openContacts()
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[2], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[2], { clientX: 300, clientY: 200 })
     expect(menu()[0]).toBe('Write a message')
     expect(shown()).toBe('Zoë Quiet')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
@@ -323,7 +323,7 @@ describe('what can be done with someone', () => {
 
     press('g')
     press('i')
-    await waitFor(() => expect(document.querySelector('.row:not(.contact)')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('.list-row:not(.contact)')).toBeTruthy())
     press('Enter')
     await waitFor(() => expect(document.querySelector('.reader .meta strong')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.reader .meta strong')!)
@@ -340,17 +340,17 @@ describe('saving someone to contacts', () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[2], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[2], { clientX: 300, clientY: 200 })
     // Zoë is saved already.
     expect(menu()).not.toContain('Save to contacts')
     fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
 
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Saved Anna Schmidt to .*contacts/))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a1', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
     // Saved, it isn't offered again.
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     expect(menu()).not.toContain('Save to contacts')
   })
 
@@ -358,7 +358,7 @@ describe('saving someone to contacts', () => {
     const server = await start({}, [me, work, home])
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     const choices = [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
     expect(choices).toHaveLength(2)
@@ -375,7 +375,7 @@ describe('saving someone to contacts', () => {
     })
     server.on('POST oauth', () => ({ state: 's1' }))
     await openContacts()
-    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     const sheet = await screen.findByRole('dialog', { name: 'Save Ben Okafor to contacts' })
     expect(sheet.textContent).toContain('Google hasn’t allowed Dispatch to add to this account’s contacts.')
@@ -411,7 +411,7 @@ describe('a new contact', () => {
     expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a2', address: 'lea@vogel.example', name: 'Lea Vogel', organization: 'Vogel & Co' })
     expect(screen.queryByRole('dialog', { name: 'New contact' })).toBeNull()
     expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lea Vogel'])
-    await waitFor(() => expect(document.querySelector('.row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
+    await waitFor(() => expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
   })
 
   it('takes an address typed in the find field as the address, and shows what went wrong in the sheet', async () => {
@@ -488,15 +488,15 @@ describe('address books', () => {
     fireEvent.change(findField(), { target: { value: 'kra' } })
     await waitFor(() => expect(rows()).toEqual(['Lena Kraus']))
     expect(server.requests('GET directory').at(-1)!.params.get('q')).toBe('kra')
-    expect(document.querySelector('.row.contact .place')?.textContent).toBe('Engineer · Example GmbH')
-    expect(document.querySelector('.row.contact .date')?.textContent).toBe('Directory')
+    expect(document.querySelector('.list-row.contact .place')?.textContent).toBe('Engineer · Example GmbH')
+    expect(document.querySelector('.list-row.contact .date')?.textContent).toBe('Directory')
 
-    fireEvent.contextMenu(document.querySelector('.row.contact')!, { clientX: 300, clientY: 200 })
+    fireEvent.contextMenu(document.querySelector('.list-row.contact')!, { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
     expect(server.requests('POST contacts/save')[0].body).toEqual({ bookId: 'b2', address: 'lena@example.com', name: 'Lena Kraus', organization: 'Example GmbH' })
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lena Kraus to me@icloud.com'))
-    expect(document.querySelector('.row.contact .date')?.textContent).toBe('Saved')
+    expect(document.querySelector('.list-row.contact .date')?.textContent).toBe('Saved')
   })
 
   it('asks the directories nothing without one', async () => {

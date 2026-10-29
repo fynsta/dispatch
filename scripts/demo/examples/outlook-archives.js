@@ -5,7 +5,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
   const title = () => $('header h1')?.textContent ?? ''
-  const subjects = () => [...document.querySelectorAll('.row')].map((r) => r.querySelector('.subject')?.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent)
   const sidebarNames = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
   const until = async (check, what, timeout = 30000) => {
@@ -134,7 +134,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   await until(() => subjects().length > 3, 'TW-Commercial Group')
   seen.push(`TW-Commercial Group: ${subjects().length} conversations, first ${subjects()[0]}`)
   await sleep(600)
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes("New OBA's")))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes("New OBA's")))
   await until(() => document.querySelector('.conversation .message'), "New OBA's open")
   await sleep(500)
   seen.push(`attachments: ${document.querySelectorAll('.conversation .attachments a, .conversation .file').length}`)
@@ -157,13 +157,13 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act, fileOf }) => {
   await say('Read, unread and flagged as they were in Outlook', 2600)
   await click(folderItem('Clients'))
   await until(() => subjects().includes('Contract signed'), 'Clients')
-  seen.push(`Clients: ${subjects().join(' | ')}; starred ${[...document.querySelectorAll('.row')].filter((r) => r.querySelector('.star')).length}`)
+  seen.push(`Clients: ${subjects().join(' | ')}; starred ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.star')).length}`)
   await sleep(1500)
 
   await say('And out: a conversation dragged from the list carries itself as a file for the Finder')
   await click(folderItem('Inbox'))
   await until(() => subjects().some((s) => s?.includes('Team offsite')), 'the inbox')
-  const row = [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Q3 numbers'))
+  const row = [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Q3 numbers'))
   // The row shown leaving the window, as it would for the Finder; the drop there is the Mac's, which no window shows here.
   await act(async () => {
     const from = row.getBoundingClientRect()

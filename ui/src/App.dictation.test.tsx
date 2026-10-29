@@ -23,7 +23,7 @@ async function start(settings = { voice }) {
   server.settings = settings
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
   return server
 }
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })

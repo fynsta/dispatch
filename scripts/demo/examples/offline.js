@@ -2,7 +2,7 @@
 // and goes, in order, once they are back; mail sent offline goes then too.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, network }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const signSays = () => sign()?.getAttribute('aria-label') ?? 'no sign'
   const toast = () => $('.toast')?.textContent ?? 'no toast'
@@ -34,7 +34,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, netw
 
   await say('Mail on this Mac still opens, from the copy')
   for (let i = 0; i < 5; i++) await press('J', () => keydown(document.body, 'j'))
-  seen.push(`selected: ${$('.row[data-selected] .subject')?.textContent}`)
+  seen.push(`selected: ${$('.list-row[data-selected] .subject')?.textContent}`)
   await press('↵', () => keydown(document.body, 'Enter'))
   await until(() => $('.reader .plain'))
   seen.push(`reading: ${$('.reader h1, .reader h2')?.textContent}: ${$('.reader .plain').textContent.slice(0, 40)}`)

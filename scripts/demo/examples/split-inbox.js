@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, typeIn, click, button }) => {
   const seen = []
   const tabs = () => [...document.querySelectorAll('.splits [role=tab]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent}`).join(' | ')
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const tab = (name) => [...document.querySelectorAll('.splits [role=tab]')].find((t) => t.textContent.startsWith(name))
   const meta = (n) => () => keydown(document.body, String(n), { metaKey: true, code: `Digit${n}` })
 

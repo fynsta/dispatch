@@ -7,8 +7,8 @@ async ({ sleep, $, say, press, keydown, click, drag }) => {
   const edge = (what) => $(`[role=separator][aria-label="Resize the ${what}"]`)
   const width = (selector) => $(selector)?.offsetWidth
   const rows = () => {
-    const all = [...document.querySelectorAll('.list .row')]
-    return `${all.length} rows, ${all[0]?.offsetHeight}px high, ${document.querySelectorAll('.list .row .avatar').length} pictures`
+    const all = [...document.querySelectorAll('.list .list-row')]
+    return `${all.length} rows, ${all[0]?.offsetHeight}px high, ${document.querySelectorAll('.list .list-row .avatar').length} pictures`
   }
   const layout = () => {
     const list = $('.listed')

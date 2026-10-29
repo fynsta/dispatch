@@ -4,7 +4,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const search = () => $('form.search input')
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(' | ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   const suggestions = () => [...document.querySelectorAll('.search-saved [role=option] .name')].map((o) => o.textContent).join(', ') || 'none'
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const enter = () => press('↵', () => keyHere('Enter'))

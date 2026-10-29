@@ -3,7 +3,7 @@
 async ({ sleep, $, say, click, pointAt, row }) => {
   const seen = []
   const names = () => [...document.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent)
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const menu = () => [...document.querySelectorAll('.context-menu:not(.leaving) [role=menuitem], .context-menu:not(.leaving) button')].map((b) => b.textContent.trim())
   async function until(what, ready, ms = 10000) {

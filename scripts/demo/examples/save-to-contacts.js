@@ -8,12 +8,12 @@ async ({ sleep, $, say, press, keydown, keyHere, click, consent, savedContacts }
   const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
-  const open = (subject) => click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes(subject)))
+  const open = (subject) => click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes(subject)))
   // The backend keeps real time while the page runs faster: wait for what it does by what shows.
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1200)
 
   await say('Anna wrote for the first time; she isn’t in your contacts', 1800)

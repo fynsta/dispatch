@@ -23,9 +23,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
     await until(() => $('.reader .body, .reader .secured, .reader .caution'))
     await sleep(900)
   }
-  await until(() => $('.row'))
+  await until(() => $('.list-row'))
   await sleep(1200)
-  seen.push(`inbox: ${[...document.querySelectorAll('.row .subject')].map((r) => r.textContent).join(', ')}`)
+  seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
   await say('Mila adds his PGP key, to open mail encrypted to him')
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))

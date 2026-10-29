@@ -13,8 +13,8 @@ async ({ sleep, $, say, click, pointAt }) => {
 
   for (let i = 0; i < 40 && !feedRow('Silver Bulletin'); i++) await sleep(250)
   await click(feedRow('Silver Bulletin'))
-  for (let i = 0; i < 40 && !$('.list .row'); i++) await sleep(250)
-  await click($('.list .row'))
+  for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)
+  await click($('.list .list-row'))
   for (let i = 0; i < 40 && !doc()?.getElementById('footnote-anchor-1'); i++) await sleep(250)
   await sleep(800)
   const mark = doc().getElementById('footnote-anchor-1')

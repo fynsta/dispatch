@@ -5,7 +5,7 @@ async ({ sleep, $, say, click, row, press, keydown }) => {
   const inToolbar = () => [...document.querySelectorAll('header.top button')].some((b) => /Unsubscribe/.test(b.getAttribute('aria-label') ?? b.textContent))
 
   for (let i = 0; i < 80 && !(row(/Team offsite/) && row(/Autumn sale/)); i++) await sleep(250)
-  seen.push(`rows: ${[...document.querySelectorAll('.row')].map((r) => r.textContent.slice(0, 40)).join(' | ')}`)
+  seen.push(`rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 40)).join(' | ')}`)
   await sleep(1500)
   await click(row(/Team offsite/))
   for (let i = 0; i < 40 && !$('.reader .who'); i++) await sleep(250)

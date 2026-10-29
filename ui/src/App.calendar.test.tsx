@@ -31,7 +31,7 @@ function withCalendar() {
 async function start(server = withCalendar()) {
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
   return server
 }
 
@@ -72,7 +72,7 @@ describe('the calendar', () => {
     const server = await start()
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    expect(document.querySelector('.row')).toBeNull()
+    expect(document.querySelector('.list-row')).toBeNull()
     expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true')
     // Tomorrow's Review is in this week unless today is the week's last day.
@@ -83,7 +83,7 @@ describe('the calendar', () => {
     expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
     fireEvent.click(railItem(/^Mail/))
     await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
-    expect(document.querySelector('.row')).toBeTruthy()
+    expect(document.querySelector('.list-row')).toBeTruthy()
   })
 
   it('opens the grid a little above the hour before now, or eight, so that hour’s label is not cut off', async () => {
@@ -101,7 +101,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     go('i')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
-    expect(document.querySelector('.row')).toBeTruthy()
+    expect(document.querySelector('.list-row')).toBeTruthy()
   })
 
   it('lists the agenda with ⌘4, as its button comes last, goes through events with J and K, and opens one with ↵', async () => {
@@ -302,7 +302,7 @@ describe('events in search', () => {
     await start(server)
     search('planning')
     const events = await screen.findByRole('region', { name: 'Events' })
-    await waitFor(() => expect(document.querySelector('.row')).toHaveTextContent('Lunch planning'))
+    await waitFor(() => expect(document.querySelector('.list-row')).toHaveTextContent('Lunch planning'))
     expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(3)
     fireEvent.click(within(events).getByRole('button', { name: 'Show 1 more' }))
     expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(4)

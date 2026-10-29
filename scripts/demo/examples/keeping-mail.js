@@ -2,7 +2,7 @@
 // back, and # in Trash asks before it deletes for good.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top, network }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const toast = () => $('.toast')?.textContent ?? 'no toast'
   const until = async (check, ms = 40000) => {
     for (let waited = 0; !check(); waited += 200) {

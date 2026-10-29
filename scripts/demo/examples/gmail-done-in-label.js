@@ -2,7 +2,7 @@
 // Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   async function until(what, ready, ms = 10000) {
@@ -19,7 +19,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   seen.push(`Work: ${subjects()}`)
   await press('E', () => keydown(document.body, 'e'))
   await sleep(1500)
-  seen.push(`after E: ${toast()}; Work shows: ${subjects() || 'nothing'}; selected: ${$('.row[data-selected] .subject')?.textContent ?? 'none'}`)
+  seen.push(`after E: ${toast()}; Work shows: ${subjects() || 'nothing'}; selected: ${$('.list-row[data-selected] .subject')?.textContent ?? 'none'}`)
   await say('It stays in Work’s list, and E goes on to the next…')
   await say('…but it has left the inbox')
   await click(sidebarRow('Inbox'))

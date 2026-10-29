@@ -20,7 +20,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await say('Star it from the menu')
   await click(item('Star'))
   seen.push(`menu after: ${$('.context-menu') ? 'open' : 'closed'}`)
-  seen.push(`starred: ${[...document.querySelectorAll('.row')].filter((r) => r.querySelector('.starred, [data-starred]')).length}`)
+  seen.push(`starred: ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.starred, [data-starred]')).length}`)
 
   await say('Empty space has no menu', 600)
   await rightClick($('.list'))
@@ -30,7 +30,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   keydown(document.body, 'x')
   keydown(document.body, 'j', { shiftKey: true })
   await sleep(600)
-  await rightClick(document.querySelector('.row[data-checked]'))
+  await rightClick(document.querySelector('.list-row[data-checked]'))
   seen.push(`menu on picked: ${items().join(' | ')}`)
   await sleep(1200)
   keydown($('.context-menu'), 'Escape')

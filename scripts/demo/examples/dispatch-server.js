@@ -40,7 +40,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, button, row, servers }) =
   await sleep(900)
   await click(item(/^Tomorrow/))
   await sleep(1400)
-  seen.push(`inbox after snoozing: ${[...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')}`)
+  seen.push(`inbox after snoozing: ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
 
   await openSection()
   await until(() => /1 snooze/.test(panel()))

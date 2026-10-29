@@ -2,7 +2,7 @@
 // Outlook account, which has no such folder. Run with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, row }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const go = (key) => press(`G ${key.toUpperCase()}`, () => (keydown(document.body, 'g'), keydown(document.body, key)))
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}: ${$('header h1')?.textContent}; ${subjects()}; ${$('[role=status]')?.textContent ?? ''}`)

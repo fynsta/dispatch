@@ -10,7 +10,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, row }) =
       .join(', ')
   const item = (name) => [...document.querySelectorAll('.palette-item')].find((i) => i.querySelector('span:not(.check)')?.textContent === name)
   const labelsOf = (re) => [...(row(re)?.querySelectorAll('.tag.label') ?? [])].map((t) => t.textContent).join(', ') || '(none)'
-  const list = () => [...document.querySelectorAll('.row')].map((r) => `${r.querySelector('.subject').textContent} [${[...r.querySelectorAll('.tag.label')].map((t) => t.textContent).join(', ')}]`).join('; ')
+  const list = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject').textContent} [${[...r.querySelectorAll('.tag.label')].map((t) => t.textContent).join(', ')}]`).join('; ')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const label = () => press('L', () => keydown(document.body, 'l'))

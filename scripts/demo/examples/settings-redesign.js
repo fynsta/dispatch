@@ -7,7 +7,7 @@ async ({ sleep, $, say, press, keydown, setValue, click, consent }) => {
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 2)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(800)
 
   await say('Settings, its sections in groups')

@@ -2,7 +2,7 @@
 // images stay blocked, offline as online.
 async ({ sleep, $, say, press, keydown, click, row, network }) => {
   const seen = []
-  const rows = () => `rows: ${[...document.querySelectorAll('.row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`
+  const rows = () => `rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`
   try {
     return await run()
   } catch (e) {
@@ -18,10 +18,10 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
     }
   }
 
-  await until(() => $('.row'))
+  await until(() => $('.list-row'))
   await sleep(1200)
   await say('Online, a message shows the images it carries itself', 2000)
-  seen.push(`rows: ${[...document.querySelectorAll('.row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`)
+  seen.push(`rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 50)).join(' | ')}`)
   if (!row(/Your table on Friday/)) return seen
   await click(row(/Your table on Friday/))
   await until(() => frame()?.contentDocument?.images?.length)
@@ -37,7 +37,7 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
   await say('Now the connection is gone', 1800)
   await network(false)
   await sleep(800)
-  seen.push(`rows offline: ${[...document.querySelectorAll('.row')].map((r) => r.textContent.slice(0, 40)).join(' | ')}`)
+  seen.push(`rows offline: ${[...document.querySelectorAll('.list-row')].map((r) => r.textContent.slice(0, 40)).join(' | ')}`)
   await say('This message was never opened here', 2200)
   if (!row(/Your trip to/)) return seen
   await click(row(/Your trip to/))

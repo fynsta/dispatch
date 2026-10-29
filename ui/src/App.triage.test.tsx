@@ -29,12 +29,12 @@ async function start(server = inbox()) {
   render(<App />)
   await waitFor(() => {
     expect(server.requests('GET messages')[0]?.result).toBeDefined()
-    expect(document.querySelector('.row, .empty')).toBeTruthy()
+    expect(document.querySelector('.list-row, .empty')).toBeTruthy()
   })
   return server
 }
 
-const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const toast = () => screen.getByRole('status')
 /** Searches for `text` as typed in the search field. */
@@ -126,7 +126,7 @@ describe('while the server does what was done', () => {
     const release = slow(server, 'POST flag')
     press('j')
     press('U', { shiftKey: true })
-    await waitFor(() => expect(document.querySelectorAll('.row.unread')).toHaveLength(1))
+    await waitFor(() => expect(document.querySelectorAll('.list-row.unread')).toHaveLength(1))
     expect(count()).toBe('1')
     release()
     await waitFor(() => expect(server.requests('GET unread').length).toBeGreaterThan(1))
@@ -139,9 +139,9 @@ describe('while the server does what was done', () => {
       throw new Refusal('me@example.com can’t be reached.')
     })
     press('s')
-    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(1)
     await waitFor(() => expect(toast()).toHaveTextContent('me@example.com can’t be reached.'))
-    await waitFor(() => expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(0))
+    await waitFor(() => expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(0))
     press('z')
     await waitFor(() => expect(toast()).toHaveTextContent('Nothing to undo'))
     expect(server.requests('POST flag')).toHaveLength(1)
@@ -171,12 +171,12 @@ describe('while the server does what was done', () => {
     const server = await start()
     const release = slow(server, 'POST flag')
     press('s')
-    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(1)
     await announced(server)
-    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(1)
     release()
     await new Promise((r) => setTimeout(r, 100))
-    expect(document.querySelectorAll('.row .star-slot .star')).toHaveLength(1)
+    expect(document.querySelectorAll('.list-row .star-slot .star')).toHaveLength(1)
   })
 })
 
@@ -212,7 +212,7 @@ describe('a folder another user shares to be read only', () => {
     press('m', { shiftKey: true })
     expect(toast()).toHaveTextContent('Mail others share with you can’t be muted.')
     expect(subjects()).toEqual(['Refund for order 1182'])
-    fireEvent.contextMenu(document.querySelector('.row')!)
+    fireEvent.contextMenu(document.querySelector('.list-row')!)
     const menu = screen.getByRole('menu')
     expect(within(menu).queryByText('Done')).toBeNull()
     expect(within(menu).queryByText('Delete')).toBeNull()
@@ -352,7 +352,7 @@ describe('labels', () => {
     return server
   }
   const labelsOf = (subject: string) =>
-    [...[...document.querySelectorAll('.row')].find((r) => r.querySelector('.subject')?.textContent === subject)!.querySelectorAll('.tag.label')].map((t) => t.textContent)
+    [...[...document.querySelectorAll('.list-row')].find((r) => r.querySelector('.subject')?.textContent === subject)!.querySelectorAll('.tag.label')].map((t) => t.textContent)
   const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('.check[data-on]') ? '✓' : '·'} ${i.querySelector('span:not(.check)')?.textContent}`)
 
   it('lists a Gmail account’s labels in the sidebar under Labels, each a tag in its color, and Gmail’s own folders apart', async () => {
@@ -425,12 +425,12 @@ describe('labels', () => {
     const server = labelled()
     server.mail.push(mail({ accountId: 'g1', folder: 'Work', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }))
     await start(server)
-    fireEvent.click(within(document.querySelector<HTMLElement>('.row .tags')!).getByRole('button', { name: 'Work' }))
+    fireEvent.click(within(document.querySelector<HTMLElement>('.list-row .tags')!).getByRole('button', { name: 'Work' }))
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Work'))
     await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon']))
     // In Work, the row shows no Work; read, the conversation does, and the click shows the list without it open.
     expect(labelsOf('Flights to Lisbon')).toEqual([])
-    fireEvent.click(document.querySelector('.row')!)
+    fireEvent.click(document.querySelector('.list-row')!)
     await waitFor(() => expect(document.querySelector('.page h1 .tag.label')).toBeTruthy())
     fireEvent.click(within(document.querySelector<HTMLElement>('.page h1')!).getByRole('button', { name: 'Work' }))
     await waitFor(() => expect(document.querySelector('.reader')).toBeNull())
@@ -445,7 +445,7 @@ describe('labels', () => {
     )
     const foldersOf = (subject: string) => server.mail.filter((m) => m.subject === subject).map((m) => m.folder).sort()
     await start(server)
-    const selected = () => document.querySelector('.row[data-selected] .subject')?.textContent
+    const selected = () => document.querySelector('.list-row[data-selected] .subject')?.textContent
     fireEvent.click([...document.querySelectorAll('nav.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === 'Work')!)
     await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon', 'Offsite']))
     expect(selected()).toBe('Flights to Lisbon')

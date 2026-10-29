@@ -29,7 +29,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, pointAt, row, field }) =>
   seen.push(`after: ${document.querySelectorAll('.context-menu').length} menus left`)
 
   await say('Near the window’s foot, it grows upward', 600)
-  await rightClick([...document.querySelectorAll('.row')].at(-1), innerHeight - 30)
+  await rightClick([...document.querySelectorAll('.list-row')].at(-1), innerHeight - 30)
   await press('Esc', () => keydown($('.context-menu'), 'Escape'))
   await sleep(800)
 

@@ -58,9 +58,9 @@ async ({ sleep, $, say, press, keydown, typeIn, click, nextWindow, showWindow, s
 
   await say('Drafts holds only the one kept', 1600)
   await click([...document.querySelectorAll('.sidebar a, .sidebar button, .sidebar [role=treeitem]')].find((e) => /^Drafts/.test(e.textContent.trim())))
-  await until(() => document.querySelectorAll('.row').length > 0, 6000)
+  await until(() => document.querySelectorAll('.list-row').length > 0, 6000)
   await sleep(2500)
-  seen.push(`Drafts: ${[...document.querySelectorAll('.row')].map((r) => r.querySelector('.subject')?.textContent ?? r.textContent.trim().slice(0, 60)).join(' | ')}`)
+  seen.push(`Drafts: ${[...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent ?? r.textContent.trim().slice(0, 60)).join(' | ')}`)
   await say('')
   return seen
 }

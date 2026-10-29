@@ -57,14 +57,14 @@ export async function start(server = inbox()) {
     expect(first?.result).toBeDefined()
     // The spinner at the list's foot says more pages are there, not that the first is still to come.
     expect(document.querySelector('.spinner:not(.end .spinner)')).toBeNull()
-    expect(first.result.messages.length ? document.querySelector('.row') : document.querySelector('.empty')).toBeTruthy()
+    expect(first.result.messages.length ? document.querySelector('.list-row') : document.querySelector('.empty')).toBeTruthy()
   })
   return server
 }
 
-export const rows = () => [...document.querySelectorAll<HTMLElement>('.row')]
+export const rows = () => [...document.querySelectorAll<HTMLElement>('.list-row')]
 export const subjects = () => rows().map((r) => r.querySelector('.subject')!.textContent)
-export const selected = () => document.querySelector('.row[data-selected] .subject')?.textContent
+export const selected = () => document.querySelector('.list-row[data-selected] .subject')?.textContent
 export const picked = () => parseInt(document.querySelector('.picked')?.textContent ?? '0')
 export const toast = () => screen.getByRole('status')
 /** The head's title, without what it shows in muted words after it. */

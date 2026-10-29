@@ -4,7 +4,7 @@
 async ({ sleep, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  const row = (subject) => [...document.querySelectorAll('.list .row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
+  const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const frame = () => document.querySelector('.reader iframe')?.contentDocument
   const open = async (feed, subject, ready) => {
     await click(feedRow(feed))

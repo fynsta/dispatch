@@ -4,7 +4,7 @@ async ({ sleep, $, say, press, keydown, row }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const title = () => document.title
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   const empty = () => $('.empty')?.textContent?.trim() ?? ''
   const go = (key) => press(`G ${key.toUpperCase()}`, () => (keydown(document.body, 'g'), keydown(document.body, key)))
 

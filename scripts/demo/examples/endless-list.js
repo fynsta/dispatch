@@ -2,7 +2,7 @@
 // count beside an open conversation is of the whole inbox, not of what has loaded.
 async ({ sleep, $, say, press, keydown, click, row, act }) => {
   const seen = []
-  const rows = () => document.querySelectorAll('.list .row').length
+  const rows = () => document.querySelectorAll('.list .list-row').length
   const position = () => $('.position')?.textContent.trim() ?? 'none'
   const scroller = () => $('.list').closest('main')
   // The spinner at the list's end, where the user can see it.

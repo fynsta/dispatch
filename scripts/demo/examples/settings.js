@@ -8,7 +8,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
   const look = () => {
     const { theme = 'system', text = 'medium', density = 'comfortable' } = document.documentElement.dataset
-    return `${theme}, ${text} text, ${density} rows, rows ${document.querySelector('.row')?.offsetHeight}px high`
+    return `${theme}, ${text} text, ${density} rows, rows ${document.querySelector('.list-row')?.offsetHeight}px high`
   }
 
   await say('Settings, in one window', 1600)

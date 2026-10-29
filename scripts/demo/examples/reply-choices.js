@@ -16,7 +16,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
     await sleep(900)
     return $('.composer .quoted iframe').contentDocument.body.textContent.replace(/\s+/g, ' ').trim()
   }
-  const subjects = () => [...document.querySelectorAll('.row')].map((r) => r.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.textContent)
   const send = async () => {
     await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
     await sleep(6500)

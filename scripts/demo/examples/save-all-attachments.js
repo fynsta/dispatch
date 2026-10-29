@@ -12,7 +12,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
     await until('the files to be saved', () => /^Saved/.test(toast()))
     seen.push(`toast: ${toast()}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1000)
 
   await say('Save all attachments at once', 1800)

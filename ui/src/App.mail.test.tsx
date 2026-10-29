@@ -453,7 +453,7 @@ describe('snoozing', () => {
     await start(server)
     go('h')
     await waitFor(() => expect(subjects()).toEqual(['Call me back']))
-    expect(document.querySelector('.row .wakes')).toHaveTextContent(describeTime(at))
+    expect(document.querySelector('.list-row .wakes')).toHaveTextContent(describeTime(at))
 
     press('h')
     await userEvent.type(screen.getByPlaceholderText(/^Snooze until…/), 'tomorrow 9am{Enter}')
@@ -800,7 +800,7 @@ describe('import and export', () => {
     await start(server)
     const dragged = (subject: string) => {
       const data: Record<string, string> = {}
-      const row = screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.row')!
+      const row = screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.list-row')!
       fireEvent.dragStart(row, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), setDragImage: vi.fn(), effectAllowed: '' } })
       const [type, name, ...address] = data.DownloadURL.split(':')
       return { type, name, url: new URL(address.join(':')), handed: server.requests('POST mbox').at(-1)!.body }
@@ -999,7 +999,7 @@ describe('folders', () => {
     fireEvent.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: /Delete for good/ }))
     await toasted('Deleted 2 messages in Trash for good')
     expect(server.requests('POST folders/empty')[0].body).toEqual({ accountId: 'a1', path: 'Trash' })
-    await waitFor(() => expect(document.querySelector('.row')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.list-row')).toBeNull())
   })
 
   it('clears every account’s Trash from All accounts, warning in red first', async () => {
@@ -1053,7 +1053,7 @@ describe('folders', () => {
   it('moves conversations dragged onto a folder of their account, those picked together', async () => {
     const server = await start(twoAccounts())
     const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!
-    const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.row')!
+    const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.list-row')!
     const carrying = () => ({ dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
     fireEvent.dragStart(row('Home news'), carrying())
     // Not into another account's folder, nor the one it is in.

@@ -3,7 +3,7 @@
 async ({ sleep, say, click }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  const faces = () => [...document.querySelectorAll('.list .row')].map((r) => `${r.querySelector('.subject')?.textContent}: ${r.querySelector('.avatar img[src*="/api/feeds/"]') ? 'icon' : 'letters'}`)
+  const faces = () => [...document.querySelectorAll('.list .list-row')].map((r) => `${r.querySelector('.subject')?.textContent}: ${r.querySelector('.avatar img[src*="/api/feeds/"]') ? 'icon' : 'letters'}`)
 
   for (let i = 0; i < 40 && !feedRow('Daring Fireball'); i++) await sleep(250)
   // The icons are looked for as a feed is followed; give them a moment to be saved.

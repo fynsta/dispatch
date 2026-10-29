@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn }) => {
   const input = () => $('.palette-input input')
   const sidebarRow = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const unread = () => sidebarRow('Inbox')?.querySelector('.count')?.textContent ?? '0'
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join('; ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join('; ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const enter = () => press('↵', () => keyHere('Enter'))
   async function command(name) {

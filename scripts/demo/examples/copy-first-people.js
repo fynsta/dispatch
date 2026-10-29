@@ -3,7 +3,7 @@
 // is back.
 async ({ sleep, $, say, press, keydown, click, network }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sign = () => $('.offline-sign')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
   const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
@@ -18,13 +18,13 @@ async ({ sleep, $, say, press, keydown, click, network }) => {
   const toasts = new Set()
   new MutationObserver(() => toast() && toasts.add(toast())).observe(document.body, { subtree: true, childList: true, characterData: true })
 
-  await until('the inbox', () => $('.row'))
+  await until('the inbox', () => $('.list-row'))
   await sleep(1200)
   seen.push(`inbox: ${subjects().join(', ')}`)
 
   await say('The mail server goes away', 1800)
   await network(false)
-  const rowOf = (re) => [...document.querySelectorAll('.row')].find((r) => re.test(r.textContent))
+  const rowOf = (re) => [...document.querySelectorAll('.list-row')].find((r) => re.test(r.textContent))
   await until('“Q3 numbers”', () => rowOf(/Q3 numbers/))
   await say('E marks “Q3 numbers” done, offline')
   await click(rowOf(/Q3 numbers/))

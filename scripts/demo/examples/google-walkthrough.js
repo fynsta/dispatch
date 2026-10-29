@@ -137,7 +137,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
   // 3. https://mail.google.com/ : reading, organising and sending mail.
   await say('')
   await until('the inbox', () => row(/Northwind kickoff/))
-  seen.push(`inbox: ${texts('.row .subject').join('; ')}`)
+  seen.push(`inbox: ${texts('.list-row .subject').join('; ')}`)
   await mark(row(/Contract draft/), ['https://mail.google.com/'], 'Dispatch reads the account’s mail over IMAP, as any mail app does.', 4200)
   await click(row(/Contract draft/))
   await sleep(1200)

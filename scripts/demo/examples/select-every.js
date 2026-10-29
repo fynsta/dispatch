@@ -2,7 +2,7 @@
 // search, the bar's box picks all it finds, and E marks them done.
 async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   const seen = []
-  const rows = () => document.querySelectorAll('.row').length
+  const rows = () => document.querySelectorAll('.list-row').length
   const picked = () => $('.picked')?.textContent ?? 'none'
   // Until all have come, the bar says it is selecting them.
   const gathered = async () => {
@@ -29,7 +29,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   await sleep(500)
   await typeIn($('form.search input'), 'from:digest', 60)
   await press('↵', () => $('form.search input').form.requestSubmit())
-  for (let i = 0; i < 40 && !document.querySelector('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !document.querySelector('.list-row'); i++) await sleep(250)
   $('form.search input').blur()
   await sleep(1500)
   await click($('.pick-all'))

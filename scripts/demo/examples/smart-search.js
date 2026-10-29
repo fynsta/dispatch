@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, typeIn, setValue, click }) => {
   const seen = []
   const search = () => $('form.search input')
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(' | ') || 'none'
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ') || 'none'
   const events = () => [...document.querySelectorAll('section.found[aria-label="Events"] .found-row-what')].map((e) => e.textContent).join(' | ') || 'none'
   const submit = () => press('↵', () => search().form.requestSubmit())
   const until = async (test, timeout = 8000) => {

@@ -6,8 +6,8 @@ async ({ sleep, $, say, press, keydown, typeIn, click, savedContacts }) => {
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   const sheet = () => $('form.new-contact')
   const input = (label) => [...sheet().querySelectorAll('label')].find((l) => l.firstElementChild?.textContent === label)?.querySelector('input, select')
-  const names = () => [...document.querySelectorAll('.row.contact strong')].map((s) => s.textContent)
-  const picked = () => $('.row.contact[data-selected] strong')?.textContent
+  const names = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
+  const picked = () => $('.list-row.contact[data-selected] strong')?.textContent
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
@@ -18,7 +18,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, savedContacts }) => {
     select.dispatchEvent(new Event('change', { bubbles: true }))
     await sleep(500)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await sleep(1000)
 
   await say('People: everyone you have mail with, and your contacts')

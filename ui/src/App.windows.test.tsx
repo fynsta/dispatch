@@ -32,11 +32,11 @@ describe('a window opened at one thing', () => {
   it('shows nothing but its conversation, without the sidebar, the list or the way back, and closes with Esc', async () => {
     await start()
     expect(document.querySelector('.sidebar')).toBeNull()
-    expect(document.querySelector('.row')).toBeNull()
+    expect(document.querySelector('.list-row')).toBeNull()
     const close = vi.spyOn(window, 'close').mockImplementation(() => {})
     emit({ type: 'link', url: 'dispatch://message?id=numbers@test&account=me@example.com' })
     await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Quarterly numbers'))
-    expect(document.querySelector('.row')).toBeNull()
+    expect(document.querySelector('.list-row')).toBeNull()
     expect(document.querySelector('.sidebar')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()

@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, click, drag, pointAt }) => {
   const seen = []
   const edge = (what) => $(`[role=separator][aria-label="Resize the ${what}"]`)
   const folder = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
-  const row = (subject) => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.subject')?.textContent === subject)
+  const row = (subject) => [...document.querySelectorAll('.list-row')].find((r) => r.querySelector('.subject')?.textContent === subject)
   const fire = (el, type, dataTransfer) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }))
 
   await say('Drag the sidebar to the window’s edge and it hides; drag back before letting go, and it stays', 300)

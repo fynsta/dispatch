@@ -14,9 +14,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
     await until(() => $('.reader .files, .reader .plain, .reader iframe'))
     await sleep(700)
   }
-  await until(() => $('.row'))
+  await until(() => $('.list-row'))
   await sleep(1200)
-  seen.push(`inbox: ${[...document.querySelectorAll('.row .subject')].map((r) => r.textContent).join(', ')}`)
+  seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
   await say('An invoice from someone Mila has never written to', 2000)
   await open(/Your invoice for October/)

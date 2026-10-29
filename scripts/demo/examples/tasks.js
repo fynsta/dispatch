@@ -49,7 +49,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, row, button }) 
   await say('The conversation shows its task above it, to tick off right there', 2600)
   await press('U', () => keydown(body, 'u'))
   await sleep(800)
-  seen.push(`marked rows: ${[...document.querySelectorAll('.row .has-task')].map((n) => n.closest('.row').querySelector('.subject').textContent).join(' | ')}`)
+  seen.push(`marked rows: ${[...document.querySelectorAll('.list-row .has-task')].map((n) => n.closest('.list-row').querySelector('.subject').textContent).join(' | ')}`)
   await say('In the list, a check marks mail with an open task', 2400)
 
   await say('G then K shows all your tasks')

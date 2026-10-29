@@ -1,14 +1,14 @@
 // A conversation's row, under the pointer, has Delete beside Star and Done, which moves it to Trash; Z brings it back.
 async ({ sleep, act, $, say, press, keydown, click, row }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(' | ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   // The pointer here is drawn, so :hover never applies; the row it is on shows its buttons as a real one would.
   const style = document.createElement('style')
-  style.textContent = '.row.pointed .quick { display: flex } .row.pointed .date { visibility: hidden }'
+  style.textContent = '.list-row.pointed .quick { display: flex } .list-row.pointed .date { visibility: hidden }'
   document.head.append(style)
-  const point = (r) => (document.querySelectorAll('.row.pointed').forEach((p) => p.classList.remove('pointed')), r?.classList.add('pointed'))
+  const point = (r) => (document.querySelectorAll('.list-row.pointed').forEach((p) => p.classList.remove('pointed')), r?.classList.add('pointed'))
 
-  for (let i = 0; i < 40 && !$('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
   await sleep(1500)
   seen.push(`list: ${subjects()}`)
   const sale = row(/Autumn sale/)

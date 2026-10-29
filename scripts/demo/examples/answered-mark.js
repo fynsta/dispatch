@@ -4,7 +4,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, top, field }) => {
   const seen = []
   const marks = () =>
-    [...document.querySelectorAll('.row')].map((r) => {
+    [...document.querySelectorAll('.list-row')].map((r) => {
       const arrows = [...r.querySelectorAll('.sender > .answered')].map((a) => a.getAttribute('aria-label'))
       return `${r.querySelector('.subject').textContent} [${arrows.join(' ')}] ${r.querySelector('.number')?.textContent ?? 1}`
     })

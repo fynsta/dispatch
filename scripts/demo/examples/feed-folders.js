@@ -64,7 +64,7 @@ async ({ sleep, $, say, press, keyHere, typeIn, click, pointAt }) => {
   seen.push(`folded: ${tree()}`)
   await click(feedRow('Reading'))
   await sleep(1500)
-  seen.push(`in Reading: ${[...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')}`)
+  seen.push(`in Reading: ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
 
   await say('A folder’s menu renames it')
   await menu(feedRow('Reading'), 'Rename…', 'Reading')

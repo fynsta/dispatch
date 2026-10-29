@@ -15,13 +15,13 @@ async ({ sleep, $, say, press, keydown, click, rightClick, row, nextWindow, show
   await say('A conversation can have a window of its own', 1800)
   await press('J', () => keydown(document.body, 'j'))
   await sleep(400)
-  const picked = $('.row[data-selected] .subject')?.textContent
+  const picked = $('.list-row[data-selected] .subject')?.textContent
   await say('⇧⌘O opens the one selected in a new window')
   await press('⇧⌘O', () => keydown(document.body, 'O', { metaKey: true, shiftKey: true }))
   const first = await nextWindow()
   const one = await showWindow(first, { left: innerWidth * 0.3, top: innerHeight * 0.06, width: innerWidth * 0.45, height: innerHeight * 0.84 })
   await until(() => subject(one.document))
-  seen.push(`picked “${picked}”; its window reads “${subject(one.document)}”, sidebar ${one.document.querySelector('.sidebar') ? 'shown' : 'none'}, list ${one.document.querySelector('.row') ? 'shown' : 'none'}, title “${one.document.title}”; the main window ${$('.reader') ? 'reads too' : 'still shows the list'}`)
+  seen.push(`picked “${picked}”; its window reads “${subject(one.document)}”, sidebar ${one.document.querySelector('.sidebar') ? 'shown' : 'none'}, list ${one.document.querySelector('.list-row') ? 'shown' : 'none'}, title “${one.document.title}”; the main window ${$('.reader') ? 'reads too' : 'still shows the list'}`)
   await say('Just the conversation, while the inbox stays put', 2400)
 
   await say('Calendar, Tasks, People and folders open in one too')

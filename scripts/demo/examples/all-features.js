@@ -64,10 +64,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     try {
       await run()
     } catch (e) {
-      seen.push(`CHAPTER ${name} FAILED: ${e.message}; sheet: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 300) ?? 'none'}; rows: ${texts('.row .subject').length}; screen: ${document.body.innerText.replace(/\s+/g, ' ').slice(0, 300)}; html: ${document.body.innerHTML.replace(/\s+/g, ' ').slice(0, 500)}`)
+      seen.push(`CHAPTER ${name} FAILED: ${e.message}; sheet: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 300) ?? 'none'}; rows: ${texts('.list-row .subject').length}; screen: ${document.body.innerText.replace(/\s+/g, ' ').slice(0, 300)}; html: ${document.body.innerHTML.replace(/\s+/g, ' ').slice(0, 500)}`)
     }
     await unspot()
-    seen.push(`after ${name}: ${document.body.innerText.length} characters on screen, ${document.querySelectorAll('.row').length} rows, ${location.pathname}${location.search ? "?" : ""}${location.hash}, loaded ${Math.round(performance.now() / 1000)} s ago`)
+    seen.push(`after ${name}: ${document.body.innerText.length} characters on screen, ${document.querySelectorAll('.list-row').length} rows, ${location.pathname}${location.search ? "?" : ""}${location.hash}, loaded ${Math.round(performance.now() / 1000)} s ago`)
     for (let i = 0; i < 3 && ($('.sheet') || $('.palette-input') || $('.composer')); i++) (await press('Esc', () => keyHere('Escape')), await sleep(400))
   }
   const palette = async (command) => {
@@ -174,7 +174,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await until('the first tour', () => $('.tour:not(.demo-spot) button.link'), 5000).catch(() => {})
     $('.tour:not(.demo-spot) button.link')?.click()
     await say('')
-    seen.push(`inbox: ${texts('.row .subject').join('; ')}`)
+    seen.push(`inbox: ${texts('.list-row .subject').join('; ')}`)
     await spot($('.sidebar'), 'Everything on one side', 'Your accounts, their folders and labels, then the calendar, Tasks, People and your feeds. All of it stays on this Mac.', 4200)
     await spot($('.list'), 'One list for your mail', 'Conversations, newest first. Unread ones are bold; the number is how many messages are in it, and the picture comes from the sender’s contact.', 4400)
     await spot($('.hints'), 'Keys at hand', 'Almost everything has a key, and these stay down here. ? lists every one, and Settings → Shortcuts changes them.', 4200)
@@ -395,9 +395,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await sleep(500)
     await typeIn($('form.search input'), 'contract', 60)
     await press('↵', () => $('form.search input').form.requestSubmit())
-    await until('a result', () => document.querySelector('.row'), 8000).catch(() => {})
+    await until('a result', () => document.querySelector('.list-row'), 8000).catch(() => {})
     await sleep(800)
-    seen.push(`search found: ${texts('.row .subject').join('; ')}`)
+    seen.push(`search found: ${texts('.list-row .subject').join('; ')}`)
     await spot($('form.search') ?? $('.list'), 'Search that understands you', 'from:, to:, is:unread, has:attachment, before: and more, over a local index, so it is instant and works offline.', 5000)
     await unspot()
     await press('Esc', () => keyHere('Escape'))
@@ -579,7 +579,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await unspot()
     const item = feeds.querySelector('.item:not(.head)') ?? feeds.querySelector('.item')
     if (item) (await click(item), await sleep(1200))
-    seen.push(`feed items: ${texts('.row .subject').join('; ')}`)
+    seen.push(`feed items: ${texts('.list-row .subject').join('; ')}`)
     await goInbox()
   })
 

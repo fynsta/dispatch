@@ -296,26 +296,26 @@ a {
 /* Forced colors (Windows' contrast themes): the system paints every fill and drops every shadow, so what a fill or a
  * shadow showed, the row the keys are on, what is picked, a switch on, a field's focus, shows in its colors instead. */
 @media (forced-colors: active) {
-  :is(.row, .task, .palette-item, .sidebar .item)[data-selected],
+  :is(.list-row, .task, .palette-item, .sidebar .item)[data-selected],
   .sidebar .item.on,
-  .row[data-checked],
+  .list-row[data-checked],
   [role='option'][aria-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
 
-  .row[data-selected]::before,
+  .list-row[data-selected]::before,
   .task[data-selected]::before,
   .message[data-focused]::before,
   .unread .dot,
-  .row[data-checked] .box,
+  .list-row[data-checked] .box,
   .switch input:checked {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
   }
 
-  .row[data-checked] .box {
+  .list-row[data-checked] .box {
     color: HighlightText;
   }
 

@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
-  const subjects = () => [...document.querySelectorAll('.row')].map((r) => `${r.querySelector('.subject')?.textContent}${r.matches('.unread') ? ' (unread)' : ''}`)
+  const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => `${r.querySelector('.subject')?.textContent}${r.matches('.unread') ? ' (unread)' : ''}`)
   const folderItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((i) => i.querySelector('.name')?.textContent === name)
   const until = async (check, what, timeout = 20000) => {
     for (let waited = 0; !check(); waited += 100) {
@@ -83,7 +83,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
   await until(() => subjects().length >= 4, 'the imported mail')
   await say('Each keeps its date, and whether it was read or flagged', 2600)
   seen.push(`Done: ${subjects().join(' | ')}`)
-  seen.push(`starred: ${[...document.querySelectorAll('.row')].filter((r) => r.querySelector('.star')).map((r) => r.querySelector('.subject')?.textContent)}`)
+  seen.push(`starred: ${[...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.star')).map((r) => r.querySelector('.subject')?.textContent)}`)
 
   await say('Importing the same file again adds only what is new')
   await dropOn(exported, 'Inbox.mbox')
@@ -109,7 +109,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, act }) => {
   await say('And out again: a message as .eml, a conversation or a folder as mbox')
   await click(folderItem('Inbox'))
   await sleep(900)
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Team offsite')))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Team offsite')))
   await until(() => document.querySelectorAll('.conversation .message').length === 3, 'the conversation open')
   await sleep(600)
   await palette('save this message as .eml')

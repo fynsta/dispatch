@@ -58,7 +58,7 @@ function setup(threads: Thread[], props: Partial<Props> = {}) {
       {...props}
     />,
   )
-  const rows = () => [...view.container.querySelectorAll<HTMLElement>('.row')]
+  const rows = () => [...view.container.querySelectorAll<HTMLElement>('.list-row')]
   return { ...handlers, view, rows, user: userEvent.setup() }
 }
 
@@ -390,7 +390,7 @@ describe('mail that came through a group', () => {
       />,
     )
     await waitFor(() => expect(view.container.querySelectorAll('.to-group')).toHaveLength(1))
-    const row = [...view.container.querySelectorAll('.row')].find((r) => r.textContent?.includes('Offsite'))!
+    const row = [...view.container.querySelectorAll('.list-row')].find((r) => r.textContent?.includes('Offsite'))!
     expect(row.querySelector('.to-group')).toHaveTextContent('to Team')
   })
 })

@@ -7,9 +7,9 @@ async ({ sleep, $, say, press, keydown, typeIn, click, field }) => {
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 2)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1200)
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Next book?')))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Next book?')))
   await until('the reader', () => $('.message .person-name'))
   await sleep(1400)
 

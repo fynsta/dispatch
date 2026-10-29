@@ -4,10 +4,10 @@ async ({ sleep, $, say, press, keydown, typeIn, field, recipients, top }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const time = () => $('aside.person .their-time')?.textContent ?? 'no time'
-  const selected = () => $('.row[data-selected] .subject')?.textContent ?? '?'
+  const selected = () => $('.list-row[data-selected] .subject')?.textContent ?? '?'
   const suggestions = () => [...document.querySelectorAll('.suggestion')].map((s) => s.textContent.trim())
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
-  for (let i = 0; i < 40 && !$('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
   for (let i = 0; i < 40 && !$('aside.person .numbers'); i++) await sleep(250)
   await sleep(1200)
 

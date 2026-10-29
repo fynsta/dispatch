@@ -4,7 +4,7 @@ async ({ sleep, $, press, keydown, typeIn, click, say, shot }) => {
     for (let i = 0; !test() && i < 150; i++) await sleep(100)
     if (!test()) throw new Error('Expected state did not appear')
   }
-  await until(() => $('.row'))
+  await until(() => $('.list-row'))
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
   await until(() => $('.palette-input input'))
   await typeIn($('.palette-input input'), 'About Dispatch')

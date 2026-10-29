@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, click, consent }) => {
   }
 
   await say('Tasks from Google and Microsoft', 1800)
-  await wait(() => document.querySelector('.row'))
+  await wait(() => document.querySelector('.list-row'))
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
   await wait(() => $('.tasks-view'))
   await sleep(800)

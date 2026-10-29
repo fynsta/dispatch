@@ -138,7 +138,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
               return (
                 <div
                   key={`group ${group.id}`}
-                  className="row contact group-head"
+                  className="list-row contact group-head"
                   role="option"
                   aria-selected={i === index}
                   data-selected={i === index || undefined}
@@ -160,7 +160,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
             return (
               <div
                 key={c.inGroup ? `${c.inGroup} ${c.address}` : c.address}
-                className={c.inGroup ? 'row contact in-group' : 'row contact'}
+                className={c.inGroup ? 'list-row contact in-group' : 'list-row contact'}
                 role="option"
                 aria-selected={i === index}
                 data-selected={i === index || undefined}

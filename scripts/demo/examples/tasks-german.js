@@ -8,7 +8,7 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn, shot }) => {
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
     return false
   }
-  await wait(() => document.querySelector('.row'))
+  await wait(() => document.querySelector('.list-row'))
   await press('⌘,', () => keydown(body, ',', { metaKey: true }))
   await sleep(800)
   await click(radio('Deutsch'))

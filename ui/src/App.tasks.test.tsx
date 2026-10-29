@@ -33,7 +33,7 @@ async function start(given = withTasks()) {
   server = given
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
   return server
 }
 
@@ -67,7 +67,7 @@ afterEach(() => {
 describe('the Tasks view', () => {
   it('opens with G then K in place of the list, Today first: what is overdue, then what is due today', async () => {
     await openTasks()
-    expect(document.querySelector('.row')).toBeNull()
+    expect(document.querySelector('.list-row')).toBeNull()
     expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true')
     expect(within(screen.getByRole('button', { name: /^Tasks/ })).getByText('2')).toBeInTheDocument()
     expect(groups()).toEqual(['Overdue 1 Move all to today', 'Today 1'])
@@ -412,7 +412,7 @@ describe('a conversation dropped on Tasks in the sidebar', () => {
   it('opens the line that makes a task from it, linked to it', async () => {
     await start()
     const dataTransfer = { types: ['text/plain'], setData: () => {}, setDragImage: () => {}, effectAllowed: '', dropEffect: '' }
-    fireEvent.dragStart(document.querySelector('.row')!, { dataTransfer })
+    fireEvent.dragStart(document.querySelector('.list-row')!, { dataTransfer })
     const tasks = screen.getByRole('button', { name: /^Tasks/ })
     fireEvent.dragOver(tasks, { dataTransfer })
     fireEvent.drop(tasks, { dataTransfer })
@@ -434,8 +434,8 @@ describe('planning the day', () => {
 describe('mail with a task', () => {
   it('marks the conversation in the list, and shows the task above it, which can be ticked off there', async () => {
     const server = await start()
-    await waitFor(() => expect(document.querySelectorAll('.row .has-task')).toHaveLength(1))
-    const marked = document.querySelector('.row .has-task')!.closest('.row')!
+    await waitFor(() => expect(document.querySelectorAll('.list-row .has-task')).toHaveLength(1))
+    const marked = document.querySelector('.list-row .has-task')!.closest('.list-row')!
     expect(marked.textContent).toContain('Q4 roadmap review')
     fireEvent.click(marked)
     const strip = await screen.findByRole('note', { name: 'Task: Check the cost estimate' })
@@ -449,7 +449,7 @@ describe('mail with a task', () => {
     server.settings = { ...server.settings, tasks: false }
     await start(server)
     expect(screen.queryByRole('button', { name: /^Tasks/ })).toBeNull()
-    expect(document.querySelector('.row .has-task')).toBeNull()
+    expect(document.querySelector('.list-row .has-task')).toBeNull()
   })
 })
 
@@ -670,7 +670,7 @@ describe('tasks in the calendar', () => {
     const answer = globalThis.fetch
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => (String(input) === '/api/tasks' && init?.method === 'GET' ? (await held, answer(input, init)) : answer(input, init)))
     render(<App />)
-    await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
     emit({ type: 'task', id: 't4444' })
     await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
     letGo()

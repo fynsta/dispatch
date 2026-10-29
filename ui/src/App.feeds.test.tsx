@@ -432,7 +432,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread2', 'Starred', 'A Blog1', 'Plain1']))
     openFeed('All feeds')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Plain post', 'Old post']))
-    const faces = [...document.querySelectorAll('.list .row')].map((row) => row.querySelector('.avatar'))
+    const faces = [...document.querySelectorAll('.list .list-row')].map((row) => row.querySelector('.avatar'))
     expect(faces[0]!.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
     expect(faces[1]!.querySelector('img[src*="/api/feeds/"]')).toBeNull()
     expect(faces[1]!.textContent).toBe('P')

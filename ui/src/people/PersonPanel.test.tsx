@@ -122,7 +122,7 @@ async function start({ room = true, settings = {} } = {}) {
   server.bodies.set('<plan-2@test>', { cc: [lea] })
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
   return server
 }
 
@@ -298,7 +298,7 @@ describe('the person panel', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@example.com')
     // U goes back to that mail.
     press('u')
-    await waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3))
+    await waitFor(() => expect(document.querySelectorAll('.list-row')).toHaveLength(3))
   })
 
   it('writes to them with C in the panel, and from the palette', async () => {
@@ -357,7 +357,7 @@ describe('the person panel beside the list', () => {
     expect(shown()).toBe('Ben Okafor')
     press('Escape')
     expect(panel()).toBeNull()
-    expect(document.querySelector('.row')).toBeTruthy()
+    expect(document.querySelector('.list-row')).toBeTruthy()
   })
 
   it('stays out of the list while mail opens beside it, where the conversation has the room', async () => {

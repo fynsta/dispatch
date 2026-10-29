@@ -11,7 +11,7 @@ async ({ sleep, $, say, press, keydown, typeIn, setValue, click, rightClick, poi
   const line = () => $('.quick-task input')
   const search = () => $('form.search input')
   const toast = () => $('.toast')?.textContent ?? ''
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(' | ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(' | ')
   const palette = () => $('.palette input')
   // The page runs faster than the servers do: what waits for them waits long enough on its clock.
   const wait = async (check, timeout = 45000) => {

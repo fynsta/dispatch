@@ -66,7 +66,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   await say('It knows whom you have mail with, tries a few searches, and keeps the one that finds it')
   await until(() => $('form.search input')?.value.startsWith('from:'))
   await sleep(1500)
-  seen.push(`search: ${$('form.search input')?.value} → ${[...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')}`)
+  seen.push(`search: ${$('form.search input')?.value} → ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
   await say('…which you can see, and change', 2400)
   await say('')
   return seen

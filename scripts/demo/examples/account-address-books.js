@@ -8,7 +8,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, consent }) => {
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 1)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 1)
   await sleep(1200)
 
   await say('⌘K → Address books', 1000)

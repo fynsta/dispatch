@@ -21,7 +21,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
     await sleep(700)
   }
 
-  seen.push(`rows: ${[...document.querySelectorAll('.row')].length}`)
+  seen.push(`rows: ${[...document.querySelectorAll('.list-row')].length}`)
   await shot('inbox')
   key('g')
   key('p')
@@ -55,7 +55,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   await typeIn($('input[aria-label=Search]'), 'with:anna')
   $('input[aria-label=Search]').form.requestSubmit()
   await sleep(1500)
-  seen.push(`search rows: ${[...document.querySelectorAll('.row')].length}`)
+  seen.push(`search rows: ${[...document.querySelectorAll('.list-row')].length}`)
   await shot('search')
   key('Escape')
   await sleep(300)
@@ -141,7 +141,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   const feed = [...document.querySelectorAll('nav.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === 'Six Colors')
   await click(feed)
   await sleep(1500)
-  seen.push(`feed rows: ${document.querySelectorAll('.row').length}`)
+  seen.push(`feed rows: ${document.querySelectorAll('.list-row').length}`)
   await shot('feeds')
   await open(/iPad/)
   await pointAt(null)

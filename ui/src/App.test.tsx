@@ -377,7 +377,7 @@ describe('moving around', () => {
     const server = inbox()
     server.settings = { appearance: { readingPane: 'right' } }
     await start(server)
-    const rows = () => [...document.querySelectorAll('.listed .row .subject')].map((r) => r.textContent)
+    const rows = () => [...document.querySelectorAll('.listed .list-row .subject')].map((r) => r.textContent)
     expect(screen.getByText(/Open the selected conversation here/)).toBeInTheDocument()
     press('j')
     press('Enter')
@@ -397,7 +397,7 @@ describe('moving around', () => {
     expect(document.querySelector('.listed')).toBeNull()
   })
 
-  const ticked = () => document.querySelectorAll('.listed .row[data-checked]').length
+  const ticked = () => document.querySelectorAll('.listed .list-row[data-checked]').length
 
   it('acts on what is ticked in the list beside the open conversation, not on it', async () => {
     const server = inbox()
@@ -405,7 +405,7 @@ describe('moving around', () => {
     await start(server)
     press('Enter')
     await screen.findByText('Text of Quarterly numbers')
-    const sale = [...document.querySelectorAll<HTMLElement>('.listed .row')].find((r) => r.textContent?.includes('Autumn sale'))!
+    const sale = [...document.querySelectorAll<HTMLElement>('.listed .list-row')].find((r) => r.textContent?.includes('Autumn sale'))!
     fireEvent.click(sale.querySelector('button.pick')!)
     expect(ticked()).toBe(1)
     press('e')
@@ -1173,7 +1173,7 @@ describe('AI', () => {
     expect(card()).toHaveTextContent('In the list, ⌘J asks all your mail a question')
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     expect(card()).toHaveTextContent('Click any mail to read it.')
-    fireEvent.click(document.querySelector('.list .row')!)
+    fireEvent.click(document.querySelector('.list .list-row')!)
     expect(await screen.findByRole('dialog', { name: 'Sum it up' })).toBeInTheDocument()
     fireEvent.click(within(card()).getByRole('button', { name: 'Set up AI' }))
     expect(await screen.findByRole('switch', { name: /Enable AI features/ })).toBeInTheDocument()
@@ -1449,7 +1449,7 @@ describe('sidebar', () => {
     openFolder('me@work.org')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
-    expect(document.querySelector('.row .tag')).toBeNull()
+    expect(document.querySelector('.list-row .tag')).toBeNull()
     expect(title()).toBe('Inbox')
     expect(folderItems('me@work.org')[0]).toHaveAttribute('aria-current')
 

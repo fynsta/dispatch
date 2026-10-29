@@ -8,7 +8,7 @@ async ({ sleep, $, say, press, keydown, typeIn }) => {
   const folder = async (name, caption = name, hold = 1600) => {
     ;[...document.querySelectorAll('.sidebar .item')].find((e) => new RegExp(`^${name}`).test(e.textContent.trim()))?.click()
     await say(caption, hold)
-    return $('.empty') ? `“${$('.empty').textContent.trim()}” (${$('.empty-art')?.dataset.kind})` : `${document.querySelectorAll('.row').length} rows`
+    return $('.empty') ? `“${$('.empty').textContent.trim()}” (${$('.empty-art')?.dataset.kind})` : `${document.querySelectorAll('.list-row').length} rows`
   }
 
   await say('Another folder that is empty just says so', 1200)

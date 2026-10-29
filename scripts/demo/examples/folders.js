@@ -95,7 +95,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, pointAt,
   seen.push(`after moving: ${toast()}; sidebar: ${folders()}`)
   await click(sidebarRow('Legal and contracts'))
   await sleep(1400)
-  seen.push(`in Legal and contracts: ${[...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')}`)
+  seen.push(`in Legal and contracts: ${[...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')}`)
 
   await say('Deleting asks first, with what goes with it')
   await menu('Clients', 'Delete…')

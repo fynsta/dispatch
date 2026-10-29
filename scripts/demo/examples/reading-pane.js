@@ -5,13 +5,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
   const rows = () => {
-    const all = [...document.querySelectorAll('.row')]
+    const all = [...document.querySelectorAll('.list-row')]
     return `${all.length} rows, ${all[0]?.offsetHeight}px high`
   }
   const layout = () => {
     const list = $('.listed')
     const reader = $('.reader')
-    return `list ${list ? `${list.offsetWidth}px wide, ${list.querySelectorAll('.row').length} rows` : 'in place'}, reader ${reader ? `showing “${$('.reader h1, .reader h2')?.textContent}”` : 'closed'}`
+    return `list ${list ? `${list.offsetWidth}px wide, ${list.querySelectorAll('.list-row').length} rows` : 'in place'}, reader ${reader ? `showing “${$('.reader h1, .reader h2')?.textContent}”` : 'closed'}`
   }
   const settings = () => keydown(document.body, ',', { metaKey: true })
 
@@ -53,7 +53,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   await sleep(1000)
   seen.push(`after J J: ${layout()}`)
   await say('J and K read the next and previous ones', 1800)
-  const rowAt = document.querySelectorAll('.listed .row')[5]
+  const rowAt = document.querySelectorAll('.listed .list-row')[5]
   await say('A click reads another')
   await click(rowAt)
   await sleep(1200)

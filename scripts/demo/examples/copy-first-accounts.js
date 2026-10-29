@@ -10,7 +10,7 @@ async ({ sleep, $, say, press, keydown, click }) => {
   }
   const button = (text, within = document) => [...within.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text))
 
-  await wait('the inbox', () => $('.row'))
+  await wait('the inbox', () => $('.list-row'))
   await sleep(1200)
   seen.push(`sidebar: ${sidebar()}`)
 

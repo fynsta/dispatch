@@ -8,7 +8,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, rightClick }) =>
       .map((b) => `${b.querySelector('.name').textContent}${b.querySelector('.count') ? ` ${b.querySelector('.count').textContent}` : ''}`)
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   /** Right-clicks `el` and picks `choice` from its menu. */
   async function menu(el, choice, name) {
     await rightClick(el)

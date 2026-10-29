@@ -147,7 +147,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           return (
             <Fragment key={thread.id}>
             <div
-              className={`row${thread.seen ? '' : ' unread'}`}
+              className={`list-row${thread.seen ? '' : ' unread'}`}
               role="option"
               aria-label={spokenOf(thread)}
               aria-selected={i === index}

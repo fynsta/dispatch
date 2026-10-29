@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
     const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   }
   const reply = async (text) => {
     // In the list, the conversation is opened first; open already, R answers it.
-    const row = [...document.querySelectorAll('.row')].find((r) => r.textContent.includes('40 chairs'))
+    const row = [...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('40 chairs'))
     if (row) (await click(row), await sleep(800))
     await press('R', () => keydown(document.body, 'r'))
     await until('the composer', () => $('.composer'))

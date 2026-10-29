@@ -2,7 +2,7 @@
 async ({ sleep, $, say, press, keydown, typeIn, click, network }) => {
   const seen = []
   const toast = () => $('[role=status]')?.textContent.trim() ?? ''
-  const rows = () => [...document.querySelectorAll('.row')]
+  const rows = () => [...document.querySelectorAll('.list-row')]
   const until = async (check, what, timeout = 40000) => {
     for (let waited = 0; !check(); waited += 200) {
       if (waited > timeout) throw new Error(`Never saw ${what}`)

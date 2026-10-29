@@ -13,7 +13,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   }
 
   await say('Tasks on their days, in the calendar', 1800)
-  await wait(() => document.querySelector('.row'))
+  await wait(() => document.querySelector('.list-row'))
   await press('G C', () => (keydown(body, 'g'), keydown(body, 'c')))
   await wait(() => strip('.week-day.today').length >= 3)
   await sleep(1200)
@@ -41,7 +41,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
 
   await say('D shows the day beside the mail, its tasks too')
   await press('G I', () => (keydown(body, 'g'), keydown(body, 'i')))
-  await wait(() => document.querySelector('.row'))
+  await wait(() => document.querySelector('.list-row'))
   await sleep(600)
   await press('D', () => keydown(body, 'd'))
   await wait(() => strip('.day-panel').length)

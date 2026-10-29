@@ -50,7 +50,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   await replace(document.querySelectorAll('.server .port input')[1], String(servers.smtp))
   await click(button(/^Add account$/))
 
-  await until(() => $('.tour-card') && $('.list .row[data-selected]'))
+  await until(() => $('.tour-card') && $('.list .list-row[data-selected]'))
   await sleep(900)
   seen.push(`tour: ${tour()} (${$('.tour-card .muted').textContent})`)
   await say('The first inbox starts a tour, pointing at one thing at a time', 3000)

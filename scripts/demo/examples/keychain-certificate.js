@@ -16,9 +16,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
     for (let i = 0; i < 40 && !$('.reader .secured, .reader .caution'); i++) await sleep(250)
     await sleep(600)
   }
-  for (let i = 0; i < 40 && !$('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
   await sleep(1200)
-  seen.push(`inbox: ${[...document.querySelectorAll('.row .subject')].map((r) => r.textContent).join(', ')}`)
+  seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
   await say('Lena signs her mail with S/MIME', 1800)
   await open(/Offsite agenda/)

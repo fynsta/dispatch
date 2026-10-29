@@ -104,7 +104,7 @@
   padding: var(--s1) var(--s2) var(--s6);
 }
 
-.split.right .listed .row {
+.split.right .listed .list-row {
   --end: var(--s3);
   grid-template-columns: 16px minmax(0, 1fr) auto;
   row-gap: 2px;
@@ -113,12 +113,12 @@
   padding: 6px var(--end) 6px var(--s2);
 }
 
-.split.right .listed .row > .line {
+.split.right .listed .list-row > .line {
   grid-row: 2;
   grid-column: 2 / -1;
 }
 
-.split.right .listed .row > .row-end {
+.split.right .listed .list-row > .row-end {
   grid-row: 1;
   grid-column: -2;
 }
@@ -127,12 +127,12 @@
   top: var(--s1);
 }
 
-.split.right .listed .roomy .row {
+.split.right .listed .roomy .list-row {
   grid-template-columns: 16px 32px minmax(0, 1fr) auto;
   padding-block: var(--s3);
 }
 
-.split.right .listed .roomy .row > .line {
+.split.right .listed .roomy .list-row > .line {
   grid-column: 3 / -1;
   flex-direction: column;
   gap: 2px;
@@ -565,12 +565,12 @@
   flex: 1;
 }
 
-.row.contact {
+.list-row.contact {
   /* The numbers get the same room in every row, so the places line up. */
   grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
 }
 
-.row.contact .who {
+.list-row.contact .who {
   container: contact-who / inline-size;
   min-width: 0;
   display: flex;
@@ -580,53 +580,53 @@
   white-space: nowrap;
 }
 
-.row.contact .who strong {
+.list-row.contact .who strong {
   color: var(--fg);
   font-weight: 600;
 }
 
-.row.contact .who span,
-.row.contact .place {
+.list-row.contact .who span,
+.list-row.contact .place {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.row.contact .date {
+.list-row.contact .date {
   white-space: nowrap;
   text-align: right;
 }
 
 /* Narrow, a contact's line keeps their name, address and numbers. */
 @container (max-width: 759px) {
-  .row.contact {
+  .list-row.contact {
     grid-template-columns: auto minmax(0, 1fr) minmax(7.5em, max-content) 26px;
   }
 
-  .row.contact .place {
+  .list-row.contact .place {
     display: none;
   }
 }
 
 /* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
 @container contact-who (max-width: 259px) {
-  .row.contact .who span {
+  .list-row.contact .who span {
     display: none;
   }
 }
 
-.row.contact .more {
+.list-row.contact .more {
   opacity: 0;
 }
 
 /* In Groups, a group's head, then its members set in under it. */
-.row.contact.group-head {
+.list-row.contact.group-head {
   grid-template-columns: auto minmax(0, 1fr) max-content;
   margin-top: var(--s2);
 }
 
-.row.contact.group-head:first-child {
+.list-row.contact.group-head:first-child {
   margin-top: 0;
 }
 
@@ -640,11 +640,11 @@
   color: var(--fg);
 }
 
-.row.contact.in-group {
+.list-row.contact.in-group {
   padding-left: calc(var(--s3) + 24px);
 }
 
-.row.contact:hover .more,
-.row.contact[data-selected] .more {
+.list-row.contact:hover .more,
+.list-row.contact[data-selected] .more {
   opacity: 1;
 }

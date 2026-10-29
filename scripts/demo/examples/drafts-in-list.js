@@ -2,8 +2,8 @@
 // goes for good, not to Trash, and Z brings it back.
 async ({ sleep, $, say, press, keydown, keyHere, click, button, row }) => {
   const seen = []
-  const marked = () => [...document.querySelectorAll('.row')].filter((r) => r.querySelector('.sender .draft-tag')).map((r) => r.querySelector('.subject').textContent)
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const marked = () => [...document.querySelectorAll('.list-row')].filter((r) => r.querySelector('.sender .draft-tag')).map((r) => r.querySelector('.subject').textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const go = async (key, label) => {
     await press(`G ${label}`, () => (keydown(document.body, 'g'), keydown(document.body, key)))
     await sleep(1200)

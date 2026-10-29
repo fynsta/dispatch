@@ -2,9 +2,9 @@
 // Groups, as Google keeps them. Run with PROVIDERS=1; the seed is contact-groups'.
 async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   const seen = []
-  const rows = () => [...document.querySelectorAll('.row.contact strong')].map((s) => s.textContent)
+  const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const row = (name, after) => {
-    const all = [...document.querySelectorAll('.row.contact')]
+    const all = [...document.querySelectorAll('.list-row.contact')]
     const from = after ? all.findIndex((r) => r.querySelector('strong')?.textContent === after) : -1
     return all.slice(from + 1).find((r) => r.querySelector('strong')?.textContent === name)
   }
@@ -20,7 +20,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-  await until('the inbox', () => document.querySelectorAll('.row').length >= 3)
+  await until('the inbox', () => document.querySelectorAll('.list-row').length >= 3)
   await key('G')
   await key('P')
   await until('People', () => rows().length > 0)

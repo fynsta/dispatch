@@ -27,7 +27,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   await say('Going back lands in the inbox, not the search', 1400)
   await press('U', () => keydown(document.body, 'u'))
   await sleep(1500)
-  seen.push(`after U: ${state()}; rows: ${[...document.querySelectorAll('.list .row .subject')].map((s) => s.textContent).join(' | ')}`)
+  seen.push(`after U: ${state()}; rows: ${[...document.querySelectorAll('.list .list-row .subject')].map((s) => s.textContent).join(' | ')}`)
   await sleep(1500)
   await say('')
   return seen

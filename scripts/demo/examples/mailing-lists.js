@@ -2,7 +2,7 @@
 // ⌘K mutes the whole list: its mail leaves the inbox, and what it sends later goes straight to Done.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, recipients, top, setValue, deliver }) => {
   const seen = []
-  const rows = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const rows = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const via = () => $('.reader .who .via')?.textContent ?? 'nothing'
   const toast = () => $('.toast')?.textContent.trim() ?? ''
   const until = async (ok, tries = 60) => {

@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const position = () => $('.position')?.textContent ?? 'none'
   const heading = () => $('.reader h1')?.textContent?.trim() ?? 'none'
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const j = () => press('J', () => keydown(document.body, 'j'))
 
   for (let i = 0; i < 40 && !feedRow('Unread'); i++) await sleep(250)

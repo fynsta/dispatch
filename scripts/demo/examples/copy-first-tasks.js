@@ -25,7 +25,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, network }) => {
     await wait(title, () => rows().includes(title))
   }
 
-  await wait('the inbox', () => $('.row'))
+  await wait('the inbox', () => $('.list-row'))
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
   await sleep(600)
   await press('⌘4', () => keydown(body, '4', { metaKey: true }))

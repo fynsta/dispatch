@@ -186,7 +186,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'menu': {
       const at = openThread ? threads.findIndex((t) => t.id === openThread.id) : index
       if (!threads[at]) return false
-      const box = (document.querySelector('.row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
+      const box = (document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
       openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
       return true
     }

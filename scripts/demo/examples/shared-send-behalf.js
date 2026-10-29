@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
     const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
@@ -35,7 +35,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   await sleep(600)
   await click(folderOf('sales@northwind.test', 'Inbox'))
   await until('its inbox', () => subjects().includes('A quote for 40 chairs'))
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes('40 chairs')))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('40 chairs')))
   await sleep(900)
 
   await say('You may send from this shared mailbox only on its behalf', 2000)
@@ -51,7 +51,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
 
   await click(folderOf('mila@northwind.test', 'Sent'))
   await until('the copy', () => subjects().some((s) => s.includes('40 chairs')))
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes('40 chairs')))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('40 chairs')))
   await until('by whom', () => $('.message .who .by'))
   await sleep(1800)
   seen.push(`your Sent: ${$('.message .who').innerText.replace(/\s+/g, ' ')}`)

@@ -7,7 +7,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   }
   const item = (text) => [...document.querySelectorAll('.palette-item')].find((i) => i.innerText.includes(text))
 
-  await until(() => $('.row'))
+  await until(() => $('.list-row'))
   await say('Something went wrong? ⌘K → Report a bug', 1800)
   await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
   await until(() => $('.palette-input input'))

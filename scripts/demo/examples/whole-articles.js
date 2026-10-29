@@ -3,12 +3,12 @@
 async ({ sleep, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  const row = (subject) => [...document.querySelectorAll('.list .row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
+  const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const words = () => document.querySelector('.reader iframe')?.contentDocument?.body.innerText.trim() ?? ''
   const open = async (subject) => {
     if (!row(subject)) await click(feedRow('Six Colors'))
     for (let i = 0; i < 20 && !row(subject); i++) await sleep(250)
-    if (!row(subject)) throw new Error(`No row ${subject}: ${[...document.querySelectorAll('.list .row .subject')].map((s) => s.textContent).join(' | ')} / ${seen.join(' / ')}`)
+    if (!row(subject)) throw new Error(`No row ${subject}: ${[...document.querySelectorAll('.list .list-row .subject')].map((s) => s.textContent).join(' | ')} / ${seen.join(' / ')}`)
     await click(row(subject))
     for (let i = 0; i < 40 && !words(); i++) await sleep(250)
     await sleep(800)

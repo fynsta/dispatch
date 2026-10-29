@@ -2,11 +2,11 @@
 // with someone, from a contact, their profile in the panel, and a right-click on them in a conversation.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
-  const contacts = () => [...document.querySelectorAll('.row.contact strong')].map((s) => s.textContent)
+  const contacts = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
   const choose = (label) => click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent.startsWith(label)))
-  const list = () => [...document.querySelectorAll('.row:not(.contact) .subject')].map((s) => s.textContent)
+  const list = () => [...document.querySelectorAll('.list-row:not(.contact) .subject')].map((s) => s.textContent)
   const key = (label, k = label.toLowerCase()) => press(label, () => keydown(document.body, k))
   async function rightClick(el) {
     await pointAt(el)
@@ -15,7 +15,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
     await sleep(1000)
   }
   // The sidebar's People until the list has loaded.
-  for (let i = 0; i < 40 && !$('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
   await sleep(1500)
 
   await say('People, in the sidebar', 1200)
@@ -54,7 +54,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await sleep(800)
 
   await say('So does a right-click on a contact')
-  await rightClick([...document.querySelectorAll('.row.contact')].find((r) => /Mira/.test(r.textContent)))
+  await rightClick([...document.querySelectorAll('.list-row.contact')].find((r) => /Mira/.test(r.textContent)))
   seen.push(`right-click menu: ${menu().join(' | ')}`)
   await sleep(1200)
   await choose('Files with')
@@ -64,7 +64,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await say('And in a conversation, a right-click on someone')
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(1200)
-  await click([...document.querySelectorAll('.row')].find((r) => /Team offsite/.test(r.textContent)))
+  await click([...document.querySelectorAll('.list-row')].find((r) => /Team offsite/.test(r.textContent)))
   await sleep(1500)
   await rightClick($('.reader .message .meta strong'))
   seen.push(`in the reader: ${menu().join(' | ')}`)

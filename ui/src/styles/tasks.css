@@ -571,7 +571,7 @@
 }
 
 /* In the list of mail, a conversation with an open task; above it, reading, the task. */
-.row .has-task {
+.list-row .has-task {
   color: var(--accent);
 }
 

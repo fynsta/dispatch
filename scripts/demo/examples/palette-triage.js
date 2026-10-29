@@ -5,7 +5,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, row }) => {
   const input = () => $('.palette-input input')
   const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent).join(', ')
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent).join(', ')
   /** Opens ⌘K, types `text`, notes what it offers, and runs the first with ↵. */
   async function run(text) {
     await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))

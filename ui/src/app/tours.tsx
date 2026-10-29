@@ -19,10 +19,10 @@ const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
  */
 export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
   // Which row is selected, by its place in the list; -1 before the list has loaded and picked one.
-  const selectedAt = () => [...document.querySelectorAll('.list .row')].findIndex((row) => row.hasAttribute('data-selected'))
+  const selectedAt = () => [...document.querySelectorAll('.list .list-row')].findIndex((row) => row.hasAttribute('data-selected'))
   return [
     {
-      target: '.list .row[data-selected]',
+      target: '.list .list-row[data-selected]',
       title: t('Your inbox'),
       text: keyed(tx('Press {next} and {previous} to go down and up the list. Try it now.', { next: kb('next'), previous: kb('previous') })),
       optional: true,
@@ -36,7 +36,7 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
       },
     },
     {
-      target: '.list .row[data-selected]',
+      target: '.list .list-row[data-selected]',
       title: t('Open a conversation'),
       text: keyed(tx('Press {key}, or click it, to read it.', { key: kb('open') })),
       optional: true,
@@ -153,8 +153,8 @@ export type Live = {
   searches: () => number
 }
 
-const rows = () => [...document.querySelectorAll('.list .row')]
-const checked = () => document.querySelectorAll('.list .row[data-checked]').length
+const rows = () => [...document.querySelectorAll('.list .list-row')]
+const checked = () => document.querySelectorAll('.list .list-row[data-checked]').length
 /** Done once `selector` has shown and gone again: a sheet opened and closed, whatever was picked in it. */
 const openedAndClosed = (selector: string) => () => {
   let opened = false
@@ -175,7 +175,7 @@ let before = 0
 export function triageTour({ kb }: { kb: Kb }): TourStep[] {
   return [
     {
-      target: '.list .row[data-selected]',
+      target: '.list .list-row[data-selected]',
       title: t('Pick a few'),
       text: keyed(tx('{select} picks a conversation; {next} and {previous} pick the next or the one before. Pick two now.', { select: kb('select'), next: kb('select-next'), previous: kb('select-previous') })),
       optional: true,
@@ -197,14 +197,14 @@ export function triageTour({ kb }: { kb: Kb }): TourStep[] {
       watch: () => () => rows().length >= before,
     },
     {
-      target: '.list .row[data-selected]',
+      target: '.list .list-row[data-selected]',
       title: t('Not now'),
       text: keyed(tx('{key} snoozes a conversation until tomorrow, or a time you type, like “fri 3pm”. Press it now, then pick a time or {esc}.', { key: kb('snooze'), esc: key('Esc') })),
       optional: true,
       watch: openedAndClosed('.scrim.high .palette'),
     },
     {
-      target: '.list .row[data-selected]',
+      target: '.list .list-row[data-selected]',
       title: t('Quiet a thread'),
       text: keyed(tx('{key} mutes a conversation: it, and whatever comes for it later, goes to Done.', { key: kb('mute') })),
       optional: true,

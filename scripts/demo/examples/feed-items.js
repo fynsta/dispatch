@@ -11,8 +11,8 @@ async ({ sleep, $, say, click, pointAt }) => {
   async function open(name, ready) {
     for (let i = 0; i < 40 && !feedRow(name); i++) await sleep(250)
     await click(feedRow(name))
-    for (let i = 0; i < 40 && !$('.list .row'); i++) await sleep(250)
-    await click($('.list .row'))
+    for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)
+    await click($('.list .list-row'))
     for (let i = 0; i < 60 && !(doc() && ready(doc())); i++) await sleep(250)
     await sleep(600)
   }

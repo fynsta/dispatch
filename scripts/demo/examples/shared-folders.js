@@ -2,7 +2,7 @@
 // Done folder, and a folder shared to be read only keeps its mail where it is.
 async ({ sleep, $, say, press, keydown, click, pointAt }) => {
   const seen = []
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const nav = () => [...document.querySelectorAll('nav .item')]
   const item = (name) => nav().find((b) => b.querySelector('.name')?.textContent === name)
   const toast = () => $('.toast')?.textContent

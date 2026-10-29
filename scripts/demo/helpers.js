@@ -237,7 +237,7 @@ window.demo = (() => {
     /** The first button whose text matches. */
     const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent))
     /** The conversation row whose text matches. */
-    const row = (re) => [...doc.querySelectorAll('.row')].find((r) => re.test(r.textContent))
+    const row = (re) => [...doc.querySelectorAll('.list-row')].find((r) => re.test(r.textContent))
     /** A composer field by its label: To, Cc, Bcc, Subject. */
     const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
     /** The recipients in To, Cc or Bcc as a line: each chip's name and address, then what is typed after them. */

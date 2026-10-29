@@ -38,7 +38,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, shot })
   await say('⌘↵ searches all mail for the same words')
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
   await sleep(2000)
-  seen.push(`after ⌘↵: ${$('header h1')?.textContent}, ${document.querySelectorAll('.row').length} conversations`)
+  seen.push(`after ⌘↵: ${$('header h1')?.textContent}, ${document.querySelectorAll('.list-row').length} conversations`)
   await press('Esc', () => key('Escape'))
   await sleep(800)
 

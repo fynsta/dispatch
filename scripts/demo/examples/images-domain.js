@@ -3,7 +3,7 @@ async ({ sleep, $, say, press, keydown, click, button, row }) => {
   const seen = []
   const note = () => ($('.images-off') ? `note: ${[...document.querySelectorAll('.images-off button')].map((b) => b.textContent.trim()).join(' | ')}` : 'no note')
 
-  for (let i = 0; i < 40 && !$('.row'); i++) await sleep(250)
+  for (let i = 0; i < 40 && !$('.list-row'); i++) await sleep(250)
   await sleep(1500)
   await say('Images are off until you allow them', 1800)
   await click(row(/Autumn sale/))

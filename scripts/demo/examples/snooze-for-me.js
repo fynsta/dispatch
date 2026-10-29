@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const folderOf = (address, name) => {
     const section = [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head')?.textContent.includes(address))
     return [...(section?.querySelectorAll('button') ?? [])].find((b) => !b.closest('.account-head') && b.textContent.trim().startsWith(name))
@@ -38,7 +38,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   await say('In a shared mailbox, H snoozes it for you alone', 2200)
   await press('J', () => keydown(document.body, 'j'))
   await sleep(500)
-  const picked = $('.row.selected .subject, .row[aria-selected="true"] .subject')?.textContent
+  const picked = $('.list-row.selected .subject, .list-row[aria-selected="true"] .subject')?.textContent
   await press('H', () => keydown(document.body, 'h'))
   await until('the picker', () => document.querySelector('input[placeholder^="Snooze until"]'))
   await sleep(500)

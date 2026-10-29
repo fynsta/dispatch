@@ -96,7 +96,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Maple Inn[^\n]*/)[0]}`)
     await sleep(3000)
   } catch (e) {
-    seen.push(`failed: ${e.message}`, `rows: ${[...document.querySelectorAll('.row')].map((r) => r.innerText.replace(/\s+/g, ' ').slice(0, 60)).join(' / ')}`)
+    seen.push(`failed: ${e.message}`, `rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.innerText.replace(/\s+/g, ' ').slice(0, 60)).join(' / ')}`)
   }
   return seen
 }

@@ -4,7 +4,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
-  const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
+  const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const sidebar = () => [...document.querySelectorAll('.sidebar-account .account-head .name')].map((a) => a.textContent.trim())
   // A folder of the account with `address` in the sidebar, by its name.
   const folderOf = (address, name) => {
@@ -68,7 +68,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, consent }) 
   await until('the shared inbox', () => subjects().includes('Invoice 2026-114'))
   await sleep(1200)
   seen.push(`shared inbox: ${subjects().join(' | ')}`)
-  await click([...document.querySelectorAll('.row')].find((r) => r.textContent.includes('Invoice 2026-114')))
+  await click([...document.querySelectorAll('.list-row')].find((r) => r.textContent.includes('Invoice 2026-114')))
   await sleep(1000)
   await say('A reply goes out from the shared address', 1800)
   await press('R', () => keydown(document.body, 'r'))

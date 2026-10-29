@@ -3,7 +3,7 @@
 async ({ sleep, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
-  const row = (subject) => [...document.querySelectorAll('.list .row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
+  const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const frame = () => document.querySelector('.reader iframe')?.contentDocument?.body
 
   for (let i = 0; i < 40 && !feedRow('Daring Fireball'); i++) await sleep(250)
