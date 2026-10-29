@@ -5,7 +5,7 @@ import * as mail from '../mail/mail.js'
 import * as tasks from '../tasks/tasks.js'
 import * as appleReminders from '../tasks/reminders.js'
 import { t } from '../words.js'
-import { shown } from './shared.js'
+import { inert, shown } from './shared.js'
 
 /**
  * Tasks: the lists and their tasks, their files and reminders.
@@ -83,7 +83,7 @@ export function tasksRoutes(app, { broadcast, openExternal, remindersShown, show
   app.get('/api/tasks/files/:file', async (req, res) => {
     const file = await tasks.file(req.params.file)
     if (!file) return res.status(404).json({ error: t('That file is no longer there.') })
-    res.attachment(file.name).type(file.type).send(file.content)
+    inert(res).attachment(file.name).type(file.type).send(file.content)
   })
 
   app.delete('/api/tasks/:id', async (req, res) => {

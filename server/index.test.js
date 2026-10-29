@@ -150,8 +150,10 @@ describe('who may ask', () => {
     const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=${filesKey}`)
     expect(eml.status).toBe(200)
     expect(eml.headers.get('content-disposition')).toBe(`attachment; filename="Gr??e.eml"; filename*=UTF-8''Gr%C3%BC%C3%9Fe.eml`)
+    expect(eml.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
     expect(await eml.text()).toBe('Subject: Grüße\r\n\r\nHello\r\n')
     const mbox = await fetch(`${base}/api/mbox?account=${id}&folder=INBOX&name=Inbox&key=${filesKey}`)
+    expect(mbox.headers.get('x-content-type-options')).toBe('nosniff')
     expect(await mbox.text()).toBe('From MAILER-DAEMON Mon Jan  5 09:04:03 2026\nStatus: RO\nSubject: Grüße\n\nHello\n\n')
     expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=wrong`)).status).toBe(401)
     expect((await fetch(`${base}/api/settings?key=${filesKey}`)).status).toBe(401)
@@ -895,6 +897,9 @@ describe('a message', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/pdf')
     expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?report\.pdf"?$/)
+    // The sender's file, from Dispatch's own address: never read as another type, nor run as a page of Dispatch's.
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
     expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('%PDF-1.4')
   })
 
@@ -2302,6 +2307,16 @@ describe('tasks', () => {
     expect(deleted.gone).toEqual([expect.objectContaining({ title: 'Check the cost estimate' })])
     expect((await api('tasks')).body.tasks).toEqual([])
     expect((await api('tasks/restore', { gone: deleted.gone })).body).toMatchObject({ title: 'Check the cost estimate', mail })
+  })
+
+  it('gives a task’s file back as a download that is never run as a page of Dispatch’s', async () => {
+    const { body: made } = await api('tasks', { list: 'local', title: 'Read the page' })
+    const page = Buffer.from('<script>fetch("/api/settings")</script>').toString('base64')
+    const { body: kept } = await api(`tasks/${made.id}/files`, { filename: 'page.html', contentType: 'text/html', content: page })
+    const response = await fetch(`${base}/api/tasks/files/${kept.attachments[0].id}`, { headers: { 'x-dispatch-token': token } })
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="?page\.html"?$/)
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
   })
 
   it('marks a task done, or moves it and its reminder a day on, from its notification', async () => {

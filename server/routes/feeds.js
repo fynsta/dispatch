@@ -1,6 +1,6 @@
 import * as feeds from '../feeds/feeds.js'
 import { FEEDS } from '../mail/sources.js'
-import { misfit } from './shared.js'
+import { inert, misfit } from './shared.js'
 
 /**
  * Feeds: following, folders, OPML, icons and fetching.
@@ -55,12 +55,7 @@ export function feedsRoutes(app, { broadcast }) {
   // A feed's site's icon. It is only ever one of the images feeds.js knows, and is sent so that nothing reads it as more.
   const sendIcon = (res, icon) => {
     if (!icon) return res.status(404).end()
-    res.set({
-      'cache-control': 'private, max-age=86400',
-      'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; sandbox",
-    })
-    res.type(icon.type).send(icon.data)
+    inert(res).set('cache-control', 'private, max-age=86400').type(icon.type).send(icon.data)
   }
   app.get('/api/feeds/:id/icon', (req, res) => sendIcon(res, feeds.icon(req.params.id)))
 

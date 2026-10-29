@@ -10,6 +10,7 @@ import * as reach from '../mail/reach.js'
 import { saveFiles } from '../mail/save-files.js'
 import { attachmentName, filesOf, inviteOf, listedFiles } from '../mail/sources.js'
 import { language, t } from '../words.js'
+import { inert } from './shared.js'
 
 /**
  * Mail as files: a message’s source, .eml, mbox, importing, attachments, printing and PDFs.
@@ -46,7 +47,7 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
     // The subject from the headers alone, which may be in another charset or encoded.
     const end = source.indexOf('\r\n\r\n')
     const headers = end === -1 ? source : source.subarray(0, end + 4)
-    res.attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
+    inert(res).attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
   })
 
   // Messages chosen to save as mbox, [{ accountId, folder, uid }], by the ID the window gave them: there may be more than
@@ -65,7 +66,7 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
     const items = req.query.selection ? selections.get(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
     if (!items) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const groups = Map.groupBy(items, (i) => JSON.stringify([i.accountId, i.folder]))
-    res.attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
+    inert(res).attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
     try {
       for (const [key, group] of groups) {
         const [accountId, folder] = JSON.parse(key)
@@ -108,7 +109,7 @@ export function filesRoutes(app, { broadcast, desktop, page }) {
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
     if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
-    res.attachment(attachmentName(attachment, Number(index))).type(attachment.contentType).send(attachment.content)
+    inert(res).attachment(attachmentName(attachment, Number(index))).type(attachment.contentType).send(attachment.content)
   })
 
   // Save all: every attachment of a message, written into the folder the Mac app asks the user for, with names that

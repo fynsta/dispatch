@@ -29,6 +29,15 @@ import { t } from '../words.js'
  */
 export const linesOf = (res) => (line) => void (!res.writableEnded && res.write(`${JSON.stringify(line)}\n`))
 
+/**
+ * Marks an answer that carries someone else's bytes (a sender's file, a site's icon), served from Dispatch's own address,
+ * as nothing but the type it is sent as: never read as another, and never run as a page that could call the API.
+ * @template {{ set: (headers: Record<string, string>) => unknown }} R
+ * @param {R} res
+ * @returns {R}
+ */
+export const inert = (res) => (res.set({ 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }), res)
+
 let written = { at: 0, addresses: new Set() }
 
 /** Whom the user has written to, from the Sent folders of every account in the copy, worked out again after a sync changed it. */
