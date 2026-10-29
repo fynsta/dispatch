@@ -1,3 +1,5 @@
+/** Whether Delete takes mail in the folder with this role away for good rather than to Trash: Trash's and Spam's. */
+export function deletesForGood(role: string | null | undefined): boolean
 /** Gmail's longest label, in characters, with the labels it is in. */
 export const GMAIL_LONGEST: number
 /** Gmail's folders of its own, such as [Gmail]/Important, and [Gmail] they are in: no labels to put on mail. */

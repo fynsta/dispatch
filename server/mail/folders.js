@@ -2,7 +2,7 @@
 import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from '../accounts/apis.js'
 import * as cache from './cache.js'
-import { cleaned, GMAIL_OWN, refusal } from './foldernames.js'
+import { cleaned, deletesForGood, GMAIL_OWN, refusal } from './foldernames.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'
 import { phrase, t } from '../words.js'
@@ -236,6 +236,8 @@ export const ROLE_WORDS = { inbox: phrase('inbox'), archive: phrase('Done folder
 export async function destinationFor(account, path, role) {
   const list = folderCache.get(account.id) ?? (await folders(account))
   const from = list.find((f) => f.path === path)
+  // Mail deleted in Trash or Spam goes for good: Trash for it is where it is, which mail.move and the outbox take as deleting it.
+  if (role === 'trash' && deletesForGood(from?.role ?? from?.shared?.role)) return path
   if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
   const theirs = list.find((f) => f.shared && f.shared.owner === from.shared.owner && f.shared.role === role)?.path
   if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: from.shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))

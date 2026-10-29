@@ -408,6 +408,13 @@ describe('move', () => {
     expect(host.messages('Trash').map((m) => m.uid)).toEqual([2])
   })
 
+  it('deletes for good what is deleted in Spam, as Gmail does, not to Trash', async () => {
+    const messages = host.add('Junk', [{}, {}])
+    expect(await mail.move(imapAccount(), 'Junk', items(messages.slice(0, 1)), { role: 'trash' })).toBeNull()
+    expect(host.messages('Junk').map((m) => m.uid)).toEqual([2])
+    expect(host.messages('Trash')).toHaveLength(0)
+  })
+
   it('does nothing for a move to the folder the messages are in', async () => {
     const messages = host.add('Archive', [{}])
     expect(await mail.move(imapAccount(), 'Archive', items(messages), { role: 'archive' })).toBeNull()

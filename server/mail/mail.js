@@ -490,7 +490,7 @@ export async function setFlag(account, path, uids, flag, value) {
 }
 
 /**
- * Moves `messages` ({ uid, messageId }) to the folder with `to.role`, or to `to.path`; messages already in Trash are deleted for good.
+ * Moves `messages` ({ uid, messageId }) to the folder with `to.role`, or to `to.path`; messages in Trash or Spam are deleted for good.
  * Returns what `restore` needs to move them back, or null when they cannot come back.
  */
 export async function move(account, path, messages, to) {

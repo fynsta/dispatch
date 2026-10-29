@@ -450,6 +450,7 @@ export default {
   'Delete {n} message for good?': '{n} E-Mail endgültig löschen?',
   'Delete {n} messages for good?': '{n} E-Mails endgültig löschen?',
   'It is in Trash already, so it goes for good. This can’t be undone.': 'Sie ist schon im Papierkorb und wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+  'Mail deleted in Spam goes for good. This can’t be undone.': 'Im Spam gelöschte E-Mails sind endgültig weg. Das lässt sich nicht rückgängig machen.',
   'They are in Trash already, so they go for good. This can’t be undone.': 'Sie sind schon im Papierkorb und werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
   'Deleted {n} message for good': '{n} E-Mail endgültig gelöscht',
   'Deleted {n} messages for good': '{n} E-Mails endgültig gelöscht',

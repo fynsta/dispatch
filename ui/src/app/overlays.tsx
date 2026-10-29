@@ -131,7 +131,11 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'delete-for-good' && (
         <Confirm
           title={tn(overlay.messages, 'Delete {n} message for good?', 'Delete {n} messages for good?')}
-          detail={tn(overlay.messages, 'It is in Trash already, so it goes for good. This can’t be undone.', 'They are in Trash already, so they go for good. This can’t be undone.')}
+          detail={
+            overlay.from === 'spam'
+              ? t('Mail deleted in Spam goes for good. This can’t be undone.')
+              : tn(overlay.messages, 'It is in Trash already, so it goes for good. This can’t be undone.', 'They are in Trash already, so they go for good. This can’t be undone.')
+          }
           confirm={t('Delete for good')}
           cancel={t('Keep')}
           danger

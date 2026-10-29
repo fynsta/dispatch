@@ -191,6 +191,14 @@ describe('mail against Dovecot', () => {
     expect(await flagsOf('Trash', uid)).toBeNull()
   })
 
+  it('deletes for good what is deleted in Spam', async () => {
+    const uid = await put('Junk', { subject: 'You won' })
+    await listed('Junk')
+    expect(await mail.move(account, 'Junk', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
+    expect(await flagsOf('Junk', uid)).toBeNull()
+    expect((await mail.search(account, 'Trash', 'You won')).length).toBe(0)
+  })
+
   it('clears Trash for good, leaving the inbox alone', async () => {
     const kept = await put('INBOX', { subject: 'Keep me' })
     const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]

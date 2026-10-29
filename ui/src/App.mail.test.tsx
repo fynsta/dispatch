@@ -219,6 +219,23 @@ describe('not losing mail by accident', () => {
     expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', items: [{ folder: 'Trash' }] })
   })
 
+  it('asks before # deletes for good what is in Spam, as Gmail does, and offers no Undo', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Junk', subject: 'You won', messageId: '<won@test>', from: shop, seen: true, date: day(3) }))
+    await start(server)
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'spam{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['You won']))
+    press('#')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 1 message for good?' })
+    expect(within(dialog).getByText('Mail deleted in Spam goes for good. This can’t be undone.')).toBeInTheDocument()
+    expect(server.requests('POST move')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete for good/ }))
+    await toasted('Deleted 1 message for good')
+    expect(within(toast()).queryByRole('button', { name: /Undo/ })).toBeNull()
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', items: [{ folder: 'Junk' }] })
+  })
+
   it('does an action once for a key held down', async () => {
     const server = await start()
     press('e')

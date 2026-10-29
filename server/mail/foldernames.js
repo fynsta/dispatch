@@ -5,6 +5,12 @@
 
 const phrase = (text) => text
 
+/**
+ * Whether Delete takes mail in the folder with this role away for good rather than to Trash: Trash's, and Spam's, as Gmail's
+ * Delete forever does. The server deletes it (folders.destinationFor); the window asks first.
+ */
+export const deletesForGood = (role) => role === 'trash' || role === 'spam'
+
 /** Gmail's longest label, in characters, with the labels it is in. */
 export const GMAIL_LONGEST = 225
 

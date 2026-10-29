@@ -12,7 +12,7 @@ import {
   type MailingList,
   type Summary,
 } from '../api'
-import { folderName, GMAIL_OWN, mayIn } from '../mail/folders'
+import { deletesForGood, folderName, GMAIL_OWN, mayIn } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { shown } from '../keys'
 import { fileName } from '../mail/mailfiles'
@@ -92,16 +92,20 @@ export function useTriage({
   }
 
   /**
-   * Deletes conversations: to Trash, from where Undo brings them back. What is in Trash already goes for good, which
+   * Deletes conversations: to Trash, from where Undo brings them back. What is in Trash or Spam goes for good, which
    * can't be undone, so that is asked first.
    */
   function remove(list: Thread[], done: string) {
     if (!list.length) return
     if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash'), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
-    const inTrash = list.filter((t) => roleOf(t.accountId, t.folder) === 'trash')
-    if (!inTrash.length) return move(list, 'trash', done)
-    setOverlay({ name: 'delete-for-good', threads: list, messages: inTrash.reduce((n, t) => n + t.messages.length, 0) })
+    const doomed = list.filter(goesForGood)
+    if (!doomed.length) return move(list, 'trash', done)
+    const from = doomed.every((t) => roleOf(t.accountId, t.folder) === 'spam') ? 'spam' : 'trash'
+    setOverlay({ name: 'delete-for-good', threads: list, messages: doomed.reduce((n, t) => n + t.messages.length, 0), from })
   }
+
+  /** Whether Delete takes a conversation away for good, as it is in Trash or Spam. */
+  const goesForGood = (t: Thread) => deletesForGood(roleOf(t.accountId, t.folder))
 
   /**
    * Deletes drafts, from Drafts or a conversation: for good, as Gmail discards them, not to Trash. Undo saves them to
@@ -198,8 +202,8 @@ export function useTriage({
         : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
     // Mail announced meanwhile loads the list again, from a server that has not moved them yet.
     hold(ids, null, request)
-    // What was in Trash and is deleted goes for good: there is nothing to undo.
-    const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
+    // What was in Trash or Spam and is deleted goes for good: there is nothing to undo.
+    const final = to === 'trash' && list.every(goesForGood)
     const undo: Undo = {
       run: async () => {
         const { undo } = await request
