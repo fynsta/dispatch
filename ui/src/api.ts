@@ -3,7 +3,7 @@ import { phrase } from './i18n'
 import type { Account } from '../../server/api/accounts.js'
 import type { StreamPart } from '../../server/api/ai.js'
 import type { Person, Summary } from '../../server/api/mail.js'
-import type { All, Answer, Args, Body, Lines, Params, Streams } from '../../server/api/routes.js'
+import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
 
 // What the routes are given and answer, as server/api/ has them, for the window's code to name.
 export type { Updates } from '../../server/events.js'
@@ -100,45 +100,76 @@ history.replaceState(
       : location.pathname,
 )
 
-/** Asks the server at `path`, under /api/, as `call` names it. */
-async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
-  const response = await fetch(`/api/${path}`, {
-    method,
-    headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+/**
+ * Asks the server at `url`, by `route`'s method, with the token, and `json` or `bytes` as what is posted; a refusal
+ * throws the server's error, with what else it says of it.
+ */
+async function request(route: keyof All, url: string, { json, bytes, signal }: { json?: unknown; bytes?: BodyInit; signal?: AbortSignal } = {}): Promise<Response> {
+  const response = await fetch(url, {
+    method: route.split(' ')[0],
+    headers: { 'x-dispatch-token': token, 'content-type': bytes === undefined ? 'application/json' : 'application/octet-stream' },
+    body: bytes ?? (json === undefined ? undefined : JSON.stringify(json)),
+    signal,
   })
+  if (response.ok) return response
   const data = await response.json().catch(() => ({}))
   // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for `permission` may. `servers`: a
   // server being added isn't there or doesn't answer, so its settings are what to check. `privacy`: macOS refused what
-  // was asked, which only System Settings → Privacy & Security allows now.
-  if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
-      access: data.access as Account['kind'] | undefined,
-      permission: data.permission as string | undefined,
-      servers: data.servers as boolean | undefined,
-      privacy: data.privacy as boolean | undefined,
-    })
-  return data as T
+  // was asked, which only System Settings → Privacy & Security allows now. `needs`: what must happen before dictation.
+  throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
+    access: data.access as Account['kind'] | undefined,
+    permission: data.permission as string | undefined,
+    servers: data.servers as boolean | undefined,
+    privacy: data.privacy as boolean | undefined,
+    needs: data.needs as string | undefined,
+  })
+}
+
+/** A route's address, its path's parts filled in, and with `asked`, its query. */
+function address(route: keyof All, params: Record<string, string> = {}, asked?: Record<string, string | number | undefined>) {
+  const path = route.split(' ')[1].replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
+  return asked ? `${path}?${query(asked)}` : path
+}
+
+/** What a route is given, as its path's parts and what comes after them. */
+const partsOf = (route: keyof All, args: unknown[]) => (/:\w/.test(route) ? args : [{}, ...args]) as [Record<string, string>, unknown?]
+
+/**
+ * A route's address, by its name as the server has it, with what its path's parts are, if it has some, then its query.
+ * Addresses the page fetches by itself go without the token: the server's cookie stands in for it.
+ */
+export function urlOf<K extends keyof All>(route: K, ...args: At<K>): string {
+  const [params, asked] = partsOf(route, args)
+  return address(route, params, asked as Record<string, string | undefined> | undefined)
 }
 
 /**
  * Calls a route by its name as the server has it, 'PATCH /api/tasks/:id' (server/api/routes.d.ts), with what its path's
  * parts are, if it has some, then for a GET its query, else its body; resolves to what it answers.
  */
-export function call<K extends keyof All>(route: K, ...args: Args<K>): Promise<Answer<K>> {
-  const [method] = route.split(' ')
-  const given: unknown[] = [...args]
-  const at = where(route, (/:\w/.test(route) ? given.shift() : {}) as Record<string, string>)
-  if (method !== 'GET') return api(at, given[0] ?? {}, method)
-  const asked = given[0] as Record<string, string | number | undefined> | undefined
-  return api(asked ? `${at}?${query(asked)}` : at, undefined, method)
+export async function call<K extends keyof All>(route: K, ...args: Args<K>): Promise<Answer<K>> {
+  const [params, given] = partsOf(route, args)
+  const response = route.startsWith('GET ')
+    ? await request(route, address(route, params, given as Record<string, string | undefined> | undefined))
+    : await request(route, address(route, params), { json: given ?? {} })
+  return response.json().catch(() => ({}))
 }
 
-/** A route's address under /api/, its path's parts filled in. */
-const where = (route: keyof All, params: Record<string, string> = {}) =>
-  route
-    .split(' ')[1]
-    .replace(/^\/api\//, '')
-    .replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name]))
+/** Each line of JSON the server writes as it comes, to `onLine`, until it ends or `signal` aborts. */
+async function eachLine<L>(response: Response, signal: AbortSignal, onLine: (line: L) => void): Promise<void> {
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (signal.aborted) return
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = done ? '' : lines.pop()!
+    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as L)
+    if (done) return
+  }
+}
 
 /**
  * What the server writes as it comes, a line of JSON each, as /api/ai/write and the other AI routes answer: `onText` gets
@@ -146,24 +177,10 @@ const where = (route: keyof All, params: Record<string, string> = {}) =>
  * server stops the model.
  */
 export async function apiStream<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onText: (text: string, part: Lines<K>) => void): Promise<void> {
-  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (signal.aborted) return
-    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = done ? '' : lines.pop()!
-    for (const line of lines.filter((l) => l.trim())) {
-      const part = JSON.parse(line) as StreamPart
-      if (part.error) throw new Error(part.error)
-      onText(part.text ?? '', part as Lines<K>)
-    }
-    if (done) return
-  }
+  await eachLine<StreamPart>(await request(route, address(route), { json: body, signal }), signal, (part) => {
+    if (part.error) throw new Error(part.error)
+    onText(part.text ?? '', part as Lines<K>)
+  })
 }
 
 /**
@@ -171,36 +188,17 @@ export async function apiStream<K extends Streams>(route: K, body: Body<K>, sign
  * goes on after a phrase that wasn't heard. A refusal throws, with what must happen first as `needs`.
  */
 export async function apiLines<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onLine: (line: Lines<K>) => void): Promise<void> {
-  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
-  if (!response.ok) {
-    const refused = await response.json().catch(() => ({}))
-    throw Object.assign(new Error(refused.error ?? `${response.status} ${response.statusText}`), { needs: refused.needs })
-  }
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (signal.aborted) return
-    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = done ? '' : lines.pop()!
-    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as Lines<K>)
-    if (done) return
-  }
+  await eachLine(await request(route, address(route), { json: body, signal }), signal, onLine)
 }
 
 /** Posts bytes as they are, such as a piece of dictation's audio, to the route with those parts of its path. */
 export async function apiBytes<K extends keyof All>(route: K, params: Params<K>, bytes: ArrayBuffer): Promise<void> {
-  const response = await fetch(`/api/${where(route, params)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: bytes })
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
+  await request(route, address(route, params), { bytes })
 }
 
 /** A file the server makes, such as a PDF, from what is posted. */
 export async function apiFile<K extends keyof All>(route: K, body: Body<K>): Promise<Blob> {
-  const response = await fetch(`/api/${where(route)}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
-  return response.blob()
+  return (await request(route, address(route), { json: body })).blob()
 }
 
 /** The colors a folder can have, as Gmail has them for labels: `color` is Gmail's, `shown` what Dispatch draws, stronger so it reads on white. */
@@ -225,26 +223,24 @@ export const query = (params: Record<string, string | number | undefined>) =>
 /** Has the server set the cookie that stands in for the token in addresses the page fetches by itself; before the first. */
 export const openSession = () => call('POST /api/session').catch(() => {})
 
-// Addresses the page fetches by itself go without the token: the server's cookie stands in for it.
-export const taskFileUrl = (id: string) => `/api/tasks/files/${encodeURIComponent(id)}`
+export const taskFileUrl = (id: string) => urlOf('GET /api/tasks/files/:file', { file: id })
 
 export const attachmentUrl = (m: Summary, index: number) =>
-  `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index })}`
+  urlOf('GET /api/attachment', { account: m.accountId, folder: m.folder, uid: String(m.uid), index: String(index) })
 
 /**
  * A message as an .eml file, fetched before it is saved, so that an error says why rather than being saved as a file;
  * named as the server names it, after its subject.
  */
 export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }> {
-  const response = await fetch(`/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
+  const response = await request('GET /api/eml', urlOf('GET /api/eml', { account: m.accountId, folder: m.folder, uid: String(m.uid) }))
   const disposition = response.headers.get('content-disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   const name = encoded ? decodeURIComponent(encoded) : (/filename="([^"]*)"/i.exec(disposition)?.[1] ?? 'Message.eml')
   return { blob: await response.blob(), name }
 }
 /** A folder as an mbox file to save, named `name`. */
-export const mboxUrl = (of: { account: string; folder: string; name: string }) => `/api/mbox?${query(of)}`
+export const mboxUrl = (of: { account: string; folder: string; name: string }) => urlOf('GET /api/mbox', of)
 
 /**
  * These messages as a file to save, an mbox named `name`, or with `eml` the one message as an .eml file. They are handed
@@ -254,7 +250,7 @@ export const mboxUrl = (of: { account: string; folder: string; name: string }) =
 export function handOver(messages: Summary[], name: string, { eml = false } = {}) {
   const selection = crypto.randomUUID()
   const ready = call('POST /api/mbox', { selection, items: messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) })
-  return { url: `${location.origin}/api/${eml ? `eml?${query({ selection })}` : `mbox?${query({ selection, name })}`}`, ready }
+  return { url: `${location.origin}${eml ? urlOf('GET /api/eml', { selection }) : urlOf('GET /api/mbox', { selection, name })}`, ready }
 }
 
 /**
@@ -262,26 +258,23 @@ export function handOver(messages: Summary[], name: string, { eml = false } = {}
  * were there already or were refused, and for Outlook's, the folder made for it and the one in it that took the most.
  */
 export async function importMail(account: string, folder: string, file: File): Promise<Answer<'POST /api/import'>> {
-  const response = await fetch(`/api/import?${query({ account, folder, name: file.name })}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: file })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`)
-  return data
+  const response = await request('POST /api/import', urlOf('POST /api/import', { account, folder, name: file.name }), { bytes: file })
+  return response.json().catch(() => ({}))
 }
 
 /** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
-export const pictureUrl = (address: string) => `/api/picture?${query({ address })}`
+export const pictureUrl = (address: string) => urlOf('GET /api/picture', { address })
 /** A feed's site's icon, by the version `list` gives, so that a new one is fetched anew. */
-export const feedIconUrl = (id: string, version: string) =>
-  `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version })}`
+export const feedIconUrl = (id: string, version: string) => urlOf('GET /api/feeds/:id/icon', { id }, { v: version })
 /** The icon of the page a feed item links to. */
-export const feedPageIconUrl = (uid: number) => `/api/feeds/items/${uid}/icon`
+export const feedPageIconUrl = (uid: number) => urlOf('GET /api/feeds/items/:uid/icon', { uid: String(uid) })
 /** The feeds as an OPML file to save. */
-export const opmlUrl = () => `/api/feeds/opml`
+export const opmlUrl = () => urlOf('GET /api/feeds/opml')
 /** The settings as a file to take to another Mac; see server/settings-file.js. */
-export const settingsFileUrl = () => `/api/settings/file`
+export const settingsFileUrl = () => urlOf('GET /api/settings/file')
 
 /** The server's news as it happens: new mail, and a notification clicked. */
-export const events = (window?: string) => new EventSource(`/api/${where('GET /api/events')}?${query(window ? { window } : mainWindow ? { main: mainWindow } : {})}`)
+export const events = (window?: string) => new EventSource(urlOf('GET /api/events', window ? { window } : mainWindow ? { main: mainWindow } : {}))
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 

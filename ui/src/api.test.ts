@@ -137,6 +137,49 @@ describe('call', () => {
     api.events()
     expect(opened).toEqual(['/api/events?'])
   })
+
+  it('builds a route’s address from its path’s parts and its query', () => {
+    expect(api.urlOf('GET /api/feeds/:id/icon', { id: 'a/b' }, { v: '2' })).toBe('/api/feeds/a%2Fb/icon?v=2')
+    expect(api.urlOf('GET /api/feeds/opml')).toBe('/api/feeds/opml')
+  })
+})
+
+describe('lines as they come', () => {
+  let api: Api
+
+  beforeEach(async () => {
+    api = await load('/?token=abc')
+  })
+
+  const streaming = (...chunks: string[]) =>
+    vi.fn(async (..._args: unknown[]) => ({
+      ok: true,
+      body: new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+          controller.close()
+        },
+      }),
+    }))
+
+  it('reads each line, however the chunks split them', async () => {
+    vi.stubGlobal('fetch', streaming('{"progress":0.5}\n{"pro', 'gress":1}\n\n{"done":true}'))
+    const lines: unknown[] = []
+    await api.apiLines('POST /api/voice/download', { model: 'small' }, new AbortController().signal, (line) => lines.push(line))
+    expect(lines).toEqual([{ progress: 0.5 }, { progress: 1 }, { done: true }])
+  })
+
+  it('gives the text of each line, and throws an error one', async () => {
+    vi.stubGlobal('fetch', streaming('{"text":"Hel"}\n{"text":"lo"}\n{"error":"The model stopped."}\n'))
+    const texts: string[] = []
+    await expect(api.apiStream('POST /api/ai/write', { accountId: 'a' } as never, new AbortController().signal, (text) => texts.push(text))).rejects.toThrow('The model stopped.')
+    expect(texts).toEqual(['Hel', 'lo'])
+  })
+
+  it('throws a refusal with what must happen first', async () => {
+    vi.stubGlobal('fetch', respond(409, { error: 'Download the model first.', needs: 'model' }))
+    await expect(api.apiLines('POST /api/voice/listen', {} as never, new AbortController().signal, () => {})).rejects.toMatchObject({ message: 'Download the model first.', needs: 'model' })
+  })
 })
 
 describe('people and items', () => {

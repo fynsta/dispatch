@@ -81,8 +81,8 @@ export type Body<K extends keyof All> = All[K] extends { body: infer B } ? B : n
 export type Streams = { [K in keyof All]: All[K] extends { lines: unknown } ? K : never }[keyof All]
 export type Lines<K extends keyof All> = All[K] extends { lines: infer L } ? L : never
 /** What `call` is given after a route's name: what its path's parts are, if it has some, then a GET's query or its body. */
-export type Args<K extends keyof All> = [
-  ...(Names<K> extends never ? [] : [params: Params<K>]),
-  ...(K extends `GET ${string}` ? Given<All[K], 'query'> : Given<All[K], 'body'>),
-]
+export type Args<K extends keyof All> = [...PathOf<K>, ...(K extends `GET ${string}` ? Given<All[K], 'query'> : Given<All[K], 'body'>)]
+/** What a route's address is made of, as `urlOf` is given it: what its path's parts are, if it has some, then its query. */
+export type At<K extends keyof All> = [...PathOf<K>, ...Given<All[K], 'query'>]
+type PathOf<K> = Names<K> extends never ? [] : [params: Params<K>]
 type Given<T, F extends string> = T extends { [P in F]: infer I } ? (Record<string, never> extends I ? [I?] : [I]) : []
