@@ -989,8 +989,21 @@ describe('dictation’s microphone', () => {
     expect(await ask('http://127.0.0.1:5555/?token=t', ['audio'])).toBe(true)
     expect(await ask('http://127.0.0.1:5555/', ['audio', 'video'])).toBe(false)
     expect(await ask('https://evil.example/', ['audio'])).toBe(false)
-    expect(await new Promise((resolve) => fake.session.asked(null, 'notifications', resolve, {}))).toBe(true)
     expect(fake.session.checked(null, 'media', 'https://evil.example')).toBe(false)
+  })
+
+  it('lets Dispatch’s own page write to the clipboard, and grants no page anything else', async () => {
+    await launch()
+    const ask = (permission, url, details = {}) => new Promise((resolve) => fake.session.asked(null, permission, resolve, { requestingUrl: url, ...details }))
+    expect(await ask('clipboard-sanitized-write', 'http://127.0.0.1:5555/?token=t')).toBe(true)
+    expect(fake.session.checked(null, 'clipboard-sanitized-write', 'http://127.0.0.1:5555')).toBe(true)
+    expect(await ask('clipboard-sanitized-write', 'https://evil.example/')).toBe(false)
+    // A link in mail to another app's scheme, which the window's own handlers open or ignore.
+    expect(await ask('openExternal', 'http://127.0.0.1:5555/', { externalURL: 'smb://server/share' })).toBe(false)
+    for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'fullscreen', 'display-capture']) {
+      expect(await ask(permission, 'http://127.0.0.1:5555/')).toBe(false)
+      expect(fake.session.checked(null, permission, 'http://127.0.0.1:5555')).toBe(false)
+    }
   })
 
   it('shows a feed item’s picture from a site that keeps its pictures from other sites, and no other', async () => {

@@ -878,15 +878,15 @@ const MICROPHONE_SETTINGS = {
 }
 const RECOGNITION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition'
 
-// The window's page may have the microphone, for dictation, and nothing else of the kind: no camera, no screen, and only
-// Dispatch's own page; what else pages ask for is answered as before.
+// Dispatch's own page may have the microphone, for dictation, without the camera or the screen, and write to the
+// clipboard; no page anything else, such as opening another app for a link in mail.
 function hearOnlyHere() {
-  const ours = (url) => Boolean(url) && new URL(url).origin === new URL(origin).origin
+  const ours = (url) => URL.canParse(url) && new URL(url).origin === new URL(origin).origin
+  const granted = new Set(['media', 'clipboard-sanitized-write'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    if (permission !== 'media') return callback(true)
-    callback(ours(details.requestingUrl) && (details.mediaTypes ?? []).every((type) => type === 'audio'))
+    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || (details.mediaTypes ?? []).every((type) => type === 'audio')))
   })
-  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => permission !== 'media' || ours(requestingOrigin))
+  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
 }
 
 // A site may keep its pictures from other sites (Cross-Origin-Resource-Policy: same-site, as leebutterman.com sends), which
