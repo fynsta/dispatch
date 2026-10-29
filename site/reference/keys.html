@@ -30,7 +30,7 @@
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#actions">Actions</a></li><li><a href="#windows">Windows</a></li><li><a href="window.html#people">People</a></li><li><a href="calendar.html#calendar">Calendar</a></li><li><a href="tasks.html#tasks">Tasks</a></li><li><a href="feeds.html#feeds">Feeds</a></li><li><a href="window.html#settings">Settings</a></li><li><a href="#help">Help</a></li><li><a href="#folders">Folders</a></li><li><a href="#move-around">Move around</a></li><li><a href="#go-to">Go to</a></li><li><a href="#act">Act</a></li><li><a href="#in-the-calendar">In the calendar</a></li><li><a href="#in-tasks">In Tasks</a></li><li><a href="#in-the-composer">In the composer</a></li><li><a href="#changing-them">Changing them</a></li><li><a href="#mailto">mailto:</a></li><li><a href="#dispatch">dispatch:</a></li><li><a href="#shortcuts">Shortcuts</a></li><li><a href="#raycast">Raycast</a></li><li><a href="#spotlight">Spotlight</a></li><li><a href="#notifications">Notifications</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#actions">Actions</a></li><li><a href="#windows">Windows</a></li><li><a href="window.html#people">People</a></li><li><a href="calendar.html#calendar">Calendar</a></li><li><a href="tasks.html#tasks">Tasks</a></li><li><a href="feeds.html#feeds">Feeds</a></li><li><a href="window.html#settings">Settings</a></li><li><a href="#help">Help</a></li><li><a href="#folders">Folders</a></li><li><a href="#move-around">Move around</a></li><li><a href="#go-to">Go to</a></li><li><a href="#act">Act</a></li><li><a href="#in-the-calendar">In the calendar</a></li><li><a href="#in-tasks">In Tasks</a></li><li><a href="#in-people">In People</a></li><li><a href="#in-the-composer">In the composer</a></li><li><a href="#changing-them">Changing them</a></li><li><a href="#mailto">mailto:</a></li><li><a href="#dispatch">dispatch:</a></li><li><a href="#shortcuts">Shortcuts</a></li><li><a href="#raycast">Raycast</a></li><li><a href="#spotlight">Spotlight</a></li><li><a href="#notifications">Notifications</a></li></ol></div>
         </section>
 
         <section id="palette">
@@ -121,7 +121,7 @@
                   <li>Add <em>person</em> to group…, with a Google account or an address book that keeps groups</li>
                   <li>Remove <em>person</em> from <em>group</em>, on someone under a group in People's Groups</li>
                   <li>Block / Unblock <em>person</em></li>
-                  <li>New contact, <kbd>C</kbd> in People</li>
+                  <li>New contact <kbd>⇧P</kbd>, <kbd>C</kbd> in People</li>
                   <li>New group</li>
                   <li>Turn on People, while it is off</li>
                   <li>Address books</li>
@@ -130,7 +130,7 @@
                 <ul class="plain">
                   <li>Calendar <kbd>G</kbd> <kbd>C</kbd></li>
                   <li>Turn on the calendar, while it is off</li>
-                  <li>Today <kbd>T</kbd>, Day <kbd>D</kbd>, Week <kbd>W</kbd>, Month <kbd>⌘4</kbd>, Agenda <kbd>A</kbd>, in the calendar</li>
+                  <li>Today <kbd>T</kbd>, Day <kbd>D</kbd>, Week <kbd>W</kbd>, Month <kbd>M</kbd>, Agenda <kbd>A</kbd>, in the calendar</li>
                   <li>New event <kbd>B</kbd>, and New event in the editor</li>
                   <li>Show / Hide the day <kbd>D</kbd></li>
                   <li>Subscribe to a calendar</li>
@@ -144,7 +144,7 @@
                   <li>Turn on Tasks, while they are off</li>
                   <li>New task <kbd>⇧T</kbd></li>
                   <li>Task from this conversation <kbd>T</kbd></li>
-                  <li>Tasks: Today, Upcoming, Anytime, Lists, Starred, Done <kbd>⌘1</kbd>–<kbd>⌘6</kbd>, in Tasks</li>
+                  <li>Tasks: Today, Upcoming, Anytime, Starred, Done, Lists <kbd>⌘1</kbd>–<kbd>⌘6</kbd>, in Tasks</li>
                   <li>Suggest tasks from this conversation, reading, once AI is on</li>
                   <li>Manage task lists</li>
                   <li>New task list, Rename task list, Task list color, Delete task list</li>
@@ -249,7 +249,8 @@
                     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next person</td></tr>
                     <tr><td><kbd>⇧I</kbd></td><td>Into the person panel, and out</td></tr>
                     <tr><td><kbd>D</kbd></td><td>Show / hide the day</td></tr>
-                    <tr><td><kbd>.</kbd></td><td>What to do with the person shown, reading, in the list or in People</td></tr>
+                    <tr><td><kbd>.</kbd></td><td>What to do with the conversation picked or read</td></tr>
+                    <tr><td><kbd>⇧I</kbd> <kbd>.</kbd></td><td>What to do with the person shown, reading</td></tr>
                     <tr><td><kbd>⌘,</kbd></td><td>Settings, and closes them</td></tr>
                     <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
                     <tr><td><kbd>⇧⌘O</kbd></td><td>Open the conversation, the calendar, Tasks or People in a new window</td></tr>
@@ -318,13 +319,12 @@
                     <tr><td><kbd>T</kbd></td><td>Today</td></tr>
                     <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous event</td></tr>
                     <tr><td><kbd>Enter</kbd> <kbd>Esc</kbd></td><td>Open / close an event</td></tr>
-                    <tr><td><kbd>D</kbd> <kbd>W</kbd> <kbd>A</kbd></td><td>Day / week / agenda, also <kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td></tr>
-                    <tr><td><kbd>⌘4</kbd></td><td>Month</td></tr>
+                    <tr><td><kbd>D</kbd> <kbd>W</kbd> <kbd>M</kbd> <kbd>A</kbd></td><td>Day / week / month / agenda, also <kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd></td></tr>
                     <tr><td><kbd>C</kbd></td><td>New event</td></tr>
                     <tr><td><kbd>E</kbd></td><td>Edit an event</td></tr>
                     <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete an event</td></tr>
                     <tr><td><kbd>⌘D</kbd></td><td>Duplicate an event</td></tr>
-                    <tr><td><kbd>Y</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
+                    <tr><td><kbd>Y</kbd> <kbd>⇧M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
                   </tbody>
                 </table>
                 <h3 id="in-tasks">In Tasks</h3>
@@ -347,8 +347,20 @@
                     <tr><td><kbd>.</kbd></td><td>What to do with a task</td></tr>
                     <tr><td><kbd>C</kbd></td><td>New task</td></tr>
                     <tr><td><kbd>⌥↑</kbd> <kbd>⌥↓</kbd></td><td>Move a task up / down</td></tr>
-                    <tr><td><kbd>/</kbd></td><td>Find tasks</td></tr>
-                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd> <kbd>⌘5</kbd> <kbd>⌘6</kbd></td><td>Today / upcoming / anytime / lists / starred / done</td></tr>
+                    <tr><td><kbd>U</kbd> <kbd>Esc</kbd></td><td>Close a task's page</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Search tasks; <kbd>⌘↵</kbd> there searches all mail</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd> <kbd>⌘5</kbd> <kbd>⌘6</kbd></td><td>Today / upcoming / anytime / starred / done / all lists</td></tr>
+                  </tbody>
+                </table>
+                <h3 id="in-people">In People</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous person</td></tr>
+                    <tr><td><kbd>Enter</kbd> <kbd>O</kbd></td><td>All mail with them, or write to a group</td></tr>
+                    <tr><td><kbd>.</kbd></td><td>What to do with a person</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>New contact</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Search people; <kbd>⌘↵</kbd> there searches all mail</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td><td>Everyone / saved / groups</td></tr>
                   </tbody>
                 </table>
                 <h3 id="in-the-composer">In the composer</h3>
