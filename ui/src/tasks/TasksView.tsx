@@ -451,12 +451,15 @@ export const TasksView = forwardRef<
   }))
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
-  const heading = finding !== null ? t('Find') : t(TASK_MODES.find((m) => m.mode === mode)!.label)
+  // A list shown alone is headed by its name, as the sidebar picked it.
+  const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
+  const heading = finding !== null ? t('Find') : alone ? listName(alone, accounts) : t(TASK_MODES.find((m) => m.mode === mode)!.label)
   const subtitle =
     finding !== null ? null
     : mode === 'today' ? now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
     : mode === 'upcoming' ? t('from tomorrow')
     : mode === 'anytime' ? t('without a day')
+    : alone ? null
     : mode === 'lists' ? tn(lists.length, '{n} list', '{n} lists')
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)

@@ -1,0 +1,709 @@
+<title>Dispatch Sections</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Manrope:wght@600..800&display=swap">
+<style>
+/* Layout: a rail of five equal sections, a sidebar that belongs to the section shown, and one head, list, detail and key bar for each. */
+:root {
+  --page: #eceff3;
+  --bg: #ffffff;
+  --hover: #f3f6f9;
+  --chip: #edf1f5;
+  --selected: #e8eefb;
+  --line: #e2e7eb;
+  --sidebar: #f6f8fa;
+  --rail: #eef1f4;
+  --fg: #192127;
+  --muted: #525e66;
+  --faint: #616c74;
+  --danger: #b42318;
+  --accent: #245acb;
+  --accent-fg: #ffffff;
+  --star: #a67500;
+  --av-s: 55%;
+  --av-l: 88%;
+  --c-work: #2f6fdb;
+  --c-personal: #2f9e5b;
+  --c-birthday: #d0457a;
+  --c-reminders: #e08a12;
+  --c-offsite: #8a55d6;
+  --shadow: 0 24px 64px rgba(25, 33, 39, 0.14), 0 2px 8px rgba(25, 33, 39, 0.06);
+  --font: 'DM Sans', -apple-system, system-ui, sans-serif;
+  --font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+    --sidebar: #0e1215; --rail: #0b0e11; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f;
+    --accent: #8cadf8; --accent-fg: #0d1520; --star: #f2c14e; --av-s: 28%; --av-l: 30%;
+    --c-work: #7fa6f5; --c-personal: #6cc993; --c-birthday: #ee86ad; --c-reminders: #f2b155; --c-offsite: #b896ee;
+    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+  --sidebar: #0e1215; --rail: #0b0e11; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f;
+  --accent: #8cadf8; --accent-fg: #0d1520; --star: #f2c14e; --av-s: 28%; --av-l: 30%;
+  --c-work: #7fa6f5; --c-personal: #6cc993; --c-birthday: #ee86ad; --c-reminders: #f2b155; --c-offsite: #b896ee;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--page);
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  padding-block: 32px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  font: 600 10.5px/1 var(--font); color: var(--muted);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ——— The page around the window ——— */
+.intro { max-width: 1240px; margin: 0 auto 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 24px 48px; }
+.intro h1 { margin: 0 0 8px; font: 800 30px/1.1 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); font-size: 14px; max-width: 46ch; }
+.changes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.changes li { font-size: 13px; color: var(--muted); }
+.changes b { display: block; color: var(--fg); font-weight: 650; margin-bottom: 2px; }
+.try { max-width: 1240px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--faint); font-size: 12px; }
+.try span { display: inline-flex; gap: 4px; align-items: center; }
+.stage { max-width: 1240px; margin: 0 auto; overflow-x: auto; border-radius: 14px; box-shadow: var(--shadow); }
+@media (max-width: 860px) {
+  .intro { grid-template-columns: minmax(0, 1fr); }
+  .changes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ——— The window ——— */
+.app {
+  min-width: 1140px; height: 760px;
+  display: grid; grid-template-columns: 72px 232px minmax(0, 1fr);
+  background: var(--bg); border-radius: 14px; overflow: hidden;
+}
+
+/* The rail: every section, the same size and place. */
+.rail { background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 38px 0 12px; gap: 4px; }
+.lights { position: absolute; margin: -26px 0 0; display: flex; gap: 7px; }
+.lights i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.rail-item {
+  position: relative; width: 58px; padding: 7px 0 6px; border-radius: 10px;
+  display: grid; justify-items: center; gap: 3px; color: var(--muted);
+  font-size: 10.5px; font-weight: 550; letter-spacing: 0.01em;
+}
+.rail-item svg.i { width: 20px; height: 20px; }
+.rail-item:hover { background: var(--hover); color: var(--fg); }
+.rail-item[aria-current="true"] { color: var(--accent); }
+.rail-item[aria-current="true"] .rail-icon { background: var(--selected); }
+.rail-icon { width: 40px; height: 30px; border-radius: 9px; display: grid; place-items: center; transition: background 120ms; }
+.rail-badge {
+  position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--accent); color: var(--accent-fg); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rail-badge.quiet { background: var(--chip); color: var(--muted); }
+.rail-tip {
+  position: absolute; left: 62px; top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 5;
+  background: var(--fg); color: var(--bg); font-size: 11.5px; padding: 4px 8px; border-radius: 6px;
+  display: none; gap: 6px; align-items: center;
+}
+.rail-tip kbd { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--bg) 35%, transparent); }
+.rail-item:hover .rail-tip, .rail-item:focus-visible .rail-tip { display: flex; }
+.rail-sep { flex: 1; }
+.me { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; background: hsl(150 var(--av-s) var(--av-l)); margin-top: 6px; }
+
+/* The sidebar: what the section shown has to choose from. */
+.side { background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.side-head { height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 18px; }
+.side-head h2 { margin: 0; font: 800 17px/1 var(--font-display); letter-spacing: -0.03em; }
+.icon-btn { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
+.icon-btn:hover { background: var(--hover); color: var(--fg); }
+.side-body { flex: 1; overflow: auto; padding: 0 10px 12px; display: flex; flex-direction: column; gap: 14px; }
+.group { display: flex; flex-direction: column; gap: 1px; }
+.group-label { padding: 4px 8px 4px; font-size: 10.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint); display: flex; justify-content: space-between; }
+.nav {
+  height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 7px;
+  color: var(--fg); text-align: left; width: 100%;
+}
+.nav:hover { background: var(--hover); }
+.nav[aria-current="true"] { background: var(--selected); color: var(--accent); font-weight: 600; }
+.nav svg.i { color: var(--muted); }
+.nav[aria-current="true"] svg.i { color: var(--accent); }
+.nav .n { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.nav[aria-current="true"] .n { color: var(--accent); }
+.nav.sub { padding-left: 28px; }
+.dot { width: 9px; height: 9px; border-radius: 3px; flex: none; margin: 0 3.5px; }
+.check { width: 14px; height: 14px; border-radius: 4px; flex: none; margin: 0 1px; display: grid; place-items: center; color: #fff; }
+.check svg.i { width: 11px; height: 11px; stroke-width: 3; color: #fff; }
+.account { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.account small { color: var(--faint); margin-left: auto; font-size: 11px; }
+
+/* What comes next, at the foot of every sidebar: the other sections, a glance away. */
+.next { margin: auto 0 0; border-top: 1px solid var(--line); padding: 10px 2px 0; display: flex; flex-direction: column; gap: 2px; }
+.next-row { display: flex; align-items: center; gap: 9px; padding: 6px 6px; border-radius: 7px; text-align: left; width: 100%; }
+.next-row:hover { background: var(--hover); }
+.next-row .bar { width: 3px; align-self: stretch; border-radius: 2px; }
+.next-row b { font-weight: 600; display: block; }
+.next-row small { color: var(--faint); font-size: 11.5px; }
+.next-row .ring { width: 13px; height: 13px; border: 1.6px solid var(--muted); border-radius: 50%; flex: none; }
+
+/* The section itself: one head for all. */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.head { height: 56px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 22px; border-bottom: 1px solid var(--line); }
+.head h1 { margin: 0; font: 800 20px/1 var(--font-display); letter-spacing: -0.035em; white-space: nowrap; }
+.head h1 span { font: 400 14px var(--font); letter-spacing: 0; color: var(--muted); margin-left: 8px; }
+.head .grow { flex: 1; }
+.seg { display: flex; background: var(--chip); border-radius: 8px; padding: 2px; }
+.seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: 12.5px; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.ghost { height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 6px; }
+.primary {
+  height: 32px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--accent); color: var(--accent-fg);
+  display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
+}
+.primary kbd { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--accent-fg) 40%, transparent); opacity: .85; }
+.body { flex: 1; min-height: 0; display: grid; }
+.body.split { grid-template-columns: minmax(0, 1fr) 320px; }
+.body.split-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.pane { overflow: auto; min-width: 0; }
+.detail { border-left: 1px solid var(--line); overflow: auto; padding: 22px 22px; }
+.keys { height: 38px; flex: none; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 22px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+.keys kbd + kbd { margin-left: -3px; }
+
+/* Rows */
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11.5px; background: hsl(var(--h) var(--av-s) var(--av-l)); flex: none; }
+.av.lg { width: 64px; height: 64px; font-size: 20px; }
+.av.sm { width: 26px; height: 26px; font-size: 10px; }
+.toolbar { display: flex; align-items: center; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.toolbar .icon-btn svg.i { width: 17px; height: 17px; }
+.toolbar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+.msg { display: grid; grid-template-columns: 10px 34px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 9px 14px 9px 10px; margin: 2px 8px; border-radius: 9px; }
+.msg:hover { background: var(--hover); }
+.msg.sel { background: var(--selected); }
+.msg .u { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.msg .who { font-weight: 600; display: flex; gap: 6px; align-items: baseline; }
+.msg .who small { color: var(--faint); font-weight: 400; }
+.msg .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.msg .line b { color: var(--fg); font-weight: 600; margin-right: 6px; }
+.msg.read .who, .msg.read .line b { font-weight: 450; }
+.msg time { color: var(--faint); font-size: 12px; align-self: start; padding-top: 2px; font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: center; }
+.msg time svg.i { width: 14px; height: 14px; color: var(--star); fill: var(--star); }
+.tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.tag i { width: 7px; height: 7px; border-radius: 2px; }
+
+/* The person, wherever they are shown, with what the other sections know of them. */
+.person h3 { margin: 12px 0 2px; font: 800 20px/1.15 var(--font-display); letter-spacing: -0.03em; }
+.person .addr { color: var(--muted); }
+.person .acts { display: flex; gap: 8px; margin: 14px 0 18px; }
+.person .acts .primary, .person .acts .ghost { flex: 1; justify-content: center; }
+.facts { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.fact-label { font-size: 10.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; display: flex; justify-content: space-between; }
+.fact-label a { color: var(--accent); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; cursor: pointer; }
+.fact { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; margin: 0 -8px; border-radius: 7px; width: calc(100% + 16px); text-align: left; }
+.fact:hover { background: var(--hover); }
+.fact .bar { width: 3px; align-self: stretch; border-radius: 2px; }
+.fact small { color: var(--faint); display: block; font-size: 11.5px; }
+.fact .ring { width: 13px; height: 13px; border: 1.6px solid var(--muted); border-radius: 50%; flex: none; margin-top: 3px; }
+
+/* Calendar */
+.mini { padding: 0 6px; }
+.mini-head { display: flex; justify-content: space-between; align-items: center; font-weight: 650; padding: 0 2px 6px; }
+.mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11.5px; row-gap: 2px; font-variant-numeric: tabular-nums; }
+.mini-grid b { font-weight: 600; color: var(--faint); font-size: 10px; padding-bottom: 2px; }
+.mini-grid span { height: 24px; display: grid; place-items: center; border-radius: 6px; }
+.mini-grid .out { color: var(--faint); opacity: .55; }
+.mini-grid .wk { background: var(--hover); }
+.mini-grid .today { background: var(--accent); color: var(--accent-fg); font-weight: 700; border-radius: 50%; width: 24px; margin: 0 auto; }
+.week { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); min-width: 0; }
+.week .dayhead { padding: 10px 8px 8px; border-left: 1px solid var(--line); font-size: 11px; color: var(--faint); letter-spacing: .05em; text-transform: uppercase; position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.week .dayhead b { font: 700 18px var(--font-display); color: var(--fg); margin-left: 4px; letter-spacing: -0.02em; }
+.week .dayhead.today b { color: var(--accent-fg); background: var(--accent); border-radius: 99px; padding: 1px 7px; }
+.allday { grid-column: 1 / -1; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); min-height: 34px; }
+.allday > div { border-left: 1px solid var(--line); padding: 3px 4px; display: flex; flex-direction: column; gap: 2px; }
+.allday .lbl { border: 0; color: var(--faint); font-size: 10.5px; justify-content: center; align-items: flex-end; padding-right: 8px; }
+.chip-ev { font-size: 11.5px; padding: 2px 6px; border-radius: 5px; display: flex; gap: 5px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--c) 16%, var(--bg)); border-left: 3px solid var(--c); }
+.chip-ev .ring { width: 10px; height: 10px; border: 1.4px solid currentColor; border-radius: 50%; flex: none; }
+.grid-body { grid-column: 1 / -1; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); position: relative; }
+.hours { display: flex; flex-direction: column; }
+.hours span { height: 52px; font-size: 10.5px; color: var(--faint); text-align: right; padding-right: 8px; transform: translateY(-7px); font-variant-numeric: tabular-nums; }
+.col { position: relative; border-left: 1px solid var(--line); background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 52px; }
+.ev { position: absolute; left: 3px; right: 4px; border-radius: 6px; padding: 3px 7px; font-size: 11.5px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, var(--bg)); border-left: 3px solid var(--c); }
+.ev b { display: block; font-weight: 600; }
+.ev small { color: var(--muted); font-size: 11px; }
+.now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 1; }
+.now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+
+/* Tasks */
+.tsec { padding: 14px 18px 4px; font-weight: 650; display: flex; gap: 8px; align-items: baseline; }
+.tsec small { color: var(--faint); font-weight: 450; }
+.tsec.late { color: var(--danger); }
+.tsec .act { margin-left: auto; color: var(--muted); font-weight: 450; font-size: 12px; }
+.task { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; margin: 1px 8px; border-radius: 9px; align-items: start; }
+.task:hover { background: var(--hover); }
+.task.sel { background: var(--selected); }
+.task .ring { width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid var(--muted); margin-top: 1px; }
+.task .meta { grid-column: 2; display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+.task .meta .late { color: var(--danger); }
+.task .meta .from { display: inline-flex; gap: 4px; align-items: center; }
+.task .meta .from svg.i { width: 12px; height: 12px; }
+.task .star svg.i { color: var(--star); fill: var(--star); width: 15px; height: 15px; }
+.tdetail h3 { margin: 4px 0 14px; font: 800 22px/1.2 var(--font-display); letter-spacing: -0.03em; display: flex; gap: 12px; align-items: center; }
+.tdetail h3 .ring { width: 22px; height: 22px; border-radius: 50%; border: 1.8px solid var(--muted); flex: none; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.pill { height: 28px; padding: 0 10px; border-radius: 99px; background: var(--chip); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.pill.late { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--bg)); }
+.pill svg.i { width: 14px; height: 14px; }
+.pill .dot { margin: 0; width: 8px; height: 8px; }
+.tdetail .lbl { font-weight: 600; margin: 16px 0 6px; }
+.linked { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; width: 100%; text-align: left; }
+.linked:hover { background: var(--hover); }
+.linked small { display: block; color: var(--faint); font-size: 11.5px; }
+.linked + .linked { margin-top: 6px; }
+.steps { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.steps span { display: flex; gap: 10px; align-items: center; }
+.steps .ring { width: 14px; height: 14px; border: 1.5px solid var(--muted); border-radius: 50%; }
+
+/* People */
+.prow { display: grid; grid-template-columns: 26px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 9px 14px; margin: 1px 8px; border-radius: 9px; }
+.prow:hover { background: var(--hover); }
+.prow.sel { background: var(--selected); }
+.prow b { font-weight: 600; }
+.prow .m { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .t { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.find { flex: 0 1 300px; height: 32px; border-radius: 8px; background: var(--chip); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--faint); }
+
+/* Feeds */
+.item { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 2px 10px; padding: 10px 14px 10px 10px; margin: 1px 8px; border-radius: 9px; }
+.item:hover { background: var(--hover); }
+.item.sel { background: var(--selected); }
+.item .u { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 6px; }
+.item b { font-weight: 600; }
+.item small { grid-column: 2; color: var(--faint); font-size: 12px; }
+.item p { grid-column: 2; margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.article { padding: 28px 36px; max-width: 640px; }
+.article small { color: var(--faint); }
+.article h3 { font: 800 24px/1.2 var(--font-display); letter-spacing: -0.03em; margin: 6px 0 14px; text-wrap: balance; }
+.article p { font-size: 14.5px; line-height: 1.65; color: var(--fg); margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="intro">
+  <div>
+    <h1>Mail, Calendar, Tasks, People and Feeds, side by side</h1>
+    <p>Today the sidebar is Mail's in every view, and the other sections sit at its foot beside Settings. In this mockup each one gets the same place, the same sidebar and the same head.</p>
+  </div>
+  <ul class="changes">
+    <li><b>A rail of sections</b>Five equal places down the left, each with its count and its <kbd>G</kbd> key. Settings and the account move to the rail's foot.</li>
+    <li><b>The sidebar belongs to the section</b>Mail shows folders, Calendar its month and calendars, Tasks its views and lists, People its groups. Tasks' and People's views move out of the head into it.</li>
+    <li><b>One head everywhere</b>A title, the ways to show it, and the one thing to make, with its key: Compose, New event, New task, New contact.</li>
+    <li><b>The others, a glance away</b>The sidebar's foot shows what's next from the other sections, and a person or task shows the events, tasks and mail that belong to them.</li>
+  </ul>
+</header>
+
+<div class="try">
+  Try it:
+  <span><kbd>G</kbd><kbd>I</kbd> Mail</span>
+  <span><kbd>G</kbd><kbd>C</kbd> Calendar</span>
+  <span><kbd>G</kbd><kbd>K</kbd> Tasks</span>
+  <span><kbd>G</kbd><kbd>P</kbd> People</span>
+  <span><kbd>G</kbd><kbd>F</kbd> Feeds</span>
+  <span>or click the rail and the links in the window.</span>
+</div>
+
+<div class="stage">
+  <div class="app" id="app">
+    <nav class="rail" id="rail" aria-label="Sections"></nav>
+    <aside class="side" id="side"></aside>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<script>
+const P = {
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  tasks: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  feeds: '<path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+  settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  command: '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  circle: '<circle cx="12" cy="12" r="10"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  open: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const av = (initials, h, cls = '') => `<span class="av ${cls}" style="--h:${h}">${initials}</span>`;
+const keybar = (pairs) => `<footer class="keys">${pairs.map(([k, l]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')} ${l}</span>`).join('')}</footer>`;
+const nav = (icon, label, n = '', current = false, attrs = '') =>
+  `<button class="nav" ${current ? 'aria-current="true"' : ''} ${attrs}>${icon}${label}${n !== '' ? `<span class="n">${n}</span>` : ''}</button>`;
+const head = (title, sub, middle, make) => `
+  <header class="head">
+    <h1>${title}${sub ? `<span>${sub}</span>` : ''}</h1>
+    <div class="grow"></div>
+    ${middle}
+    <button class="icon-btn" title="Search">${ic('search')}</button>
+    <button class="primary">${ic(make.icon)}${make.label}<kbd>C</kbd></button>
+  </header>`;
+const seg = (opts, on) => `<div class="seg">${opts.map((o) => `<button aria-pressed="${o === on}">${o}</button>`).join('')}</div>`;
+
+/* What comes next, the same few lines at the foot of every section's sidebar, without its own section's. */
+const NEXT = [
+  { from: 'calendar', html: `<span class="bar" style="background:var(--c-work)"></span><span><b>Design review</b><small>Today, 3:00 – 4:00 PM · in 50 min</small></span>` },
+  { from: 'tasks', html: `<span class="ring"></span><span><b>3 tasks today</b><small>1 overdue: Review the Q4 roadmap</small></span>` },
+  { from: 'mail', html: `${ic('inbox')}<span><b>7 unread</b><small>Anna Schmidt: Lunch on Friday?</small></span>` },
+];
+const next = (here) => `
+  <div class="next">
+    <div class="group-label">Next</div>
+    ${NEXT.filter((n) => n.from !== here).map((n) => `<button class="next-row" data-go="${n.from}">${n.html}</button>`).join('')}
+  </div>`;
+
+const SECTIONS = {
+  mail: {
+    label: 'Mail', icon: 'inbox', key: 'I', badge: 7,
+    side: () => `
+      <div class="account">${av('F', 150, 'sm')}<span>All accounts</span><small>2</small></div>
+      <div class="group">
+        ${nav(ic('inbox'), 'Inbox', 7, true)}
+        ${nav(ic('star'), 'Starred', 2)}
+        ${nav(ic('clock'), 'Snoozed', 1)}
+        ${nav(ic('file'), 'Drafts', 1)}
+        ${nav(ic('send'), 'Sent')}
+        ${nav(ic('check'), 'Done')}
+        ${nav(ic('shield'), 'Spam')}
+        ${nav(ic('trash'), 'Trash')}
+      </div>
+      <div class="group">
+        <div class="group-label">Searches</div>
+        ${nav(ic('search'), 'Invoices', 4)}
+        ${nav(ic('search'), 'From Northwind')}
+      </div>
+      <div class="group">
+        <div class="group-label">fynn@test.local</div>
+        ${nav(ic('folder'), 'Clients', '')}
+        ${nav(ic('folder'), 'Receipts', 2)}
+      </div>`,
+    main: () => `
+      ${head('Inbox', '7 unread', seg(['All', 'Unread', 'Starred'], 'All'), { icon: 'pen', label: 'Compose' })}
+      <div class="body split">
+        <div class="pane">
+          <div class="toolbar">
+            <button class="icon-btn">${ic('check')}</button><button class="icon-btn">${ic('clock')}</button>
+            <button class="icon-btn">${ic('star')}</button><button class="icon-btn">${ic('trash')}</button>
+            <span class="sep"></span><button class="icon-btn">${ic('folder')}</button><button class="icon-btn">${ic('shield')}</button>
+          </div>
+          ${[
+            ['AS', 265, 'Anna Schmidt', '', 'Lunch on Friday?', 'Hi Fynn, are you free for lunch on Friday? There’s a new place near the Römer.', '1:05 AM', true, true, true],
+            ['MK', 215, 'Mara Köhler', '', 'Invitation: Design review', 'Mara Köhler invites you to Design review on Thursday, 29 October, 15:00 to 16:00', '12:45 AM', true],
+            ['JW', 320, 'Jonas Weber', '', 'Q3 numbers', 'Hi Fynn, here are the Q3 numbers. Revenue is up 18% on Q2, mostly from the new plans.', '12:20 AM', true],
+            ['LV', 250, 'Lena', '3', 'Team offsite in May', 'Perfect, Mainz it is. I’ll book the rooms today and send the agenda by Friday.', 'Oct 22', true],
+            ['TW', 200, 'The Weekly Build', '', 'Issue 112: Keyboard-first everything', 'This week: why the fastest tools are the ones you never reach for.', 'Oct 22', true],
+            ['G', 345, 'GitHub', '', '[dispatch] CI passed on main', 'All checks have passed on main.', 'Oct 22', false],
+            ['TB', 10, 'Tom Becker', '', 'Contract draft', 'Hi Fynn, please find the draft below. Let me know if anything needs to change.', 'Oct 22', false],
+            ['AS', 265, 'Anna Schmidt', '', 'Re: Slides for the pitch', 'Thanks Fynn, they look great. Two small notes on slide 4.', 'Oct 20', false],
+          ].map(([i, h, who, n, subj, text, t, unread, sel, star]) => `
+            <div class="msg ${sel ? 'sel' : ''} ${unread ? '' : 'read'}">
+              <span class="${unread ? 'u' : ''}"></span>${av(i, h)}
+              <div style="min-width:0"><div class="who">${who}${n ? `<small>${n}</small>` : ''}</div><div class="line"><b>${subj}</b>${text}</div></div>
+              <time>${t}${star ? ic('star') : ''}</time>
+            </div>`).join('')}
+        </div>
+        <div class="detail">${personPanel()}</div>
+      </div>
+      ${keybar([['⌘K', 'Commands'], ['C', 'Compose'], ['E', 'Done'], ['H', 'Snooze'], ['X', 'Select'], ['/', 'Search'], ['?', 'Shortcuts']])}`,
+  },
+
+  calendar: {
+    label: 'Calendar', icon: 'calendar', key: 'C', badge: '',
+    side: () => {
+      const days = [];
+      for (let d = 28; d <= 30; d++) days.push(`<span class="out">${d}</span>`);
+      for (let d = 1; d <= 31; d++) days.push(`<span class="${d === 29 ? 'today' : d >= 26 ? 'wk' : ''}">${d}</span>`);
+      days.push('<span class="out wk">1</span>');
+      return `
+      <div class="mini">
+        <div class="mini-head">October 2026<span style="display:flex;gap:2px"><button class="icon-btn">${ic('left')}</button><button class="icon-btn">${ic('right')}</button></span></div>
+        <div class="mini-grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<b>${d}</b>`).join('')}${days.join('')}</div>
+      </div>
+      <div class="group">
+        <div class="group-label">fynn@test.local</div>
+        ${[['Work', '--c-work', true], ['Personal', '--c-personal', true], ['Birthdays', '--c-birthday', true]].map(([n, c, on]) =>
+          `<button class="nav"><span class="check" style="background:var(${c})">${on ? ic('check') : ''}</span>${n}</button>`).join('')}
+      </div>
+      <div class="group">
+        <div class="group-label">Shown with them</div>
+        <button class="nav"><span class="check" style="background:var(--c-reminders)">${ic('check')}</span>Tasks with a day</button>
+        <button class="nav"><span class="check" style="background:var(--line)"></span>Holidays in Hesse</button>
+      </div>
+      <div class="group">
+        ${nav(ic('link'), 'Booking links')}
+      </div>`;
+    },
+    main: () => {
+      const col = (evs, now) => `<div class="col">${evs.map(([s, e, t, c, sub]) =>
+        `<div class="ev" style="--c:var(${c});top:${(s - 8) * 52 + 1}px;height:${(e - s) * 52 - 3}px"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}${now ? `<div class="now" style="top:${(now - 8) * 52}px"></div>` : ''}</div>`;
+      const standup = [9.5, 10, 'Standup', '--c-work'];
+      return `
+      ${head('October 26 – November 1', '2026', `
+        <div style="display:flex;gap:4px;align-items:center"><button class="icon-btn">${ic('left')}</button><button class="ghost">Today</button><button class="icon-btn">${ic('right')}</button></div>
+        ${seg(['Day', 'Week', 'Month', 'Agenda'], 'Week')}`, { icon: 'calendar', label: 'New event' })}
+      <div class="body"><div class="pane">
+        <div class="week">
+          <div class="dayhead" style="border:0"></div>
+          ${['Mon 26', 'Tue 27', 'Wed 28', 'Thu 29', 'Fri 30', 'Sat 31', 'Sun 1'].map((d) => { const [w, n] = d.split(' '); return `<div class="dayhead ${n === '29' ? 'today' : ''}">${w}<b>${n}</b></div>`; }).join('')}
+          <div class="allday">
+            <div class="lbl">all-day</div><div></div><div></div><div></div>
+            <div>
+              <span class="chip-ev" style="--c:var(--c-reminders);color:var(--danger)"><span class="ring"></span>Review the Q4 roadmap</span>
+              <span class="chip-ev" style="--c:var(--c-reminders)"><span class="ring"></span>Book the venue</span>
+            </div>
+            <div><span class="chip-ev" style="--c:var(--c-reminders)"><span class="ring"></span>Send the signed contract</span></div>
+            <div><span class="chip-ev" style="--c:var(--c-birthday)">Mum’s birthday</span></div><div></div>
+          </div>
+          <div class="grid-body">
+            <div class="hours">${[8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7].map((h, i) => `<span>${i === 0 ? '' : `${h} ${i < 4 ? 'AM' : 'PM'}`}</span>`).join('')}</div>
+            ${col([standup])}
+            ${col([standup, [14, 15, 'Pitch rehearsal', '--c-work', '2:00 – 3:00 PM']])}
+            ${col([standup, [11, 11.75, '1:1 with Jonas', '--c-work'], [16, 16.75, 'Dentist', '--c-personal', '4:00 – 4:45 PM']])}
+            ${col([standup, [15, 16, 'Design review', '--c-work', '3:00 – 4:00 PM · Mara Köhler'], [18, 20, 'Climbing', '--c-personal', '6:00 – 8:00 PM']], 14.17)}
+            ${col([standup, [10, 11.5, 'Q4 planning', '--c-work', '10:00 – 11:30 AM'], [12.5, 13.5, 'Lunch with Anna', '--c-personal', '12:30 – 1:30 PM']])}
+            ${col([[11, 14, 'Mainz offsite walk', '--c-personal', '11:00 AM – 2:00 PM']])}
+            ${col([])}
+          </div>
+        </div>
+      </div></div>
+      ${keybar([['⌘K', 'Commands'], ['← →', 'Back, ahead'], ['T', 'Today'], ['J K', 'Events'], ['D W A', 'Day, week, agenda'], ['C', 'New event'], ['?', 'Shortcuts']])}`;
+    },
+  },
+
+  tasks: {
+    label: 'Tasks', icon: 'tasks', key: 'K', badge: 3,
+    side: () => `
+      <div class="group">
+        ${nav(ic('sun'), 'Today', 3, true)}
+        ${nav(ic('calendar'), 'Upcoming', 5)}
+        ${nav(ic('layers'), 'Anytime', 4)}
+        ${nav(ic('star'), 'Starred', 1)}
+        ${nav(ic('check'), 'Done')}
+      </div>
+      <div class="group">
+        <div class="group-label">Lists</div>
+        ${[['On this Mac', '--c-work', 4], ['Reminders', '--c-reminders', 2], ['Offsite', '--c-offsite', 3]].map(([n, c, k]) =>
+          `<button class="nav"><span class="dot" style="background:var(${c})"></span>${n}<span class="n">${k}</span></button>`).join('')}
+        ${nav(ic('plus'), '<span style="color:var(--muted)">New list</span>')}
+      </div>`,
+    main: () => `
+      ${head('Today', 'Thursday, October 29', '', { icon: 'plus', label: 'New task' })}
+      <div class="body split-wide">
+        <div class="pane">
+          <div class="tsec late">Overdue <small>1</small><span class="act">Move all to today</span></div>
+          <div class="task sel"><span class="ring"></span><span>Review the Q4 roadmap</span><span></span>
+            <span class="meta"><span class="late">Yesterday</span><span class="tag"><i style="background:var(--c-work)"></i>On this Mac</span><span class="from">${ic('mail')}Jonas Weber</span></span></div>
+          <div class="tsec">Today <small>2</small></div>
+          <div class="task"><span class="ring"></span><span>Book the venue for the offsite</span><span></span>
+            <span class="meta"><span>Today</span><span class="tag"><i style="background:var(--c-offsite)"></i>Offsite</span><span class="from">${ic('mail')}Lena</span></span></div>
+          <div class="task"><span class="ring"></span><span>Send the signed contract to Lena</span><span class="star">${ic('star')}</span>
+            <span class="meta"><span>Today</span><span class="tag"><i style="background:var(--c-reminders)"></i>Reminders</span></span></div>
+          <div class="tsec" style="color:var(--muted);font-weight:450">${ic('right')} 1 without a day, to plan in</div>
+        </div>
+        <div class="detail tdetail">
+          <h3><span class="ring"></span>Review the Q4 roadmap</h3>
+          <div class="pills">
+            <span class="pill late">${ic('calendar')}Yesterday</span>
+            <span class="pill"><span class="dot" style="background:var(--c-work)"></span>On this Mac</span>
+            <span class="pill">${ic('repeat')}Doesn’t repeat</span>
+            <span class="pill">${ic('bell')}No reminder</span>
+          </div>
+          <div class="lbl">Steps</div>
+          <div class="steps"><span><span class="ring"></span>Read Jonas’s Q3 numbers</span><span><span class="ring"></span>Mark what moves to Q1</span><span>${ic('plus')}Add a step</span></div>
+          <div class="lbl">From</div>
+          <button class="linked" data-go="mail">${ic('mail')}<span><b>Q3 numbers</b><small>Jonas Weber · 12:20 AM</small></span></button>
+          <button class="linked" data-go="calendar">${ic('calendar')}<span><b>Q4 planning</b><small>Fri 30 Oct, 10:00 – 11:30 AM · plan it in before</small></span></button>
+        </div>
+      </div>
+      ${keybar([['E', 'Done'], ['H', 'Another day'], ['S', 'Star'], ['V', 'Another list'], ['↵', 'Edit'], ['⇧ O', 'Its conversation'], ['?', 'Shortcuts']])}`,
+  },
+
+  people: {
+    label: 'People', icon: 'people', key: 'P', badge: '',
+    side: () => `
+      <div class="group">
+        ${nav(ic('people'), 'Everyone', 5, true)}
+        ${nav(ic('bookmark'), 'Saved', 4)}
+        ${nav(ic('clock'), 'Recent')}
+      </div>
+      <div class="group">
+        <div class="group-label">Groups</div>
+        ${nav(ic('hash'), 'Northwind', 2)}
+        ${nav(ic('hash'), 'Offsite team', 3)}
+        ${nav(ic('hash'), 'Family', 2)}
+        ${nav(ic('plus'), '<span style="color:var(--muted)">New group</span>')}
+      </div>
+      <div class="group">
+        <div class="group-label">Address books</div>
+        ${nav(ic('folder'), 'fynn@test.local', 5)}
+      </div>`,
+    main: () => `
+      <header class="head">
+        <h1>Everyone<span>5 people</span></h1>
+        <div class="find">${ic('search')}Find by name, address or organisation</div>
+        <div class="grow"></div>
+        <button class="primary">${ic('userplus')}New contact<kbd>C</kbd></button>
+      </header>
+      <div class="body split">
+        <div class="pane" style="padding-top:6px">
+          ${[
+            ['AS', 265, 'Anna Schmidt', 'anna@northwind.test', 'Lunch Fri 12:30', '3 · 1:05 AM', true],
+            ['MK', 215, 'Mara Köhler', 'mara@northwind.test', 'Design review today', '2 · 12:45 AM'],
+            ['JW', 320, 'Jonas Weber', 'jonas@test.local', '1 task from him', '2 · 12:20 AM'],
+            ['LV', 250, 'Lena Vogel', 'lena@test.local', '2 tasks with her', '3 · Oct 22'],
+            ['TB', 10, 'Tom Becker', 'tom@becker-legal.test', '', '2 · Oct 22'],
+          ].map(([i, h, n, a, link, t, sel]) => `
+            <div class="prow ${sel ? 'sel' : ''}">${av(i, h, 'sm')}<span class="m"><b>${n}</b></span><span class="m">${a}</span><span class="m" style="color:var(--faint)">${link}</span><span class="t">${t}</span></div>`).join('')}
+        </div>
+        <div class="detail">${personPanel()}</div>
+      </div>
+      ${keybar([['⌘K', 'Commands'], ['C', 'New contact'], ['↵', 'All mail'], ['.', 'Actions'], ['/', 'Find'], ['?', 'Shortcuts']])}`,
+  },
+
+  feeds: {
+    label: 'Feeds', icon: 'feeds', key: 'F', badge: 3, quiet: true,
+    side: () => `
+      <div class="group">
+        ${nav(ic('feeds'), 'All feeds', '', false)}
+        ${nav(ic('sun'), 'Today', 2, true)}
+        ${nav(ic('circle'), 'Unread', 3)}
+        ${nav(ic('star'), 'Starred')}
+      </div>
+      <div class="group">
+        <div class="group-label">Folders</div>
+        ${nav(ic('folder'), 'Tech', 3)}
+        <button class="nav sub"><span class="dot" style="background:var(--c-birthday);border-radius:50%"></span>Daring Fireball<span class="n">1</span></button>
+        <button class="nav sub"><span class="dot" style="background:var(--c-offsite);border-radius:50%"></span>Six Colors<span class="n">2</span></button>
+        ${nav(ic('plus'), '<span style="color:var(--muted)">Follow a feed</span>')}
+      </div>`,
+    main: () => `
+      ${head('Today', '2 new', seg(['Newest first', 'Oldest first'], 'Newest first'), { icon: 'plus', label: 'Follow' })}
+      <div class="body split-wide">
+        <div class="pane" style="padding-top:6px">
+          <div class="item sel"><span class="u"></span><b>The Mac menu bar, revisited</b><small>Six Colors · Jason Snell · 2 h ago</small><p>Apple’s latest release quietly rethinks what lives in the menu bar, and what that means for apps that live there.</p></div>
+          <div class="item"><span class="u"></span><b>Keyboard shortcuts nobody uses</b><small>Daring Fireball · 5 h ago</small><p>A short list of shortcuts that have been in the system for twenty years and still surprise people.</p></div>
+          <div class="item"><span></span><b>Notes on the new iPad Pro</b><small>Six Colors · Dan Moren · Yesterday</small><p>A week with the new hardware, and the software that still holds it back.</p></div>
+        </div>
+        <div class="pane" style="border-left:1px solid var(--line)">
+          <article class="article">
+            <small>Six Colors · Jason Snell · 2 h ago</small>
+            <h3>The Mac menu bar, revisited</h3>
+            <p>Apple’s latest release quietly rethinks what lives in the menu bar. Items can now be hidden, grouped and reordered from Control Center, and apps that put their whole interface up there get a little more room.</p>
+            <p>For the small utilities that make up so much of the Mac’s character, that matters more than any headline feature this year.</p>
+          </article>
+        </div>
+      </div>
+      ${keybar([['J K', 'Items'], ['E', 'Read'], ['S', 'Star'], ['↵', 'Open'], ['⌘K', 'Commands'], ['?', 'Shortcuts']])}`,
+  },
+};
+
+function personPanel() {
+  return `
+    <div class="person">
+      <div style="display:flex;justify-content:space-between">${av('AS', 265, 'lg')}<button class="icon-btn">${ic('more')}</button></div>
+      <h3>Anna Schmidt</h3>
+      <div class="addr">anna@northwind.test · Northwind</div>
+      <div class="acts"><button class="primary">${ic('pen')}Write</button><button class="ghost">${ic('mail')}All mail</button></div>
+      <div class="facts">
+        <div>
+          <div class="fact-label">Together<a data-go="calendar">Calendar</a></div>
+          <button class="fact" data-go="calendar"><span class="bar" style="background:var(--c-personal)"></span><span><b>Lunch with Anna</b><small>Fri 30 Oct, 12:30 – 1:30 PM</small></span></button>
+        </div>
+        <div>
+          <div class="fact-label">For her<a data-go="tasks">Tasks</a></div>
+          <button class="fact" data-go="tasks"><span class="ring"></span><span>Send notes on slide 4<small>Tomorrow · On this Mac</small></span></button>
+        </div>
+        <div>
+          <div class="fact-label">Conversations<a data-go="mail">All mail</a></div>
+          <button class="fact" data-go="mail"><span><b>Lunch on Friday?</b><small>1:05 AM · Hi Fynn, are you free for lunch on Friday?</small></span></button>
+          <button class="fact" data-go="mail"><span>Re: Slides for the pitch<small>Oct 20 · Thanks Fynn, they look great.</small></span></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+const ORDER = ['mail', 'calendar', 'tasks', 'people', 'feeds'];
+let current = 'mail';
+try { current = ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : current; } catch {}
+
+function render() {
+  document.getElementById('rail').innerHTML = `
+    <div class="lights"><i></i><i></i><i></i></div>
+    ${ORDER.map((id) => { const s = SECTIONS[id]; return `
+      <button class="rail-item" data-go="${id}" ${id === current ? 'aria-current="true"' : ''}>
+        <span class="rail-icon">${ic(s.icon)}</span>${s.label}
+        ${s.badge ? `<span class="rail-badge ${s.quiet ? 'quiet' : ''}">${s.badge}</span>` : ''}
+        <span class="rail-tip">${s.label}<kbd>G</kbd><kbd>${s.key}</kbd></span>
+      </button>`; }).join('')}
+    <div class="rail-sep"></div>
+    <button class="rail-item"><span class="rail-icon">${ic('settings')}</span>Settings<span class="rail-tip">Settings<kbd>⌘</kbd><kbd>,</kbd></span></button>
+    <span class="me">F</span>`;
+  const s = SECTIONS[current];
+  document.getElementById('side').innerHTML = `
+    <div class="side-head"><h2>${s.label}</h2><button class="icon-btn" title="${s.label} in a new window">${ic('open')}</button></div>
+    <div class="side-body">${s.side()}${next(current)}</div>`;
+  document.getElementById('main').innerHTML = s.main();
+}
+
+function go(id) {
+  if (!SECTIONS[id] || id === current) return;
+  current = id;
+  render();
+  try { history.replaceState(null, '', '#' + id); } catch {}
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go]');
+  if (t) go(t.dataset.go);
+});
+
+let gAt = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'g') { gAt = Date.now(); return; }
+  if (Date.now() - gAt < 1200) {
+    const id = ORDER.find((o) => SECTIONS[o].key.toLowerCase() === k);
+    if (id) { go(id); gAt = 0; }
+  }
+});
+
+render();
+</script>

@@ -26,7 +26,7 @@ describe('the sections’ badges', () => {
   it('turns red where something is wrong: an account out of reach, a task overdue, a calendar not fetched', () => {
     const badges = sectionBadges(scope({ offline: ['a1'], tasks: [{ id: 't1', title: 'Late', due: day(-1), done: null }], failing: true }))
     expect(badges.mail).toEqual({ count: 0, dot: true, alert: true, label: 'Offline' })
-    expect(badges.tasks).toEqual({ count: 1, alert: true, label: 'Due today or overdue' })
+    expect(badges.tasks).toEqual({ count: 1, alert: true, label: '1 due today or overdue' })
     expect(badges.calendar).toEqual({ dot: true, alert: true, label: '1 calendar could not be fetched' })
   })
 })

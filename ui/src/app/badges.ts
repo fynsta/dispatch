@@ -21,7 +21,7 @@ export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar
       label: [mail ? tn(mail, '{n} unread', '{n} unread') : '', offline ? t('Offline') : ''].filter(Boolean).join(' · '),
     }
   const due = dueCount(tasks)
-  if (due) badges.tasks = { count: due, alert: topLevel(tasks).some((task) => late(task)), label: t('Due today or overdue') }
+  if (due) badges.tasks = { count: due, alert: topLevel(tasks).some((task) => late(task)), label: tn(due, '{n} due today or overdue', '{n} due today or overdue') }
   const failed = scope.calendar.calendars.filter((c) => !c.hidden && c.error)
   if (failed.length) badges.calendar = { dot: true, alert: true, label: tn(failed.length, '{n} calendar could not be fetched', '{n} calendars could not be fetched') }
   if (feedUnread.INBOX) badges.feeds = { count: feedUnread.INBOX, label: tn(feedUnread.INBOX, '{n} unread', '{n} unread') }
