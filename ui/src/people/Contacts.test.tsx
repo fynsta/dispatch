@@ -34,10 +34,14 @@ const info = (c: Correspondent): PersonInfo => ({
   address: c.address,
   name: c.name,
   addresses: [],
+  used: [{ address: c.address, last: c.last }],
+  unanswered: null,
+  events: [],
   organization: c.organization,
   title: c.title,
   department: null,
   saved: c.saved,
+  savedIn: null,
   domain: c.domain,
   bulk: false,
   count: c.count,
@@ -51,12 +55,12 @@ const info = (c: Correspondent): PersonInfo => ({
   syncing: false,
 })
 
-async function start(settings = {}, accounts = [me], routes: (server: FakeServer) => void = () => {}) {
+async function start(settings = {}, accounts = [me], routes: (server: FakeServer) => void = () => {}, list = people) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
   const server = new FakeServer({ accounts, mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
   server.on('GET settings', () => settings)
-  server.on('GET people', () => people)
-  server.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address'))!))
+  server.on('GET people', () => list)
+  server.on('GET person', ({ params }) => info(list.find((c) => c.address === params.get('address'))!))
   routes(server)
   server.install()
   render(<App />)
@@ -116,10 +120,13 @@ describe('contacts', () => {
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people')
     // No mail buttons in the toolbar: Write and All mail are the panel's.
     expect(screen.queryByRole('button', { name: /^Copy address/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    // Each view says how many it has.
+    const sidebar = screen.getByRole('navigation', { name: 'People' })
+    expect([...sidebar.querySelectorAll('.item')].slice(0, 4).map((b) => b.textContent)).toEqual(['Everyone3', 'Unanswered', 'Saved1', 'Groups'])
+    fireEvent.click(within(sidebar).getByRole('button', { name: /^Saved/ }))
     expect(rows()).toEqual(['Zoë Quiet'])
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
-    fireEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+    fireEvent.click(within(sidebar).getByRole('button', { name: /^Everyone/ }))
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
@@ -205,7 +212,7 @@ describe('groups', () => {
   it('shows the groups under Groups, ↵ on one writing to all its members, and a member in the panel', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
-    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Groups/ }))
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 2 groups')
     press('j')
@@ -217,17 +224,29 @@ describe('groups', () => {
     )
   })
 
-  it('lists each group by its name in the sidebar, to show it alone, and ⇧⌘1 to ⇧⌘3 go through Everyone, Saved and Groups', async () => {
+  it('lists each group by its name in the sidebar, to show it alone, and ⇧⌘1 to ⇧⌘4 go through Everyone, Unanswered, Saved and Groups', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     const sidebar = screen.getByRole('navigation', { name: 'People' })
     await waitFor(() => expect(within(sidebar).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
     fireEvent.click(within(sidebar).getByRole('button', { name: /^Family/ }))
-    await waitFor(() => expect(rows()).toEqual(['Family', 'Ben Okafor']))
-    press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
+    // Alone, its people under its name, which heads the window.
+    await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('Family 1 person')
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
+    press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
+    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
+    await waitFor(() => expect(screen.getByText('Nobody waits for your answer.')).toBeTruthy())
+  })
+
+  it('goes back to the inbox with G I, whatever ⇧G does in People', async () => {
+    await start()
+    await openContacts()
+    press('g')
+    press('i')
+    await waitFor(() => expect(document.querySelector('.contacts')).toBeNull())
   })
 
   it('makes a new contact from anywhere with ⇧P', async () => {
@@ -253,7 +272,7 @@ describe('groups', () => {
     await userEvent.type(field, 'board{Enter}')
     await waitFor(() => expect(server.requests('POST groups/members')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', add: { address: 'ben@gmail.com', name: 'Ben Okafor' } }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Groups/ }))
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Board' }))
@@ -283,7 +302,7 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     fireEvent.click(panel()!.querySelector('.profile')!)
     // Plain whom it is for, the menu doesn't say.
-    expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Block'])
+    expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Same person as…', 'Block'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy address' }))
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
     expect(document.querySelector('.context-menu')).toBeNull()
@@ -592,6 +611,149 @@ describe('turning Calendar and People off', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'People' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))
     await waitFor(() => expect(sidebar()).toContain('People'))
+  })
+})
+
+describe('who wrote last, and the order', () => {
+  const now = new Date()
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString()
+  const list = [
+    contact({ address: 'anna@acme.example', name: 'Anna Schmidt', addresses: ['anna@posteo.example'], saved: true, count: 3, fromYou: 1, fromThem: 2, last: ago(0), lastFrom: 'them', unanswered: true }),
+    contact({ address: 'ben@gmail.com', name: 'Ben Okafor', count: 2, fromYou: 1, fromThem: 1, last: ago(3), lastFrom: 'you' }),
+    contact({ address: 'zoe@quiet.example', name: 'Zoë Quiet', saved: true }),
+  ]
+
+  it('marks whom you owe an answer, and whose last mail was yours, with their other addresses counted', async () => {
+    await start({}, [me], () => {}, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet']))
+    const [a, b] = document.querySelectorAll('.list-row.contact')
+    expect(a).toHaveClass('unread')
+    expect(a.querySelector('.date')).toHaveClass('contact-waits')
+    expect(a.querySelector('.contact-more-addresses')!.textContent).toBe('+1')
+    expect(a.querySelector('.contact-saved')).toBeTruthy()
+    expect(b.querySelector('.date')!.getAttribute('title')).toMatch(/^You wrote last · /)
+    expect([...document.querySelectorAll('.contacts-band')].map((h) => h.textContent)).toEqual(['Today', 'This week', 'No mail yet'])
+    expect(screen.getByRole('navigation', { name: 'People' }).querySelector('.item:nth-child(2)')!.textContent).toBe('Unanswered1')
+  })
+
+  it('lists A to Z with ⇧O, under their first letters, and keeps it', async () => {
+    const server = await start({}, [me], () => {}, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('O', { shiftKey: true })
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ peopleOrder: 'name' }))
+    await waitFor(() => expect([...document.querySelectorAll('.contacts-band')].map((h) => h.textContent)).toEqual(['A', 'B', 'Z']))
+    fireEvent.click(screen.getByRole('button', { name: 'Recent' }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ peopleOrder: 'recent' }))
+  })
+
+  it('shows those waiting for an answer alone, and Done takes their message out of the inbox', async () => {
+    const waiting = mail({ subject: 'Lunch?', from: anna, to: [self], date: ago(0) })
+    const server = await start({}, [me], (s) => {
+      s.on('GET person', ({ params }) => ({ ...info(list.find((c) => c.address === params.get('address'))!), unanswered: params.get('address') === anna.address ? waiting : null }))
+      s.on('POST move', () => ({ undo: [] }))
+    }, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt']))
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('Unanswered 1 person')
+    fireEvent.click(await screen.findByRole('button', { name: /Done$/ }))
+    await waitFor(() => expect(server.requests('POST move')[0]?.body).toEqual({ items: [expect.objectContaining({ folder: waiting.folder, uid: waiting.uid })], to: 'archive' }))
+  })
+
+  it('picks several with X and ⇧J, writes to them all with C, and Esc lets go', async () => {
+    await start({}, [me], () => {}, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('x')
+    press('J', { shiftKey: true })
+    await waitFor(() => expect(document.querySelector('.people-picked h2')?.textContent).toBe('2 people'))
+    expect([...document.querySelectorAll('.list-row.contact[data-checked]')]).toHaveLength(2)
+    press('c')
+    await waitFor(() => expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@acme.example', 'ben@gmail.com']))
+  })
+
+  it('lets go of those picked with Esc', async () => {
+    await start({}, [me], () => {}, list)
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('a', { metaKey: true })
+    await waitFor(() => expect(document.querySelector('.people-picked h2')?.textContent).toBe('3 people'))
+    press('Escape')
+    await waitFor(() => expect(document.querySelector('.people-picked')).toBeNull())
+    expect(document.querySelectorAll('.list-row.contact[data-checked]')).toHaveLength(0)
+  })
+})
+
+describe('a group shown alone', () => {
+  const board: ContactGroup = {
+    id: 'contactGroups/board',
+    place: { account: 'a1' },
+    name: 'Board',
+    where: 'me@work.example',
+    members: [
+      { name: 'Anna Schmidt', address: 'anna@acme.example' },
+      { name: 'Treasurer', address: 'treasurer@club.example' },
+    ],
+  }
+
+  it('adds people with ⇧G, takes one out with ⌫, renames it with R, and deletes it from its menu', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    const server = await start({}, [work], (s) => {
+      s.on('GET groups', () => [board])
+      s.on('POST groups/members', () => ({ changed: true }))
+      s.on('PATCH groups', () => ({ changed: true }))
+      s.on('DELETE groups', () => ({ changed: true }))
+    })
+    await openContacts()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('Board 2 people'))
+    expect(rows()).toEqual(['Anna Schmidt', 'Treasurer'])
+
+    press('G', { shiftKey: true })
+    const field = await screen.findByPlaceholderText('Add people to Board…')
+    await userEvent.type(field, 'ben{Enter}')
+    await waitFor(() => expect(server.requests('POST groups/members')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', add: { address: 'ben@gmail.com', name: 'Ben Okafor' } }))
+
+    press('Backspace')
+    await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
+
+    press('r')
+    await userEvent.type(await screen.findByPlaceholderText('New name for Board…'), 'Trustees{Enter}')
+    await waitFor(() => expect(server.requests('PATCH groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', name: 'Trustees' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'More for Board' }))
+    await userEvent.type(await screen.findByPlaceholderText('Board'), 'delete{Enter}')
+    // Asked first, as its people stay contacts.
+    expect(screen.getByText('Delete the group Board? Its people stay among your contacts.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Delete group/ }))
+    await waitFor(() => expect(server.requests('DELETE groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board' }))
+  }, 20000)
+})
+
+describe('editing a contact', () => {
+  it('opens with E for a saved one, and ⌘↵ writes its name and addresses where it is kept', async () => {
+    const server = await start({}, [me], (s) => {
+      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'] }))
+      s.on('PATCH contacts', () => ({ changed: true }))
+    })
+    await openContacts()
+    press('j')
+    press('j')
+    await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
+    await waitFor(() => expect(panel()!.querySelector('.person-saved-in')?.textContent).toBe(' Saved in me@gmail.com'))
+    press('e')
+    const name = await screen.findByRole('textbox', { name: 'Name' })
+    expect([...document.querySelectorAll('.contact-edit-addresses li > span:first-child')].map((s) => s.textContent)).toEqual(['zoe@quiet.example', 'zoe@home.example'])
+    fireEvent.change(name, { target: { value: 'Zoë Quinn' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Make zoe@home.example the main address' }))
+    fireEvent.keyDown(name, { key: 'Enter', metaKey: true })
+    await waitFor(() =>
+      expect(server.requests('PATCH contacts')[0]?.body).toEqual({ address: 'zoe@quiet.example', name: 'Zoë Quinn', organization: '', title: '', addresses: ['zoe@home.example', 'zoe@quiet.example'] }),
+    )
+    await waitFor(() => expect(document.querySelector('.contact-edit')).toBeNull())
   })
 })
 

@@ -69,9 +69,16 @@ export function sectionSidebar(scope: AppScope) {
       return (
         <PeopleSidebar
           shown={people.contactsShown}
+          counts={{
+            all: people.everyone?.length,
+            unanswered: people.everyone?.filter((c) => c.unanswered).length,
+            saved: people.everyone?.filter((c) => c.saved).length,
+            groups: people.groups?.length,
+          }}
           groups={people.groups ?? []}
           groupShown={people.groupShown}
           onShow={people.showContacts}
+          onGroupMenu={people.openGroupMenu}
           onNewGroup={people.newGroup}
           onManage={() => openSettings('address-books')}
           onHide={toggleSidebar}

@@ -391,8 +391,68 @@
   overflow-wrap: anywhere;
 }
 
-.person-facts .also {
+/* Each of their addresses, a click writing to it, with when it was last used. */
+.person-addresses {
+  display: grid;
+  gap: 2px;
+}
+
+.person-addresses button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin: 0 calc(-1 * var(--s1));
+  padding: 1px var(--s1);
+  border-radius: var(--radius-sm);
+  text-align: left;
   color: var(--muted);
+}
+
+.person-addresses button:first-child {
+  color: var(--fg);
+}
+
+.person-addresses button:not(:disabled):hover {
+  background: var(--sidebar-hover);
+}
+
+.person-addresses button span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.person-addresses button .small {
+  flex: none;
+}
+
+/* Their last message waits for your answer, in the accent, with Done for one that needs none. */
+.person-waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin-top: var(--s1);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.person-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.person-done:hover {
+  border-color: var(--accent);
+  color: var(--fg);
 }
 
 .person-facts .their-time {
@@ -538,107 +598,5 @@
 
 .entry.attached:hover .icon,
 .entry.attached[data-selected] .icon {
-  opacity: 1;
-}
-
-/* People: the field to find someone in the head, then one line each, the one picked shown in the panel beside. */
-.contacts {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.contacts .list {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-.contacts .empty {
-  flex: 1;
-}
-
-.list-row.contact {
-  /* The numbers get the same room in every row, so the places line up. */
-  grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
-}
-
-.list-row.contact .contact-who {
-  container: contact-who / inline-size;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s2);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.list-row.contact .contact-who strong {
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.list-row.contact .contact-who span,
-.list-row.contact .place {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.list-row.contact .date {
-  white-space: nowrap;
-  text-align: right;
-}
-
-/* Narrow, a contact's line keeps their name, address and numbers. */
-@container (max-width: 759px) {
-  .list-row.contact {
-    grid-template-columns: auto minmax(0, 1fr) minmax(7.5em, max-content) 26px;
-  }
-
-  .list-row.contact .place {
-    display: none;
-  }
-}
-
-/* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
-@container contact-who (max-width: 259px) {
-  .list-row.contact .contact-who span {
-    display: none;
-  }
-}
-
-.list-row.contact .more {
-  opacity: 0;
-}
-
-/* In Groups, a group's head, then its members set in under it. */
-.list-row.contact.group-head {
-  grid-template-columns: auto minmax(0, 1fr) max-content;
-  margin-top: var(--s2);
-}
-
-.list-row.contact.group-head:first-child {
-  margin-top: 0;
-}
-
-.group-mark {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--selected);
-  color: var(--fg);
-}
-
-.list-row.contact.in-group {
-  padding-left: calc(var(--s3) + 24px);
-}
-
-.list-row.contact:hover .more,
-.list-row.contact[data-selected] .more {
   opacity: 1;
 }

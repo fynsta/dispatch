@@ -27,10 +27,17 @@ const annaInfo: PersonInfo = {
   address: 'anna@example.com',
   name: 'Anna Schmidt',
   addresses: ['anna@schmidt.example'],
+  used: [
+    { address: 'anna@example.com', last: day(10) },
+    { address: 'anna@schmidt.example', last: null },
+  ],
+  unanswered: null,
+  events: [],
   organization: 'Acme GmbH',
   title: 'Product Lead',
   department: null,
   saved: true,
+  savedIn: 'me@gmail.com',
   domain: 'example.com',
   bulk: false,
   count: 42,
@@ -150,8 +157,10 @@ describe('the person panel', () => {
     await waitFor(() => expect(within(panel()!).getByText('Product Lead · Acme GmbH')).toBeTruthy())
     const aside = within(panel()!)
     expect(shown()).toBe('Anna Schmidt')
-    expect(aside.getByText('anna@example.com')).toBeTruthy()
-    expect(aside.getByText('also anna@schmidt.example')).toBeTruthy()
+    expect(panel()!.querySelector('.person-head .address')!.textContent).toBe('anna@example.com')
+    // Each of her addresses, the one last used first, with when.
+    expect([...panel()!.querySelectorAll('.person-addresses button')].map((b) => b.textContent)).toEqual([expect.stringMatching(/^anna@example\.comused /), 'anna@schmidt.example'])
+    expect(aside.getByRole('button', { name: 'anna@schmidt.example' })).toHaveAttribute('title', 'Write to anna@schmidt.example')
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
     expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
     expect(panel()!.querySelector('.entry .gist')!.textContent).toBe('You: About message ' + sent.uid)

@@ -108,7 +108,10 @@ doer('edit', {
   async run({ place, address, ...fields }) {
     if (place.book) return addressBooks.editContact(place.book, address, fields)
     const account = getAccount(place.account)
-    await (account.kind === 'google' ? googleEdit : outlookEdit)(account, place.contact, fields)
+    // One saved since the contacts were read is found by its address.
+    const contact = place.contact ?? (account.kind === 'google' ? (await contactsWith(account, address))[0] : await outlookContactWith(account, address))
+    if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
+    await (account.kind === 'google' ? googleEdit : outlookEdit)(account, contact, fields)
     forget(account.id)
     log.info('contacts: changed someone', { account: account.id })
   },
@@ -144,6 +147,15 @@ async function outlookEdit(account, contact, { name, organization, title, addres
   const answer = await response.json().catch(() => ({}))
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
   throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
+}
+
+/** The ID of the Outlook contact with `address`, or undefined. */
+async function outlookContactWith(account, address) {
+  const filter = encodeURIComponent(`emailAddresses/any(a:a/address eq '${address.replace(/'/g, "''")}')`)
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts?$filter=${filter}&$select=id`, { headers: { authorization: `Bearer ${await outlookToken(account)}` } })
+  const answer = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
+  return answer.value?.[0]?.id
 }
 
 /** A token that may write Outlook's contacts, or what asks for the permission. */

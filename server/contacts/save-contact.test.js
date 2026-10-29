@@ -199,6 +199,18 @@ describe('editing a contact', () => {
     expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
+  it('tells every window at once, shows the change while it waits, and finds a contact just saved by its address', async () => {
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: google.id } }]]))
+    connections = [[{ resourceName: 'people/new', emailAddresses: [{ value: 'anna@acme.example' }] }]]
+    answers['people.googleapis.com'] = [200, { etag: 'e1' }]
+    await editContact('anna@acme.example', anna)
+    expect(told).toBe(1)
+    expect(waitingOf('edit')).toMatchObject([{ address: 'anna@acme.example', name: 'Anna Weber', addresses: anna.addresses }])
+    await settled()
+    expect(requests.some((r) => r.path === '/v1/people/new:updateContact')).toBe(true)
+  })
+
   it('changes an Outlook contact, its name split as Outlook shows it, with three addresses at most', async () => {
     microsoftAllowed.add(microsoft.id)
     pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))

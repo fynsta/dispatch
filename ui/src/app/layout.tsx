@@ -6,8 +6,12 @@ import { focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
-import { Contacts } from '../people/Contacts'
+import { Contacts, withAll } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
+import { PeoplePicked } from '../people/PeoplePicked'
+import { EditContact } from '../people/EditContact'
+import { PersonInPeople } from '../people/PersonInPeople'
+import { msOf } from '../calendar/calendar'
 import { Reader } from '../mail/Reader'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
@@ -449,9 +453,17 @@ function mainPane(scope: AppLayoutScope) {
               onSearchAll={searchAll}
               onFilter={people.filterContacts}
               onSelect={people.pickContact}
-              onOpen={(c) => people.searchWith(`with:${c.address}`)}
+              onOpen={(c) => people.searchWith(withAll(c))}
               onWriteGroup={people.writeToGroup}
               onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address, inGroup: c.inGroup }, at)}
+              order={people.order}
+              onOrder={people.showOrder}
+              marked={people.marked}
+              onMark={people.mark}
+              group={people.shownGroup}
+              onAddPeople={people.addPeople}
+              onGroupMenu={people.openGroupMenu}
+              onTakeOut={people.takeOut}
             />
           ) : besideList ? (
             <div className="empty">
@@ -485,7 +497,16 @@ function sidePanels(scope: AppLayoutScope) {
             onDone={(size) => (size === 0 ? (setDragged({}), people.setPersonOver(false), people.savePerson({ hidden: true })) : sash('person').onDone(size))}
           />
         )}
-        {personVisible && shownPerson && (
+        {inContacts && people.markedPeople.length > 1 ? (
+          <PeoplePicked
+            people={people.markedPeople}
+            onWrite={() => people.writeToPeople(people.markedPeople)}
+            onAddToGroup={() => people.addToGroup(people.markedPeople)}
+            onNewGroup={() => people.newGroupOf(people.markedPeople)}
+            onSearch={() => people.searchWith(people.markedPeople.map((p) => `with:${p.address}`).join(' OR '))}
+            onClear={people.clearMarked}
+          />
+        ) : personVisible && shownPerson && (
           <PersonPanel
             person={shownPerson}
             people={people.peopleHere}
@@ -504,7 +525,23 @@ function sidePanels(scope: AppLayoutScope) {
             onOpen={people.openPersonRow}
             onCopy={people.copyAddress}
             onQuickLook={desktop.quickLook ? people.quickLookPersonFile : undefined}
-          />
+            onWriteTo={(address) => people.writeToPerson({ name: shownPerson.name, address })}
+            onDone={people.doneWith}
+            onEdit={() => people.editPerson(shownPerson.address!.toLowerCase())}
+            editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
+          >
+            {inContacts && people.personInfo && (
+              <PersonInPeople
+                info={people.personInfo}
+                groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
+                calendars={calendar.calendars}
+                onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
+                onGroup={(g) => people.showContacts('groups', g.id)}
+                onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
+                onSave={people.canSave(shownPerson.address!) ? () => people.saveShown() : undefined}
+              />
+            )}
+          </PersonPanel>
         )}
         {dayShown && !elsewhere && (!cramped || !measured) && (
           <Sash

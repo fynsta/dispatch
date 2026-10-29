@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<title>Dispatch People</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Manrope:wght@600..800&display=swap">
+<style>
+/* A mockup of People: rows that say who wrote last, Recent or A–Z, picking several, a search in parts, and a panel that fills its column. */
+:root {
+  --page: #eceff3; --bg: #ffffff; --hover: #f3f6f9; --chip: #edf1f5; --selected: #e8eefb; --picked: #f1f5fd; --line: #e2e7eb;
+  --sidebar: #f6f8fa; --rail: #eef1f4; --fg: #192127; --muted: #525e66; --faint: #616c74; --danger: #b42318;
+  --accent: #245acb; --accent-fg: #ffffff; --av-s: 55%; --av-l: 88%; --c-work: #2f6fdb; --c-personal: #2f9e5b;
+  --shadow: 0 24px 64px rgba(25, 33, 39, 0.14), 0 2px 8px rgba(25, 33, 39, 0.06);
+  --font: 'DM Sans', -apple-system, system-ui, sans-serif;
+  --font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --picked: #18222f; --line: #283038;
+    --sidebar: #0e1215; --rail: #0b0e11; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f;
+    --accent: #8cadf8; --accent-fg: #0d1520; --av-s: 28%; --av-l: 30%; --c-work: #7fa6f5; --c-personal: #6cc993;
+    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --picked: #18222f; --line: #283038;
+  --sidebar: #0e1215; --rail: #0b0e11; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f;
+  --accent: #8cadf8; --accent-fg: #0d1520; --av-s: 28%; --av-l: 30%; --c-work: #7fa6f5; --c-personal: #6cc993;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--fg); font: 13px/1.45 var(--font); padding: 32px 16px 48px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  font: 600 10.5px/1 var(--font); color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ——— The page around the window ——— */
+.intro { max-width: 1240px; margin: 0 auto 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 24px 48px; }
+.intro h1 { margin: 0 0 8px; font: 800 30px/1.1 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); font-size: 14px; max-width: 46ch; }
+.changes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; counter-reset: c; }
+.changes li { font-size: 13px; color: var(--muted); }
+.changes li > b:first-child { display: block; color: var(--fg); font-weight: 650; margin-bottom: 2px; }
+.changes li > b:first-child::before { counter-increment: c; content: counter(c); display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%; background: var(--selected); color: var(--accent); font-size: 11px; }
+.states { max-width: 1240px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; color: var(--faint); font-size: 12px; }
+.states button { padding: 4px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); }
+.states button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.states .note { margin-left: 6px; }
+.stage { max-width: 1240px; margin: 0 auto; overflow-x: auto; border-radius: 14px; box-shadow: var(--shadow); }
+@media (max-width: 860px) { .intro, .changes { grid-template-columns: minmax(0, 1fr); } }
+
+/* ——— The window, as the app has it ——— */
+.app { min-width: 1180px; height: 780px; display: grid; grid-template-columns: 72px 220px minmax(0, 1fr); background: var(--bg); border-radius: 14px; overflow: hidden; }
+.rail { background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 38px 0 12px; gap: 4px; }
+.lights { position: absolute; margin: -26px 0 0; display: flex; gap: 7px; }
+.lights i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.rail-item { width: 58px; padding: 7px 0 6px; border-radius: 10px; display: grid; justify-items: center; gap: 3px; color: var(--muted); font-size: 10.5px; font-weight: 550; }
+.rail-item svg.i { width: 20px; height: 20px; }
+.rail-item[aria-current="true"] { color: var(--accent); }
+.rail-icon { width: 40px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+.rail-item[aria-current="true"] .rail-icon { background: var(--selected); }
+.rail-sep { flex: 1; }
+
+.side { background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 46px 10px 12px; gap: 1px; }
+.nav { height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 7px; text-align: left; width: 100%; }
+.nav:hover { background: var(--hover); }
+.nav[aria-current="true"] { background: var(--selected); color: var(--accent); font-weight: 600; }
+.nav svg.i { color: var(--muted); }
+.nav[aria-current="true"] svg.i { color: var(--accent); }
+.nav .n { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.nav.sub { padding-left: 34px; }
+.nav.quiet { color: var(--muted); }
+.side .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; }
+.new-mark { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--accent); background: var(--selected); padding: 1px 6px; border-radius: 99px; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.head { height: 60px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 22px; }
+.head h1 { margin: 0; font: 800 21px/1 var(--font-display); letter-spacing: -0.035em; white-space: nowrap; }
+.head h1 span { font: 400 14px var(--font); letter-spacing: 0; color: var(--muted); margin-left: 8px; }
+.head .grow { flex: 1; }
+.icon-btn { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
+.icon-btn:hover { background: var(--hover); color: var(--fg); }
+.seg { display: flex; background: var(--chip); border-radius: 8px; padding: 2px; }
+.seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: 12.5px; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.primary, .ghost { height: 32px; padding: 0 12px 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.primary { background: var(--accent); color: var(--accent-fg); }
+.primary kbd { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--accent-fg) 40%, transparent); }
+.ghost { border: 1px solid var(--line); font-weight: 500; }
+.ghost:hover { background: var(--hover); }
+.picked-bar { color: var(--accent); font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.picked-bar .avs { display: flex; }
+.picked-bar .avs .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--bg); }
+.picked-bar .avs .av:first-child { margin-left: 0; }
+
+.find { flex: 0 1 380px; height: 34px; border-radius: 8px; background: var(--chip); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--faint); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.find b { color: var(--fg); font-weight: 450; }
+.find .caret { width: 1.5px; height: 16px; background: var(--accent); margin-left: -6px; animation: blink 1s steps(1) infinite; }
+.find kbd { margin-left: auto; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; border-top: 1px solid var(--line); }
+.pane { overflow: auto; min-width: 0; padding-bottom: 12px; }
+.keys { height: 38px; flex: none; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 22px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+.keys kbd + kbd { margin-left: -3px; }
+
+/* ——— The list ——— */
+.divider { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); padding: 12px 22px 4px; font-size: 10.5px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); display: flex; gap: 8px; }
+.divider small { font-size: inherit; color: var(--faint); opacity: .7; letter-spacing: inherit; }
+.av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; background: hsl(var(--h) var(--av-s) var(--av-l)); flex: none; }
+.av.lg { width: 64px; height: 64px; font-size: 20px; }
+.av.sm { width: 22px; height: 22px; font-size: 9px; }
+.prow { position: relative; display: grid; grid-template-columns: 20px 32px minmax(0, 1.3fr) minmax(0, 1fr) 112px; gap: 12px; align-items: center; padding: 7px 12px 7px 10px; margin: 1px 8px; border-radius: 9px; }
+.prow:hover { background: var(--hover); }
+.prow.sel { background: var(--selected); }
+.prow.sel::before { content: ""; position: absolute; left: -6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--accent); }
+.prow.picked { background: var(--picked); }
+.prow.picked.sel { background: var(--selected); }
+.pick { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--line); display: grid; place-items: center; opacity: 0; transition: opacity 120ms; }
+.prow:hover .pick, .picking .pick { opacity: 1; }
+.prow.picked .pick { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.prow.picked .pick svg.i { width: 11px; height: 11px; stroke-width: 3; }
+.who { min-width: 0; display: grid; }
+.who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.who b svg.i { width: 12px; height: 12px; color: var(--faint); }
+.who small, .addr { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.addr { color: var(--faint); }
+.last { justify-self: end; display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.last svg.i { width: 13px; height: 13px; }
+.last.yours { color: var(--accent); font-weight: 600; }
+.last.yours::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.prow.dir .last { color: var(--muted); }
+.save-inline { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.all-mail { display: flex; align-items: center; gap: 10px; margin: 8px 8px 0; padding: 10px 12px; border-radius: 9px; color: var(--muted); border: 1px dashed var(--line); width: calc(100% - 16px); text-align: left; }
+.all-mail b { color: var(--fg); font-weight: 600; }
+.all-mail kbd { margin-left: auto; }
+
+/* ——— The panel ——— */
+.panel { border-left: 1px solid var(--line); overflow: auto; padding: 22px 22px 28px; }
+.panel h2 { margin: 12px 0 2px; font: 800 21px/1.15 var(--font-display); letter-spacing: -0.03em; }
+.panel .role { color: var(--fg); }
+.panel .mail { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.panel .mail svg.i { width: 13px; height: 13px; color: var(--faint); }
+.acts { display: flex; gap: 8px; margin: 14px 0 16px; }
+.acts > * { flex: 1; justify-content: center; }
+.acts .primary kbd, .acts .ghost kbd { margin-left: 2px; }
+.facts { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 16px; }
+.fact-row { display: flex; gap: 10px; align-items: flex-start; }
+.fact-row > svg.i { color: var(--faint); margin-top: 2px; }
+.fact-row small { display: block; color: var(--faint); font-size: 12px; }
+.fact-row .await { color: var(--accent); font-weight: 600; }
+.label { font-size: 10.5px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline; }
+.label a { color: var(--accent); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 26px; padding: 0 10px; border-radius: 99px; background: var(--chip); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.chip svg.i { width: 13px; height: 13px; color: var(--muted); }
+.chip.add { background: none; border: 1px dashed var(--line); color: var(--muted); }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 7px; width: calc(100% + 16px); text-align: left; }
+.entry:hover { background: var(--hover); }
+.entry .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.entry .t i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.entry .w { color: var(--faint); font-size: 12px; }
+.entry .g { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event { display: flex; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 7px; width: calc(100% + 16px); text-align: left; }
+.event:hover { background: var(--hover); }
+.event .bar { width: 3px; align-self: stretch; border-radius: 2px; }
+.event small { display: block; color: var(--faint); font-size: 12px; }
+.unsaved { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+.unsaved span { flex: 1; color: var(--muted); }
+.unsaved .ghost { height: 28px; }
+.many h2 { margin-top: 0; }
+.many .list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 18px; }
+.many .list div { display: flex; gap: 10px; align-items: center; }
+.many .list small { color: var(--faint); margin-left: auto; font-size: 12px; }
+.many .acts { flex-direction: column; }
+.many .acts > * { justify-content: flex-start; }
+.many .acts kbd { margin-left: auto !important; }
+
+.addr { display: flex; align-items: center; min-width: 0; }
+.addr .a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.more-addr { flex: none; margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--chip); color: var(--muted); font-size: 11px; font-weight: 600; }
+.addr-list { display: grid; margin: 4px -8px 0; }
+.addr-list button { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 6px; text-align: left; color: var(--muted); }
+.addr-list button:hover { background: var(--hover); color: var(--fg); }
+.addr-list button:first-child { color: var(--fg); }
+.addr-list small { margin-left: auto; color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+
+/* "Same person as…": a picker over the window, as the palette is. */
+.picker-scrim { position: absolute; inset: 0; z-index: 6; background: color-mix(in srgb, var(--fg) 14%, transparent); display: grid; justify-items: center; align-items: start; padding-top: 110px; }
+.picker { width: 460px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.picker .ttl { padding: 12px 14px 0; font-size: 12px; color: var(--faint); display: flex; align-items: center; }
+.picker .ttl i { font-style: italic; color: var(--fg); margin-left: 4px; }
+.picker .field { display: flex; align-items: center; gap: 8px; padding: 8px 14px 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.picker .opt { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 14px; }
+.picker .opt.on { background: var(--selected); }
+.picker .opt small { display: block; color: var(--faint); font-size: 12px; }
+.picker .foot { padding: 9px 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
+
+.done-btn { margin-left: 6px; height: 22px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; }
+
+/* A group, shown alone: its people, adding someone, and what can be done to the group. */
+.head .where { font: 400 12.5px var(--font); color: var(--faint); display: flex; align-items: center; gap: 5px; }
+.head .where svg.i { width: 13px; height: 13px; }
+.add-member { margin: 10px 8px 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.add-member .field { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px; color: var(--faint); }
+.add-member .field b { color: var(--fg); font-weight: 450; }
+.add-member .field kbd { margin-left: auto; }
+.add-member .sugg { border-top: 1px solid var(--line); display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 12px; }
+.add-member .sugg.on { background: var(--selected); }
+.add-member .sugg small { color: var(--faint); }
+.remove { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); margin-left: 8px; opacity: 0; }
+.prow:hover .remove, .prow.sel .remove { opacity: 1; }
+.remove:hover { background: var(--hover); color: var(--danger); }
+.main { position: relative; }
+.menu { position: absolute; z-index: 5; right: 150px; top: 50px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; }
+.menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; text-align: left; }
+.menu button:hover, .menu button.on { background: var(--selected); }
+.menu button kbd { margin-left: auto; }
+.menu button.danger { color: var(--danger); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+
+/* Editing a saved contact, in the panel. */
+.edit label { display: grid; gap: 4px; margin-bottom: 12px; font-size: 12px; color: var(--faint); }
+.edit input { font: inherit; font-size: 13px; color: var(--fg); height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.edit input.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+.edit .addresses { display: grid; gap: 6px; margin-bottom: 12px; }
+.edit .addresses div { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; background: var(--chip); }
+.edit .addresses small { margin-left: auto; color: var(--faint); }
+.edit .note { color: var(--faint); font-size: 12px; margin: 4px 0 14px; display: flex; gap: 6px; align-items: center; }
+
+.annot { display: inline-grid; place-items: center; flex: none; background: var(--accent); color: var(--accent-fg); width: 17px; height: 17px; border-radius: 50%; font: 700 10.5px/1 var(--font); letter-spacing: 0; text-transform: none; margin: 0 4px; vertical-align: middle; pointer-events: none; }
+.hide-annots .annot { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header class="intro">
+  <div>
+    <h1>People: who’s waiting for you, and the groups you keep</h1>
+    <p>Today a row says a count and a time nobody can read (“3 · 4:16 PM”), the list can only be read by recency, and the person panel leaves half its column empty. This mockup keeps the layout and keys, and makes each part say more.</p>
+  </div>
+  <ol class="changes">
+    <li><b>Rows say who wrote last</b>The opaque count goes; the time shows whether you or they wrote last, and an accent dot marks people waiting for your reply. Title and organisation sit under the name, a bookmark marks a saved contact.</li>
+    <li><b>Recent or A–Z</b>A toggle in the head. Recent groups by Today, This week, This month, Earlier; A–Z by letter, with the dividers sticking as you scroll.</li>
+    <li><b>Pick several, as in Mail and Tasks</b><kbd>X</kbd>, <kbd>⇧J</kbd> <kbd>⇧K</kbd> and <kbd>⌘A</kbd> pick people; the panel then offers writing to all, putting them in a group, or a new group of them.</li>
+    <li><b>Search in parts</b>In the head, where Mail’s is. Your people first, then the company directory under its own heading with Save beside each, then a last row that searches all mail, as <kbd>⌘↵</kbd> already does.</li>
+    <li><b>A panel that fills its column</b>What’s coming up with them from Calendar, the groups they’re in (and one click to add), where they’re saved, or a Save to contacts card when they aren’t.</li>
+    <li><b>Counts and “Unanswered”</b>Someone is unanswered while their newest message to you is still in your Inbox and you haven’t written since. One that needs no answer goes with Done (<kbd>E</kbd> in Mail, or the Done beside it here), as it would anyway. Lists, robots and mail you were only copied on never count.</li>
+    <li><b>Groups you can manage</b>A group shown alone has its people with ✕ (<kbd>⌫</kbd>) to take one out, an Add people field (<kbd>A</kbd>) that suggests whom you know, and Rename, Delete and Write to all. A picked person or several go into a group with <kbd>⇧G</kbd>.</li>
+    <li><b>Edit a saved contact</b><kbd>E</kbd> edits the one picked in the panel: their name, organisation and title, written back to the Google, Outlook or CardDAV contact, so the name you give them is the one Dispatch and your phone show.</li>
+    <li><b>One person, several addresses</b>A saved contact’s or a directory’s addresses make one row, “+1” beside the one they last wrote from. Counts, Unanswered, conversations and All mail cover every address; Write goes to the one last used, and the panel lists each, to write to another. Dispatch never guesses from a name: for an address no contact has, the row’s menu has <b>Same person as…</b>, which adds it to the one picked.</li>
+  </ol>
+</header>
+
+<div class="states" role="toolbar" aria-label="States">
+  <button data-state="recent" aria-pressed="true">Recent</button>
+  <button data-state="az">A–Z</button>
+  <button data-state="waiting">Unanswered</button>
+  <button data-state="search">Searching “north”</button>
+  <button data-state="picked">Three picked</button>
+  <button data-state="unsaved">Someone not saved</button>
+  <button data-state="group">A group</button>
+  <button data-state="edit">Editing a contact</button>
+  <button data-state="same">Same person as…</button>
+  <span class="note">or <kbd>J</kbd> <kbd>K</kbd> <kbd>X</kbd> <kbd>/</kbd> in the window ·</span>
+  <button data-annots aria-pressed="true">Numbers</button>
+</div>
+
+<div class="stage">
+  <div class="app" id="app">
+    <nav class="rail" id="rail" aria-label="Sections"></nav>
+    <aside class="side" id="side"></aside>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<script>
+const P = {
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  tasks: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  feeds: '<path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  command: '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  pen: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+  mails: '<rect width="16" height="13" x="6" y="4" rx="2"/><path d="m22 7-7.1 3.78c-.57.3-1.23.3-1.8 0L6 7"/><path d="M2 8v11c0 1.1.9 2 2 2h14"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  in: '<path d="M17 7 7 17M17 17H7V7"/>',
+  out: '<path d="M7 17 17 7M7 7h10v10"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  chat: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  building: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+  clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  open: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('');
+const av = (p, cls = '') => `<span class="av ${cls}" style="--h:${hue(p.address)}">${initials(p.name)}</span>`;
+const annot = (n) => `<span class="annot" aria-hidden="true">${n}</span>`;
+
+// Whom People lists: when the last mail went, and who sent it. `yours`: their last message is unanswered.
+const PEOPLE = [
+  { name: 'Anna Schmidt', address: 'anna@northwind.test', also: [['anna.schmidt@gmail.test', 'Oct 2']], role: 'Head of Design · Northwind', when: '4:16 PM', band: 'Today', yours: true, saved: true, groups: ['Northwind', 'Offsite team'], count: 7, since: 'March' },
+  { name: 'Mara Köhler', address: 'mara@northwind.test', role: 'Product · Northwind', when: '3:56 PM', band: 'Today', saved: true, groups: ['Northwind'] },
+  { name: 'Jonas Weber', address: 'jonas@test.local', role: '', when: '3:31 PM', band: 'Today', yours: true, saved: true, groups: ['Offsite team'] },
+  { name: 'Lena Vogel', address: 'lena@test.local', role: '', when: '2:31 PM', band: 'Today', saved: true, groups: ['Family'] },
+  { name: 'Tom Becker', address: 'tom@becker-legal.test', role: 'becker-legal.test', when: 'Oct 28', band: 'This week', yours: true, saved: false, groups: [], count: 2, since: 'October' },
+  { name: 'Ingrid Hansen', address: 'ingrid@fjord.test', role: 'Partner · Fjord Ventures', when: 'Oct 27', band: 'This week', saved: true, groups: [] },
+  { name: 'Can Yilmaz', address: 'can@studio-y.test', role: 'studio-y.test', when: 'Oct 21', band: 'This month', saved: false, groups: [] },
+  { name: 'Paula Richter', address: 'paula.richter@uni.test', role: 'Lecturer · Universität', when: 'Oct 14', band: 'This month', yours: true, saved: true, groups: [] },
+  { name: 'Björn Lund', address: 'bjorn@northwind.test', role: 'Engineering · Northwind', when: 'Oct 9', band: 'This month', saved: true, groups: ['Northwind'] },
+  { name: 'Elif Demir', address: 'elif.demir@test.local', role: '', when: 'Sep 30', band: 'Earlier', saved: true, groups: ['Offsite team'] },
+  { name: 'David Okafor', address: 'david@okafor.test', role: 'okafor.test', when: 'Sep 12', band: 'Earlier', saved: false, groups: [] },
+  { name: 'Clara Neumann', address: 'clara@test.local', role: '', when: 'Aug 3', band: 'Earlier', saved: true, groups: ['Family'] },
+];
+// An address Dispatch can't tell is Anna's until it is told: no saved contact or directory has it.
+const STRAY = { name: 'Anna S.', address: 'a.schmidt@posteo.test', role: '', when: '1:12 PM', band: 'Today', saved: false, groups: [], count: 2, since: 'October' };
+const DIRECTORY = [
+  { name: 'Nora Schulz', address: 'nora.schulz@northwind.test', role: 'Finance · Northwind' },
+  { name: 'Oskar Brandt', address: 'oskar.brandt@northwind.test', role: 'Legal · Northwind' },
+];
+
+let state = 'recent';
+let sel = 0;
+let picked = new Set();
+
+function rows() {
+  if (state === 'az') return [...PEOPLE].sort((a, b) => a.name.localeCompare(b.name));
+  if (state === 'waiting') return PEOPLE.filter((p) => p.yours);
+  if (state === 'search') return PEOPLE.filter((p) => /north/i.test(p.address + p.role));
+  if (state === 'group') return PEOPLE.filter((p) => p.groups.includes('Northwind'));
+  if (state === 'same') return [...PEOPLE.slice(0, 2), STRAY, ...PEOPLE.slice(2)];
+  return PEOPLE;
+}
+
+function row(p, i) {
+  const last = p.yours
+    ? `<span class="last yours" title="Unanswered: their newest message is in your Inbox">${p.when}</span>`
+    : `<span class="last" title="You wrote last">${ic('out')}${p.when}</span>`;
+  return `
+    <div class="prow ${i === sel ? 'sel' : ''} ${picked.has(i) ? 'picked' : ''}" data-i="${i}" role="option" aria-selected="${i === sel}">
+      <span class="pick">${picked.has(i) ? ic('check') : ''}</span>
+      ${av(p)}
+      <span class="who"><b>${p.name}${p.saved ? ic('bookmark') : ''}</b>${p.role ? `<small>${p.role}</small>` : ''}</span>
+      <span class="addr"><span class="a">${p.address}</span>${p.also ? `<span class="more-addr" title="${p.also.map(([a]) => a).join(', ')}">+${p.also.length}</span>${state === 'recent' && !picked.size ? annot(9) : ''}` : ''}</span>
+      <span style="justify-self:end;display:flex;align-items:center">${i === 0 && !picked.size && state !== 'group' ? annot(1) : ''}${last}${state === 'group' ? `<button class="remove" title="Take out of Northwind  ⌫" aria-label="Take ${p.name} out of Northwind">${ic('x')}</button>` : ''}</span>
+    </div>`;
+}
+
+function list() {
+  const all = rows();
+  let out = '';
+  let band = null;
+  if (state === 'group') out += `
+    <div class="add-member">
+      <div class="field">${ic('userplus')}<b>ing</b><span class="caret" style="width:1.5px;height:16px;background:var(--accent);margin-left:-6px"></span>${annot(7)}<kbd>Esc</kbd></div>
+      <div class="sugg on">${av(PEOPLE[5], 'sm')}<span>Ingrid Hansen <small>ingrid@fjord.test</small></span><kbd>↵</kbd></div>
+      <div class="sugg">${av({ name: 'Ingo Marx', address: 'ingo@test.local' }, 'sm')}<span>Ingo Marx <small>ingo@test.local</small></span></div>
+    </div>`;
+  all.forEach((p, i) => {
+    const b = state === 'az' ? p.name[0] : state === 'recent' ? p.band : state === 'search' ? 'Your people' : null;
+    if (b && b !== band) {
+      out += `<div class="divider">${b}${state === 'search' ? `<small>${all.length}</small>` : ''}${!band && (state === 'recent' || state === 'az') && !picked.size ? annot(2) : ''}</div>`;
+      band = b;
+    }
+    out += row(p, i);
+  });
+  if (state === 'search') {
+    out += `<div class="divider">In the Northwind directory<small>${DIRECTORY.length}</small></div>`;
+    out += DIRECTORY.map((p) => `
+      <div class="prow dir">
+        <span class="pick"></span>${av(p)}
+        <span class="who"><b>${p.name}</b><small>${p.role}</small></span>
+        <span class="addr">${p.address}</span>
+        <span class="last"><button class="save-inline">${ic('bookmark')}Save</button></span>
+      </div>`).join('');
+    out += `<button class="all-mail">${ic('search')}<span>Search all mail for <b>“north”</b></span><span style="margin-left:auto;display:flex;gap:2px"><kbd>⌘</kbd><kbd>↵</kbd></span></button>`;
+  }
+  return out;
+}
+
+function panel() {
+  const all = rows();
+  if (picked.size > 1) {
+    const ps = [...picked].map((i) => all[i]);
+    return `
+      <div class="panel many">
+        <h2>${ps.length} people${annot(3)}</h2>
+        <div class="list">${ps.map((p) => `<div>${av(p, 'sm')}<span>${p.name}</span><small>${p.address.split('@')[1]}</small></div>`).join('')}</div>
+        <div class="acts">
+          <button class="primary">${ic('pen')}Write to all ${ps.length}<kbd>C</kbd></button>
+          <button class="ghost">${ic('hash')}Add to a group…<kbd>⇧G</kbd></button>
+          <button class="ghost">${ic('plus')}New group of them</button>
+          <button class="ghost">${ic('mails')}All mail with them<kbd>O</kbd></button>
+        </div>
+        <p style="color:var(--faint);font-size:12px;margin:0"><kbd>Esc</kbd> clears the picked.</p>
+      </div>`;
+  }
+  const p = all[sel] ?? PEOPLE[0];
+  const first = p.name.split(' ')[0];
+  if (state === 'edit') return `
+    <div class="panel edit">
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">${av(p, 'lg')}<div><h2 style="margin:0">Edit contact${annot(8)}</h2><div style="color:var(--faint);font-size:12px">${p.address}</div></div></div>
+      <label>Name<input class="on" value="Anna Schmidt-Berg"></label>
+      <label>Organisation<input value="Northwind"></label>
+      <label>Title<input value="Head of Design"></label>
+      <div style="font-size:12px;color:var(--faint);margin-bottom:4px">Addresses</div>
+      <div class="addresses">
+        <div>anna@northwind.test<small>Main</small></div>
+        <div>anna.schmidt@gmail.test</div>
+        <button class="chip add" style="justify-self:start">${ic('plus')}Add address</button>
+      </div>
+      <div class="note">${ic('bookmark')}Saved in fynn@test.local · Google</div>
+      <div class="acts">
+        <button class="primary">Save<kbd>⌘</kbd><kbd>↵</kbd></button>
+        <button class="ghost">Cancel<kbd>Esc</kbd></button>
+      </div>
+    </div>`;
+  const isAnna = p.address === PEOPLE[0].address;
+  const events = isAnna
+    ? `<div><div class="label">Coming up<a>Calendar</a></div>
+        <button class="event"><span class="bar" style="background:var(--c-personal)"></span><span><b>Lunch with Anna</b><small>Fri 30 Oct, 12:30 – 1:30 PM</small></span></button>
+        <button class="event"><span class="bar" style="background:var(--c-work)"></span><span>Offsite planning<small>Tue 3 Nov, 10:00 – 11:00 AM · you and 4 others</small></span></button>
+      </div>` : '';
+  const saved = p.saved
+    ? `<div><div class="label">Groups</div>
+        <div class="chips">${p.groups.map((g) => `<span class="chip">${ic('hash')}${g}</span>`).join('')}<button class="chip add">${ic('plus')}Add to group</button></div>
+        <div style="color:var(--faint);font-size:12px;margin-top:8px;display:flex;gap:6px;align-items:center">${ic('bookmark')} Saved in fynn@test.local</div>
+      </div>`
+    : `<div class="unsaved"><span>${first} isn’t in your contacts.</span><button class="ghost">${ic('bookmark')}Save</button></div>`;
+  return `
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">${av(p, 'lg')}<span style="display:flex">${p.saved ? `<button class="icon-btn" title="Edit contact  E">${ic('pen')}</button>` : ''}<button class="icon-btn" title="More  .">${ic('more')}</button></span></div>
+      <h2>${p.name}</h2>
+      ${p.role ? `<div class="role">${p.role}</div>` : ''}
+      ${p.also
+        ? `<div class="addr-list">
+            <button title="Write to this address"><span>${p.address}</span><small>Last used ${p.when}</small></button>
+            ${p.also.map(([a, w]) => `<button title="Write to this address"><span>${a}</span><small>Last used ${w}</small></button>`).join('')}
+          </div>`
+        : `<button class="mail" title="Copy address">${p.address}${ic('copy')}</button>`}
+      <div class="acts">
+        <button class="primary">${ic('pen')}Write<kbd>C</kbd></button>
+        <button class="ghost">${ic('mails')}All mail<kbd>O</kbd></button>
+      </div>
+      <div class="facts">
+        <div class="label" style="margin:0 0 -8px">What you have together${annot(5)}</div>
+        <div class="fact-row">${ic('chat')}<div><b>${p.count ?? 4}</b> messages since ${p.since ?? 'September'}
+          <small>${p.yours ? `<span class="await">Last from them ${p.when}, unanswered</span><button class="done-btn" title="Needs no answer: Done, as E in Mail">${ic('check')}Done</button>` : `Last from you ${p.when}`}</small></div></div>
+        ${isAnna ? `<div class="fact-row">${ic('clock')}<div>17:16 for them<small>An hour ahead of you</small></div></div>` : ''}
+        ${events}
+        ${saved}
+        <div><div class="label">Conversations<a>All mail</a></div>
+          ${isAnna ? `
+          <button class="entry"><span class="t"><i></i><b>Lunch on Friday?</b></span><span class="w">4:16 PM</span><span class="g">Hi Fynn, are you free for lunch on Friday? The place by the river…</span></button>
+          <button class="entry"><span class="t">Re: Slides for the pitch</span><span class="w">Oct 26</span><span class="g">Thanks Fynn, they look great. Two small notes on slide 4…</span></button>
+          <button class="entry"><span class="t">Slides for the pitch</span><span class="w">Oct 26</span><span class="g">You: Hi Anna, here is the latest version of the deck…</span></button>`
+          : `<button class="entry"><span class="t">${p.yours ? '<i></i>' : ''}${p.yours ? '<b>Engagement letter</b>' : 'Catching up'}</span><span class="w">${p.when}</span><span class="g">${p.yours ? 'Please find attached the draft engagement letter for your review…' : 'You: Sounds good, talk next week then.'}</span></button>`}
+        </div>
+        ${isAnna ? `<div><div class="label">Files<a>All files</a></div>
+          <button class="entry"><span class="t">${ic('clip')}pitch-deck-v4.pdf</span><span class="w">Oct 26</span><span class="g">2.4 MB · from you</span></button></div>` : ''}
+      </div>
+    </div>`;
+}
+
+function render() {
+  const all = rows();
+  const picking = picked.size > 0;
+  document.getElementById('rail').innerHTML = `
+    <div class="lights"><i></i><i></i><i></i></div>
+    ${[['inbox', 'Mail'], ['calendar', 'Calendar'], ['tasks', 'Tasks'], ['people', 'People'], ['feeds', 'Feeds']].map(([icon, label]) =>
+      `<button class="rail-item" ${label === 'People' ? 'aria-current="true"' : ''}><span class="rail-icon">${ic(icon)}</span>${label}</button>`).join('')}
+    <div class="rail-sep"></div>
+    <button class="rail-item"><span class="rail-icon">${ic('settings')}</span>Settings</button>`;
+
+  const nav = (icon, label, n, cur, extra = '', cls = '') => `<button class="nav ${cls}" ${cur ? 'aria-current="true"' : ''} data-go="${extra}">${ic(icon)}${label}${n !== '' ? `<span class="n">${n}</span>` : ''}</button>`;
+  document.getElementById('side').innerHTML = `
+    ${nav('people', 'Everyone', PEOPLE.length, !['waiting', 'group'].includes(state), 'recent')}
+    ${nav('reply', `Unanswered${annot(6)}`, PEOPLE.filter((p) => p.yours).length, state === 'waiting', 'waiting')}
+    ${nav('bookmark', 'Saved', PEOPLE.filter((p) => p.saved).length, false)}
+    ${nav('hash', 'Groups', 3, false)}
+    ${nav('users', 'Northwind', 3, state === 'group', 'group', 'sub')}
+    ${nav('users', 'Offsite team', 3, false, '', 'sub')}
+    ${nav('users', 'Family', 2, false, '', 'sub')}
+    <div class="foot">
+      ${nav('plus', 'New group', '', false, '', 'quiet')}
+      ${nav('sliders', 'Manage address books', '', false, '', 'quiet')}
+    </div>`;
+
+  const title = state === 'waiting' ? 'Unanswered' : state === 'group' ? 'Northwind' : 'People';
+  const sub = state === 'search' ? `${all.length + DIRECTORY.length} found` : `${all.length} people`;
+  const head = state === 'group' && !picking
+    ? `<header class="head">
+        <h1>${title}<span>${sub}</span></h1>
+        <span class="where">${ic('bookmark')}fynn@test.local · Google</span>
+        <div class="grow"></div>
+        <button class="ghost">${ic('userplus')}Add people<kbd>A</kbd></button>
+        <button class="icon-btn" title="More for Northwind  ." aria-haspopup="menu" style="background:var(--hover);color:var(--fg)">${ic('more')}</button>
+        <button class="primary">${ic('pen')}Write to all<kbd>C</kbd></button>
+      </header>
+      <div class="menu" role="menu">
+        <button class="on">${ic('pen')}Rename group<kbd>R</kbd></button>
+        <button>${ic('mails')}All mail with them<kbd>O</kbd></button>
+        <button>${ic('open')}Open in a new window</button>
+        <hr>
+        <button class="danger">${ic('trash')}Delete group…</button>
+      </div>`
+    : picking
+    ? `<header class="head">
+        <span class="picked-bar"><span class="avs">${[...picked].slice(0, 3).map((i) => av(all[i], 'sm')).join('')}</span>${picked.size} picked</span>
+        <div class="grow"></div>
+        <button class="ghost">Clear<kbd>Esc</kbd></button>
+        <button class="primary">${ic('pen')}Write to all<kbd>C</kbd></button>
+      </header>`
+    : `<header class="head">
+        <h1>${title}<span>${sub}</span></h1>
+        <div class="grow"></div>
+        ${state === 'search' ? `<div class="find">${ic('search')}<b>north</b><span class="caret"></span><kbd>Esc</kbd></div>${annot(4)}` : state === 'waiting' ? `<button class="icon-btn" title="Search people  /">${ic('search')}</button>` : `<div class="seg" role="group" aria-label="Order"><button data-go="recent" aria-pressed="${state !== 'az'}">Recent</button><button data-go="az" aria-pressed="${state === 'az'}">A–Z</button></div>
+        <button class="icon-btn" title="Search people  /">${ic('search')}</button>`}
+        <button class="icon-btn" title="Commands  ⌘K">${ic('command')}</button>
+        <button class="primary">${ic('userplus')}New contact<kbd>C</kbd></button>
+      </header>`;
+  const find = '';
+  const keys = state === 'same'
+    ? [['↑ ↓', 'Move'], ['↵', 'Same person'], ['Esc', 'Cancel']]
+    : state === 'edit'
+    ? [['⇥', 'Next field'], ['⌘ ↵', 'Save'], ['Esc', 'Cancel']]
+    : state === 'group' && !picking
+      ? [['A', 'Add people'], ['⌫', 'Take out'], ['C', 'Write to all'], ['R', 'Rename'], ['X', 'Pick'], ['.', 'Actions']]
+      : picking
+    ? [['X', 'Pick'], ['⇧J ⇧K', 'Pick more'], ['C', 'Write to all'], ['⇧G', 'Add to group'], ['Esc', 'Clear']]
+    : state === 'search'
+      ? [['↑ ↓', 'Move'], ['↵', 'All mail'], ['⌘ ↵', 'Search all mail'], ['Esc', 'Close']]
+      : [['⌘K', 'Commands'], ['C', 'New contact'], ['O', 'All mail'], ['E', 'Edit'], ['X', 'Pick'], ['.', 'Actions'], ['/', 'Search'], ['?', 'Shortcuts']];
+
+  document.getElementById('main').innerHTML = `
+    ${head}${find}
+    <div class="body">
+      <div class="pane ${picking ? 'picking' : ''}" role="listbox" aria-label="People">${list()}</div>
+      ${panel()}
+    </div>
+    ${state === 'same' ? `
+      <div class="picker-scrim">
+        <div class="picker" role="dialog" aria-label="Same person as">
+          <div class="ttl">Same person as<i>a.schmidt@posteo.test</i>${annot(9)}</div>
+          <div class="field">${ic('search')}<b style="font-weight:450">anna</b><span class="caret" style="width:1.5px;height:18px;background:var(--accent);margin-left:-6px"></span></div>
+          <div class="opt on">${av(PEOPLE[0])}<span><b>Anna Schmidt</b><small>anna@northwind.test, anna.schmidt@gmail.test</small></span><kbd>↵</kbd></div>
+          <div class="opt">${av({ name: 'Anna Lindqvist', address: 'anna.l@fjord.test' })}<span>Anna Lindqvist<small>anna.l@fjord.test</small></span></div>
+          <div class="foot">Adds the address to Anna Schmidt’s contact in fynn@test.local.</div>
+        </div>
+      </div>` : ''}
+    <footer class="keys">${keys.map(([k, l]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')} ${l}</span>`).join('')}</footer>`;
+  document.querySelector('.prow.sel')?.scrollIntoView({ block: 'nearest' });
+  for (const b of document.querySelectorAll('.states [data-state]')) b.setAttribute('aria-pressed', b.dataset.state === state);
+}
+
+function show(next) {
+  state = next;
+  picked = new Set();
+  sel = 0;
+  if (state === 'picked') picked = new Set([0, 2, 4]), state = 'recent';
+  if (state === 'unsaved') sel = PEOPLE.findIndex((p) => !p.saved), state = 'recent';
+  if (state === 'edit') sel = 0;
+  if (state === 'same') sel = 2;
+  render();
+  if (next === 'picked' || next === 'unsaved') document.querySelector(`.states [data-state="${next}"]`).setAttribute('aria-pressed', 'true'), document.querySelector('.states [data-state="recent"]').setAttribute('aria-pressed', 'false');
+}
+
+document.addEventListener('click', (e) => {
+  const s = e.target.closest('.states [data-state]');
+  if (s) return show(s.dataset.state);
+  if (e.target.closest('[data-annots]')) {
+    const b = e.target.closest('[data-annots]');
+    document.body.classList.toggle('hide-annots');
+    b.setAttribute('aria-pressed', !document.body.classList.contains('hide-annots'));
+    return;
+  }
+  const go = e.target.closest('[data-go]');
+  if (go?.dataset.go) return show(go.dataset.go);
+  const pick = e.target.closest('.pick');
+  const r = e.target.closest('.prow[data-i]');
+  if (r) {
+    const i = Number(r.dataset.i);
+    if (pick || e.metaKey) picked.has(i) ? picked.delete(i) : picked.add(i);
+    else sel = i;
+    render();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = rows().length;
+  const k = e.key;
+  if (k === 'j' || k === 'ArrowDown') sel = Math.min(sel + 1, n - 1);
+  else if (k === 'k' || k === 'ArrowUp') sel = Math.max(sel - 1, 0);
+  else if (k === 'J') { picked.add(sel); sel = Math.min(sel + 1, n - 1); picked.add(sel); }
+  else if (k === 'K') { picked.add(sel); sel = Math.max(sel - 1, 0); picked.add(sel); }
+  else if (k === 'x') picked.has(sel) ? picked.delete(sel) : picked.add(sel);
+  else if (k === 'Escape') { if (picked.size) picked.clear(); else if (state === 'search') state = 'recent'; }
+  else if (k === '/') { e.preventDefault(); return show('search'); }
+  else return;
+  e.preventDefault();
+  render();
+});
+
+try { const h = location.hash.slice(1); if (h) show(h); else render(); } catch { render(); }
+</script>

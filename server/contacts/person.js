@@ -249,6 +249,7 @@ export async function suggestionsOf(accounts) {
     .sort((a, b) => b.weight - a.weight)
 }
 
+/** @returns {import('../api/people.js').Correspondent} */
 function contact(person, profile, others) {
   const domain = person.address.split('@')[1]
   const theyWrote = person.lastThem && (!person.lastYou || person.lastThem.date > person.lastYou)

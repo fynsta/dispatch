@@ -51,6 +51,8 @@ export type Settings = {
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
   person?: { hidden?: boolean }
+  /** How People lists everyone: the last you wrote with first, unless 'name', A to Z. */
+  peopleOrder?: 'recent' | 'name'
   /** When an opened message is marked read: as it opens, unless 'later', once it has been open three seconds, or 'never'. */
   markRead?: 'open' | 'later' | 'never'
   /** What to do when mail asks for a read receipt: ask, unless 'always' send one where that is safe, or 'never'. */

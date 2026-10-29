@@ -179,7 +179,9 @@ if (seed.calendars?.length) {
 }
 
 // `addressBook`: contacts on Radicale, in an address book of the account's, as a phone would keep them there; Dispatch
-// doesn't read it until the driver adds it. Each { name, email, organization, title }.
+// doesn't read it until the driver adds it, or `addressBookAdded` adds it at once. Each { name, email, organization,
+// title, emails, groups }: `emails` their other addresses, `groups` the names of the groups they are in, kept as Apple's
+// Contacts keeps them.
 if (seed.addressBook?.length) {
   const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
   const path = new URL(`/${encodeURIComponent(email)}/contacts/`, DEMO_CALDAV)
@@ -191,14 +193,23 @@ if (seed.addressBook?.length) {
     if (tries > 40) throw new Error(`Radicale did not make the address book: ${made?.status}`)
     await new Promise((r) => setTimeout(r, 500))
   }
+  const members = new Map()
+  const putCard = async (name, lines) => {
+    const put = await fetch(new URL(`${crypto.randomUUID()}.vcf`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/vcard' }, body: [...lines, 'END:VCARD'].join('\r\n') + '\r\n' })
+    if (!put.ok) throw new Error(`Radicale refused ${name}: ${put.status}`)
+  }
   for (const c of seed.addressBook) {
+    const uid = crypto.randomUUID()
     const [given, ...rest] = c.name.split(' ')
-    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${crypto.randomUUID()}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, `EMAIL;TYPE=INTERNET:${c.email}`]
+    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, ...[c.email, ...(c.emails ?? [])].map((e) => `EMAIL;TYPE=INTERNET:${e}`)]
     if (c.organization) card.push(`ORG:${escape(c.organization)}`)
     if (c.title) card.push(`TITLE:${escape(c.title)}`)
-    const put = await fetch(new URL(`${crypto.randomUUID()}.vcf`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/vcard' }, body: [...card, 'END:VCARD'].join('\r\n') + '\r\n' })
-    if (!put.ok) throw new Error(`Radicale refused ${c.name}: ${put.status}`)
+    await putCard(c.name, card)
+    for (const group of c.groups ?? []) members.set(group, [...(members.get(group) ?? []), uid])
   }
+  for (const [group, uids] of members)
+    await putCard(group, ['BEGIN:VCARD', 'VERSION:3.0', `UID:${crypto.randomUUID()}`, `FN:${escape(group)}`, `N:${escape(group)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', ...uids.map((u) => `X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:${u}`)])
+  if (seed.addressBookAdded) await api('address-books', { kind: 'carddav', url: DEMO_CALDAV, account: account.id })
 }
 
 // `directory`: colleagues in OpenLDAP (test/ldap), under ou=people,dc=example,dc=com: { name, email, title, department }.

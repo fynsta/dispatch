@@ -1,5 +1,6 @@
-import { AtSign, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, Users } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, UserPen, Users } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { withAll } from './Contacts'
 import { AllowAccess } from '../settings/Access'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from '../api'
 import { groupKind } from './groups'
@@ -59,10 +60,19 @@ type Props = {
   onQuickLook?: (file: PersonFile) => void
   /** A click on their picture or name, a right-click on them, or …: what can be done with them, at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
+  /** A message to one of their addresses but the one shown. */
+  onWriteTo?: (address: string) => void
+  /** Done, for their message that waits for your answer, as E is in Mail. */
+  onDone?: (message: Summary) => void
+  /** Edit contact, for a saved one; and the form, in place of what the panel shows, while it is edited. */
+  onEdit?: () => void
+  editor?: ReactNode
+  /** What People shows of them besides: what is coming up with them, their groups, where they are saved. */
+  children?: ReactNode
 }
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onAllowed }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onAllowed, onWriteTo, onDone, onEdit, editor, children }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
@@ -74,6 +84,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const conversations = rows.filter((r) => r.kind === 'conversation')
   const files = rows.filter((r) => r.kind === 'file')
   const shown = people.slice(0, PEOPLE)
+  const allMail = withAll({ address, addresses: info?.addresses })
   const marks = (row: PersonRow) => ({ 'data-selected': (selected !== null && rows[selected] === row) || undefined })
   // A click opens the menu under what was clicked, a right-click at the pointer.
   const menu = (e: MouseEvent<HTMLElement>) => {
@@ -82,6 +93,13 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
     const box = e.currentTarget.getBoundingClientRect()
     onMenu(e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom + 4 })
   }
+
+  if (editor)
+    return (
+      <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
+        {editor}
+      </aside>
+    )
 
   return (
     <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
@@ -113,7 +131,8 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {always && (
         <HeadActions label={name}>
           {!info?.bulk && <Action icon={<SquarePen size={18} />} label={t('Write to {name}', { name: firstName })} onClick={onWrite} />}
-          <Action icon={<Mails size={18} />} label={t('All mail with {name}', { name: firstName })} keys={key('people-open')} onClick={() => onSearch(`with:${address}`)} />
+          <Action icon={<Mails size={18} />} label={t('All mail with {name}', { name: firstName })} keys={key('people-open')} onClick={() => onSearch(allMail)} />
+          {onEdit && info?.savedIn && <Action icon={<UserPen size={18} />} label={t('Edit contact')} keys={key('people-edit')} onClick={onEdit} />}
           {onMenu && <Action icon={<Ellipsis size={18} />} label={t('More for {name}', { name: firstName })} keys={key('people-menu')} onClick={menu} />}
         </HeadActions>
       )}
@@ -143,7 +162,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <SquarePen size={15} /> {t('Write')}
             </button>
           )}
-          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
+          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(allMail)}>
             <Mails size={15} /> {t('All mail')}
           </button>
         </div>
@@ -188,10 +207,18 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           {info?.zone && !info.bulk && !group && <TheirTime zone={info.zone} since={info.zoneAt} />}
           {info && info.addresses.length > 0 && (
             <div>
-              <dt aria-label={t('Other addresses')}>
+              <dt aria-label={t('Their addresses')}>
                 <AtSign size={15} />
               </dt>
-              <dd className="also">{t('also {addresses}', { addresses: info.addresses.slice(0, 2).join(', ') })}</dd>
+              {/* Each of their addresses, the one last used first; a click writes to it. */}
+              <dd className="person-addresses">
+                {info.used.map((u) => (
+                  <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
+                    <span>{u.address}</span>
+                    {u.last && <span className="muted small">{t('used {when}', { when: together(shortDate(u.last)) })}</span>}
+                  </button>
+                ))}
+              </dd>
             </div>
           )}
           {info && info.count > 0 && (
@@ -211,11 +238,23 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                       .join(' · ')}
                   </div>
                 )}
+                {info.unanswered && (
+                  <div className="person-waits">
+                    <span>{t('Their last message waits for your answer')}</span>
+                    {onDone && (
+                      <button className="person-done" title={t('It needs no answer: mark it done')} onClick={() => onDone(info.unanswered!)}>
+                        <Check size={13} /> {t('Done')}
+                      </button>
+                    )}
+                  </div>
+                )}
               </dd>
             </div>
           )}
         </dl>
       )}
+
+      {children}
 
       {group?.members && group.members.length > 0 && (
         <section>

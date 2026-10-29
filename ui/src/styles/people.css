@@ -1,0 +1,382 @@
+/*
+ * People: the field to find someone in the head, then one line each under headings, the one picked shown in the panel
+ * beside; the panel's own parts for People, and the person's contact edited in it.
+ */
+.contacts {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.contacts .list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.contacts .empty {
+  flex: 1;
+}
+
+.list-row.contact {
+  /* The box to pick them, then the numbers get the same room in every row, so the places line up. */
+  grid-template-columns: 16px auto minmax(160px, 1.2fr) minmax(0, 1fr) minmax(7.5em, max-content) 26px;
+}
+
+.list-row.contact .contact-who {
+  container: contact-who / inline-size;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.list-row.contact .contact-who strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.list-row.contact .contact-who span,
+.list-row.contact .place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A saved contact's mark, after their name. */
+.list-row.contact .contact-saved {
+  flex: none;
+  align-self: center;
+  margin-left: calc(var(--s1) * -1);
+  color: var(--faint);
+}
+
+/* How many other addresses they have, after the one shown. */
+.list-row.contact .contact-more-addresses {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.list-row.contact .date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Their last message waits for your answer: its time in the accent, as the dot before them. */
+.list-row.contact .contact-waits {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Narrow, a contact's line keeps their name, address and numbers. */
+@container (max-width: 759px) {
+  .list-row.contact {
+    grid-template-columns: 16px auto minmax(0, 1fr) minmax(7.5em, max-content) 26px;
+  }
+
+  .list-row.contact .place {
+    display: none;
+  }
+}
+
+/* Where the name's cell, which the person panel narrows, is too tight, the address would be squeezed to a letter: the name is left. */
+@container contact-who (max-width: 259px) {
+  .list-row.contact .contact-who span {
+    display: none;
+  }
+}
+
+.list-row.contact .more {
+  opacity: 0;
+}
+
+.list-row.contact:hover .more,
+.list-row.contact[data-selected] .more {
+  opacity: 1;
+}
+
+/* The headings between the rows: when the last mail went, a letter, or the company directory's people. */
+.contacts-band {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--s3) var(--s3) var(--s1);
+  background: var(--bg);
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.contacts-band:first-child {
+  padding-top: var(--s1);
+}
+
+/* While searching, after whom it found: the same words searched in all mail. */
+.contacts-search-all {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: left;
+}
+
+.contacts-search-all:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.contacts-search-all kbd {
+  margin-left: auto;
+}
+
+/* In Groups, a group's head, then its members set in under it. */
+.list-row.contact.group-head {
+  grid-template-columns: auto minmax(0, 1fr) max-content;
+  margin-top: var(--s2);
+}
+
+.list-row.contact.group-head:first-child {
+  margin-top: 0;
+}
+
+.group-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.list-row.contact.in-group {
+  padding-left: calc(var(--s3) + 24px);
+}
+
+/* The panel in People: what is coming up with them, a bar of its calendar's color before each. */
+.person .person-event {
+  padding-left: calc(var(--s2) + 8px);
+}
+
+.person .person-event::after {
+  content: '';
+  position: absolute;
+  left: var(--s1);
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--event);
+}
+
+/* The groups they are in, each showing its people, and Add to group after them. */
+.person-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--s3);
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.person-chip:hover {
+  background: var(--selected);
+}
+
+.person-chip svg {
+  color: var(--muted);
+}
+
+.person-chip-add {
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--muted);
+}
+
+.person-saved-in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--s4) 0 0;
+}
+
+/* Someone not among your contacts, with Save. */
+.person-unsaved {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.person-unsaved span {
+  flex: 1;
+}
+
+.person-unsaved button,
+.people-picked-actions button,
+.contact-edit-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.person-unsaved button:hover,
+.people-picked-actions button:hover,
+.contact-edit-buttons button:hover {
+  border-color: var(--accent);
+}
+
+/* Several people picked: who, and what can be done with all of them. */
+.people-picked h2 {
+  margin: 0 0 var(--s3);
+}
+
+.people-picked-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s5);
+  padding: 0;
+  list-style: none;
+}
+
+.people-picked-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.people-picked-list li span:last-child {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.people-picked-actions {
+  display: grid;
+  gap: var(--s2);
+}
+
+.people-picked-actions button kbd {
+  margin-left: auto;
+}
+
+.people-picked-actions .write,
+.contact-edit-buttons .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.people-picked-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+/* Edit contact, in the panel: its fields, its addresses, the main one first. */
+.contact-edit header {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.contact-edit header h2 {
+  margin: 0;
+}
+
+.contact-edit .stacked {
+  margin-bottom: var(--s3);
+}
+
+.contact-edit-addresses {
+  display: grid;
+  gap: var(--s1);
+  margin: 0 0 var(--s2);
+  padding: 0;
+  list-style: none;
+}
+
+.contact-edit-addresses li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 30px;
+  padding: 0 var(--s1) 0 var(--s2);
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+}
+
+.contact-edit-addresses li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-edit-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.contact-edit-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  outline: 0;
+}
+
+.contact-edit-add input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.contact-edit-buttons {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}

@@ -20,8 +20,9 @@ import {
   type Settings,
   type Summary,
 } from '../api'
-import { forgetGroups, loadGroups } from '../compose/AddressInput'
-import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../people/Contacts'
+import type { ContactFields } from '../people/EditContact'
+import { filterContacts, groupRows, sortByName, withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { useGroups } from './useGroups'
 import { blankDraft } from '../compose/drafts'
 import type { ContactPlace, NewContactFields } from '../people/NewContact'
 import { t, tn } from '../i18n'
@@ -96,7 +97,7 @@ export function usePeople({
   }
   /** Loads the list again, keeping what is below its newest page. */
   const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, notify, identities, desktop, bodies } = useData()
+  const { accounts, settings, setSettings, saveSettings, notify, identities, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** Which accounts there are, as a string that changes as they do; null before they are listed. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -117,12 +118,15 @@ export function usePeople({
   const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
   // In Groups, the one group picked in the sidebar, by its ID; null for all of them.
   const [groupShown, setGroupShown] = useState<string | null>(null)
-  // The contact groups, Google's labels and CardDAV books' groups, for People's Groups; null until /api/groups answers.
-  const [groups, setGroups] = useState<ContactGroup[] | null>(null)
   // Whom the company directories have for what People is filtered by, and the address books, which Save to contacts may add to.
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
+  const { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, deleteGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
   const [contactIndex, setContactIndex] = useState(0)
+  // People picked beside the one the keys are at, by address, with X, ⇧J and ⇧K, ⌘A, or a click on their box.
+  const [marked, setMarked] = useState<Set<string>>(new Set())
+  // The saved contact whose panel is being edited, by address.
+  const [editing, setEditing] = useState<string | null>(null)
   const contactField = useRef<HTMLInputElement>(null)
   // Someone to show once People opens, as a guest of an event clicked.
   const wanted = useRef<string | null>(null)
@@ -201,13 +205,19 @@ export function usePeople({
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
   // In Contacts, the panel shows the contact picked, always.
-  // In Groups, each group's head, then its members.
+  // In Groups, each group's head, then its members; a group shown alone, its members.
+  const order = settings.peopleOrder ?? 'recent'
   const shownContacts = useMemo((): ContactRow[] => {
-    if (contactsShown === 'groups') return groupRows((groups ?? []).filter((g) => !groupShown || g.id === groupShown), contacts ?? [], contactFilter)
-    const listed = filterContacts((contacts ?? []).filter((c) => contactsShown === 'all' || c.saved), contactFilter)
-    const known = new Set(contacts?.map((c) => c.address))
-    return [...listed, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
-  }, [contacts, contactFilter, contactsShown, directory, groups, groupShown])
+    if (contactsShown === 'groups') return groupRows((groups ?? []).filter((g) => !groupShown || g.id === groupShown), contacts ?? [], contactFilter, Boolean(groupShown))
+    const listed = filterContacts(
+      (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered)),
+      contactFilter,
+    )
+    const sorted = order === 'name' && !contactFilter.trim() ? sortByName(listed) : listed
+    const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
+    return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
+  }, [contacts, contactFilter, contactsShown, directory, groups, groupShown, order])
+  const shownGroup = contactsShown === 'groups' && groupShown ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
   // Someone just saved as a new contact, picked once People lists them.
   const pickWhenListed = useRef<string | null>(null)
@@ -322,7 +332,7 @@ export function usePeople({
     return [
       // C writes to them except in People, where it makes a new contact.
       { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
-      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
+      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(withAll({ address, addresses: people[address]?.addresses })) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
@@ -332,9 +342,13 @@ export function usePeople({
         ? { id: 'person-vip', ...says(t('Remove from VIPs'), named('Remove {name} from VIPs', { name })), group, run: () => setVip(address, name, false) }
         : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
-      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, run: () => void addToGroup({ name, address }) }] : []),
+      ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? 'E' : undefined, run: () => editPerson(address) }] : []),
+      ...(isSaved(address) === false && contacts?.some((c) => c.saved)
+        ? [{ id: 'person-same', ...says(t('Same person as…'), named('{name} is the same person as…', { name })), group, run: () => sameAs({ name, address }) }]
+        : []),
+      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, keys: inContacts ? '⇧G' : undefined, run: () => void addToGroup([{ name, address }]) }] : []),
       ...(inGroup
-        ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void changeGroup(inGroup, { remove: address }, t('Removed {name} from {group}', { name, group: inGroup.name })) }]
+        ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void takeOut(inGroup, { name, address }) }]
         : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address) }
@@ -357,84 +371,83 @@ export function usePeople({
    * to, while they are known to be saved in none, and aren't a list or a machine.
    */
   function savable(address: string): ContactPlace[] {
-    const info = people[address]
-    const saved = info?.saved ?? shownContacts.find((c) => c.address === address)?.saved
-    if (saved !== false || info?.bulk) return []
+    if (isSaved(address) !== false || people[address]?.bulk) return []
     return contactPlaces()
+  }
+
+  /** Whether someone is known to be saved, or not; undefined where nothing says yet. */
+  const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
+
+  /** Edit contact: the panel shows their contact's fields, over the conversation where it doesn't show beside it. */
+  function editPerson(address: string) {
+    if (!inContacts) setPersonPicked(address)
+    if (!personVisible) setPersonOver(true)
+    setEditing(address)
   }
 
   /** Where a contact can be saved at all: Google and Microsoft accounts, and the CardDAV address books that may be written to. */
   const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
 
-  /** Where a contact group may be kept: Google accounts' labels and the CardDAV books that may be written to. */
-  const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind === 'google'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
-  const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
-  const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
-
-  /** The contact groups changed: suggestions and People's Groups ask for them again. */
-  function groupsChanged() {
-    forgetGroups()
-    call('GET /api/groups')
-      .then(setGroups)
-      .catch(() => {})
+  /** Edit contact, in the panel: what is written goes to where it is kept, and People and the panel read it again. */
+  async function saveEdits(address: string, fields: ContactFields) {
+    await call('PATCH /api/contacts', { address, ...fields })
+    setEditing(null)
+    notify(t('Saved {name}', { name: fields.name || fields.addresses[0] }))
+    contactsChanged()
   }
 
-  /**
-   * ⌘K New group: where to keep it, where there is a choice, then its name; with `person`, they go in it. A permission the
-   * account hasn't given says so.
-   */
-  function newGroup(person?: Person) {
-    const places = groupPlaces()
-    if (!places.length) return notify(t('Groups are kept in Google accounts and CardDAV address books, and you have neither.'))
-    const nameIn = (place: ContactPlace) =>
-      setOverlay({
-        name: 'palette',
-        commands: [],
-        placeholder: t('Name of the new group…'),
-        typed: (name: string) => ({ id: 'group-new', ...named('New group {name}', { name }), group: placeName(place), run: () => void makeGroup(place, name, person) }),
-      })
-    if (places.length === 1) return nameIn(places[0])
-    setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => nameIn(p) })), placeholder: t('Keep the new group in…') })
+  /** People and the panel read what they show again, as a contact changed. */
+  function contactsChanged() {
+    setPeople({})
+    setAskedAgain((n) => n + 1)
+    if (inContacts)
+      call('GET /api/people')
+        .then(setContacts)
+        .catch(() => {})
   }
 
-  async function makeGroup(place: ContactPlace, name: string, person?: Person) {
-    try {
-      const { id } = await call('POST /api/groups', { place: placeOf(place), name })
-      if (person?.address) await call('POST /api/groups/members', { place: placeOf(place), id, add: { address: person.address, name: displayName(person) } })
-      notify(person ? t('Put {name} in the new group {group}', { name: displayName(person), group: name }) : t('Made the group {group}', { group: name }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-    groupsChanged()
-  }
-
-  /** Add Name to group…: the contact groups to put them in, or a new one by the name typed. */
-  async function addToGroup(person: Person) {
-    const known = await loadGroups()
-    const theirs = (g: ContactGroup) => g.members.some((m) => m.address === person.address)
+  /** Same person as…: an address no contact has, added to the saved contact picked, whose other address it becomes. */
+  function sameAs(person: Person) {
+    const address = person.address!.toLowerCase()
+    const saved = (contacts ?? []).filter((c) => c.saved && c.address !== address)
     setOverlay({
       name: 'palette',
-      commands: known.filter((g) => !theirs(g)).map((g) => ({ id: `group ${g.id}`, label: g.name, group: g.where, run: () => void changeGroup(g, { add: { address: person.address!, name: displayName(person) } }, t('Put {name} in {group}', { name: displayName(person), group: g.name })) })),
-      placeholder: t('Add to group…'),
-      typed: (name: string) => (known.some((g) => g.name.toLowerCase() === name.toLowerCase()) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => newGroupNamed(name, person) }),
+      placeholder: t('Same person as…'),
+      commands: saved.map((c) => ({
+        id: `same ${c.address}`,
+        label: c.name || c.address,
+        group: [c.address, ...(c.addresses ?? [])].join(', '),
+        run: async () => {
+          try {
+            const info = await call('GET /api/person', { address: c.address })
+            await call('PATCH /api/contacts', {
+              address: c.address,
+              name: info.name,
+              organization: info.organization ?? '',
+              title: info.title ?? '',
+              addresses: [c.address, ...info.addresses, address],
+            })
+            notify(t('{address} is {name}’s now', { address, name: c.name || c.address }))
+            pickWhenListed.current = c.address
+            contactsChanged()
+          } catch (e) {
+            notify((e as Error).message)
+          }
+        },
+      })),
     })
   }
 
-  /** A new group by a name already typed: kept where there is no choice, else where picked next. */
-  function newGroupNamed(name: string, person: Person) {
-    const places = groupPlaces()
-    if (places.length === 1) return void makeGroup(places[0], name, person)
-    setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => void makeGroup(p, name, person) })), placeholder: t('Keep the new group in…') })
-  }
-
-  async function changeGroup(group: ContactGroup, change: { add?: { address: string; name: string }; remove?: string }, done: string) {
+  /** Done, for their newest message that waits for an answer, as E is in Mail: it leaves the inbox, and Z brings it back. */
+  async function doneWith(summary: Summary) {
     try {
-      await call('POST /api/groups/members', { place: group.place, id: group.id, ...change })
-      notify(done)
+      const { undo } = await call('POST /api/move', { items: [itemOf(summary)], to: 'archive' })
+      remember({ run: async () => (await call('POST /api/restore', { moves: undo }), contactsChanged()) })
+      notify(t('Marked done'), true)
     } catch (e) {
       notify((e as Error).message)
     }
-    groupsChanged()
+    contactsChanged()
   }
 
   /** New contact, typed in: in People, what its find field holds starts it. */
@@ -567,6 +580,34 @@ export function usePeople({
     setPersonMenu({ person, ...(at ?? (box ? { x: box.left, y: box.bottom + 4 } : { x: 200, y: 120 })) })
   }
 
+  // The people picked with X and the rest, who the panel shows together, by their rows; the one the keys are at with them.
+  const markedRows = shownContacts.filter((c) => !c.group && marked.has(c.address))
+  const chosen = markedRows.length ? markedRows : pickedContact ? [pickedContact] : []
+  const asPeople = (rows: ContactRow[]): Person[] => rows.map((c) => ({ name: c.name, address: c.address }))
+
+  /** Picks someone beside those picked, or no longer. */
+  const mark = (address: string, on = !marked.has(address)) =>
+    setMarked((m) => {
+      const next = new Set(m)
+      if (on) next.add(address)
+      else next.delete(address)
+      return next
+    })
+
+  /** ⇧J and ⇧K: the one the keys are at and the next or previous, picked together. */
+  function markOn(step: number) {
+    const at = Math.min(Math.max(contactAt + step, 0), Math.max(shownContacts.length - 1, 0))
+    setMarked((m) => new Set([...m, ...[shownContacts[contactAt], shownContacts[at]].filter((c) => c && !c.group).map((c) => c.address)]))
+    setContactIndex(at)
+  }
+
+  /** A message to everyone picked, from the account a new message would be from. */
+  function writeToPeople(list: Person[]) {
+    const id = writingAccount()
+    if (!id || !list.length) return
+    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: list.map((p) => formatPerson({ name: people[p.address!]?.name || p.name, address: p.address! })).join(', ') } })
+  }
+
   /** People's shortcuts, by their IDs in keys.ts: up and down the list, what to do with the one picked, and its search. */
   function actContacts(id: string): boolean {
     switch (id) {
@@ -576,12 +617,44 @@ export function usePeople({
       case 'people-previous':
         setContactIndex(Math.max(contactAt - 1, 0))
         return true
+      case 'people-select':
+        if (pickedContact) mark(pickedContact.address)
+        return Boolean(pickedContact)
+      case 'people-select-next':
+      case 'people-select-previous':
+        markOn(id === 'people-select-next' ? 1 : -1)
+        return true
+      case 'people-select-all':
+        setMarked(new Set(shownContacts.filter((c) => !c.group).map((c) => c.address)))
+        return true
       case 'people-open':
         if (pickedGroup) writeToGroup(pickedGroup)
-        else if (pickedContact) searchWith(`with:${pickedContact.address}`)
+        else if (markedRows.length) searchWith(markedRows.map((c) => `with:${c.address}`).join(' OR '))
+        else if (pickedContact) searchWith(withAll(pickedContact))
         return true
       case 'people-new':
-        newContact()
+        // With people picked, C writes to them all; in a group shown alone, to the group.
+        if (markedRows.length) writeToPeople(asPeople(markedRows))
+        else if (shownGroup) writeToGroup(shownGroup)
+        else newContact()
+        return true
+      case 'people-group':
+        if (shownGroup && !markedRows.length) addPeople(shownGroup, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)))
+        else if (chosen.length) void addToGroup(asPeople(chosen))
+        return Boolean(chosen.length || shownGroup)
+      case 'people-edit':
+        if (pickedContact && people[pickedContact.address]?.savedIn) editPerson(pickedContact.address)
+        return Boolean(pickedContact)
+      case 'people-remove':
+        if (!shownGroup || !chosen.length) return false
+        for (const c of chosen) void takeOut(shownGroup, c)
+        setMarked(new Set())
+        return true
+      case 'people-rename':
+        if (shownGroup) renameGroup(shownGroup)
+        return Boolean(shownGroup)
+      case 'people-order':
+        saveSettings({ peopleOrder: order === 'name' ? 'recent' : 'name' })
         return true
       case 'people-menu':
         openPersonMenu(shownPerson)
@@ -591,19 +664,23 @@ export function usePeople({
         contactField.current?.focus()
         return true
       case 'people-all':
+      case 'people-unanswered':
       case 'people-saved':
       case 'people-groups':
         showContacts(id.slice('people-'.length) as ContactsShown)
         return true
       case 'people-close':
-        if (!contactFinding) return false
-        findContacts(false)
+        // Esc lets go of what is picked, then the edit, then the search.
+        if (marked.size) setMarked(new Set())
+        else if (editing) setEditing(null)
+        else if (contactFinding) findContacts(false)
+        else return false
         return true
     }
     return false
   }
 
-  const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0))
+  const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0), setMarked(new Set()))
 
   /** Someone by their address, in People, found among everyone. */
   function showPerson(address: string) {
@@ -740,18 +817,46 @@ export function usePeople({
           .catch(() => {})
     },
     contacts: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
+    /** Everyone, unfiltered, for the sidebar's counts; null until /api/people answers. */
+    everyone: contacts,
     writeToGroup,
     contactFilter,
     contactFinding,
     findContacts,
-    filterContacts: (text: string) => (setContactFilter(text), setContactIndex(0)),
+    filterContacts: (text: string) => (setContactFilter(text), setContactIndex(0), setMarked(new Set())),
     contactsShown,
+    order,
+    showOrder: (next: 'recent' | 'name') => saveSettings({ peopleOrder: next }),
     groups,
     groupShown,
+    shownGroup,
     showContacts,
     showPerson,
     contactAt,
     pickContact: setContactIndex,
     contactField,
+    marked,
+    mark,
+    markedPeople: asPeople(markedRows),
+    clearMarked: () => setMarked(new Set()),
+    writeToPeople,
+    addToGroup: (list: Person[]) => void addToGroup(list),
+    newGroupOf: (list: Person[]) => newGroup(list),
+    addPeople: (group: ContactGroup) => addPeople(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou))),
+    takeOut,
+    renameGroup,
+    deleteGroup: (group: ContactGroup) => deleteGroup(group, () => showContacts('groups')),
+    /** What can be done with a group, as a palette of it: from its … in the head, or a right-click in the sidebar. */
+    openGroupMenu: (group: ContactGroup) =>
+      setOverlay({ name: 'palette', placeholder: group.name, commands: groupCommands(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)), () => writeToGroup(group)) }),
+    canGroup: groupPlaces().length > 0,
+    canSave: (address: string) => savable(address.toLowerCase()).length > 0,
+    saveShown: () => shownPerson && chooseWhereToSave(shownPerson),
+    editing: editing && editing === shownAddress ? editing : null,
+    editPerson,
+    stopEditing: () => setEditing(null),
+    saveEdits,
+    doneWith,
+    sameAs,
   }
 }

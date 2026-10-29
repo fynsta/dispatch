@@ -98,7 +98,7 @@ export async function savedContacts() {
   const saved = new Map()
   for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
   // Saved to contacts, they are, while the account or address book still waits to take them.
-  for (const { address, name, organization } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, ...(name && { name }), ...(organization && { organization }) })
+  for (const { address, name, organization, place } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, place, ...(name && { name }), ...(organization && { organization }) })
   // And changed, while it waits to be.
   for (const { address, name, organization, title, addresses } of waitingOf('edit')) {
     const was = saved.get(address)

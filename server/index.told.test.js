@@ -12,7 +12,7 @@ import * as kept from './mail/kept.js'
 const FILES = ['routes/mail.js', 'routes/compose.js', 'routes/later.js', 'routes/calendar.js', 'routes/people.js', 'routes/tasks.js']
 
 // No account or address book is asked to block, save or keep a group: what they do there is tested with their modules.
-for (const kind of ['block', 'unblock', 'save', 'group', 'members']) doer(kind, { where: () => '', run: async () => 'made', refused: () => {} })
+for (const kind of ['block', 'unblock', 'save', 'edit', 'group', 'members', 'label']) doer(kind, { where: () => '', run: async () => 'made', refused: () => {} })
 
 /** The routes of FILES that change something: `POST /api/flag` and the like. */
 const writes = () =>
@@ -31,6 +31,7 @@ const QUIET = {
   'POST /api/filters': 'filters are read when Settings opens',
   'PUT /api/filters/:id': 'filters are read when Settings opens',
   'DELETE /api/filters/:id': 'filters are read when Settings opens',
+  'PATCH /api/contacts': 'tells every window as it waits, as saving does (save-contact.test.js)',
   'POST /api/sizes': 'only reads',
   'POST /api/conversation': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',
@@ -128,6 +129,8 @@ const TELLS = {
   'POST /api/contacts/save': () => [{ accountId: gmail().id, address: 'ben@example.com', name: 'Ben' }, 'people'],
   'POST /api/groups': () => [{ place: { account: gmail().id }, name: 'Club' }, 'people'],
   'POST /api/groups/members': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', add: { address: 'ben@example.com', name: 'Ben' } }, 'people'],
+  'PATCH /api/groups': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', name: 'Book club' }, 'people'],
+  'DELETE /api/groups': () => [{ place: { account: gmail().id }, id: 'contactGroups/club' }, 'people'],
   'POST /api/account-contacts/:id/refresh': () => [{}, 'address-books', `account-contacts/${gmail().id}/refresh`],
   'DELETE /api/address-books/:id': () => [undefined, 'address-books', 'address-books/gone'],
   'DELETE /api/tasks/reminders': () => [undefined, 'tasks', 'tasks/reminders'],
@@ -181,8 +184,8 @@ describe('telling the windows', () => {
   it.each(Object.keys(TELLS))('%s tells every window', async (route) => {
     const [body, type, path = route.split(' /api/')[1]] = await TELLS[route]()
     const stream = await events()
-    const { status } = await api(path, body, route.split(' ')[0])
-    expect(status).toBe(200)
+    const { status, body: answer } = await api(path, body, route.split(' ')[0])
+    expect(status, JSON.stringify(answer)).toBe(200)
     expect(await next(stream, type)).toMatchObject({ type })
     stream.close()
     await settled()
