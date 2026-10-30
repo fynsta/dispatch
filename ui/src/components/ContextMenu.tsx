@@ -17,16 +17,20 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
       if (menu) fadeAway(menu)
     }
   }, [])
+  // Callers pass a new onClose each time they draw, which must not take focus back to the first item.
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     ref.current?.querySelector('button')?.focus()
-    const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose()
+    const away = (e: Event) => !ref.current?.contains(e.target as Node) && close.current()
+    const blur = () => close.current()
     document.addEventListener('mousedown', away)
-    window.addEventListener('blur', onClose)
+    window.addEventListener('blur', blur)
     return () => {
       document.removeEventListener('mousedown', away)
-      window.removeEventListener('blur', onClose)
+      window.removeEventListener('blur', blur)
     }
-  }, [onClose])
+  }, [])
   const step = (by: number) => {
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
