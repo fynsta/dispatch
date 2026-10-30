@@ -284,6 +284,12 @@ describe('answering', () => {
     expect(answerIn(weekly, 'standup@example.com', new Set(['carla@example.com']), 'accepted')).toBeNull()
   })
 
+  it('answers without the server telling the organizer, and lets it tell them again with the next answer', () => {
+    const quiet = answerIn(weekly, 'standup@example.com', new Set(['anna@example.com']), 'declined', { tell: false })
+    expect(quiet).toMatch(/^ORGANIZER;[^\r\n]*SCHEDULE-AGENT=CLIENT/m)
+    expect(answerIn(quiet, 'standup@example.com', new Set(['anna@example.com']), 'accepted')).not.toContain('SCHEDULE-AGENT')
+  })
+
   it('knows who organizes an event', () => {
     expect(organizes(weekly, 'standup@example.com', 'fynn@example.com')).toBe(true)
     expect(organizes(weekly, 'standup@example.com', 'anna@example.com')).toBe(false)

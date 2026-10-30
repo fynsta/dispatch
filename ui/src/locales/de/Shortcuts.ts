@@ -82,6 +82,7 @@ export default {
   'New event, anywhere': 'Neues Ereignis, überall',
   'These shortcuts': 'Diese Kurzbefehle',
   'Going: yes / maybe / no': 'Zusagen / vielleicht / absagen',
+  'The same, without telling the organizer': 'Dasselbe, ohne es dem Organisator mitzuteilen',
   'Move a task up / down': 'Aufgabe nach oben / unten',
   'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
   'Ask for a read receipt / don’t': 'Um Lesebestätigung bitten / nicht',

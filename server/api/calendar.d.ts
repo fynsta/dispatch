@@ -99,7 +99,8 @@ export type Which = 'one' | 'following' | 'all'
 export type Routes = {
   // `calendar` when it was answered in the account's calendar rather than by mail; `warning` when the mail went but
   // couldn't be saved to Sent.
-  'POST /api/rsvp': { body: { accountId: string; folder: string; uid: number; answer: Rsvp }; answer: { answer: Rsvp; calendar?: boolean; warning?: string } }
+  // `tell` false answers without telling the organizer.
+  'POST /api/rsvp': { body: { accountId: string; folder: string; uid: number; answer: Rsvp; tell?: boolean }; answer: { answer: Rsvp; calendar?: boolean; warning?: string } }
   // `url`: for a password account, its CalDAV server, where its host doesn't usually keep it.
   'POST /api/accounts/:id/calendar': { body: { url?: string }; answer: Account }
   'DELETE /api/accounts/:id/calendar': { answer: Account }
@@ -127,6 +128,6 @@ export type Routes = {
   'POST /api/event': { body: Partial<EventDraft> & { calendar: string }; answer: { id: string | null } }
   'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which }; answer: {} }
   'DELETE /api/event': { body: { id: string; which?: Which }; answer: {} }
-  'POST /api/event/answer': { body: { id: string; answer: Rsvp }; answer: { answer: Rsvp } }
+  'POST /api/event/answer': { body: { id: string; answer: Rsvp; tell?: boolean }; answer: { answer: Rsvp } }
 }
 export type App = AppOf<Routes>

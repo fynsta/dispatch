@@ -70,14 +70,14 @@ export async function davRemove(account, calendar, resource, { which, untold = [
   return { etag, mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
 }
 
-export async function davRespond(account, calendar, resource, answer) {
+export async function davRespond(account, calendar, resource, answer, { tell = true } = {}) {
   const mine = new Set(addressesOf(account))
-  const ics = answerIn(resource.ics, resource.uid, mine, answer)
+  const ics = answerIn(resource.ics, resource.uid, mine, answer, { tell })
   if (!ics) throw new Error(t('You are not invited to that event.'))
   const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   const read = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)
   const organizer = read?.organizer
-  if (!organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [], etag }
+  if (!tell || !organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [], etag }
   // The answer is from the address invited, which may be another of the account's than its own.
   const invited = read.attendees.find((a) => mine.has(a.address))
   const alias = invited && invited.address !== account.email.toLowerCase() && invited

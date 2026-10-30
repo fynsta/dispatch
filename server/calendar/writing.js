@@ -172,17 +172,21 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
   return { done: wait(calendar, { kind: 'remove', resource, which, untold, title: read.summary }) }
 }
 
-/** Answers an invitation in a calendar: accepted, tentative or declined. Resolves to { done }, as `create` has it. */
-export async function respond(id, answer) {
+/**
+ * Answers an invitation in a calendar: accepted, tentative or declined, telling the organizer unless not to `tell`. Resolves
+ * to { done }, as `create` has it; the answer it already has is not given again.
+ */
+export async function respond(id, answer, { tell = true } = {}) {
   if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
+  if (event(id)?.answer === answer) return { done: Promise.resolve() }
   const resource = resourceFor(id)
   const { calendar, account } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
   // A Microsoft series is answered whole.
   guess(calendar.id, () => ({
-    set: [resource, ...siblings(calendar.id, resource)].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer) })).filter((r) => r.ics),
+    set: [resource, ...siblings(calendar.id, resource)].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer, { tell }) })).filter((r) => r.ics),
   }))
-  return { done: wait(calendar, { kind: 'respond', resource, answer, title: event(id)?.summary ?? '' }) }
+  return { done: wait(calendar, { kind: 'respond', resource, answer, tell, title: event(id)?.summary ?? '' }) }
 }
 
 // --- The queue
@@ -302,7 +306,7 @@ async function replay(id, action) {
   if (action.kind === 'create') result = await writer.create(account, calendar, action.draft, { uid: action.uid })
   else if (action.kind === 'update') result = await writer.update(account, calendar, resource, action.patch, { which: action.which })
   else if (action.kind === 'remove') result = await writer.remove(account, calendar, resource, { which: action.which, untold: action.untold })
-  else result = await writer.respond(account, calendar, resource, action.answer)
+  else result = await writer.respond(account, calendar, resource, action.answer, { tell: action.tell !== false })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   // Stand-ins named in what waits name the event made now; and what waits to change a resource changes it as it is now.
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }

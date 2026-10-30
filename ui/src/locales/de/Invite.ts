@@ -35,4 +35,5 @@ export default {
   Answer: 'Antwort',
   '{n} other guest': '{n} weiterer Gast',
   '{n} other guests': '{n} weitere Gäste',
+  '⌥-click to answer without telling {name}': '⌥-Klick antwortet, ohne es {name} mitzuteilen',
 }

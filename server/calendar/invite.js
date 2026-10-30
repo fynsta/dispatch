@@ -20,6 +20,23 @@ export function readInvite(ics) {
   return { method, ...read, cancelled: method === 'CANCEL' || read.cancelled }
 }
 
+// Outlook's UID for a meeting, its GlobalObjectId, where the four bytes after the class ID give an occurrence's day.
+const OUTLOOK_UID = /^(040000008200E00074C5B7101A82E008)00000000([0-9A-F]+)$/i
+
+/**
+ * The UID Exchange keeps an occurrence by that an Outlook invitation changes alone: the meeting's with the occurrence's
+ * day in it, where the invitation names the meeting's and the occurrence by its RECURRENCE-ID. Null for other invitations.
+ */
+export function occurrenceUid(ics) {
+  const events = calendarOf(ics)?.events ?? []
+  if (events.length !== 1) return null
+  const outlook = text(events[0], 'UID').match(OUTLOOK_UID)
+  const [, y, m, d] = first(events[0], 'RECURRENCE-ID')?.value.match(/^(\d{4})(\d\d)(\d\d)/) ?? []
+  if (!outlook || !y) return null
+  const day = [+y >> 8, +y & 255, +m, +d].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+  return `${outlook[1]}${day}${outlook[2]}`
+}
+
 /**
  * The answer to an invitation from `me` ({ name, address }): accepted, tentative or declined, as an iCalendar REPLY.
  * It repeats what names the event and its time, and the time zones that time is in.

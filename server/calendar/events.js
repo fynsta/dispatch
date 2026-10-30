@@ -550,18 +550,24 @@ export function withoutOccurrence(ics, { uid, key }) {
 
 /**
  * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT, in the event and
- * each occurrence changed apart. Null when they are not invited to it.
+ * each occurrence changed apart. Not to `tell` the organizer, its ORGANIZER says that the server is not to (RFC 6638's
+ * SCHEDULE-AGENT=CLIENT). Null when they are not invited to it.
  */
-export function answerIn(ics, uid, addresses, answer) {
+export function answerIn(ics, uid, addresses, answer, { tell = true } = {}) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
   const mine = (l) => l.name === 'ATTENDEE' && addresses.has(addressOf(l))
   const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid && c.lines.some(mine))
   if (!events.length) return null
+  const written = (l, params) => line(`${l.name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${l.value}`)
   for (const event of events) {
     event.lines = event.lines.map((l) => {
+      if (l.name === 'ORGANIZER' && (!tell || l.params['SCHEDULE-AGENT'])) {
+        const { 'SCHEDULE-AGENT': _, ...params } = l.params
+        return written(l, tell ? params : { ...params, 'SCHEDULE-AGENT': 'CLIENT' })
+      }
       if (!mine(l)) return l
-      const params = Object.entries({ ...l.params, PARTSTAT: answer.toUpperCase() }).filter(([k]) => k !== 'RSVP')
-      return line(`ATTENDEE${params.map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${l.value}`)
+      const { RSVP: _, ...params } = l.params
+      return written(l, { ...params, PARTSTAT: answer.toUpperCase() })
     })
   }
   return write(calendar)

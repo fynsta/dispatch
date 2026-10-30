@@ -551,6 +551,28 @@ describe('accounts’ calendars', () => {
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
+  it('finds an Outlook invitation to one occurrence of a meeting in the calendar, where Exchange keeps it by a UID of its own', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const start = soon + 3 * HOUR
+    const day = new Date(start).toISOString().slice(0, 10).split('-').map(Number)
+    const hex = [day[0] >> 8, day[0] & 255, day[1], day[2]].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+    const series = (date) => `040000008200E00074C5B7101A82E008${date}ACA568261E31DD01000000000000000010000000`
+    const times = [`DTSTART:${stamp(start)}`, `DTEND:${stamp(start + HOUR)}`, 'SUMMARY:Team Weekly', 'ORGANIZER:mailto:anna@example.com']
+    changes = () => ({
+      cursor: 'exchange',
+      all: [{ href: '/board.ics', ics: ics([[`UID:${series(hex)}`, ...times, 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com']], []) }],
+    })
+    await calendars.refreshNow()
+    const asked = [`UID:${series('00000000')}`, `RECURRENCE-ID:${stamp(start)}`, ...times, 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']
+    const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([asked], ['METHOD:REQUEST'])) }] }
+
+    const invite = inviteOf(account, message)
+    expect(invite).toMatchObject({ uid: series(hex), answer: 'accepted' })
+    expect(calendars.clashes(invite.start, invite.end, { uid: invite.uid })).toEqual([])
+    expect(calendars.event(calendars.inCalendar('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
+  })
+
   it('shows the answer to an invitation sent to another of the account’s addresses, in the calendar and in the mail', async () => {
     saveAccount(account)
     updateSettings({ identities: { acc: [{ name: 'Me at Work', email: 'Me@Work.example' }] } })
@@ -1030,7 +1052,10 @@ describe('writing to an account’s calendar', () => {
         done.push(['remove', resource.href, which]),
         delete stored[resource.href]
       ),
-      respond: async (owner, calendar, resource, answer) => done.push(['respond', resource.uid, answer]),
+      respond: async (owner, calendar, resource, answer, { tell }) => {
+        done.push(['respond', resource.uid, answer, ...(tell ? [] : ['untold'])])
+        stored[resource.href] = stored[resource.href].replace(/PARTSTAT=[A-Z-]+(?=:mailto:writer@)/, `PARTSTAT=${answer.toUpperCase()}`)
+      },
     })
   })
   beforeEach(async () => {
@@ -1145,6 +1170,17 @@ describe('writing to an account’s calendar', () => {
     await calendars.respond(id, 'accepted')
     expect(done).toEqual([['respond', 'lunch', 'accepted']])
     await expect(calendars.respond(id, 'perhaps')).rejects.toThrow('not an answer')
+  })
+
+  it('gives an answer the invitation already has no more, and answers without telling the organizer when asked', async () => {
+    const id = calendars.inCalendar('writer', 'lunch')
+    await (await calendars.respond(id, 'accepted')).done
+    await (await calendars.respond(id, 'accepted')).done
+    await (await calendars.respond(id, 'declined', { tell: false })).done
+    expect(done).toEqual([
+      ['respond', 'lunch', 'accepted'],
+      ['respond', 'lunch', 'declined', 'untold'],
+    ])
   })
 
   it('leaves changing an invitation to its organizer, as Google and Outlook do, and has it declined rather than deleted', async () => {

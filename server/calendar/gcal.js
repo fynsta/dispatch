@@ -370,8 +370,8 @@ export async function remove(account, calendar, { href, key, repeats, ics }, { w
   await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'DELETE' })
 }
 
-/** Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer. */
-export async function respond(account, calendar, { href }, answer) {
+/** Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer if `tell`. */
+export async function respond(account, calendar, { href }, answer, { tell = true } = {}) {
   const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
   const event = await google(account, path)
   // Invited at another of the account's addresses, Google may not know it for the account's own.
@@ -380,5 +380,5 @@ export async function respond(account, calendar, { href }, answer) {
   const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
   const attendees = (event.attendees ?? []).map((a) => (me(a) ? { ...a, responseStatus: status } : a))
   if (!attendees.some((a) => a.responseStatus === status && me(a))) throw new Error(t('You are not invited to that event.'))
-  await google(account, path, { sendUpdates: 'all' }, { method: 'PATCH', body: { attendees } })
+  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'PATCH', body: { attendees } })
 }

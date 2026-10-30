@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Summary } from '../api'
 import { locale, phrase, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
+import { shown } from '../keys'
 import { clock } from '../times'
 
 const ANSWERS = [
@@ -138,11 +139,11 @@ export function InviteCard({
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite)
 
-  async function rsvp(to: Rsvp) {
+  async function rsvp(to: Rsvp, tell: boolean) {
     setSending(to)
     setError('')
     try {
-      await call('POST /api/rsvp', { ...itemOf(summary), answer: to })
+      await call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })
       setAnswer(to)
     } catch (e) {
       setError((e as Error).message)
@@ -165,7 +166,14 @@ export function InviteCard({
         askable && (
           <div className="invite-answers" role="group" aria-label={t('Going?')}>
             {ANSWERS.map(([value, label]) => (
-              <button key={value} className="ghost" aria-pressed={answer === value} disabled={sending !== null} onClick={() => rsvp(value)}>
+              <button
+                key={value}
+                className="ghost"
+                aria-pressed={answer === value}
+                disabled={sending !== null}
+                title={shown(t('⌥-click to answer without telling {name}', { name: displayName(invite.organizer!) }))}
+                onClick={(e) => rsvp(value, !e.altKey)}
+              >
                 {sending === value ? <span className="spinner" /> : t(label)}
               </button>
             ))}

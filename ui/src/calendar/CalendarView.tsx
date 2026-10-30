@@ -418,10 +418,15 @@ export const CalendarView = forwardRef<
         case 'calendar-yes':
         case 'calendar-maybe':
         case 'calendar-no':
+        case 'calendar-yes-quietly':
+        case 'calendar-maybe-quietly':
+        case 'calendar-no-quietly': {
           // Only an invitation is answered.
           if (!chosen?.answer) return false
-          actions.answer(chosen, id === 'calendar-yes' ? 'accepted' : id === 'calendar-maybe' ? 'tentative' : 'declined')
+          const [, which, quietly] = id.match(/^calendar-(yes|maybe|no)(-quietly)?$/)!
+          actions.answer(chosen, which === 'yes' ? 'accepted' : which === 'maybe' ? 'tentative' : 'declined', !quietly)
           return true
+        }
         default:
           return false
       }

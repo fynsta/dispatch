@@ -532,10 +532,10 @@ export async function remove(account, calendar, resource, { which = 'all' } = {}
   await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-/** Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses. */
-export async function respond(account, calendar, resource, answer) {
+/** Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses and `tell`. */
+export async function respond(account, calendar, resource, answer, { tell = true } = {}) {
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
   const event = `me/events/${encodeURIComponent(seriesOf(resource))}`
-  const { responseRequested } = await graph(account, event)
+  const { responseRequested } = tell ? await graph(account, event) : { responseRequested: false }
   await graph(account, `${event}/${action}`, { method: 'POST', body: { sendResponse: responseRequested !== false } })
 }

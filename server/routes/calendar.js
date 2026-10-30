@@ -4,11 +4,11 @@ import * as identities from '../accounts/identities.js'
 import { draftOf } from '../calendar/events.js'
 import { mapsLink } from '../calendar/maps.js'
 import { places } from '../calendar/places.js'
-import { ANSWER_WORDS, inviteText, readInvite, replyTo } from '../calendar/invite.js'
+import { ANSWER_WORDS, inviteText, replyTo } from '../calendar/invite.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'
 import * as smtp from '../mail/send.js'
-import { meetingAsk, meetingIn } from '../mail/sources.js'
+import { inviteOf, meetingAsk, meetingIn } from '../mail/sources.js'
 import * as tasks from '../tasks/tasks.js'
 import { t } from '../words.js'
 import { misfit, shown } from './shared.js'
@@ -22,44 +22,50 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
   // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.
   app.post('/api/rsvp', async (req, res) => {
-    const { accountId, folder, uid, answer } = req.body
+    const { accountId, folder, uid, answer, tell = true } = req.body
     const account = getAccount(accountId)
     const parsed = await mail.message(account, folder, uid)
     const ics = inviteText(parsed.attachments)
     const ask = !ics && meetingAsk(parsed, null)
-    const invite = ics ? readInvite(ics) : ask && (await meetingIn(account, ask))
+    const invite = ics ? inviteOf(account, parsed) : ask && (await meetingIn(account, ask))
     if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
+    if (invite.answer === answer) return res.json({ answer })
     // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar) {
-      await calendars.respond(inCalendar, answer)
+      await calendars.respond(inCalendar, answer, { tell })
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
     }
     if (!ics) return res.status(400).json({ error: t('There is no invitation to answer here.') })
-    // Invited at another of the account's addresses, an alias or one it sends as, it answers from that one, as the
-    // organizer asked it.
-    const own = await identities.identities(account).catch(() => [{ name: account.name, email: account.email.toLowerCase() }])
-    const invited = own.find((i) => invite.attendees.some((a) => a.address === i.email.toLowerCase()))
-    const me = invited ? { name: invited.name || account.name, address: invited.email } : { name: account.name, address: account.email }
-    const content = replyTo(ics, me, answer)
-    const words = ANSWER_WORDS[answer]
-    const unsaved = await smtp.send(account, {
-      from: me.address,
-      to: invite.organizer.name ? `"${invite.organizer.name.replace(/"/g, "'")}" <${invite.organizer.address}>` : invite.organizer.address,
-      subject: `${words}: ${invite.summary || parsed.subject || 'Invitation'}`,
-      text: `${me.name || me.address} has ${words.toLowerCase()} this invitation.`,
-      inReplyTo: parsed.messageId,
-      references: [parsed.references, parsed.messageId].flat().filter(Boolean),
-      icalEvent: { method: 'REPLY', content },
-    })
+    const unsaved = tell ? await mailAnswer(account, parsed, ics, invite, answer) : null
     saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid) })
     // Another window showing the invitation shows the answer.
     broadcast({ type: 'calendar' })
     log.info('rsvp: answered', { account: account.id, answer })
     res.json(unsaved ? { answer, warning: t('Answered, but the answer could not be saved to Sent ({error}).', { error: unsaved.message }) } : { answer })
   })
+
+  /**
+   * Mails the organizer the answer to an invitation in a message, from the address invited, an alias or one the account
+   * sends as, as the organizer asked it. Resolves to the error saving it to Sent, if that failed.
+   */
+  async function mailAnswer(account, parsed, ics, invite, answer) {
+    const own = await identities.identities(account).catch(() => [{ name: account.name, email: account.email.toLowerCase() }])
+    const invited = own.find((i) => invite.attendees.some((a) => a.address === i.email.toLowerCase()))
+    const me = invited ? { name: invited.name || account.name, address: invited.email } : { name: account.name, address: account.email }
+    const words = ANSWER_WORDS[answer]
+    return smtp.send(account, {
+      from: me.address,
+      to: invite.organizer.name ? `"${invite.organizer.name.replace(/"/g, "'")}" <${invite.organizer.address}>` : invite.organizer.address,
+      subject: `${words}: ${invite.summary || parsed.subject || 'Invitation'}`,
+      text: `${me.name || me.address} has ${words.toLowerCase()} this invitation.`,
+      inReplyTo: parsed.messageId,
+      references: [parsed.references, parsed.messageId].flat().filter(Boolean),
+      icalEvent: { method: 'REPLY', content: replyTo(ics, me, answer) },
+    })
+  }
 
   // Shows an account's calendars, as showCalendars does, and no longer.
   app.post('/api/accounts/:id/calendar', async (req, res) =>
@@ -169,8 +175,8 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
   })
 
   app.post('/api/event/answer', async (req, res) => {
-    const { id, answer } = req.body
-    await calendars.respond(id, answer)
+    const { id, answer, tell } = req.body
+    await calendars.respond(id, answer, { tell: tell !== false })
     res.json({ answer })
   })
 }

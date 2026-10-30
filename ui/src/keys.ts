@@ -148,6 +148,9 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
   calendar('calendar-maybe', phrase('Going: Maybe'), '⇧M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),
+  calendar('calendar-yes-quietly', phrase('Going: Yes, without telling the organizer'), '⌥Y'),
+  calendar('calendar-maybe-quietly', phrase('Going: Maybe, without telling the organizer'), '⌥⇧M'),
+  calendar('calendar-no-quietly', phrase('Going: No, without telling the organizer'), '⌥N'),
 
   tasks('task-next', phrase('Next task'), 'J'),
   tasks('task-previous', phrase('Previous task'), 'K'),

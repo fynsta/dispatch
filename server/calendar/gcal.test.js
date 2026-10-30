@@ -325,6 +325,8 @@ describe('writing to Google calendars', () => {
     await gcal.respond(account, calendar, { href: 'standup' }, 'declined')
     expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'me@gmail.com', responseStatus: 'declined', self: true }] } })
     await expect(gcal.respond(account, calendar, { href: 'lunch' }, 'accepted')).rejects.toThrow('not invited')
+    await gcal.respond(account, calendar, { href: 'standup' }, 'tentative', { tell: false })
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', params: { sendUpdates: 'none' } })
   })
 
   it('answers as the address invited, when it is another of the account’s that Google does not mark as its own', async () => {

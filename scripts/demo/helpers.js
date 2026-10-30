@@ -160,20 +160,25 @@ window.demo = (() => {
     await sleep(600)
   }
 
-  /** Moves the pointer onto `el` and clicks it. */
-  async function click(el) {
+  /** Moves the pointer onto `el` and clicks it; `hold` ({ altKey: true, label: '⌥' }, say) holds keys, as `drag` does. */
+  async function click(el, hold = {}) {
+    const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to click')
     await pointAt(el)
+    if (label) (key.textContent = label), (key.style.opacity = 1), await sleep(400)
     pointer.style.transform = 'scale(.85)'
     await sleep(120)
     pointer.style.transform = ''
     // A real click moves focus to what it clicks, so a focus ring follows it, unless pressing it says not to, as the
     // composer's toolbar does to keep the caret in the text.
     const r = rectOf(el)
-    const pressed = el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))
+    const at = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ...modifiers }
+    const pressed = el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at))
     if (pressed) el.focus?.()
-    el.click()
+    if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))
+    else el.click()
     await sleep(500)
+    if (label) key.style.opacity = 0
     pointer.style.opacity = 0
   }
 

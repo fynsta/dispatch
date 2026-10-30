@@ -1,0 +1,14 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@fieldwork.test>",
+      "to": "Mila Krause <mila@test.local>",
+      "subject": "Invitation: Team Weekly",
+      "text": "Lena Vogel invites you to the Team Weekly.",
+      "invite": { "uid": "team-weekly@fieldwork.test", "summary": "Team Weekly", "day": 2, "at": "10:00", "minutes": 60, "location": "Room 2.01", "attendees": [{ "name": "Mila Krause", "address": "mila@test.local" }] },
+      "minutesAgo": 20
+    }
+  ]
+}

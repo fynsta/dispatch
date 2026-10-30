@@ -9,7 +9,7 @@ import { codeOf } from './codes.js'
 import { flightsIn, spanned } from './flights.js'
 import { hotelsIn } from './hotels.js'
 import { passesOf } from './passes.js'
-import { readInvite, inviteText } from '../calendar/invite.js'
+import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.js'
 import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.js'
@@ -441,12 +441,15 @@ const ANSWERED = ['accepted', 'tentative', 'declined']
 
 /**
  * The invitation in a parsed message, with how the user answered it: here, unless the account's calendar has an answer
- * given since (in Gmail, say), else as the calendar or the invitation says they did.
+ * given since (in Gmail, say), else as the calendar or the invitation says they did. Its `uid` is the one the account's
+ * calendars know it by.
  */
 export function inviteOf(account, parsed) {
   const ics = inviteText(parsed.attachments)
-  const invite = ics && readInvite(ics)
-  if (!invite) return null
+  const read = ics && readInvite(ics)
+  if (!read) return null
+  const occurrence = occurrenceUid(ics)
+  const invite = occurrence && calendars.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
   const saved = answers()[`${account.id} ${invite.uid}`]
   const here = typeof saved === 'string' ? { answer: saved } : saved
   const calendar = calendars.answerOf(account.id, invite.uid)

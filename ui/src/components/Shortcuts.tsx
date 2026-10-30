@@ -111,6 +111,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-duplicate'], phrase('Duplicate an event')],
       [['calendar-delete'], phrase('Delete an event')],
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
+      [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
     ],
   ],

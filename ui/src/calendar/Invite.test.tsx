@@ -51,8 +51,18 @@ describe('InviteCard', () => {
     expect(pressed()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
-    expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted' })
+    expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted', tell: true })
     screen.getByText(/You said yes/)
+  })
+
+  it('answers without telling the organizer when ⌥ is held', async () => {
+    const server = show()
+    server.on('POST rsvp', () => ({ answer: 'declined' }))
+    const no = screen.getByRole('button', { name: 'No' })
+    expect(no.title).toBe('⌥-click to answer without telling Anna Schmidt')
+    fireEvent.click(no, { altKey: true })
+    await waitFor(() => expect(pressed()).toEqual(['No']))
+    expect(server.requests('POST rsvp')[0].body).toMatchObject({ answer: 'declined', tell: false })
   })
 
   it('finds the meeting an Outlook mail says was called off once the calendar has it, removes it, and says so', async () => {

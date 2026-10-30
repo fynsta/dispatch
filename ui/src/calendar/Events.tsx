@@ -27,7 +27,8 @@ export type EventActions = {
    * this occurrence; `then`, what else happens once it is gone.
    */
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
-  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp) => void
+  /** Answers an invitation; `tell` false, without telling its organizer. */
+  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp, tell?: boolean) => void
   /** Moves an occurrence, or changes how long it is, by dragging it; `allDay` to other days, all day still. */
   move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
   /** A copy of an event at another time, by dragging it with ⌥ held: once, in its calendar if it can have events. */
@@ -226,8 +227,8 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           })
         })
         .catch(failed(t('The event could not be opened'))),
-    answer: (o, answer) =>
-      call('POST /api/event/answer', { id: o.id, answer })
+    answer: (o, answer, tell = true) =>
+      call('POST /api/event/answer', { id: o.id, answer, tell })
         .then(() => notify(t(SAID[answer], { event: named(o) })))
         .catch(failed(t('The invitation was not answered'))),
     move: (o, start, end, allDay = false) =>

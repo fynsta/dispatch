@@ -339,6 +339,11 @@ describe('writing to Microsoft calendars', () => {
     expect(written.map(({ body }) => body)).toEqual([{ sendResponse: false }, { sendResponse: false }, { sendResponse: false }])
   })
 
+  it('answers without telling the organizer when asked not to', async () => {
+    await mscal.respond(account, calendar, occurrence(2), 'accepted', { tell: false })
+    expect(written).toEqual([{ method: 'POST', path: '/me/events/standup-series/accept', body: { sendResponse: false } }])
+  })
+
   it('makes a series from a rule, and gives a series’ rule back as one', () => {
     expect(mscal.recurrenceOf('FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231T225959Z', '2026-11-02', 'Europe/Berlin')).toEqual({
       pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday'], firstDayOfWeek: 'monday' },

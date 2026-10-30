@@ -113,7 +113,7 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson }: 
                     ['declined', phrase('No'), 'calendar-no'],
                   ] as const
                 ).map(([value, label, shortcut]) => (
-                  <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={() => actions.answer(event, value)}>
+                  <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={(e) => actions.answer(event, value, !e.altKey)}>
                     {t(label)}
                   </button>
                 ))}
