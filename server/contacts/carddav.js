@@ -159,10 +159,10 @@ export const changeGroup = (book, group, change) => rewrite(book, group, withMem
 /** A card, as `contacts` read it, written anew as `body`, only if nobody changed it meanwhile. */
 export async function rewrite(book, card, body) {
   const headers = { 'content-type': 'text/vcard; charset=utf-8', ...(card.etag && { 'if-match': card.etag }) }
-  await davRequest({ ...signIn(book), thing: card.name }, card.href, { method: 'PUT', body, headers })
+  await request(book, card.href, { method: 'PUT', body, headers })
 }
 
 /** A card, as `contacts` read it, deleted, only if nobody changed it meanwhile. */
 export async function remove(book, card) {
-  await davRequest({ ...signIn(book), thing: card.name }, card.href, { method: 'DELETE', headers: card.etag ? { 'if-match': card.etag } : {} })
+  await request(book, card.href, { method: 'DELETE', headers: card.etag ? { 'if-match': card.etag } : {} })
 }
