@@ -2,7 +2,7 @@ import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Account, CalendarInfo, EventDraft } from '../api'
 import { locale, t, tx } from '../i18n'
-import { shown } from '../keys'
+import { composingKey, shown } from '../keys'
 import { parseEvent, type EventLine } from '../times'
 import { dayKey, msOf, ruleText, whenOf } from './calendar'
 import { colorOf } from './Calendars'
@@ -63,6 +63,7 @@ export function QuickEvent({
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'Enter') make()
     else if (e.key === 'Tab' && !e.shiftKey) (onClose(), onEditor({ ...draft, calendar: calendar?.id }))
     else if (e.key === 'Escape') onClose()

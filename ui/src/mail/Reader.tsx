@@ -15,7 +15,7 @@ import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { locale, t, tx } from '../i18n'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
-import { shown as shownKey, titled, useKey } from '../keys'
+import { composingKey, shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, type Field } from './Recipients'
 import { hostOf, linkCommands, type Images } from './reading'
@@ -243,6 +243,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   }
 
   function onFindKey(e: KeyEvent<HTMLInputElement>) {
+    if (composingKey(e)) return
     const command = e.metaKey || e.ctrlKey
     const letter = e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
     if (e.key === 'Enter' && !command) goFind(e.shiftKey ? -1 : 1)

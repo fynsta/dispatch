@@ -6,7 +6,7 @@ import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
 import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
 import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
-import { shown, titled, useKey } from '../keys'
+import { composingKey, shown, titled, useKey } from '../keys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, system } from '../platform'
@@ -204,6 +204,7 @@ export function SettingsWindow({
               aria-label={t('Search settings')}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
+                if (composingKey(e)) return
                 if (e.key === 'Escape' && query) {
                   e.nativeEvent.stopPropagation()
                   setQuery('')

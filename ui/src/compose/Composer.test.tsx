@@ -181,6 +181,14 @@ describe('saving', () => {
     expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
   })
 
+  it('stays open on the Esc that drops an input method’s candidate in the subject', () => {
+    const { onClose } = open()
+    type(field('Subject')!, '会議')
+    // As Chromium sends it with an input method: isComposing, and keyCode 229 (fireEvent sends neither unless told).
+    fireEvent.keyDown(field('Subject')!, { key: 'Escape', isComposing: true, keyCode: 229 })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['a quote written in a new message', '> These notes must survive closing'],
     ['words below the signature', '\n\n-- \nMe\nThese notes must survive closing'],

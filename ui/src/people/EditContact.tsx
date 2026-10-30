@@ -4,7 +4,7 @@ import { isAddress } from '../../../server/mail/addresses.js'
 import type { PersonInfo } from '../api'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
-import { shown as keyShown } from '../keys'
+import { composingKey, shown as keyShown } from '../keys'
 
 /** What Edit contact changes of a saved contact: their name, organisation, title and addresses, the main one first. */
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[] }
@@ -49,6 +49,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
 
   // ⌘↵ saves from any field, Esc leaves it; ↵ in the address field adds what is typed.
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (composingKey(e)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) (e.preventDefault(), void submit())
     else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), onCancel())
   }

@@ -81,4 +81,12 @@ describe('Ask your mail', () => {
     ask('again?')
     expect(await screen.findByRole('alert')).toHaveTextContent('AI is off.')
   })
+
+  it('asks nothing on the ↵ that takes an input method’s candidate', () => {
+    const { server, field } = open()
+    fireEvent.change(field, { target: { value: '契約は' } })
+    // As Chromium sends it with an input method: isComposing, and keyCode 229 (fireEvent sends neither unless told).
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true, keyCode: 229 })
+    expect(server.requests('POST ai/ask')).toHaveLength(0)
+  })
 })

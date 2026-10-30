@@ -5,6 +5,7 @@ import { addressIn } from '../../../server/mail/addresses.js'
 import { isRecipient, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
+import { composingKey } from '../keys'
 
 /** Where the recipients that show as chips end: just after the last comma, semicolon or line break outside quotes and <…>. */
 function chipsEnd(line: string) {
@@ -210,6 +211,7 @@ export function AddressInput({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (composingKey(e)) return
     const field = e.currentTarget
     if (!matches.length) {
       if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && term) settle()

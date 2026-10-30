@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/fold.js'
 import { t } from '../i18n'
+import { composingKey } from '../keys'
 import { describe, parse, type Choice } from '../times'
 
 /** Picks a time: one of the usual choices, or whatever the user types, shown as it is read before it is taken. */
@@ -26,6 +27,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, listed.length - 1))
     else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
     else if (e.key === 'Enter') pick(listed[index])

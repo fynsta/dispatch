@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { type VoiceState } from '../api'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { phrase, t, tx } from '../i18n'
-import { shown } from '../keys'
+import { composingKey, shown } from '../keys'
 
 /** What Write with AI does, by what is in the draft: write it, write a reply, rewrite all of it, or rewrite what is selected. */
 export type WriteMode = 'new' | 'reply' | 'rewrite' | 'selection'
@@ -32,6 +32,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
   useEffect(() => field.current?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (composingKey(e)) return
     const quick = rewriting && (e.metaKey || e.ctrlKey) ? QUICK[Number(e.key) - 1] : undefined
     if (d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') d.stop()

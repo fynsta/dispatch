@@ -7,7 +7,7 @@ import { Avatar } from '../components/Avatar'
 import { Action } from '../mail/Toolbar'
 import { size } from '../mail/reading'
 import { locale, t, tn } from '../i18n'
-import { titled, useKey } from '../keys'
+import { composingKey, titled, useKey } from '../keys'
 import { dueText, late, listColor, listName, reordered, repeatText, stepsOf } from './tasks'
 import type { TaskActions } from './TasksView'
 
@@ -168,6 +168,7 @@ export function TaskPage({
 
 /** Esc leaves a field for the list's keys, ↵ in a line too, saving it. */
 function leave(e: KeyboardEvent<HTMLElement>, save: () => void) {
+  if (composingKey(e)) return
   if (e.key === 'Escape' || (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT')) {
     e.preventDefault()
     e.stopPropagation()
@@ -290,6 +291,7 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
             setAdding('')
           }}
           onKeyDown={(e) => {
+            if (composingKey(e)) return
             if (e.key === 'Enter' && adding.trim()) {
               e.preventDefault()
               add([adding])
@@ -317,6 +319,7 @@ function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskAc
       onChange={(e) => setTitle(e.target.value)}
       onBlur={() => title.trim() && save()}
       onKeyDown={(e) => {
+        if (composingKey(e)) return
         if (e.key === 'Escape') return leave(e, save)
         if (!onKey(e, title)) return
         e.preventDefault()

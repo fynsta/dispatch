@@ -4,6 +4,7 @@ import { apiStream, type Found, type VoiceState } from '../api'
 import { msOf } from '../calendar/calendar'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { locale, t, tn, tx } from '../i18n'
+import { composingKey } from '../keys'
 import { computer } from '../platform'
 
 /** A line of an answer, its **bold** and `code` as they format, and the [1]s it names messages by as buttons that open them. */
@@ -129,6 +130,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') d.stop()

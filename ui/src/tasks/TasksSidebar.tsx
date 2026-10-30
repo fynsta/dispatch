@@ -5,7 +5,7 @@ import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { titled, useKey } from '../keys'
+import { composingKey, titled, useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
 import { dueCount, groupsOf, listColor, listGroups, listName, ownName, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './TasksView'
@@ -112,7 +112,7 @@ export function TasksSidebar({
                   autoFocus
                   onFocus={(e) => e.currentTarget.select()}
                   onBlur={(e) => e.currentTarget.form?.requestSubmit()}
-                  onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), setRenaming(null))}
+                  onKeyDown={(e) => e.key === 'Escape' && !composingKey(e) && (e.preventDefault(), e.stopPropagation(), setRenaming(null))}
                 />
               </form>
             ) : (

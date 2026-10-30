@@ -2,7 +2,7 @@ import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucid
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call, type Contact, type SavedSearch } from '../api'
 import { phrase, t } from '../i18n'
-import { titled } from '../keys'
+import { composingKey, titled } from '../keys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 
 type Props = {
@@ -98,6 +98,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         onFocus={() => setFocused(true)}
         onBlur={() => (setFocused(false), setAt(-1))}
         onKeyDown={(e) => {
+          if (composingKey(e)) return
           if (e.key === 'Escape') return picked ? setAt(-1) : onClose()
           // Tab completes the term typed, with the completion picked or the first; elsewhere it goes on as it would.
           if (e.key === 'Tab' && !e.shiftKey) {

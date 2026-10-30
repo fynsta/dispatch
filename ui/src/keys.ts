@@ -25,7 +25,13 @@ export function refused(key: string): string | undefined {
 }
 
 /** Every shortcut's keys on this system: the defaults, and the changes in `changed`. */
-export const keymapOf = (changed: Keymap = {}): Keymap => keymap(changed, mac)
+/**
+ * Whether a key is an input method's as it composes, for Japanese or Chinese: ↵ takes the candidate, ↑ and ↓ choose
+ * one, Esc drops it, and none of them is the field's. Chromium marks them isComposing, and keyCode 229 whatever the key.
+ */
+export const composingKey = (e: KeyboardEvent | { nativeEvent: KeyboardEvent; keyCode: number }) => ('nativeEvent' in e ? e.nativeEvent : e).isComposing || e.keyCode === 229
+
+export const keymapOf =(changed: Keymap = {}): Keymap => keymap(changed, mac)
 export const DEFAULT_KEYMAP = keymapOf()
 
 const NAMES: Record<string, string> = {

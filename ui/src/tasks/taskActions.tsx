@@ -5,7 +5,7 @@ import { has } from '../../../server/fold.js'
 import { read as readFile } from '../compose/Composer'
 import { addDays, dayKey, startOfDay } from '../calendar/calendar'
 import { t, tn, tx } from '../i18n'
-import { shown } from '../keys'
+import { composingKey, shown } from '../keys'
 import { dueDay, dueOf, dueText, listColor, listFor, listName, repeatText, snoozes, withOrder } from './tasks'
 import { parseTask, read } from '../times'
 import type { NewTask, TaskActions, TaskData } from './TasksView'
@@ -281,6 +281,7 @@ export function QuickTask({
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'Enter') make(e.metaKey && from.andDone ? 'done' : 'close')
     else if (e.key === 'Tab' && !e.shiftKey) make('show')
     else if (e.key === 'Escape') onClose()
@@ -376,6 +377,7 @@ export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
     else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
     else if (e.key === 'Enter') pick()
@@ -442,6 +444,7 @@ export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (r
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
     else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
     else if (e.key === 'Enter') pick()
@@ -497,6 +500,7 @@ export function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (r
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
     else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
     else if (e.key === 'Enter') pick()

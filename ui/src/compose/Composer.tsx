@@ -11,6 +11,7 @@ import { type RichText } from './Editor'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn } from '../i18n'
+import { composingKey } from '../keys'
 import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
 import { useWriteWithAi, type Writing } from './useWriteWithAi'
@@ -824,6 +825,7 @@ export function Composer(props: Props) {
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     // ⌘D dictates, and while it listens, Esc stops it rather than closing the message.
     if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), d.stop()

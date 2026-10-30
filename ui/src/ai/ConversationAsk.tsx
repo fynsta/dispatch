@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { apiStream, type Summary, type VoiceState } from '../api'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tx } from '../i18n'
+import { composingKey } from '../keys'
 
 type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
 
@@ -43,6 +44,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
   }, [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (composingKey(e)) return
     if (d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
     else if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))

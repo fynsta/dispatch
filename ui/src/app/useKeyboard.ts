@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { useLayoutEffect } from 'react'
 import type { Account } from '../api'
 import { commanded, lookup, type Keymap, type Place } from '../../../server/keys.js'
-import { asCommand, keyOf } from '../keys'
+import { asCommand, composingKey, keyOf } from '../keys'
 import type { Overlay } from './shared'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
@@ -26,6 +26,7 @@ export function useKeyboard(scope: UseKeyboardScope) {
   // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (composingKey(e)) return
       const pressed = keyOf(e)
       if (!pressed) return
       // The second key of a sequence, such as I after G, finishes it, whatever it is.

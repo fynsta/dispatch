@@ -2,7 +2,7 @@ import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
-import { shown } from '../keys'
+import { composingKey, shown } from '../keys'
 import { plain, rank } from '../meaning'
 
 /**
@@ -106,8 +106,7 @@ export function Palette({
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    // Keys of an input method's composition are its own: ↵ takes the candidate, ↑ and ↓ choose one, Esc drops it.
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex(Math.min(index + 1, matches.length - 1))
     else if (e.key === 'ArrowUp') setIndex(Math.max(index - 1, 0))
     else if (e.key === 'Enter') run(matches[index])

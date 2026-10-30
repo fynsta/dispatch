@@ -4,6 +4,7 @@ import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
+import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
 
@@ -30,7 +31,7 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return
+    if (e.key !== 'Escape' || composingKey(e)) return
     e.preventDefault()
     e.stopPropagation()
     onClose()
@@ -151,7 +152,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
           defaultValue={calendar.name}
           aria-label={t('Name of {name}', { name: calendar.name })}
           onBlur={(e) => rename(calendar, e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => e.key === 'Enter' && !composingKey(e) && (e.target as HTMLInputElement).blur()}
         />
         {calendar.url && (
           <span className="muted small feed-url" title={calendar.url}>

@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Draft } from '../api'
+import { composingKey } from '../keys'
 import type { RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { textOf } from './rich'
@@ -97,6 +98,7 @@ export function useFind(scope: UseFindScope) {
   }
 
   function onFindKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (composingKey(e)) return
     const command = e.metaKey || e.ctrlKey
     if (e.key === 'Enter' && !command && e.currentTarget === replaceField.current) (e.altKey ? replaceEvery : replace)()
     else if (e.key === 'Enter' && !command) go(e.shiftKey ? -1 : 1)

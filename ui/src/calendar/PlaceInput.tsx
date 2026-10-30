@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
+import { composingKey } from '../keys'
 
 /** The editor’s field for where an event is, suggesting places as one is typed; ↵ or Tab takes the one marked. */
 export function PlaceInput({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder: string }) {
@@ -30,7 +31,7 @@ export function PlaceInput({ value, onChange, label, placeholder }: { value: str
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (!matches.length) return
+    if (!matches.length || composingKey(e)) return
     if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % matches.length)
     else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + matches.length) % matches.length)
     else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') pick(matches[index])

@@ -6,7 +6,7 @@ import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
 import { phrase, t, tn } from '../i18n'
-import { shown } from '../keys'
+import { composingKey, shown } from '../keys'
 import { computer } from '../platform'
 import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, wallOf } from './calendar'
 import { colorOf } from './Calendars'
@@ -121,6 +121,7 @@ export function EventEditor({
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (composingKey(e)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
     // The guests' suggestions close on Esc first, before it reaches here.
     else if (e.key === 'Escape') onClose()
