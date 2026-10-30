@@ -690,8 +690,10 @@ export function Composer(props: Props) {
     if (arriving.length) return setQueued({ then: 'window' })
     await save(draft)
     done.current = true
-    if (kept) await keep(draft)
-    onPopOut({ ...draft, saved: saved.current })
+    // With what was typed while it saved, which the window saves to Drafts in turn.
+    const d = latest.current
+    if (kept) await keep(d)
+    onPopOut({ ...d, saved: saved.current, newer: newerThanSaved(d) })
   }
 
   const { offered, offersFor, typedIn, notice, insert, saveTemplate, apply } = composerSnippets({

@@ -816,6 +816,21 @@ describe('drafts in windows of their own', () => {
     })
   })
 
+  it('moves to one what was typed while it was being saved', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    let answer = () => {}
+    server.on('POST drafts', () => new Promise((resolve) => (answer = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 7 }))))
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open in its own window' }))
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1))
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans for Friday' } })
+    answer()
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body.draft).toMatchObject({ subject: 'Plans for Friday', saved: { folder: 'Drafts', uid: 7 }, newer: true })
+  })
+
   it('sends what one sends, with time to undo it, which takes it back to a window of its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start(windowed())
