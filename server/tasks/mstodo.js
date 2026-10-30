@@ -4,6 +4,7 @@ import { repeatOf } from '../calendar/ical.js'
 import { ruleParts } from '../calendar/rrule.js'
 import { accessToken } from '../accounts/oauth.js'
 import { phrase, t } from '../words.js'
+import { notReached } from '../mail/reach.js'
 
 /*
  * The tasks of Microsoft accounts, in Microsoft To Do, through Graph with a token for TASKS_SCOPE of their own, as
@@ -56,9 +57,7 @@ async function graph(account, url, { method = 'GET', body, params } = {}) {
     headers: { authorization: `Bearer ${await token(account)}`, prefer: 'outlook.timezone="UTC"', ...(body && { 'content-type': 'application/json' }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Microsoft' }) : t('Could not reach {host}.', { host: 'Microsoft' }), { cause: error })
-  })
+  }).catch(notReached('Microsoft'))
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (method === 'DELETE' && response.status === 404) return {}

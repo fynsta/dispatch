@@ -11,6 +11,7 @@ const { saveAccount, saveCalendarChoices } = await import('../accounts/accounts.
 const calendars = await import('./calendars.js')
 const mscal = await import('./mscal.js')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.js')
+const { unreachable } = await import('../mail/reach.js')
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
 // `changes` says came since it; a link in `gone` is one Graph no longer knows.
@@ -258,6 +259,20 @@ describe('the zones of Microsoft events', () => {
 describe('writing to Microsoft calendars', () => {
   const calendar = { remote: 'AAMk-cal' }
   const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'X-DISPATCH-SERIES:standup-series\r\n' })
+
+  it('says Microsoft could not be reached as the network does, so the change waits rather than counting as refused', async () => {
+    const closed = createServer()
+    await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
+    mscal.useGraph(`http://127.0.0.1:${closed.address().port}`)
+    await new Promise((resolve) => closed.close(resolve))
+    try {
+      const error = await mscal.create(account, calendar, { summary: 'Lunch', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' }).catch((e) => e)
+      expect(error.message).toBe('Could not reach Microsoft.')
+      expect(unreachable(error)).toBe(true)
+    } finally {
+      mscal.useGraph(base)
+    }
+  })
 
   it('makes an event on the zone’s clock, with its guests, its reminder and a Teams link', async () => {
     await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminders: [5], meeting: true })

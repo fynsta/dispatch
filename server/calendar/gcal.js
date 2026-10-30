@@ -4,6 +4,7 @@ import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from '../accounts/oauth.js'
 import { movedRule } from './recur.js'
+import { notReached } from '../mail/reach.js'
 import { phrase, t } from '../words.js'
 
 /*
@@ -40,9 +41,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
     headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Google Calendar' }) : t('Could not reach {host}.', { host: 'Google Calendar' }))
-  })
+  }).catch(notReached('Google Calendar'))
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   // An event deleted twice is gone, as asked.

@@ -1,6 +1,7 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text } from './ical.js'
 import { t } from '../words.js'
+import { notReached } from '../mail/reach.js'
 
 const TIMEOUT = 20_000
 const LARGEST = 10 * 1024 * 1024
@@ -52,9 +53,7 @@ export async function get(url, { etag } = {}) {
     headers: { 'user-agent': AGENT, accept: 'text/calendar, */*;q=0.1', ...(etag && { 'if-none-match': etag }) },
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) }))
-  })
+  }).catch(notReached(hostOf(url)))
   if (res.status === 304) return { unchanged: true }
   if (!res.ok) throw new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
   if (Number(res.headers.get('content-length')) > LARGEST) throw new Error(t('The calendar is too large.'))

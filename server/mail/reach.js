@@ -4,6 +4,8 @@
  * password or sign-in is not this: trying again later would not help.
  */
 
+import { t } from '../words.js'
+
 // What Node, ImapFlow and Nodemailer call a connection that never came, or broke.
 const CODES = new Set(
   ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EPIPE', 'ECONNABORTED']
@@ -19,6 +21,11 @@ export function unreachable(error) {
   if (error.errors?.length) return error.errors.every(unreachable)
   if (error.cause && error.cause !== error) return unreachable(error.cause)
   return /^(Connection not available|Socket closed unexpectedly|Unexpected close|fetch failed)/i.test(error.message ?? '')
+}
+
+/** For a fetch's `.catch`: throws that `host` could not be reached, or took too long, keeping why for `unreachable`. */
+export const notReached = (host) => (error) => {
+  throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Could not reach {host}.', { host }), { cause: error })
 }
 
 /**

@@ -1,6 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { getDomain } from 'tldts'
 import { t } from './words.js'
+import { notReached } from './mail/reach.js'
 
 /*
  * WebDAV as CalDAV (caldav.js) and CardDAV (carddav.js) servers speak it: requests signed in with a username and password,
@@ -66,9 +67,7 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
     body,
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) }), { cause: error })
-  })
+  }).catch(notReached(hostOf(url)))
   if (res.status === 401) {
     const host = hostOf(url)
     const said =

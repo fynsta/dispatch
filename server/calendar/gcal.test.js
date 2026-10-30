@@ -15,6 +15,7 @@ vi.mock('../accounts/oauth.js', () => oauth)
 const { saveAccount, saveCalendarChoices, updateSettings } = await import('../accounts/accounts.js')
 const calendars = await import('./calendars.js')
 const gcal = await import('./gcal.js')
+const { unreachable } = await import('../mail/reach.js')
 
 // Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
 // from where it was given, each calendar's its own. `changes` are what came since each token; a token in `gone` is one
@@ -219,6 +220,20 @@ describe('writing to Google calendars', () => {
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },
       conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     })
+  })
+
+  it('says Google could not be reached as the network does, so the change waits rather than counting as refused', async () => {
+    const closed = createServer()
+    await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
+    gcal.useApi(`http://127.0.0.1:${closed.address().port}`)
+    await new Promise((resolve) => closed.close(resolve))
+    try {
+      const error = await gcal.create(account, calendar, { summary: 'Lunch', start: iso(soon), end: iso(soon + HOUR) }).catch((e) => e)
+      expect(error.message).toBe('Could not reach Google Calendar.')
+      expect(unreachable(error)).toBe(true)
+    } finally {
+      gcal.useApi(`http://127.0.0.1:${server.address().port}`)
+    }
   })
 
   it('ends an event on another zone’s clock where the draft gives one, as a flight lands', async () => {

@@ -1,6 +1,7 @@
 import { gmail, needsAccess } from '../accounts/apis.js'
 import { accessToken, GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.js'
 import { phrase, t } from '../words.js'
+import { notReached } from '../mail/reach.js'
 
 /*
  * The tasks of Google accounts, through the Google Tasks API with the token the account signed in with, once it allows
@@ -42,9 +43,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
     headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Google Tasks' }) : t('Could not reach {host}.', { host: 'Google Tasks' }), { cause: error })
-  })
+  }).catch(notReached('Google Tasks'))
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   // A task deleted twice, or with the task it was a step of, is gone, as asked.

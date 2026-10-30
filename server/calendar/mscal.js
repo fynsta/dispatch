@@ -9,6 +9,7 @@ import { calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wa
 import { accessToken } from '../accounts/oauth.js'
 import { movedRule, parseRule } from './recur.js'
 import { ruleParts } from './rrule.js'
+import { notReached } from '../mail/reach.js'
 import { phrase, t } from '../words.js'
 
 /*
@@ -75,9 +76,7 @@ async function graph(account, url, { method = 'GET', body, html = false } = {}) 
     },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Microsoft' }) : t('Could not reach {host}.', { host: 'Microsoft' }))
-  })
+  }).catch(notReached('Microsoft'))
   const answer = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (method === 'DELETE' && response.status === 404) return {}
