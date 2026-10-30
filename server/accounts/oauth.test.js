@@ -319,6 +319,19 @@ describe('accessToken', () => {
     expect(getSecret(a.id)).toBe('refresh-2')
   })
 
+  it('refreshes once for everything that asks at the same time, and again after one that failed', async () => {
+    const a = account('microsoft')
+    reply({ access_token: 'one', refresh_token: 'refresh-2', expires_in: 3600 })
+    expect(await Promise.all([accessToken(a), accessToken(a), accessToken(a)])).toEqual(['one', 'one', 'one'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const scoped = account('microsoft')
+    reply({ error: 'temporarily_unavailable' }, 503)
+    await expect(Promise.all([accessToken(scoped, GRAPH_SEND_SCOPE), accessToken(scoped, GRAPH_SEND_SCOPE)])).rejects.toThrow('temporarily_unavailable')
+    reply({ access_token: 'graph', expires_in: 3600 })
+    expect(await accessToken(scoped, GRAPH_SEND_SCOPE)).toBe('graph')
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
   it('keeps the refresh token when none comes back', async () => {
     const a = account()
     reply({ access_token: 'one', expires_in: 3600 })

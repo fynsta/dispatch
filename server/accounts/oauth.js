@@ -101,6 +101,7 @@ const scopesOf = (provider, ids) => PERMISSIONS[provider].filter((p) => ids.incl
 const signIns = new Map() // state → { provider, loginHint, verifier, redirectUri, again, asked, fallback, status, error, accountId }
 const accessTokens = new Map() // account id and scope → { token, expires, scope }
 const tokenKey = (account, scope = '') => `${account.id} ${scope}`
+const refreshing = new Map() // token key → Promise of the access token being refreshed
 
 function registration(provider) {
   const client = oauthClients()[provider]
@@ -206,8 +207,16 @@ export async function finishSignIn({ state, code, error, error_description }) {
 export async function accessToken(account, scope) {
   // A shared mailbox has no sign-in of its own: the account it was added through gets its tokens.
   if (account.via) return accessToken(getAccount(account.via), scope)
-  const cached = accessTokens.get(tokenKey(account, scope))
+  const key = tokenKey(account, scope)
+  const cached = accessTokens.get(key)
   if (cached && cached.expires > Date.now() + 60_000) return cached.token
+  // Sync, calendars and contacts ask at once: one refresh for all, so a rotated refresh token is stored once.
+  if (!refreshing.has(key)) refreshing.set(key, refresh(account, scope).finally(() => refreshing.delete(key)))
+  return refreshing.get(key)
+}
+
+/** A new access token for `tokenKey(account, scope)`, from the stored refresh token. */
+async function refresh(account, scope) {
   const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id), ...(scope && { scope }) }).catch((error) => {
     log.warn('oauth: could not refresh an access token', { account: account.id, provider: account.kind, for: scope ?? 'mail', error })
     throw error
