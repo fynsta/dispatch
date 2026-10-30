@@ -18,12 +18,11 @@ import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, type Field } from './Recipients'
-import { hostOf, imagesOn, linkCommands } from './reading'
+import { hostOf, linkCommands, type Images } from './reading'
 
 /**
  * What the app asks of the reader: to take the keys it knows, which message they are on, and what to print: the
- * conversation's messages, every one, folded or not, but drafts, or just the one they are on, and whether each one's
- * images show.
+ * conversation's messages, every one, folded or not, but drafts, or just the one they are on.
  */
 export type ReaderControl = {
   /** Runs one of the shortcuts for reading, by its ID (see keys.ts); returns whether it was one. */
@@ -36,7 +35,7 @@ export type ReaderControl = {
    * the one N, P or a click went to.
    */
   answering: () => Answering | undefined
-  printable: (one?: boolean) => { messages: Summary[]; images: (summary: Summary, message: Message) => boolean }
+  printable: (one?: boolean) => { messages: Summary[] }
 }
 
 /** A conversation to read; what can be done to it is in the app's toolbar. */
@@ -49,7 +48,7 @@ export type Props = {
   aliases?: string[]
   /** Where message bodies come from, at once for those fetched ahead. */
   bodies: Bodies
-  imagesFrom: string[]
+  images: Images
   /** Messages whose warning notes were dismissed; listed links still ask before opening. */
   dismissed?: string[]
   /** Senders trusted from a warning, whose mail shows only `whenTrusted` of its warnings. */
@@ -69,7 +68,6 @@ export type Props = {
   voice?: VoiceState
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
-  onTrust: (address: string) => void
   /** A reply or forward: of the newest message, or of `to`, one chosen in the conversation. */
   onReply: (kind: ReplyKind, to?: Answering) => void
   /** A draft in the conversation: Edit opens it in the composer, Send sends it as it is. */
@@ -122,7 +120,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -154,8 +152,6 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<string | null>(null)
-  // Messages whose images Show showed, for now.
-  const [imagesShown, setImagesShown] = useState(new Set<string>())
   // ⌘J: what AI says about the conversation, at its top.
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
@@ -326,10 +322,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       if (m) show(m)
     },
     answering: () => chosenText() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
-    printable: (one) => ({
-      messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft),
-      images: (summary, message) => imagesOn(summary, message, imagesFrom, imagesShown),
-    }),
+    printable: (one) => ({ messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft) }),
   }
 
   /**
@@ -558,16 +551,14 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       summary={m}
                       bodies={bodies}
                       safetyVersion={safetyVersion}
-                      imagesFrom={imagesFrom}
+                      images={images}
                       dismissed={dismissed}
                       trustedSenders={trustedSenders}
                       onDismiss={onDismiss}
-                      imagesShown={imagesShown.has(m.id)}
-                      onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+                      isOwn={own} onLoaded={loaded} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onPerson={onPerson} onPersonMenu={onPersonMenu} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>

@@ -1,0 +1,12 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Anna Becker <anna@test.local>",
+      "subject": "Photos from the offsite",
+      "text": "Hi Mila,\n\nhere are two from Saturday. Which one for the newsletter?\n\nAnna",
+      "html": "<div style=\"font-family:Helvetica,sans-serif\"><p>Hi Mila,</p><p>here are two from Saturday. Which one for the newsletter?</p><p><img src=\"https://fastly.picsum.photos/id/1018/480/200.jpg?hmac=cWUOIAA0y3Rw7-XdJVnxa06ST6DTdkoK2LD2IDsbWHs\" alt=\"The lake\" width=\"480\" height=\"200\"></p><p><img src=\"https://fastly.picsum.photos/id/1043/480/200.jpg?hmac=Ue98tO_0cyVXcg3gSw19NQCiBHLO05k_CciTXploKK8\" alt=\"The hike\" width=\"480\" height=\"200\"></p><p>Anna</p></div>",
+      "minutesAgo": 40
+    }
+  ]
+}

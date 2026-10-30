@@ -3,6 +3,7 @@ import type { Account, Draft, Folder, Invite, Saved, Settings, Sizes, Summary } 
 import type { TourName } from '../components/Tour'
 import type { Command } from '../components/Palette'
 import type { ReaderControl } from '../mail/Reader'
+import type { Images } from '../mail/reading'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { appNavigation } from './navigation'
@@ -117,6 +118,6 @@ export type AppScope = {
   toggleSidebar: () => void | true
   touring: TourName | null
   tourLive: Live
-  trust: (address: string) => void
+  images: Images
   saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
 }

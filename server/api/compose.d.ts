@@ -16,6 +16,8 @@ export type Draft = {
   text: string
   /** The HTML of the original a reply or forward quotes below the text, where it has some. */
   quote?: string
+  /** Whether the images from the web in `quote` show while it is written, as they showed in the reader. */
+  quoteImages?: boolean
   inReplyTo?: string
   references?: string[]
   /** The Message-ID of the message a forward passes on, which is marked forwarded once it has gone. */

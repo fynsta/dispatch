@@ -4,6 +4,7 @@ import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { pdfName, printDocument } from '../mail/print'
 import type { ReaderControl } from '../mail/Reader'
+import type { Images } from '../mail/reading'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
@@ -18,9 +19,11 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
  */
 export function useMailFiles({
   reader,
+  images,
   show,
 }: {
   reader: RefObject<ReaderControl | null>
+  images: Images
   /** A view picked, which ends a search. */
   show: (view: View) => void
 }) {
@@ -52,7 +55,7 @@ export function useMailFiles({
     if (as === 'pdf') notify(t('Making the PDF…'))
     try {
       const messages = await Promise.all(printable.messages.map((m) => bodies.get(m)))
-      const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: printable.images(summary, messages[i]) })))
+      const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: images.shows(summary, messages[i]) })))
       if (as === 'print') return void (await call('POST /api/print', { ...page, title: subject }))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(await apiFile('POST /api/pdf', page))

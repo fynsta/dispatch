@@ -180,6 +180,26 @@ describe('writing', () => {
     expect(document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc')).toMatch(/Text of Lunch on Friday\?/)
   })
 
+  it('quotes the images the reader shows, and leaves the others off', async () => {
+    const quoted = async (imagesFrom: string[], show = false) => {
+      const server = inbox()
+      server.settings = { imagesFrom }
+      server.bodies.set('<numbers@test>', { html: '<p>The chart:</p><img src="https://charts.example.com/q3.png">' })
+      await start(server)
+      press('Enter')
+      if (show) fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
+      await waitFor(() => expect(document.querySelector('.mail-frame iframe')?.getAttribute('srcdoc')).toContain('The chart:'))
+      press('r')
+      fireEvent.click(await screen.findByRole('button', { name: 'Quoted message' }))
+      const frame = document.querySelector('.quoted iframe')!.getAttribute('srcdoc')!
+      document.body.innerHTML = ''
+      return frame
+    }
+    expect(await quoted([])).toMatch(/data-blocked-src="https:\/\/charts\.example\.com\/q3\.png"/)
+    expect(await quoted(['ben@example.com'])).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
+    expect(await quoted([], true)).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
+  })
+
   it('quotes only the text chosen in a message', async () => {
     const server = inbox()
     server.bodies.set('<lunch-3@test>', { text: 'Friday suits me.\nShall we say noon?\nI could book the place.' })

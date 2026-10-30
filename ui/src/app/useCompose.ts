@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { call, itemOf, type Draft, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
+import { call, itemOf, type Draft, type Message, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import { read, type Attaching, type Stored } from '../compose/Composer'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
 import { t } from '../i18n'
@@ -7,6 +7,7 @@ import { parseMailto, type MailLink } from '../compose/mailto'
 import { groupOf, loadGroupAddresses } from '../people/groups'
 import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
+import type { Images } from '../mail/reading'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
@@ -35,9 +36,11 @@ type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; 
  * has, or later, with what was sent shown in its conversation until its copy in Sent is there.
  */
 export function useCompose({
+  images,
   writingAccount,
   feedsCannot,
 }: {
+  images: Images
   /** The account a message would be written from: the one shown, or the first. */
   writingAccount: () => string | undefined
   feedsCannot: (list: Thread[], saying: string) => boolean
@@ -113,10 +116,13 @@ export function useCompose({
         }
       }
       // From the address it was sent to, with that address's signature.
-      const draft = replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
-        group: group && { name: group.name, address: group.address },
-        members,
-      })
+      const draft = withQuoteImages(
+        replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
+          group: group && { name: group.name, address: group.address },
+          members,
+        }),
+        [[target, message]],
+      )
       // Reply to all and to the list carry on the reply begun only where it is written to all those they would write to:
       // a reply to one person is not one to all.
       if (begun) {
@@ -132,6 +138,10 @@ export function useCompose({
       notify((e as Error).message)
     }
   }
+
+  /** A reply or forward whose quote shows the images from the web that the reader shows of every message it quotes. */
+  const withQuoteImages = (draft: Draft, quoted: [Summary, Message][]): Draft =>
+    draft.quote && quoted.every(([summary, message]) => images.shows(summary, message)) ? { ...draft, quoteImages: true } : draft
 
   /** The files of messages, to pass them on, in their order; or what went wrong fetching them. */
   const filesOf = (messages: Summary[]) =>
@@ -150,7 +160,10 @@ export function useCompose({
     try {
       const messages = await Promise.all(list.map((m) => bodies.get(m)))
       const from = identityFor(messages.at(-1)!, account, identities[account.id] ?? [])
-      const draft = forwardAllDraft(messages, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
+      const draft = withQuoteImages(
+        forwardAllDraft(messages, account, signatureOf(settings.signatures ?? {}, account.id, from), from),
+        list.map((m, i) => [m, messages[i]]),
+      )
       const names = messages.flatMap((m) => m.attachments.map((a) => a.filename))
       const carrying = list.filter((_, i) => messages[i].attachments.length)
       showDraft({ draft, thread, ...(names.length && { attaching: { names, files: filesOf(carrying) } }) })

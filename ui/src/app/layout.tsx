@@ -348,7 +348,7 @@ function mainPane(scope: AppLayoutScope) {
   const { calendarOn, calendarOpen, calendarView } = calendar
   const { tasksOn, tasksOpen, taskData, tasksView } = tasks
   const { isMe } = people
-  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, trust, removeInvite, openMail } = scope
+  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, openMail } = scope
   return (
         <main>
           {calendarOpen ? (
@@ -390,7 +390,7 @@ function mainPane(scope: AppLayoutScope) {
               aliases={identities[openThread.accountId]?.map((i) => i.email)}
               bodies={bodies}
               safetyVersion={safetyVersion}
-              imagesFrom={settings.imagesFrom ?? []}
+              images={images}
               dismissed={settings.dismissedWarnings ?? []}
               trustedSenders={settings.trustedSenders ?? []}
               onDismiss={dismissWarning}
@@ -407,7 +407,6 @@ function mainPane(scope: AppLayoutScope) {
                 calendar.inviteRead(openThread.id, message.invite)
                 if (!summary.seen) readOnOpen(summary)
               }}
-              onTrust={trust}
               onReply={(kind, to) => reply(kind, false, to)}
               onDraft={(m, now) => editDraft(m, now, false, openThread)}
               onDiscard={(m) => discardDrafts([m])}

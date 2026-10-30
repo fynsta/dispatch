@@ -3,6 +3,8 @@
  * never loaded, even with images shown; the other images, while images are off, stay as boxes that show one at a time.
  */
 
+import { useMemo, useState } from 'react'
+
 /** An image that tells whoever sent the mail it was opened, and the company that counts it, or the site where it isn't known. */
 export type Tracker = { url: string; by: string }
 
@@ -156,6 +158,18 @@ const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.
 
 /** The companies behind trackers, each once, as "Mailchimp and GitHub" would list them. */
 export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
+
+/**
+ * HTML mail as its frame shows it: its trackers, and the mail without them; and the images from the web shown one at a
+ * time while the rest are off, for now.
+ */
+export function useFramePictures(html?: string | null) {
+  const trackers = useMemo(() => (html ? trackersIn(html) : []), [html])
+  const clean = useMemo(() => html && withoutTrackers(html, trackers), [html, trackers])
+  const [shown, setShown] = useState<string[]>([])
+  const showOne = (src: string) => setShown((all) => (all.includes(src) ? all : [...all, src]))
+  return { trackers, html: clean, shown, showOne }
+}
 
 /** HTML mail without its trackers, which then nothing ever loads: their images go, and their backgrounds become none. */
 export function withoutTrackers(html: string, trackers: Tracker[]) {

@@ -17,9 +17,9 @@ import { t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { trimQuote, trimTextQuote } from './quotes'
 import { ForwardedText, markForwards, personOf } from './forwards'
-import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
+import { imagesOff, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
-import { domainOf, hostOf, imagesOn, linkCommands, size } from './reading'
+import { domainOf, hostOf, linkCommands, size, type Images } from './reading'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -65,17 +65,14 @@ export function MessageBody({
   summary,
   bodies,
   safetyVersion,
-  imagesFrom,
+  images,
   dismissed,
   trustedSenders,
   onDismiss,
-  imagesShown,
-  onShowImages,
   translated,
   onOriginal,
   isOwn,
   onLoaded,
-  onTrust,
   onQuickLook,
   onSaveAll,
   onOpenLink,
@@ -95,18 +92,15 @@ export function MessageBody({
   summary: Summary
   bodies: Bodies
   safetyVersion: Props['safetyVersion']
-  imagesFrom: string[]
+  images: Images
   dismissed: string[]
   trustedSenders: string[]
   onDismiss: Props['onDismiss']
-  imagesShown: boolean
-  onShowImages: () => void
   /** Whether it shows translated, and what goes back to the message as it came. */
   translated: boolean
   onOriginal: () => void
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
-  onTrust: Props['onTrust']
   onQuickLook: Props['onQuickLook']
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
@@ -131,12 +125,8 @@ export function MessageBody({
   const dark = useDarkScheme()
   // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
-  // Its trackers, which never load, and its HTML without them; see images.ts.
-  const trackers = useMemo(() => (message?.html ? trackersIn(message.html) : []), [message])
-  const html = useMemo(() => message?.html && withoutTrackers(message.html, trackers), [message, trackers])
-  // Images from the web shown one at a time while the rest are off, for now.
-  const [shownOne, setShownOne] = useState<string[]>([])
-  const showOne = (src: string) => setShownOne((shown) => (shown.includes(src) ? shown : [...shown, src]))
+  // Its trackers, which never load, its HTML without them, and its images shown one at a time; see images.ts.
+  const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html)
   // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
@@ -245,7 +235,7 @@ export function MessageBody({
       </div>
     )
   const sender = message.from.address?.toLowerCase() ?? ''
-  const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
+  const trusted = images.shows(summary, message)
   const domain = domainOf(sender)
   // A post about a page elsewhere leads there, by a card as wide as the post, as that page is what it is about; its
   // title leads to the post.
@@ -332,16 +322,16 @@ export function MessageBody({
           <span>{t('Images are off to prevent tracking.')}</span>
           {trackers.length > 0 && <Trackers trackers={trackers} />}
           <span className="spacer" />
-          <button className="link" onClick={onShowImages}>
+          <button className="link" onClick={() => images.show(summary.id)}>
             {t('Show')}
           </button>
           {sender && (
-            <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => onTrust(sender)}>
+            <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => images.allow(sender)}>
               {t('Allow sender')}
             </button>
           )}
           {domain && (
-            <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => onTrust(`@${domain}`)}>
+            <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => images.allow(`@${domain}`)}>
               {t('Allow domain')}
             </button>
           )}

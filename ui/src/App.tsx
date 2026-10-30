@@ -35,6 +35,7 @@ import type { Occurrence } from './calendar/calendar'
 import { focusBack } from './focusBack'
 import { named, type Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
+import { useImages } from './mail/reading'
 import type { View } from './mail/Sidebar'
 import { draggingMail, droppedMail } from './mail/mailfiles'
 import { shown } from './keys'
@@ -151,6 +152,7 @@ function Main() {
   // The first key of a sequence pressed, such as G, while the next is awaited.
   const sequence = useRef<string | null>(null)
   const reader = useRef<ReaderControl | null>(null)
+  const images = useImages(settings.imagesFrom ?? [], trust)
   const commandsRef = useRef<Command[]>([])
 
   // The list of mail shown, the conversation selected in it, and the one read.
@@ -273,6 +275,7 @@ function Main() {
 
   // What is being written, and sent.
   const composer = useCompose({
+    images,
     writingAccount,
     feedsCannot: (list, saying) => feedsCannot(list, saying),
   })
@@ -496,6 +499,7 @@ function Main() {
   // Mail as files: printed, saved, and imported.
   const files = useMailFiles({
     reader,
+    images,
     show,
   })
   const { quickLook, print, download, importFolder, importFiles, importInput } = files
@@ -788,7 +792,7 @@ function Main() {
     openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
     setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
-    toggleSidebar, touring, tourLive, trust,
+    toggleSidebar, touring, tourLive, images,
   }
   const commands: Command[] = appCommands(scope)
   commandsRef.current = commands

@@ -17,7 +17,7 @@ import { t, tn, tx } from '../i18n'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
 import { shown, titled } from '../keys'
-import { MailFrame } from '../mail/MessageBody'
+import { QuoteFrame } from './QuoteFrame'
 import type * as React from 'react'
 import type { Match } from './find'
 import type { Asking, Offer, Queued, Typing } from './Composer'
@@ -183,7 +183,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             after={
               forwarded ? (
                 <div className="composer-forwarded">
-                  <MailFrame html={forwarded} remote={false} dark={dark} />
+                  <QuoteFrame html={forwarded} images={!!draft.quoteImages} dark={dark} />
                   <button className="icon small" aria-label={t('Leave out the forwarded message')} title={t('Leave out the forwarded message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
                     <X size={12} />
                   </button>
@@ -196,7 +196,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                   <button className="icon small" aria-label={t('Leave out the quoted message')} title={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
                     <X size={12} />
                   </button>
-                  {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
+                  {showQuote && <QuoteFrame html={draft.quote} images={!!draft.quoteImages} dark={dark} />}
                 </div>
               )
             }

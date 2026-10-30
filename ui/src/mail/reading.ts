@@ -1,4 +1,5 @@
 // What the reader and the message body share: a link's commands and site, whether images show, a file's size.
+import { useState } from 'react'
 import { FEEDS, type Message, type Summary } from '../api'
 import type { Command } from '../components/Palette'
 import { locale, t } from '../i18n'
@@ -19,10 +20,24 @@ export function linkCommands(url: string, onOpenLink?: (url: string) => void, on
   ]
 }
 
-/** Whether a message's images show: once asked for, or from senders or domains always allowed, or in a feed's items. */
-export function imagesOn(summary: Summary, message: Message, imagesFrom: string[], shown = new Set<string>()) {
-  // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
-  return shown.has(summary.id) || summary.accountId === FEEDS || imagesAllowed(message.from.address?.toLowerCase() ?? '', imagesFrom)
+/**
+ * Which messages' images from the web show, for the reader, printing and what a reply quotes: those Show showed, for
+ * now; those of senders or domains always allowed (`imagesFrom`), which `allow` adds to; and a feed's items.
+ */
+export type Images = {
+  shows: (summary: Summary, message: Message) => boolean
+  show: (id: string) => void
+  allow: (address: string) => void
+}
+
+export function useImages(imagesFrom: string[], allow: (address: string) => void): Images {
+  const [shown, setShown] = useState(new Set<string>())
+  return {
+    // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
+    shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || imagesAllowed(message.from.address?.toLowerCase() ?? '', imagesFrom),
+    show: (id) => setShown((all) => new Set(all).add(id)),
+    allow,
+  }
 }
 
 /** The domain of a mail address, after its @; none for a feed's address. */

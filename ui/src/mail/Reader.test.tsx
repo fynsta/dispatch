@@ -6,6 +6,7 @@ import type { Message, Summary } from '../api'
 import { applyAppearance } from './appearance'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
+import { useImages } from './reading'
 import { threadsOf } from './threads'
 import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepHeights, linkText, opensOutside } from './MessageBody'
 import { keyOf } from '../keys'
@@ -19,13 +20,18 @@ const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
 const shop = { name: 'Shop News', address: 'news@shop.example' }
 const self = { name: 'Me', address: 'me@example.com' }
 
-function open(messages: Summary[], props: Partial<ComponentProps<typeof Reader>> = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
+/** The reader of `messages`, with images from the senders and domains in `imagesFrom` shown, as the app gives it them. */
+function open(messages: Summary[], { imagesFrom = [], ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[] } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn() }
-  render(<Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} imagesFrom={[]} {...actions} {...props} />)
+  function WithImages() {
+    const images = useImages(imagesFrom, actions.onTrust)
+    return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
+  }
+  render(<WithImages />)
   return { server, thread, ...actions }
 }
 
@@ -558,23 +564,6 @@ describe('what prints', () => {
     expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Count me in'])
     act(() => void c.current!.act('previous-message'))
     expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Do you have time?'])
-  })
-
-  it('has images where the reader shows them: once asked for, or from a trusted sender', async () => {
-    const message = mail({ from: shop, messageId: '<html@test>' })
-    const c = control()
-    open([message], { control: c }, { '<html@test>': { html: '<img src="https://images.example.com/a.png">' } })
-    const body = { from: shop } as Message
-    expect(c.current!.printable().images(message, body)).toBe(false)
-    fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
-    expect(c.current!.printable().images(message, body)).toBe(true)
-  })
-
-  it('has the images of senders always allowed', () => {
-    const message = mail({ from: shop })
-    const c = control()
-    open([message], { control: c, imagesFrom: ['news@shop.example'] })
-    expect(c.current!.printable().images(message, { from: shop } as Message)).toBe(true)
   })
 })
 
