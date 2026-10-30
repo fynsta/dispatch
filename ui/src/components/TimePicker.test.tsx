@@ -36,6 +36,16 @@ describe('TimePicker', () => {
     expect(outside).not.toHaveBeenCalled()
   })
 
+  it('keeps a time off the quarter hours on ↵ with nothing typed or picked', () => {
+    const picked = vi.fn()
+    render(<TimePicker label="Start time" value="14:07" onChange={picked} />)
+    const field = screen.getByRole('combobox')
+    fireEvent.focus(field)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(picked).not.toHaveBeenCalled()
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
   it('takes a time typed as people type them, and goes back to its own for what isn’t one', () => {
     const picked = vi.fn()
     render(<TimePicker label="End time" value="09:00" onChange={picked} />)

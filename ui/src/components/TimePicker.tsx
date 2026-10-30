@@ -17,6 +17,8 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   const [open, setOpen] = useState(false)
   const [text, setText] = useState(shownAs(value))
   const [at, setAt] = useState(0)
+  // Whether the arrows moved off the row the list opened at, which only marks the time's quarter hour.
+  const [moved, setMoved] = useState(false)
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => setText(shownAs(value)), [value])
   useEffect(() => {
@@ -30,6 +32,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   function show() {
     const [h, m] = value.split(':').map(Number)
     setAt(Math.min(TIMES.length - 1, Math.floor((h * 60 + m) / STEP)))
+    setMoved(false)
     setOpen(true)
   }
   function commit(time: string | null) {
@@ -41,8 +44,8 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!open) show()
-      else setAt((i) => Math.max(0, Math.min(TIMES.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
-    } else if (e.key === 'Enter' && open) commit(text === shownAs(value) ? TIMES[at] : typed(text))
+      else (setAt((i) => Math.max(0, Math.min(TIMES.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))), setMoved(true))
+    } else if (e.key === 'Enter' && open) commit(text !== shownAs(value) ? typed(text) : moved ? TIMES[at] : null)
     else if (e.key === 'Escape' && open) (setOpen(false), setText(shownAs(value)))
     else return
     e.preventDefault()
