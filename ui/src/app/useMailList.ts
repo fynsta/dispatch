@@ -53,6 +53,7 @@ export function useMailList() {
   const deeperCursor = useRef<Cursor | null>(null)
   const left = useRef({ copy: 0, deeper: 0 })
   const loadId = useRef(0)
+  const replacing = useRef<Promise<void> | null>(null)
   // What was done to messages by ID, and when the server answered (null until it has): see `Hold`. Times are counted
   // off `ticks`, shared with the loads, so that a load and an answer never share one.
   const ticks = useRef(0)
@@ -139,8 +140,7 @@ export function useMailList() {
   // The splits of the inboxes, in order, which change what each of their lists has.
   const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
-  /** Loads the view's newest page; `more` appends the next older one, `merge` refreshes the top and keeps what is below. */
-  const load = useCallback(
+  const loadPage = useCallback(
     async (mode: 'replace' | 'more' | 'merge' = 'replace') => {
       const id = ++loadId.current
       const started = ++ticks.current
@@ -217,6 +217,22 @@ export function useMailList() {
     },
     // The splits change what the server lists for an inbox.
     [view, search, notify, splitsKey, oldestOnTop],
+  )
+  /** Loads the view's newest page; `more` appends the next older one, `merge` refreshes the top and keeps what is below. */
+  const load = useCallback(
+    async (mode: 'replace' | 'more' | 'merge' = 'replace'): Promise<void> => {
+      // A refresh waits for the view's first page, which it would otherwise cut off before it knows where to page on from.
+      if (mode === 'merge' && replacing.current) {
+        while (replacing.current) await replacing.current
+        return latestLoad.current('merge')
+      }
+      if (mode !== 'replace') return loadPage(mode)
+      const loading = loadPage(mode)
+      replacing.current = loading
+      await loading
+      if (replacing.current === loading) replacing.current = null
+    },
+    [loadPage],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load

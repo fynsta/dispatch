@@ -1470,6 +1470,28 @@ describe('sidebar', () => {
     await waitFor(() => expect(document.querySelector('.spinner')).toBeNull())
   })
 
+  it('pages on in a folder whose first page was still loading when new mail came', async () => {
+    const server = await start(twoAccounts())
+    let answer = () => {}
+    let first = true
+    const older = mail({ accountId: 'a2', subject: 'An older one', from: ben, date: day(1) })
+    server.on('GET messages', ({ params }) => {
+      if (params.get('cursor')) return { messages: [older], cursor: null, errors: [], left: 0 }
+      const page = { messages: server.in('INBOX', 'a2'), cursor: { a2: 'imap:{"INBOX":1}' }, errors: [], left: 1 }
+      if (!first) return page
+      first = false
+      return new Promise((resolve) => (answer = () => resolve(page)))
+    })
+    openFolder('me@work.org')
+    await waitFor(() => expect(document.querySelector('.spinner')).not.toBeNull())
+    emit({ type: 'mail', accountId: 'a2' })
+    answer()
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    press('j')
+    press('j')
+    await waitFor(() => expect(subjects()).toEqual(['Work news', 'An older one']))
+  })
+
   it('indents folders under the folder they are in', async () => {
     const server = inbox()
     server.folders.a1 = [
