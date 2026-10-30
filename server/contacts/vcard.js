@@ -126,23 +126,35 @@ function withLines(text, drop, add) {
   return kept.map(fold).join('\r\n') + '\r\n'
 }
 
+/**
+ * A name typed whole, split as Outlook and Apple show it: the first word the given name, the rest the family name. A guess
+ * that fits few names outside the West, so a name that didn't change keeps the parts it has.
+ */
+export const nameParts = (name) => {
+  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
+  return { given, family: rest.join(' ') }
+}
+
 /** A name as FN and N give it: whole, and split into family name and given name. */
 const nameLines = (name) => {
-  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
-  return [`FN:${escapeText(name)}`, `N:${escapeText(rest.join(' '))};${escapeText(given)};;;`]
+  const { given, family } = nameParts(name)
+  return [`FN:${escapeText(name)}`, `N:${escapeText(family)};${escapeText(given)};;;`]
 }
 
 /**
  * A contact's vCard `text` with its name, organisation, title and addresses as given, the first address preferred. An
- * address it had keeps its line, with its type; the rest of the card, its department too, stays as it was.
+ * address it had keeps its line, with its type; the rest of the card, its department and the parts of a name that stays
+ * the same too, stays as it was.
  */
 export function withContact(text, { name, organization = '', title = '', addresses }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
   const valueOf = (line) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
-  return withLines(text, ['FN', 'N', 'EMAIL', 'ORG', 'TITLE'], [
-    ...nameLines(name),
+  const card = components(text).find((c) => c.name === 'VCARD')
+  const renamed = !card || readCard(card).name !== name
+  return withLines(text, [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE'], [
+    ...(renamed ? nameLines(name) : []),
     ...addresses.map((a) => emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`),
     ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
     ...(title ? [`TITLE:${escapeText(title)}`] : []),

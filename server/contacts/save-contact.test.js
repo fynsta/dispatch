@@ -215,8 +215,9 @@ describe('editing a contact', () => {
     microsoftAllowed.add(microsoft.id)
     pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
     await edit('anna@acme.example', anna)
-    expect(requests[0]).toMatchObject({ path: '/v1.0/me/contacts/AAMk1', method: 'PATCH' })
-    expect(requests[0].body).toEqual({
+    const patch = requests.find((r) => r.method === 'PATCH')
+    expect(patch.path).toBe('/v1.0/me/contacts/AAMk1')
+    expect(patch.body).toEqual({
       displayName: 'Anna Weber',
       givenName: 'Anna',
       surname: 'Weber',
@@ -228,6 +229,27 @@ describe('editing a contact', () => {
       ],
     })
     await expect(editContact('anna@acme.example', { ...anna, addresses: ['a@x.de', 'b@x.de', 'c@x.de', 'd@x.de'] })).rejects.toThrow('Outlook keeps three addresses for a contact.')
+  })
+
+  it('leaves the name’s parts as they were where only the rest changed', async () => {
+    microsoftAllowed.add(microsoft.id)
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(
+      new Map([
+        ['wang@acme.example', { name: 'Wang Xiaoming', saved: true, place: { account: microsoft.id, contact: 'AAMk2' } }],
+        ['mary@acme.example', { name: 'Mary Jane Watson', saved: true, place: { account: google.id, contact: 'people/mary' } }],
+      ]),
+    )
+    answers['graph.microsoft.com'] = [200, { displayName: 'Wang Xiaoming', givenName: 'Xiaoming', surname: 'Wang' }]
+    await edit('wang@acme.example', { name: 'Wang Xiaoming', title: 'Lead', addresses: ['wang@acme.example'] })
+    const patch = requests.find((r) => r.method === 'PATCH')
+    expect(patch.body).not.toHaveProperty('givenName')
+    expect(patch.body).not.toHaveProperty('surname')
+    expect(patch.body.jobTitle).toBe('Lead')
+    const names = [{ displayName: 'Mary Jane Watson', givenName: 'Mary Jane', familyName: 'Watson', honorificPrefix: 'Dr.' }]
+    answers['people.googleapis.com'] = [200, { etag: 'e1', names: names.map((n) => ({ ...n, metadata: { primary: true } })) }]
+    await edit('mary@acme.example', { name: 'Mary Jane Watson', title: 'Surgeon', addresses: ['mary@acme.example'] })
+    expect(requests.find((r) => r.path === '/v1/people/mary:updateContact').body.names).toEqual(names)
   })
 
   it('changes nobody who isn’t saved, takes no address that is another contact’s, and needs one address at least', async () => {

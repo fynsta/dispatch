@@ -7,6 +7,7 @@ import * as log from '../log.js'
 import { isAddress } from '../mail/addresses.js'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.js'
 import { forget, savedContacts } from './pictures.js'
+import { nameParts } from './vcard.js'
 import { phrase, t } from '../words.js'
 
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
@@ -123,39 +124,46 @@ async function googleEdit(account, contact, { name, organization, title, address
   const person = await googleWrite(account, `${contact}?personFields=names,emailAddresses,organizations`)
   const bare = ({ metadata, ...rest }) => rest
   const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
+  const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
   await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations`, {
     method: 'PATCH',
     body: JSON.stringify({
       etag: person.etag,
-      names: name ? [{ unstructuredName: name }] : [],
+      names,
       emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e) => e.value?.toLowerCase() === a) ?? { value: a })),
       organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
     }),
   })
 }
 
-/** Microsoft Graph, `PATCH /me/contacts/{id}`, its name split as Outlook shows it. */
+/** Microsoft Graph, `PATCH /me/contacts/{id}`, a name it changes split as Outlook shows it. */
 async function outlookEdit(account, contact, { name, organization, title, addresses }) {
-  const token = await outlookToken(account)
-  const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(contact)}`, {
+  const path = `/${encodeURIComponent(contact)}`
+  const was = await outlookContacts(account, `${path}?$select=displayName`)
+  const { given, family } = nameParts(name)
+  const names = was.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
+  await outlookContacts(account, path, {
     method: 'PATCH',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ displayName: name, givenName: given, surname: rest.join(' '), companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })) }),
+    body: JSON.stringify({ ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })) }),
   })
-  if (response.ok) return
-  const answer = await response.json().catch(() => ({}))
-  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
 
 /** The ID of the Outlook contact with `address`, or undefined. */
 async function outlookContactWith(account, address) {
   const filter = encodeURIComponent(`emailAddresses/any(a:a/address eq '${address.replace(/'/g, "''")}')`)
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts?$filter=${filter}&$select=id`, { headers: { authorization: `Bearer ${await outlookToken(account)}` } })
+  return (await outlookContacts(account, `?$filter=${filter}&$select=id`)).value?.[0]?.id
+}
+
+/** Asks Graph's `/me/contacts`, with the permission to change them. */
+async function outlookContacts(account, path, init = {}) {
+  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${await outlookToken(account)}`, ...(init.body && { 'content-type': 'application/json' }) },
+  })
   const answer = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
-  return answer.value?.[0]?.id
+  if (response.ok) return answer
+  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
 
 /** A token that may write Outlook's contacts, or what asks for the permission. */
@@ -184,21 +192,15 @@ async function googleContact(account, { address, name, organization }) {
 
 /** Microsoft Graph, `POST /me/contacts`; Outlook shows a contact by its given name and surname, so the name is split too. */
 async function outlookContact(account, { address, name, organization }) {
-  const token = await outlookToken(account)
-  const [given, ...rest] = name.split(/\s+/).filter(Boolean)
-  const response = await fetch('https://graph.microsoft.com/v1.0/me/contacts', {
+  const { given, family } = nameParts(name)
+  await outlookContacts(account, '', {
     method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      ...(name && { displayName: name, givenName: given, ...(rest.length && { surname: rest.join(' ') }) }),
+      ...(name && { displayName: name, givenName: given, ...(family && { surname: family }) }),
       emailAddresses: [{ address, ...(name && { name }) }],
       ...(organization && { companyName: organization }),
     }),
   })
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return
-  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
 
 /*

@@ -133,6 +133,15 @@ describe('changing a vCard', () => {
     expect(changed).not.toContain('anna@old.de')
   })
 
+  it('keeps the name’s parts as they were while the name stays the same', () => {
+    const doctor = card.replace('FN:A. Weber\r\nN:Weber;A.;;;', 'FN:Mary Jane Watson\r\nN:Watson;Mary Jane;;Dr.;').replace('ORG:Acme;Design\r\n', '')
+    const changed = withContact(doctor, { name: 'Mary Jane Watson', title: 'Surgeon', addresses: ['anna@acme.de'] })
+    expect(changed).toContain('FN:Mary Jane Watson\r\nN:Watson;Mary Jane;;Dr.;\r\n')
+    expect(changed).toContain('TITLE:Surgeon\r\n')
+    const chinese = card.replace('FN:A. Weber\r\nN:Weber;A.;;;', 'FN:Wang Xiaoming\r\nN:Wang;Xiaoming;;;')
+    expect(withContact(chinese, { name: 'Wang Xiaoming', addresses: ['anna@acme.de'] })).toContain('N:Wang;Xiaoming;;;\r\n')
+  })
+
   it('renames a group, and keeps who is in it', () => {
     const renamed = withName(withMember(writeGroup({ uid: 'g1', name: 'Book club' }), { add: 'urn:uuid:a' }), 'Readers')
     expect(readGroups(renamed)).toEqual([{ uid: 'g1', name: 'Readers', members: [{ uid: 'a' }] }])
