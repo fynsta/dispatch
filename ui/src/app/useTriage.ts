@@ -84,10 +84,16 @@ export function useTriage({
     if (to === 'inbox') return [tn(count, 'Move {n} conversation to Inbox?', 'Move {n} conversations to Inbox?', { n }), t('Move')]
     return [tn(count, 'Mark {n} conversation done?', 'Mark {n} conversations done?', { n }), t('Mark done')]
   }
+  // The list as it is now, for an action that waited on the server while the user moved on.
+  const listNow = useRef({ threads, index })
+  listNow.current = { threads, index }
   /** The conversation that takes the place of those leaving the list, in the list and in the reader: the next below, or else above. */
   function nextAfter(leaving: Set<Thread>) {
-    const at = index
-    return leaving.has(threads[at]) ? (threads.slice(at + 1).find((t) => !leaving.has(t)) ?? threads.slice(0, at).findLast((t) => !leaving.has(t))) : threads[at]
+    const { threads, index: at } = listNow.current
+    const ids = new Set([...leaving].map((t) => t.id))
+    const stays = (t: Thread) => !ids.has(t.id)
+    const here = threads[at]
+    return !here || stays(here) ? here : (threads.slice(at + 1).find(stays) ?? threads.slice(0, at).findLast(stays))
   }
 
   /**

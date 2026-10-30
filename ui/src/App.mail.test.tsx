@@ -542,6 +542,20 @@ describe('unsubscribing', () => {
     expect(subjects()).not.toContain('Autumn sale')
   })
 
+  it('keeps the selection where it went while unsubscribing', async () => {
+    const server = await start()
+    let answer = () => {}
+    server.on('POST unsubscribe', () => new Promise((resolve) => (answer = () => resolve({ how: 'one-click' }))))
+    press('u', { metaKey: true })
+    press('j')
+    press('j')
+    expect(selected()).toBe('Autumn sale')
+    answer()
+    await toasted('Unsubscribed from Ben Okafor, marked done')
+    expect(subjects()).not.toContain('Quarterly numbers')
+    expect(selected()).toBe('Autumn sale')
+  })
+
   it('says when it unsubscribed by mail', async () => {
     const server = inbox()
     server.unsubscribe = () => ({ how: 'mail' })
