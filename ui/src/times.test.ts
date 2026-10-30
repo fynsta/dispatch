@@ -462,6 +462,22 @@ describe('quick entry, words that only look like times', () => {
     expect(parseTask('Run saturday', now).due).toEqual(at(10, 24, 0))
   })
 
+  it('takes a month only by a name it has, not by a word that starts like one', () => {
+    expect(parseTask('Call Mark 5', now)).toMatchObject({ title: 'Call Mark 5', due: null })
+    expect(parseTask('Email the Mayor 3', now)).toMatchObject({ title: 'Email the Mayor 3', due: null })
+    expect(parseTask('Pay Junior 12', now)).toMatchObject({ title: 'Pay Junior 12', due: null })
+    expect(parseTask('Maik 4 anrufen', now)).toMatchObject({ title: 'Maik 4 anrufen', due: null })
+    expect(parseTask('Decide 3 options', now)).toMatchObject({ title: 'Decide 3 options', due: null })
+    // The names and abbreviations people do type, in English and German.
+    expect(parseTask('Pay rent 1 Sept.', now).due).toEqual(at(9, 1, 0, 0, 2027))
+    expect(parseTask('Pay rent 1 September', now).due).toEqual(at(9, 1, 0, 0, 2027))
+    expect(parseTask('Miete 1. Mrz', now).due).toEqual(at(3, 1, 0, 0, 2027))
+    expect(parseTask('Miete 1. März', now).due).toEqual(at(3, 1, 0, 0, 2027))
+    expect(parseTask('Miete 1. Dez.', now).due).toEqual(at(12, 1, 0))
+    expect(parseTask('Miete 1. Oktober 2027', now).due).toEqual(at(10, 1, 0, 0, 2027))
+    expect(parseTask('Rent jan. 4', now).due).toEqual(at(1, 4, 0, 0, 2027))
+  })
+
   it('reads German weekday abbreviations in German, but "Do" and "So" in English are words', () => {
     expect(parseTask('Do laundry friday', now)).toMatchObject({ title: 'Do laundry', due: at(10, 23, 0) })
     expect(parseTask('So long friday', now)).toMatchObject({ title: 'So long', due: at(10, 23, 0) })

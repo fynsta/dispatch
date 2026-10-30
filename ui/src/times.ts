@@ -8,10 +8,22 @@ const MORNING = 8
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 // Sunday, Tues, Weds, Thurs: the names and abbreviations of the weekdays, not any word that starts like one (Wedding).
 const WEEKDAY = 'sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:s|nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?'
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-// German, where its names start otherwise: März, Mai, Oktober, Dezember; the rest start as the English do.
-const MONATE: Record<string, number> = { mär: 2, mai: 4, okt: 9, dez: 11 }
-const monthOf = (name: string) => (MONTHS.includes(name) ? MONTHS.indexOf(name) : MONATE[name])
+// The months' English and German names and abbreviations, not any word that starts like one (Mark, Mayor, Junior).
+const MONTHS = [
+  ['jan', 'january', 'januar'],
+  ['feb', 'february', 'februar'],
+  ['mar', 'march', 'mär', 'märz', 'mrz'],
+  ['apr', 'april'],
+  ['may', 'mai'],
+  ['jun', 'june', 'juni'],
+  ['jul', 'july', 'juli'],
+  ['aug', 'august'],
+  ['sep', 'sept', 'september'],
+  ['oct', 'october', 'okt', 'oktober'],
+  ['nov', 'november'],
+  ['dec', 'december', 'dez', 'dezember'],
+]
+const monthOf = (name: string) => MONTHS.findIndex((names) => names.includes(name))
 // Montag or Mo: German weekdays by their first two letters, Sunday first as in DAYS.
 const TAGE = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa']
 const LANGE_TAGE = 'sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag'
@@ -156,7 +168,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
     got.day = found
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
-  const month = `(${[...MONTHS, ...Object.keys(MONATE)].join('|')})[a-zä]*\\.?`
+  const month = `(${MONTHS.flat().join('|')})\\.?`
 
   // "in 2 days" or "in 3 Wochen" with a time after it: that many days on, at the time the rest says.
   take(/ (?:in )?(\d+|an?|eine[mnr]?) ?(d|days?|tage?n?|w|weeks?|wochen?) /, (m) => {
