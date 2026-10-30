@@ -39,11 +39,11 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
 export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => !task.parent && lists.find((l) => l.id === task.list)?.keeps.important !== false)
 
 /**
- * What is done to the tasks picked, in the window's head as it is to a conversation: close, then done, another day,
- * star, another list, repeat, remind, its conversation and delete, each with its key; those for one task alone where
- * one is picked.
+ * What is done to the tasks picked, in the window's head as it is to a conversation: clearing several picked, then done,
+ * another day, star, another list, repeat, remind, its conversation and delete, each with its key; those for one task
+ * alone where one is picked.
  */
-export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClose: () => void }) {
+export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClear }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClear?: () => void }) {
   const key = useKey()
   const one = tasks.length === 1 ? tasks[0] : null
   const list = one && lists.find((l) => l.id === one.list)
@@ -52,8 +52,12 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClo
   const starred = tasks.length > 0 && tasks.every((task) => task.important)
   return (
     <>
-      <Action icon={<X size={18} />} label={t('Close')} keys="Esc" onClick={onClose} />
-      <span className="divider" />
+      {onClear && (
+        <>
+          <Action icon={<X size={18} />} label={t('Clear')} keys="Esc" onClick={onClear} />
+          <span className="divider" />
+        </>
+      )}
       <Action icon={<Check size={18} />} label={done ? t('Not done') : t('Done')} keys={key('task-done')} disabled={!tasks.length} onClick={() => actions.toggleDone(tasks)} />
       <Action icon={<Clock size={18} />} label={t('Another day…')} keys={key('task-due')} disabled={!tasks.length} onClick={() => actions.pickDue(tasks)} />
       <Action icon={<Star size={18} className={starred ? 'star' : undefined} />} label={starred ? t('Unstar') : t('Star')} keys={key('task-important')} disabled={!starrable(tasks, lists)} onClick={() => actions.star(tasks, !starred)} />
@@ -78,6 +82,7 @@ export function TaskPage({
   onOpenMail,
   onPickList,
   onPerson,
+  onClose,
 }: {
   task: Task
   all: Task[]
@@ -89,6 +94,7 @@ export function TaskPage({
   onPickList: (tasks: Task[]) => void
   /** Whom the mail is from, shown in People. */
   onPerson?: (address: string) => void
+  onClose: () => void
 }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
@@ -111,6 +117,9 @@ export function TaskPage({
             <Star size={18} className={task.important ? 'star' : undefined} />
           </button>
         )}
+        <button className="icon task-close" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={onClose}>
+          <X size={18} />
+        </button>
       </div>
       <div className="task-fields">
         <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
@@ -191,7 +200,7 @@ function Notes({ task, actions }: { task: Task; actions: TaskActions }) {
           onChange={setNotes}
           tools={false}
           label={t('Notes')}
-          placeholder={t('Notes')}
+          placeholder={t('Add notes')}
           onBlur={save}
           onKeyDown={(e, area) => e.key === 'Escape' && (e.preventDefault(), area.blur())}
           onMouseDown={(e) => {

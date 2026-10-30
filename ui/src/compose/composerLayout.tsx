@@ -5,6 +5,7 @@ import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
 import { Confirm } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
+import { More, spilled, spilling } from '../components/More'
 import { WriteBar } from '../ai/WriteBar'
 import type { Account, Attachment, ContactGroup, Draft, Saved, Snippet, TemplateInfo, VoiceState } from '../api'
 import { Dictated, DictationStrip, useDictation } from '../voice/Dictation'
@@ -27,10 +28,10 @@ import type { Writing } from './useWriteWithAi'
 /** A snippet's or template's name, as the line offering it shows it. */
 const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
 
-/** A button below the message, its icon alone; resting on it shows `tip`, or its name, with its key. */
+/** A button below the message, its icon alone; resting on it shows `tip`, or its name, with its key. Short of room, it goes into the ⋯. */
 function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode; label: string; tip?: string; keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className="icon action" aria-label={label} title={titled(tip, keys && shown(keys))} {...button}>
+    <button className="icon action spills" aria-label={label} title={titled(tip, keys && shown(keys))} {...button}>
       {icon}
     </button>
   )
@@ -461,7 +462,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
           </div>
         )}
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
-        <div className="composer-foot">
+        <div className="composer-foot" ref={spilling}>
           <button className="primary" onClick={() => send()}>
             {t('Send')} <kbd>{shown('⌘↵')}</kbd>
           </button>
@@ -543,9 +544,10 @@ export function composerLayout(scope: ComposerLayoutScope) {
               tip={encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}
             />
           )}
+          <More className="action composer-more" size={15} of={spilled} />
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? (uploading.length ? t('Waiting for your {cloud}…', { cloud }) : t('Waiting for the attachments…')) : status}</span>}
-          <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} onClick={discard} />
+          <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} className="icon action" onClick={discard} />
         </div>
       </div>
       {picking && (

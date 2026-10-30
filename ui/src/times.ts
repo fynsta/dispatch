@@ -229,6 +229,12 @@ const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resol
 /** The time of day as the clock here says it. */
 export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
 
+/** When a message was sent, as its header says it: "Oct 29, 2:31 PM", with the year only for another year's. */
+export function stamp(date: Date, now = new Date()) {
+  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+  return `${date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year })}, ${clock(date)}`
+}
+
 /** "Today, 15:00", "Tomorrow, 08:00", "Fri, 08:00" within the week, else with the date. */
 export function describe(date: Date, now = new Date()) {
   const time = clock(date)

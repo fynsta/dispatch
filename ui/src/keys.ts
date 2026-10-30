@@ -142,3 +142,5 @@ export const useKey = () => {
 
 /** A button's title with its key, which the tooltip shows apart: "Done  E", or just "Done" with none. */
 export const titled = (label: string, key: string | undefined) => (key ? `${label}  ${key}` : label)
+/** The key in a title `titled` made, or undefined when it has none. */
+export const untitled = (title: string): string | undefined => title.split(/\s{2,}/)[1]

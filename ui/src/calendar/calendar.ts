@@ -77,11 +77,14 @@ export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start)
 
 export type Placed = { occurrence: Occurrence; top: number; height: number; column: number; columns: number }
 
+// An event is at least a line of text tall (20px, with the gap under it), so a quarter of an hour still shows its title.
+const SHORTEST = (20 / HOUR) * 60
+
 /**
  * Where a day's timed events go in its column: from the minute they start to the minute they end (cut at the day's edges),
- * side by side where they overlap, each group of overlapping events sharing the width between them.
+ * at least a line tall, side by side where they overlap, each group of overlapping events sharing the width between them.
  */
-export function layoutDay(occurrences: Occurrence[], day: Date, shortest = 15): Placed[] {
+export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORTEST): Placed[] {
   const minutes = (ms: number) => minuteOn(day, ms)
   const timed = occurrences
     .filter((o) => onDay(o, day) && !isAllDay(o, day))

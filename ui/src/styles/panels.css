@@ -245,6 +245,10 @@
   color: var(--muted);
 }
 
+.person-tools > .icon + .icon {
+  margin-left: 0;
+}
+
 .person-tools > .icon:hover {
   color: var(--fg);
 }
@@ -289,6 +293,32 @@
   font: 800 20px / 1.25 var(--font-display);
   letter-spacing: var(--display-tracking);
   overflow-wrap: anywhere;
+}
+
+/* Beside the mail, the picture is smaller and their name and address stand beside it, so what is known of them starts
+   higher; in People, where they are all there is, it stays above. */
+.person:not(.always) .person-head {
+  position: relative;
+  min-height: 48px;
+  padding-left: calc(48px + var(--s3));
+}
+
+.person:not(.always) .person-head .avatar.large {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  font-size: var(--text-lg);
+}
+
+.person:not(.always) .person-head h2 {
+  margin: 2px 0;
+  font-size: 18px;
+}
+
+.person:not(.always) .person-actions {
+  margin-top: var(--s4);
 }
 
 .person .address {

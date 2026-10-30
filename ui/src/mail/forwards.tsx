@@ -8,7 +8,8 @@ import { Forward } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { displayName, type Person } from '../api'
 import { Avatar, hueFor, initialsOf } from '../components/Avatar'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
+import { stamp } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.js'
 import { linkify } from './MessageBody'
 import { Named } from './Recipients'
@@ -21,7 +22,7 @@ const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.
 /** The header's date in the reader's own way, where it can be read; else as the forwarder's app wrote it. */
 export function shownDate(date: string) {
   const time = Date.parse(date.replace(/\s+at\s+/i, ' '))
-  return Number.isNaN(time) ? date : new Date(time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
+  return Number.isNaN(time) ? date : stamp(new Date(time))
 }
 
 // Lucide's forward, for the frame, which has no React.

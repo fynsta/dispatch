@@ -36,6 +36,22 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
+/* The views as a menu, only in a head too crowded for their row (fitting() in Toolbar.tsx). */
+.calendar-mode-menu {
+  display: none;
+  -webkit-app-region: no-drag;
+  height: 30px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--chip);
+  font-weight: 600;
+}
+
+.top[data-crowded='3'] .calendar-mode-menu {
+  display: block;
+}
+
 .calendar-body {
   flex: 1;
   min-height: 0;
@@ -95,13 +111,13 @@
   letter-spacing: 0.04em;
 }
 
-.week-day .date {
+.week-day-date {
   margin-left: var(--s1);
   font-weight: 600;
   font-size: var(--text-lg);
 }
 
-.week-day.today .date {
+.week-day.today .week-day-date {
   display: inline-grid;
   place-items: center;
   min-width: 24px;
@@ -168,10 +184,21 @@
   z-index: 1;
 }
 
+/* A short one is a line: its title, then when it starts, as far as there is room. */
 .event.short {
   flex-direction: row;
   align-items: center;
+  gap: var(--s1);
   padding-block: 0;
+}
+
+.event.short .event-title {
+  flex: none;
+}
+
+.event.short .event-when {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .event-title {

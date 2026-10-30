@@ -13,7 +13,8 @@ import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
-import { locale, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
+import { stamp } from '../times'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { composingKey, shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
@@ -374,7 +375,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   }
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || byTime.findLast((m) => !m.draft && !own(m.from)) || newest
   // A message for a screen reader: who wrote it and when.
-  const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })
+  const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: stamp(new Date(m.date)) })
 
   return (
     <div className="reader" ref={root}>
@@ -531,7 +532,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           />
                         )}
                       </div>
-                      <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                      <time className="muted small">{stamp(new Date(m.date))}</time>
                       {/* In a conversation of more than one, each message can be answered or passed on by itself. Pressing a
                           button keeps the text chosen in the message, which the reply quotes. */}
                       {list.length > 1 && !m.draft && thread.accountId !== FEEDS && (

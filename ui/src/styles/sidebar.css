@@ -68,6 +68,10 @@
   padding-left: calc(29px + var(--depth, 0) * 14px);
 }
 
+.sidebar-flat .item {
+  padding-left: var(--s2);
+}
+
 .sidebar .item svg {
   flex: none;
 }

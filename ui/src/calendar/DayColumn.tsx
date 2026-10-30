@@ -287,6 +287,7 @@ export function DayColumn({
               onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}
             >
               <span className="event-title">{o.summary || t('Untitled event')}</span>
+              {shownHeight < 30 && !moving && <span className="event-when">{clockOf(new Date(msOf(o.start)))}</span>}
               {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clockOf(when[0])} – ${clockOf(when[1])}` : whenOf(o, day)}</span>}
               {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
             </button>

@@ -131,11 +131,19 @@ describe('onDay and isAllDay', () => {
 })
 
 describe('layoutDay', () => {
-  it('places events by their minutes, at least a quarter of an hour tall', () => {
+  it('places events by their minutes, at least a line tall', () => {
     const placed = layoutDay([occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00')), occurrence(at('2026-10-22T14:00'), at('2026-10-22T14:00'))], day)
     expect(placed.map((p) => [p.top, p.height, p.column, p.columns])).toEqual([
       [570, 90, 0, 1],
-      [840, 15, 0, 1],
+      [840, 25, 0, 1],
+    ])
+  })
+
+  it('sets a quarter-hour event beside the one right after it, which its line would cover', () => {
+    const placed = layoutDay([occurrence(at('2026-10-22T09:30'), at('2026-10-22T09:45')), occurrence(at('2026-10-22T09:45'), at('2026-10-22T10:30'))], day)
+    expect(placed.map((p) => [p.top, p.column, p.columns])).toEqual([
+      [570, 0, 2],
+      [585, 1, 2],
     ])
   })
 

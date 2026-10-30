@@ -41,6 +41,7 @@ export default {
   'Delete the step': 'Schritt löschen',
   'Delete {title}': '{title} löschen',
   'Add a step': 'Schritt hinzufügen',
+  'Add notes': 'Notizen hinzufügen',
   'From the conversation': 'Aus der Konversation',
   'Open the conversation': 'Konversation öffnen',
   'The conversation it was made from': 'Die Konversation, aus der sie stammt',

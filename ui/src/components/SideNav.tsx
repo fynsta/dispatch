@@ -85,11 +85,19 @@ type GroupProps = {
   actions?: ReactNode
   /** What the head itself does, as being dragged or right-clicked. */
   head?: HTMLAttributes<HTMLDivElement>
+  /** Without a head, its rows on their own, as a group of one row that bears the group's name. */
+  flat?: boolean
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
 /** A group of a sidebar's rows, under a head that folds it away, as an account's folders or a calendar account's calendars. */
-export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, className, children, ...rest }: GroupProps) {
+export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, flat, className, children, ...rest }: GroupProps) {
+  if (flat)
+    return (
+      <section className={['sidebar-account', 'sidebar-flat', className].filter(Boolean).join(' ')} {...rest}>
+        {children}
+      </section>
+    )
   return (
     <section className={['sidebar-account', className].filter(Boolean).join(' ')} {...rest}>
       <div className="account-head" {...head}>

@@ -221,11 +221,17 @@ describe('the Tasks view', () => {
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('roadmap')
   })
 
-  it('shows what is done to the task picked in the window’s head, and closes its page with Esc', async () => {
+  it('shows what is done to the task picked in the window’s head, and closes its page with its × or Esc', async () => {
     await openTasks()
     const tools = screen.getByRole('toolbar', { name: 'Task' })
     expect(tools.closest('header.top')).toBeTruthy()
-    expect(within(tools).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close', 'Done', 'Another day…', 'Star', 'Move to another list…', 'Repeat…', 'Remind…', 'Open the conversation', 'Delete'])
+    expect(within(tools).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Done', 'Another day…', 'Star', 'Move to another list…', 'Repeat…', 'Remind…', 'Open the conversation', 'Delete'])
+    const page = document.querySelector<HTMLElement>('.task-page')!
+    fireEvent.click(within(page).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(document.querySelector('.task-page')).toBeNull())
+    press('j')
+    press('k')
+    await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Task' })).toBeInTheDocument())
     press('Escape')
     await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Task' })).toBeNull())
     expect(document.querySelector('.task-page')).toBeNull()
@@ -575,15 +581,15 @@ describe('managing task lists', () => {
     await waitFor(() => expect(server.calls.filter((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local').at(-1)?.body).toEqual({ hidden: false }))
   })
 
-  it('lists them under their accounts in the sidebar, as the calendar does its calendars', async () => {
+  it('lists them under their accounts in the sidebar, as the calendar does its calendars, and the list on this Mac alone without a head of its name', async () => {
     const server = withTasks()
     server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
-    const heads = [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')!.textContent, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
+    const heads = [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent ?? null, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
     expect(heads).toEqual([
       ['example.com', 'Reminders'],
-      ['On this Mac', 'On this Mac'],
+      [null, 'On this Mac'],
     ])
   })
 })

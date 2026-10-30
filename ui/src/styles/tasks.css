@@ -9,14 +9,18 @@
   min-height: 0;
 }
 
+/* Clipped sideways: where the list takes all the room, the sash's grip at its edge would make the view scroll. */
 .tasks-body {
   flex: 1;
   min-height: 0;
   display: flex;
+  overflow-x: clip;
 }
 
+/* Its width, or the room there is in a narrower window, where it would push the view past its edge. */
 .tasks-list {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   width: var(--tasks-width, 420px);
   overflow: auto;
   padding: var(--s1) var(--s2) var(--s6);
@@ -321,7 +325,8 @@
   align-items: flex-start;
 }
 
-.task-star {
+.task-star,
+.task-close {
   flex: none;
   margin-top: 2px;
   color: var(--faint);

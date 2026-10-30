@@ -95,6 +95,9 @@ export function listGroups(lists: TaskList[], accounts: Account[]): { id: string
 /** A list's name under its group's head: the list on this Mac named in the language shown, any other as it is. */
 export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name)
 
+/** Whether a group holds only a list of its own name, as "On this Mac" alone on this Mac, which shows as that row without a head. */
+export const soleList = (group: { name: string; account?: Account; lists: TaskList[] }) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
+
 /** A list's color: the server's, else its account's, else the accent for the list on this Mac. */
 export function listColor(list: TaskList | undefined, accounts: Account[]) {
   if (list?.color) return list.color

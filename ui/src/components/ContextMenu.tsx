@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
@@ -35,6 +36,8 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
   }
+  // Where one item can be on, every item keeps the tick's room, so their names line up.
+  const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
   const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - 24))
   // On the page itself, so no ancestor's transform or animation moves it away from the pointer.
@@ -62,12 +65,14 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
         <Fragment key={item.id}>
           {i > 0 && item.group !== items[i - 1].group && <hr role="separator" />}
           <button
-            role="menuitem"
+            role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+            aria-checked={item.checked === undefined ? undefined : item.checked === true}
             className={item.danger || item.id.endsWith('delete') || item.id === 'person-block' ? 'danger' : undefined}
             aria-keyshortcuts={withKeys && item.keys ? ariaKey(item.keys) : undefined}
             onMouseEnter={(e) => e.currentTarget.focus()}
             onClick={(e) => (commandRan(e.currentTarget), onClose(), item.run())}
           >
+            {ticks && <span className="context-menu-tick">{item.checked === true && <Check size={13} strokeWidth={3} />}</span>}
             {item.shown ?? item.label}
             {withKeys && item.keys && <kbd>{shown(item.keys)}</kbd>}
           </button>

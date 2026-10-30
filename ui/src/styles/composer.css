@@ -554,13 +554,22 @@
   right: 30px;
 }
 
+/* One line: the icons it has no room for go into the ⋯ (spilling in components/More.tsx). */
 .composer-foot {
-  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--s2);
   padding: var(--s3) var(--s6) var(--s4);
   border-top: 1px solid var(--line);
+}
+
+.composer-foot > :not(.spacer) {
+  flex-shrink: 0;
+}
+
+.composer-foot > [data-spilled],
+.composer-foot:not([data-more]) > .composer-more {
+  display: none;
 }
 
 /* Below the message, a button is its icon; resting on it shows its name and key. One pressed, as Signed, is in the accent. */
@@ -820,6 +829,13 @@
   display: flex;
   align-items: center;
   gap: var(--s4);
+}
+
+.context-menu-tick {
+  display: inline-flex;
+  width: 13px;
+  margin-right: calc(var(--s2) - var(--s4));
+  color: var(--accent);
 }
 
 .context-menu button kbd {

@@ -593,13 +593,6 @@ export function updateStatus(updates: Updates): string {
 /** Where Dispatch's icon shows unread mail. */
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
 
-// The light or dark each system follows.
-const FOLLOWS = {
-  mac: phrase('System follows macOS as it changes between light and dark.'),
-  windows: phrase('System follows Windows as it changes between light and dark.'),
-  linux: phrase('System follows your desktop as it changes between light and dark.'),
-}
-
 /**
  * The theme, HTML mail in the dark, the size of text, how close the list's rows are, where mail opens and whether the
  * sidebar has All accounts, which `single`, with one account, it can't. Shown and saved as each changes.
@@ -620,7 +613,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(theme) => set({ theme })}
       />
-      <Hint>{t(FOLLOWS[system])}</Hint>
 
       <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
       <Hint>{t('Either way, the sun or moon at a message’s top right switches between its own colors and dark.')}</Hint>
@@ -682,7 +674,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       <Hint>{t('With their messages, → and ← open and fold a conversation.')}</Hint>
 
       <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
-      <Hint>{t('All accounts’ folders together.')}</Hint>
     </div>
   )
 }

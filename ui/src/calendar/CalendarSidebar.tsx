@@ -6,7 +6,7 @@ import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
-import { listColor, listGroups, ownName } from '../tasks/tasks'
+import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './Calendars'
 
 /** Subscriptions' group among what `collapsed` keeps folded away; each account's is its ID. */
@@ -76,7 +76,7 @@ export function CalendarSidebar({
   }
   const group = (id: string, name: string, list: CalendarInfo[], badge?: ReactNode, lists: TaskList[] = []) =>
     list.length + lists.length > 0 && (
-      <NavGroup key={id} name={name} badge={badge} open={!collapsed.includes(id)} onToggle={() => onCollapse(id)}>
+      <NavGroup key={id} name={name} badge={badge} open={!collapsed.includes(id)} flat={!list.length && soleList({ name, lists })} onToggle={() => onCollapse(id)}>
         {list.map(row)}
         {lists.map(taskRow)}
       </NavGroup>

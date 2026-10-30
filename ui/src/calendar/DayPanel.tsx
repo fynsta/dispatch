@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Account, CalendarInfo } from '../api'
-import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
+import { addDays, HOUR, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -12,8 +12,6 @@ import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
-
-const HOUR = 48
 
 /**
  * A day of the calendars beside the mail, where the person panel otherwise is: today, or the day of the invitation being

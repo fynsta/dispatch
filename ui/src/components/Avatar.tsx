@@ -1,8 +1,13 @@
 import { useState, type CSSProperties } from 'react'
 import { displayName, pictureUrl, type Person } from '../api'
 
-/** A hue of its own for a person or a domain, from its address or name. */
-export const hueFor = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+/** A hue of its own for a person or a domain, from its address or name, mixed so addresses that end alike (`@test.local`) still differ. */
+export const hueFor = (text: string) => {
+  let h = 0x811c9dc5
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  return ((h ^ (h >>> 12)) >>> 0) % 360
+}
 
 /** Up to two initials: of a name's words, or of the parts of an address's name, as jane.doe@ is JD. */
 export const initialsOf = (name: string) =>

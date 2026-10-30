@@ -94,8 +94,8 @@
     --accent-fg: #0d1520;
     --accent-ring: rgba(140, 173, 248, 0.28);
     --star: #f2c14e;
-    --avatar-saturation: 28%;
-    --avatar-lightness: 30%;
+    --avatar-saturation: 40%;
+    --avatar-lightness: 28%;
     --avatar-fg: #e6ebee;
     --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
     color-scheme: dark;
@@ -121,8 +121,8 @@
   --accent-fg: #0d1520;
   --accent-ring: rgba(140, 173, 248, 0.28);
   --star: #f2c14e;
-  --avatar-saturation: 28%;
-  --avatar-lightness: 30%;
+  --avatar-saturation: 40%;
+  --avatar-lightness: 28%;
   --avatar-fg: #e6ebee;
   --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
   color-scheme: dark;
@@ -446,6 +446,10 @@ kbd {
 .top[data-crowded='1'] .optional,
 .top[data-crowded='2'] :is(.optional, .dispensable),
 .top[data-crowded='3'] :is(.optional, .dispensable, .occasional) {
+  display: none;
+}
+
+.top:not([data-more]) .top-more {
   display: none;
 }
 

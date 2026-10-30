@@ -108,7 +108,6 @@ export default {
   Theme: 'Design',
   Light: 'Hell',
   Dark: 'Dunkel',
-  'System follows macOS as it changes between light and dark.': 'System folgt macOS, wenn es zwischen hell und dunkel wechselt.',
   'Turn HTML mail dark in the dark theme': 'HTML-E-Mails im dunklen Design abdunkeln',
   'Either way, the sun or moon at a message’s top right switches between its own colors and dark.':
     'So oder so wechselt die Sonne oder der Mond oben rechts in einer E-Mail zwischen ihren Farben und dunkel.',
@@ -126,7 +125,6 @@ export default {
   'Below the list': 'Unter der Liste',
   'Where both don’t fit, mail replaces the list.': 'Wo beides nicht passt, ersetzt die E-Mail die Liste.',
   'All accounts in the sidebar': 'Alle Konten in der Seitenleiste',
-  'All accounts’ folders together.': 'Die Ordner aller Konten zusammen.',
   Calendar: 'Kalender',
   'Manage calendars': 'Kalender verwalten',
   People: 'Personen',
@@ -138,9 +136,6 @@ export default {
     'Es läuft kein Schlüsselbund, deshalb kann jeder, der deine Dateien lesen kann, deine Passwörter und Schlüssel nutzen. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',
   Taskbar: 'Taskleiste',
   Launcher: 'Starter',
-  'System follows Windows as it changes between light and dark.': 'System folgt Windows, wenn es zwischen hell und dunkel wechselt.',
-  'System follows your desktop as it changes between light and dark.':
-    'System folgt deiner Arbeitsumgebung, wenn sie zwischen hell und dunkel wechselt.',
   'Dispatch server': 'Dispatch-Server',
   // Tasks.
   'Tasks due today': 'Heute fällige Aufgaben',

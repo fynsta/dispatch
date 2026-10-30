@@ -316,14 +316,19 @@
   text-overflow: ellipsis;
 }
 
+/* Unread, the sender leads, the subject a weight lighter; read, both step back. */
 .unread .sender,
 .unread .subject {
   color: var(--fg);
   font-weight: 600;
 }
 
+.unread .subject {
+  font-weight: 500;
+}
+
 .sender {
-  color: var(--fg);
+  color: var(--muted);
 }
 
 .line {
@@ -337,7 +342,7 @@
 .subject {
   flex: none;
   max-width: 60%;
-  color: var(--fg);
+  color: var(--muted);
 }
 
 /* Whom the mail a forward passes on is from, after the subject. */

@@ -53,6 +53,7 @@ import Source from './de/Source'
 import Splits from './de/Splits'
 import Subscribe from './de/Subscribe'
 import Toolbar from './de/Toolbar'
+import More from './de/More'
 import TaskLists from './de/TaskLists'
 import TasksView from './de/TasksView'
 import Tour from './de/Tour'
@@ -128,6 +129,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Splits: Splits,
   Subscribe: Subscribe,
   Toolbar: Toolbar,
+  More: More,
   TaskLists: TaskLists,
   TasksView: TasksView,
   Tour: Tour,

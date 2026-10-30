@@ -19,7 +19,7 @@ import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
 import type { Thread } from '../mail/threads'
-import { Action, fitting, PickAll } from '../mail/Toolbar'
+import { Action, fitting, HeadMore, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { labelsOn } from './shared'
 import { sectionBadges } from './badges'
@@ -297,6 +297,7 @@ function headerTools(scope: AppLayoutScope) {
             <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
+          <HeadMore />
           <button className="compose" title={titled(fresh.label, k(fresh.key))} aria-label={fresh.label} onClick={fresh.run}>
             {fresh.icon}
             <span className="dispensable">{fresh.label}</span>
@@ -521,6 +522,7 @@ function sidePanels(scope: AppLayoutScope) {
             onSearch={people.searchWith}
             onAllowed={people.askAgain}
             onMenu={(at) => people.openPersonMenu(shownPerson, at)}
+            onClose={people.hidePerson}
             onOpen={people.openPersonRow}
             onCopy={people.copyAddress}
             onQuickLook={desktop.quickLook ? people.quickLookPersonFile : undefined}

@@ -280,6 +280,12 @@ export function usePeople({
     else setPersonOver(true)
   }
 
+  /** The panel's own close: hides it, wherever it shows. */
+  function hidePerson() {
+    if (personOver) return (setPersonOver(false), setPersonRow(null))
+    savePerson({ hidden: true })
+  }
+
   /** [ and ]: the previous or next person in the conversation. */
   function stepPerson(delta: number) {
     if (peopleHere.length < 2) return
@@ -790,6 +796,7 @@ export function usePeople({
     savePerson,
     askAgain: () => setAskedAgain((n) => n + 1),
     togglePerson,
+    hidePerson,
     stepPerson,
     intoPerson,
     writeToPerson,

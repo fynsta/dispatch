@@ -511,7 +511,7 @@ export const TasksView = forwardRef<
       )}
       {chosen.length > 0 && !(shut && !marked.size) && (
         <HeadActions label={t('Task')}>
-          <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} onClose={() => (marked.size ? setMarked(new Set()) : setShut(true))} />
+          <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} onClear={marked.size ? () => setMarked(new Set()) : undefined} />
         </HeadActions>
       )}
       {!data ? (
@@ -585,7 +585,7 @@ export const TasksView = forwardRef<
             {chosen.length > 1 ? (
               <Picked tasks={chosen} />
             ) : (
-              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} />
+              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} onClose={() => setShut(true)} />
             )}
           </div>
         </div>

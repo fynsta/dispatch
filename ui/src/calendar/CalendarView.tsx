@@ -459,13 +459,21 @@ export const CalendarView = forwardRef<
             <ChevronRight size={16} />
           </button>
         </div>
-        <div className="segmented" role="group" aria-label={t('View')}>
+        <div className="segmented occasional" role="group" aria-label={t('View')}>
           {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
             <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
               {t(MODES[m])}
             </button>
           ))}
         </div>
+        {/* Where the head has no room for the row of views, the one shown, as a menu. */}
+        <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
+          {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
+            <option key={m} value={m}>
+              {t(MODES[m])}
+            </option>
+          ))}
+        </select>
       </SectionHead>
       {error && <p className="error">{error}</p>}
       {!calendars.length ? (
@@ -534,7 +542,7 @@ export const CalendarView = forwardRef<
                 {days.map((day) => (
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
-                    <span className="date">{day.getDate()}</span>
+                    <span className="week-day-date">{day.getDate()}</span>
                     <AllDay
                       day={day}
                       occurrences={list}

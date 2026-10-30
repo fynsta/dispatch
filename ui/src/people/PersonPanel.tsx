@@ -1,4 +1,4 @@
-import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, UserPen, Users } from 'lucide-react'
+import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, UserPen, Users, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { withAll } from './Contacts'
 import { AllowAccess } from '../settings/Access'
@@ -60,6 +60,8 @@ type Props = {
   onQuickLook?: (file: PersonFile) => void
   /** A click on their picture or name, a right-click on them, or …: what can be done with them, at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
+  /** Hides the panel beside the mail. */
+  onClose?: () => void
   /** A message to one of their addresses but the one shown. */
   onWriteTo?: (address: string) => void
   /** Done, for their message that waits for your answer, as E is in Mail. */
@@ -72,7 +74,7 @@ type Props = {
 }
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onAllowed, onWriteTo, onDone, onEdit, editor, children }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
@@ -124,6 +126,11 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         {onMenu && !always && (
           <button className="icon" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
             <Ellipsis size={16} />
+          </button>
+        )}
+        {onClose && !always && (
+          <button className="icon" title={titled(t('Hide person'), key('person-panel'))} aria-label={t('Hide person')} onClick={onClose}>
+            <X size={16} />
           </button>
         )}
       </div>

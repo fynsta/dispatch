@@ -7,7 +7,7 @@ import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
-import { dueCount, groupsOf, listColor, listGroups, listName, ownName, TASK_MODES, topLevel, type TaskMode } from './tasks'
+import { dueCount, groupsOf, listColor, listGroups, listName, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './TasksView'
 
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
@@ -89,7 +89,7 @@ export function TasksSidebar({
       ))}
       <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} />
       {listGroups(lists, accounts).map((g) => (
-        <NavGroup key={g.id} name={g.name} badge={g.account && <AccountBadge account={g.account} />} open={!collapsed.includes(g.id)} onToggle={() => onCollapse(g.id)}>
+        <NavGroup key={g.id} name={g.name} badge={g.account && <AccountBadge account={g.account} />} open={!collapsed.includes(g.id)} flat={soleList(g)} onToggle={() => onCollapse(g.id)}>
           {g.lists.map((list) => {
             const name = ownName(list)
             const dot = <ColorDot color={listColor(list, accounts)} />
