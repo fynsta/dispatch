@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from '../api'
 import { setLanguage } from '../i18n'
-import { Keys, keymapOf, type Keymap } from '../keys'
+import type { Keymap } from '../../../server/keys.js'
+import { Keys, keymapOf } from '../keys'
 import { AdvancedSettings, findSettings, GeneralSettings, SettingsWindow } from './Settings'
 
 describe('Settings search', () => {

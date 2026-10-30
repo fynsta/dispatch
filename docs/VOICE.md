@@ -292,7 +292,7 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 | Commands and language | | | `spoken.ts` (the commands in both languages, `languageOf`, `fitted`, `commandEdit`, `namesIn`); not `dictation.ts`, which a Mac's disk can't tell from `Dictation.tsx` |
 | The ⌘J lines | | | `Ai.tsx` (`WriteBar`, `ConversationAsk`, `AskMail`, with `useSpokenLine`) |
 | Tidy up | | `write.js`: `tidy` | `Composer.tsx` (`tidy`) |
-| Reply by voice | | | `keys.ts` (`dictate-reply`, `⌘D`, in `reading`), `app/shortcuts.ts` (`shortcut`), `app/commands.tsx` (the palette's commands) |
+| Reply by voice | | | `server/keys.js` (`dictate-reply`, `⌘D`, in `reading`), `app/shortcuts.ts` (`shortcut`), `app/commands.tsx` (the palette's commands) |
 | Settings | | `accounts.js` (`settings.voice`) | `DictationSettings` in `Dictation.tsx`, in `Writing.tsx` |
 | Packaging | `scripts/package.sh` (the helper, `assets/Info.plist` with the two strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
 | Words | | | `locales/de/Dictation.ts`, `locales/de/voice.ts`, and the other files' tables. macOS's two questions are in English only: electron-packager writes no `InfoPlist.strings` |

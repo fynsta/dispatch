@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ariaKey, asCommand, clashes, DEFAULT_KEYMAP, keymapOf, keyOf, lookup, refused, shown, SHORTCUTS } from './keys'
+import { clashes, lookup, SHORTCUTS } from '../../server/keys.js'
+import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -165,9 +166,10 @@ describe('off the Mac', () => {
     Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })
     try {
       const keys = await import('./keys')
-      expect(keys.DEFAULT_KEYMAP.sidebar).toEqual(['⇧⌘S'])
-      expect(keys.SHORTCUTS.flatMap((s) => s.keys).filter((key) => keys.refused(key))).toEqual([])
-      for (const s of keys.SHORTCUTS) for (const key of s.keys) expect(keys.clashes(keys.DEFAULT_KEYMAP, s.id, key)).toEqual([])
+      expect([keys.DEFAULT_KEYMAP.sidebar, keys.DEFAULT_KEYMAP['save-attachments']]).toEqual([['⇧⌘S'], []])
+      const defaults = Object.entries(keys.DEFAULT_KEYMAP)
+      expect(defaults.flatMap(([, ks]) => ks).filter((key) => keys.refused(key))).toEqual([])
+      for (const [id, ks] of defaults) for (const key of ks) expect(clashes(keys.DEFAULT_KEYMAP, id, key)).toEqual([])
       expect(keys.refused('⌥F4')).toBe('Alt+F4 is the system’s')
       expect(keys.refused('⌘Q')).toBe('Ctrl+Q is the system’s')
     } finally {

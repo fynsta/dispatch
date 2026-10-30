@@ -611,7 +611,7 @@ export function usePeople({
     showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: list.map((p) => formatPerson({ name: people[p.address!]?.name || p.name, address: p.address! })).join(', ') } })
   }
 
-  /** People's shortcuts, by their IDs in keys.ts: up and down the list, what to do with the one picked, and its search. */
+  /** People's shortcuts, by their IDs in server/keys.js: up and down the list, what to do with the one picked, and its search. */
   function actContacts(id: string): boolean {
     switch (id) {
       case 'people-next':

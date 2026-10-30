@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Keys, keymapOf, SHORTCUTS } from '../keys'
+import { SHORTCUTS } from '../../../server/keys.js'
+import { Keys, keymapOf } from '../keys'
 import { GROUPS, Shortcuts } from './Shortcuts'
 
 describe('Shortcuts', () => {

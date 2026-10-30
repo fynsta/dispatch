@@ -181,7 +181,7 @@ Things that trip drivers up:
 ## Windows and Linux
 
 Dispatch runs on Windows and Linux too: off the Mac, Ctrl is ⌘ (`ui/src/platform.ts`, `keyOf` and `shown` in
-`ui/src/keys.ts`), and `main.js` has the tray, links as arguments and the menu without the app menu. A change that
+`ui/src/keys.ts`), `main.js` has the tray and links as arguments, and `desktop/menu.js` the menu without the app menu. A change that
 shows keys or says "this Mac" goes through `shown` and `here`. To check them from this Mac:
 
 - `.github/workflows/ci.yml` runs the tests and builds the installers on `windows-latest` and `ubuntu-latest` for every

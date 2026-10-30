@@ -98,7 +98,7 @@ export type Settings = {
   /** Who is blocked, by address, with the filters blocks made before had of their own, until they go; see server/mail/block.js. */
   blocked?: Record<string, { accountId: string; id: string }[]>
   appearance?: Appearance
-  /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */
+  /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see server/keys.js. */
   keys?: Record<string, string[]>
   /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
   ai?: AiState

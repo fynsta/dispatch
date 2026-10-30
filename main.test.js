@@ -625,36 +625,36 @@ describe('the menu bar', () => {
     )
     expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
       'About Dispatch': undefined,
-      'Settings…': 'CmdOrCtrl+,',
+      'Settings…': 'Cmd+,',
       'Appearance…': undefined,
       'Signatures, Snippets and Templates…': undefined,
       'Send-as Addresses…': undefined,
-      'New Window': 'CmdOrCtrl+N',
+      'New Window': 'Cmd+N',
       Compose: 'C',
       Search: '/',
-      'Save Search…': 'CmdOrCtrl+S',
+      'Save Search…': 'Cmd+S',
       'Save as PDF…': undefined,
       'Save as .eml…': undefined,
       'Save Conversation as mbox…': undefined,
       'Save All Attachments…': 'Shift+Cmd+S',
-      'Print…': 'CmdOrCtrl+P',
+      'Print…': 'Cmd+P',
       'Import Mail into This Folder…': undefined,
       'Export This Folder as mbox…': undefined,
       'Add Account…': undefined,
-      'Command Palette': 'CmdOrCtrl+K',
+      'Command Palette': 'Cmd+K',
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',
       'Show or Hide Person Panel': 'I',
-      Refresh: 'CmdOrCtrl+R',
+      Refresh: 'Cmd+R',
       'Actual Size': 'CmdOrCtrl+0',
       'Zoom In': 'CmdOrCtrl+Plus',
       'Zoom Out': 'CmdOrCtrl+-',
       'Move to Folder…': 'V',
       'Snooze…': 'H',
       'Mute or Unmute': 'Shift+M',
-      Unsubscribe: 'CmdOrCtrl+U',
+      Unsubscribe: 'Cmd+U',
       'Mark as Spam': '!',
-      'Show Original': 'Alt+CmdOrCtrl+U',
-      'Open in New Window': 'Shift+CmdOrCtrl+O',
+      'Show Original': 'Alt+Cmd+U',
+      'Open in New Window': 'Shift+Cmd+O',
       'Calendar in New Window': undefined,
       'Tasks in New Window': undefined,
       'People in New Window': undefined,
@@ -1131,7 +1131,7 @@ describe('on Windows and Linux', () => {
     expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Check for Updates…', 'separator', 'About Dispatch'])
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
-    expect(items()['Show or Hide Sidebar'].accelerator).toBe('Ctrl+Shift+S')
+    expect([items()['Show or Hide Sidebar'].accelerator, items()['Save All Attachments…'].accelerator]).toEqual(['Shift+Ctrl+S', undefined])
     // ⌘ is Ctrl there, and ⌃ the Windows key.
     fake.options.desktop.keys({ search: ['⌥⌘F'], refresh: ['⌃R'] })
     expect([items().Search.accelerator, items().Refresh.accelerator]).toEqual(['Alt+Ctrl+F', 'Super+R'])

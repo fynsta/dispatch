@@ -1,6 +1,7 @@
 import { Fragment, useContext } from 'react'
 import { phrase, t } from '../i18n'
-import { Keys, shown, type Keymap } from '../keys'
+import type { Keymap } from '../../../server/keys.js'
+import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 
 /** A line of the sheet: the shortcuts it shows the keys of, by ID (see keys.ts), or keys that never change, and what they do. */

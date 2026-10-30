@@ -657,7 +657,7 @@ function Main() {
   })
   const { showLabel, dismissWarning, goTo, openSearch, openEvent, closeSearch, short, cycleInbox } = nav
 
-  /** Runs a shortcut, by its ID in keys.ts; returns whether it was one here. One the palette has runs as it would. */
+  /** Runs a shortcut, by its ID in server/keys.js; returns whether it was one here. One the palette has runs as it would. */
   function runShortcut(id: string): boolean {
     return shortcut(id, {
       calendarOpen, calendarView, tasksOpen, tasksView, goTo, besideList, open, closeSearch, undoLast, answering,

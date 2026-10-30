@@ -165,7 +165,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
 | Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
 | Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
 | One-line entry | | `parseTask` beside `parseEvent` in `times.ts` |
-| Keys | | `keys.ts`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |
+| Keys | | `server/keys.js`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |
 | Reminders | `due` in `tasks.js` | `remind` in `main.js` |
 
 ## Testing

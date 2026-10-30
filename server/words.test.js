@@ -26,14 +26,14 @@ describe('words', () => {
   })
 
   // What main.js, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.js speaks to the
-  // people who book, in their browser's language, from a table of its own.
+  // people who book, in their browser's language, from a table of its own, and keys.js's shortcuts are named by the window alone.
   const SOURCES = [
     ['main.js', readFileSync(new URL('../main.js', import.meta.url), 'utf8')],
     ...readdirSync(new URL('../desktop', import.meta.url)).map((file) => [`desktop/${file}`, readFileSync(new URL(`../desktop/${file}`, import.meta.url), 'utf8')]),
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('.', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
-      .filter((file) => file.endsWith('.js') && !/\.test\.js$|(^|\/)(words|bookpage|rolldown\.config)\.js$|^trust\/data\//.test(file))
+      .filter((file) => file.endsWith('.js') && !/\.test\.js$|(^|\/)(words|bookpage|rolldown\.config)\.js$|^keys\.js$|^trust\/data\//.test(file))
       .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
@@ -55,7 +55,7 @@ describe('words', () => {
 
   // Windows and Linux have no Dock: the Window menu there, which macOS's German names for it, says its own.
   it('names the Dock only in the Mac’s menu', () => {
-    const offMac = SOURCES[0][1].match(/\n\s*: \[standard\('minimize', '([^']+)'\)/)?.[1]
+    const offMac = new Map(SOURCES).get('desktop/menu.js').match(/\n\s*: \[standard\('minimize', '([^']+)'\)/)?.[1]
     expect(offMac).toBeDefined()
     setLanguage('de')
     expect(t(offMac)).not.toMatch(/Dock/)

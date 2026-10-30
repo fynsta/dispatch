@@ -9,7 +9,8 @@ import { isPicture } from './server/feeds/feeds.js'
 import { startServer } from './server/index.js'
 import { safeName } from './server/mail/save-files.js'
 import { createUpdates } from './server/updates.js'
-import { language, setLanguage, t } from './server/words.js'
+import { setLanguage, t } from './server/words.js'
+import { menuBar } from './desktop/menu.js'
 import { notifier } from './desktop/notify.js'
 import { pdf, print, printToFolder } from './desktop/print.js'
 
@@ -30,6 +31,7 @@ let server
 // A link that launched Dispatch comes before the server is up, and is opened once it is.
 let launchedBy = null
 const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
+const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates })
 
 // Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes, and on Windows and Linux
 // by what its installer registers (package.json's `build`); it becomes the default only when asked to, from ⌘K, since
@@ -136,15 +138,6 @@ function sized(window) {
 }
 
 /**
- * The menu bar is given only keys with ⌘ or ⌃. macOS lights up a menu's title for each key that matches one of its
- * items, and a letter typed into a field reaches the menu after the page, so typing "hi" flashed View and Message.
- * Elsewhere the menu takes only its own keys, and Alt alone shows it.
- */
-function menuKeysNeedCommand(window) {
-  if (mac) window.webContents.on('before-input-event', (event, input) => window.webContents.setIgnoreMenuShortcuts(!input.meta && !input.control))
-}
-
-/**
  * A main window, known to the server by `id`. Beside another, it opens a little lower and to the right of the one in
  * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
  * sidebar, as large as suits it: a conversation as a page to read, the calendar, Tasks and People wider. `told` when the
@@ -168,7 +161,7 @@ function openWindow({ id = randomUUID(), link, told = false } = {}) {
   keepLinksOut(window)
   offerSpelling(window)
   sized(window)
-  menuKeysNeedCommand(window)
+  menu.takeKeysFrom(window)
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
@@ -259,7 +252,7 @@ function openDraft(id) {
   keepLinksOut(window)
   offerSpelling(window)
   sized(window)
-  menuKeysNeedCommand(window)
+  menu.takeKeysFrom(window)
   window.on('close', (event) => {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()
@@ -275,163 +268,6 @@ function closeDraft(id) {
   const window = drafts.get(id)
   drafts.delete(id)
   if (window && !window.isDestroyed()) window.destroy()
-}
-
-// The keys given other shortcuts in Settings → Shortcuts, by shortcut, as the UI keeps them; see ui/src/keys.ts.
-let keys = {}
-
-/**
- * A key as the UI writes it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as "G I" has
- * none. Off the Mac ⌘ is Ctrl and ⌃ the Windows or Super key, as the UI takes them there.
- */
-function acceleratorOf(key) {
-  if (!key || key.includes(' ')) return undefined
-  const words = { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }
-  const named = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }
-  const mods = /^[⌃⌥⇧⌘]*/.exec(key)[0]
-  const rest = key.slice(mods.length)
-  return [...[...mods].map((m) => words[m]), named[rest] ?? rest].join('+')
-}
-
-/**
- * The menu bar: the standard App, Edit and Window menus, and Dispatch's own commands, which the window runs as its
- * palette would. The window sees every key first and handles its own, so a shortcut that reaches the menu is one it
- * left alone, such as C typed into the composer: only a click on the item runs the command. The menu's own keys, such
- * as ⌘R for Refresh, are ones the window never handles, and run it either way, as long as they have ⌘ or ⌃. Each item
- * shows the key of its shortcut, `accelerator` unless Settings → Shortcuts gave it others. Windows and Linux would take
- * the keys before the window does, C from the composer among them, so there an item only shows the window's keys.
- *
- * On a Mac the settings are in the app menu; elsewhere, in File, with Quit, and About is in Help.
- */
-function setMenu() {
-  const separator = { type: 'separator' }
-  const command = (label, id, accelerator, own = false, run = () => show({ type: 'command', id })) => {
-    const key = id in keys ? acceleratorOf(keys[id].find((k) => !k.includes(' '))) : accelerator
-    const commanded = /Cmd|Ctrl|Super/.test(key ?? '')
-    const click = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || run()
-    return { label, accelerator: key, ...(!mac && { registerAccelerator: own }), click }
-  }
-  // A window opened here, without one in front to ask: another main window, or one at Calendar, Tasks or People.
-  const opening = (label, id, accelerator, link) => command(label, id, accelerator, false, () => openWindow({ link }).focus())
-  const newWindows = [
-    opening(t('New Window'), 'window-new', 'CmdOrCtrl+N'),
-    command(t('Open in New Window'), 'window-open', 'Shift+CmdOrCtrl+O'),
-    separator,
-    opening(t('Calendar in New Window'), 'window-calendar', undefined, 'dispatch://calendar'),
-    opening(t('Tasks in New Window'), 'window-tasks', undefined, 'dispatch://tasks'),
-    opening(t('People in New Window'), 'window-people', undefined, 'dispatch://people'),
-  ]
-  // Electron names the standard items in English whatever the language, so in another they are named here.
-  const english = language() === 'en'
-  const standard = (role, label, submenu) => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
-  const settings = [
-    command(t('Settings…'), 'settings', 'CmdOrCtrl+,'),
-    command(t('Appearance…'), 'appearance'),
-    command(t('Signatures, Snippets and Templates…'), 'writing'),
-    command(t('Send-as Addresses…'), 'identities'),
-  ]
-  const file = [
-    newWindows[0],
-    command(t('Compose'), 'compose', 'C'),
-    command(t('Search'), 'search', '/'),
-    command(t('Save Search…'), 'save-search', 'CmdOrCtrl+S'),
-    separator,
-    command(t('Save as PDF…'), 'save-pdf'),
-    command(t('Save as .eml…'), 'save-eml'),
-    command(t('Save Conversation as mbox…'), 'save-mbox'),
-    // ⇧⌘S is the sidebar's on Windows and Linux, so there Save all has no key unless Settings → Shortcuts gives it one.
-    command(t('Save All Attachments…'), 'save-attachments', mac ? 'Shift+Cmd+S' : undefined),
-    command(t('Print…'), 'print', 'CmdOrCtrl+P'),
-    separator,
-    command(t('Import Mail into This Folder…'), 'import-mail'),
-    command(t('Export This Folder as mbox…'), 'export-folder'),
-    separator,
-    command(t('Add Account…'), 'add-account'),
-    separator,
-  ]
-  const edit = [
-    standard('undo', 'Undo'),
-    standard('redo', 'Redo'),
-    separator,
-    standard('cut', 'Cut'),
-    standard('copy', 'Copy'),
-    standard('paste', 'Paste'),
-    standard('pasteAndMatchStyle', 'Paste and Match Style'),
-    standard('delete', 'Delete'),
-    standard('selectAll', 'Select All'),
-  ]
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      ...(mac
-        ? [
-            {
-              role: 'appMenu',
-              submenu: [
-                command(t('About {name}', { name: app.name }), 'about'),
-                separator,
-                ...settings,
-                separator,
-                standard('services', 'Services'),
-                separator,
-                standard('hide', 'Hide {name}'),
-                standard('hideOthers', 'Hide Others'),
-                standard('unhide', 'Show All'),
-                separator,
-                standard('quit', 'Quit {name}'),
-              ],
-            },
-            { label: t('File'), submenu: [...file, standard('close', 'Close Window')] },
-          ]
-        : [{ label: t('File'), submenu: [...file, ...settings, separator, standard('close', 'Close Window'), standard('quit', 'Quit {name}')] }]),
-      standard('editMenu', 'Edit', [
-        ...edit,
-        // Speaking is the Mac's.
-        ...(mac ? [separator, { label: t('Speech'), submenu: [standard('startSpeaking', 'Start Speaking'), standard('stopSpeaking', 'Stop Speaking')] }] : []),
-      ]),
-      {
-        label: t('View'),
-        submenu: [
-          command(t('Command Palette'), 'palette', 'CmdOrCtrl+K'),
-          command(t('Show or Hide Sidebar'), 'sidebar', mac ? 'Ctrl+Cmd+S' : 'Ctrl+Shift+S'),
-          command(t('Show or Hide Person Panel'), 'person-panel', 'I'),
-          separator,
-          command(t('Refresh'), 'refresh', 'CmdOrCtrl+R', true),
-          separator,
-          // ⌘+ is ⇧⌘= where + is over =, so ⌘= zooms in too, unseen in the menu, as in Safari. Unseen, it still needs a
-          // label: Electron throws for an item without one, and Dispatch would never open.
-          { label: t('Actual Size'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
-          { label: t('Zoom In'), accelerator: 'CmdOrCtrl+Plus', click: () => zoomBy(1) },
-          { label: t('Zoom In'), accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
-          { label: t('Zoom Out'), accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-1) },
-          separator,
-          standard('togglefullscreen', 'Toggle Full Screen'),
-        ],
-      },
-      {
-        label: t('Message'),
-        submenu: [
-          command(t('Move to Folder…'), 'move', 'V'),
-          command(t('Snooze…'), 'snooze', 'H'),
-          command(t('Mute or Unmute'), 'mute', 'Shift+M'),
-          separator,
-          command(t('Unsubscribe'), 'unsubscribe', 'CmdOrCtrl+U'),
-          command(t('Mark as Spam'), 'spam', '!'),
-          separator,
-          command(t('Show Original'), 'source', 'Alt+CmdOrCtrl+U'),
-        ],
-      },
-      // Its own items, in every language, with macOS's list of the windows below them. Off the Mac, Minimize has German of
-      // its own, as macOS's names the Dock.
-      {
-        ...standard('windowMenu', 'Window'),
-        submenu: mac
-          ? [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, ...newWindows.slice(1), separator, standard('front', 'Bring All to Front')]
-          : [standard('minimize', 'Minimize Window'), separator, ...newWindows.slice(1)],
-      },
-      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), command(t('Report a Bug…'), 'report-bug'), ...(updates ? [{ label: t('Check for Updates…'), click: () => updates.check({ manual: true }) }] : []), ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')])] },
-    ]),
-  )
-  setTrayMenu()
 }
 
 /**
@@ -621,9 +457,9 @@ app.whenReady().then(async () => {
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
           updates,
-          keys: (changed) => ((keys = changed ?? {}), setMenu()),
+          keys: menu.keys,
           // The language Settings → General picks, or the system's, which the menu and notifications speak.
-          language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), setMenu()),
+          language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), setTrayMenu()),
           print,
           pdf,
           chooseFolder,
@@ -651,7 +487,7 @@ app.whenReady().then(async () => {
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
     return
   }
-  setMenu()
+  menu.set()
   updates?.start()
   if (!mac) keepInTray()
   show(launchedBy)
