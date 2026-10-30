@@ -18,7 +18,9 @@ export default defineConfig({
   root: 'ui',
   base: './',
   plugins: [react(), buildInfo()],
-  build: { outDir: '../dist/ui', emptyOutDir: true },
+  // One chunk on purpose: the window loads it from disk, where splitting would only add loading states. The limit
+  // still warns if it grows well past today's 1.6 MB.
+  build: { outDir: '../dist/ui', emptyOutDir: true, chunkSizeWarningLimit: 2500 },
   // In development the UI runs here and the headless backend (npm run backend) on 4517.
   server: { port: 5173, proxy: { '/api': 'http://127.0.0.1:4517', '/source': 'http://127.0.0.1:4517' } },
 })
