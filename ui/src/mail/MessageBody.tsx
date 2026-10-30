@@ -574,8 +574,9 @@ export const frameStyle = (dark: boolean, size: number) => {
   body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
   /* The padding inside a body as wide as the frame, as Postmark's width: 100% !important makes it, rather than beside it. */
   body { box-sizing: border-box; }
-  /* Mail sized to its frame would grow the frame it is measured by, without end. */
-  html, body { height: auto !important; min-height: 0 !important; }
+  /* Mail sized to its frame would grow the frame it is measured by, without end. :root outranks the mail's own
+     html, body { height: 100% !important }, which comes after. */
+  :root, :root > body { height: auto !important; min-height: 0 !important; }
   /* The frame is as tall as the mail: scrolling up and down is the reader's, which a frame able to would take from it. */
   html { overflow-y: hidden !important; }
   img, video { max-width: 100%; height: auto; }

@@ -1,0 +1,20 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Flat Alerts <alerts@test.local>",
+      "subject": "12 new flats for your search",
+      "html": "<!DOCTYPE html><html><head><style>html, body { margin: 0 auto !important; padding: 0 !important; height: 100% !important; width: 100% !important; }</style></head><body style=\"margin: 0; overflow-x: hidden\"><table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;margin:0 auto;background:#fff\"><tr><td style=\"padding:24px;font-size:20px\"><b>12 new flats for your search</b></td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>1 room flat, 40 m²</b><br>900 € cold rent · Mitte<br>Balcony, fitted kitchen, available from 1. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>2 room flat, 47 m²</b><br>985 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 2. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>3 room flat, 54 m²</b><br>1070 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 3. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>4 room flat, 61 m²</b><br>1155 € cold rent · Sachsenhausen<br>Balcony, fitted kitchen, available from 4. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>5 room flat, 68 m²</b><br>1240 € cold rent · Mitte<br>Balcony, fitted kitchen, available from 5. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>6 room flat, 75 m²</b><br>1325 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 6. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>7 room flat, 82 m²</b><br>1410 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 7. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>8 room flat, 89 m²</b><br>1495 € cold rent · Sachsenhausen<br>Balcony, fitted kitchen, available from 8. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>9 room flat, 96 m²</b><br>1580 € cold rent · Mitte<br>Balcony, fitted kitchen, available from 9. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>10 room flat, 103 m²</b><br>1665 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 10. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>11 room flat, 110 m²</b><br>1750 € cold rent · Nordend<br>Balcony, fitted kitchen, available from 11. December.</td></tr><tr><td style=\"padding:16px 24px;border-bottom:1px solid #ddd\"><b>12 room flat, 117 m²</b><br>1835 € cold rent · Sachsenhausen<br>Balcony, fitted kitchen, available from 12. December.</td></tr><tr><td style=\"padding:24px;color:#777\">You get this alert because you saved a search. Last line of the mail.</td></tr></table></body></html>",
+      "minutesAgo": 30
+    }
+  ]
+}
