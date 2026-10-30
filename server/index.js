@@ -326,7 +326,7 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
         .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
       return
     }
-    // What the server refused: the folders it named as the server has them, and its folder list.
+    // What the server refused, or was called off: the folders it named as the server has them, and its folder list.
     if (event.type === 'refused') {
       const account = listAccounts().find((a) => a.id === event.accountId)
       if (!account) return

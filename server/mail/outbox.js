@@ -110,7 +110,8 @@ export const holding = (accountId) => reach.isDown(accountId) || waits(accountId
  * Starts trying offline accounts again, and doing what waits once they answer; `onEvent` hears { type: 'outbox' } when
  * what waits changes or an account goes offline or comes back, { type: 'mail', accountId } once its copy has changed,
  * { type: 'folders', accountId, moved } once its folder list has (`moved`, [{ from, to }], once the server renamed or
- * deleted them), { type: 'refused', accountId, folders } with the folders to sync again after a refusal, and
+ * deleted them), { type: 'refused', accountId, folders } with the folders to sync again after a refusal or what
+ * was called off, and
  * { type: 'notice', text } of what was done or could not be.
  */
 export function start(onEvent) {
@@ -328,6 +329,8 @@ export function cancel(id) {
   if (!action || action.wake || accounts.doing(action.accountId) === id) return null
   update((list) => list.filter((a) => a.id !== id))
   const back = putBackInCopy(action)
+  const folders = takenOut(action)
+  if (folders.length) emit({ type: 'refused', accountId: action.accountId, folders })
   log.info('outbox: called off', { account: action.accountId, kind: action.kind })
   told(action)
   return back
@@ -360,7 +363,6 @@ function putBackInCopy(action) {
     const waiting = kept().filter((a) => a.kind === 'flag' && a.accountId === accountId && a.folder === action.folder && a.flag === action.flag)
     for (const uid of action.uids) cache.setFlag(accountId, action.folder, [uid], action.flag, waiting.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
   }
-  // Messages a label taken off took out of its folder come back with the folder's next sync.
   if (action.kind === 'label') cache.label(accountId, action.conversations, { add: action.remove, remove: action.add })
   if (action.kind === 'move' && action.destination !== action.folder) {
     const pairs = (kept) => action.messages.filter((m) => Boolean(m.kept) === kept && m.uid != null).map((m) => ({ from: m.uid, to: m.was }))
@@ -375,7 +377,7 @@ function putBackInCopy(action) {
   }
   // On Gmail, every copy of what it changed, as it was before.
   if (action.gmail) gmailCopy.putBack(getAccount(accountId), action.gmail)
-  // A folder's list comes back as it was; a deleted folder's mail comes back with its next sync.
+  // A folder's list comes back as it was.
   if (['make', 'rename', 'delete'].includes(action.kind)) {
     const account = getAccount(accountId)
     const list = mail.keptFolders(account)
@@ -388,8 +390,6 @@ function putBackInCopy(action) {
       mail.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
     }
   }
-  // Trash's messages come back with its next sync.
-  if (action.kind === 'empty') emit({ type: 'refused', accountId, folders: [action.folder] })
   return back
 }
 
@@ -544,7 +544,7 @@ function probe() {
 function refuse(account, action) {
   putBackInCopy(action)
   const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
-  const folders = [...new Set([...pathsOf(action), ...gmail])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cache.folder(account.id, p))
+  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cache.folder(account.id, p))
   emit({ type: 'refused', accountId: account.id, folders, relist: FOLDER_KINDS.includes(action.kind) })
   told(action)
 }
@@ -660,6 +660,17 @@ function pathsOf(action) {
   if (action.kind === 'restore') return [action.move.from, action.move.to]
   if (action.kind === 'make') return [action.path]
   if (action.kind === 'rename') return [action.from, action.to]
+  if (action.kind === 'delete') return action.paths
+  return []
+}
+
+/**
+ * The folders an action took messages out of in the copy, which only the server can give back once it is not done. Their
+ * server never changed, so they are synced again as the server says, which STATUS alone would skip as unchanged.
+ */
+function takenOut(action) {
+  if (action.kind === 'discard' || action.kind === 'empty') return [action.folder]
+  if (action.kind === 'label') return action.remove
   if (action.kind === 'delete') return action.paths
   return []
 }

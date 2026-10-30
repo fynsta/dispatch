@@ -87,6 +87,17 @@ describe('drafts', () => {
     expect(flagFetches()).not.toHaveLength(0)
     expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
   })
+
+  it('brings back one taken out of the copy alone, as a deletion called off, once told to look though STATUS shows nothing', async () => {
+    host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Draft'] })
+    await mail.folders(account)
+    await sync.soon(account, 'Drafts')
+    cache.remove(account.id, 'Drafts', [1])
+    await sync.soon(account, 'Drafts')
+    expect(cache.count(account.id, 'Drafts')).toBe(0)
+    await sync.soon(account, 'Drafts', { heard: true })
+    expect(cache.kept(account.id, 'Drafts', 1).subject).toBe('Re: Your flat')
+  })
 })
 
 describe('a change the server announces, on a host without CONDSTORE', () => {

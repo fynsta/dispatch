@@ -346,6 +346,23 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Delete a draft')
   })
 
+  it('fetches Drafts again when deleting a draft is called off, as the server never changed for a sync to notice', async () => {
+    cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
+    await goOffline()
+    await outbox.discard(account, { folder: 'Drafts', uid: 4 })
+    outbox.cancel(outbox.list().waiting.at(-1).id)
+    expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['Drafts'] })
+  })
+
+  it('fetches a label’s folder again when taking it off is called off, which took the conversation out of it', async () => {
+    cache.put(account.id, 'Work', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
+    await goOffline()
+    await outbox.label(account, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
+    expect(inFolder('Work')).toEqual([])
+    outbox.cancel(outbox.list().waiting.at(-1).id)
+    expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['Work'] })
+  })
+
   it('labels a conversation in the copy, and says what waits', async () => {
     cache.put(account.id, 'INBOX', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
     await goOffline()
