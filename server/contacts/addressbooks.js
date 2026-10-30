@@ -266,66 +266,69 @@ export async function writable() {
   return found
 }
 
-/** Adds someone to the book's first address book that may be written to, then reads it again. */
-/** Makes a group of no one yet in the first address book of `id` that may be written to; returns its ID, as `groups` gives it. */
-export async function newGroup(id, name) {
+/**
+ * Does `work` with the CardDAV book `id`, then reads the book again: also where it failed, as a card changed elsewhere
+ * meanwhile is written only from the ETag it has now.
+ */
+async function writeTo(id, work) {
   const book = cardBooks().find((b) => b.id === id)
   if (!book) throw new Error(t('That address book is no longer there.'))
+  try {
+    return await work(book)
+  } finally {
+    forget(id)
+  }
+}
+
+/** The first address book in a CardDAV book that may be written to. */
+async function writableIn(book) {
   const into = (await contactsOf(book)).books.find((b) => b.writable)
   if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
-  const uid = await carddav.addGroup(book, into.remote, name)
-  forget(id)
-  return groupId(book, { uid })
+  return into
 }
+
+/** Makes a group of no one yet in the first address book of `id` that may be written to; returns its ID, as `groups` gives it. */
+export const newGroup = (id, name) => writeTo(id, async (book) => groupId(book, { uid: await carddav.addGroup(book, (await writableIn(book)).remote, name) }))
 
 /**
  * Puts someone in a group (`add`, { address, name }), adding them to its address book first if they aren't in it, or takes
  * whoever has an address out of it (`remove`).
  */
-export async function changeGroup(id, group, { add, remove }) {
-  const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error(t('That address book is no longer there.'))
-  const { contacts, groups: found } = await contactsOf(book)
-  const target = found.find((g) => groupId(book, g) === group)
-  if (!target) throw new Error(t('That group is no longer there.'))
-  const cards = (address) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
-  if (add) {
-    const address = String(add.address).trim().toLowerCase()
-    const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { address, name: add.name ?? '' }))
-    await carddav.changeGroup(book, target, { add: `urn:uuid:${uid}` })
-  }
-  if (remove) {
-    const address = String(remove).trim().toLowerCase()
-    await carddav.changeGroup(book, target, { remove: [`mailto:${address}`, ...cards(address).map((c) => `urn:uuid:${c.uid}`)] })
-  }
-  forget(id)
-}
+export const changeGroup = (id, group, { add, remove }) =>
+  writeTo(id, async (book) => {
+    const { contacts, groups: found } = await contactsOf(book)
+    const target = found.find((g) => groupId(book, g) === group)
+    if (!target) throw new Error(t('That group is no longer there.'))
+    const cards = (address) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
+    if (add) {
+      const address = String(add.address).trim().toLowerCase()
+      const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { address, name: add.name ?? '' }))
+      await carddav.changeGroup(book, target, { add: `urn:uuid:${uid}` })
+    }
+    if (remove) {
+      const address = String(remove).trim().toLowerCase()
+      await carddav.changeGroup(book, target, { remove: [`mailto:${address}`, ...cards(address).map((c) => `urn:uuid:${c.uid}`)] })
+    }
+  })
 
 /** A group of the book `id`, by its ID, as `groups` gives it, renamed `name` (`rename`) or deleted. */
-export async function changeGroupCard(id, group, { rename }) {
-  const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error(t('That address book is no longer there.'))
-  const target = (await contactsOf(book)).groups.find((g) => groupId(book, g) === group)
-  if (!target) throw new Error(t('That group is no longer there.'))
-  await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
-  forget(id)
-}
+export const changeGroupCard = (id, group, { rename }) =>
+  writeTo(id, async (book) => {
+    const target = (await contactsOf(book)).groups.find((g) => groupId(book, g) === group)
+    if (!target) throw new Error(t('That group is no longer there.'))
+    await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
+  })
 
 /** The card with `address` in the book `id` given its name, organisation, title and addresses, as vcard.js `withContact` writes them. */
-export async function editContact(id, address, fields) {
-  const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error(t('That address book is no longer there.'))
-  const card = (await contactsOf(book)).contacts.find((c) => c.addresses.includes(address))
-  if (!card) throw new Error(t('{name} is no longer in {book}.', { name: address, book: book.name }))
-  await carddav.rewrite(book, card, withContact(card.card, fields))
-  forget(id)
-}
+export const editContact = (id, address, fields) =>
+  writeTo(id, async (book) => {
+    const card = (await contactsOf(book)).contacts.find((c) => c.addresses.includes(address))
+    if (!card) throw new Error(t('{name} is no longer in {book}.', { name: address, book: book.name }))
+    await carddav.rewrite(book, card, withContact(card.card, fields))
+  })
 
-export async function addContact(id, person) {
-  const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error(t('That address book is no longer there.'))
-  const into = (await contactsOf(book)).books.find((b) => b.writable)
-  if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
-  await carddav.add(book, into.remote, person)
-  forget(id)
-}
+/** Adds someone to the book's first address book that may be written to. */
+export const addContact = (id, person) =>
+  writeTo(id, async (book) => {
+    await carddav.add(book, (await writableIn(book)).remote, person)
+  })
