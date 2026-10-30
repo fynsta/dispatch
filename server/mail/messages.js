@@ -5,6 +5,7 @@ import * as cache from './cache.js'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.js'
 import { listIdOf } from './lists.js'
 import * as pgp from '../trust/pgp.js'
+import { originOf } from './forwarded.js'
 import { previewOf } from './preview.js'
 import * as reach from './reach.js'
 import * as smime from '../trust/smime.js'
@@ -58,7 +59,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       bulk: isBulk(account, m),
       // The list it came through, by its List-Id, which a muted list is known by.
       ...withList(m),
-      snippet: await snippet(m),
+      ...(await shown(m)),
       ...(full && {
         cc: m.envelope?.cc ?? [],
         bcc: m.envelope?.bcc ?? [],
@@ -118,7 +119,13 @@ export function zoneIn(headers) {
   return zone === '-0000' ? '' : /^[+-]/.test(zone) ? zone : zone && '+0000'
 }
 
-export const snippet = async (m) => previewOf(await bodyText(m))
+/** The list's line of a message, and for a forward, whom the mail it passes on is from. */
+async function shown(m) {
+  const text = await bodyText(m)
+  const subject = m.envelope?.subject ?? ''
+  const origin = originOf(text, subject)
+  return { snippet: previewOf(text, '', subject), ...(origin && { origin }) }
+}
 
 /**
  * The files a message carries, from its BODYSTRUCTURE: [{ name, size, type }], as the reader lists them, so without

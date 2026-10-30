@@ -10,6 +10,7 @@ export default {
   Draft: 'Entwurf',
   Answered: 'Beantwortet',
   Forwarded: 'Weitergeleitet',
+  'Forwarded from {name}': 'Weitergeleitet von {name}',
   me: 'ich',
   'Show {name}': '{name} einblenden',
   Conversations: 'Unterhaltungen',

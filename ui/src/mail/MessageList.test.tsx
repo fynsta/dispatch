@@ -82,6 +82,13 @@ describe('MessageList', () => {
     expect(row.getByText('Are you free?')).toHaveClass('snippet')
   })
 
+  it('says after the subject whom the mail a forward passes on is from, and reads it out', () => {
+    const { rows } = setup(threadsOf([message({ subject: 'Fwd: Rooms', snippet: 'Can you take this one?', origin: { name: 'Lea Schubert', address: 'lea@example.org' } })]))
+    expect(rows()[0].querySelector('.list-origin')).toHaveTextContent('Lea Schubert')
+    expect(rows()[0].querySelector('.list-origin')).toHaveAttribute('title', 'Forwarded from Lea Schubert')
+    expect(rows()[0].getAttribute('aria-label')).toContain('Fwd: Rooms, Forwarded from Lea Schubert')
+  })
+
   it('shows a conversation by first names, you as me, with how many messages', () => {
     const { rows } = setup(threadsOf(conversation(anna, me, anna)))
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna, me3')

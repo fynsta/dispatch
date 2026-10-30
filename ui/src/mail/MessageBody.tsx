@@ -16,6 +16,7 @@ import { MessageInvite } from '../calendar/Invite'
 import { t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { trimQuote, trimTextQuote } from './quotes'
+import { ForwardedText, markForwards, personOf } from './forwards'
 import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
 import type { Props } from './Reader'
 import { domainOf, hostOf, imagesOn, linkCommands, size } from './reading'
@@ -87,6 +88,8 @@ export function MessageBody({
   onFindMail,
   onShowEvent,
   onAddEvent,
+  onPerson,
+  onPersonMenu,
   onShown,
 }: {
   summary: Summary
@@ -116,6 +119,9 @@ export function MessageBody({
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
   onAddEvent: Props['onAddEvent']
+  /** Who sent the mail a forward passes on, clicked or right-clicked. */
+  onPerson?: Props['onPerson']
+  onPersonMenu?: Props['onPersonMenu']
   /** The mail in a frame is in, for find to look in it. */
   onShown?: () => void
 }) {
@@ -134,6 +140,11 @@ export function MessageBody({
   // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
+  // The mail a forward passes on, as a card; see forwards.tsx.
+  const shownHtml = useMemo(() => {
+    const shown = (!whole && trimmed) || html
+    return shown && (markForwards(shown, message?.subject ?? '', isOwn) ?? shown)
+  }, [html, trimmed, whole])
   // The right-click menu of a file or a link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   // The link the pointer is on, whose address shows at the reader's foot, and one clicked that asks before it opens.
@@ -349,7 +360,7 @@ export function MessageBody({
         </Translation>
       ) : html ? (
         <div className="mail-frame">
-          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onReady={onShown} />
+          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -370,7 +381,7 @@ export function MessageBody({
           onMouseMove={(e) => hover(((e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null)?.href ?? null, e.clientX, e.clientY)}
           onMouseLeave={() => hover(null)}
         >
-          {linkify((!whole && trimmed) || message.text)}
+          <ForwardedText text={(!whole && trimmed) || message.text} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
         </div>
       )}
       {trimmed && !translated && (
@@ -585,6 +596,20 @@ export const frameStyle = (dark: boolean, size: number) => {
   ::highlight(find) { background-color: ${link}38; }
   ::highlight(find-current) { background-color: ${link}80; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
+  /* The mail a forward passes on (forwards.tsx), as styles/forwarded.css shows it in plain text. */
+  .dispatch-forwarded { margin: 1.2em 0 0; border: 1px solid ${line}; border-radius: 8px; background: color-mix(in srgb, ${ink} 2.5%, ${page}); }
+  .dispatch-forwarded:first-child { margin-top: 0; }
+  .dispatch-forwarded .dispatch-forwarded { background: ${page}; }
+  .dispatch-forwarded-head { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-bottom: 1px solid ${line}; font-size: 13px; line-height: 1.45; }
+  .dispatch-forwarded-avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 10.5px; font-weight: 700; background: hsl(var(--hue) ${dark ? '28% 30%' : '55% 88%'}); color: ${ink}; }
+  .dispatch-forwarded-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .dispatch-forwarded-kind { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: ${muted}; }
+  .dispatch-forwarded-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dispatch-forwarded-from { font-weight: 600; color: ${ink}; text-decoration: none; }
+  a.dispatch-forwarded-from:hover { text-decoration: underline; }
+  .dispatch-forwarded-to, .dispatch-forwarded-date { color: ${muted}; }
+  .dispatch-forwarded-date { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .dispatch-forwarded-body { padding: 12px 14px 14px; }
   /* Footnotes, as Substack, Markdown and WordPress mark them: a small raised number in the text, and the notes at the end
      each beside its number, both links to the other (goTo). A sup around a number is undone, as the number raises itself. */
   sup:has(> a[href^="#"]:only-child) { vertical-align: baseline; font-size: 1em; line-height: 0; }
@@ -634,6 +659,8 @@ export function MailFrame({
   onShowImage,
   onOpen,
   onHover,
+  onPerson,
+  onPersonMenu,
   onReady,
 }: {
   html: string
@@ -647,6 +674,9 @@ export function MailFrame({
   onOpen?: (url: string) => boolean
   /** The link the pointer is on, and where the pointer is in the window, or null when it leaves it. */
   onHover?: (url: string | null, x?: number, y?: number, note?: boolean) => void
+  /** The sender of a mail forwarded in it (forwards.tsx), clicked or right-clicked. */
+  onPerson?: Props['onPerson']
+  onPersonMenu?: Props['onPersonMenu']
   /** The mail is in the frame, to be looked in. */
   onReady?: () => void
 }) {
@@ -709,7 +739,8 @@ export function MailFrame({
       const link = target?.closest?.('a[href]:not([href^="#"])') as HTMLAnchorElement | null
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       const at = frame.current!.getBoundingClientRect()
-      if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
+      if (link?.matches('.dispatch-forwarded-from') && onPersonMenu) (e.preventDefault(), onPersonMenu(personOf(link), { x: at.left + e.clientX, y: at.top + e.clientY }))
+      else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
       else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
     }
     // A click on an image left off shows it, unless it is a link, which opens as it would with the image there.
@@ -720,6 +751,7 @@ export function MailFrame({
       const place = target?.closest?.('a[href^="#"]')
       if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
       const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (link?.matches('.dispatch-forwarded-from') && onPerson) return void (e.preventDefault(), onPerson(personOf(link)))
       if (link && onOpen?.(link.href)) return void e.preventDefault()
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage && !link) (e.preventDefault(), onShowImage(image))

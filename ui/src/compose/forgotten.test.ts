@@ -95,7 +95,7 @@ describe('mentionsAttachment', () => {
       expect(reply.text).toContain('schrieb Anna <anna@example.com>:')
       expect(mentionsAttachment(reply.text)).toBe(false)
       const forward = replyDraft('forward', message(), account)
-      expect(forward.text).toContain('Weitergeleitete Nachricht')
+      expect(forward.quote).toContain('Weitergeleitete Nachricht')
       expect(mentionsAttachment(forward.text)).toBe(false)
       expect(mentionsAttachment(`Anbei zur Info.${forward.text}`)).toBe(true)
     } finally {

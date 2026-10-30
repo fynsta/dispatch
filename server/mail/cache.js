@@ -7,6 +7,7 @@ import { fold as folded } from '../fold.js'
 import { dataDir } from '../platform.js'
 import { matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
+import { originOf } from './forwarded.js'
 import { previewOf } from './preview.js'
 import { share } from './cacheGmail.js'
 import { openStore } from '../store.js'
@@ -22,9 +23,20 @@ export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 16
+const VERSION = 17
 // Changes that only add, by the version each makes, made in place so as not to sync all of it again.
-const ADDED = { 16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''" }
+const ADDED = {
+  16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
+  // Forwards kept with their text know whom they pass on mail from at once; the rest as they are fetched again.
+  17: (db) => {
+    db.exec('ALTER TABLE messages ADD COLUMN origin TEXT')
+    const set = db.prepare('UPDATE messages SET origin = ? WHERE rowid = ?')
+    for (const row of db.prepare('SELECT rowid, subject, body FROM messages WHERE body IS NOT NULL').iterate()) {
+      const origin = originOf(row.body, row.subject)
+      if (origin) set.run(JSON.stringify(origin), row.rowid)
+    }
+  },
+}
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -87,6 +99,8 @@ const SCHEMA = `
     -- Gmail's ID of the message, the same in every folder it is in, whose copies there share what is kept of it; empty
     -- where the host gives none, null until fetched.
     email_id TEXT,
+    -- Of a forward, whom the mail it passes on is from, as JSON; null for other mail.
+    origin TEXT,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -278,14 +292,15 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
-       zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id)
+       zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id),
+       origin = coalesce(excluded.origin, origin)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -326,6 +341,7 @@ export function put(accountId, path, records) {
         m.zone ?? null,
         m.replyTo ? JSON.stringify(m.replyTo) : null,
         m.emailId === undefined ? null : (m.emailId ?? ''),
+        m.origin ? JSON.stringify(m.origin) : null,
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -377,12 +393,12 @@ export function dropOld(since) {
 /** Keeps the HTML of messages, `html` mapping UIDs to it, and the page each points to; a message without any keeps ''. */
 export function putHtml(accountId, path, html) {
   if (!db || !html.size) return
-  const sender = db.prepare('SELECT sender, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const sender = db.prepare('SELECT sender, subject, snippet FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const set = db.prepare('UPDATE messages SET html = ?, action = ?, snippet = ? WHERE account = ? AND folder = ? AND uid = ?')
   inTransaction(() => {
     html.forEach((text, uid) => {
       const row = sender.get(accountId, path, uid)
-      if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row.sender), previewOf(row.snippet, text), accountId, path, uid)
+      if (row) set.run(text ? gzipSync(text) : new Uint8Array(), actionText(text, row.sender), previewOf(row.snippet, text, row.subject), accountId, path, uid)
     })
     share(accountId, path, [...html.keys()])
   })
@@ -631,7 +647,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -942,6 +958,7 @@ function summary(row) {
     bulk: Boolean(row.bulk),
     ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,
+    ...(row.origin && { origin: JSON.parse(row.origin) }),
     ...(row.action && { action: JSON.parse(row.action) }),
   }
 }

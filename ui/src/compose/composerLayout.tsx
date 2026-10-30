@@ -43,7 +43,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     setAddress, initial, copies, setCopies, subject, set, spellcheck, writing, running, writeError, write,
     closeWriting, voice, findBar, findField, finding, look, onFindKey, replaced, matches, match, go, openFind,
     closeFind, replaceField, replace, replaceEvery, body, setDraft, d, notice, onBodyKey, found, imageSrc,
-    documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote,
+    documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote, forwarded,
     dark, offered, choice, insert, setChoice, arriving, uploading, cloud, setFileMenu, total, tooLarge, serverSaid,
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
@@ -181,7 +181,14 @@ export function composerLayout(scope: ComposerLayoutScope) {
               area.setSelectionRange(0, 0)
             }}
             after={
-              draft.quote && (
+              forwarded ? (
+                <div className="composer-forwarded">
+                  <MailFrame html={forwarded} remote={false} dark={dark} />
+                  <button className="icon small" aria-label={t('Leave out the forwarded message')} title={t('Leave out the forwarded message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
+                    <X size={12} />
+                  </button>
+                </div>
+              ) : draft.quote && (
                 <div className="quoted">
                   <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
                     <Quote size={14} /> {showQuote ? t('Hide the quoted message') : t('Quoted message')}
@@ -631,6 +638,8 @@ export type ComposerLayoutScope = {
   ai: boolean
   setShowQuote: React.Dispatch<React.SetStateAction<boolean>>
   showQuote: boolean
+  /** A forward's mail as it shows, open, in place of the quote behind its button. */
+  forwarded: string | null
   dark: ReturnType<typeof useDarkScheme>
   offered: Offer[]
   choice: number

@@ -28,6 +28,7 @@ export default {
   'Hide the quoted message': 'Zitierte Nachricht ausblenden',
   'Quoted message': 'Zitierte Nachricht',
   'Leave out the quoted message': 'Zitierte Nachricht weglassen',
+  'Leave out the forwarded message': 'Weitergeleitete Nachricht weglassen',
   Template: 'Vorlage',
   'Attaching…': 'Wird angehängt …',
   'Remove {file}': '{file} entfernen',

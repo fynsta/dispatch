@@ -47,3 +47,13 @@ describe('preheaderOf', () => {
     expect(preheaderOf('')).toBe('')
   })
 })
+
+describe('the preview of a forward', () => {
+  it('leaves out the header, from its text or its HTML', () => {
+    const text = '---------- Forwarded message ---------\nFrom: Anna <anna@example.org>\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\nThe hotel needs the count.'
+    expect(previewOf(text, '', 'Fwd: Rooms')).toBe('The hotel needs the count.')
+    expect(previewOf(`Can you take this one?\n\n${text}`)).toBe('Can you take this one?')
+    const html = '<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: <strong>Anna</strong> &lt;anna@example.org&gt;<br>Date: Tue, 28 Oct 2026<br>To: Lea<br></div><br><div>The hotel needs the count.</div></div>'
+    expect(previewOf('', html, 'Fwd: Rooms')).toBe('The hotel needs the count.')
+  })
+})

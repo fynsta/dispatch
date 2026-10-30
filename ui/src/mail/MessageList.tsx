@@ -194,6 +194,12 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               </span>
               <span className="line">
                 <span className="subject">{thread.subject || t('(no subject)')}</span>
+                {thread.latest.origin && (
+                  <span className="list-origin" title={t('Forwarded from {name}', { name: nameOf(thread.latest.origin, isOwn) })}>
+                    <Forward size={11} aria-hidden />
+                    <span>{nameOf(thread.latest.origin, isOwn)}</span>
+                  </span>
+                )}
                 {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
                 {action && (
                   <a
@@ -291,13 +297,16 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   )
 }
 
-/** Who is in a conversation, each once, by first name where there are several messages, the user as me. */
 /** The nearest element around `element` that scrolls, or null for the window. */
 function scrollerOf(element: Element): Element | null {
   for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
 }
 
+/** Someone a row names alone, as whom the mail a forward passes on is from: the user as Me. */
+const nameOf = (person: Person, isOwn: (person: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
+
+/** Who is in a conversation, each once, by first name where there are several messages, the user as me. */
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
   const names: string[] = []
   for (const m of thread.messages) {
@@ -318,6 +327,7 @@ export function spoken(thread: Thread, { isOwn, size, drafted, answered, forward
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
     thread.subject || t('(no subject)'),
+    thread.latest.origin && t('Forwarded from {name}', { name: nameOf(thread.latest.origin, isOwn) }),
     answered && t('Answered'),
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),

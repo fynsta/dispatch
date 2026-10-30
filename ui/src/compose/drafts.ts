@@ -163,10 +163,12 @@ export function replyDraft(
 ): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
+    // Plain text goes as HTML that keeps its lines too, so that the composer shows it below what is written, as it does formatted mail.
+    const original = originalOf(message, part)
     return {
       ...draft,
       subject: prefixed('Fwd:', message.subject),
-      ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...forwardedHeader(message)], originalOf(message, part), false),
+      ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...forwardedHeader(message)], { ...original, html: original.html ?? asHtml(original.text) }, false),
       ...(message.messageId && { forwarding: message.messageId }),
       forward: true,
     }

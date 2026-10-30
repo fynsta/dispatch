@@ -106,6 +106,8 @@ export function usePeople({
   // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
   const [personPicked, setPersonPicked] = useState<string | null>(null)
+  // Someone clicked in a conversation who is in none of its headers, as the sender of mail forwarded in it.
+  const [clickedIn, setClickedIn] = useState<{ person: Person; threadId: string } | null>(null)
   const [people, setPeople] = useState<Record<string, PersonInfo>>({})
   const [personOver, setPersonOver] = useState(false)
   const [personRow, setPersonRow] = useState<number | null>(null)
@@ -199,6 +201,7 @@ export function usePeople({
     ...new Map(
       readList
         .flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])])
+        .concat(clickedIn && clickedIn.threadId === openThread?.id ? [clickedIn.person] : [])
         .filter((p) => p.address && !isMe(p))
         .map((p) => [p.address!.toLowerCase(), p]),
     ).values(),
@@ -779,6 +782,7 @@ export function usePeople({
     clicked: (p: Person) => {
       if (!p.address || isMe(p)) return
       setPersonPicked(p.address.toLowerCase())
+      if (openThread) setClickedIn({ person: p, threadId: openThread.id })
       if (!personVisible) setPersonOver(true)
     },
     /** Whom a message was copied to, as its body says. */

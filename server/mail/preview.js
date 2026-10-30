@@ -1,5 +1,6 @@
 // The line the list shows under a message's subject.
 import { convert } from 'html-to-text'
+import { shownFirst } from './forwarded.js'
 
 // What senders pad the hidden line with, so that a mail client does not go on with the message's own text, and put in numbers.
 const INVISIBLE = /[͏­​-‏⁠﻿]/g
@@ -23,9 +24,11 @@ const oneLine = (text) => text.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim(
 /**
  * A message's preview, as Outlook shows it: from its HTML, the line a newsletter hides at the top of it for mail
  * clients, else the first of what it shows; from its plain text where it has no HTML or nothing in it. The list's
- * summaries have only the start of the text, which in HTML-only mail is its styles; the HTML comes later.
+ * summaries have only the start of the text, which in HTML-only mail is its styles; the HTML comes later. A forward's
+ * is what its forwarder wrote, or the mail it passes on, without the header between them (`subject` says Outlook's is one).
  */
-export const previewOf = (text, html = '') => (preheaderOf(html) || shownIn(html) || oneLine(text.replace(TAG, ' '))).slice(0, 240)
+export const previewOf = (text, html = '', subject = '') =>
+  (preheaderOf(html) || shownIn(html, subject) || oneLine(shownFirst(text, subject).replace(TAG, ' '))).slice(0, 240)
 
 /**
  * The first hidden element of the HTML with any text, without its padding; '' for mail without one. It opens the
@@ -40,4 +43,4 @@ export function preheaderOf(html) {
 }
 
 /** What the HTML shows, from its start, on one line. */
-const shownIn = (html) => oneLine(convert(html.slice(0, READ_MOST), { wordwrap: false, selectors: SELECTORS }))
+const shownIn = (html, subject) => oneLine(shownFirst(convert(html.slice(0, READ_MOST), { wordwrap: false, selectors: SELECTORS }), subject))

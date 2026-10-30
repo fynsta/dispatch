@@ -541,6 +541,19 @@
   margin-top: 0;
 }
 
+/* A forward's mail, open below what is written, with its × above the card's corner; the card sits inside the frame's
+   padding (frameStyle). */
+.composer-forwarded {
+  position: relative;
+  margin: 0 var(--s6) var(--s5);
+}
+
+.composer-forwarded > .icon {
+  position: absolute;
+  top: 2px;
+  right: 30px;
+}
+
 .composer-foot {
   flex-wrap: wrap;
   display: flex;

@@ -163,8 +163,10 @@ describe('replyDraft', () => {
     expect(draft.cc).toBe('')
     expect(draft.inReplyTo).toBeUndefined()
     expect(draft.references).toBeUndefined()
-    expect(draft.text).toBe(
-      `\n\n-- \nSig\n\n---------- Forwarded message ----------\nFrom: Anna <anna@example.com>\nDate: ${when(m)}\nSubject: Lunch\nTo: Me <me@example.com>, Ben <ben@example.com>\n\nLine one\nLine two`,
+    // Plain text too goes below what is written, keeping its lines, so the composer shows it as it shows formatted mail.
+    expect(draft.text).toBe('\n\n-- \nSig')
+    expect(draft.quote).toBe(
+      `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><div style="white-space:pre-wrap">Line one\nLine two</div>`,
     )
   })
 
@@ -199,7 +201,8 @@ describe('replyDraft', () => {
     const lines = ['2. Mai passt', '*wichtig*', '# 3 Leute', '- ja', '> nein', '__init__ und C:\\_x', 'Siehe https://example.com/_a_ und ~~so~~ [1](2)']
     const m = message({ from: { name: '1. FC *Anna*', address: 'anna@example.com' }, subject: '**Lunch**', text: lines.join('\n') })
     for (const kind of ['reply', 'forward'] as const) {
-      const html = markdownToHtml(replyDraft(kind, m, account).text)
+      const draft = replyDraft(kind, m, account)
+      const html = draft.quote ?? markdownToHtml(draft.text)
       expect(html, kind).not.toMatch(/<(?:ol|ul|li|em|strong|s|h\d)\b/)
       const shown = html.replace(/<a href="https:\/\/example.com\/_a_">https:\/\/example.com\/_a_<\/a>/, 'https://example.com/_a_').replace(/<[^>]*>/g, '')
       for (const line of lines) expect(shown, kind).toContain(line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))

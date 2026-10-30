@@ -68,7 +68,9 @@ describe('writing', () => {
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
     expect(recipientsIn('To')).toBe('')
-    expect(body().value).toContain('---------- Forwarded message ----------\nFrom: Ben Okafor <ben@example.com>')
+    // The mail passed on shows below what is written, as a card, and not in the text to edit.
+    expect(body().value).not.toContain('Forwarded message')
+    expect(document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc')).toMatch(/class="dispatch-forwarded-from"[^>]*>Ben Okafor</)
     expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
@@ -175,7 +177,7 @@ describe('writing', () => {
     const first = document.querySelectorAll<HTMLElement>('section.reader-message')[0]
     fireEvent.click(within(first).getByRole('button', { name: 'Forward this message' }))
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Lunch on Friday?'))
-    expect(body().value).toMatch(/Subject: Lunch on Friday\?\nTo: .*\n\nText of Lunch on Friday\?$/)
+    expect(document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc')).toMatch(/Text of Lunch on Friday\?/)
   })
 
   it('quotes only the text chosen in a message', async () => {

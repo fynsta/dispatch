@@ -26,10 +26,10 @@ export const isAttribution = (element) => {
   )
 }
 
-/** The first quote marker in document order, including Outlook's unmarked header. */
-export function quoteIn(document) {
+/** The first quote marker in document order, including Outlook's unmarked header, in a document or an element. */
+export function quoteIn(root) {
   return (
-    [...document.body.querySelectorAll(`${QUOTES}, div[style]`)].find(
+    [...(root.body ?? root).querySelectorAll(`${QUOTES}, div[style]`)].find(
       (element) => element.matches(QUOTES) || outlookHeader(element),
     ) ?? null
   )

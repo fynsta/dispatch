@@ -340,6 +340,21 @@
   color: var(--fg);
 }
 
+/* Whom the mail a forward passes on is from, after the subject. */
+.list-origin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 30%;
+  color: var(--muted);
+}
+
+.list-origin span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .snippet {
   overflow: hidden;
   text-overflow: ellipsis;

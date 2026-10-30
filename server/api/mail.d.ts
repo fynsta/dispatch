@@ -53,6 +53,8 @@ export type Summary = {
   /** On Gmail, the labels of the user's own it has, by their folders' paths. */
   labels?: string[]
   snippet: string
+  /** For a forward, whom the mail it passes on is from. */
+  origin?: Person
   /** For a feed's item, the ID of its feed, and the page it is about. */
   feed?: string
   link?: string | null

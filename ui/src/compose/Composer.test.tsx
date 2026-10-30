@@ -1306,6 +1306,21 @@ describe('formatting', () => {
     expect(body().value).toBe(`See ${link}`)
   })
 
+  it('shows the mail a forward passes on at once, as a card, and can leave it out', async () => {
+    const quote = '<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: Oct 20, 2026<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;</p><p>Lunch on <b>Friday</b>?</p>'
+    const { onSend } = open({ to: 'ben@example.com', subject: 'Fwd: Lunch', text: 'FYI', forward: true, quote })
+    expect(screen.queryByRole('button', { name: /Quoted message/ })).toBeNull()
+    const shown = document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc') ?? ''
+    expect(shown).toMatch(/class="dispatch-forwarded-from"[^>]*>Anna</)
+    expect(shown).toContain('<b>Friday</b>')
+    expect(shown).not.toContain('Forwarded message')
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out the forwarded message' }))
+    expect(document.querySelector('.composer-forwarded')).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0]).not.toHaveProperty('quote')
+  })
+
   it('shows the formatted original a reply quotes on asking, and can leave it out', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Lunch', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
     expect(document.querySelector('iframe')).toBeNull()
@@ -1426,8 +1441,8 @@ describe('write with AI', () => {
     press(body(), 'j', { metaKey: true })
     press(line(), 'Enter')
     await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
-    const asked = server.requests('POST ai/write')[0].body as { original?: string; replying: boolean }
-    expect(asked.original).toContain('Can we meet on Thursday?')
+    const asked = server.requests('POST ai/write')[0].body as { quote?: string; replying: boolean }
+    expect(asked.quote).toContain('Can we meet on Thursday?')
     expect(asked.replying).toBe(false)
   })
 

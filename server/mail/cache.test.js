@@ -306,11 +306,23 @@ describe('the copy of mail', () => {
     expect(search('fresh')).toEqual(['Fresh'])
   })
 
+  it('keeps whom a forward passes on mail from, and finds it in the forwards a copy from before kept the text of', () => {
+    const forward = '---------- Forwarded message ---------\nFrom: Anna Becker <anna@example.org>\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\nHi'
+    cache.put('a', 'INBOX', [record({ uid: 1, origin: { name: 'Anna Becker', address: 'anna@example.org' } }), record({ uid: 2, subject: 'Fwd: Kept', body: forward }), record({ uid: 3 })])
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('ALTER TABLE messages DROP COLUMN origin; PRAGMA user_version = 16')
+    db.close()
+    cache.open(dir)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
+  })
+
   it('keeps a copy made by the version before Gmail’s IDs, adding them to what it has', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; PRAGMA user_version = 15')
+    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; PRAGMA user_version = 15')
     db.close()
     cache.open(dir)
     expect(search('kept')).toEqual(['Kept'])

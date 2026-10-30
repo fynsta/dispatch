@@ -1,0 +1,24 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Anna Becker <anna@test.local>",
+      "subject": "Budget for the offsite",
+      "text": "Hi Mila,\n\nthe hotel quoted 4,200 € for two nights, rooms and meals included. Can we go ahead?\n\nAnna",
+      "minutesAgo": 300
+    },
+    {
+      "from": "Jonas Richter <jonas@test.local>",
+      "subject": "Fwd: Fwd: Invoice 2026-118",
+      "text": "---------- Forwarded message ---------\nFrom: Greta Hoffmann <greta@test.local>\nDate: Mon, 27 Oct 2026 at 11:30\nSubject: Fwd: Invoice 2026-118\nTo: Jonas Richter <jonas@test.local>\n\n\nJonas, this one is for your project, not mine.\n\n---------- Forwarded message ---------\nFrom: Billing <billing@test.local>\nDate: Fri, 24 Oct 2026 at 08:00\nSubject: Invoice 2026-118\nTo: Greta Hoffmann <greta@test.local>\n\n\nPlease find invoice 2026-118 below, due on 23 November 2026.\n",
+      "minutesAgo": 120
+    },
+    {
+      "from": "Lea Schubert <lea@test.local>",
+      "subject": "Fwd: Room booking for the offsite",
+      "text": "Can you take this one? I'm out until Monday.\n\n---------- Forwarded message ---------\nFrom: Anna Becker <anna@test.local>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Room booking for the offsite\nTo: Lea Schubert <lea@test.local>\n\n\nHi Lea,\n\nThe hotel needs the final room count by Friday. We have *14 confirmed*, plus two who haven't answered. Could you chase them and send me the list?\n\nThanks, Anna\n",
+      "html": "<div dir=\"ltr\">Can you take this one? I'm out until Monday.</div><br><div class=\"gmail_quote gmail_quote_container\"><div dir=\"ltr\" class=\"gmail_attr\">---------- Forwarded message ---------<br>From: <strong class=\"gmail_sendername\" dir=\"auto\">Anna Becker</strong> <span dir=\"auto\">&lt;<a href=\"mailto:anna@test.local\">anna@test.local</a>&gt;</span><br>Date: Tue, 28 Oct 2026 at 09:14<br>Subject: Room booking for the offsite<br>To: Lea Schubert &lt;<a href=\"mailto:lea@test.local\">lea@test.local</a>&gt;<br></div><br><br><div dir=\"ltr\"><p>Hi Lea,</p><p>The hotel needs the final room count by Friday. We have <b>14 confirmed</b>, plus two who haven't answered. Could you chase them and send me the list?</p><p>Thanks, Anna</p></div></div>",
+      "minutesAgo": 30
+    }
+  ]
+}

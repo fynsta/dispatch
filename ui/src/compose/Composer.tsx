@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
-import { call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Person, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { markForwards } from '../mail/forwards'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
@@ -259,8 +260,7 @@ export function Composer(props: Props) {
   const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
   const undictate = useRef<{ before: string; after: string } | null>(null)
   const [afterword, setAfterword] = useState<{ words: number; start: number; end: number } | null>(null)
-  const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])
-  /** Everyone in the message and the conversation it answers, and the user: the names dictation and Tidy up spell right. */
+  const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])  /** Everyone in the message and the conversation it answers, and the user: the names dictation and Tidy up spell right. */
   function peopleNamed() {
     const d = latest.current
     const me = senders.find((s) => s.account.id === d.accountId && (!d.from || s.email === d.from))
@@ -451,6 +451,11 @@ export function Composer(props: Props) {
   // The From line lists every account's identities; picking one sets the account and the address it goes from.
   const senders = accounts.flatMap((a) => (identities[a.id]?.length ? identities[a.id] : [{ name: a.name, email: a.email }]).map((i) => ({ account: a, ...i })))
   const senderKey = (accountId: string, email?: string) => (email && email !== accounts.find((a) => a.id === accountId)?.email ? `${accountId} ${email}` : accountId)
+  // The mail a forward passes on, shown as the reader shows it, as a card (forwards.tsx); the user's own addresses are Me.
+  const forwarded = useMemo(() => {
+    const mine = (p: Person) => senders.some((s) => s.email.toLowerCase() === p.address?.toLowerCase())
+    return draft.forward && draft.quote ? (markForwards(draft.quote, draft.subject, mine) ?? draft.quote) : null
+  }, [draft.forward, draft.quote])
   const setSender = (e: ChangeEvent<HTMLSelectElement>) => {
     const { account, email } = senders.find((s) => senderKey(s.account.id, s.email) === e.target.value)!
     const from = email === account.email ? undefined : email
@@ -870,7 +875,7 @@ export function Composer(props: Props) {
     setAddress, initial, copies, setCopies, subject, set, spellcheck, writing, running, writeError, write,
     closeWriting, voice, findBar, findField, finding, look, onFindKey, replaced, matches, match, go, openFind,
     closeFind, replaceField, replace, replaceEvery, body, setDraft, d, notice, onBodyKey, found, imageSrc,
-    documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote,
+    documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote, forwarded,
     dark, offered, choice, insert, setChoice, arriving, uploading, cloud, setFileMenu, total, tooLarge, serverSaid,
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
