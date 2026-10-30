@@ -26,6 +26,8 @@ let away
 // nothing), and `unfetched` has them fail.
 let cursored
 let unfetched
+// `slow`, when set, holds a fetch's answer until it is opened, and says when the fetch has begun.
+let slow
 const answer = async (what) => {
   asked.push(what)
   await gate.held
@@ -42,7 +44,12 @@ beforeAll(() => {
     changes: async (owner, calendar) => {
       if (unfetched) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
       if (cursored && calendar.cursor) return { cursor: 'since', changed: [] }
-      return { cursor: cursored ? 'since' : null, all: Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text })) }
+      const all = Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text }))
+      if (slow) {
+        slow.begun()
+        await slow.held
+      }
+      return { cursor: cursored ? 'since' : null, all }
     },
     create: async (owner, calendar, draft, { uid }) => {
       await answer(['create', draft.summary])
@@ -75,6 +82,7 @@ beforeEach(async () => {
   away = false
   cursored = false
   unfetched = false
+  slow = null
   let open
   gate = { held: new Promise((resolve) => (open = resolve)), open: () => open() }
   told = []
@@ -129,6 +137,27 @@ describe('a change to an event', () => {
     await calendars.change(id, { summary: 'Dentist, at last' })
     await calendars.settled()
     expect(asked.at(-1)).toEqual(['update', `/cal/home/${uid}.ics`, expect.anything(), 'Dentist, at last'])
+  })
+
+  it('is kept, and so is a new event’s stand-in, when a fetch begun before them answers with what the server had', async () => {
+    const [home] = calendars.writable()
+    let begun
+    let open
+    slow = { begun: () => begun(), held: new Promise((resolve) => (open = resolve)) }
+    const started = new Promise((resolve) => (begun = resolve))
+    const fetching = calendars.refresh(home.id)
+    await started
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await calendars.change(shown.id, { summary: 'Brunch' })
+    await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    slow = null
+    open()
+    const changed = await fetching
+    expect(summaries()).toEqual(['Brunch', 'Dentist'])
+    expect(changed).toBe(false)
+    gate.open()
+    await calendars.settled()
+    expect(summaries()).toEqual(['Brunch', 'Dentist'])
   })
 
   it('is put to its server with the ETag the change before it left, rather than the one it was read with', async () => {

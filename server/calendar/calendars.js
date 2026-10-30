@@ -570,8 +570,8 @@ export async function refresh(id, { queue = false } = {}) {
     const stored = (href) =>
       data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
     const changes = await kinds[kind].changes(owner, { ...calendar, etags, stored })
-    // Changed again meanwhile, it waits for the queue's next fetch.
-    if (queue && waitsIn(id)) return false
+    // Changed meanwhile, it waits for the fetch the queue has done once that change is.
+    if (queue ? waitsIn(id) : held(id)) return false
     const changed = apply(calendar, changes, queue ? standsIn : undefined)
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed

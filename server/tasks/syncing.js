@@ -190,7 +190,10 @@ export async function refresh(id) {
   const key = `tasks ${id}`
   try {
     const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id).map((r) => [r.href, r.etag]))
-    const changed = kind === 'caldav' ? apply(list, await caldav.changes(account, { ...list, etags })) : applyTasks(list, await SOURCES[kind].changes(account, list))
+    const changes = kind === 'caldav' ? await caldav.changes(account, { ...list, etags }) : await SOURCES[kind].changes(account, list)
+    // Changed meanwhile, it waits for the fetch done once that change is.
+    if (waitsFor(list.source)) return false
+    const changed = kind === 'caldav' ? apply(list, changes) : applyTasks(list, changes)
     if (log.recovered(key)) log.info('tasks: working again', { list: id })
     return changed
   } catch (error) {

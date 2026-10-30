@@ -233,6 +233,28 @@ describe('Google Tasks', () => {
     expect(titles()).not.toContain('Never kept')
   })
 
+  it('keeps a change made while a fetch begun before it waits for Google’s answer', async () => {
+    // The phone changed it too, so the fetch brings it as Google has it.
+    Object.assign(fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).find((t) => t.title === 'Check the cost estimate'), { notes: 'From the phone', updated: new Date().toISOString() })
+    let begun
+    let answer
+    let change
+    const started = new Promise((resolve) => (begun = resolve))
+    const answered = new Promise((resolve) => (answer = resolve))
+    const changed = new Promise((resolve) => (change = resolve))
+    gate = (method) => (method === 'GET' ? (begun(), answered) : method === 'PATCH' && changed)
+    const fetching = tasks.refresh(listId)
+    await started
+    await tasks.change(named('Check the cost estimate').id, { title: 'Check the estimate' })
+    answer()
+    await fetching
+    const shown = titles()
+    change()
+    expect(shown).toContain('Check the estimate')
+    await settled()
+    expect(titles()).toContain('Check the estimate')
+  })
+
   it('fetches what changed in Google since, and what was deleted there', async () => {
     const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
     google.find((t) => t.title === 'Back up the laptop').deleted = true
