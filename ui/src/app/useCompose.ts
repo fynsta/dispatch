@@ -217,8 +217,15 @@ export function useCompose({
   function showDraft({ draft, ...rest }: Composing) {
     const shown = { ...rest, draft: { ...draft, kept: draft.kept ?? crypto.randomUUID() } }
     if (!composingNow.current) return setComposing((composingNow.current = shown))
-    if (canOpenWindows) return openWindow(shown.draft, shown.error)
-    keepAside(shown.draft, shown.error)
+    const aside = canOpenWindows ? openWindow : keepAside
+    const { draft: kept, error, attaching } = shown
+    if (!attaching) return aside(kept, error)
+    // A forward goes there once its files are in.
+    attaching.files.then((files) => {
+      if (!(files instanceof Error)) return aside({ ...kept, attachments: [...files, ...kept.attachments] }, error)
+      notify(t('The attachments could not be added: {error}', { error: files.message }))
+      aside(kept, error)
+    })
   }
 
   /** A draft there is nowhere to show: kept on this Mac, which saves it to Drafts, and ⌘K opens it until then. */

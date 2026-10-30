@@ -796,6 +796,26 @@ describe('drafts in windows of their own', () => {
     await waitFor(() => expect(field('To')).toHaveFocus())
   })
 
+  it('opens a forward begun before a new message in one, with its files', async () => {
+    const server = windowed()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    const message = server['routes']['GET message']
+    let release = () => {}
+    const loaded = new Promise<void>((resolve) => (release = resolve))
+    server.on('GET message', async (call) => (await loaded, message(call)))
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('f')
+    press('c')
+    await waitFor(() => expect(field('To')).toHaveFocus())
+    release()
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body.draft).toMatchObject({
+      subject: 'Fwd: Quarterly numbers',
+      attachments: [{ filename: 'q3.pdf' }, { filename: 'notes.txt' }],
+    })
+  })
+
   it('sends what one sends, with time to undo it, which takes it back to a window of its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start(windowed())
