@@ -304,8 +304,10 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     if (first(event, 'SEQUENCE')) event.lines = event.lines.map((l) => (l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
     return { ...rest, ics: write(after), moved: true }
   }
-  let target = changes.get(key) ?? (which === 'one' && repeats ? null : master)
-  if (which === 'all' && target && master && twin(target, master, zones)) target = master
+  const edited = changes.get(key)
+  let target = edited ?? (which === 'one' && repeats ? null : master)
+  // Every occurrence moved from one changed apart moves the rule, and that one with it.
+  if (which === 'all' && target && master && ((repeats && patch.start && was) || twin(target, master, zones))) target = master
   if (!target && which === 'one' && master) {
     // An occurrence changed apart is the event once, at its own time, named by when its rule would have it start.
     target = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
@@ -337,7 +339,7 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
       const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
       for (const change of changes.values()) {
         change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by, { wall, zone }) : l))
-        apply(change, calendar, said, { organizer })
+        apply(change, calendar, change === edited ? patch : said, { organizer })
       }
       calendar.children = calendar.children.filter((c) => !needless(c, master, zones))
       pinned(calendar, master, zone)
@@ -365,7 +367,7 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
         const to = dayOf(recurrence, zones) - dayOf(first(master, 'DTSTART'), zones)
         change.lines = change.lines.map((l) => (['DTSTART', 'DTEND'].includes(l.name) ? redated(first(master, l.name) ?? l, zones, to) : l))
       }
-      apply(change, calendar, said, { organizer })
+      apply(change, calendar, change === edited ? patch : said, { organizer })
     }
     return { ics: write(calendar), moved }
   }

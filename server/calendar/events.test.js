@@ -184,6 +184,18 @@ describe('changing an event', () => {
     ])
   })
 
+  it('moves every occurrence from one changed apart, that one to the time and length it was given', () => {
+    const renamed = changeEvent(weekly, second, { summary: 'Standup, renamed' }, { which: 'one' }).ics
+    const { ics } = changeEvent(renamed, second, { start: '2026-10-29T10:00:00.000Z', end: '2026-10-29T11:00:00.000Z' }, { which: 'all' })
+    expect(ics.match(/RECURRENCE-ID/g)).toHaveLength(1)
+    expect(occurrences(ics).map((o) => [o.start, o.end, o.summary])).toEqual([
+      ['2026-10-22T09:00:00.000Z', '2026-10-22T10:00:00.000Z', 'Standup'],
+      ['2026-10-29T10:00:00.000Z', '2026-10-29T11:00:00.000Z', 'Standup, renamed'],
+      ['2026-11-05T10:00:00.000Z', '2026-11-05T11:00:00.000Z', 'Standup'],
+      ['2026-11-12T10:00:00.000Z', '2026-11-12T11:00:00.000Z', 'Standup'],
+    ])
+  })
+
   it('says what every occurrence says, from one changed apart, when all of them change', () => {
     const changed = changeEvent(weekly, second, { start: '2026-10-29T13:00:00.000Z', end: '2026-10-29T13:30:00.000Z' }, { which: 'one' }).ics
     const { ics } = changeEvent(changed, second, { location: 'Room 4' }, { which: 'all' })
