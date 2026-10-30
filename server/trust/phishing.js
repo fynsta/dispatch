@@ -289,7 +289,8 @@ export function readResults(value) {
     .map((p) => {
       const [first, ...rest] = p.split(/\s+/).filter(Boolean)
       const [method, result] = first.split('=')
-      const props = Object.fromEntries(rest.map((r) => r.split('=')).filter((kv) => kv.length === 2).map(([k, v]) => [k.toLowerCase(), v.replace(/^"|"$/g, '').toLowerCase()]))
+      // A value may hold an = of its own, as the sender picks an address.
+      const props = Object.fromEntries(rest.filter((r) => r.includes('=')).map((r) => [r.slice(0, r.indexOf('=')).toLowerCase(), r.slice(r.indexOf('=') + 1).replace(/^"|"$/g, '').toLowerCase()]))
       return { method: method.toLowerCase(), result: (result || '').toLowerCase(), props }
     })
   return { authserv, results }

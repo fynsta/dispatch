@@ -60,6 +60,11 @@ describe('authentication', () => {
     expect(await hints(google(['dkim=pass header.i=@example.org header.s=s1', ...results]))).toEqual([])
   })
 
+  it('says so too where the sender put an = in the address SPF failed for', async () => {
+    const found = await hints(google(['dkim=none', 'spf=fail smtp.mailfrom=a=b@example.org', 'dmarc=none header.from=example.org']))
+    expect(found).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+  })
+
   it('says nothing when SPF fails only for another domain the message bounces to', async () => {
     expect(await hints(google(['spf=fail smtp.mailfrom=bounces@esp.example.net', 'dkim=none', 'dmarc=none header.from=example.org']))).toEqual([])
   })
