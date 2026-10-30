@@ -747,6 +747,22 @@ describe('the menu bar', () => {
     expect(fake.tell).not.toHaveBeenCalled()
   })
 
+  // macOS flashes a menu's title for each key that matches one of its items, so typing "hi" in the composer lit up
+  // View and Message. Only a real key reaches the menu (sendInputEvent has no NSEvent), so this checks the switch Electron
+  // looks at before passing a key the page left alone to the menu.
+  it('gives the menu no key without ⌘ or ⌃, in a main window and a draft’s, so letters typed light up no menu', async () => {
+    await launch()
+    fake.options.desktop.windows.open('d1')
+    for (const window of fake.windows) {
+      const press = (input) => (window.handlers['before-input-event']({}, { type: 'keyDown', ...input }), window.webContents.setIgnoreMenuShortcuts.mock.lastCall[0])
+      expect([press({ key: 'i' }), press({ key: 'M', shift: true }), press({ key: 'ø', alt: true })]).toEqual([true, true, true])
+      expect([press({ key: 'r', meta: true }), press({ key: 's', meta: true, control: true })]).toEqual([false, false])
+    }
+    // Off the Mac Alt alone shows the menu bar, which the switch would stop.
+    await launch({ system: 'win32' })
+    expect(fake.windows.at(-1).handlers['before-input-event']).toBeUndefined()
+  })
+
   it('shows the keys Settings → Shortcuts gave, and none for a sequence or for a shortcut without one', async () => {
     await launch()
     fake.options.desktop.keys({ compose: ['N'], mute: [], search: ['G S', '⌥⌘F'], refresh: ['⇧⌘R'] })

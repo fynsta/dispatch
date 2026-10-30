@@ -136,6 +136,15 @@ function sized(window) {
 }
 
 /**
+ * The menu bar is given only keys with ⌘ or ⌃. macOS lights up a menu's title for each key that matches one of its
+ * items, and a letter typed into a field reaches the menu after the page, so typing "hi" flashed View and Message.
+ * Elsewhere the menu takes only its own keys, and Alt alone shows it.
+ */
+function menuKeysNeedCommand(window) {
+  if (mac) window.webContents.on('before-input-event', (event, input) => window.webContents.setIgnoreMenuShortcuts(!input.meta && !input.control))
+}
+
+/**
  * A main window, known to the server by `id`. Beside another, it opens a little lower and to the right of the one in
  * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
  * sidebar, as large as suits it: a conversation as a page to read, the calendar, Tasks and People wider. `told` when the
@@ -159,6 +168,7 @@ function openWindow({ id = randomUUID(), link, told = false } = {}) {
   keepLinksOut(window)
   offerSpelling(window)
   sized(window)
+  menuKeysNeedCommand(window)
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
@@ -249,6 +259,7 @@ function openDraft(id) {
   keepLinksOut(window)
   offerSpelling(window)
   sized(window)
+  menuKeysNeedCommand(window)
   window.on('close', (event) => {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()

@@ -91,6 +91,7 @@ vi.mock('electron', () => {
         printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
         print: vi.fn((options, done) => (this.printed = done)),
         setZoomLevel: vi.fn(),
+        setIgnoreMenuShortcuts: vi.fn(),
         reload: vi.fn(),
       }
       // Its own events, such as close, with a way to stop them as Electron's do.
