@@ -649,11 +649,11 @@ describe('who wrote last, and the order', () => {
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ peopleOrder: 'recent' }))
   })
 
-  it('shows those waiting for an answer alone, and Done takes their message out of the inbox', async () => {
-    const waiting = mail({ subject: 'Lunch?', from: anna, to: [self], date: ago(0) })
+  it('shows those waiting for an answer alone, and Done marks their message as needing none, leaving it in the inbox', async () => {
+    const waiting = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: ago(0) })
     const server = await start({}, [me], (s) => {
       s.on('GET person', ({ params }) => ({ ...info(list.find((c) => c.address === params.get('address'))!), unanswered: params.get('address') === anna.address ? waiting : null }))
-      s.on('POST move', () => ({ undo: [] }))
+      s.on('POST no-answer', () => ({}))
     }, list)
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toHaveLength(3))
@@ -661,7 +661,8 @@ describe('who wrote last, and the order', () => {
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt']))
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('Unanswered 1 person')
     fireEvent.click(await screen.findByRole('button', { name: /Done$/ }))
-    await waitFor(() => expect(server.requests('POST move')[0]?.body).toEqual({ items: [expect.objectContaining({ folder: waiting.folder, uid: waiting.uid })], to: 'archive' }))
+    await waitFor(() => expect(server.requests('POST no-answer')[0]?.body).toEqual({ accountId: waiting.accountId, messageId: '<lunch@test>', value: true }))
+    expect(server.requests('POST move')).toHaveLength(0)
   })
 
   it('picks several with X and ⇧J, writes to them all with C, and Esc lets go', async () => {
