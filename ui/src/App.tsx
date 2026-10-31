@@ -132,7 +132,8 @@ function Main() {
   // conversation by itself, whose window closes as it goes back or the conversation leaves.
   const [arrived, setArrived] = useState(!focusedWindow)
   const [lone, setLone] = useState(false)
-  const loneOpened = useRef(false)
+  // A message of the conversation a window of its own shows.
+  const loneOpened = useRef<string | null>(null)
   // The tour taken: of the window, which the first account's inbox starts with, of AI, or of a part of the app; each is in ⌘K (`TOURS`).
   const [touring, setTouring] = useState<TourName | null>(null)
   const tourState = useRef({ calendars: 0, contacts: null as number | null, contactFilter: '', search: '', searches: 0 })
@@ -363,11 +364,12 @@ function Main() {
   })
 
   // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
-  // one thing is named after it.
+  // one thing is named after it. The list it is in may go on to the next conversation, which isn't this window's.
   useEffect(() => {
     if (!lone) return
-    if (openThread) loneOpened.current = true
-    else if (loneOpened.current) window.close()
+    const shown = loneOpened.current
+    if (shown === null) loneOpened.current = openThread?.latest.id ?? null
+    else if (!openThread?.messages.some((m) => m.id === shown)) window.close()
   }, [lone, openThread])
   useEffect(() => {
     if (!focusedWindow || !arrived) return
@@ -470,7 +472,7 @@ function Main() {
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
-    if ('message' in target) return setOverlay(null), setLone(focusedWindow), openMail(target.message.messageId, target.message.accountId)
+    if ('message' in target) return setOverlay(null), setLone(focusedWindow), void openMail(target.message.messageId, target.message.accountId)
     if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(t('People are off: Settings → Views turns them on.'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
@@ -599,15 +601,26 @@ function Main() {
   const squeezed = room.width - sizeOf('person') < 312
 
   /**
-   * The conversation of the message with this Message-ID, found among all mail, in `accountId` if it is known, over its
-   * inbox, or with `split` that split of it, which leaving it goes back to.
+   * The conversation of the message with this Message-ID, in `accountId` if it is known, opened in the folder it is in:
+   * its inbox while it is there, or with `split` that split of it, else All Mail or the like. Where the copy of mail hasn't
+   * it, a search of all mail finds it, over the inbox.
    */
-  function openMail(messageId: string, accountId?: string, split?: string) {
+  async function openMail(messageId: string, accountId?: string, split?: string) {
+    tasks.close()
+    calendar.close()
+    const at = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
+    if (!at) return findMail(messageId, accountId, split)
+    const where = at.inbox ? { ...inboxFor(at.accountId), ...(split && { split }) } : { account: at.accountId, folder: at.folder }
+    pendingOpen.current = { id: '', accountId: at.accountId, messageId, where: listKey(where, ''), date: at.date, otherwise: () => findMail(messageId, at.accountId, split) }
+    setSearchText(null)
+    setSearch('')
+    setView(where)
+  }
+
+  function findMail(messageId: string, accountId?: string, split?: string) {
     const where = { ...inboxFor(accountId), ...(split && { split }) }
     const query = `rfc822msgid:${messageId}`
     pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
-    tasks.close()
-    calendar.close()
     setView(where)
     searchFor(query)
     // The search shows what found it, but the keys go to the conversation, as after searching with ↵.

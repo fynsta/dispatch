@@ -773,7 +773,7 @@ describe('news from the server', () => {
     press('@', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
     clicked(server.mail.find((m) => m.messageId === '<lunch-3@test>')!)
-    await opened('Re: Lunch on Friday?')
+    await opened('Lunch on Friday?')
   })
 
   it('opens a notification’s message filed into a split that tells of new mail', async () => {

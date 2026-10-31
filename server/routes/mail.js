@@ -199,6 +199,13 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
     if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
   })
 
+  // The folder a message's link opens it in, in `account` if given, else the first account that has it.
+  app.get('/api/where', (req, res) => {
+    const { messageId, account } = req.query
+    const found = (account ? [account] : cache.accountsWith(messageId)).map((accountId) => ({ accountId, at: cache.whereIs(accountId, messageId) })).find((w) => w.at)
+    res.json(found ? { accountId: found.accountId, ...found.at } : null)
+  })
+
   // The flights a message books, asked again once the calendars have changed, as Gmail puts them there after it comes.
   app.get('/api/flights', async (req, res) => {
     const { account, folder, uid } = req.query

@@ -779,6 +779,21 @@ export function inInbox(accountId, messageId) {
   return row ? (withWoke(accountId, [summary(row)])[0] ?? null) : null
 }
 
+// Where a message is shown when it is in more than one folder, after its inbox: those without a role in between.
+const SHOWN_IN = ['all', 'archive', undefined, 'sent', 'drafts', 'spam', 'trash']
+
+/** The folder to show a message with `messageId` in, with its date, as its link opens it; null where the copy hasn't it. */
+export function whereIs(accountId, messageId) {
+  if (!db || !messageId) return null
+  const inbox = inInbox(accountId, messageId)
+  if (inbox) return { folder: inbox.folder, inbox: true, date: inbox.date }
+  const roles = new Map((folderList(accountId) ?? []).map((f) => [f.path, f.role]))
+  const rank = (path) => SHOWN_IN.indexOf(roles.get(path))
+  const rows = db.prepare('SELECT folder, date FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId)
+  const [best] = rows.filter((r) => rank(r.folder) >= 0).sort((a, b) => rank(a.folder) - rank(b.folder))
+  return best ? { folder: best.folder, inbox: false, date: best.date } : null
+}
+
 /**
  * The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them; with `split`, only
  * those in the splits of the inbox it names (see `homeIn`).

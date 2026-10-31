@@ -241,11 +241,12 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Task' })).toBeInTheDocument())
   })
 
-  it('opens the conversation a task came from with ⇧O, found by its Message-ID', async () => {
+  it('opens the conversation a task came from with ⇧O, in the inbox it is in', async () => {
     const server = await openTasks()
     press('O', { shiftKey: true })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
-    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toMatch(/^rfc822msgid:</))
+    await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Re: Q4 roadmap review'))
+    expect(document.querySelector('.tasks-view')).toBeNull()
+    expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 })
 

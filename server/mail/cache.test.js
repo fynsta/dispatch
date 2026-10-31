@@ -754,6 +754,33 @@ describe('Gmail labels in the copy', () => {
   })
 })
 
+describe('where a message is', () => {
+  beforeEach(() => {
+    cache.saveFolderList('a', [
+      { path: 'INBOX', role: 'inbox' },
+      { path: '[Gmail]/All Mail', role: 'all' },
+      { path: 'Work' },
+      { path: '[Gmail]/Trash', role: 'trash' },
+    ])
+    cache.put('a', 'INBOX', [record({ uid: 1, messageId: '<in@x>', date: '2026-10-05T10:00:00.000Z' })])
+    cache.put('a', '[Gmail]/All Mail', [record({ uid: 2, messageId: '<in@x>' }), record({ uid: 3, messageId: '<out@x>', date: '2026-09-01T08:00:00.000Z' })])
+    cache.put('a', 'Work', [record({ uid: 4, messageId: '<out@x>' }), record({ uid: 5, messageId: '<work@x>' })])
+    cache.put('a', '[Gmail]/Trash', [record({ uid: 6, messageId: '<work@x>' }), record({ uid: 7, messageId: '<gone@x>' })])
+  })
+
+  it('is its inbox while it is there, else All Mail, else a folder of the user’s before the trash', () => {
+    expect(cache.whereIs('a', '<in@x>')).toEqual({ folder: 'INBOX', inbox: true, date: '2026-10-05T10:00:00.000Z' })
+    expect(cache.whereIs('a', '<out@x>')).toEqual({ folder: '[Gmail]/All Mail', inbox: false, date: '2026-09-01T08:00:00.000Z' })
+    expect(cache.whereIs('a', '<work@x>')?.folder).toBe('Work')
+    expect(cache.whereIs('a', '<gone@x>')?.folder).toBe('[Gmail]/Trash')
+  })
+
+  it('is nowhere for what the copy hasn’t', () => {
+    expect(cache.whereIs('a', '<never@x>')).toBeNull()
+    expect(cache.whereIs('b', '<in@x>')).toBeNull()
+  })
+})
+
 describe('mail with someone', () => {
   beforeEach(() => {
     cache.put('a', 'INBOX', [

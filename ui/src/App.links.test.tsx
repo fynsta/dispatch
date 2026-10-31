@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, emit, mail } from '../../test/fake-backend'
+import { account, day, emit, mail, type FakeServer } from '../../test/fake-backend'
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, recipientsIn, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted } from '../../test/app'
 
@@ -393,5 +393,43 @@ describe('new windows, in the app', () => {
     fireEvent.contextMenu(railItem(/^Tasks/))
     expect(screen.queryByRole('menuitem', { name: 'Open in a new window' })).toBeNull()
     expect(server.requests('POST windows/main')).toEqual([])
+  })
+})
+
+describe('a message’s link', () => {
+  const link = (id: string) => emit({ type: 'link', url: `dispatch://message?id=${id}&account=me@example.com` })
+  const searched = (server: FakeServer) => server.requests('GET messages').filter((r) => r.params.get('q'))
+
+  it('opens it in its inbox, as the inbox lists it, not as a search', async () => {
+    const server = await start()
+    link('numbers@test')
+    await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
+    expect(title()).toBe('Inbox')
+    expect(searchField()?.value ?? '').toBe('')
+    expect(searched(server)).toEqual([])
+  })
+
+  it('opens one filed away in the folder it is in, loading older pages until it comes', async () => {
+    const server = inbox()
+    server.pageSize = 2
+    server.mail.push(
+      ...[20, 19, 18, 17].map((n) => mail({ folder: 'Archive', subject: `Filed ${n}`, from: ben, seen: true, date: day(n) })),
+      mail({ folder: 'Archive', subject: 'The old contract', messageId: '<contract@test>', from: ben, seen: true, date: day(2) }),
+    )
+    await start(server)
+    link('contract@test')
+    await waitFor(() => expect(reading()?.textContent).toContain('The old contract'))
+    expect(title()).toBe('Done')
+    expect(server.requests('GET messages').filter((r) => r.params.get('folder') === 'Archive' && r.params.get('cursor')).length).toBeGreaterThan(1)
+    expect(searched(server)).toEqual([])
+  })
+
+  it('searches all mail for one the copy of mail hasn’t', async () => {
+    const server = inbox()
+    server.on('GET where', () => null)
+    await start(server)
+    link('numbers@test')
+    await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
+    expect(searched(server).at(-1)!.params.get('q')).toBe('rfc822msgid:<numbers@test>')
   })
 })

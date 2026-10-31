@@ -275,6 +275,8 @@ export type Routes = {
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   // `peek: '1'` leaves it unread.
   'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string; whole?: string }; answer: Message }
+  // Null where the copy of mail hasn't it.
+  'GET /api/where': { query: { messageId: string; account?: string }; answer: { accountId: string; folder: string; inbox: boolean; date: string } | null }
   // A message's flights again, as the calendars change.
   'GET /api/flights': { query: { account: string; folder: string; uid: string }; answer: Flight[] }
   // A message's hotel stays again, likewise.

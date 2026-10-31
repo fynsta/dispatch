@@ -292,10 +292,12 @@ export class FakeServer {
       this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')] ?? this.routes[route.replace(/\/[^/]+(\/[^/]+)$/, '/:id$1')]
     if (!handler) return answer(404, { error: `No route for ${route}` })
     try {
-      call.result = (await handler(call)) ?? {}
+      const result = await handler(call)
+      call.result = result ?? {}
       // A handler may answer as the server would, such as with a stream.
       if (call.result instanceof Response) return call.result
-      return answer(200, call.result)
+      // Null, as a route answers that found nothing, stays null.
+      return answer(200, result === null ? null : call.result)
     } catch (e) {
       // `access`, as the server answers when Google or Microsoft has not allowed what was asked yet.
       // `privacy`, when macOS has refused what was asked.
@@ -762,6 +764,13 @@ export class FakeServer {
       const page = messages.slice(from, from + this.pageSize)
       const left = messages.length - from - page.length
       return { messages: page, cursor: left ? { [params.get('account') ?? 'all']: page.at(-1)!.id } : null, errors: this.errors, left }
+    },
+    // Its inbox, else its first other folder, as the copy of mail answers.
+    'GET where': ({ params }) => {
+      const copies = this.mail.filter((m) => m.messageId === params.get('messageId') && (!params.get('account') || m.accountId === params.get('account')))
+      const inInbox = (m: Summary) => this.foldersOf(m.accountId).some((f) => f.role === 'inbox' && f.path === m.folder)
+      const m = copies.find(inInbox) ?? copies[0]
+      return m ? { accountId: m.accountId, folder: m.folder, inbox: inInbox(m), date: m.date } : null
     },
     // Every message of a view or search, unpaged.
     'GET every': ({ params }) => ({ messages: this.listed(params), errors: this.errors }),

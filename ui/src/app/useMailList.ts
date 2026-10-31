@@ -75,9 +75,12 @@ export function useMailList() {
   }
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder;
-  // `where` the view and search it is looked for in (see `listKey`), which forget it when another list shows.
-  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string } | null>(null)
+  // `where` the view and search it is looked for in (see `listKey`), which forget it when another list shows. With its
+  // `date`, older pages load until the list passes it, and `otherwise` runs if it still hasn't come.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; date?: string; otherwise?: () => void } | null>(null)
   const where = listKey(view, search)
+  // The list whose first page has come, which until then shows the last one's.
+  const loadedFor = useRef<string | null>(null)
   // A conversation open as a search closes, open again if the list next loaded has it.
   const keepOpen = useRef<Summary | null>(null)
 
@@ -175,6 +178,7 @@ export function useMailList() {
           const again = page.messages.find((m) => m.id === kept.id || (m.accountId === kept.accountId && kept.messageId && m.messageId === kept.messageId))
           if (again) (setSelectedId(again.id), setReading(true))
         }
+        if (mode === 'replace') loadedFor.current = listKey(view, search)
         setMessages((list) => {
           if (mode === 'replace') return page.messages
           if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
@@ -271,11 +275,17 @@ export function useMailList() {
     // By its Message-ID in any account, where it is not known which: a task's mail, from a list kept on a server.
     const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
     const message = threads.flatMap((t) => t.messages).find(matches)
-    if (!message) return
+    if (!message) {
+      const { date, otherwise } = pending
+      if (!date || loading || loadedFor.current !== where) return
+      if (hasMore && !messages.some((m) => (oldestOnTop ? m.date > date : m.date < date))) return void load('more')
+      pendingOpen.current = null
+      return otherwise?.()
+    }
     pendingOpen.current = null
     setSelectedId(message.id)
     setReading(true)
-  }, [threads])
+  }, [threads, loading])
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {

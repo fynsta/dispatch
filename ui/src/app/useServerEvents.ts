@@ -88,7 +88,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       setOverlay(null)
       setReading(false)
       const accountId = event.accountId ?? event.id.split(':')[0]
-      if (event.messageId) return openMail(event.messageId, accountId, event.split)
+      if (event.messageId) return void openMail(event.messageId, accountId, event.split)
       calendar.close()
       tasks.close()
       const where = inboxFor(accountId)
