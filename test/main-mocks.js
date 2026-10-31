@@ -7,6 +7,7 @@ export const fake = (() => {
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
+    commandLine: { appendSwitch: vi.fn() },
     whenReady: () => Promise.resolve(),
     getApplicationInfoForProtocol: vi.fn(async () => ({ name: 'Google Chrome', path: '/Applications/Google Chrome.app' })),
     on: vi.fn((event, handler) => (fake.appHandlers[event] = handler)),

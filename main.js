@@ -10,6 +10,7 @@ import { startServer } from './server/index.js'
 import { safeName } from './server/mail/save-files.js'
 import { createUpdates } from './server/updates.js'
 import { setLanguage, t } from './server/words.js'
+import { passwordStore } from './desktop/keyring.js'
 import { menuBar } from './desktop/menu.js'
 import { notifier } from './desktop/notify.js'
 import { pdf, print, printToFolder } from './desktop/print.js'
@@ -25,6 +26,8 @@ const icon = (name) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url
 app.setName('Dispatch')
 // Windows shows notifications only from an app with an ID, the one its installer gives the shortcut.
 if (windows) app.setAppUserModelId('com.fynsta.dispatch')
+const store = !mac && !windows && passwordStore()
+if (store) app.commandLine.appendSwitch('password-store', store)
 let origin
 /** @type {import('./server/events.js').Senders & Record<string, any>} */
 let server

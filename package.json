@@ -113,6 +113,7 @@
     "files": [
       "main.js",
       "desktop/**/*.js",
+      "!desktop/**/*.test.js",
       "server/**/*.js",
       "!server/**/*.test.js",
       "dist/ui/**",

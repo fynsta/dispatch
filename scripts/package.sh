@@ -37,7 +37,7 @@ npx electron-packager . Dispatch \
   --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(?!(main\.js|desktop|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
-  --ignore='^/node_modules/\.' --ignore='^/server/.*\.test\.js$'
+  --ignore='^/node_modules/\.' --ignore='^/(server|desktop)/.*\.test\.js$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 mkdir -p "$app/Contents/Extensions"
 cp -R native/shortcuts/build/DispatchActions.appex "$app/Contents/Extensions/"
