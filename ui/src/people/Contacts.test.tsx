@@ -725,12 +725,29 @@ describe('a group shown alone', () => {
     await waitFor(() => expect(server.requests('PATCH groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', name: 'Trustees' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'More for Board' }))
-    await userEvent.type(await screen.findByPlaceholderText('Board'), 'delete{Enter}')
+    const menu = screen.getByRole('menu')
+    expect([...menu.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)).toEqual(['Write a messageC', 'Add people…⇧G', 'Rename…R', 'Delete group…'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete group…' }))
     // Asked first, as its people stay contacts.
     expect(screen.getByText('Delete the group Board? Its people stay among your contacts.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Delete group/ }))
     await waitFor(() => expect(server.requests('DELETE groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board' }))
+    await waitFor(() => expect(document.querySelector('.contacts .group-head')).not.toBeNull())
   }, 20000)
+
+  it('opens its menu at the pointer from a right-click in the sidebar, without its keys where it isn’t shown', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    await start({}, [work], (s) => s.on('GET groups', () => [board]))
+    await openContacts()
+    const item = await within(screen.getByRole('navigation', { name: 'People' })).findByRole('button', { name: /^Board/ })
+    fireEvent.contextMenu(item, { clientX: 40, clientY: 300 })
+    const menu = screen.getByRole('menu')
+    expect([menu.style.left, menu.style.top]).toEqual(['40px', '300px'])
+    expect([...menu.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)).toEqual(['Write a message', 'Add people…', 'Rename…', 'Delete group…'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Rename…' }))
+    expect(await screen.findByPlaceholderText('New name for Board…')).toBeTruthy()
+  })
 })
 
 describe('editing a contact', () => {

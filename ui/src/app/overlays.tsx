@@ -402,6 +402,7 @@ function writingOverlays(scope: AppOverlaysScope) {
       )}
       {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={closeRowMenu} />}
       {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
+      {people.groupMenu && <ContextMenu x={people.groupMenu.x} y={people.groupMenu.y} items={people.groupMenuCommands(people.groupMenu.group)} withKeys onClose={people.closeGroupMenu} />}
     </>
   )
 }

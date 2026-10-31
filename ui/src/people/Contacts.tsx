@@ -103,7 +103,7 @@ type Props = {
   /** A group shown alone, whose head is the window's: what it does, and taking someone out of it. */
   group: ContactGroup | null
   onAddPeople: (group: ContactGroup) => void
-  onGroupMenu: (group: ContactGroup) => void
+  onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onTakeOut: (group: ContactGroup, contact: ContactRow) => void
 }
 
@@ -137,8 +137,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
     e.preventDefault()
     e.stopPropagation()
     onSelect(i)
-    const box = e.currentTarget.getBoundingClientRect()
-    onMenu(contact, e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom + 4 })
+    onMenu(contact, e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : below(e.currentTarget))
   }
 
   return (
@@ -168,7 +167,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         <HeadActions label={group.name}>
           <Action icon={<SquarePen size={18} />} label={t('Write to {group}', { group: group.name })} keys={key('people-new')} onClick={() => onWriteGroup(group)} />
           <Action icon={<UserPlus size={18} />} label={t('Add people to {group}', { group: group.name })} keys={key('people-group')} onClick={() => onAddPeople(group)} />
-          <Action icon={<Ellipsis size={18} />} label={t('More for {group}', { group: group.name })} onClick={() => onGroupMenu(group)} />
+          <Action icon={<Ellipsis size={18} />} label={t('More for {group}', { group: group.name })} onClick={(e) => onGroupMenu(group, below(e.currentTarget))} />
         </HeadActions>
       )}
       {finding ? (
@@ -244,6 +243,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           data-selected={i === index || undefined}
           onClick={() => onSelect(i)}
           onDoubleClick={() => onWriteGroup(g)}
+          onContextMenu={(e) => (e.preventDefault(), onSelect(i), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
         >
           <span className="group-mark">
             <Users size={15} />
@@ -301,6 +301,12 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
       </div>
     )
   }
+}
+
+/** Where a menu opened from a button goes: just under it. */
+function below(button: Element) {
+  const box = button.getBoundingClientRect()
+  return { x: box.left, y: box.bottom + 4 }
 }
 
 /** When the last mail with someone went, and who wrote it: an arrow where you did, the accent where it waits for your answer. */

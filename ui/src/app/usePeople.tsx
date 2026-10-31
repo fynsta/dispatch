@@ -135,6 +135,8 @@ export function usePeople({
   // What can be done with someone, as a click on their profile or a right-click on them opens it.
   // The person whose menu is open, with the group their row is under in People's Groups.
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
+  // The group whose menu is open: a right-click on it, or its … in the head.
+  const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
 
   // Contacts are looked up each time they are shown, as mail with someone new may have come since, and start unfiltered.
   useEffect(() => {
@@ -857,9 +859,13 @@ export function usePeople({
     takeOut,
     renameGroup,
     deleteGroup: (group: ContactGroup) => deleteGroup(group, () => showContacts('groups')),
-    /** What can be done with a group, as a palette of it: from its … in the head, or a right-click in the sidebar. */
-    openGroupMenu: (group: ContactGroup) =>
-      setOverlay({ name: 'palette', placeholder: group.name, commands: groupCommands(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)), () => writeToGroup(group)) }),
+    openGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => setGroupMenu({ group, ...at }),
+    groupMenu,
+    groupMenuCommands: (group: ContactGroup) => {
+      const shown = shownGroup?.id === group.id
+      return groupCommands(group, asPeople((contacts ?? []).filter((c) => c.saved || c.fromYou)), () => writeToGroup(group), shown, shown ? () => showContacts('groups') : undefined)
+    },
+    closeGroupMenu: () => setGroupMenu(null),
     canGroup: groupPlaces().length > 0,
     canSave: (address: string) => savable(address.toLowerCase()).length > 0,
     saveShown: () => shownPerson && chooseWhereToSave(shownPerson),

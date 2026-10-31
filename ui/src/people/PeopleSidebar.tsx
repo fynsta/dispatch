@@ -34,7 +34,7 @@ export function PeopleSidebar({
   groupShown: string | null
   onShow: (shown: ContactsShown, group?: string) => void
   /** A right-click on a group: what can be done with it. */
-  onGroupMenu: (group: ContactGroup) => void
+  onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onNewGroup: () => void
   onManage: () => void
   onHide: () => void
@@ -73,7 +73,7 @@ export function PeopleSidebar({
           current={shown === 'groups' && groupShown === g.id}
           title={g.where}
           onClick={() => onShow('groups', g.id)}
-          onContextMenu={(e: MouseEvent) => (e.preventDefault(), onGroupMenu(g))}
+          onContextMenu={(e: MouseEvent) => (e.preventDefault(), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
         />
       ))}
     </SideNav>

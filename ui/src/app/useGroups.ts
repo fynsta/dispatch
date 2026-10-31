@@ -151,14 +151,14 @@ export function useGroups({
     })
   }
 
-  /** What can be done with a group, as its menu and ⌘K offer it. */
-  function groupCommands(group: ContactGroup, known: Person[], write: () => void): Command[] {
+  /** What can be done with a group, as its menu offers it; `shown` when People shows it alone, where its keys work. */
+  function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean, deleted?: () => void): Command[] {
     const area = group.name
     return [
-      { id: 'group-write', ...named('Write to {group}', { group: group.name }), group: area, run: write },
-      { id: 'group-add', ...named('Add people to {group}', { group: group.name }), group: area, run: () => addPeople(group, known) },
-      { id: 'group-rename', ...named('Rename {group}', { group: group.name }), group: area, run: () => renameGroup(group) },
-      { id: 'group-delete', ...named('Delete {group}', { group: group.name }), group: area, run: () => deleteGroup(group) },
+      { id: 'group-write', label: t('Write a message'), group: area, keys: shown ? 'C' : undefined, run: write },
+      { id: 'group-add', label: t('Add people…'), group: area, keys: shown ? '⇧G' : undefined, run: () => addPeople(group, known) },
+      { id: 'group-rename', label: t('Rename…'), group: area, keys: shown ? 'R' : undefined, run: () => renameGroup(group) },
+      { id: 'group-delete', label: t('Delete group…'), group: area, run: () => deleteGroup(group, deleted) },
     ]
   }
 
