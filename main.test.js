@@ -387,6 +387,42 @@ describe('event reminders', () => {
     expect(fake.snoozeReminder.mock.calls).toEqual([[{ ...standup, meeting: 'https://meet.example.com/abc' }], [standup]])
   })
 
+  it('come again once someone is at the computer, for events that haven’t ended, as after a wake with the lid shut', async () => {
+    await launch()
+    vi.useFakeTimers()
+    try {
+      const at = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString()
+      fake.idle = 900
+      fake.options.onReminder({ ...standup, id: 'board', summary: 'Team Weekly', start: at(15), end: at(75), meeting: 'https://teams.microsoft.com/l/meetup-join/1' })
+      fake.options.onReminder({ ...standup, id: 'short', summary: 'Quick call', start: at(1), end: at(11) })
+      fake.options.onReminder({ ...standup, id: 'clicked', summary: 'Seen', start: at(15), end: at(45) })
+      fake.notifications[2].handlers.click()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fake.notifications).toHaveLength(3)
+      // Back at it ten minutes on: the board meeting is about to start, the call is over.
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      fake.idle = 2
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.notifications.map((n) => [n.options.title, n.closed ?? false])).toEqual([
+        ['Team Weekly', true],
+        ['Quick call', true],
+        ['Seen', false],
+        ['Team Weekly', false],
+      ])
+      expect(fake.notifications[3].options.body).toMatch(/^In 4 minutes/)
+      expect(fake.notifications[3].options.actions.map((a) => a.text)).toEqual(['Join', 'Snooze'])
+      // Someone at it already sees the reminder when it comes.
+      fake.options.onReminder({ ...standup, id: 'next', end: at(60) })
+      fake.idle = 900
+      await vi.advanceTimersByTimeAsync(60_000)
+      fake.idle = 2
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.notifications).toHaveLength(5)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('join only a web page, as a link in mail opens', async () => {
     await launch()
     fake.options.onReminder({ ...standup, meeting: 'file:///Applications/Calculator.app' })

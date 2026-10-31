@@ -1,4 +1,4 @@
-import { BrowserWindow, Notification } from 'electron'
+import { BrowserWindow, Notification, powerMonitor } from 'electron'
 import { language, t } from '../server/words.js'
 
 const mac = process.platform === 'darwin'
@@ -12,6 +12,9 @@ const MAIL_ACTIONS = [
 
 const keyOf = (item) => item && `${item.accountId}/${item.uid}`
 
+// Nobody has used the keyboard or the mouse for this long, in seconds, as with the Mac asleep, its lid shut.
+const AWAY = 120
+
 /**
  * The notifications of new mail, events, tasks and alerts. `show` brings Dispatch forward with what to open, `server()`
  * is the server running, and `open` opens a meeting's link as a link in mail would.
@@ -21,6 +24,9 @@ export function notifier({ show, server, open }) {
   const notifications = new Set()
   // The notification shown for each message, by account and UID, to take back once it is read.
   const mailNotifications = new Map()
+  // Reminders that came while nobody was at the computer, by occurrence, and the loop that waits for someone to be.
+  const missed = new Map()
+  let waiting = null
 
   /**
    * A notification per new message while Dispatch is in the background; one for all of them when many come at once. A
@@ -81,10 +87,13 @@ export function notifier({ show, server, open }) {
   /**
    * A reminder of an event about to start, even with the window in front, as a meeting is worth looking up for. One held
    * online has Join, which opens its link, and each has Snooze, which reminds again five minutes on; clicking it shows the
-   * event in the calendar.
+   * event in the calendar. One that came while nobody was at the computer, as when it woke for a moment with its lid
+   * shut, comes again once someone is, if the event hasn't ended.
    */
   function remind(occurrence, { sound = true } = {}) {
     if (!Notification.isSupported()) return
+    missed.get(occurrence.id)?.notification.close()
+    missed.delete(occurrence.id)
     const at = new Date(occurrence.start)
     const minutes = Math.round((at.getTime() - Date.now()) / 60_000)
     const time = at.toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' })
@@ -102,11 +111,25 @@ export function notifier({ show, server, open }) {
       silent: !sound,
       actions: buttons.map(({ text }) => ({ type: 'button', text })),
     })
-    notification.on('click', () => show({ type: 'event', id: occurrence.id, start: occurrence.start }))
-    notification.on('action', ({ actionIndex }) => buttons[actionIndex]?.run())
+    const seen = () => missed.get(occurrence.id)?.notification === notification && missed.delete(occurrence.id)
+    notification.on('click', () => (seen(), show({ type: 'event', id: occurrence.id, start: occurrence.start })))
+    notification.on('action', ({ actionIndex }) => (seen(), buttons[actionIndex]?.run()))
     notification.on('close', () => notifications.delete(notification))
     notifications.add(notification)
     notification.show()
+    if (powerMonitor.getSystemIdleTime() < AWAY) return
+    missed.set(occurrence.id, { notification, occurrence, sound })
+    waiting ??= setInterval(() => {
+      if (powerMonitor.getSystemIdleTime() >= AWAY) return
+      clearInterval(waiting)
+      waiting = null
+      const again = [...missed.values()]
+      missed.clear()
+      for (const { notification, occurrence, sound } of again) {
+        notification.close()
+        if (Date.parse(occurrence.end) > Date.now()) remind(occurrence, { sound })
+      }
+    }, 10_000)
   }
 
   /**
