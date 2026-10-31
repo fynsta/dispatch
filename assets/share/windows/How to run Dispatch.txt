@@ -1,0 +1,40 @@
+Dispatch, a keyboard-first mail app, for Windows
+
+You need Windows 10 or 11, 64-bit.
+
+
+1. Unzip it
+
+   Right-click the zip, choose Extract All, and open the folder it makes.
+   Setup doesn't work from inside the zip.
+
+
+2. Install it
+
+   Double-click setup.cmd. It puts the sign-in settings for Google and Microsoft where
+   Dispatch finds them, then runs the installer, which installs Dispatch for you alone
+   and starts it. No administrator is needed.
+
+   Dispatch isn't signed yet, so Windows may say "Windows protected your PC".
+   Click More info, then Run anyway.
+
+   Afterwards Dispatch is in the Start menu. Closing its window keeps it running in the
+   tray, by the clock, so new mail still comes; quit it from there.
+
+
+3. Sign in
+
+   Type your address, and Dispatch signs in to your own mail: Gmail and Microsoft through
+   their sign-in page, other providers with your password.
+
+   Google might say it hasn't verified the app. Click Advanced, then Go to Dispatch.
+   A work or university Microsoft account may need its IT admin to allow Dispatch first.
+
+
+4. Updates
+
+   This version doesn't update itself. When you get a new copy, run its setup.cmd again.
+   Your accounts and settings stay.
+
+Your mail stays on your computer and with your mail provider. Nothing goes to me.
+Have fun, and tell me what you think!
