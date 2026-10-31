@@ -27,8 +27,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Not latest: whisper-server is built here, and runs only where glibc is as new as the runner's.
           - system: linux
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
           - system: windows
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
