@@ -673,6 +673,42 @@
   overflow-wrap: anywhere;
 }
 
+/* The files it links to, each opening where it is kept. */
+.event-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-files .file {
+  max-width: 100%;
+  color: inherit;
+  font-size: var(--text-sm);
+}
+
+.event-files-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.event-file-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.event-file-going {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}
+
 /* The place, as text that shows on a map when clicked. */
 .event-place {
   padding: 0;

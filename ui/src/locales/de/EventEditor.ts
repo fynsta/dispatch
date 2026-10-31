@@ -68,4 +68,5 @@ export default {
   Times: 'Male',
   time: 'Mal',
   times: 'Mal',
+  'Putting {file} in your {cloud}…': '{file} wird in dein {cloud} gelegt …',
 } satisfies Record<string, string>

@@ -66,7 +66,10 @@ export type EventDraft = {
   reminders?: number[]
   meeting?: boolean
   repeat?: string | null
+  files?: EventFile[]
 }
+/** A file an event links to, on Drive or OneDrive or elsewhere on the web; `type` its MIME type, where known. */
+export type EventFile = { name: string; url: string; type: string | null }
 export type Invite = {
   /**
    * REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, COUNTER for a guest proposing
@@ -85,6 +88,7 @@ export type Invite = {
   cancelled: boolean
   organizer: Person | null
   attendees: (Person & { status: string })[]
+  files: EventFile[]
   /** How the user answered it, from Dispatch or as the invitation says. */
   answer: 'accepted' | 'tentative' | 'declined' | null
   /** What a guest said with their answer or proposal. */

@@ -183,6 +183,13 @@ describe('Google calendars', () => {
     expect(summaries()).toEqual(['Standup', 'Standup', 'Standup'])
   })
 
+  it('shows the Drive files an event links to', async () => {
+    events['me@gmail.com'] = [{ ...lunch, attachments: [{ fileUrl: 'https://drive.google.com/open?id=menu', title: 'Menu; "lunch"', mimeType: 'application/pdf', fileId: 'menu' }] }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(calendars.event(found.id).files).toEqual([{ name: "Menu; 'lunch'", url: 'https://drive.google.com/open?id=menu', type: 'application/pdf' }])
+  })
+
   it('starts again from nothing when Google has forgotten its token', async () => {
     await calendars.refreshNow()
     gone.add('sync-1@me@gmail.com')
@@ -220,6 +227,18 @@ describe('writing to Google calendars', () => {
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },
       conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     })
+  })
+
+  it('links an event to Drive’s files alone, as Google keeps them', async () => {
+    const files = [
+      { name: 'Agenda.pdf', url: 'https://drive.google.com/file/d/agenda/view', type: 'application/pdf' },
+      { name: 'Plan.docx', url: 'https://contoso.sharepoint.com/:w:/g/plan', type: null },
+    ]
+    await gcal.create(account, calendar, { summary: 'Review', start: iso(soon), end: iso(soon + HOUR), files })
+    expect(written[0].params).toMatchObject({ supportsAttachments: 'true' })
+    expect(written[0].body.attachments).toEqual([{ fileUrl: 'https://drive.google.com/file/d/agenda/view', title: 'Agenda.pdf', mimeType: 'application/pdf' }])
+    await gcal.update(account, calendar, { href: 'lunch' }, { files: [] })
+    expect(written[1]).toMatchObject({ method: 'PATCH', params: { supportsAttachments: 'true' }, body: { attachments: [] } })
   })
 
   it('says Google could not be reached as the network does, so the change waits rather than counting as refused', async () => {

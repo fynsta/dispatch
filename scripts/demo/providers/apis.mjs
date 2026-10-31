@@ -147,14 +147,30 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ id: `sent${Date.now()}`, threadId: threadId ?? `thread${Date.now()}`, labelIds: ['SENT'] })
   }
 
-  function calendarApi(url, email) {
+  // Google's events as changed in the demo, by ID: what a PATCH gave them, as Google keeps it.
+  const patched = new Map()
+  // An event's `files` ({ name, url, type }) are the Drive files it links to.
+  function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
     if (path === 'users/me/calendarList') return answer({ items: calendarsOf(email).map((c) => ({ id: c.id, summary: c.name, backgroundColor: c.color, accessRole: 'owner' })), nextSyncToken: 'list' })
+    const one = path.match(/^calendars\/[^/]+\/events\/([^/]+)$/)
+    if (one && init?.method === 'PATCH') {
+      const body = JSON.parse(String(init.body))
+      patched.set(decodeURIComponent(one[1]), { ...patched.get(decodeURIComponent(one[1])), ...body })
+      console.log(`demo-calendar: ${email} changed ${decodeURIComponent(one[1])}: ${JSON.stringify(body)}`)
+      return answer({ id: decodeURIComponent(one[1]) })
+    }
     const found = path.match(/^calendars\/([^/]+)\/events$/)
     if (!found) return
     const calendar = calendarsOf(email).find((c) => c.id === decodeURIComponent(found[1]))
-    const items = (calendar?.events ?? []).map((e, i) => ({ id: `${calendar.id.split('@')[0]}-e${i}`, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email } }))
-    return answer({ items: url.searchParams.get('syncToken') ? [] : items, nextSyncToken: 'events' })
+    const items = (calendar?.events ?? []).map((e, i) => {
+      const id = `${calendar.id.split('@')[0]}-e${i}`
+      const attachments = (e.files ?? []).map((f) => ({ fileUrl: f.url, title: f.name, mimeType: f.type }))
+      return { id, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email }, attachments, ...patched.get(id) }
+    })
+    // Since its token, the events changed in the demo.
+    const since = url.searchParams.get('syncToken')
+    return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items, nextSyncToken: 'events' })
   }
 
   async function people(url, init, email) {
@@ -471,7 +487,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (fromGmail) return fromGmail
     }
     if (url.host === 'www.googleapis.com' && url.pathname.startsWith('/calendar/v3/')) {
-      const fromCalendar = calendarApi(url, whose(init))
+      const fromCalendar = calendarApi(url, init, whose(init))
       if (fromCalendar) return fromCalendar
     }
     // Tasks, once the account allowed them: Google says its scope is short, Microsoft that access is denied.

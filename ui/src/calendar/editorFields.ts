@@ -1,5 +1,5 @@
 import { isAddress } from '../../../server/mail/addresses.js'
-import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from '../api'
+import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type EventFile, type Person } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 
 /** The fields of the editor, as typed: dates and times on the clock in `zone`. */
@@ -26,6 +26,7 @@ export type Fields = {
   /** The last day it repeats on, and how many times, as `ends` says. */
   until: string
   count: number
+  files: EventFile[]
 }
 
 export const KEPT = 'kept'
@@ -94,6 +95,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
     ends: ending ? ('count' in ending ? 'after' : 'on') : 'never',
     until: ending && 'until' in ending ? ending.until : dayKey(addDays(start, 28)),
     count: ending && 'count' in ending ? ending.count : 10,
+    files: source?.files ?? [],
   }
 }
 
@@ -123,6 +125,7 @@ export function draftFrom(fields: Fields): EventDraft {
     reminders: fields.reminders,
     ...(fields.meeting && { meeting: true }),
     ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),
+    files: fields.files,
   }
 }
 
@@ -145,6 +148,7 @@ export function changes(before: EventDraft, after: EventDraft): Partial<EventDra
   if (before.guests.map((g) => g.address).join() !== after.guests.map((g) => g.address).join()) patch.guests = after.guests
   if (before.reminders?.join() !== after.reminders?.join()) patch.reminders = after.reminders
   if (after.meeting) patch.meeting = true
+  if (before.files?.map((f) => f.url).join() !== after.files?.map((f) => f.url).join()) patch.files = after.files
   if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
   return patch
 }

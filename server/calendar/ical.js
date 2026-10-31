@@ -176,6 +176,28 @@ export function readTodo(todo, zones = []) {
 /** A file kept in a task as an ATTACH line: the same for as long as its name and content are. */
 export const fileId = (name, base64) => createHash('sha1').update(`${name}\n${base64}`).digest('hex').slice(0, 16)
 
+/** The name a file linked to goes by where nothing names it: the last part of its address. */
+const nameOfLink = (url) => {
+  try {
+    const { pathname, hostname } = new URL(url)
+    return decodeURIComponent(pathname.split('/').filter(Boolean).pop() ?? '') || hostname
+  } catch {
+    return url
+  }
+}
+
+/** Whether a line is an ATTACH that links to a file on the web (on Drive, on OneDrive), rather than holding it. */
+export const linksFile = (l) => l.name === 'ATTACH' && /^https?:\/\//i.test(l.value)
+
+/** The files an event links to: [{ name, url, type }]. */
+export const filesOf = (event) =>
+  event.lines
+    .filter(linksFile)
+    .map((l) => ({ name: l.params.FILENAME || l.params['X-FILENAME'] || nameOfLink(l.value), url: l.value, type: l.params.FMTTYPE || null }))
+
+/** A file an event links to as its ATTACH line. */
+export const attachLine = ({ name, url, type }) => `ATTACH;FILENAME="${(name || nameOfLink(url)).replace(/"/g, "'")}"${type ? `;FMTTYPE=${type}` : ''}:${url}`
+
 /** A VEVENT as Dispatch reads it; null without a start it can read. */
 export function readEvent(event, zones = []) {
   const start = time(first(event, 'DTSTART'), zones)
@@ -193,6 +215,7 @@ export function readEvent(event, zones = []) {
     cancelled: text(event, 'STATUS').toUpperCase() === 'CANCELLED',
     organizer: person(first(event, 'ORGANIZER')) ?? null,
     attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...person(l), status: (l.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() })),
+    files: filesOf(event),
   }
 }
 

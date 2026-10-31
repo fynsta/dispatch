@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.js'
-import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
+import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
 import { ruleOfParts, ruleParts } from './rrule.js'
 import { isAddress } from '../mail/addresses.js'
@@ -115,6 +115,9 @@ function apply(event, calendar, patch, { organizer } = {}) {
     }
     for (const guest of guests) event.lines.push(before.get(guest.address.toLowerCase()) ?? line(guestLine(guest)))
     if (!guests.length && organizer && first(event, 'ORGANIZER') && addressOf(first(event, 'ORGANIZER')) === own) set('ORGANIZER', null)
+  }
+  if (Array.isArray(patch.files)) {
+    event.lines = [...event.lines.filter((l) => !linksFile(l)), ...patch.files.map((f) => line(attachLine(f)))]
   }
   if (Array.isArray(patch.reminders)) {
     event.children = event.children.filter((c) => c.name !== 'VALARM')
@@ -616,6 +619,13 @@ export function draftOf(body = {}) {
   if (Array.isArray(body.reminders))
     draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, 5)
   if (body.meeting === true) draft.meeting = true
+  // Files linked to on the web, at most 25, as Google keeps.
+  if (Array.isArray(body.files)) {
+    draft.files = body.files
+      .filter((f) => typeof f?.url === 'string' && /^https:\/\/\S+$/i.test(f.url))
+      .slice(0, 25)
+      .map((f) => ({ name: typeof f.name === 'string' ? f.name.trim().slice(0, 255) : '', url: f.url, type: typeof f.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(f.type) ? f.type : null }))
+  }
   if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
   return draft
 }

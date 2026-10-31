@@ -203,6 +203,17 @@ describe('changing an event', () => {
     expect(events.map((e) => readEvent(e, zones).location)).toEqual(['Room 4', 'Room 4'])
   })
 
+  it('links to the files it is given in place of those it linked to, keeping files it holds', () => {
+    const held = 'ATTACH;ENCODING=BASE64;VALUE=BINARY;FILENAME=a.txt:aGk='
+    const { ics: made } = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }] })
+    const withHeld = made.replace('SUMMARY:Review', `SUMMARY:Review\r\n${held}`)
+    const uid = readEvent(calendarOf(withHeld).events[0]).uid
+    const { ics } = changeEvent(withHeld, { uid, key: '2026-10-22T08:00:00.000Z' }, { files: [{ name: 'Plan "v2".docx', url: 'https://contoso.sharepoint.com/:w:/g/plan', type: null }] })
+    const [event] = calendarOf(ics).events
+    expect(readEvent(event).files).toEqual([{ name: "Plan 'v2'.docx", url: 'https://contoso.sharepoint.com/:w:/g/plan', type: null }])
+    expect(ics).toContain(held)
+  })
+
   it('keeps the answers of guests already asked, and asks the new ones', () => {
     const { ics } = changeEvent(weekly, second, { guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'ben@example.com' }] }, { which: 'all', organizer: me })
     const { events, zones } = calendarOf(ics)
@@ -339,6 +350,11 @@ describe('drafts', () => {
     expect(draftOf({ start: '2026-11-03', allDay: true, endTimeZone: 'Asia/Hong_Kong' }).endTimeZone).toBeUndefined()
     // Five at most, each once, from a day after it starts to four weeks before.
     expect(draftOf({ reminders: [10, 10, 5, 'x', -2000, 50000, 0, 60, 1440, -540, 30] }).reminders).toEqual([-540, 0, 5, 10, 30])
+    // Files linked to on the web alone.
+    expect(draftOf({ files: [{ name: ' Agenda.pdf ', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' }, { name: 'x', url: 'javascript:alert(1)' }, { url: 'https://1drv.ms/x', type: 'bad type' }] }).files).toEqual([
+      { name: 'Agenda.pdf', url: 'https://drive.google.com/file/d/a/view', type: 'application/pdf' },
+      { name: '', url: 'https://1drv.ms/x', type: null },
+    ])
     expect(() => draftOf({ start: 'soon' })).toThrow('That is not a time')
     expect(() => draftOf({ start: '2026-11-03T10:00:00Z', end: '2026-11-03T09:00:00Z' })).toThrow('cannot end before')
   })

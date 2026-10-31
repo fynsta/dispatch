@@ -1,5 +1,5 @@
 import { needsAccess } from '../accounts/apis.js'
-import { block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
+import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from '../accounts/oauth.js'
@@ -159,6 +159,7 @@ function veventOf(event) {
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${cn(a.displayName)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
+  for (const a of event.attachments ?? []) if (a.fileUrl) lines.push(attachLine({ name: a.title, url: a.fileUrl, type: a.mimeType }))
   // The calendar's own reminders are Dispatch's own; those the event sets are its own, and none is none.
   const reminders = event.reminders?.useDefault === false ? (event.reminders.overrides ?? []).filter((r) => r.method === 'popup') : null
   if (reminders && !reminders.length) lines.push(`${NO_ALARM}:TRUE`)
@@ -190,6 +191,8 @@ function bodyOf(draft, account) {
   }
   // Google reminds only before an event starts.
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
+  // Google takes Drive's files alone.
+  if (Array.isArray(draft.files)) body.attachments = draft.files.filter((f) => DRIVE.test(f.url)).map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
   // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.
@@ -197,9 +200,11 @@ function bodyOf(draft, account) {
   return body
 }
 
+const DRIVE = /^https:\/\/(drive|docs)\.google\.com\//i
+
 const eventsOf = (calendar) => `calendars/${encodeURIComponent(calendar.remote)}/events`
-// Guests hear of what changes, and a Meet link is made when asked for.
-const TELL = { sendUpdates: 'all', conferenceDataVersion: 1 }
+// Guests hear of what changes, a Meet link is made when asked for, and an event's files are kept.
+const TELL = { sendUpdates: 'all', conferenceDataVersion: 1, supportsAttachments: true }
 
 /** An occurrence of a repeating event by Google's ID for it: the event's, and when its rule has it start. */
 const instanceId = (href, key) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
@@ -305,7 +310,7 @@ export async function update(account, calendar, resource, draft, { which = 'all'
 
 /** What a new event takes of a Google event it carries on from: all it says, but what Google gives it of its own. */
 function carried(event) {
-  const kept = ['summary', 'description', 'location', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
+  const kept = ['summary', 'description', 'location', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'attachments', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
   const body = Object.fromEntries(kept.filter((k) => event[k] !== undefined).map((k) => [k, event[k]]))
   if (event.attendees) body.attendees = event.attendees.map(({ email, displayName, optional, responseStatus, resource }) => ({ email, displayName, optional, responseStatus, resource }))
   return body

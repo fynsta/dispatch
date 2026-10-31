@@ -29,6 +29,8 @@ let instances = []
 // an error of Graph's own.
 let written = []
 let failing = null
+// The attachments of events by their ID, which Graph's beta gives at /beta/me/events/<id>/attachments.
+let attached = {}
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -45,6 +47,13 @@ const server = createServer(async (req, res) => {
   asked.push({ path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
   // A shared mailbox's calendars, at users/<its address>/, are answered as the member's own.
   url.pathname = url.pathname.replace(/^\/users\/[^/]+/, '/me')
+  // An event's files: listed by name alone, as $select asks, and each read with its address.
+  const files = url.pathname.match(/^\/beta\/me\/events\/([^/]+)\/attachments(?:\/([^/]+))?$/)
+  if (files) {
+    const all = attached[decodeURIComponent(files[1])] ?? []
+    if (!files[2]) return send(200, { value: all.map(({ sourceUrl, ...listed }) => listed) })
+    return send(200, all.find((a) => a.id === decodeURIComponent(files[2])))
+  }
   const byId = url.pathname.match(/^\/me\/events\/([^/]+)$/)
   if (byId && stored[decodeURIComponent(byId[1])]) return send(200, stored[decodeURIComponent(byId[1])])
   if (url.pathname === '/me/events/standup-series/instances') return send(200, { value: instances })
@@ -107,6 +116,7 @@ beforeEach(() => {
   written = []
   failing = null
   stored = {}
+  attached = {}
   oauth.accessToken.mockImplementation(async () => 'token')
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
@@ -154,6 +164,19 @@ describe('Microsoft calendars', () => {
     expect(tripFound).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR), end: day(soon + 4 * 24 * HOUR) })
     expect(calendars.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
     expect(calendars.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
+  })
+
+  it('shows the OneDrive and SharePoint files an event links to, asked of Graph’s beta, but not the files it holds', async () => {
+    occurrences['AAMk-cal'] = [weekly(0), { ...lunch, hasAttachments: true }]
+    attached.lunch = [
+      { '@odata.type': '#microsoft.graph.referenceAttachment', id: 'ref-1', name: 'Menu.docx', contentType: null, sourceUrl: 'https://contoso-my.sharepoint.com/personal/me/Documents/Menu.docx' },
+      { '@odata.type': '#microsoft.graph.fileAttachment', id: 'file-1', name: 'map.png', contentType: 'image/png' },
+    ]
+    await calendars.refreshNow()
+    const lunchFound = found().find((o) => o.summary.startsWith('Lunch'))
+    expect(calendars.event(lunchFound.id).files).toEqual([{ name: 'Menu.docx', url: 'https://contoso-my.sharepoint.com/personal/me/Documents/Menu.docx', type: null }])
+    // The standup links to none, and isn't asked.
+    expect(asked.filter((a) => a.path.includes('/attachments')).map((a) => a.path)).toEqual(['/beta/me/events/lunch/attachments', '/beta/me/events/lunch/attachments/ref-1'])
   })
 
   it('gives occurrences of a series, which the delta sends with no more than their times, the title and the rest of their series', async () => {
@@ -291,6 +314,25 @@ describe('writing to Microsoft calendars', () => {
         isOnlineMeeting: true,
       },
     })
+  })
+
+  it('links an event to the files it is given, taking away those it no longer has', async () => {
+    attached.lunch = [{ '@odata.type': '#microsoft.graph.referenceAttachment', id: 'ref-1', name: 'Old.docx', sourceUrl: 'https://contoso-my.sharepoint.com/old' }]
+    await mscal.update(account, calendar, { href: 'lunch' }, { files: [{ name: 'Menu.pdf', url: 'https://1drv.ms/b/s!menu', type: 'application/pdf' }] })
+    expect(written.slice(0, 2)).toEqual([
+      { method: 'DELETE', path: '/beta/me/events/lunch/attachments/ref-1', body: null },
+      {
+        method: 'POST',
+        path: '/beta/me/events/lunch/attachments',
+        body: { '@odata.type': '#microsoft.graph.referenceAttachment', name: 'Menu.pdf', sourceUrl: 'https://1drv.ms/b/s!menu', providerType: 'oneDriveConsumer', permission: 'view', isFolder: false },
+      },
+    ])
+    written = []
+    await mscal.create(account, calendar, { summary: 'Review', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', files: [{ name: 'Plan.docx', url: 'https://contoso.sharepoint.com/plan', type: null }] })
+    expect(written.map((w) => [w.method, w.path, w.body.providerType])).toEqual([
+      ['POST', '/me/calendars/AAMk-cal/events', undefined],
+      ['POST', '/beta/me/events/made/attachments', 'oneDriveBusiness'],
+    ])
   })
 
   it('ends an event on another zone’s clock where the draft gives one, as a flight lands', async () => {

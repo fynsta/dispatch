@@ -1,0 +1,59 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, FakeServer } from '../../../test/fake-backend'
+import type { Account, CalendarEvent, CalendarInfo } from '../api'
+import { EventEditor } from './EventEditor'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const calendar = (source: string): CalendarInfo => ({ id: `${source}-cal`, source, name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
+const google: Account = { ...account('a1', 'me@gmail.com', 'Me'), kind: 'google' }
+const link = (name: string) => `https://drive.google.com/file/d/${name}/view`
+
+function open(accounts: Account[], event: CalendarEvent | null = null) {
+  const server = new FakeServer({ accounts }).install()
+  server.on('POST cloud/upload', ({ body }) => ({ link: link((body as { filename: string }).filename), scope: 'anyone' }))
+  const onSave = vi.fn(async () => {})
+  render(<EventEditor event={event} draft={event ? null : { summary: 'Review' }} calendars={accounts.map((a) => calendar(a.id))} accounts={accounts} onSave={onSave} onClose={() => {}} />)
+  return { server, onSave, editor: screen.getByRole('dialog', { name: event ? 'Edit event' : 'New event' }) }
+}
+
+const pdf = () => new File(['%PDF'], 'Agenda.pdf', { type: 'application/pdf' })
+
+describe('an event’s files', () => {
+  it('are put in the account’s Drive, picked or dropped, and linked to from the event made', async () => {
+    const { server, onSave, editor } = open([google])
+    fireEvent.change(within(editor).getByLabelText('Files'), { target: { files: [pdf()] } })
+    expect(await within(editor).findByRole('link', { name: 'Agenda.pdf' })).toHaveAttribute('href', link('Agenda.pdf'))
+    expect(server.requests('POST cloud/upload').map((r) => r.body)).toEqual([{ account: 'a1', filename: 'Agenda.pdf', contentType: 'application/pdf', content: btoa('%PDF') }])
+    fireEvent.drop(editor, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'Notes.txt', { type: 'text/plain' })] } })
+    await waitFor(() => expect(server.requests('POST cloud/upload')).toHaveLength(2))
+    fireEvent.click(within(editor).getByRole('button', { name: /Make event/ }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect((onSave.mock.calls[0] as unknown[])[1]).toMatchObject({
+      files: [
+        { name: 'Agenda.pdf', url: link('Agenda.pdf'), type: 'application/pdf' },
+        { name: 'Notes.txt', url: link('Notes.txt'), type: 'text/plain' },
+      ],
+    })
+  })
+
+  it('are taken away with ×, sending only that they changed', async () => {
+    const event = {
+      id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: '',
+      start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [],
+      files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }],
+      url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null,
+    } satisfies CalendarEvent
+    const { onSave, editor } = open([google], event)
+    fireEvent.click(within(editor).getByRole('button', { name: 'Take Old.pdf away' }))
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ files: [] })
+  })
+
+  it('can’t be added to a calendar with no Drive or OneDrive to put them in', () => {
+    const { editor } = open([account('a1', 'me@example.com', 'Me')])
+    expect(within(editor).queryByRole('button', { name: /Add a file/ })).toBeNull()
+  })
+})

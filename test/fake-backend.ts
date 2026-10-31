@@ -624,6 +624,7 @@ export class FakeServer {
         timeZone: null,
         endTimeZone: null,
         repeat: null,
+        files: [],
         ...this.eventDetails[o.id],
         answer: (o.answer as CalendarEvent['answer']) ?? null,
       }

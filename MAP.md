@@ -50,8 +50,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   (`scripts/update-windows-zones.mjs`). `invite.js` reads and writes what mail carries of invitations (iMIP), and
   `proposals.js` what became of a guest's proposal of another time, and the free times to propose (with booking's
   `availability.js`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
-  `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, and
-  `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
+  `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`,
+  `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
 - `tasks/`: tasks, their providers and Apple's Reminders; `syncing.js` keeps the accounts' lists in step, `waiting.js`
   queues changes for their servers, `files.js` holds a task's files.

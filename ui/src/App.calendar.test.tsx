@@ -407,7 +407,7 @@ describe('invitations', () => {
     const server = withCalendar()
     const [message] = server.mail
     server.bodies.set(message.messageId!, {
-      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(0, 14, 30), end: at(0, 16), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null },
+      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(0, 14, 30), end: at(0, 16), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
     })
     await start(server)
     press('Enter')
@@ -423,6 +423,7 @@ describe('invitations', () => {
         method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna,
         attendees: [{ name: '', address: 'team@example.com', status: 'needs-action' }, { ...anna, status: 'accepted' }],
         answer: null,
+        files: [],
       },
     })
     await start(server)

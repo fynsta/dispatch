@@ -3,9 +3,10 @@ import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from '../accounts/graph.js'
 import { windowsZones } from './data/windows-zones.js'
 import { NO_ALARM, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
+import * as log from '../log.js'
 import { htmlToText } from '../mail/format.js'
 import { escapeHtml } from '../mail/markdown.js'
-import { calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
+import { attachLine, calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from '../accounts/oauth.js'
 import { movedRule, parseRule } from './recur.js'
 import { ruleParts } from './rrule.js'
@@ -126,13 +127,17 @@ async function sync(account, start, from, everything) {
   const changed = []
   const removed = []
   const series = new Map()
+  const files = new Map()
   let deltaLink = null
   for (let url = start; url; ) {
     const page = await graph(account, url)
     for (const event of page.value ?? []) {
       // A meeting its organizer called off stays in a guest's calendar, as Outlook keeps it, until they remove it.
       if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
-      else changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, await filledIn(account, event, series)) })
+      else {
+        const filled = await filledIn(account, event, series)
+        changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files)) })
+      }
     }
     url = page['@odata.nextLink']
     deltaLink = page['@odata.deltaLink'] ?? deltaLink
@@ -162,6 +167,49 @@ async function filledIn(account, event, series) {
   return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event, ...repeats }
 }
 
+// --- Files
+//
+// Outlook links an event to files on OneDrive or SharePoint as reference attachments, whose address only Graph's beta
+// gives, and takes.
+
+const beta = (account, path) => `${GRAPH.replace(/\/v1\.0$/, '')}/beta/${pathFor(account, path)}`
+const attachmentsOf = (account, id) => beta(account, `me/events/${encodeURIComponent(id)}/attachments`)
+
+/** The files an event `id` links to: [{ id, name, url, type }]. Files held in it, as mail holds them, are not among them. */
+async function linkedFiles(account, id) {
+  const { value = [] } = await graph(account, `${attachmentsOf(account, id)}?$select=id,name`)
+  const linked = value.filter((a) => a['@odata.type'] === '#microsoft.graph.referenceAttachment')
+  const read = await Promise.all(linked.map((a) => graph(account, `${attachmentsOf(account, id)}/${encodeURIComponent(a.id)}`)))
+  return read.filter((a) => a.sourceUrl).map((a) => ({ id: a.id, name: a.name, url: a.sourceUrl, type: a.contentType ?? null }))
+}
+
+/**
+ * The files an event links to, asked once a sync for each event (`asked`): a plain occurrence's are its series'. None
+ * where Graph won't say, which needn't keep the rest of the calendar from coming.
+ */
+function filesOn(account, event, asked) {
+  if (!event.hasAttachments) return []
+  const id = event.type === 'occurrence' && event.seriesMasterId ? event.seriesMasterId : event.id
+  if (!asked.has(id)) asked.set(id, linkedFiles(account, id).catch((error) => (error.status ? [] : Promise.reject(error))))
+  return asked.get(id)
+}
+
+/** What a link's file is kept on, as Graph names it. */
+const providerOf = (url) => {
+  const host = new URL(url).hostname
+  return host.endsWith('.sharepoint.com') ? 'oneDriveBusiness' : host === '1drv.ms' || host.endsWith('onedrive.live.com') ? 'oneDriveConsumer' : 'other'
+}
+
+/** Has the event `id` link to `files` ({ name, url }) and no others. */
+async function linkFiles(account, id, files) {
+  const had = await linkedFiles(account, id)
+  for (const old of had.filter((h) => !files.some((f) => f.url === h.url))) await graph(account, `${attachmentsOf(account, id)}/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
+  for (const file of files.filter((f) => !had.some((h) => h.url === f.url))) {
+    const body = { '@odata.type': '#microsoft.graph.referenceAttachment', name: file.name, sourceUrl: file.url, providerType: providerOf(file.url), permission: 'view', isFolder: false }
+    await graph(account, attachmentsOf(account, id), { method: 'POST', body })
+  }
+}
+
 const PARTSTAT = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
 /** A time as Graph gives it in UTC ("2026-10-22T08:00:00.0000000"), as an iCalendar value: an instant, or a day alone. */
@@ -176,7 +224,7 @@ function valueOf(time, allDay) {
 const zoneOf = (name) => (knownZone(name) ? name : (windowsZones[name] ?? null))
 
 /** An occurrence from Graph as a calendar of one VEVENT; one of a series names, as its RECURRENCE-ID, when it would have started. */
-function icsOf(account, event) {
+function icsOf(account, event, files = []) {
   const start = valueOf(event.start, event.isAllDay)
   const end = valueOf(event.end, event.isAllDay)
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
@@ -208,6 +256,7 @@ function icsOf(account, event) {
   }
   const meeting = event.onlineMeeting?.joinUrl ?? event.onlineMeetingUrl
   if (meeting) lines.push(`URL:${meeting}`)
+  for (const file of files) lines.push(attachLine(file))
   // An occurrence names its series, which changes all of them; and whether, and when, it reminds.
   if (event.seriesMasterId) lines.push(`${SERIES}:${event.seriesMasterId}`)
   const rule = event.seriesRecurrence && ruleFrom(event.seriesRecurrence)
@@ -397,6 +446,8 @@ const seriesOf = ({ href, ics }) => ics?.match(new RegExp(`^${SERIES}:(.+)$`, 'm
 /** Makes an event in a calendar from a draft; Graph invites its guests itself. */
 export async function create(account, calendar, draft) {
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf(draft, account) })
+  // Made, it stays made, or doing it again would make it twice: its files may be added in Outlook.
+  if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
   return { href: made.id }
 }
 
@@ -458,6 +509,7 @@ export async function update(account, calendar, resource, draft, { which = 'all'
   // How it repeats is the series', not an occurrence's; an event made to repeat does from its own day.
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? here())
+  if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
   if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
   const series = seriesOf(resource)
   const master = (draft.start && was) || 'repeat' in draft ? await graph(account, `me/events/${encodeURIComponent(series)}`) : null
@@ -508,6 +560,8 @@ async function following(account, calendar, resource, draft) {
   // The new series is made before the old one ends, and goes again if it can't, so that a failure loses no occurrence.
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })
   try {
+    const files = draft.files ?? (master.hasAttachments ? await linkedFiles(account, series) : [])
+    if (files.length) await linkFiles(account, made.id, files)
     await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { pattern, range: { ...range, type: 'endDate', endDate: dayBefore(from) } } } })
   } catch (error) {
     if (made?.id) await graph(account, `me/events/${encodeURIComponent(made.id)}`, { method: 'DELETE' }).catch(() => {})

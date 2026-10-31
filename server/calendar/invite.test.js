@@ -5,7 +5,7 @@ import { counterTo, declineCounterTo, imip, inviteText, readInvite, replyTo } fr
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
-// As Google Calendar sends one: an IANA zone, which it also defines, and a guest's line folded over two.
+// As Google Calendar sends one: an IANA zone, which it also defines, a guest's line folded over two, and a Drive file.
 const GOOGLE = crlf([
   'BEGIN:VCALENDAR',
   'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
@@ -40,6 +40,8 @@ const GOOGLE = crlf([
   'SEQUENCE:2',
   'STATUS:CONFIRMED',
   'SUMMARY:Q3 budget review',
+  'ATTACH;FILENAME=Q3 numbers;FMTTYPE=application/vnd.google-apps.spreadsheet:htt',
+  ' ps://docs.google.com/spreadsheets/d/q3numbers/edit',
   'END:VEVENT',
   'END:VCALENDAR',
 ])
@@ -63,6 +65,7 @@ describe('readInvite', () => {
         { name: '', address: 'me@example.com', status: 'needs-action' },
         { name: 'Schmidt, Anna', address: 'anna@example.com', status: 'accepted' },
       ],
+      files: [{ name: 'Q3 numbers', url: 'https://docs.google.com/spreadsheets/d/q3numbers/edit', type: 'application/vnd.google-apps.spreadsheet' }],
     })
   })
 

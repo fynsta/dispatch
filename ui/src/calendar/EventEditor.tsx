@@ -1,4 +1,4 @@
-import { AlignLeft, Bell, ChevronDown, Clock, MapPin, Repeat, Sun, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Bell, ChevronDown, Clock, MapPin, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, CalendarEvent, CalendarInfo, EventDraft } from '../api'
 import { AddressInput } from '../compose/AddressInput'
@@ -12,6 +12,7 @@ import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, repeat
 import { colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
+import { useEventFiles } from './EventFiles'
 import { PlaceInput } from './PlaceInput'
 
 const REMINDERS: [number, string][] = [
@@ -94,14 +95,16 @@ export function EventEditor({
   useEffect(() => title.current?.focus(), [])
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (setFields((f) => ({ ...f, [key]: value })), setError(null))
   const calendar = calendars.find((c) => c.id === fields.calendar)
-  const kind = accounts.find((a) => a.id === calendar?.source)?.kind
+  const account = accounts.find((a) => a.id === calendar?.source)
+  const kind = account?.kind
   const maker = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
   // A link Google or Microsoft made, which is theirs to keep: neither given in the notes nor in the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
+  const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
 
   async function save(e?: FormEvent) {
     e?.preventDefault()
-    if (busy) return
+    if (busy || files.uploading) return
     if (!fields.calendar) return setError(t('Pick a calendar for the event.'))
     if (fields.link.trim() && !linkOf(fields.link)) return setError(t('The meeting link is not a web address.'))
     const after = draftFrom(fields)
@@ -180,6 +183,7 @@ export function EventEditor({
       onClose={onClose}
       onKeyDown={onKeyDown}
       onSubmit={save}
+      {...files.drop}
     >
       <div className="event-editor-head">
         <span className="event-editor-kind">{event ? t('Edit event') : t('New event')}</span>
@@ -301,6 +305,7 @@ export function EventEditor({
         </div>,
       )}
       {row(<AlignLeft size={16} />, <textarea aria-label={t('Notes')} placeholder={t('Add notes')} rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />, 'event-row-notes')}
+      {files.shown && row(<Paperclip size={16} />, files.field, 'event-row-files')}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -310,7 +315,7 @@ export function EventEditor({
         <button type="button" className="ghost" onClick={onClose}>
           {t('Cancel')} <kbd>Esc</kbd>
         </button>
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy || files.uploading}>
           {busy ? <span className="spinner inline" /> : event ? t('Save') : t('Make event')} <kbd>{shown('⌘↵')}</kbd>
         </button>
       </div>

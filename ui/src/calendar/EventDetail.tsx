@@ -1,7 +1,8 @@
-import { AlignLeft, Copy, MapPin, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Copy, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type CalendarEvent } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
+import { FileLinks } from './EventFiles'
 import type { EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
 import { initialsOf } from '../components/Avatar'
@@ -167,6 +168,16 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson }: 
                       </li>
                     ))}
                   </ul>
+                </dd>
+              </div>
+            )}
+            {event.files.length > 0 && (
+              <div>
+                <dt aria-label={t('Files')}>
+                  <Paperclip size={15} />
+                </dt>
+                <dd>
+                  <FileLinks files={event.files} />
                 </dd>
               </div>
             )}

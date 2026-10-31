@@ -22,7 +22,7 @@ export type {
   TranslateRequest,
   WriteRequest,
 } from '../../server/api/ai.js'
-export type { CalendarEvent, CalendarInfo, EventDraft, Invite, Occurrence, Rsvp, Which } from '../../server/api/calendar.js'
+export type { CalendarEvent, CalendarInfo, EventDraft, EventFile, Invite, Occurrence, Rsvp, Which } from '../../server/api/calendar.js'
 export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Template, TemplateInfo } from '../../server/api/compose.js'
 export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
 export type { Feed, Imported } from '../../server/api/feeds.js'

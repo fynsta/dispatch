@@ -10,7 +10,7 @@ it('opens a Teams meeting from its location instead of looking it up in Maps', a
   const meeting = 'https://teams.microsoft.com/l/meetup-join/example'
   server.on('GET event', () => ({
     id: 'townhall', summary: 'Townhall Meeting', location: 'Microsoft Teams-Besprechung', meeting,
-    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work',
+    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], files: [], calendarName: 'Work',
   }))
   render(<EventDetail id="townhall" color="#123456" onClose={() => {}} />)
   await screen.findByText('Townhall Meeting')
@@ -21,7 +21,7 @@ it('still offers Maps for a physical location alongside a Teams meeting', async 
   const server = new FakeServer({ accounts: [] }).install()
   server.on('GET event', () => ({
     id: 'hybrid', summary: 'Hybrid meeting', location: 'Room 4', meeting: 'https://teams.microsoft.com/l/meetup-join/example',
-    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work',
+    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], files: [], calendarName: 'Work',
   }))
   render(<EventDetail id="hybrid" color="#123456" onClose={() => {}} />)
   await screen.findByText('Hybrid meeting')
@@ -30,7 +30,7 @@ it('still offers Maps for a physical location alongside a Teams meeting', async 
 
 it('links other meeting labels and web addresses in locations', async () => {
   const server = new FakeServer({ accounts: [] }).install()
-  const event = { id: 'call', summary: 'Call', location: 'Zoom Meeting', meeting: 'https://zoom.us/j/123', start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work' }
+  const event = { id: 'call', summary: 'Call', location: 'Zoom Meeting', meeting: 'https://zoom.us/j/123', start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], files: [], calendarName: 'Work' }
   server.on('GET event', () => event)
   const view = render(<EventDetail id="call" color="#123456" onClose={() => {}} />)
   await screen.findByText('Call')
@@ -38,4 +38,17 @@ it('links other meeting labels and web addresses in locations', async () => {
   event.location = 'https://video.example.org/room'
   view.rerender(<EventDetail id="call" color="#123456" version={1} onClose={() => {}} />)
   expect(await screen.findByRole('link', { name: event.location })).toHaveAttribute('href', event.location)
+})
+
+it('links to the files an event links to, each opening where it is kept', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  const url = 'https://docs.google.com/spreadsheets/d/q3numbers/edit'
+  server.on('GET event', () => ({
+    id: 'review', summary: 'Q3 review', location: '', meeting: null, start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], calendarName: 'Work',
+    files: [{ name: 'Q3 numbers', url, type: 'application/vnd.google-apps.spreadsheet' }],
+  }))
+  render(<EventDetail id="review" color="#123456" onClose={() => {}} />)
+  const link = await screen.findByRole('link', { name: 'Q3 numbers' })
+  expect(link).toHaveAttribute('href', url)
+  expect(link).toHaveAttribute('target', '_blank')
 })

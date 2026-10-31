@@ -25,6 +25,7 @@ const invite = (fields: Partial<Invite> = {}): Invite => ({
     { name: 'Anna Schmidt', address: 'anna@example.com', status: 'accepted' },
   ],
   answer: null,
+  files: [],
   ...fields,
 })
 

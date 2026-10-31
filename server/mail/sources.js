@@ -523,6 +523,7 @@ export async function meetingIn(account, { uid, start, subject, topic, organizer
     cancelled: true,
     organizer: { name, address: organizer },
     attendees: [],
+    files: [],
     answer: null,
     ...(found && { event: found.id }),
   }
@@ -545,6 +546,7 @@ function invited(found) {
     cancelled: false,
     organizer: read.organizer,
     attendees: read.attendees,
+    files: read.files,
     answer: ANSWERED.includes(found.answer) ? found.answer : null,
     event: found.id,
   }
@@ -568,6 +570,7 @@ function fromCalendar(found, topic) {
     cancelled: true,
     organizer: read.organizer,
     attendees: read.attendees,
+    files: read.files,
     answer: null,
     event: found.id,
   }

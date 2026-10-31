@@ -1,0 +1,27 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [
+          {
+            "summary": "Northwind kickoff",
+            "day": 0,
+            "at": "15:00",
+            "minutes": 60,
+            "location": "Room 4.12",
+            "files": [
+              { "name": "Kickoff agenda", "url": "https://docs.google.com/document/d/1KickoffAgendaNorthwind/edit", "type": "application/vnd.google-apps.document" },
+              { "name": "Q3 Budget – Northwind", "url": "https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit", "type": "application/vnd.google-apps.spreadsheet" }
+            ]
+          },
+          { "summary": "1:1 with Lena", "day": 0, "at": "10:00", "minutes": 30 }
+        ]
+      }
+    ]
+  },
+  "messages": [{ "from": "Anna Schmidt <anna@northwind.test>", "subject": "Kickoff", "text": "Hi Mila,\n\nlooking forward to the kickoff. Could you bring the slides?\n\nAnna", "minutesAgo": 30 }]
+}
