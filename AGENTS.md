@@ -50,6 +50,13 @@ is and use it. What both the server and the window need, such as what a folder's
 and each side says them through its own `t`. To check something in the window before the server would, import the
 server's rule; don't copy it.
 
+The same goes for what the window shows and what is worked out for it. Before building a picker, a field, a card, a menu
+or a dialog, find the one the app already has for that job (`When` picks a time, the palette a command, `Note` is a card
+above a message) and use it, giving it what it lacks; before working something out, such as which times are free, what
+clashes or who someone is, find where the server or the window already does. Look in MAP.md, then search for the words
+the app shows for it. A second way to do what the app already does is a second thing for the user to learn. When the one
+there can't serve, say why in your report.
+
 The same goes for what the API carries. A route is listed once, with what it is given and answers, in its area's
 `server/api/<area>.d.ts`; its route file takes `app` as that area's `App`, and the window calls it with `call('PATCH
 /api/tasks/:id', …)`, never with a type written at the call. An event the server sends is one of `server/events.d.ts`'s.
