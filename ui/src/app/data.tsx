@@ -135,6 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(null), duration)
   }, [])
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   const nameOf = (id?: string) => {
     const account = accounts?.find((a) => a.id === id)
