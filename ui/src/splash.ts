@@ -29,4 +29,4 @@ export function hideSplash() {
   return hiding
 }
 
-setTimeout(hideSplash, LONGEST - performance.now())
+setTimeout(hideSplash, Math.max(0, LONGEST - performance.now()))

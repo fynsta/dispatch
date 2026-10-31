@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
 import { GERMAN } from './locales/de'
 
 /**
@@ -108,9 +108,11 @@ export function tn(n: number, one: string, other: string, vars?: Record<string, 
 
 /** `text` in the language shown, with `{name}` filled by elements, such as a key's <kbd>, where a sentence holds them. */
 export function tx(text: string, parts: Record<string, ReactNode>): ReactNode[] {
-  return (TABLES[current][text] ?? text).split(/(\{\w+\})/).map((piece) => {
+  return (TABLES[current][text] ?? text).split(/(\{\w+\})/).map((piece, i) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
-    return name && name in parts ? parts[name] : piece
+    const part = name && name in parts ? parts[name] : piece
+    // React asks each element of a list for a key; the place in the sentence is one.
+    return isValidElement(part) ? cloneElement(part, { key: i }) : part
   })
 }
 
