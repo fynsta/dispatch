@@ -113,8 +113,15 @@ export async function savedContacts() {
 export async function googleGroups() {
   const accounts = listAccounts().filter((a) => a.kind === 'google')
   const found = await Promise.all(accounts.map(googlePeople))
-  return accounts.flatMap((account, i) => (found[i].groups ?? []).map((g) => ({ ...g, account: account.id })))
+  return accounts.flatMap((account, i) => (found[i].groups ?? []).filter((g) => !(deleted.get(`${account.id} ${g.id}`) > Date.now())).map((g) => ({ ...g, account: account.id })))
 }
+
+// Google lists a label for a while after it is deleted.
+const DELETED_LISTED = 10 * 60_000
+const deleted = new Map() // `${account id} ${label}` → until when it is left out
+
+/** A label the account deleted, left out while Google may still list it. */
+export const labelDeleted = (accountId, id) => void deleted.set(`${accountId} ${id}`, Date.now() + DELETED_LISTED)
 
 const kept = new Map() // `${what} ${account id}…` → { value: Promise, until }, `until` set once the value is in
 // How each account's contacts were last read, for the Address books sheet: { count, error, allowed, checked } by account id.

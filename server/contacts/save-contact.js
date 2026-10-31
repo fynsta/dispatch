@@ -6,7 +6,7 @@ import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.js'
 import * as log from '../log.js'
 import { isAddress } from '../mail/addresses.js'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.js'
-import { forget, savedContacts } from './pictures.js'
+import { forget, labelDeleted, savedContacts } from './pictures.js'
 import { nameParts } from './vcard.js'
 import { phrase, t } from '../words.js'
 
@@ -218,7 +218,7 @@ async function googleWrite(account, path, init = {}) {
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  throw new Error(answer.error?.message ?? `Google answered ${response.status}.`)
+  throw Object.assign(new Error(answer.error?.message ?? `Google answered ${response.status}.`), { status: response.status })
 }
 
 /** A new label of no one yet in a Google account's contacts; returns its ID, as contact groups give it. */
@@ -234,7 +234,13 @@ export async function changeGoogleLabel(account, group, { rename }) {
   if (rename) {
     const label = await googleWrite(account, group)
     await googleWrite(account, group, { method: 'PUT', body: JSON.stringify({ contactGroup: { name: rename, etag: label.etag } }) })
-  } else await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
+  } else {
+    // One already gone, deleted a moment before, is deleted.
+    await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' }).catch((error) => {
+      if (error.status !== 404) throw error
+    })
+    labelDeleted(account.id, group)
+  }
   forget(account.id)
   log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
 }

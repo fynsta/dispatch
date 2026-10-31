@@ -16,7 +16,7 @@ const save = async (account, person) => (await saveContact(account, person), awa
 // those in `microsoftAllowed`, and refuses the rest as before they allow it.
 const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(), hasScope: vi.fn() }))
 vi.mock('../accounts/oauth.js', () => oauth)
-const pictures = vi.hoisted(() => ({ savedContacts: vi.fn(), forget: vi.fn() }))
+const pictures = vi.hoisted(() => ({ savedContacts: vi.fn(), forget: vi.fn(), labelDeleted: vi.fn() }))
 vi.mock('./pictures.js', () => pictures)
 
 let googleAllowed
@@ -280,6 +280,15 @@ describe('Google labels', () => {
     await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
     expect(requests[2]).toMatchObject({ path: '/v1/contactGroups/club', method: 'DELETE' })
     expect(requests[2].params.get('deleteContacts')).toBe('false')
+    expect(pictures.labelDeleted).toHaveBeenCalledWith(google.id, 'contactGroups/club')
+  })
+
+  it('has deleted one Google no longer has, as when it was deleted a moment before', async () => {
+    googleAllowed.add(google.id)
+    answers['people.googleapis.com'] = [404, { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }]
+    await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
+    expect(pictures.labelDeleted).toHaveBeenCalledWith(google.id, 'contactGroups/club')
+    await expect(changeGoogleLabel(google, 'contactGroups/club', { rename: 'Readers' })).rejects.toThrow('Requested entity was not found.')
   })
 
   it('makes one, once the account may change its contacts', async () => {

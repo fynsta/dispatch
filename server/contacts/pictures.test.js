@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
 import { saveAccount } from '../accounts/accounts.js'
 import { CONTACTS_SCOPE } from '../accounts/graph.js'
-import { accountContacts, forget, googleGroups, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
+import { accountContacts, forget, googleGroups, labelDeleted, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
 
 // Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
 // (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
@@ -265,6 +265,20 @@ describe('Google’s labels', () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { refuse: { 'people/me/connections': NO_CONTACTS } }
     expect(await googleGroups()).toEqual([])
+  })
+
+  it('leaves out one just deleted, which Google lists for a while after', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    const label = (id, name) => ({ resourceName: `contactGroups/${id}`, name, formattedName: name, groupType: 'USER_CONTACT_GROUP' })
+    people['me@gmail.com'] = { contactGroups: { contactGroups: [label('board', 'Board'), label('club', 'Club')] } }
+    const [account] = (await import('../accounts/accounts.js')).listAccounts()
+    labelDeleted(account.id, 'contactGroups/club')
+    forget(account.id)
+    expect((await googleGroups()).map((g) => g.name)).toEqual(['Board'])
+    vi.advanceTimersByTime(10 * 60_000 + 1000)
+    forget(account.id)
+    expect((await googleGroups()).map((g) => g.name)).toEqual(['Board', 'Club'])
   })
 })
 
