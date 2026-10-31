@@ -531,8 +531,18 @@ export async function remove(account, calendar, resource, { which = 'all' } = {}
   await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-/** Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses and `tell`. */
-export async function respond(account, calendar, resource, answer, { tell = true } = {}) {
+/**
+ * Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses and `tell`.
+ * With a `proposal` of another time ({ start, end, comment }), Exchange keeps it with the meeting for the organizer, for
+ * this occurrence alone; it goes with a Maybe or a No, as in Outlook.
+ */
+export async function respond(account, calendar, resource, answer, { tell = true, proposal = null } = {}) {
+  if (proposal) {
+    const event = `me/events/${encodeURIComponent(resource.href)}`
+    const proposedNewTime = { start: timeOf(proposal.start, false), end: timeOf(proposal.end, false) }
+    const body = { sendResponse: true, proposedNewTime, ...(proposal.comment && { comment: proposal.comment }) }
+    return void (await graph(account, `${event}/${answer === 'declined' ? 'decline' : 'tentativelyAccept'}`, { method: 'POST', body }))
+  }
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
   const event = `me/events/${encodeURIComponent(seriesOf(resource))}`
   const { responseRequested } = tell ? await graph(account, event) : { responseRequested: false }

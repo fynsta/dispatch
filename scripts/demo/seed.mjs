@@ -120,11 +120,12 @@ function when({ day = 0, at, minutes = 60, days = 1 }) {
   return [`DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(+start + minutes * 60_000))}`]
 }
 const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
-/** An event as iCalendar: { uid, summary, location, description, rrule, transparent, attendees: [address], organizer, status } and its time. */
+/** An event as iCalendar: { uid, summary, location, description, comment, rrule, transparent, attendees: [address], organizer, status } and its time. */
 function vevent(e, method) {
   const lines = [`UID:${e.uid ?? crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, ...when(e), `SUMMARY:${escape(e.summary)}`]
   if (e.location) lines.push(`LOCATION:${escape(e.location)}`)
   if (e.description) lines.push(`DESCRIPTION:${escape(e.description)}`)
+  if (e.comment) lines.push(`COMMENT:${escape(e.comment)}`)
   if (e.rrule) lines.push(`RRULE:${e.rrule}`)
   if (e.transparent) lines.push('TRANSP:TRANSPARENT')
   if (e.status) lines.push(`STATUS:${e.status}`)
@@ -289,7 +290,11 @@ for (const m of seed.messages ?? []) {
   // `{web}` in HTML is the stand-in for the web's images (feeds.mjs).
   if (m.html) parts.push(['text/html; charset=utf-8', m.html.replaceAll('{web}', `${DEMO_FEEDS}/web`)])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
-  if (m.invite) parts.push(['text/calendar; charset=utf-8; method=REQUEST', vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, 'REQUEST')])
+  // An invite's `method` is REQUEST unless it says, such as COUNTER for a guest proposing another time.
+  if (m.invite) {
+    const method = m.invite.method ?? 'REQUEST'
+    parts.push([`text/calendar; charset=utf-8; method=${method}`, vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, method)])
+  }
   // `images` (each a `cid`, its `type` and its `base64` or `text`) are parts of the HTML's own, as multipart/related carries them.
   if (m.images && m.html) {
     const related = ['--related', 'Content-Type: text/html; charset=utf-8', '', m.html]

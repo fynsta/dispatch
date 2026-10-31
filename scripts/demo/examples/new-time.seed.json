@@ -1,0 +1,71 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "uid": "design-review@test.local",
+          "summary": "Design review",
+          "day": 2,
+          "at": "10:00",
+          "minutes": 60,
+          "location": "Room 3.14",
+          "organizer": "mila@test.local",
+          "attendees": [
+            { "name": "Mila Krause", "address": "mila@test.local", "status": "ACCEPTED" },
+            { "name": "Anna Becker", "address": "anna@test.local", "status": "NEEDS-ACTION" },
+            { "name": "Jonas Weber", "address": "jonas@test.local", "status": "ACCEPTED" }
+          ]
+        },
+        { "summary": "Standup", "day": 3, "at": "09:00", "minutes": 30 },
+        { "summary": "Lunch with Clara", "day": 3, "at": "12:00", "minutes": 60 }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Slides for Monday",
+      "text": "Hi Mila,\n\nthe slides are in the shared folder.\n\nJonas",
+      "minutesAgo": 45
+    },
+    {
+      "from": "Anna Becker <anna@test.local>",
+      "subject": "New time proposed: Design review",
+      "text": "Anna Becker proposes another time for this meeting.",
+      "invite": {
+        "method": "COUNTER",
+        "uid": "design-review@test.local",
+        "summary": "Design review",
+        "day": 3,
+        "at": "14:00",
+        "minutes": 60,
+        "organizer": "mila@test.local",
+        "attendees": [{ "name": "Anna Becker", "address": "anna@test.local", "status": "TENTATIVE" }],
+        "comment": "I'm at the dentist that morning. Would the afternoon after work?"
+      },
+      "minutesAgo": 20
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Invitation: Design sprint kickoff",
+      "text": "Hi Mila,\n\nkicking off the design sprint, see you there.\n\nLena",
+      "invite": {
+        "uid": "kickoff@test.local",
+        "summary": "Design sprint kickoff",
+        "day": 3,
+        "at": "12:00",
+        "minutes": 60,
+        "location": "Room 2.01",
+        "attendees": [
+          { "address": "mila@test.local" },
+          { "name": "Jonas Weber", "address": "jonas@test.local" }
+        ]
+      },
+      "minutesAgo": 10
+    }
+  ]
+}

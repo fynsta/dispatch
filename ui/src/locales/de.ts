@@ -32,6 +32,8 @@ import Feeds from './de/Feeds'
 import Found from './de/Found'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
+import NewTime from './de/NewTime'
+import meetingTimes from './de/meetingTimes'
 import KeySettings from './de/KeySettings'
 import Mailbox from './de/Mailbox'
 import MessageList from './de/MessageList'
@@ -108,6 +110,8 @@ export const TABLES: Record<string, Record<string, string>> = {
   Feeds: Feeds,
   Identities: Identities,
   Invite: Invite,
+  NewTime: NewTime,
+  meetingTimes: meetingTimes,
   KeySettings: KeySettings,
   Mailbox: Mailbox,
   MessageList: MessageList,

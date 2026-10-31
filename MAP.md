@@ -47,9 +47,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
   first and queues them for their server, `reading.js` reads an event, its meeting link and search from it; `rrule.js`
   reads a repeat rule into its parts and writes it back, for the server and the UI alike; `data/` holds Outlook's Windows zone names in IANA's
-  (`scripts/update-windows-zones.mjs`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
+  (`scripts/update-windows-zones.mjs`). `invite.js` reads and writes what mail carries of invitations (iMIP), and
+  `proposals.js` what became of a guest's proposal of another time, and the free times to propose (with booking's
+  `availability.js`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, and
-  `eventDrafts.ts` what they share.
+  `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
+  another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
 - `tasks/`: tasks, their providers and Apple's Reminders; `syncing.js` keeps the accounts' lists in step, `waiting.js`
   queues changes for their servers, `files.js` holds a task's files.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.js` queues

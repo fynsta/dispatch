@@ -68,7 +68,10 @@ export type EventDraft = {
   repeat?: string | null
 }
 export type Invite = {
-  /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */
+  /**
+   * REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, COUNTER for a guest proposing
+   * another time (its start and end), DECLINECOUNTER for the organizer keeping theirs, PUBLISH for an event to note.
+   */
   method: string
   uid: string
   summary: string
@@ -84,6 +87,19 @@ export type Invite = {
   attendees: (Person & { status: string })[]
   /** How the user answered it, from Dispatch or as the invitation says. */
   answer: 'accepted' | 'tentative' | 'declined' | null
+  /** What a guest said with their answer or proposal. */
+  comment?: string
+  /** The occurrence of a repeating event it is about alone, an ISO time. */
+  occurrence?: string
+  /** An invitation's: the time the user proposed in its place. */
+  proposed?: { start: string; end: string }
+  /**
+   * A proposal's: who proposed it; the meeting's time before it moved, or while it is elsewhere; and whether it was `moved`
+   * to the time proposed or `kept` where it was.
+   */
+  proposer?: Person | null
+  was?: { start: string; end: string | null }
+  outcome?: 'moved' | 'kept' | null
   /**
    * Its occurrence in the user's calendar: called off, which the calendar still holds marked so, or for Outlook's mail
    * inviting to a meeting, the one Exchange put there (see `meeting`).
@@ -101,6 +117,10 @@ export type Routes = {
   // couldn't be saved to Sent.
   // `tell` false answers without telling the organizer.
   'POST /api/rsvp': { body: { accountId: string; folder: string; uid: number; answer: Rsvp; tell?: boolean }; answer: { answer: Rsvp; calendar?: boolean; warning?: string } }
+  // Proposes another time, `start` to `end` (ISO instants), with what to say to the organizer; `answer` is how it stands answered.
+  'POST /api/rsvp/propose': { body: { accountId: string; folder: string; uid: number; start: string; end: string; comment?: string }; answer: { answer: Rsvp; warning?: string } }
+  // Moves a meeting of the user's to the time a guest's proposal in a message asks for, or keeps it and tells them.
+  'POST /api/proposal': { body: { accountId: string; folder: string; uid: number; move: boolean }; answer: { outcome: 'moved' | 'kept' } }
   // `url`: for a password account, its CalDAV server, where its host doesn't usually keep it.
   'POST /api/accounts/:id/calendar': { body: { url?: string }; answer: Account }
   'DELETE /api/accounts/:id/calendar': { answer: Account }
@@ -121,6 +141,8 @@ export type Routes = {
   'GET /api/event': { query: { id: string }; answer: CalendarEvent }
   // `calendars`: whether the account's calendars are shown.
   'GET /api/meeting': { query: { account: string } & NonNullable<Message['meeting']>; answer: { invite: Invite | null; calendars: boolean } }
+  // Up to three free times, one a day, to propose in place of a meeting from `start` to `end`, its own time of day first.
+  'GET /api/free-times': { query: { start: string; end: string; uid?: string }; answer: { start: string; end: string }[] }
   // What is busy from `start` to `end`, but the event `uid`.
   'GET /api/clashes': { query: { start: string; end: string; uid?: string }; answer: Occurrence[] }
   'GET /api/calendars/writable': { answer: CalendarInfo[] }

@@ -2,18 +2,37 @@
 
 /*
  * A card above a message: a tile in its colour, a label that says what kind it is, its title, lines in one size, and what
- * can be done at the right, or under it when the reader is narrow.
+ * can be done at the right, or under the lines when the card is narrow; then, the width of the lines, what it opens.
  */
 .note {
   --tone: var(--accent);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3) var(--s4);
+  container-type: inline-size;
   margin-top: var(--s5);
   padding: var(--s3) var(--s4);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+}
+
+.note-grid {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+}
+
+@container (max-width: 36em) {
+  .note-grid {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .note-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+}
+
+.note-below {
+  grid-column: 2 / -1;
 }
 
 .note.danger {
@@ -25,8 +44,7 @@
 }
 
 .note-tile {
-  flex: none;
-  align-self: flex-start;
+  align-self: start;
   display: grid;
   place-items: center;
   width: 40px;
@@ -37,8 +55,6 @@
 }
 
 .note-what {
-  flex: 1;
-  min-width: 14em;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -65,7 +81,6 @@
 }
 
 .note-actions {
-  flex: none;
   display: flex;
   align-items: center;
   gap: var(--s1);
@@ -135,11 +150,77 @@
   gap: var(--s1);
 }
 
-.invite-answers .ghost[aria-pressed='true'] {
+.invite-answers .ghost[aria-pressed='true'],
+.new-time-free .ghost[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--chip);
   color: var(--accent);
   font-weight: 600;
+}
+
+.invite-answers .ghost[aria-expanded='true'] {
+  background: var(--chip);
+}
+
+/* A button that does what the card asks, as tall as the ghost ones beside it. */
+.note-actions .primary,
+.new-time .primary {
+  padding: calc(var(--s2) - 1px) var(--s3);
+  border: 1px solid var(--accent);
+}
+
+/* A meeting moved, or a time proposed: the time it is at struck through, then the new one, which keeps its arrow. */
+.invite-times {
+  font-variant-numeric: tabular-nums;
+}
+
+.invite-times s {
+  color: var(--muted);
+}
+
+.invite-to {
+  white-space: nowrap;
+}
+
+.invite-to strong {
+  font-weight: 600;
+}
+
+/* Proposing another time, under an invitation: the day and times as the editor picks them, free times suggested, a note, and Propose. */
+.new-time {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.new-time-free {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.new-time-note {
+  min-width: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  outline: none;
+}
+
+.new-time-note:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.new-time-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
 }
 
 /* Mail that came back: who it couldn't reach, and what their server said behind a click. */

@@ -496,6 +496,8 @@ export const GERMAN = {
   'This key isn’t for an email address, so it can’t sign mail.': 'Dieser Schlüssel ist für keine E-Mail-Adresse, darum kann er keine E-Mails signieren.',
   'Only Trash can be cleared.': 'Nur der Papierkorb kann geleert werden.',
   'There is no invitation to answer here.': 'Hier gibt es keine Einladung zu beantworten.',
+  'There is no proposal to answer here.': 'Hier gibt es keinen Vorschlag zu beantworten.',
+  'The meeting is not in your calendar.': 'Der Termin ist nicht in deinem Kalender.',
   'Answered, but the answer could not be saved to Sent ({error}).': 'Beantwortet, aber die Antwort konnte nicht in „Gesendet“ gesichert werden ({error}).',
   'This message asks for no read receipt.': 'Diese E-Mail bittet um keine Lesebestätigung.',
   'That draft is in Drafts by now.': 'Dieser Entwurf ist inzwischen in „Entwürfe“.',

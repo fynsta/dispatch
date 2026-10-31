@@ -15,7 +15,7 @@ import * as mstodo from './tasks/mstodo.js'
 import * as feeds from './feeds/feeds.js'
 import * as identities from './accounts/identities.js'
 import * as kept from './mail/kept.js'
-import { ANSWER_WORDS } from './calendar/invite.js'
+import { imip } from './calendar/invite.js'
 import * as link from './link.js'
 import * as log from './log.js'
 import { setPlatform } from './platform.js'
@@ -512,19 +512,8 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
    */
   async function mailGuests(account, mail = []) {
     if (!account) return
-    const words = { REQUEST: 'Invitation', CANCEL: 'Cancelled' }
     for (const { method, ics, to, summary, from } of mail) {
-      const people = to.map((p) => (p.name ? `"${p.name.replace(/"/g, "'")}" <${p.address}>` : p.address))
-      const answered = method === 'REPLY' && ics.match(/PARTSTAT=([A-Z-]+)/)?.[1]
-      const word = answered ? ANSWER_WORDS[answered.toLowerCase()] : words[method]
-      const name = account.name || account.email
-      const unsaved = await smtp.send(account, {
-        to: people.join(', '),
-        subject: `${word}: ${summary || 'Event'}`,
-        text: method === 'REQUEST' ? `${name} invites you to ${summary || 'an event'}.` : method === 'CANCEL' ? `${name} has called off ${summary || 'an event'}.` : `${name} has ${word.toLowerCase()} this invitation.`,
-        icalEvent: { method, content: ics },
-        ...(from && { from }),
-      })
+      const unsaved = await smtp.send(account, imip({ method, ics, to, summary, name: account.name || account.email, from }))
       if (unsaved?.refused) log.warn('calendars: mailed guests, but the server refused some', { account: account.id, refused: unsaved.refused.length, error: unsaved })
       else if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
       log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })

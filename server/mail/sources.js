@@ -10,6 +10,7 @@ import { flightsIn, spanned } from './flights.js'
 import { hotelsIn } from './hotels.js'
 import { passesOf } from './passes.js'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.js'
+import { proposalOf } from '../calendar/proposals.js'
 import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.js'
@@ -459,7 +460,8 @@ export function inviteOf(account, parsed) {
     [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) =>
       ANSWERED.includes(a),
     ) ?? null
-  return { ...invite, answer }
+  if (invite.method === 'COUNTER') return { ...invite, answer, ...proposalOf(account.id, invite, parsed.from?.value?.[0]?.address?.toLowerCase()) }
+  return { ...invite, answer, ...(here?.proposed && { proposed: here.proposed }) }
 }
 
 // Outlook's link to the meeting a mail is about, which it sends in place of an invitation to its own accounts.

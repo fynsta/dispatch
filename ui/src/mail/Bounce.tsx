@@ -2,7 +2,7 @@ import { MailX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type Bounce } from '../api'
 import { phrase, t, tn } from '../i18n'
-import { when } from '../calendar/Invite'
+import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 
 // Why it couldn't go, as bounce.js reads it from the report's code.

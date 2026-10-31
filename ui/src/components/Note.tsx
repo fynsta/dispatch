@@ -5,7 +5,8 @@ export type Tone = 'accent' | 'danger' | 'muted'
 
 /**
  * A card above a message, and the head of an event: a tile in its colour, a label that says what kind it is, its title,
- * a line or two in one size (`children`, each a `note-line`), and what can be done at the right, under it when narrow.
+ * a line or two in one size (`children`, each a `note-line`), what can be done at the right, under them when narrow,
+ * and `below` them, what it opens.
  */
 export function Note({
   className,
@@ -15,6 +16,7 @@ export function Note({
   title,
   children,
   actions,
+  below,
   role,
   name,
 }: {
@@ -25,21 +27,25 @@ export function Note({
   title: ReactNode
   children?: ReactNode
   actions?: ReactNode
+  below?: ReactNode
   role?: string
   /** What it is called to a screen reader, when its label and title don't say it. */
   name?: string
 }) {
   return (
     <div className={['note', tone, className].filter(Boolean).join(' ')} role={role} aria-label={name}>
-      <span className="note-tile" aria-hidden="true">
-        {icon}
-      </span>
-      <div className="note-what">
-        <span className="note-label">{label}</span>
-        <div className="note-title">{title}</div>
-        {children}
+      <div className="note-grid">
+        <span className="note-tile" aria-hidden="true">
+          {icon}
+        </span>
+        <div className="note-what">
+          <span className="note-label">{label}</span>
+          <div className="note-title">{title}</div>
+          {children}
+        </div>
+        {actions && <div className="note-actions">{actions}</div>}
+        {below && <div className="note-below">{below}</div>}
       </div>
-      {actions && <div className="note-actions">{actions}</div>}
     </div>
   )
 }

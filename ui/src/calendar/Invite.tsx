@@ -1,10 +1,12 @@
-import { CalendarCheck2, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
+import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Summary } from '../api'
-import { locale, phrase, t, tn } from '../i18n'
+import { phrase, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
-import { clock } from '../times'
+import { clock, describe } from '../times'
+import { NewTime, type Span } from './NewTime'
+import { when } from './meetingTimes'
 
 const ANSWERS = [
   ['accepted', phrase('Yes')],
@@ -32,7 +34,7 @@ const ANSWERED: Record<string, [string, Tone]> = {
 /** What else is in the calendars at an invitation's time, but the event itself, once it is there too. */
 function useClashes(invite: Invite) {
   const [clashes, setClashes] = useState<Occurrence[]>([])
-  const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && invite.method !== 'REPLY'
+  const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && !['REPLY', 'DECLINECOUNTER'].includes(invite.method) && !invite.outcome
   useEffect(() => {
     if (!asks) return
     let current = true
@@ -132,27 +134,53 @@ export function InviteCard({
   gone?: 'removed' | 'absent'
 }) {
   const [answer, setAnswer] = useState(invite.answer)
+  const [proposed, setProposed] = useState(invite.proposed)
+  const [proposing, setProposing] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
   const askable = invite.method === 'REQUEST' && !invite.cancelled && invite.organizer && !isOwn(invite.organizer)
+  // Another time is proposed for a meeting once, not for a repeating one's series nor a day.
+  const timed = !invite.allDay && Boolean(invite.end) && !invite.repeats
   // Those invited besides its organizer and the user.
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite)
 
+  // The answer shows at once, as one change to the card, and the one before comes back if it couldn't be given.
   async function rsvp(to: Rsvp, tell: boolean) {
+    const was = answer
     setSending(to)
+    setAnswer(to)
     setError('')
     try {
       await call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })
-      setAnswer(to)
     } catch (e) {
+      setAnswer(was)
       setError((e as Error).message)
     } finally {
       setSending(null)
     }
   }
 
+  async function propose(time: Span, comment: string) {
+    setError('')
+    try {
+      const done = await call('POST /api/rsvp/propose', { ...itemOf(summary), ...time, comment })
+      setAnswer(done.answer)
+      setProposed(time)
+      setProposing(false)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   if (invite.cancelled) return <CancelledCard invite={invite} onShow={onShow} onRemove={onRemove} gone={gone} />
+  if (invite.method === 'COUNTER') return <ProposalCard invite={invite} summary={summary} clashes={clashes} onShow={onShow} />
+  if (invite.method === 'DECLINECOUNTER')
+    return (
+      <Note className="invite" tone="muted" icon={<CalendarDays size={18} />} label={t('Time kept')} title={<Title invite={invite} onShow={onShow} />}>
+        <span className="note-line">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+      </Note>
+    )
   const reply = invite.method === 'REPLY'
   const [label, tone] = reply ? (ANSWERED[invite.attendees[0]?.status] ?? [phrase('Answer'), 'muted']) : [phrase('Invitation'), 'accent' as Tone]
   return (
@@ -174,24 +202,24 @@ export function InviteCard({
                 title={shown(t('⌥-click to answer without telling {name}', { name: displayName(invite.organizer!) }))}
                 onClick={(e) => rsvp(value, !e.altKey)}
               >
-                {sending === value ? <span className="spinner" /> : t(label)}
+                {t(label)}
               </button>
             ))}
+            {timed && (
+              <button className="ghost" aria-expanded={proposing} onClick={() => setProposing(!proposing)}>
+                {t('New time…')}
+              </button>
+            )}
           </div>
         )
       }
+      below={askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />}
     >
       <span className="note-line">
         {[when(invite), invite.location].filter(Boolean).join(' · ')}
         {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
       </span>
-      {clashes.length > 0 && (
-        <span className="note-line invite-clash">
-          {t('Clashes with {events}', {
-            events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
-          })}
-        </span>
-      )}
+      <Clashes clashes={clashes} />
       {reply ? (
         invite.attendees.map((a) => (
           <span key={a.address} className="note-line muted">
@@ -203,7 +231,7 @@ export function InviteCard({
           {[
             invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
             guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
-            answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+            proposed ? t('You proposed {time}', { time: when(proposed) }) : answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -223,6 +251,86 @@ function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) =
     </button>
   ) : (
     title
+  )
+}
+
+/** What else is in the calendars at an invitation's time, when anything is. */
+function Clashes({ clashes }: { clashes: Occurrence[] }) {
+  if (!clashes.length) return null
+  return (
+    <span className="note-line invite-clash">
+      {t('Clashes with {events}', {
+        events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
+      })}
+    </span>
+  )
+}
+
+const OUTCOMES = { moved: phrase('Moved'), kept: phrase('Kept') }
+const PROPOSED = phrase('New time proposed')
+
+/**
+ * A guest's proposal of another time for a meeting of the user's: the time it is at struck through and the time proposed,
+ * what that clashes with, and who proposed it with what they said; Move to it, while the meeting is in the calendar, or
+ * Keep it where it is. Once answered, here or in the calendar, it says which.
+ */
+function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; summary: Summary; clashes: Occurrence[]; onShow?: (invite: Invite) => void }) {
+  const [outcome, setOutcome] = useState(invite.outcome ?? null)
+  const [error, setError] = useState('')
+  const who = invite.proposer && displayName(invite.proposer)
+
+  // What was done shows at once, as one change to the card, and is taken back if it couldn't be done.
+  async function answer(move: boolean) {
+    setOutcome(move ? 'moved' : 'kept')
+    setError('')
+    try {
+      await call('POST /api/proposal', { ...itemOf(summary), move })
+    } catch (e) {
+      setOutcome(null)
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <Note
+      className="invite proposal"
+      tone={outcome === 'kept' ? 'muted' : 'accent'}
+      icon={outcome === 'moved' ? <CalendarCheck2 size={18} /> : outcome === 'kept' ? <CalendarDays size={18} /> : <CalendarClock size={18} />}
+      label={t(outcome ? OUTCOMES[outcome] : PROPOSED)}
+      title={<Title invite={invite} onShow={onShow} />}
+      actions={
+        !outcome && (
+          <>
+            {invite.event && (
+              <button className="primary" onClick={() => answer(true)}>
+                {t('Move to {time}', { time: describe(new Date(invite.start)) })}
+              </button>
+            )}
+            <button className="ghost" onClick={() => answer(false)}>
+              {t('Keep')}
+            </button>
+          </>
+        )
+      }
+    >
+      {outcome === 'kept' ? invite.was && <span className="note-line">{when(invite.was)}</span> : <Moved from={invite.was} to={invite} />}
+      {!outcome && <Clashes clashes={clashes} />}
+      {who && <span className="note-line muted">{invite.comment ? t('{name}: “{comment}”', { name: who, comment: invite.comment }) : t('From {name}', { name: who })}</span>}
+      {error && <span className="note-line error">{error}</span>}
+    </Note>
+  )
+}
+
+/** A meeting's time struck through, then the one it moves to, which stays with its arrow. */
+function Moved({ from, to }: { from?: Pick<Invite, 'start' | 'end'>; to: Invite }) {
+  return (
+    <span className="note-line invite-times">
+      {from && <s>{when({ ...from, allDay: to.allDay })}</s>}{' '}
+      <span className="invite-to">
+        {from && <span aria-label={t('to')}>→ </span>}
+        <strong>{when(to)}</strong>
+      </span>
+    </span>
   )
 }
 
@@ -254,23 +362,4 @@ function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onS
       <span className="note-line muted">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
     </Note>
   )
-}
-
-const day = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-/** A YYYY-MM-DD as that day here. */
-const local = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
-
-/** When an event is: "Thu, 22 Oct 2026 · 10:00 – 11:00", or a day or days, all day. */
-export function when({ start, end, allDay }: Pick<Invite, 'start' | 'end' | 'allDay'>) {
-  if (allDay) {
-    const first = local(start)
-    // An all-day event ends at the start of the day after its last.
-    const last = end ? local(end) : first
-    if (end) last.setDate(last.getDate() - 1)
-    return last > first ? t('{first} – {last}, all day', { first: day(first), last: day(last) }) : t('{day}, all day', { day: day(first) })
-  }
-  const from = new Date(start)
-  if (!end) return `${day(from)} · ${clock(from)}`
-  const to = new Date(end)
-  return from.toDateString() === to.toDateString() ? `${day(from)} · ${clock(from)} – ${clock(to)}` : `${day(from)}, ${clock(from)} – ${day(to)}, ${clock(to)}`
 }

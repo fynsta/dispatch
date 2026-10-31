@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch New Times</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Manrope:wght@600..800&display=swap">
+<style>
+/* A guest proposing another time for a meeting: what the organizer gets, how a guest proposes, and what each sees after. */
+:root {
+  --page: #eceff3;
+  --bg: #ffffff;
+  --hover: #f3f6f9;
+  --chip: #edf1f5;
+  --selected: #e8eefb;
+  --line: #e2e7eb;
+  --inset: #f7f9fb;
+  --fg: #192127;
+  --muted: #525e66;
+  --faint: #616c74;
+  --accent: #245acb;
+  --on-accent: #ffffff;
+  --danger: #c2331f;
+  --busy: #dfe5ea;
+  --shadow: 0 24px 64px rgba(25, 33, 39, 0.14), 0 2px 8px rgba(25, 33, 39, 0.06);
+  --font: 'DM Sans', -apple-system, system-ui, sans-serif;
+  --font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+    --inset: #171d22; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --accent: #8cadf8; --on-accent: #0a0d10;
+    --danger: #f08a7a; --busy: #2a333b;
+    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+  --inset: #171d22; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --accent: #8cadf8; --on-accent: #0a0d10;
+  --danger: #f08a7a; --busy: #2a333b;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  padding: 32px 16px 64px;
+}
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  font: 600 10.5px/1 var(--font); color: var(--muted);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+.intro { max-width: 860px; margin: 0 auto 24px; }
+.intro h1 { font: 800 24px/1.25 var(--font-display); letter-spacing: -0.035em; margin: 0 0 6px; }
+.intro p { margin: 0; color: var(--muted); max-width: 64ch; }
+
+.controls { max-width: 860px; margin: 0 auto 20px; display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 12px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 2px; }
+.seg button { padding: 3px 10px; border-radius: 999px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.stage { max-width: 860px; margin: 0 auto; display: grid; gap: 28px; }
+.part { font: 800 16px/1.3 var(--font-display); letter-spacing: -0.02em; margin: 12px 0 -10px; }
+.case > h2 {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  font: 700 12px/1 var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--faint);
+  margin: 0 0 10px;
+}
+.case > h2 .note { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+.window { background: var(--bg); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.page { max-width: 720px; padding: 28px 28px 24px; }
+.page h3 { font: 800 20px/1.25 var(--font-display); letter-spacing: -0.035em; margin: 0 0 18px; }
+.text { margin-top: 16px; font-size: 14px; line-height: 1.55; }
+.text p { margin: 0; }
+
+.meta { display: flex; align-items: flex-start; gap: 12px; }
+.avatar {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700;
+  background: hsl(var(--hue, 212) 55% 88%); color: #192127;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .avatar { background: hsl(var(--hue, 212) 28% 30%); color: #e6ebee; } }
+:root[data-theme="dark"] .avatar { background: hsl(var(--hue, 212) 28% 30%); color: #e6ebee; }
+.who { flex: 1; min-width: 0; }
+time { flex: none; font-variant-numeric: tabular-nums; }
+
+/* The app's note card, as ui/src/styles/cards.css draws it. */
+.page { container-type: inline-size; }
+.note-card {
+  --tone: var(--accent);
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px 14px;
+  margin-top: 18px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.note-card.muted { --tone: var(--muted); }
+.note-card.danger { --tone: var(--danger); }
+.note-tile {
+  flex: none; align-self: flex-start; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 7px;
+  background: color-mix(in srgb, var(--tone) 10%, var(--bg)); color: var(--tone);
+}
+@container (max-width: 520px) {
+  .note-card { grid-template-columns: 40px minmax(0, 1fr); }
+  .note-actions { grid-column: 2; }
+}
+.note-what { min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
+.note-label { font-size: 11.5px; font-weight: 600; color: var(--tone); }
+.note-title strong { font-size: 14px; font-weight: 600; }
+.note-line.muted { color: var(--muted); }
+.note-line.clash { color: var(--danger); }
+.note-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.note-gone { color: var(--muted); font-size: 12px; }
+.ghost {
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--fg);
+}
+.ghost:hover { background: var(--hover); }
+.ghost[aria-pressed=true] { border-color: var(--accent); background: var(--chip); color: var(--accent); }
+.ghost[aria-expanded=true] { background: var(--chip); }
+.primary { padding: 4px 10px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font-weight: 600; border: 1px solid var(--accent); }
+.with-key { display: inline-flex; align-items: center; gap: 6px; }
+.primary kbd { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--on-accent) 40%, transparent); }
+
+/* Proposed: the time it was, struck, then the one proposed. */
+.times { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-variant-numeric: tabular-nums; }
+.times s { color: var(--muted); text-decoration-thickness: 1px; }
+.times .arrow { color: var(--faint); }
+.times .to { white-space: nowrap; }
+.times b { font-weight: 600; }
+.said {
+  margin-top: 4px; padding: 6px 10px; border-radius: 7px;
+  background: var(--inset); color: var(--fg); font-size: 13px;
+}
+.said::before { content: '“'; color: var(--faint); }
+.said::after { content: '”'; color: var(--faint); }
+
+/* The proposed day: what is in the calendar from 8 to 18, the time it was (dashed) and the one proposed. */
+.strip { flex-basis: 100%; margin-left: 54px; }
+.strip-head { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-bottom: 4px; }
+.strip-track { position: relative; height: 30px; border-radius: 6px; background: var(--inset); border: 1px solid var(--line); }
+.strip-hours { display: flex; justify-content: space-between; color: var(--faint); font-size: 10.5px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.slot {
+  position: absolute; top: 3px; bottom: 3px; border-radius: 4px;
+  left: calc(var(--from) / 10 * 100%); width: calc((var(--to) - var(--from)) / 10 * 100%);
+  font-size: 10.5px; line-height: 22px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.slot.busy { background: var(--busy); color: var(--muted); }
+.slot.was { border: 1.5px dashed var(--faint); color: var(--muted); }
+.slot.new { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); border: 1.5px solid var(--accent); color: var(--accent); font-weight: 600; z-index: 1; }
+.slot.new.clashing { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--bg)); }
+
+/* Proposing: the invitation opens a row to pick the time in. */
+.propose {
+  grid-column: 2 / -1; padding-top: 10px; border-top: 1px solid var(--line);
+  display: grid; gap: 10px;
+}
+.propose-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg);
+}
+.field input { border: 0; background: none; outline: none; padding: 0; width: 100%; }
+.field.focused { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.field.when { flex: 1; min-width: 220px; }
+.field.when input { font-weight: 600; }
+.field .reads { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.field.message { flex-basis: 100%; }
+.suggest { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.suggest .chip {
+  padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.suggest .chip:hover { background: var(--selected); }
+.propose-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.propose-foot .seg button { font-size: 12px; }
+
+/* The calendar: the event's detail, and the proposal as a dashed block in the week. */
+.cal { display: grid; grid-template-columns: 1fr 300px; min-height: 360px; }
+.week { position: relative; padding: 14px 0 14px 44px; border-right: 1px solid var(--line); }
+.week-days { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 12px; color: var(--muted); padding-bottom: 6px; }
+.week-days strong { color: var(--fg); }
+.week-grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 300px; border-top: 1px solid var(--line); }
+.week-grid > div:not(.week-hours, .week-lines) { position: relative; border-left: 1px solid var(--line); }
+.week-hours { position: absolute; left: -40px; top: 0; bottom: 0; width: 34px; text-align: right; font-size: 10.5px; color: var(--faint); }
+.week-hours span { position: absolute; right: 0; transform: translateY(-50%); }
+.week-lines { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 29px, var(--line) 29px 30px); opacity: .6; pointer-events: none; }
+.block {
+  position: absolute; left: 4px; right: 4px; border-radius: 6px; padding: 4px 6px; font-size: 11.5px; line-height: 1.3; overflow: hidden;
+  top: calc((var(--from) - 8) * 30px); height: calc((var(--to) - var(--from)) * 30px - 2px);
+}
+.block.event { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--fg); border-left: 3px solid var(--accent); }
+.block.other { background: var(--busy); color: var(--muted); }
+.block.proposal { border: 1.5px dashed var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.block.selected { box-shadow: 0 0 0 2px var(--accent); }
+.detail { padding: 18px; display: grid; gap: 14px; align-content: start; }
+.detail h4 { margin: 0; font: 800 17px/1.25 var(--font-display); letter-spacing: -0.03em; }
+.detail .sub { color: var(--muted); }
+.detail-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 6px; }
+.proposal-row { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.proposal-row:first-of-type { border-top: 0; padding-top: 0; }
+.proposal-row .avatar { width: 26px; height: 26px; font-size: 10.5px; grid-row: span 2; }
+.proposal-row .acts { grid-column: 2; display: flex; gap: 4px; margin-top: 4px; }
+.proposal-row .acts button { font-size: 12px; padding: 2px 8px; }
+.attendee { display: flex; justify-content: space-between; padding: 2px 0; }
+.attendee-said { grid-column: 2; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.banner { padding: 12px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); }
+
+.notes { max-width: 860px; margin: 32px auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.notes div { background: var(--bg); border-radius: 8px; padding: 14px 16px; border: 1px solid var(--line); }
+.notes h4 { margin: 0 0 4px; font: 700 13px/1.3 var(--font-display); }
+.notes p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px; }
+  .cal { grid-template-columns: 1fr; }
+  .week { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cal-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-cal-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m16 20 2 2 4-4"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>Proposing a new time</h1>
+  <p>Today a proposal from Outlook or Google arrives as a plain mail, and an invitation offers only Yes, Maybe and No. Proposed: the organizer sees the time asked for and moves the meeting or keeps it in one key; a guest proposes from the invitation itself, typing the time as they would in the quick event.</p>
+</header>
+
+<div class="controls">
+  <span class="seg" role="group" aria-label="Theme">
+    <button data-theme-pick="" aria-pressed="true">System</button>
+    <button data-theme-pick="light" aria-pressed="false">Light</button>
+    <button data-theme-pick="dark" aria-pressed="false">Dark</button>
+  </span>
+</div>
+
+<main class="stage">
+  <h2 class="part">When you organize it</h2>
+
+  <section class="case">
+    <h2>A guest proposes <span class="note">the time it was, the time asked for, who asked and their note</span></h2>
+    <div class="window"><div class="page">
+      <h3>New time proposed: Design review</h3>
+      <div class="meta">
+        <div class="avatar" style="--hue:330">AB</div>
+        <div class="who"><div><strong>Anna Becker</strong> <span class="muted">anna.becker@northwind.io</span></div><div class="muted small">to Me</div></div>
+        <time class="muted small">Today, 09:12</time>
+      </div>
+      <div class="note-card">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal-clock"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">New time proposed</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line times"><s>Thu 5 Nov · 10:00 – 11:00</s><span class="to"><span class="arrow">→</span> <b>Fri 6 Nov · 14:00 – 15:00</b></span></span>
+          <span class="note-line muted">Anna Becker: “I'm at the dentist Thursday morning. Would Friday afternoon work?”</span>
+        </div>
+        <div class="note-actions">
+          <button class="primary">Move to Fri 14:00</button>
+          <button class="ghost">Keep</button>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="case">
+    <h2>It clashes, no note <span class="note">red, as an invitation's clash is; who asked as "From", like an invitation's organizer</span></h2>
+    <div class="window"><div class="page">
+      <div class="note-card" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal-clock"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">New time proposed</span>
+          <span class="note-title"><strong>Quarterly planning</strong></span>
+          <span class="note-line times"><s>Wed 11 Nov · 09:00 – 10:30</s><span class="to"><span class="arrow">→</span> <b>Wed 11 Nov · 13:30 – 15:00</b></span></span>
+          <span class="note-line clash">Clashes with Hiring sync (14:00 – 14:30)</span>
+          <span class="note-line muted">From Jonas Richter</span>
+        </div>
+        <div class="note-actions">
+          <button class="primary">Move to 13:30</button>
+          <button class="ghost">Keep</button>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="case">
+    <h2>Answered <span class="note">the card says what was done; the buttons go</span></h2>
+    <div class="window"><div class="page" style="display:grid;gap:12px">
+      <div class="note-card" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal-check"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Moved</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line times"><s>Thu 5 Nov · 10:00 – 11:00</s><span class="to"><span class="arrow">→</span> <b>Fri 6 Nov · 14:00 – 15:00</b></span></span>
+        </div>
+      </div>
+      <div class="note-card muted" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Kept</span>
+          <span class="note-title"><strong>Quarterly planning</strong></span>
+          <span class="note-line">Wed 11 Nov · 09:00 – 10:30</span>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="case">
+    <h2>In the calendar <span class="note">open proposals show as dashed blocks, and in the event</span></h2>
+    <div class="window"><div class="cal">
+      <div class="week">
+        <div class="week-days"><span>Thu <strong>5</strong></span><span>Fri <strong>6</strong></span><span>Sat <strong>7</strong></span></div>
+        <div class="week-grid">
+          <div class="week-hours"><span style="top:0">8</span><span style="top:60px">10</span><span style="top:120px">12</span><span style="top:180px">14</span><span style="top:240px">16</span><span style="top:299px">18</span></div>
+          <div class="week-lines"></div>
+          <div>
+            <div class="block event selected" style="--from:10;--to:11"><strong>Design review</strong><br>10:00 – 11:00</div>
+            <div class="block other" style="--from:12;--to:13">Lunch</div>
+            <div class="block proposal" style="--from:16;--to:17">Jonas · 16:00</div>
+          </div>
+          <div>
+            <div class="block other" style="--from:9;--to:10.5">Standup</div>
+            <div class="block proposal" style="--from:14;--to:15">Anna · 14:00</div>
+            <div class="block other" style="--from:15.5;--to:17">1:1 Jonas</div>
+          </div>
+          <div></div>
+        </div>
+      </div>
+      <aside class="detail">
+        <div><h4>Design review</h4><div class="sub">Thu 5 Nov · 10:00 – 11:00 · Room 3.14</div></div>
+        <div class="banner">
+          <div class="detail-label">2 new times proposed</div>
+          <div class="proposal-row">
+            <div class="avatar" style="--hue:330">AB</div>
+            <div><strong>Anna Becker</strong> <span class="muted">· maybe</span></div>
+            <div class="muted">Fri 6 Nov · 14:00 – 15:00</div>
+            <div class="attendee-said">“I'm at the dentist Thursday morning. Would Friday afternoon work?”</div>
+            <div class="acts"><button class="primary">Move to Fri 14:00</button><button class="ghost">Keep</button></div>
+          </div>
+          <div class="proposal-row">
+            <div class="avatar" style="--hue:30">JR</div>
+            <div><strong>Jonas Richter</strong> <span class="muted">· yes</span></div>
+            <div class="muted">Thu 5 Nov · 16:00 – 17:00</div>
+            <div class="acts"><button class="primary">Move to Thu 16:00</button><button class="ghost">Keep</button></div>
+          </div>
+        </div>
+        <div>
+          <div class="detail-label">4 guests</div>
+          <div class="attendee"><span>Anna Becker</span><span class="muted">Maybe</span></div>
+          <div class="attendee"><span>Jonas Richter</span><span class="muted">Yes</span></div>
+          <div class="attendee"><span>Clara Weiß</span><span class="muted">Yes</span></div>
+          <div class="attendee"><span>Greta Hoffmann</span><span class="muted">Not answered</span></div>
+        </div>
+      </aside>
+    </div></div>
+  </section>
+
+  <h2 class="part">When you're invited</h2>
+
+  <section class="case">
+    <h2>Proposing <span class="note">New time… opens a row in the card; type the time, or take a free one</span></h2>
+    <div class="window"><div class="page">
+      <h3>Invitation: Design review</h3>
+      <div class="meta">
+        <div class="avatar" style="--hue:212">LS</div>
+        <div class="who"><div><strong>Lea Schubert</strong> <span class="muted">lea.schubert@northwind.io</span></div><div class="muted small">to Me, Anna Becker, Jonas Richter, Clara Weiß</div></div>
+        <time class="muted small">Yesterday, 16:40</time>
+      </div>
+      <div class="note-card">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Invitation</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line">Thu 5 Nov · 10:00 – 11:00 · Room 3.14</span>
+          <span class="note-line clash">Clashes with Dentist (09:30 – 10:30)</span>
+          <span class="note-line muted">From Lea Schubert · 3 other guests</span>
+        </div>
+        <div class="note-actions" role="group" aria-label="Going?">
+          <button class="ghost">Yes</button>
+          <button class="ghost">Maybe</button>
+          <button class="ghost">No</button>
+          <button class="ghost" aria-expanded="true">New time…</button>
+        </div>
+        <div class="propose">
+          <div class="propose-row">
+            <label class="field when focused"><input value="fri 2pm" aria-label="New time"><span class="reads">Fri 6 Nov · 14:00 – 15:00</span></label>
+          </div>
+          <label class="field message"><input placeholder="A note for Lea" value="I'm at the dentist Thursday morning. Would Friday afternoon work?" aria-label="Note"></label>
+          <div class="propose-foot">
+            <div class="suggest"><span class="muted small">Free</span>
+              <button class="chip">Thu 14:00</button><button class="chip">Fri 14:00</button><button class="chip">Mon 10:00</button>
+            </div>
+            <button class="primary">Propose</button>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="case">
+    <h2>After <span class="note">waiting, then the organizer's answer in the same card</span></h2>
+    <div class="window"><div class="page" style="display:grid;gap:12px">
+      <div class="note-card" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Invitation</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line">Thu 5 Nov · 10:00 – 11:00 · Room 3.14</span>
+          <span class="note-line muted">You proposed Fri 6 Nov · 14:00</span>
+        </div>
+        <div class="note-actions">
+          <button class="ghost">Yes</button><button class="ghost" aria-pressed="true">Maybe</button><button class="ghost">No</button><button class="ghost">New time…</button>
+        </div>
+      </div>
+      <div class="note-card" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Moved</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line times"><s>Thu 5 Nov · 10:00</s><span class="to"><span class="arrow">→</span> <b>Fri 6 Nov · 14:00 – 15:00</b></span></span>
+        </div>
+        <div class="note-actions">
+          <button class="ghost">Yes</button><button class="ghost">Maybe</button><button class="ghost">No</button>
+        </div>
+      </div>
+      <div class="note-card muted" style="margin-top:0">
+        <div class="note-tile"><svg width="18" height="18"><use href="#i-cal"/></svg></div>
+        <div class="note-what">
+          <span class="note-label">Time kept</span>
+          <span class="note-title"><strong>Design review</strong></span>
+          <span class="note-line">Thu 5 Nov · 10:00 – 11:00 · Room 3.14</span>
+        </div>
+        <div class="note-actions">
+          <button class="ghost">Yes</button><button class="ghost" aria-pressed="true">Maybe</button><button class="ghost">No</button>
+        </div>
+      </div>
+    </div></div>
+  </section>
+</main>
+
+<section class="notes">
+  <div><h4>Keys</h4><p>On a proposal, Y moves the meeting and N keeps it, as they answer an invitation. On an invitation, ⇧T opens New time…, the field takes what the quick event takes ("fri 2pm", "tomorrow 9–10"), and ⌘↵ sends it.</p></div>
+  <div><h4>Moving</h4><p>Moves the event in your calendar and sends every guest the new time; whoever had said yes is asked again, as any changed invitation does. With ⌥, only the event moves.</p></div>
+  <div><h4>Where it's not offered</h4><p>New time… is left out when the organizer turned proposals off (Outlook's "Allow new time proposals"), and for a repeating meeting's series; one occurrence can be proposed for.</p></div>
+  <div><h4>One rule</h4><p>The proposal card is the invite card with a second time; the struck-then-new line is reused for an invitation that was moved, so a guest sees what changed too.</p></div>
+  <div><h4>Providers</h4><p>To check before building: iMIP's COUNTER and DECLINECOUNTER for CalDAV, Graph's proposedNewTime for Microsoft, and what Google's API shows of a proposal its own calendar shows (a guest proposes with a No or Maybe, and a note). Google's API may have no way to propose, so its accounts may only receive them.</p></div>
+  <div><h4>Lighter than Google Calendar</h4><p>Taken from it: the button names the time ("Move to Fri 14:00"). Left out: the proposal shown twice, on top and under the guest, and a Review screen; a proposal shows once, with its note, and the dashed block in the week is the review.</p></div>
+  <div><h4>Your answer</h4><p>Proposing keeps the answer picked above it, Maybe when there is none yet; no second choice in the row.</p></div>
+  <div><h4>Left out of the cards</h4><p>A strip of the day (a clash says what matters), who else is invited, keys on the buttons, and a line saying the guests were told.</p></div>
+</section>
+
+<script>
+for (const b of document.querySelectorAll('[data-theme-pick]'))
+  b.addEventListener('click', () => {
+    const v = b.dataset.themePick
+    v ? (document.documentElement.dataset.theme = v) : delete document.documentElement.dataset.theme
+    document.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  })
+</script>
+</body>
+</html>

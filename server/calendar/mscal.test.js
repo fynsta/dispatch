@@ -354,6 +354,17 @@ describe('writing to Microsoft calendars', () => {
     expect(written.map(({ body }) => body)).toEqual([{ sendResponse: false }, { sendResponse: false }, { sendResponse: false }])
   })
 
+  it('proposes another time for one occurrence with a Maybe or a No, as Outlook does, which Exchange keeps for the organizer', async () => {
+    const proposal = { start: '2026-11-06T13:00:00.000Z', end: '2026-11-06T14:00:00.000Z', comment: 'Friday instead?' }
+    await mscal.respond(account, calendar, occurrence(2), 'accepted', { proposal })
+    await mscal.respond(account, calendar, occurrence(2), 'declined', { proposal: { ...proposal, comment: '' } })
+    const time = { start: { dateTime: '2026-11-06T13:00:00.000', timeZone: 'UTC' }, end: { dateTime: '2026-11-06T14:00:00.000', timeZone: 'UTC' } }
+    expect(written).toEqual([
+      { method: 'POST', path: '/me/events/standup-2/tentativelyAccept', body: { sendResponse: true, proposedNewTime: time, comment: 'Friday instead?' } },
+      { method: 'POST', path: '/me/events/standup-2/decline', body: { sendResponse: true, proposedNewTime: time } },
+    ])
+  })
+
   it('answers without telling the organizer when asked not to', async () => {
     await mscal.respond(account, calendar, occurrence(2), 'accepted', { tell: false })
     expect(written).toEqual([{ method: 'POST', path: '/me/events/standup-series/accept', body: { sendResponse: false } }])

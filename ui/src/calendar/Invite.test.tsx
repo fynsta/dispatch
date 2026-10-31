@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import type { Invite, Message, Person } from '../api'
-import { InviteCard, MessageInvite, when } from './Invite'
-import { clock } from '../times'
+import { InviteCard, MessageInvite } from './Invite'
+import { when } from './meetingTimes'
+import { clock, describe as dayAndTime } from '../times'
 
 const me = account('a1', 'me@example.com', 'Me')
 const isOwn = (p: Person) => p.address === me.email
@@ -53,6 +54,18 @@ describe('InviteCard', () => {
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
     expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted', tell: true })
     screen.getByText(/You said yes/)
+  })
+
+  it('shows the answer at once rather than a spinner in its button, and the one before when the server refuses', async () => {
+    const server = show()
+    let refuse: (e: Error) => void = () => {}
+    server.on('POST rsvp', () => new Promise((_, reject) => (refuse = reject)))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
+    expect(pressed()).toEqual(['Yes'])
+    screen.getByText(/You said yes/)
+    refuse(new Error('Not sent.'))
+    await screen.findByText('Not sent.')
+    expect(pressed()).toEqual([])
   })
 
   it('answers without telling the organizer when ⌥ is held', async () => {
@@ -227,5 +240,118 @@ describe('when', () => {
     expect(one).not.toContain('–')
     const three = when({ start: '2026-10-22', end: '2026-10-25', allDay: true })
     expect(three).toContain(new Date(2026, 9, 24).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
+  })
+})
+
+describe('a new time', () => {
+  // Anna proposes Friday afternoon for the meeting the user organizes on Thursday morning.
+  const proposal = (fields: Partial<Invite> = {}) =>
+    invite({
+      method: 'COUNTER',
+      start: '2026-10-23T12:00:00.000Z',
+      end: '2026-10-23T13:00:00.000Z',
+      organizer: { name: 'Me', address: 'me@example.com' },
+      attendees: [{ name: 'Anna Schmidt', address: 'anna@example.com', status: 'tentative' }],
+      proposer: { name: 'Anna Schmidt', address: 'anna@example.com' },
+      comment: 'Dentist on Thursday. Friday?',
+      was: { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' },
+      event: 'cal-1 /review',
+      outcome: null,
+      ...fields,
+    })
+
+  it('shows the time it is at struck through, the one proposed, and who proposed it with what they said; Move moves it there', async () => {
+    const server = show(proposal())
+    server.on('POST proposal', () => ({ outcome: 'moved' }))
+    screen.getByText('New time proposed')
+    expect(screen.getByText(when({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' })).tagName).toBe('S')
+    screen.getByText(when({ start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }))
+    screen.getByText('Anna Schmidt: “Dentist on Thursday. Friday?”')
+    const move = screen.getByRole('button', { name: /^Move to / })
+    expect(move.textContent).toContain(clock(new Date('2026-10-23T12:00:00.000Z')))
+    fireEvent.click(move)
+    await screen.findByText('Moved')
+    expect(server.requests('POST proposal')[0].body).toMatchObject({ accountId: 'a1', folder: 'INBOX', uid: 7, move: true })
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+  })
+
+  it('shows the answer at once and keeps the note, so the card changes once, and puts it back when the server refuses', async () => {
+    const server = show(proposal())
+    let refuse: (e: Error) => void = () => {}
+    server.on('POST proposal', () => new Promise((_, reject) => (refuse = reject)))
+    fireEvent.click(screen.getByRole('button', { name: /^Move to / }))
+    // While the server is asked, as after: Moved, with what Anna said, and no button left to change size.
+    screen.getByText('Moved')
+    screen.getByText('Anna Schmidt: “Dentist on Thursday. Friday?”')
+    expect(screen.queryByRole('button', { name: /^Move to / })).toBeNull()
+    refuse(new Error('The meeting could not be moved.'))
+    await screen.findByText('The meeting could not be moved.')
+    screen.getByText('New time proposed')
+    screen.getByRole('button', { name: /^Move to / })
+  })
+
+  it('keeps the time, and offers no Move for a meeting not in the calendar; without a note it says whom it is from', async () => {
+    const server = show(proposal({ event: undefined, was: undefined, comment: undefined }))
+    server.on('POST proposal', () => ({ outcome: 'kept' }))
+    screen.getByText('From Anna Schmidt')
+    expect(screen.queryByRole('button', { name: /^Move to / })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    await screen.findByText('Kept')
+    expect(server.requests('POST proposal')[0].body).toMatchObject({ move: false })
+  })
+
+  it('picks the day and times as the event editor does, from the first free time, and proposes them with a note', async () => {
+    const server = show()
+    const friday = { start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }
+    const monday = { start: '2026-10-26T08:00:00.000Z', end: '2026-10-26T09:00:00.000Z' }
+    server.on('GET free-times', () => [friday, monday])
+    server.on('POST rsvp/propose', () => ({ answer: 'tentative' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    expect(Object.fromEntries(server.requests('GET free-times')[0].params)).toEqual({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', uid: 'review@example.com' })
+    const startTime = () => screen.getByRole('combobox', { name: 'Start time' }).getAttribute('data-value')
+    const day = () => screen.getByRole('button', { name: 'Start date' }).getAttribute('data-value')
+    const wall = (at: string) => [new Date(at).toLocaleDateString('sv'), new Date(at).toTimeString().slice(0, 5)]
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start date' }))
+    await waitFor(() => expect([day(), startTime()]).toEqual(wall(friday.start)))
+    fireEvent.click(screen.getByRole('button', { name: dayAndTime(new Date(monday.start)) }))
+    expect([day(), startTime()]).toEqual(wall(monday.start))
+    expect(screen.getByRole('combobox', { name: 'End time' }).getAttribute('data-value')).toBe(wall(monday.end)[1])
+    const note = screen.getByRole('textbox', { name: 'Note' })
+    fireEvent.change(note, { target: { value: 'Dentist first.' } })
+    fireEvent.keyDown(note, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST rsvp/propose')).toHaveLength(1))
+    expect(server.requests('POST rsvp/propose')[0].body).toMatchObject({ accountId: 'a1', uid: 7, ...monday, comment: 'Dentist first.' })
+    await screen.findByText((text) => text.includes(`You proposed ${when(monday)}`))
+    expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
+    expect(pressed()).toEqual(['Maybe'])
+  })
+
+  it('moves the end with the start, as the editor does, and closes with Cancel or Esc', async () => {
+    const server = show()
+    server.on('GET free-times', () => [])
+    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    const start = screen.getByRole('combobox', { name: 'Start time' })
+    fireEvent.focus(start)
+    fireEvent.change(start, { target: { value: '3pm' } })
+    fireEvent.keyDown(start, { key: 'Enter' })
+    expect(start.getAttribute('data-value')).toBe('15:00')
+    expect(screen.getByRole('combobox', { name: 'End time' }).getAttribute('data-value')).toBe('16:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
+    expect(server.requests('POST rsvp/propose')).toHaveLength(0)
+  })
+
+  it('offers no new time for a repeating meeting', () => {
+    show({ repeats: true })
+    expect(screen.queryByRole('button', { name: 'New time…' })).toBeNull()
+  })
+
+  it('says the organizer kept the time', () => {
+    show({ method: 'DECLINECOUNTER' })
+    screen.getByText('Time kept')
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

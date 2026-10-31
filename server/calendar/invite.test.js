@@ -1,7 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
 import { components } from './ical.js'
-import { inviteText, readInvite, replyTo } from './invite.js'
+import { counterTo, declineCounterTo, imip, inviteText, readInvite, replyTo } from './invite.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -125,6 +125,106 @@ describe('replyTo', () => {
   it('refuses what is not an answer, or a calendar without an event', () => {
     expect(() => replyTo(GOOGLE, { address: 'me@example.com' }, 'maybe')).toThrow()
     expect(() => replyTo('BEGIN:VCALENDAR\r\nEND:VCALENDAR', { address: 'me@example.com' }, 'accepted')).toThrow()
+  })
+})
+
+describe('imip', () => {
+  it('says in its subject and text what a calendar mail is, to the people named, with what is said after', () => {
+    const anna = { name: 'Schmidt, "Anna"', address: 'anna@example.com' }
+    const reply = replyTo(GOOGLE, { name: 'Me', address: 'me@example.com' }, 'tentative')
+    expect(imip({ method: 'REPLY', ics: reply, to: [anna], summary: 'Q3 budget review', name: 'Me' })).toEqual({
+      to: `"Schmidt, 'Anna'" <anna@example.com>`,
+      subject: 'Tentatively accepted: Q3 budget review',
+      text: 'Me has tentatively accepted this invitation.',
+      icalEvent: { method: 'REPLY', content: reply },
+    })
+    expect(imip({ method: 'COUNTER', ics: '', to: [{ name: '', address: 'anna@example.com' }], summary: '', name: 'Me', from: 'me@alias.example', said: 'Friday?' })).toEqual({
+      to: 'anna@example.com',
+      subject: 'New time proposed: Event',
+      text: 'Me proposes another time for an event.\n\nFriday?',
+      icalEvent: { method: 'COUNTER', content: '' },
+      from: 'me@alias.example',
+    })
+  })
+})
+
+describe('counterTo and declineCounterTo', () => {
+  const NOW = new Date('2026-10-21T12:00:00Z')
+  const me = { name: 'Me', address: 'me@example.com' }
+  const proposed = { start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }
+
+  it('proposes another time with the guest’s answer and what they say, which the organizer reads as a proposal', () => {
+    const counter = counterTo(GOOGLE, me, 'tentative', { ...proposed, comment: 'Dentist on Thursday, sorry; Friday?' }, NOW)
+    const [calendar] = components(counter)
+    expect(calendar.lines.map((l) => l.raw)).toContain('METHOD:COUNTER')
+    // Its times are the proposal's, in UTC, so it needs no zone.
+    expect(calendar.children.map((c) => c.name)).toEqual(['VEVENT'])
+    expect(calendar.children[0].lines.map((l) => l.raw)).toEqual([
+      'ORGANIZER;CN=Anna Schmidt:mailto:anna@example.com',
+      'UID:abc123@google.com',
+      'LOCATION:Room 4.12\\, Main building',
+      'SEQUENCE:2',
+      'SUMMARY:Q3 budget review',
+      'DTSTAMP:20261021T120000Z',
+      'DTSTART:20261023T120000Z',
+      'DTEND:20261023T130000Z',
+      'ATTENDEE;PARTSTAT=TENTATIVE;CN="Me";X-RESPONSE-COMMENT="Dentist on Thursday, sorry; Friday?":mailto:me@example.com',
+      'COMMENT:Dentist on Thursday\\, sorry\\; Friday?',
+    ])
+    expect(readInvite(counter)).toMatchObject({ method: 'COUNTER', ...proposed, comment: 'Dentist on Thursday, sorry; Friday?', attendees: [{ address: 'me@example.com', status: 'tentative' }] })
+  })
+
+  it('reads a proposal as Google Calendar mails one, which says the guest’s note on their line and comes with their answer', () => {
+    // As Google sent one on 31 October 2026, names changed: a guest declined and proposed 02:30, with a note.
+    const google = crlf([
+      'BEGIN:VCALENDAR',
+      'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
+      'VERSION:2.0',
+      'CALSCALE:GREGORIAN',
+      'METHOD:COUNTER',
+      'BEGIN:VEVENT',
+      'DTSTART:20261102T013000Z',
+      'DTEND:20261102T020000Z',
+      'DTSTAMP:20261031T133602Z',
+      'ORGANIZER;CN=me@example.com:mailto:me@example.com',
+      'UID:hsi2vu9agd4rfin4rk4kqit8ls@google.com',
+      'ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=DECLINED;CN=Ben We',
+      ' ber;X-NUM-GUESTS=0;X-RESPONSE-COMMENT=":)":mailto:ben@example.com',
+      'SEQUENCE:0',
+      'STATUS:CONFIRMED',
+      'SUMMARY:Ben x Me',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ])
+    expect(readInvite(google)).toMatchObject({
+      method: 'COUNTER',
+      start: '2026-11-02T01:30:00.000Z',
+      end: '2026-11-02T02:00:00.000Z',
+      comment: ':)',
+      attendees: [{ name: 'Ben Weber', address: 'ben@example.com', status: 'declined' }],
+    })
+    // A note another guest gave their answer to an invitation is theirs, not the invitation's.
+    expect(readInvite(google.replace('METHOD:COUNTER', 'METHOD:REQUEST')).comment).toBeUndefined()
+  })
+
+  it('names the occurrence of a repeating event a proposal is for', () => {
+    const one = GOOGLE.replace('UID:abc123@google.com', 'UID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261022T100000')
+    const counter = counterTo(one, me, 'declined', proposed, NOW)
+    expect(counter).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261022T100000\r\n')
+    expect(counter).not.toContain('COMMENT')
+    expect(readInvite(counter)).toMatchObject({ occurrence: '2026-10-22T08:00:00.000Z' })
+  })
+
+  it('keeps the time to the guest who proposed another, saying the time kept where the calendar has it', () => {
+    const counter = counterTo(GOOGLE, me, 'tentative', proposed, NOW)
+    const kept = declineCounterTo(counter, me, { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' }, NOW)
+    expect(readInvite(kept)).toMatchObject({
+      method: 'DECLINECOUNTER',
+      uid: 'abc123@google.com',
+      start: '2026-10-22T08:00:00.000Z',
+      attendees: [{ address: 'me@example.com', status: 'needs-action' }],
+    })
+    expect(declineCounterTo(counter, me, null, NOW)).not.toContain('DTSTART')
   })
 })
 

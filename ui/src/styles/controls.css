@@ -700,7 +700,8 @@
 }
 
 
-.event-editor .event-when-line > .date-picker:first-child {
+/* The day's text lines up with what is above it, as the editor's and a proposal's do. */
+.event-when-line > .date-picker:first-child {
   margin-left: calc(-1 * var(--s2));
 }
 

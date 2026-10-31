@@ -852,14 +852,18 @@ function titled(like, from, to) {
     .sort((a, b) => a.startMs - b.startMs)
 }
 
-/** The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it. */
-export function inCalendar(accountId, uid) {
-  const row = data()
+/**
+ * The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it.
+ * With `own`, of the account's own event, which it changes: the one `at` (an ISO time) of a repeating one, else the next.
+ */
+export function inCalendar(accountId, uid, { own = false, at = null } = {}) {
+  const rows = data()
     .prepare(
-      `SELECT o.calendar, o.href, o.uid, o.key FROM occurrences o JOIN calendars c ON c.id = o.calendar
-       WHERE c.source = ? AND o.uid = ? AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
+      `SELECT o.calendar, o.href, o.uid, o.key, o.start_ms FROM occurrences o JOIN calendars c ON c.id = o.calendar
+       WHERE c.source = ? AND o.uid = ? AND ${own ? 'o.mine = 1' : 'o.answer IS NOT NULL'} ORDER BY o.start_ms`,
     )
-    .get(accountId, uid)
+    .all(accountId, uid)
+  const row = at ? rows.find((r) => msOf(r.key) === msOf(at)) : own ? (rows.find((r) => r.start_ms >= Date.now()) ?? rows.at(-1)) : rows[0]
   return row && writerOf(kindOf(accountId)) ? idOf(row) : null
 }
 

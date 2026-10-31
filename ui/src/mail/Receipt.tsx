@@ -2,7 +2,7 @@ import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type Message, type Receipt, type Summary } from '../api'
 import { t } from '../i18n'
-import { when } from '../calendar/Invite'
+import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 
 /**
