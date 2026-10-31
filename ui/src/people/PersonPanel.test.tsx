@@ -263,16 +263,19 @@ describe('the person panel', () => {
   it('shows over the conversation on I in a narrow window, until I or Esc', async () => {
     const server = await start({ room: false })
     await readPlan()
-    expect(panel()).not.toHaveClass('over')
+    // Not shown beside it, so the head offers to show it, not to hide it.
+    expect(panel()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show person' })).toBeTruthy()
     press('i')
     expect(panel()).toHaveClass('over')
+    expect(screen.getAllByRole('button', { name: 'Hide person' })).toBeTruthy()
     press('Escape')
-    expect(panel()).not.toHaveClass('over')
+    expect(panel()).toBeNull()
     // Esc took the panel away, not the conversation.
     expect(document.querySelector('.reader')).toBeTruthy()
     press('i')
     press('i')
-    expect(panel()).not.toHaveClass('over')
+    expect(panel()).toBeNull()
     expect(server.requests('POST settings')).toEqual([])
   })
 

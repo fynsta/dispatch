@@ -233,7 +233,7 @@ function Main() {
   // A panel on the right drags no wider than leaves the conversation its least (in People, the list), so it never gives
   // way under the pointer.
   const panelMax = measured ? (inContacts ? room.width - 312 : panelRoom() - READER_WIDTH) : undefined
-  const roomForPerson = () => panelFits(sizeOf('person'))
+  const roomForPerson = () => !measured || panelFits(sizeOf('person'))
   /** What a sash between panels needs: how far it drags, and to show and keep the size it is dragged to. */
   const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
     min: SIZES[name][1],

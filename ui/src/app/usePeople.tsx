@@ -239,11 +239,11 @@ export function usePeople({
       personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
-  // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always.
+  // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always. Elsewhere it
+  // shows beside what is read where it fits, and over it on I where it doesn't.
   const personVisible =
     Boolean(pickedContact && !dayShown) ||
-    Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver)) ||
-    Boolean(listThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
+    Boolean(personThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
   const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
   // Each conversation starts with the person it names, and the keys in it; in the list, as each is selected.
