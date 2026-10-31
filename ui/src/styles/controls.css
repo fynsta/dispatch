@@ -288,6 +288,12 @@
   border-radius: var(--radius-lg);
 }
 
+/* A frame, such as a message's, would keep the drag to itself, and its leaving the window from there unheard. */
+.app.taking-files iframe,
+.composer.taking-files iframe {
+  pointer-events: none;
+}
+
 /* Conversations dragged together: how many, by the pointer. */
 .drag-count {
   position: fixed;

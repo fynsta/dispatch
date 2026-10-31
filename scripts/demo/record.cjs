@@ -242,6 +242,12 @@ app.whenReady().then(async () => {
     if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })
     const wheel = /^demo-wheel:([\d.]+) ([\d.]+) (-?[\d.]+) (-?[\d.]+)$/.exec(event.message ?? '')
     if (wheel) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Number(wheel[1]), y: Number(wheel[2]), deltaX: Number(wheel[3]), deltaY: Number(wheel[4]) })
+    // A file of this checkout dragged in from outside, as from Finder, which Chromium hit-tests as a real drag: into frames too.
+    const fileDrag = /^demo-filedrag:(dragEnter|dragOver|drop|dragCancel) (-?[\d.]+) (-?[\d.]+) (.+)$/.exec(event.message ?? '')
+    if (fileDrag) {
+      const [, type, x, y, file] = fileDrag
+      debug.sendCommand('Input.dispatchDragEvent', { type, x: Number(x), y: Number(y), data: { items: [], files: [path.resolve(file)], dragOperationsMask: 1 } }).catch((e) => console.error(`Could not drag: ${e.message}`))
+    }
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })

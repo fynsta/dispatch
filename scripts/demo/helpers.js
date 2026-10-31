@@ -235,6 +235,37 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
+  /**
+   * Drags a file of this checkout in from outside the window, as from Finder, over each of `stops` (an element, or [x, y]),
+   * and ends it: `'drop'` on the last, `'leave'` out past the window's right edge, or `'cancel'` where it is. Chromium
+   * hit-tests it as a real drag, into a message's frame too (see record.cjs).
+   */
+  async function dragFile(path, stops, end = 'drop') {
+    const points = stops.map((stop) => {
+      if (Array.isArray(stop)) return stop
+      const r = rectOf(stop)
+      return [r.left + r.width / 2, r.top + r.height / 2]
+    })
+    const send = (type, [x, y]) => console.log(`demo-filedrag:${type} ${x} ${y} ${path}`)
+    pointer.style.opacity = 1
+    send('dragEnter', points[0])
+    let at = points[0]
+    for (const point of end === 'leave' ? [...points, [innerWidth + 20, points.at(-1)[1]]] : points) {
+      const [fromX, fromY] = at
+      for (let step = 1; step <= 20; step++) {
+        at = [fromX + ((point[0] - fromX) * step) / 20, fromY + ((point[1] - fromY) * step) / 20]
+        send('dragOver', at)
+        pointer.style.left = `${at[0] - 4}px`
+        pointer.style.top = `${at[1] - 2}px`
+        await sleep(25)
+      }
+      await sleep(500)
+    }
+    send(end === 'drop' ? 'drop' : 'dragCancel', at)
+    pointer.style.opacity = 0
+    await sleep(400)
+  }
+
   /** The helpers that look for things in a page, for this one or the page in a draft's window. */
   function scoped(doc) {
     const view = doc.defaultView
@@ -554,6 +585,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, wheel, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

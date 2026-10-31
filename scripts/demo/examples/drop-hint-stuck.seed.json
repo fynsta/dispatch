@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "html": "<p>Hi Mila,</p><p>three options for the offsite are below. Which week works for you?</p><ul><li>5–7 May</li><li>12–14 May</li><li>19–21 May</li></ul><p>Lena</p>",
+      "minutesAgo": 60
+    }
+  ]
+}

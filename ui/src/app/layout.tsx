@@ -42,7 +42,7 @@ export function appLayout(scope: AppLayoutScope) {
   return (
     <Keys.Provider value={keymap}>
     <div
-      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
+      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding', scope.filesOver && 'taking-files'].filter(Boolean).join(' ')}
       {...dropping}
       style={
         {
