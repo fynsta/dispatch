@@ -412,7 +412,7 @@
   gap: var(--s2);
 }
 
-.task-files.files-over {
+.task-files.taking-files {
   outline: 2px dashed var(--accent);
   outline-offset: 4px;
   border-radius: var(--radius);

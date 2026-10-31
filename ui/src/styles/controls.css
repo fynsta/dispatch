@@ -262,7 +262,7 @@
 }
 
 /* Files dragged over the composer, or over the window with none open: where they go, all over it. */
-.composer.files-over::after,
+.composer.taking-files::after,
 .files-over {
   display: grid;
   place-items: center;
@@ -273,7 +273,7 @@
   pointer-events: none;
 }
 
-.composer.files-over::after {
+.composer.taking-files::after {
   content: attr(data-drop);
   position: absolute;
   inset: 0;

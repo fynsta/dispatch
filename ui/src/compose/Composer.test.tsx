@@ -1557,14 +1557,14 @@ describe('attachments', () => {
     const composer = document.querySelector('.composer')!
     const files = (name: string) => ({ dataTransfer: { types: ['Files'], files: [new File(['x'], name, { type: 'application/pdf' })] } })
     fireEvent.dragOver(composer, files('dropped.pdf'))
-    expect(composer).toHaveClass('files-over')
+    expect(composer).toHaveClass('taking-files')
     // Text dragged over it is the text's to take.
     fireEvent.dragLeave(composer, { relatedTarget: null })
     fireEvent.dragOver(composer, { dataTransfer: { types: ['text/plain'] } })
-    expect(composer).not.toHaveClass('files-over')
+    expect(composer).not.toHaveClass('taking-files')
     fireEvent.drop(composer, files('dropped.pdf'))
     expect(await screen.findByText('dropped.pdf')).toBeInTheDocument()
-    expect(composer).not.toHaveClass('files-over')
+    expect(composer).not.toHaveClass('taking-files')
     fireEvent.drop(document.querySelector('.scrim')!, files('beside.pdf'))
     expect(await screen.findByText('beside.pdf')).toBeInTheDocument()
   })

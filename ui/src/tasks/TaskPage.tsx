@@ -353,7 +353,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
   const add = (files: FileList | null) => files?.length && actions.attach(task, [...files])
   return (
     <section
-      className={['task-section', 'task-files', over && 'files-over'].filter(Boolean).join(' ')}
+      className={['task-section', 'task-files', over && 'taking-files'].filter(Boolean).join(' ')}
       aria-label={t('Files')}
       onDragOver={(e) => carriesFiles(e) && (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}

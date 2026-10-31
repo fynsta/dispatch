@@ -56,7 +56,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
   } = scope
   return (
     <div className={windowed ? 'window-scrim' : 'scrim'} {...dropping}>
-      <div className={['composer', windowed && 'windowed', filesOver && 'files-over'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
+      <div className={['composer', windowed && 'windowed', filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && (
           <div className="composer-head">
             <span>{draft.subject || t('New message')}</span>
