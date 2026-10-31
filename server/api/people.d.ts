@@ -119,6 +119,8 @@ export type Routes = {
   'POST /api/block': { body: { address: string }; answer: { blocked: boolean } }
   'POST /api/unblock': { body: { address: string }; answer: {} }
   'GET /api/people': { answer: Correspondent[] }
+  // Done in the person panel, where it leaves the message in the inbox: marks it as needing no answer, or (`value` false) takes that back.
+  'POST /api/no-answer': { body: { accountId: string; messageId: string; value: boolean }; answer: {} }
   'GET /api/groups': { answer: ContactGroup[] }
   'GET /api/group-addresses': { answer: GroupAddress[] }
   // `id`: a stand-in until the group is made, which a change to it may use.

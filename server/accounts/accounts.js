@@ -104,6 +104,8 @@ export function removeAccount(id) {
   removePgp(id)
   // What the settings and the muted list keep by the account's ID goes with it: nothing can look it up or undo it later.
   saveMuted(muted().filter((e) => e.accountId !== id))
+  const { [id]: ___, ...otherAnswers } = noAnswer()
+  saveNoAnswer(otherAnswers)
   // Who is blocked stays blocked in the other accounts.
   const { blocked, blockFilters, identities } = settings()
   const without = (byAddress) => Object.fromEntries(Object.entries(byAddress).map(([key, list]) => [key, list.filter((e) => e.accountId !== id)]))
@@ -302,6 +304,10 @@ export const saveRulesRun = (marks) => write('rules-run.json', marks)
 // Muted conversations, as mute.js keeps them.
 export const muted = () => read('muted.json', [])
 export const saveMuted = (list) => write('muted.json', list)
+
+// Messages marked as needing no answer, as no-answer.js keeps them: { [account id]: [Message-ID] }.
+export const noAnswer = () => read('no-answer.json', {})
+export const saveNoAnswer = (marks) => write('no-answer.json', marks)
 
 // What this Mac last handed the Dispatch server it is linked to, as link.js keeps it: { accounts: { [id]: hash }, oauth,
 // muted, rules: hashes }, so that only what changed goes again.

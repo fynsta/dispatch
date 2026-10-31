@@ -51,6 +51,8 @@ export type Settings = {
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
   person?: { hidden?: boolean }
+  /** What Done in the person panel does with their message that waits for your answer: keeps it in the inbox, unless 'archive'. */
+  answerDone?: 'keep' | 'archive'
   /** How People lists everyone: the last you wrote with first, unless 'name', A to Z. */
   peopleOrder?: 'recent' | 'name'
   /** When an opened message is marked read: as it opens, unless 'later', once it has been open three seconds, or 'never'. */

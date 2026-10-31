@@ -5,6 +5,7 @@ import { identities } from '../accounts/identities.js'
 import { profileOf, savedContacts } from './pictures.js'
 import { search as searchEvents } from '../calendar/reading.js'
 import { nameOf } from './save-contact.js'
+import { marked } from './no-answer.js'
 
 // What the person panel shows of someone (see PERSON.md): who they are, from the contacts pictures.js reads, and what you
 // have to do with each other, from the copy of mail on this Mac, in every account, without asking a server.
@@ -49,10 +50,16 @@ export async function personOf(address) {
   const used = [...theirs]
     .map((a) => ({ address: a, last: messages.find((m) => m.from?.address?.toLowerCase() === a || m.to.some((p) => p.address?.toLowerCase() === a))?.date ?? null }))
     .sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''))
-  // Their newest message waits for an answer while it is in the inbox, was written to you and you haven't written since.
+  // Their newest message waits for an answer while it is in the inbox, was written to you and you haven't written since,
+  // unless it is marked as needing none.
   const newest = fromThem[0]
   const waiting =
-    newest && !newest.bulk && !newest.answered && newest.date > (fromYou[0]?.date ?? '') && newest.to.some((p) => own.has(p.address?.toLowerCase()))
+    newest &&
+    !newest.bulk &&
+    !newest.answered &&
+    newest.date > (fromYou[0]?.date ?? '') &&
+    newest.to.some((p) => own.has(p.address?.toLowerCase())) &&
+    !marked()(newest.accountId, newest.messageId)
       ? cache.inInbox(newest.accountId, newest.messageId)
       : null
 
@@ -134,6 +141,7 @@ export async function contactsOf() {
   const accounts = listAccounts()
   const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email))
   const saved = await savedContacts().catch(() => new Map())
+  const needsNone = marked()
   const people = new Map()
   const of = (address) => {
     let person = people.get(address)
@@ -160,7 +168,7 @@ export async function contactsOf() {
         person.fromThem++
         if (m.from.name?.trim()) person.names.push(m.from.name)
         if (!person.last || m.date > person.last) person.last = m.date
-        if (!person.lastThem || m.date > person.lastThem.date) person.lastThem = { date: m.date, waits: m.inbox && !m.bulk && !m.answered && m.direct.some((a) => own.has(a)) }
+        if (!person.lastThem || m.date > person.lastThem.date) person.lastThem = { date: m.date, waits: m.inbox && !m.bulk && !m.answered && m.direct.some((a) => own.has(a)) && !needsNone(account.id, m.messageId) }
       }
     }
   }

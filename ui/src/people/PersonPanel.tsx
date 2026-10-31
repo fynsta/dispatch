@@ -64,7 +64,7 @@ type Props = {
   onClose?: () => void
   /** A message to one of their addresses but the one shown. */
   onWriteTo?: (address: string) => void
-  /** Done, for their message that waits for your answer, as E is in Mail. */
+  /** Done, for their message that waits for your answer. */
   onDone?: (message: Summary) => void
   /** Edit contact, for a saved one; and the form, in place of what the panel shows, while it is edited. */
   onEdit?: () => void
@@ -247,7 +247,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 )}
                 {info.unanswered && (
                   <div className="person-waits">
-                    <span>{t('Their last message waits for your answer')}</span>
+                    <button className="person-waits-open" onClick={() => onOpen({ kind: 'conversation', summary: info.unanswered! })}>
+                      {t('Their last message waits for your answer')}
+                    </button>
                     {onDone && (
                       <button className="person-done" title={t('It needs no answer: mark it done')} onClick={() => onDone(info.unanswered!)}>
                         <Check size={13} /> {t('Done')}

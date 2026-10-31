@@ -4,6 +4,7 @@ import * as addressBooks from '../contacts/addressbooks.js'
 import { block, unblock } from '../mail/block.js'
 import * as mail from '../mail/mail.js'
 import { contactsOf, personOf, suggestionsOf } from '../contacts/person.js'
+import { mark } from '../contacts/no-answer.js'
 import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.js'
 import * as pictures from '../contacts/pictures.js'
 import { editContact, saveContact } from '../contacts/save-contact.js'
@@ -60,6 +61,15 @@ export function peopleRoutes(app, { broadcast }) {
 
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
+
+  // Their message needs no answer: see no-answer.js.
+  app.post('/api/no-answer', (req, res) => {
+    const { accountId, messageId, value } = req.body
+    getAccount(accountId)
+    if (typeof messageId !== 'string' || !messageId) return res.status(400).json({ error: t('This message is gone; it may have been moved.') })
+    mark(accountId, messageId, value !== false)
+    res.json({})
+  })
 
   // The groups kept among the contacts, Google's labels and CardDAV books' groups, to write to all at once; see groups.js.
   app.get('/api/groups', async (req, res) => res.json(await contactGroups()))

@@ -449,11 +449,20 @@ export function usePeople({
     })
   }
 
-  /** Done, for their newest message that waits for an answer, as E is in Mail: it leaves the inbox, and Z brings it back. */
+  /**
+   * Done, for their newest message that waits for an answer: marked as needing none where it is, or archived as E is in
+   * Mail, as Settings says; Z takes it back.
+   */
   async function doneWith(summary: Summary) {
     try {
-      const { undo } = await call('POST /api/move', { items: [itemOf(summary)], to: 'archive' })
-      remember({ run: async () => (await call('POST /api/restore', { moves: undo }), contactsChanged()) })
+      if (settings.answerDone === 'archive') {
+        const { undo } = await call('POST /api/move', { items: [itemOf(summary)], to: 'archive' })
+        remember({ run: async () => (await call('POST /api/restore', { moves: undo }), contactsChanged()) })
+      } else {
+        const marking = { accountId: summary.accountId, messageId: summary.messageId ?? '' }
+        await call('POST /api/no-answer', { ...marking, value: true })
+        remember({ run: async () => (await call('POST /api/no-answer', { ...marking, value: false }), contactsChanged()) })
+      }
       notify(t('Marked done'), true)
     } catch (e) {
       notify((e as Error).message)

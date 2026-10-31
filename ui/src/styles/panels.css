@@ -468,6 +468,20 @@
   font-size: var(--text-sm);
 }
 
+.person-waits-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-waits-open:hover {
+  text-decoration: underline;
+}
+
 .person-done {
   display: inline-flex;
   align-items: center;

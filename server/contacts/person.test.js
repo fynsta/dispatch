@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { saveAccount } from '../accounts/accounts.js'
+import { noAnswer, saveAccount } from '../accounts/accounts.js'
 import * as cache from '../mail/cache.js'
+import { mark } from './no-answer.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 
 // Who people are comes from pictures.js, and what the user sends from from identities.js; both ask Google and Microsoft.
@@ -164,6 +165,26 @@ describe('a person, as the panel shows them', () => {
     expect(await waits('INBOX', { bulk: true })).toBe(false)
     expect(await waits('INBOX', { answered: true })).toBe(false)
     expect(await waits('INBOX', { to: [{ address: 'team@acme.de' }], cc: [{ address: 'me@work.example' }] })).toBe(false)
+  })
+
+  it('gives nothing as unanswered that is marked as needing no answer, which stays in the inbox, until the mark is taken back', async () => {
+    cache.put(work.id, 'Sent', [record({ date: '2026-10-10T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
+    cache.put(work.id, 'INBOX', [record({ uid: 50, subject: 'Lunch?', date: '2026-10-20T10:00:00.000Z' })])
+    const waiting = async () => [(await personOf('anna@acme.de')).unanswered?.subject ?? null, (await contactsOf()).find((c) => c.address === 'anna@acme.de').unanswered]
+    expect(await waiting()).toEqual(['Lunch?', true])
+    mark(work.id, '<p50@example.com>', true)
+    expect(await waiting()).toEqual([null, false])
+    expect(cache.inInbox(work.id, '<p50@example.com>')).toBeTruthy()
+    mark(work.id, '<p50@example.com>', false)
+    expect(await waiting()).toEqual(['Lunch?', true])
+  })
+
+  it('forgets the mark of a message once it has left the inbox', () => {
+    cache.put(work.id, 'INBOX', [record({ uid: 50 }), record({ uid: 51 })])
+    mark(work.id, '<p50@example.com>', true)
+    cache.remove(work.id, 'INBOX', [50])
+    mark(work.id, '<p51@example.com>', true)
+    expect(noAnswer()).toEqual({ [work.id]: ['<p51@example.com>'] })
   })
 
   it('gives the next few events with them at any of their addresses, soonest first, without those past or called off', async () => {

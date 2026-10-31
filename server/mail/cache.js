@@ -742,7 +742,7 @@ export function recipients(places) {
 
 /**
  * Who each message of an account is from and went to, To and Cc, leaving out the folders `skip` and drafts, newest first:
- * [{ from, to: [{ name, address }], date }], `from` as the message names its sender. A message in two folders shows once.
+ * [{ messageId, from, to: [{ name, address }], date }], `from` as the message names its sender. A message in two folders shows once.
  */
 export function correspondence(accountId, skip = []) {
   if (!db) return []
@@ -759,6 +759,7 @@ export function correspondence(accountId, skip = []) {
   return rows
     .filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id)))
     .map((row) => ({
+      messageId: row.message_id,
       from: JSON.parse(row.sender),
       // As people() wrote them: "Name <address>", joined by commas.
       to: recipientsOf(`${row.to_text}, ${row.cc_text}`),

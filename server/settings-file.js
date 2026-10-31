@@ -27,6 +27,7 @@ export const PORTABLE = [
   'peopleOrder',
   'markRead',
   'receipts',
+  'answerDone',
   'badge',
   'notifications',
   'spellcheck',

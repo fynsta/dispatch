@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, FakeServer, mail } from '../../../test/fake-backend'
@@ -312,6 +312,45 @@ describe('the person panel', () => {
     press('u')
     await waitFor(() => expect(document.querySelectorAll('.list-row')).toHaveLength(3))
   })
+
+  it('opens their message that waits for your answer from the line that says so', async () => {
+    const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
+    const server = await start()
+    server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'with:anna@example.com' ? [lunch, older, sent, ...plan] : plan, cursor: null, errors: [] }))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Their last message waits for your answer'))
+    fireEvent.click(panel()!.querySelector('.person-waits-open')!)
+    await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Lunch?'))
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@example.com')
+  })
+
+  it('marks their waiting message as needing no answer with Done, leaving it in the inbox, or archives it as Settings says', async () => {
+    const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
+    const done = async (settings = {}) => {
+      const server = await start({ settings })
+      server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
+      server.on('POST no-answer', () => ({}))
+      await readPlan()
+      press('[')
+      await waitFor(() => expect(panel()!.querySelector('.person-done')).toBeTruthy())
+      fireEvent.click(panel()!.querySelector('.person-done')!)
+      return server
+    }
+
+    const kept = await done()
+    await waitFor(() => expect(kept.requests('POST no-answer')[0]?.body).toEqual({ accountId: 'a1', messageId: '<lunch@test>', value: true }))
+    expect(kept.requests('POST move')).toHaveLength(0)
+    // Z takes the mark back.
+    press('z')
+    await waitFor(() => expect(kept.requests('POST no-answer')[1]?.body).toEqual({ accountId: 'a1', messageId: '<lunch@test>', value: false }))
+    cleanup()
+
+    const archived = await done({ answerDone: 'archive' })
+    await waitFor(() => expect(archived.requests('POST move')[0]?.body).toMatchObject({ to: 'archive' }))
+    expect(archived.requests('POST no-answer')).toHaveLength(0)
+  }, 15000)
 
   it('writes to them with C in the panel, and from the palette', async () => {
     await start()

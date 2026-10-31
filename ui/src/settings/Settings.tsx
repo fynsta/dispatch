@@ -407,6 +407,16 @@ export function GeneralSettings({
       <Hint>{t('When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.')}</Hint>
 
       <Choice
+        label={t('Done in the person panel')}
+        value={settings.answerDone ?? 'keep'}
+        options={[
+          ['keep', t('Leaves the message in the inbox')],
+          ['archive', t('Archives it')],
+        ]}
+        onChange={(answerDone) => onSave({ answerDone })}
+      />
+
+      <Choice
         label={t('List mail')}
         value={settings.listOrder ?? 'newest'}
         options={[
