@@ -73,10 +73,11 @@ export function sectionSidebar(scope: AppScope) {
             all: people.everyone?.length,
             unanswered: people.everyone?.filter((c) => c.unanswered).length,
             saved: people.everyone?.filter((c) => c.saved).length,
-            groups: people.groups?.length,
           }}
           groups={people.groups ?? []}
-          groupShown={people.groupShown}
+          groupShown={people.shownGroup?.id ?? null}
+          collapsed={collapsed}
+          onCollapse={collapse}
           onShow={people.showContacts}
           onGroupMenu={people.openGroupMenu}
           onNewGroup={people.newGroup}

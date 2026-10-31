@@ -149,30 +149,6 @@
   margin-left: auto;
 }
 
-/* In Groups, a group's head, then its members set in under it. */
-.list-row.contact.group-head {
-  grid-template-columns: auto minmax(0, 1fr) max-content;
-  margin-top: var(--s2);
-}
-
-.list-row.contact.group-head:first-child {
-  margin-top: 0;
-}
-
-.group-mark {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--selected);
-  color: var(--fg);
-}
-
-.list-row.contact.in-group {
-  padding-left: calc(var(--s3) + 24px);
-}
-
 /* The panel in People: what is coming up with them, a bar of its calendar's color before each. */
 .person .person-event {
   padding-left: calc(var(--s2) + 8px);

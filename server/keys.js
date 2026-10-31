@@ -194,7 +194,7 @@ export const SHORTCUTS = [
   people('people-all', phrase('Everyone'), '⇧⌘1'),
   people('people-unanswered', phrase('Unanswered'), '⇧⌘2'),
   people('people-saved', phrase('Saved'), '⇧⌘3'),
-  people('people-groups', phrase('Groups'), '⇧⌘4'),
+  people('people-groups', phrase('Next group'), '⇧⌘4'),
 
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bookmark, Check, Ellipsis, Search, SquarePen, UserPlus, Users, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Check, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.js'
 import { displayName, type ContactGroup, type Correspondent } from '../api'
@@ -9,7 +9,7 @@ import { Action } from '../mail/Toolbar'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
-import { HeadActions, SectionHead } from '../components/SectionHead'
+import { SectionHead } from '../components/SectionHead'
 
 /** The contacts whose name, addresses or organisation has every word of `filter`, in the order they came. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
@@ -27,7 +27,7 @@ export const withAll = ({ address, addresses = [] }: { address: string; addresse
 /** Contacts A to Z by their name, or their address without one. */
 export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
 
-/** Everyone, those whose last message waits for your answer, the contacts saved in an account or address book, or the contact groups with their members. */
+/** Everyone, those whose last message waits for your answer, the contacts saved in an account or address book, or one contact group's members. */
 export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'groups'
 
 /**
@@ -45,37 +45,24 @@ export function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Dat
   return days <= 0 ? t('Today') : days < 7 ? t('This week') : days < 31 ? t('This month') : t('Earlier')
 }
 
-/** A row of People: someone, or in Groups a group's head (`group`, with no address) or one of its members (`inGroup`, its ID). */
-export type ContactRow = Correspondent & { group?: ContactGroup; inGroup?: string }
+/** A row of People: someone, or a member of the group shown (`inGroup`, its ID). */
+export type ContactRow = Correspondent & { inGroup?: string }
 
 const nobody = { organization: null, title: null, domain: null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }
 
-/**
- * Groups as People lists them: each group's head, then its members, as People knows them where it does. Filtered, a
- * group whose name has every word shows whole; another shows only its members who match, and not at all with none.
- * A group shown `alone` has its members alone, A to Z, the head being the window's.
- */
-export function groupRows(groups: ContactGroup[], contacts: Correspondent[], filter: string, alone = false): ContactRow[] {
-  const words = filter.split(/\s+/).filter(Boolean)
+/** A group's members as People lists them, A to Z, each as People knows them where it does. */
+export function memberRows(group: ContactGroup, contacts: Correspondent[], filter: string): ContactRow[] {
   const known = new Map(contacts.flatMap((c) => [c.address, ...(c.addresses ?? [])].map((a) => [a, c])))
-  const rows: ContactRow[] = []
-  for (const group of groups) {
-    // A member is in it by the address the group has, whichever of theirs it is.
-    const members = group.members.map((m): ContactRow => {
-      const c = known.get(m.address)
-      return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...nobody, address: m.address, name: m.name, inGroup: group.id }
-    })
-    if (alone) return sortByName(filterContacts(members, filter))
-    const whole = words.every((w) => has(group.name, w))
-    const shown = whole ? members : filterContacts(members, filter)
-    // A group of no one yet shows by its name, to put people in.
-    if (shown.length || (whole && !members.length)) rows.push({ ...nobody, address: '', name: group.name, group }, ...shown)
-  }
-  return rows
+  // A member is in it by the address the group has, whichever of theirs it is.
+  const members = group.members.map((m): ContactRow => {
+    const c = known.get(m.address)
+    return c ? { ...c, address: m.address, addresses: [c.address, ...(c.addresses ?? [])].filter((a) => a !== m.address), inGroup: group.id } : { ...nobody, address: m.address, name: m.name, inGroup: group.id }
+  })
+  return sortByName(filterContacts(members, filter))
 }
 
 type Props = {
-  /** null until /api/people answers, and in Groups /api/groups too. */
+  /** null until /api/people answers, and for a group /api/groups too. */
   contacts: ContactRow[] | null
   filter: string
   shown: ContactsShown
@@ -90,9 +77,8 @@ type Props = {
   onSelect: (index: number) => void
   /** ↵ or a double click: all mail with them. */
   onOpen: (contact: Correspondent) => void
-  /** ↵ or a double click on a group's head: a message to all of it. */
   onWriteGroup: (group: ContactGroup) => void
-  /** A right-click or the … on a row: what can be done with them, at the pointer. A member's under a group says which, as `inGroup`. */
+  /** A right-click or the … on a row: what can be done with them, at the pointer. A group's member says which, as `inGroup`. */
   onMenu: (contact: ContactRow, at: { x: number; y: number }) => void
   /** The last you wrote with first, or A to Z. */
   order: 'recent' | 'name'
@@ -100,7 +86,7 @@ type Props = {
   /** Those picked with X and the rest, by address; their box puts one in or takes them out. */
   marked: Set<string>
   onMark: (address: string) => void
-  /** A group shown alone, whose head is the window's: what it does, and taking someone out of it. */
+  /** The group shown, whose head is the window's: what it does, and taking someone out of it. */
   group: ContactGroup | null
   onAddPeople: (group: ContactGroup) => void
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
@@ -109,15 +95,15 @@ type Props = {
 
 /**
  * People: everyone you have mail with, the last you wrote with first or A to Z, those waiting for your answer, your saved
- * contacts, or your groups, as their sidebar picks; the one picked shows in the person panel beside. Its search filters
+ * contacts, or one of your groups, as their sidebar picks; the one picked shows in the person panel beside. Its search filters
  * them by name, address and organisation, and adds whom the company directories have for it.
  */
 export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const picking = marked.size > 0
-  // Headings between the rows: when the last mail went, or the first letter; none in Groups, or while searching.
-  const banded = !filter.trim() && (shown === 'all' || shown === 'saved' || shown === 'unanswered')
+  // Headings between the rows: when the last mail went, or the first letter; none in a group, or while searching.
+  const banded = !filter.trim() && shown !== 'groups'
   const now = new Date()
 
   useEffect(() => {
@@ -128,11 +114,10 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (step && contacts?.length) onSelect(Math.min(Math.max(index + step, 0), contacts.length - 1))
-    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) open(contacts[index])
+    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) onOpen(contacts[index])
     else return false
     return true
   }
-  const open = (row: ContactRow) => (row.group ? onWriteGroup(row.group) : onOpen(row))
   const menu = (contact: ContactRow, i: number) => (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
     e.stopPropagation()
@@ -144,15 +129,19 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
     <div className="contacts">
       <SectionHead
         title={group ? group.name : shown === 'unanswered' ? t('Unanswered') : t('People')}
-        subtitle={
-          contacts &&
-          (shown === 'groups' && !group
-            ? tn(contacts.filter((c) => c.group).length, '{n} group', '{n} groups')
-            : filter
-              ? tn(contacts.length, '{n} found', '{n} found')
-              : tn(contacts.length, '{n} person', '{n} people'))
-        }
+        subtitle={contacts && (filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people'))}
       >
+        {/* The group's own, apart from what is done to the person picked in it. */}
+        {group && (
+          <>
+            <button className="ghost" title={titled(t('Write to {group}', { group: group.name }), key('people-new'))} onClick={() => onWriteGroup(group)}>
+              <SquarePen size={15} />
+              {t('Write to all')}
+            </button>
+            <Action icon={<UserPlus size={18} />} label={t('Add people to {group}', { group: group.name })} keys={key('people-group')} onClick={() => onAddPeople(group)} />
+            <Action icon={<Ellipsis size={18} />} label={t('More for {group}', { group: group.name })} onClick={(e) => onGroupMenu(group, below(e.currentTarget))} />
+          </>
+        )}
         {banded && (
           <div className="segmented" role="group" aria-label={t('Order')}>
             {(['recent', 'name'] as const).map((o) => (
@@ -163,13 +152,6 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           </div>
         )}
       </SectionHead>
-      {group && !picking && (
-        <HeadActions label={group.name}>
-          <Action icon={<SquarePen size={18} />} label={t('Write to {group}', { group: group.name })} keys={key('people-new')} onClick={() => onWriteGroup(group)} />
-          <Action icon={<UserPlus size={18} />} label={t('Add people to {group}', { group: group.name })} keys={key('people-group')} onClick={() => onAddPeople(group)} />
-          <Action icon={<Ellipsis size={18} />} label={t('More for {group}', { group: group.name })} onClick={(e) => onGroupMenu(group, below(e.currentTarget))} />
-        </HeadActions>
-      )}
       {finding ? (
         <FindField
           text={filter}
@@ -198,19 +180,17 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
                 ? t('Nobody waits for your answer.')
                 : shown === 'saved'
                   ? t('No saved contacts yet.')
-                  : shown === 'groups'
-                    ? t('The groups you keep among your contacts show here.')
-                    : t('The people you write to show here.')}
+                  : t('The people you write to show here.')}
         </Empty>
       ) : (
-        <div className={['list', picking && 'selecting'].filter(Boolean).join(' ')} ref={list} role="listbox" aria-label={shown === 'groups' ? t('Groups') : t('People')} aria-multiselectable>
+        <div className={['list', picking && 'selecting'].filter(Boolean).join(' ')} ref={list} role="listbox" aria-label={group ? group.name : t('People')} aria-multiselectable>
           {contacts.map((c, i) => {
             const band = banded ? bandOf(c, order, now) : null
             const heading = band && (i === 0 || bandOf(contacts[i - 1], order, now) !== band) ? band : null
             // While searching, whom a company directory has follow under their own heading.
             const directory = c.directory && !contacts[i - 1]?.directory ? t('In a company directory') : null
             return (
-              <Fragment key={c.group ? `group ${c.group.id}` : c.inGroup ? `${c.inGroup} ${c.address}` : c.address}>
+              <Fragment key={c.address}>
                 {(heading || directory) && (
                   <div className="contacts-band" role="presentation">
                     {heading ?? directory}
@@ -233,43 +213,20 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   )
 
   function row(c: ContactRow, i: number) {
-    if (c.group) {
-      const g = c.group
-      return (
-        <div
-          className="list-row contact group-head"
-          role="option"
-          aria-selected={i === index}
-          data-selected={i === index || undefined}
-          onClick={() => onSelect(i)}
-          onDoubleClick={() => onWriteGroup(g)}
-          onContextMenu={(e) => (e.preventDefault(), onSelect(i), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
-        >
-          <span className="group-mark">
-            <Users size={15} />
-          </span>
-          <span className="contact-who">
-            <strong>{g.name}</strong>
-            <span className="muted">{tn(g.members.length, '{n} person', '{n} people')}</span>
-          </span>
-          <span className="place muted">{g.where}</span>
-        </div>
-      )
-    }
     const place = [c.title, c.organization].filter(Boolean).join(' · ') || c.domain
     const name = c.name || displayName({ address: c.address })
     const checked = marked.has(c.address)
     const others = c.addresses?.length ?? 0
     return (
       <div
-        className={['list-row contact', c.inGroup && !group && 'in-group', c.unanswered && 'unread'].filter(Boolean).join(' ')}
+        className={['list-row contact', c.unanswered && 'unread'].filter(Boolean).join(' ')}
         role="option"
         aria-selected={i === index}
         aria-checked={picking ? checked : undefined}
         data-selected={i === index || undefined}
         data-checked={checked || undefined}
         onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? onMark(c.address) : onSelect(i))}
-        onDoubleClick={() => open(c)}
+        onDoubleClick={() => onOpen(c)}
         onContextMenu={menu(c, i)}
       >
         <button className="pick" title={titled(t('Select'), key('people-select'))} aria-label={t('Select {name}', { name })} onClick={(e) => (e.stopPropagation(), onMark(c.address))}>

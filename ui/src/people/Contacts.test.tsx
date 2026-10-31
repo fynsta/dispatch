@@ -5,7 +5,7 @@ import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
 import type { ContactGroup, Correspondent, PersonInfo } from '../api'
 import { App } from '../App'
-import { filterContacts, groupRows } from './Contacts'
+import { filterContacts, memberRows } from './Contacts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
@@ -122,7 +122,7 @@ describe('contacts', () => {
     expect(screen.queryByRole('button', { name: /^Copy address/ })).toBeNull()
     // Each view says how many it has.
     const sidebar = screen.getByRole('navigation', { name: 'People' })
-    expect([...sidebar.querySelectorAll('.item')].slice(0, 4).map((b) => b.textContent)).toEqual(['Everyone3', 'Unanswered', 'Saved1', 'Groups'])
+    expect([...sidebar.querySelectorAll('.item')].slice(0, 3).map((b) => b.textContent)).toEqual(['Everyone3', 'Unanswered', 'Saved1'])
     fireEvent.click(within(sidebar).getByRole('button', { name: /^Saved/ }))
     expect(rows()).toEqual(['Zoë Quiet'])
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
@@ -189,52 +189,51 @@ describe('groups', () => {
   }
   const family: ContactGroup = { id: 'book-1 fam', place: { book: 'book-1' }, name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
 
-  it('lists each group, then its members, as People knows them', () => {
-    const listed = groupRows([board, family], people, '')
-    expect(listed.map((r) => (r.group ? `[${r.name}]` : r.name))).toEqual(['[Board]', 'Anna Schmidt', 'Treasurer', '[Family]', 'Ben Okafor'])
-    expect(listed[1]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
-    expect(listed[2]).toMatchObject({ address: 'treasurer@club.example', saved: true, count: 0 })
+  it('lists a group’s members A to Z, as People knows them, filtered by what they match', () => {
+    const listed = memberRows(board, people, '')
+    expect(listed.map((r) => r.name)).toEqual(['Anna Schmidt', 'Treasurer'])
+    expect(listed[0]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
+    expect(listed[1]).toMatchObject({ address: 'treasurer@club.example', saved: true, count: 0 })
+    expect(memberRows(board, people, 'acme').map((r) => r.name)).toEqual(['Anna Schmidt'])
+    expect(memberRows(board, people, 'nobody')).toEqual([])
   })
 
-  it('lists a group of no one yet by its name, unless the filter leaves it out', () => {
-    const hiking: ContactGroup = { id: 'contactGroups/hiking', place: { account: 'a1' }, name: 'Hiking', where: 'me@example.com', members: [] }
-    expect(groupRows([hiking], people, '').map((r) => r.name)).toEqual(['Hiking'])
-    expect(groupRows([hiking], people, 'hik').map((r) => r.name)).toEqual(['Hiking'])
-    expect(groupRows([hiking], people, 'anna')).toEqual([])
-  })
-
-  it('filters a group by its name whole, and others down to the members who match', () => {
-    expect(groupRows([board, family], people, 'fam').map((r) => r.name)).toEqual(['Family', 'Ben Okafor'])
-    expect(groupRows([board, family], people, 'acme').map((r) => r.name)).toEqual(['Board', 'Anna Schmidt'])
-    expect(groupRows([board, family], people, 'nobody')).toEqual([])
-  })
-
-  it('shows the groups under Groups, ↵ on one writing to all its members, and a member in the panel', async () => {
+  it('shows a group from under Groups in the sidebar, writes to all of it, and shows a member in the panel', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Groups/ }))
-    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 2 groups')
-    press('j')
+    const sidebar = screen.getByRole('navigation', { name: 'People' })
+    await waitFor(() => expect(within(sidebar).getByRole('button', { name: /^Board/ })).toBeInTheDocument())
+    fireEvent.click(within(sidebar).getByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('Board 2 people')
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    press('k')
-    press('Enter')
+    fireEvent.click(screen.getByRole('button', { name: 'Write to all' }))
     await waitFor(() =>
       expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@acme.example', 'treasurer@club.example']),
     )
   })
 
-  it('lists each group by its name in the sidebar, to show it alone, and ⇧⌘1 to ⇧⌘4 go through Everyone, Unanswered, Saved and Groups', async () => {
+  it('folds the groups away under their heading', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     const sidebar = screen.getByRole('navigation', { name: 'People' })
-    await waitFor(() => expect(within(sidebar).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
-    fireEvent.click(within(sidebar).getByRole('button', { name: /^Family/ }))
-    // Alone, its people under its name, which heads the window.
+    const heading = await within(sidebar).findByRole('button', { name: 'Groups' })
+    fireEvent.click(heading)
+    expect(within(sidebar).queryByRole('button', { name: /^Board/ })).toBeNull()
+    expect(heading).toHaveTextContent('Groups2')
+  })
+
+  it('⇧⌘1 to ⇧⌘3 show Everyone, Unanswered and Saved, and ⇧⌘4 one group after another', async () => {
+    await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
+    await openContacts()
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('Family 1 person')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
-    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
     press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
     press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
@@ -272,9 +271,9 @@ describe('groups', () => {
     await userEvent.type(field, 'board{Enter}')
     await waitFor(() => expect(server.requests('POST groups/members')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', add: { address: 'ben@gmail.com', name: 'Ben Okafor' } }))
 
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Groups/ }))
-    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
-    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
+    fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Board' }))
     await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
 
@@ -285,11 +284,13 @@ describe('groups', () => {
     expect(server.requests('GET groups').length).toBeGreaterThan(2)
   })
 
-  it('says where groups show when there are none', async () => {
-    await start({}, [me], (server) => server.on('GET groups', () => []))
+  it('has no Groups heading without groups, and ⇧⌘4 does nothing', async () => {
+    const server = await start({}, [me], (server) => server.on('GET groups', () => []))
     await openContacts()
-    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
-    await waitFor(() => expect(screen.getByText('The groups you keep among your contacts show here.')).toBeTruthy())
+    await waitFor(() => expect(server.requests('GET groups').length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: 'Groups' })).toBeNull()
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    expect(rows()).toHaveLength(3)
   })
 })
 
@@ -701,11 +702,12 @@ describe('a group shown alone', () => {
 
   it('adds people with ⇧G, takes one out with ⌫, renames it with R, and deletes it from its menu', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    let groups = [board]
     const server = await start({}, [work], (s) => {
-      s.on('GET groups', () => [board])
+      s.on('GET groups', () => groups)
       s.on('POST groups/members', () => ({ changed: true }))
       s.on('PATCH groups', () => ({ changed: true }))
-      s.on('DELETE groups', () => ({ changed: true }))
+      s.on('DELETE groups', () => ((groups = []), { changed: true }))
     })
     await openContacts()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Board/ }))
@@ -732,7 +734,8 @@ describe('a group shown alone', () => {
     expect(screen.getByText('Delete the group Board? Its people stay among your contacts.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Delete group/ }))
     await waitFor(() => expect(server.requests('DELETE groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board' }))
-    await waitFor(() => expect(document.querySelector('.contacts .group-head')).not.toBeNull())
+    // Gone, it leaves everyone shown.
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people'))
   }, 20000)
 
   it('opens its menu at the pointer from a right-click in the sidebar, without its keys where it isn’t shown', async () => {

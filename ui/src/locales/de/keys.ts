@@ -118,6 +118,7 @@ export default {
   'Take out of the group shown': 'Aus der gezeigten Gruppe nehmen',
   'Rename the group shown': 'Die gezeigte Gruppe umbenennen',
   'Recent or A–Z': 'Zuletzt oder A–Z',
+  'Next group': 'Nächste Gruppe',
   'What to do with a person': 'Aktionen für eine Person',
   'All mail with them, or write to a group': 'Alle E-Mails mit ihnen, oder einer Gruppe schreiben',
   // Windows, in the app.

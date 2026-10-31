@@ -138,29 +138,29 @@ export function useGroups({
   }
 
   /** Delete group, once asked: whoever is in it stays a contact. */
-  function deleteGroup(group: ContactGroup, then?: () => void) {
+  function deleteGroup(group: ContactGroup) {
     setOverlay({
       name: 'confirm-bulk',
       title: t('Delete the group {group}? Its people stay among your contacts.', { group: group.name }),
       confirm: t('Delete group'),
       run: () =>
         void call('DELETE /api/groups', { place: group.place, id: group.id })
-          .then(() => (notify(t('Deleted the group {group}', { group: group.name })), then?.()))
+          .then(() => notify(t('Deleted the group {group}', { group: group.name })))
           .catch((e) => notify((e as Error).message))
           .finally(groupsChanged),
     })
   }
 
   /** What can be done with a group, as its menu offers it; `shown` when People shows it alone, where its keys work. */
-  function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean, deleted?: () => void): Command[] {
+  function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean): Command[] {
     const area = group.name
     return [
       { id: 'group-write', label: t('Write a message'), group: area, keys: shown ? 'C' : undefined, run: write },
       { id: 'group-add', label: t('Add people…'), group: area, keys: shown ? '⇧G' : undefined, run: () => addPeople(group, known) },
       { id: 'group-rename', label: t('Rename…'), group: area, keys: shown ? 'R' : undefined, run: () => renameGroup(group) },
-      { id: 'group-delete', label: t('Delete group…'), group: area, run: () => deleteGroup(group, deleted) },
+      { id: 'group-delete', label: t('Delete group…'), group: area, run: () => deleteGroup(group) },
     ]
   }
 
-  return { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, deleteGroup, groupCommands }
+  return { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands }
 }

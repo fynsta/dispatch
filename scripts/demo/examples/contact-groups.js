@@ -1,5 +1,6 @@
 // Contact groups: a Google account's labels are suggested in the recipients field, and picking one puts in all its
-// members; People's Groups lists them with their members, and ↵ on one writes to all of it. Run with PROVIDERS=1.
+// members; People's sidebar lists them under Groups, ⇧⌘4 goes from one to the next, and Write to all writes to all of
+// one. Run with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
@@ -31,27 +32,25 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top }) =>
   await sleep(6500)
   seen.push(`composer after sending: ${$('.composer') ? 'open' : 'closed'}`)
 
-  await say('People lists your groups too', 1600)
+  await say('People lists your groups in its sidebar', 1800)
   await key('G')
   await key('P')
   await until('People', () => rows().length > 0)
   await sleep(600)
-  await click([...document.querySelectorAll('.contacts-head .segmented button')].find((b) => b.textContent === 'Groups'))
-  await until('the groups', () => document.querySelector('.group-head'))
+  await press('⇧⌘4', () => keydown(document.body, '4', { metaKey: true, shiftKey: true, code: 'Digit4' }))
+  await until('a group', () => $('.section-head-heading')?.textContent.startsWith('Board'))
   await sleep(900)
-  seen.push(`Groups: ${rows().join(' | ')}`)
-  seen.push(`head: ${$('.contacts-head h1').textContent}`)
-  await say('Each group, then the people in it', 1800)
-  await key('J')
-  await until('a member in the panel', () => $('aside.person h2'))
-  await sleep(1200)
-  seen.push(`panel: ${$('aside.person h2').textContent}`)
-  await key('K')
-  await sleep(600)
-  await say('↵ on a group writes to all of it', 1600)
-  await key('↵', 'Enter')
+  seen.push(`Board: ${rows().join(' | ')}`)
+  await say('⇧⌘4 goes from one group to the next', 1800)
+  await press('⇧⌘4', () => keydown(document.body, '4', { metaKey: true, shiftKey: true, code: 'Digit4' }))
+  await until('the next group', () => $('.section-head-heading')?.textContent.startsWith('Book club'))
+  await sleep(900)
+  seen.push(`Book club: ${rows().join(' | ')}`)
+  seen.push(`panel: ${$('aside.person h2')?.textContent}`)
+  await say('Write to all writes to the group', 1600)
+  await click([...document.querySelectorAll('.section-head-controls button')].find((b) => b.textContent === 'Write to all'))
   await until('the composer', () => field('To'))
   await sleep(1200)
-  seen.push(`To from Groups: ${field('To').value}`)
+  seen.push(`To from Book club: ${[...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title')).join(', ')}`)
   return seen
 }
