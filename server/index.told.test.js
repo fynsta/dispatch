@@ -126,6 +126,7 @@ const TELLS = {
   'DELETE /api/accounts/:id/calendar': () => [undefined, 'calendar', `accounts/${one.id}/calendar`],
   'POST /api/block': () => [{ address: 'spam@pushy.example' }, 'people'],
   'POST /api/unblock': () => [{ address: 'spam@pushy.example' }, 'people'],
+  'POST /api/no-answer': () => [{ accountId: one.id, messageId: '<1@x>', value: true }, 'people'],
   'POST /api/contacts/save': () => [{ accountId: gmail().id, address: 'ben@example.com', name: 'Ben' }, 'people'],
   'POST /api/groups': () => [{ place: { account: gmail().id }, name: 'Club' }, 'people'],
   'POST /api/groups/members': () => [{ place: { account: gmail().id }, id: 'contactGroups/club', add: { address: 'ben@example.com', name: 'Ben' } }, 'people'],

@@ -1,5 +1,6 @@
 import { noAnswer, saveNoAnswer } from '../accounts/accounts.js'
 import * as cache from '../mail/cache.js'
+import { told } from './writing.js'
 
 /*
  * Messages marked as needing no answer, with Done in the person panel: their sender no longer waits for your answer
@@ -18,4 +19,5 @@ export function mark(accountId, messageId, value) {
   // A message that has left the inbox waits for no answer anyway: its mark goes.
   const kept = (marks[accountId] ?? []).filter((id) => id !== messageId && cache.inInbox(accountId, id))
   saveNoAnswer({ ...marks, [accountId]: value ? [...kept, messageId] : kept })
+  told()
 }
