@@ -35,8 +35,8 @@ describe('openStore', () => {
     expect(names()).toEqual(['things'])
     expect(db.prepare('PRAGMA user_version').get().user_version).toBe(3)
     expect(db.prepare('PRAGMA journal_mode').get().journal_mode).toBe('wal')
-    expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(statSync(join(dir, 'in')).mode & 0o777).toBe(0o700)
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'in')).mode & 0o777).toBe(0o700)
   })
 
   it('brings an older file up a migration at a time, keeping what it holds', () => {
