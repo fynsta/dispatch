@@ -442,7 +442,7 @@ export default {
   'Auto-reply off': 'Automatische Antwort aus',
   'Filter added to {n} accounts': 'Filter zu {n} Konten hinzugefügt',
   'Filter added': 'Filter hinzugefügt',
-  'Drop to write a message with them': 'Loslassen, um eine E-Mail damit zu schreiben',
+  'Drop to attach to a new message': 'Loslassen, um an eine neue E-Mail anzuhängen',
   'Drop to import into {folder}': 'Loslassen, um in „{folder}“ zu importieren',
   'Mail to import': 'Zu importierende E-Mails',
   // Drafts kept on this Mac, and deleting for good from Trash.

@@ -787,7 +787,7 @@ describe('import and export', () => {
 
     const pdf = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
     fireEvent.dragOver(app, dropped(pdf))
-    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to write a message with them')
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to attach to a new message')
     fireEvent.drop(app, dropped(pdf))
     expect(await screen.findByText('plan.pdf')).toBeInTheDocument()
     expect(server.requests('POST import')).toHaveLength(1)

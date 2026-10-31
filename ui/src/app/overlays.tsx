@@ -346,7 +346,7 @@ function writingOverlays(scope: AppOverlaysScope) {
     <>
       {filesOver && (
         <div className="files-over" aria-hidden>
-          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to write a message with them')}
+          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to attach to a new message')}
         </div>
       )}
       <input

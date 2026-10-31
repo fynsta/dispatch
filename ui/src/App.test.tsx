@@ -520,7 +520,7 @@ describe('moving around', () => {
     const app = document.querySelector('.app')!
     const files = { dataTransfer: { types: ['Files'], files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } }
     fireEvent.dragOver(app, files)
-    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to write a message with them')
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to attach to a new message')
     fireEvent.dragLeave(app, { relatedTarget: null })
     expect(document.querySelector('.files-over')).toBeNull()
     fireEvent.dragOver(app, files)
