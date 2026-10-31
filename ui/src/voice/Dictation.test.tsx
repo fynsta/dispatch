@@ -68,7 +68,8 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const strip = () => document.querySelector('.dictation') as HTMLElement | null
 const dictate = (modifiers: { shiftKey?: boolean; repeat?: boolean } = {}) => fireEvent.keyDown(body(), { key: 'd', metaKey: true, ...modifiers })
-const hear = (line: Heard) => act(() => ear.hear(line))
+// Async, so a line that ends the dictation ends it inside act too.
+const hear = (line: Heard) => act(async () => ear.hear(line))
 
 beforeEach(() => {
   Object.assign(ear, { started: [], stopped: [], dropped: 0, refuse: null })

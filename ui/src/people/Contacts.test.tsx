@@ -353,7 +353,7 @@ describe('what can be done with someone', () => {
 })
 
 describe('saving someone to contacts', () => {
-  const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+  const work = { ...account('a3', 'me@work.example'), kind: 'google' as const }
   const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
 
   it('is offered for someone not saved, in a Google or Microsoft account, and asks which one when there are several', async () => {
@@ -368,7 +368,7 @@ describe('saving someone to contacts', () => {
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to contacts' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Saved Anna Schmidt to .*contacts/))
-    expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a1', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
+    expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a3', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
     // Saved, it isn't offered again.
     fireEvent.contextMenu(document.querySelectorAll('.list-row.contact')[0], { clientX: 300, clientY: 200 })
     expect(menu()).not.toContain('Save to contacts')
@@ -407,7 +407,7 @@ describe('saving someone to contacts', () => {
 })
 
 describe('a new contact', () => {
-  const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+  const work = { ...account('a3', 'me@work.example'), kind: 'google' as const }
   const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
   const sheet = () => screen.getByRole('dialog', { name: 'New contact' })
   const fill = (label: string, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } })

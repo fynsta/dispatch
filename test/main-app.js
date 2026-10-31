@@ -1,5 +1,8 @@
 // What main.test.js runs on: main.js started afresh on the stand-ins of test/main-mocks.js, a message and its notification's buttons.
 import { fake } from './main-mocks.js'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 
 export { fake }
@@ -43,7 +46,10 @@ export async function launch({ headless = false, token, before, system = 'darwin
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+// A data folder of its own for each test, where main.js writes as on a Mac (shortcuts.json).
+let data
 beforeEach(() => {
+  data = fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-main-'))
   fake.reset()
   fake.startServer.mockClear()
   vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -56,4 +62,5 @@ afterEach(() => {
   delete process.env.DISPATCH_TOKEN
   Object.defineProperty(process, 'platform', platform)
   vi.restoreAllMocks()
+  rmSync(data, { recursive: true, force: true })
 })

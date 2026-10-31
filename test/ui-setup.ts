@@ -25,6 +25,8 @@ class NoIntersections {
 globalThis.IntersectionObserver ??= NoIntersections as unknown as typeof IntersectionObserver
 // The light scheme, as on a Mac set to it; a test of the dark one stubs matchMedia.
 window.matchMedia ??= (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+// No stylesheet is loaded; the editor's white-space, which ProseMirror checks for, is composer.css's.
+document.head.append(Object.assign(document.createElement('style'), { textContent: '.rich-text { white-space: pre-wrap }' }))
 
 // A Mac, whichever system the tests run on: keys show as ⌘K, and words say "this Mac". keys.test.ts tries the others.
 Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
