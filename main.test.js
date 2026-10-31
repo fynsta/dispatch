@@ -1184,12 +1184,15 @@ describe('on Windows and Linux', () => {
     expect(fake.app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
   })
 
-  it('says when Linux has no keyring to keep the key secrets are encrypted with', async () => {
+  it('says when Linux has no keyring to keep the key secrets are encrypted with, and seals with the key it has', async () => {
     await launch({ system: 'linux' })
     expect(fake.options.desktop.keyring).toBe(true)
+    expect(fake.plainText).toBe(false)
     fake.keyring = 'basic_text'
     await launch({ system: 'linux' })
     expect(fake.options.desktop.keyring).toBe(false)
+    // Electron refuses to seal anything without a keyring unless asked to: no account could be added.
+    expect(fake.plainText).toBe(true)
   })
 
   it('opens at login on Linux from the desktop’s autostart folder, running the AppImage where it is one', async () => {

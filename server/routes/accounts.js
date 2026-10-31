@@ -1,4 +1,4 @@
-import { getAccount, listAccounts, saveAccount, setSecret, updateAccount } from '../accounts/accounts.js'
+import { getAccount, listAccounts, saveAccountWithSecret, updateAccount } from '../accounts/accounts.js'
 import { discover, loginError } from '../accounts/discover.js'
 import * as identities from '../accounts/identities.js'
 import * as log from '../log.js'
@@ -49,8 +49,7 @@ export function accountsRoutes(app, { broadcast, forgetAccount, listening, openE
     } catch (error) {
       return res.status(400).json({ error: error.message, servers: error.servers })
     }
-    const saved = saveAccount(account)
-    setSecret(saved.id, password)
+    const saved = saveAccountWithSecret(account, password)
     await mail.forget(saved.id)
     await sync.stop(saved.id)
     mailbox.forget(saved.id)

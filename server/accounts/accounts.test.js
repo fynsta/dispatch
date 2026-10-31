@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dataFile, resetData, userData } from '../../test/platform.js'
+import { dataFile, platform, resetData, userData } from '../../test/platform.js'
 import * as accounts from './accounts.js'
 
 const account = (fields = {}) => ({
@@ -125,6 +125,15 @@ describe('secrets', () => {
     accounts.setSecret(id, 'hunter2')
     expect(JSON.stringify(dataFile('secrets.json'))).not.toContain('hunter2')
     expect(accounts.getSecret(id)).toBe('hunter2')
+  })
+
+  it('saves no account whose secret could not be sealed, as on Linux without a keyring', () => {
+    const refused = vi.spyOn(platform.secrets, 'encryptString').mockImplementation(() => {
+      throw new Error('Encryption is not available.')
+    })
+    expect(() => accounts.saveAccountWithSecret(account(), 'hunter2')).toThrow('Encryption is not available.')
+    expect(accounts.listAccounts()).toEqual([])
+    refused.mockRestore()
   })
 
   it('says when no secret is saved', () => {

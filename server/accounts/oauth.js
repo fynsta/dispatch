@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { getAccount, getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
+import { getAccount, getSecret, listAccounts, oauthClients, saveAccountWithSecret, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.js'
 import * as log from '../log.js'
@@ -189,8 +189,7 @@ export async function finishSignIn({ state, code, error, error_description }) {
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
     // Signing in again keeps the name the account had, which may have been changed in Dispatch.
     const name = listAccounts().find((a) => a.email === email)?.name || claims.name || ''
-    const account = saveAccount({ ...servers, kind: signIn.provider, name, email, username: email })
-    setSecret(account.id, tokens.refresh_token)
+    const account = saveAccountWithSecret({ ...servers, kind: signIn.provider, name, email, username: email }, tokens.refresh_token)
     accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
     Object.assign(signIn, { status: 'done', accountId: account.id })
     // What the provider granted, which the account's settings check, so a permission it left out can be told from one checked wrongly.

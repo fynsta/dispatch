@@ -423,6 +423,9 @@ app.whenReady().then(async () => {
   if (second) return
   if (headless) app.dock?.hide()
   updates = await updating()
+  // Without a keyring, Electron seals nothing unless told to use the key every copy shares, which Settings warns of (keyring).
+  const keyring = !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
+  if (!keyring) safeStorage.setUsePlainTextEncryption(true)
   server = await startServer({
     platform: { dataDir: app.getPath('userData'), secrets: safeStorage, version: app.getVersion(), packaged: app.isPackaged },
     // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
@@ -451,8 +454,7 @@ app.whenReady().then(async () => {
         }
       : {
           quickLook: mac ? quickLook : undefined,
-          // Without a keyring, Linux encrypts secrets with a key that is the same for everyone, which Settings says.
-          keyring: !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
+          keyring,
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),

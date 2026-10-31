@@ -59,7 +59,7 @@ export const fake = (() => {
   }
   fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template: fake.checked(template) })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
-    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', idle: 0 })
+    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', plainText: false, idle: 0 })
     fake.app.requestSingleInstanceLock.mockReturnValue(true)
     for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
@@ -161,7 +161,7 @@ vi.mock('electron', () => {
   const image = (from) => ({ from, resize: (size) => ({ from, size }) })
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
-  const safeStorage = { getSelectedStorageBackend: () => fake.keyring }
+  const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../server/index.js', () => ({ startServer: fake.startServer }))

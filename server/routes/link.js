@@ -1,4 +1,4 @@
-import { jobs, listAccounts, saveCalendarChoices, saveAccount, saveLocalRules, saveMuted, saveOauthClients, setSecret, updateSettings } from '../accounts/accounts.js'
+import { jobs, listAccounts, saveCalendarChoices, saveAccountWithSecret, saveLocalRules, saveMuted, saveOauthClients, updateSettings } from '../accounts/accounts.js'
 import * as booking from '../calendar/booking.js'
 import * as calendars from '../calendar/calendars.js'
 import * as link from '../link.js'
@@ -109,8 +109,7 @@ export function linkRoutes(app, { broadcast, calendarOn, forgetAccount, host, sy
     if (!fits) return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
     const known = listAccounts().find((a) => a.id === req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
-    const saved = saveAccount({ ...account, id: req.params.id })
-    if (!account.via) setSecret(saved.id, secret)
+    const saved = saveAccountWithSecret({ ...account, id: req.params.id }, account.via ? undefined : secret)
     // Signed in anew, its connections start again with what it was given.
     await mail.forget(saved.id)
     await sync.stop(saved.id)

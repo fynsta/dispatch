@@ -86,6 +86,17 @@ export function saveAccount(account) {
   return saved
 }
 
+/**
+ * Saves an account with its password or refresh token, sealed first: where nothing can seal it, as on Linux without a
+ * keyring, no account is left without one. An account that signs in through another (`via`) has none.
+ */
+export function saveAccountWithSecret(account, secret) {
+  const sealed = secret === undefined ? undefined : seal(secret)
+  const saved = saveAccount(account)
+  if (sealed !== undefined) write('secrets.json', { ...read('secrets.json', {}), [saved.id]: sealed })
+  return saved
+}
+
 /** Changes what the user sets for an account in Dispatch: its label, color, and the name recipients see. */
 export function updateAccount(id, { label, color, name }) {
   const account = getAccount(id)
