@@ -131,7 +131,9 @@ for (const m of seed.messages ?? []) {
 const { platform, userData } = await import('../../../test/platform.js')
 const { setPlatform } = await import('../../../server/platform.js')
 setPlatform(platform)
-const { saveAccount, setSecret, updateSettings } = await import('../../../server/accounts/accounts.js')
+const { saveAccount } = await import('../../../server/accounts/accounts.js')
+const { setSecret } = await import('../../../server/secrets.js')
+const { updateSettings } = await import('../../../server/settings.js')
 const { googleServers, microsoftServers } = await import('../../../server/accounts/discover.js')
 // Client registrations, which signing in needs; the tokens are the demo's whatever they say.
 writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'demo', clientSecret: 'demo' }, microsoft: { clientId: 'demo' } }))

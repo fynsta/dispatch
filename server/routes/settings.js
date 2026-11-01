@@ -1,4 +1,5 @@
-import { listAccounts, settings, updateSettings } from '../accounts/accounts.js'
+import { listAccounts } from '../accounts/accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import * as ai from '../ai/ai.js'
 import * as calendars from '../calendar/calendars.js'
 import * as feeds from '../feeds/feeds.js'

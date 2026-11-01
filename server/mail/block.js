@@ -1,4 +1,6 @@
-import { getAccount, listAccounts, settings, updateSettings } from '../accounts/accounts.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { onForget } from '../forget.js'
+import { settings, updateSettings } from '../settings.js'
 import { callOff, doer, say, told, wait } from '../contacts/writing.js'
 import * as log from '../log.js'
 import { deleteFilter, setBlocked } from './mailbox.js'
@@ -23,6 +25,14 @@ const madeFor = (accountId) => settings().blockFilters?.[accountId] ?? []
 const keepMade = (accountId, made) => updateSettings({ blockFilters: { ...settings().blockFilters, [accountId]: made } })
 /** The filters of blocks made before that an account still has, of `byAddress` (as settings.blocked). */
 const oldIn = (byAddress, accountId) => Object.values(byAddress).flatMap((list) => list.filter((e) => e.accountId === accountId))
+
+// A removed account's filters go with it; who is blocked stays blocked in the other accounts.
+onForget((id) => {
+  const { blocked: byAddress, blockFilters } = settings()
+  const { [id]: _, ...otherFilters } = blockFilters ?? {}
+  const without = (byAddress) => Object.fromEntries(Object.entries(byAddress).map(([key, list]) => [key, list.filter((e) => e.accountId !== id)]))
+  updateSettings({ ...(byAddress && { blocked: without(byAddress) }), ...(blockFilters && { blockFilters: otherFilters }) })
+})
 
 /** Blocks `address` in every account: at once in the windows, and by filters as each account takes them. */
 export function block(address) {

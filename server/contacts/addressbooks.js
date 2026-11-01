@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { addressBooks, getAccount, removeSecret, saveAddressBooks, setSecret } from '../accounts/accounts.js'
+import { getAccount } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
+import { removeSecret, setSecret } from '../secrets.js'
 import * as carddav from './carddav.js'
 import { hostOf } from '../dav.js'
 import * as ldap from './ldap.js'
@@ -13,6 +15,12 @@ import { t } from '../words.js'
  * filtered, and asked who has an address for the person panel. pictures.js asks here as it asks Google and Microsoft.
  * A CardDAV book is read whole and kept for hours, as Google's contacts are; what a directory answered, for an hour.
  */
+
+// The books: [{ id, kind: 'carddav' | 'ldap', name, url (a CardDAV book's home, an LDAP directory's server), username,
+// account (a password account whose sign-in a CardDAV book uses instead), base (where an LDAP directory's people are),
+// added }]. Their passwords are kept as accounts' are.
+export const addressBooks = () => readData('address-books.json', [])
+export const saveAddressBooks = (list) => writeData('address-books.json', list)
 
 const FRESH = 6 * 3600_000
 const RETRY = 10 * 60_000

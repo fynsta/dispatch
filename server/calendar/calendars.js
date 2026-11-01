@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { calendarChoices, listAccounts, saveCalendarChoices } from '../accounts/accounts.js'
+import { calendarChoices, saveCalendarChoices } from './choices.js'
+import { listAccounts } from '../accounts/accounts.js'
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import { addressesOf } from '../accounts/identities.js'

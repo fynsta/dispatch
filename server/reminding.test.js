@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The settings, and an event and a task coming due at each look, stand in for what accounts.js, calendars.js and tasks.js keep.
 const shown = vi.hoisted(() => ({ settings: {} }))
-vi.mock('./accounts/accounts.js', () => ({ settings: () => shown.settings, listAccounts: () => [{ id: 'a1', color: 145 }] }))
+vi.mock('./settings.js', () => ({ settings: () => shown.settings }))
+vi.mock('./accounts/accounts.js', () => ({ listAccounts: () => [{ id: 'a1', color: 145 }] }))
 vi.mock('./calendar/calendars.js', () => ({
   due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }],
   list: () => [{ id: 'c1', source: 'a1', color: null }],

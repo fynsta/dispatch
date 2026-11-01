@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addWoken, saveAccount } from '../accounts/accounts.js'
+import { addWoken } from './woken.js'
+import { saveAccount } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 
 let dir

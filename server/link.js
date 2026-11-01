@@ -2,23 +2,15 @@ import { createHash } from 'node:crypto'
 import { DEFAULTS } from './calendar/availability.js'
 import { linkId } from './calendar/booking.js'
 import * as calendars from './calendar/calendars.js'
-import {
-  calendarChoices,
-  getSecret,
-  handedOver,
-  hasSecret,
-  jobs,
-  listAccounts,
-  localRules,
-  muted,
-  oauthClients,
-  removeSecret,
-  saveHandedOver,
-  saveJobs,
-  setSecret,
-  settings,
-  updateSettings,
-} from './accounts/accounts.js'
+import { calendarChoices } from './calendar/choices.js'
+import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.js'
+import { jobs, saveJobs } from './mail/schedule.js'
+import { listAccounts } from './accounts/accounts.js'
+import { localRules } from './mail/rules.js'
+import { muted } from './mail/mute.js'
+import { oauthClients } from './accounts/oauth.js'
+import { readData, writeData } from './files.js'
+import { settings, updateSettings } from './settings.js'
 import * as log from './log.js'
 import { during } from './stalls.js'
 import * as scheduler from './scheduler.js'
@@ -45,6 +37,11 @@ import { t } from './words.js'
 
 const TOKEN = 'dispatch-server'
 const EVERY = 20_000
+
+// What this Mac last handed the server: { accounts: { [id]: hash }, oauth, muted, rules: hashes }, so that only what
+// changed goes again.
+const handedOver = () => readData('link.json', {})
+const saveHandedOver = (state) => writeData('link.json', state)
 
 /** @type {import('./events.js').Broadcast} */
 let emit = () => {}

@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { bookingData, saveBookingData } from '../accounts/accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
 import { DAY } from './ical.js'
+import { readData, writeData } from '../files.js'
 import { fold } from '../fold.js'
 import * as log from '../log.js'
 import { isAddress } from '../mail/addresses.js'
@@ -28,6 +28,9 @@ import { language, t } from '../words.js'
  *   mailOwner(calendar, mail)       mails { subject, text, replyTo } to the account the calendar is in, from itself
  *   takesMail(domain)               whether mail can reach addresses there (`takesMail` below)
  */
+
+const bookingData = () => readData('booking.json', {})
+const saveBookingData = (data) => writeData('booking.json', data)
 
 // Random letters that can't be mistaken for each other: no 0, 1, i, l or o.
 const LETTERS = '23456789abcdefghjkmnpqrstuvwxyz'

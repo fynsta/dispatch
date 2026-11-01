@@ -1,4 +1,5 @@
-import { getAccount, listAccounts, saveAccount, settings, updateSettings } from './accounts.js'
+import { getAccount, listAccounts, saveAccount } from './accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import { needsAccess } from './apis.js'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from './graph.js'
 import * as log from '../log.js'

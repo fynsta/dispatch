@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { dataFile, resetData, userData } from '../../test/platform.js'
 import { startAiStub } from '../../test/ai-stub.js'
-import { saveAccount, settings } from '../accounts/accounts.js'
+import { saveAccount } from '../accounts/accounts.js'
+import { settings } from '../settings.js'
 import * as ai from './ai.js'
 import {
   answering,

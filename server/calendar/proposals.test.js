@@ -8,7 +8,8 @@ vi.mock('./calendars.js', () => ({
   inCalendar: () => null,
   msOf: (at) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at)),
 }))
-vi.mock('../accounts/accounts.js', () => ({ settings: () => ({ booking }), answers: () => ({}) }))
+vi.mock('../settings.js', () => ({ settings: () => ({ booking }) }))
+vi.mock('./answers.js', () => ({ answers: () => ({}) }))
 
 const { timesFor } = await import('./proposals.js')
 

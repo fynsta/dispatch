@@ -1,4 +1,5 @@
-import { listAccounts, settings } from './accounts/accounts.js'
+import { listAccounts } from './accounts/accounts.js'
+import { settings } from './settings.js'
 import * as calendars from './calendar/calendars.js'
 import { calendarColor, listColor } from './colors.js'
 import { soundOf } from './notifications.js'

@@ -3,14 +3,11 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  calendarChoices,
-  saveAccount,
-  saveAnswer,
-  saveCalendarChoices,
-  setSecret,
-  updateSettings,
-} from '../accounts/accounts.js'
+import { calendarChoices, saveCalendarChoices } from './choices.js'
+import { saveAccount } from '../accounts/accounts.js'
+import { saveAnswer } from './answers.js'
+import { setSecret } from '../secrets.js'
+import { updateSettings } from '../settings.js'
 import * as calendars from './calendars.js'
 import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/sources.js'
 

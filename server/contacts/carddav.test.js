@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { setSecret } from '../accounts/accounts.js'
+import { setSecret } from '../secrets.js'
 import * as carddav from './carddav.js'
 
 // carddav.servers.test.js has a real server; this is only where the password may go.

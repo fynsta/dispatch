@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
-import { getAccount, pgpInfo, pgpIdentity, removePgp, removeSmime, savePgp, saveSmime, setPgpSigning, setSmimeSigning, settings, smimeInfo } from '../accounts/accounts.js'
+import { getAccount } from '../accounts/accounts.js'
+import { pgpInfo, pgpIdentity, removePgp, removeSmime, savePgp, saveSmime, setPgpSigning, setSmimeSigning, smimeInfo } from '../trust/own-keys.js'
+import { settings } from '../settings.js'
 import { encryptionTo, lookUpKeys } from '../trust/keys.js'
 import * as log from '../log.js'
 import { reputation } from '../trust/reputation.js'

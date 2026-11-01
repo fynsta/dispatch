@@ -1,4 +1,5 @@
-import { getAccount, listAccounts, settings } from '../accounts/accounts.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { settings } from '../settings.js'
 import * as ai from '../ai/ai.js'
 import {
   FOLLOWS,

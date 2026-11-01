@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetData } from '../test/platform.js'
-import { calendarChoices, listAccounts, localRules, saveAccount, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts/accounts.js'
+import { calendarChoices, saveCalendarChoices } from './calendar/choices.js'
+import { listAccounts, saveAccount, updateAccount } from './accounts/accounts.js'
+import { localRules, saveLocalRules } from './mail/rules.js'
+import { saveTemplates, templates } from './mail/templates.js'
+import { settings, updateSettings } from './settings.js'
 import { exportSettings, importSettings } from './settings-file.js'
 
 const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })

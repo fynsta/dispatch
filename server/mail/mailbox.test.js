@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { localRules, saveAccount, settings, updateSettings } from '../accounts/accounts.js'
+import { localRules } from './rules.js'
+import { saveAccount } from '../accounts/accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import { GMAIL_SETTINGS_SCOPE } from '../accounts/oauth.js'
 
 const mocks = vi.hoisted(() => ({

@@ -6,7 +6,7 @@
  * knows it (`doer`): block.js, save-contact.js, groups.js.
  */
 import { randomUUID } from 'node:crypto'
-import { settings, updateSettings } from '../accounts/accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import { isDown } from '../mail/reach.js'
 import { queue, standIn, standIns, standsIn } from '../queue.js'
 import { phrase } from '../words.js'

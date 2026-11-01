@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData } from '../../test/platform.js'
-import { jobs, saveAccount, saveJobs, woken } from '../accounts/accounts.js'
+import { jobs, saveJobs } from './schedule.js'
+import { saveAccount } from '../accounts/accounts.js'
+import { woken } from './woken.js'
 
 const { mail, smtp } = vi.hoisted(() => ({
   mail: { answeredBySomeone: vi.fn(), sentToInbox: vi.fn(), saveDraft: vi.fn(), setFlag: vi.fn(), restore: vi.fn() },

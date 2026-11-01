@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { setSecret } from '../accounts/accounts.js'
+import { setSecret } from '../secrets.js'
 import * as caldav from './caldav.js'
 
 // A CalDAV server's answers, as fetch gives them, one per request, in order; caldav.servers.test.js has a real one.

@@ -2,7 +2,8 @@
 // own modules (block.test.js, save-contact.test.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { saveAccount, settings, updateSettings } from '../accounts/accounts.js'
+import { saveAccount } from '../accounts/accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.js'
 import { onWrite, reset, resume, settled, standsIn } from './writing.js'
 

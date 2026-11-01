@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount, muted, saveMuted } from '../accounts/accounts.js'
+import { getAccount } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
+import { onForget } from '../forget.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 
@@ -11,6 +13,10 @@ import * as outbox from './outbox.js'
  * `queued` lists the outbox actions (outbox.js) that mark it done while its server cannot be reached, which calling off ends the mute with.
  * Muting marks a conversation done, and what comes in for it later goes to Done too, read.
  */
+
+export const muted = () => readData('muted.json', [])
+export const saveMuted = (list) => writeData('muted.json', list)
+onForget((id) => saveMuted(muted().filter((e) => e.accountId !== id)))
 
 const matches = (entry, { threadId, ids = [], list }) =>
   entry.list ? entry.list === list : Boolean((threadId && entry.threadId === threadId) || ids.some((id) => entry.ids.includes(id)))

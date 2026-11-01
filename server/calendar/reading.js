@@ -1,4 +1,4 @@
-import { calendarChoices } from '../accounts/accounts.js'
+import { calendarChoices } from './choices.js'
 import * as mscal from './mscal.js'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, seriesZone } from './events.js'
 import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.js'

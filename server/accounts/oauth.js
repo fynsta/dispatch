@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { getAccount, getSecret, listAccounts, oauthClients, saveAccountWithSecret, setSecret } from './accounts.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { readData, writeData } from '../files.js'
+import { getAccount, listAccounts, saveAccountWithSecret } from './accounts.js'
+import { getSecret, setSecret } from '../secrets.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.js'
 import * as log from '../log.js'
@@ -105,6 +109,21 @@ const signIns = new Map() // state → { provider, loginHint, verifier, redirect
 const accessTokens = new Map() // account id and scope → { token, expires, scope }
 const tokenKey = (account, scope = '') => `${account.id} ${scope}`
 const refreshing = new Map() // token key → Promise of the access token being refreshed
+
+// OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
+// A copy built to send to someone (`npm run package:share`) carries oauth.json in its Resources, so it signs in with
+// Google and Microsoft without anyone putting the file in place; one in the app data still comes first.
+export const oauthClients = () => readData('oauth.json', null) ?? bundledOauthClients()
+export const saveOauthClients = (clients) => writeData('oauth.json', clients)
+
+function bundledOauthClients() {
+  if (!process.resourcesPath) return {}
+  try {
+    return JSON.parse(readFileSync(join(process.resourcesPath, 'oauth.json'), 'utf8'))
+  } catch {
+    return {}
+  }
+}
 
 function registration(provider) {
   const client = oauthClients()[provider]

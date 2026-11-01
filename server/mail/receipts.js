@@ -1,6 +1,7 @@
 import { simpleParser } from 'mailparser'
 import MimeNode from 'nodemailer/lib/mime-node'
-import { receiptsAnswered, settings } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
+import { settings } from '../settings.js'
 import { groups, valueOf } from './bounce.js'
 
 /*
@@ -9,8 +10,11 @@ import { groups, valueOf } from './bounce.js'
  * message/disposition-notification part saying what became of the message (displayed, when it was opened), and the
  * headers of the message it is about. Settings → General says whether Dispatch asks before sending one, sends them, or
  * never does. Once one is sent or refused, the message gets the $MDNSent keyword (RFC 3503), so no mail app asks again,
- * and it is noted on this Mac too, for servers that keep no keywords.
+ * and it is noted on this Mac too, for servers that keep no keywords: { [Message-ID]: 'sent' | 'refused' }.
  */
+
+export const receiptsAnswered = () => readData('receipts.json', {})
+export const saveReceipt = (messageId, how) => writeData('receipts.json', { ...receiptsAnswered(), [messageId]: how })
 
 const REPORT = /^message\/(global-)?disposition-notification$/i
 const HEADERS = /^text\/(rfc822|global)-headers$/i

@@ -1,4 +1,4 @@
-import { localRules, rulesRun, saveRulesRun } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
 import { has as hasText } from '../fold.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
@@ -8,6 +8,13 @@ import * as mail from './mail.js'
  * per start on what came while Dispatch was closed. How far into the inbox they have run is kept per account, so mail
  * the user puts back in the inbox later is left there.
  */
+
+// The filters: { [account id]: [filter] }, as mailbox.js describes them; and how far into each account's inbox they have
+// run: { [account id]: { uidvalidity, uid } }.
+export const localRules = () => readData('rules.json', {})
+export const saveLocalRules = (rules) => writeData('rules.json', rules)
+export const rulesRun = () => readData('rules-run.json', {})
+export const saveRulesRun = (marks) => writeData('rules-run.json', marks)
 
 const has = (text, part) => hasText(text, part)
 const person = (p) => `${p?.name ?? ''} <${p?.address ?? ''}>`

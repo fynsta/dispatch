@@ -1,6 +1,7 @@
 // Messages as the server gives them: their summaries for lists, their text, HTML and images, their source, and a message as the reader opens it.
 import { simpleParser } from 'mailparser'
-import { pgpIdentities, smimeIdentities, woken } from '../accounts/accounts.js'
+import { pgpIdentities, smimeIdentities } from '../trust/own-keys.js'
+import { woken } from './woken.js'
 import * as cache from './cache.js'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.js'
 import { listIdOf } from './lists.js'

@@ -1,7 +1,8 @@
 import { simpleParser } from 'mailparser'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { saveReceipt, updateSettings } from '../accounts/accounts.js'
+import { saveReceipt } from './receipts.js'
+import { updateSettings } from '../settings.js'
 import { receiptAsked, receiptFor, receiptOf } from './receipts.js'
 import { filesOf } from './sources.js'
 

@@ -1,4 +1,4 @@
-import { settings } from '../accounts/accounts.js'
+import { settings } from '../settings.js'
 import { dayIn, freeTimes, instantAt } from './availability.js'
 import { between, calendarRow, kindOf, msOf, ownerOf, writerOf } from './calendars.js'
 import { DAY } from './ical.js'

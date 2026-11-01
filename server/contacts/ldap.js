@@ -1,5 +1,5 @@
 import { Client } from 'ldapts'
-import { getSecret, hasSecret } from '../accounts/accounts.js'
+import { getSecret, hasSecret } from '../secrets.js'
 import { hostOf } from '../dav.js'
 import { t } from '../words.js'
 

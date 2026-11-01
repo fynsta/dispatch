@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isAddress } from './addresses.js'
-import { localRules, saveLocalRules, settings, updateSettings } from '../accounts/accounts.js'
+import { localRules, saveLocalRules } from './rules.js'
+import { settings, updateSettings } from '../settings.js'
 import { forgetGraphFolders, gmail, graph, graphFolders } from '../accounts/apis.js'
 import { htmlToMarkdown, htmlToText, markdownToHtml } from './format.js'
 import { identities } from '../accounts/identities.js'

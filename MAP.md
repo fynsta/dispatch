@@ -84,7 +84,10 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   avatars, and the switches and choices settings are made of (`Controls.tsx`).
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.js`, which opens
-every SQLite file and brings it to its version. `server/queue.js` is the one queue every area's copy-first changes wait
+every SQLite file and brings it to its version, and `server/files.js`, which reads and writes the app data's JSON files
+(`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.js` the settings, `secrets.js` the
+passwords and keys, `accounts/accounts.js` the accounts, `mail/mute.js` the muted conversations, and so on. What a module
+keeps by an account's ID goes when the account does through `forget.js`'s `onForget`. `server/queue.js` is the one queue every area's copy-first changes wait
 in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.js` starts every
 loop that runs while the server does (`every`, and `retrying` for one that waits longer each time), so closing it is one
 `stopAll`; use it in place of `setInterval` or a chain of `setTimeout`s.
@@ -118,6 +121,7 @@ or none (`codes.mails.test.js`). `scripts/mail-fixtures.mjs` makes such fixtures
 - `raycast/`: the Raycast extension.
 - `site/`: the website and the reference, deployed by `.github/workflows/deploy-site.yml`.
 - `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
-  videos and screenshots (see AGENTS.md).
+  videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
+  and who imports a module's names) and `frozen-reads.mjs` (where server code may change what `files.js` read in place).
 - `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)); `design/`: mockups.
 - `LICENSE` (AGPL-3.0-or-later) and `NOTICE`.

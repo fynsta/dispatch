@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { promisify } from 'node:util'
-import { peopleKeys, savePeopleKeys } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
 import * as log from '../log.js'
 import { fetchPublic } from '../public-only.js'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.js'
@@ -18,7 +18,13 @@ import { t } from '../words.js'
  * mail can say it is from anyone; looking one up replaces it. The same goes for a key mail carries as a file, `.asc`.
  * A key the sender of mail encrypted to several says another of them has, in an Autocrypt-Gossip header, is kept only
  * where nothing better is known, and a key from that person's own mail replaces it.
+ *
+ * Kept as { smime: { [address]: [base64 DER, the newest last] }, pgp: { [address]: { key: armoured, from: 'mail' |
+ * 'attachment' | 'gossip' | 'directory' | 'keys.openpgp.org', at } } }.
  */
+
+export const peopleKeys = () => ({ smime: {}, pgp: {}, ...readData('keys.json', {}) })
+const savePeopleKeys = (keys) => writeData('keys.json', keys)
 
 const KEPT = 3
 
@@ -26,14 +32,15 @@ const KEPT = 3
 export function learn(der) {
   const keys = peopleKeys()
   const encoded = der.toString('base64')
+  const smime = { ...keys.smime }
   let changed = false
   for (const address of addressesOf(der)) {
-    const known = keys.smime[address] ?? []
+    const known = smime[address] ?? []
     if (known.includes(encoded)) continue
-    keys.smime[address] = [...known, encoded].slice(-KEPT)
+    smime[address] = [...known, encoded].slice(-KEPT)
     changed = true
   }
-  if (changed) savePeopleKeys(keys)
+  if (changed) savePeopleKeys({ ...keys, smime })
 }
 
 /**
@@ -69,8 +76,7 @@ export async function learnKeyFiles(address, attachments) {
 
 function savePgp(address, key, from) {
   const keys = peopleKeys()
-  keys.pgp[address] = { key, from, at: new Date().toISOString() }
-  savePeopleKeys(keys)
+  savePeopleKeys({ ...keys, pgp: { ...keys.pgp, [address]: { key, from, at: new Date().toISOString() } } })
 }
 
 /** The PGP keys (armoured) kept for `address`, to check what it signs with. */

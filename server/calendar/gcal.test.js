@@ -13,7 +13,9 @@ const oauth = vi.hoisted(() => ({
 }))
 vi.mock('../accounts/oauth.js', () => oauth)
 
-const { saveAccount, saveCalendarChoices, updateSettings } = await import('../accounts/accounts.js')
+const { saveAccount } = await import('../accounts/accounts.js')
+const { saveCalendarChoices } = await import('./choices.js')
+const { updateSettings } = await import('../settings.js')
 const calendars = await import('./calendars.js')
 const gcal = await import('./gcal.js')
 const freebusy = await import('./freebusy.js')

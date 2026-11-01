@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { saveTemplates, templates } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
 import { t } from '../words.js'
 
 /*
@@ -7,6 +7,9 @@ import { t } from '../words.js'
  * saved to start others from, its recipients, subject, text and files (images in the text among them, by their `cid`),
  * and the account and address it was from. Its name is one word, typed after `;` in the composer, as a snippet's is.
  */
+
+export const templates = () => readData('templates.json', [])
+export const saveTemplates = (list) => writeData('templates.json', list)
 
 /** A name as it is typed after `;`: one word, without the `;`. */
 export const nameOf = (name) => String(name ?? '').trim().replace(/^;+/, '').replace(/\s+/g, '-')

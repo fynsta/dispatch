@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getDomain } from 'tldts'
-import { getAccount, getSecret } from '../accounts/accounts.js'
+import { getAccount } from '../accounts/accounts.js'
+import { getSecret } from '../secrets.js'
 import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, textOf, writable, xml } from '../dav.js'
 import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.js'
 import { t } from '../words.js'

@@ -7,7 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async () => 'token'), hasScope: vi.fn(async () => true), GOOGLE_CALENDAR_SCOPES: [], GMAIL_SETTINGS_SCOPE: 'settings' }))
 vi.mock('../accounts/oauth.js', () => oauth)
 
-const { saveAccount, saveCalendarChoices } = await import('../accounts/accounts.js')
+const { saveAccount } = await import('../accounts/accounts.js')
+const { saveCalendarChoices } = await import('./choices.js')
 const calendars = await import('./calendars.js')
 const mscal = await import('./mscal.js')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.js')

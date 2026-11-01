@@ -1,6 +1,6 @@
 import { connect as tcp } from 'node:net'
 import { connect as tls } from 'node:tls'
-import { getSecret } from '../accounts/accounts.js'
+import { getSecret } from '../secrets.js'
 import * as log from '../log.js'
 import { isLocal } from './mail.js'
 import { isDown, unreachable } from './reach.js'

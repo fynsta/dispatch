@@ -1,4 +1,5 @@
-import { getAccount, listAccounts, saveAccount, updateSettings } from '../accounts/accounts.js'
+import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.js'
+import { updateSettings } from '../settings.js'
 import * as cache from '../mail/cache.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'

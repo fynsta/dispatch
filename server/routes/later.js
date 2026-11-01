@@ -1,4 +1,5 @@
-import { getAccount, jobs } from '../accounts/accounts.js'
+import { getAccount } from '../accounts/accounts.js'
+import { jobs } from '../mail/schedule.js'
 import * as kept from '../mail/kept.js'
 import * as link from '../link.js'
 import * as outbox from '../mail/outbox.js'

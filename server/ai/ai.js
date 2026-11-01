@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { getSecret, hasSecret, listAccounts, removeSecret, setSecret, settings, updateSettings } from '../accounts/accounts.js'
+import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.js'
+import { listAccounts } from '../accounts/accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import * as log from '../log.js'
 import { computer } from '../system.js'
 import { phrase, t } from '../words.js'

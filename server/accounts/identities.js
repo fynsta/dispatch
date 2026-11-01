@@ -1,4 +1,5 @@
-import { settings, updateSettings } from './accounts.js'
+import { onForget } from '../forget.js'
+import { settings, updateSettings } from '../settings.js'
 import { gmail } from './apis.js'
 import { htmlToMarkdown, markdownToHtml } from '../mail/format.js'
 import * as log from '../log.js'
@@ -65,6 +66,13 @@ async function sendAs(account, { retry = false } = {}) {
 
 /** Forgets an account's send-as addresses, so they are read again. */
 export const forget = (accountId) => sendAsLists.delete(accountId)
+
+onForget((id) => {
+  const { identities } = settings()
+  if (!identities) return
+  const { [id]: _, ...others } = identities
+  updateSettings({ identities: others })
+})
 
 /*
  * Gmail's signatures and Dispatch's stay the same. settings.gmailSignatures keeps, by the key Dispatch keeps a signature

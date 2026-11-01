@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { addWoken, getAccount, jobs, listAccounts, saveJobs, saveTaken, taken } from '../accounts/accounts.js'
+import { addWoken } from './woken.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { readData, writeData } from '../files.js'
 import * as log from '../log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
@@ -32,6 +34,17 @@ import { t } from '../words.js'
  *     the top, as woken mail does.
  * A job that fails is tried again a minute later.
  */
+
+export const jobs = () => readData('schedule.json', [])
+export const saveJobs = (list) => writeData('schedule.json', list)
+
+// The IDs of jobs a Mac handed over, with when, kept two days: one whose answer was lost is handed over again, and by then
+// may have been done and gone from the jobs.
+const taken = () => readData('taken.json', [])
+function saveTaken(list) {
+  const since = new Date(Date.now() - 2 * 24 * 3600_000).toISOString()
+  writeData('taken.json', list.filter((entry) => entry.at > since))
+}
 
 const RETRY = 60_000
 /** @type {import('../events.js').Broadcast} */

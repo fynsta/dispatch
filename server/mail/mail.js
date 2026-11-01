@@ -1,5 +1,5 @@
 import { ImapFlow } from 'imapflow'
-import { getSecret } from '../accounts/accounts.js'
+import { getSecret } from '../secrets.js'
 import * as cache from './cache.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'

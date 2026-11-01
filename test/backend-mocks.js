@@ -106,7 +106,10 @@ export const mocks = (() => {
 vi.mock('../server/mail/mail.js', () => mocks.mail)
 vi.mock('../server/mail/send.js', () => mocks.smtp)
 // Which failed sends may have gone stays as it is.
-vi.mock('../server/mail/schedule.js', async (importOriginal) => ({ mayHaveGone: (await importOriginal()).mayHaveGone, ...mocks.schedule }))
+vi.mock('../server/mail/schedule.js', async (importOriginal) => {
+  const { mayHaveGone, jobs, saveJobs } = await importOriginal()
+  return { mayHaveGone, jobs, saveJobs, ...mocks.schedule }
+})
 vi.mock('../server/accounts/oauth.js', () => mocks.oauth)
 // Only looking an address up is mocked; what a refused sign-in is called stays as it is.
 vi.mock('../server/accounts/discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))

@@ -2,7 +2,12 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'n
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, platform, resetData, userData } from '../../test/platform.js'
+import { jobs, saveJobs } from '../mail/schedule.js'
+import { addWoken, woken } from '../mail/woken.js'
+import { getSecret, setSecret } from '../secrets.js'
+import { settings, updateSettings } from '../settings.js'
 import * as accounts from './accounts.js'
+import { oauthClients } from './oauth.js'
 
 const account = (fields = {}) => ({
   kind: 'password',
@@ -122,9 +127,9 @@ describe('accounts', () => {
 describe('secrets', () => {
   it('stores a secret sealed and reads it back', () => {
     const { id } = accounts.saveAccount(account())
-    accounts.setSecret(id, 'hunter2')
+    setSecret(id, 'hunter2')
     expect(JSON.stringify(dataFile('secrets.json'))).not.toContain('hunter2')
-    expect(accounts.getSecret(id)).toBe('hunter2')
+    expect(getSecret(id)).toBe('hunter2')
   })
 
   it('saves no account whose secret could not be sealed, as on Linux without a keyring', () => {
@@ -137,27 +142,27 @@ describe('secrets', () => {
   })
 
   it('says when no secret is saved', () => {
-    expect(() => accounts.getSecret('nobody')).toThrow('No password or sign-in is saved for this account.')
+    expect(() => getSecret('nobody')).toThrow('No password or sign-in is saved for this account.')
   })
 
   it('removes the secret with its account, and leaves the others', () => {
     const one = accounts.saveAccount(account())
     const two = accounts.saveAccount(account({ email: 'two@example.com' }))
-    accounts.setSecret(one.id, 'one')
-    accounts.setSecret(two.id, 'two')
+    setSecret(one.id, 'one')
+    setSecret(two.id, 'two')
     accounts.removeAccount(one.id)
     expect(accounts.listAccounts()).toEqual([two])
-    expect(() => accounts.getSecret(one.id)).toThrow()
-    expect(accounts.getSecret(two.id)).toBe('two')
+    expect(() => getSecret(one.id)).toThrow()
+    expect(getSecret(two.id)).toBe('two')
   })
 })
 
 describe('settings', () => {
   it('reads OAuth clients from oauth.json', async () => {
-    expect(accounts.oauthClients()).toEqual({})
+    expect(oauthClients()).toEqual({})
     const { writeFileSync } = await import('node:fs')
     writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'g' } }))
-    expect(accounts.oauthClients()).toEqual({ google: { clientId: 'g' } })
+    expect(oauthClients()).toEqual({ google: { clientId: 'g' } })
   })
 
   it("reads OAuth clients from the app's Resources when the app data has none", async () => {
@@ -168,9 +173,9 @@ describe('settings', () => {
     process.resourcesPath = resources
     try {
       rmSync(join(userData, 'oauth.json'), { force: true })
-      expect(accounts.oauthClients()).toEqual({ microsoft: { clientId: 'm' } })
+      expect(oauthClients()).toEqual({ microsoft: { clientId: 'm' } })
       writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'g' } }))
-      expect(accounts.oauthClients()).toEqual({ google: { clientId: 'g' } })
+      expect(oauthClients()).toEqual({ google: { clientId: 'g' } })
     } finally {
       delete process.resourcesPath
       rmSync(resources, { recursive: true })
@@ -178,26 +183,26 @@ describe('settings', () => {
   })
 
   it('merges changes into the settings', () => {
-    accounts.updateSettings({ imagesFrom: ['a@example.com'] })
-    accounts.updateSettings({ snippets: [{ name: 'hi', text: 'Hello' }] })
-    expect(accounts.settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
+    updateSettings({ imagesFrom: ['a@example.com'] })
+    updateSettings({ snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect(settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
   })
 })
 
 describe('schedule and woken', () => {
   it('keeps the schedule', () => {
-    expect(accounts.jobs()).toEqual([])
-    accounts.saveJobs([{ id: '1', kind: 'send' }])
-    expect(accounts.jobs()).toEqual([{ id: '1', kind: 'send' }])
+    expect(jobs()).toEqual([])
+    saveJobs([{ id: '1', kind: 'send' }])
+    expect(jobs()).toEqual([{ id: '1', kind: 'send' }])
   })
 
   it('remembers woken messages for two weeks', () => {
     vi.useFakeTimers({ now: new Date('2026-10-01T10:00:00Z') })
-    accounts.addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<old>', at: new Date().toISOString() })
+    addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<old>', at: new Date().toISOString() })
     vi.setSystemTime(new Date('2026-10-10T10:00:00Z'))
-    accounts.addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<mid>', at: new Date().toISOString() })
+    addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<mid>', at: new Date().toISOString() })
     vi.setSystemTime(new Date('2026-10-16T10:00:00Z'))
-    accounts.addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<new>', at: new Date().toISOString() })
-    expect(accounts.woken().map((w) => w.messageId)).toEqual(['<mid>', '<new>'])
+    addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<new>', at: new Date().toISOString() })
+    expect(woken().map((w) => w.messageId)).toEqual(['<mid>', '<new>'])
   })
 })

@@ -1,4 +1,4 @@
-import { getSecret } from '../accounts/accounts.js'
+import { getSecret } from '../secrets.js'
 import { getDomain } from 'tldts'
 import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, textOf, xml } from '../dav.js'
 import { t } from '../words.js'

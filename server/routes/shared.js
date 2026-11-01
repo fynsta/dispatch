@@ -1,5 +1,6 @@
 // What more than one route file uses, and index.js too: accounts as the UI sees them, refusals, drafts saved to Drafts.
-import { getAccount, listAccounts, pgpInfo, smimeInfo } from '../accounts/accounts.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { pgpInfo, smimeInfo } from '../trust/own-keys.js'
 import * as cache from '../mail/cache.js'
 import * as log from '../log.js'
 import * as mail from '../mail/mail.js'

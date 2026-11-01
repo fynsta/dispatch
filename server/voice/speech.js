@@ -1,4 +1,4 @@
-import { getSecret, hasSecret, removeSecret, setSecret } from '../accounts/accounts.js'
+import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.js'
 import { computer } from '../system.js'
 import { phrase, t } from '../words.js'
 

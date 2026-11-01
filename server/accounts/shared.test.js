@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { listAccounts, saveAccount, settings } from './accounts.js'
+import { listAccounts, saveAccount } from './accounts.js'
+import { settings } from '../settings.js'
 import { graph } from './apis.js'
 import { capabilities } from '../mail/mailbox.js'
 import { addShared, sharedOf } from './shared.js'
@@ -66,7 +67,7 @@ describe('addShared', () => {
   it('adds the same mailbox again in its place, keeping its notifications as they were set', async () => {
     const parent = microsoft()
     const first = await addShared(parent.id, 'info@company.com', 'Info')
-    const { updateSettings } = await import('./accounts.js')
+    const { updateSettings } = await import('../settings.js')
     updateSettings({ notifications: { left: [] } })
     const again = await addShared(parent.id, 'info@company.com')
     expect(again.id).toBe(first.id)

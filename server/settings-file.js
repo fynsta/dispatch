@@ -1,4 +1,8 @@
-import { calendarChoices, listAccounts, localRules, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts/accounts.js'
+import { calendarChoices, saveCalendarChoices } from './calendar/choices.js'
+import { listAccounts, updateAccount } from './accounts/accounts.js'
+import { localRules, saveLocalRules } from './mail/rules.js'
+import { saveTemplates, templates } from './mail/templates.js'
+import { settings, updateSettings } from './settings.js'
 import { t } from './words.js'
 
 /*

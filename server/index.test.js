@@ -6,7 +6,12 @@ import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 import { describe, expect, it, vi, afterAll, beforeAll, beforeEach, afterEach } from 'vitest'
 import { dataFile } from '../test/platform.js'
-import { getSecret, listAccounts, saveAccount, setSecret, settings, saveAddressBooks, saveJobs, saveMuted } from './accounts/accounts.js'
+import { getSecret, setSecret } from './secrets.js'
+import { listAccounts, saveAccount } from './accounts/accounts.js'
+import { settings } from './settings.js'
+import { saveAddressBooks } from './contacts/addressbooks.js'
+import { saveJobs } from './mail/schedule.js'
+import { saveMuted } from './mail/mute.js'
 import { startServer } from './index.js'
 import * as cache from './mail/cache.js'
 import { request, Server, createServer } from 'node:http'
@@ -737,7 +742,7 @@ describe('folders of the user’s own', () => {
 
   it('clears Trash after what waits for the account before it, so that nothing on its way out goes with it', async () => {
     const one = gmailOf('one@gmail.com')
-    const { saveOutbox } = await import('./accounts/accounts.js')
+    const { saveOutbox } = await import('./mail/outbox.js')
     saveOutbox([{ id: 'w1', at: new Date().toISOString(), kind: 'flag', accountId: one.id, folder: 'Trash', uids: [5], flag: '\\Seen', value: true }])
     expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
     await settled()

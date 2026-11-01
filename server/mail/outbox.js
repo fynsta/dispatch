@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { getAccount, listAccounts, outbox as kept, saveOutbox } from '../accounts/accounts.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
 import * as cache from './cache.js'
+import { readData, writeData } from '../files.js'
 import { holdFolders } from './folders.js'
 import * as gmailCopy from './gmail-copy.js'
 import * as junkReport from './junkreport.js'
@@ -74,6 +75,8 @@ const discarding = new Set() // what hears a draft read at the server just befor
 const replaced = new Map()
 const watchers = new Set() // syncs under way, which hear what is kept and settled meanwhile (watch)
 
+const kept = () => readData('outbox.json', [])
+export const saveOutbox = (list) => writeData('outbox.json', list)
 const update = (change) => saveOutbox(change(kept()))
 const changed = () => emit({ type: 'outbox' })
 const key = (accountId, folder, uid) => `${accountId}\n${folder}\n${uid}`

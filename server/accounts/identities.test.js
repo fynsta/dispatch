@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { saveAccount, settings, updateSettings } from './accounts.js'
+import { saveAccount } from './accounts.js'
+import { settings, updateSettings } from '../settings.js'
 import { forget, identities, pushSignatures, sender } from './identities.js'
 
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async (account) => `token-${account.email}`), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'settings' }))

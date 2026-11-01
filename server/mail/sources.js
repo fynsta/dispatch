@@ -1,5 +1,7 @@
 import libmime from 'libmime'
-import { answers, getAccount, listAccounts, settings } from '../accounts/accounts.js'
+import { answers } from '../calendar/answers.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { settings } from '../settings.js'
 import * as cache from './cache.js'
 import * as calendars from '../calendar/calendars.js'
 import { keepLinks } from '../calendar/links.js'

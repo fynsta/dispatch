@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { addressBooks } from '../accounts/accounts.js'
+import { addressBooks } from './addressbooks.js'
 
 // The servers answer from a stand-in: a CardDAV server's home is under /dav/ on its host, a directory has the base it is given.
 // Its cards are `server.cards`, and a card is written only from the ETag it has there.

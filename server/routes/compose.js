@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount, jobs, listAccounts } from '../accounts/accounts.js'
+import { getAccount, listAccounts } from '../accounts/accounts.js'
+import { jobs } from '../mail/schedule.js'
 import * as cache from '../mail/cache.js'
 import { draftOfHtml, quoteOf } from '../mail/format.js'
 import * as kept from '../mail/kept.js'

@@ -1,7 +1,7 @@
 import * as openpgp from 'openpgp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
-import { peopleKeys } from '../accounts/accounts.js'
+import { peopleKeys } from './keys.js'
 import { authority } from '../../test/smime.js'
 import { certificateFor, directoryUrls, encryptionTo, keysOf, learn, learnGossip, learnKey, learnKeyFiles, lookUpKeys } from './keys.js'
 import { generate } from './pgp.js'

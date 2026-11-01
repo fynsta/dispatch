@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../../test/platform.js'
-import { jobs, removeAccount, saveAccount } from '../accounts/accounts.js'
+import { jobs } from './schedule.js'
+import { removeAccount, saveAccount } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 
 const { mail, mailbox } = vi.hoisted(() => ({
