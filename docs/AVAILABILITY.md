@@ -5,7 +5,7 @@ someone picks a time and the event is made, with them as a guest and the invitat
 and 2 are built; where the build went another way than planned, *As built* below says so.
 
 It is there only with a Dispatch server of your own (see the README's *On a server of your own* and
-[server/link.js](../server/link.js)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
+[server/link.ts](../server/link.ts)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
 anywhere, which a Mac can't. Without a server that people can reach, nothing of it shows: no command, no setting, no
 link.
 
@@ -31,17 +31,17 @@ goes.
 
 ## What the server needs that it doesn't have yet
 
-**Calendars.** The server runs the same `index.js`, so `calendars.js` already starts there, and the accounts it was
+**Calendars.** The server runs the same `index.ts`, so `calendars.ts` already starts there, and the accounts it was
 handed carry their sign-ins, which reach Google's and Microsoft's calendars as they reach mail. What it lacks is
 `calendars.json`: which calendars are followed, hidden, named, and the `.ics` subscriptions, and the CalDAV address of
-an account whose calendars aren't where its host usually keeps them. `handOver` in `link.js` sends it as it sends the
+an account whose calendars aren't where its host usually keeps them. `handOver` in `link.ts` sends it as it sends the
 filters and the muted conversations, by its hash, to a new `PUT /api/link/calendars`. Calendars turned off in
 Settings → Calendars and People turn booking off too.
 
 **Your time zone,** for working hours: handed with the booking settings, as the server's own is usually UTC.
 
 **Its first routes without the token.** Everything under `/api` asks for `x-dispatch-token`. The booking pages are
-under `/book`, outside it, mounted only by `standalone.js` (a `booking: true` to `startServer`), so the app's own
+under `/book`, outside it, mounted only by `standalone.ts` (a `booking: true` to `startServer`), so the app's own
 server on `127.0.0.1` never has them. What they can do, and nothing else:
 
 - show the free times of a link that exists, is open and hasn't run out, as times only, never what fills the rest;
@@ -61,10 +61,10 @@ server on `127.0.0.1` never has them. What they can do, and nothing else:
   anyway; these are for the days it doesn't show.
 - *How long:* the lengths offered (30 minutes and an hour), and a gap kept before and after each booking (none).
 - *Busy in:* which calendars count; all that aren't hidden, to begin with. An event counts by whether it is marked busy
-  (`busy` in `calendars.js`): not one marked free, cancelled or declined. All-day events count too, as a holiday or a
+  (`busy` in `calendars.ts`): not one marked free, cancelled or declined. All-day events count too, as a holiday or a
   conference marked busy should keep the day free of bookings; Google and Apple mark all-day events free unless told
   otherwise, so a birthday doesn't. Teams marks them free as well, but an out-of-office day as `showAs: oof`, which
-  `mscal.js` already reads as busy. `clashes()` leaves all-day events out for the event editor, so the booking's check
+  `mscal.ts` already reads as busy. `clashes()` leaves all-day events out for the event editor, so the booking's check
   has a filter of its own.
 - *Booked in:* the calendar a booking goes into, one of `writable()`, with the title (*{name} and Fynn*), where (a place,
   or the Meet or Teams link Google's or Microsoft's account makes, as the event editor does) and a line of notes.
@@ -128,7 +128,7 @@ What `POST /book/<link>` does, one at a time per server, so two people can't tak
 3. Close a link for one message; count the booking against the day's limit for your booking link.
 4. Tell the Mac (`notice`), and the booker on the page.
 
-The invitation is the one `events.js` writes for any event, with your title, time, place and notes. The booker's name
+The invitation is the one `events.ts` writes for any event, with your title, time, place and notes. The booker's name
 goes into the title, cut to 60 characters and without links; their note goes into the event's notes in your calendar
 only, never into the mail. So the page can make your account send mail only to the addresses typed, at most three,
 only an invitation, and only with words you set, which leaves nothing to send spam with.
@@ -176,38 +176,38 @@ on the Mac. Unlinking deletes the file there and keeps the settings here.
 
 | Part | Server | UI |
 |---|---|---|
-| Free times: hours, notice, ahead, gaps, the day's limit, over occurrences, across daylight saving | `availability.js` (`freeTimes`, pure) | the picker reads them through `/api/link/booking/free` |
-| Links, booking, cancelling, limits | `booking.js` (`booking.json`, `book`, `cancel`) | |
-| The page | `bookpage.js` (its HTML, words in `words.js`) | |
-| Routes | `/book/:link` (GET page, POST book), `/book/:link/times`, `/book/cancel/:token` (GET asks, POST cancels), mounted by `standalone.js`; `/api/link/calendars`, `/api/link/booking` in `index.js` | |
-| Handing over | `link.js` (`handOver`: calendars, the settings; `bookingLinks`) | |
-| Settings | `accounts.js` (`booking`) | `BookingSettings` beside `CalendarSettings`; the public address in the Dispatch server section |
-| Composer | `{booking_link}` in `templates.js` | `Availability.tsx` (the picker), `Composer.tsx` (the icon, inserting), `keys.ts` (the palette's commands) |
+| Free times: hours, notice, ahead, gaps, the day's limit, over occurrences, across daylight saving | `availability.ts` (`freeTimes`, pure) | the picker reads them through `/api/link/booking/free` |
+| Links, booking, cancelling, limits | `booking.ts` (`booking.json`, `book`, `cancel`) | |
+| The page | `bookpage.ts` (its HTML, words in `words.ts`) | |
+| Routes | `/book/:link` (GET page, POST book), `/book/:link/times`, `/book/cancel/:token` (GET asks, POST cancels), mounted by `standalone.ts`; `/api/link/calendars`, `/api/link/booking` in `index.ts` | |
+| Handing over | `link.ts` (`handOver`: calendars, the settings; `bookingLinks`) | |
+| Settings | `accounts.ts` (`booking`) | `BookingSettings` beside `CalendarSettings`; the public address in the Dispatch server section |
+| Composer | `{booking_link}` in `templates.ts` | `Availability.tsx` (the picker), `Composer.tsx` (the icon, inserting), `keys.ts` (the palette's commands) |
 
 ## Testing
 
-- Unit tests for `freeTimes` (`availability.test.js`): hours on each day, days off and ranges of them, notice, gaps,
+- Unit tests for `freeTimes` (`availability.test.ts`): hours on each day, days off and ranges of them, notice, gaps,
   free and declined events left out, an all-day event marked busy keeping its day and one marked free not, Teams'
   out-of-office, a repeating event, the day's limit, and the weeks daylight saving starts and ends in Zurich and in New
   York.
-- `booking.test.js`: a link run out, closed, booked twice at once (one gets the time, one *just taken*), the limits, the
+- `booking.test.ts`: a link run out, closed, booked twice at once (one gets the time, one *just taken*), the limits, the
   title cut and its links taken out, the note kept out of the mail, a third guest refused. A booking posted straight to
   the route outside the hours, on a day off, too soon, too far ahead or of a length not offered is refused; a calendar
   that can't be fetched refuses every booking. Cancelling: the GET cancels nothing, the POST deletes the event and
   tells the guests, a token used twice or after the meeting says so, a link for one message is open again.
-- The routes in `index.test.js`: `/book` absent from the app's own server, the token never asked for there and never
+- The routes in `index.test.ts`: `/book` absent from the app's own server, the token never asked for there and never
   enough to reach `/api` from it. What `/book/:link/times` and the page send holds start and end times only: no
   event's title, place, guests or calendar, checked with events that have all of them.
-- Against Radicale and Mailpit (`booking.servers.test.js`): a calendar with events, a booking made, the event on
+- Against Radicale and Mailpit (`booking.servers.test.ts`): a calendar with events, a booking made, the event on
   Radicale with its guest, the invitation in Mailpit.
-- Demo driver `booking.js` with `"server": true` and a Radicale calendar in its seed: Settings → Booking, Share
+- Demo driver `booking.ts` with `"server": true` and a Radicale calendar in its seed: Settings → Booking, Share
   availability in a reply, the page opened as the recipient would, a time booked, the news on the Mac and the
   invitation printed from Mailpit; then the cancel link opened from it, the meeting cancelled and the news of it.
 
 ## Phases
 
 1. **The server's calendars and its public pages.** `calendars.json` handed over, the public address in Settings →
-   Dispatch server, `/book` mounted by `standalone.js` with its limits, and `freeTimes`. Nothing for the user yet.
+   Dispatch server, `/book` mounted by `standalone.ts` with its limits, and `freeTimes`. Nothing for the user yet.
 2. **Both links.** Settings → Booking and your booking link, `{booking_link}`, Share availability in the composer with
    links for one message, ⌘K → Booking links, the page, booking with guests, the cancel link and the news. This is the
    first version.
@@ -222,20 +222,20 @@ palette list), `site/privacy.html` and [MAP.md](../MAP.md).
 - **The booker's note** goes to the Mac alone, in the news of the booking, not into the event's notes: Google and
   Microsoft send an event's notes to its guests in their own invitations, so notes kept from the mail can't be kept in
   the event either.
-- **The invitation** goes as the event editor's do: Google and Microsoft send it themselves (`sendUpdates` in `gcal.js`),
-  and Google keeps no copy in Sent; for CalDAV, `mailGuests` in `index.js` sends it straight from the account rather
+- **The invitation** goes as the event editor's do: Google and Microsoft send it themselves (`sendUpdates` in `gcal.ts`),
+  and Google keeps no copy in Sent; for CalDAV, `mailGuests` in `index.ts` sends it straight from the account rather
   than through the outbox, a copy in Sent. One that can't be sent leaves the booking made, and the Mac is told.
-- **An invitation that bounces** (bounce.js) is tied to its event on the Mac (`invitationTo` in `calendars.js`): by the
+- **An invitation that bounces** (bounce.ts) is tied to its event on the Mac (`invitationTo` in `calendars.ts`): by the
   UID of the invitation the report carries, else by the address it invites. Its cancel link on the user's own server
   marks it as booked through their link, and the reader says so, with Cancel booking: `/api/booking/cancel`, then the
   server's `/api/link/booking/cancel/:token`, which cancels as the link does but tells none of the addresses that
   bounced (`untold`), and neither mails nor tells the owner, who cancelled it themselves. Google mails every guest an
-  event has when it is deleted, so `remove` in `gcal.js` first takes those addresses off it with `sendUpdates: 'none'`,
+  event has when it is deleted, so `remove` in `gcal.ts` first takes those addresses off it with `sendUpdates: 'none'`,
   and deletes it telling nobody when no one else is left. Microsoft tells the attendees of a deleted meeting whatever it
   is asked.
 - **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
 - **A link for one message books into any calendar** that can be written to, picked in Share availability: the main
-  one of the account the message goes from to begin with (`mainCalendar` in `link.js`: the one named as its address, as
+  one of the account the message goes from to begin with (`mainCalendar` in `link.ts`: the one named as its address, as
   Google's own is, else one called Calendar, Kalender or Home, else its first), else *Booked in*. What is busy in it
   counts too, besides *Busy in*. Settings → Booking's *Booked in* starts as the first account's main calendar.
 - **Bookings count as busy** themselves, besides the calendars, so a time just booked isn't offered again before the
@@ -249,7 +249,7 @@ palette list), `site/privacy.html` and [MAP.md](../MAP.md).
   availability's picker to copy a link for one booking, for anyone (`to` empty), or the user's own link instead.
 - **Busy in keeps what differs.** `busy` holds, by calendar, only a choice that differs from the default (a calendar
   shown counts, a hidden one doesn't), so a calendar added later counts without a visit to Settings. It was once the
-  whole list ticked, `busyIn`, saved at the first change, which left later calendars out; `bookingSettings` in `link.js`
+  whole list ticked, `busyIn`, saved at the first change, which left later calendars out; `bookingSettings` in `link.ts`
   turns a list kept from then into `busy`.
 - **Demos** (`scripts/demo/run.sh` with `"server": true`) let the server's address on the Mac stand for a public one
   (`DISPATCH_LOCAL_BOOKING`), and `guest()` opens the page as someone booking would (`examples/booking.js`).

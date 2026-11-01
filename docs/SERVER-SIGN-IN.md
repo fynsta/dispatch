@@ -4,7 +4,7 @@ A design for setting up Dispatch on another Mac by signing in with your Dispatch
 again: its address, its token and a second step, and the accounts, their passwords and sign-ins, and the settings that
 belong to you rather than to one Mac come down from the server. Nothing of it is built yet.
 
-Today linking goes one way (see the README's *On a server of your own* and [server/link.js](../server/link.js)): a Mac hands
+Today linking goes one way (see the README's *On a server of your own* and [server/link.ts](../server/link.ts)): a Mac hands
 the server its accounts with their secrets, the filters, muted conversations, calendar choices and Settings → Booking,
 and the server keeps them to run jobs and booking pages. No route hands an account back, and `settings.json` never goes
 to the server. This design turns the server into where your accounts and settings live, with every Mac signed in to it a
@@ -84,7 +84,7 @@ the other off. So:
 - **Unlinking becomes signing out**, of this Mac alone: what it handed stays on the server for the others. Jobs made here
   are already on the server and stay there. *Take everything off the server*, beneath it, does what unlinking does today,
   bringing the jobs back to this Mac and signing every other Mac out, and asks first.
-- **Changes come down as they happen**, through the stream `listen()` in `link.js` already holds open; a Mac asleep
+- **Changes come down as they happen**, through the stream `listen()` in `link.ts` already holds open; a Mac asleep
   catches up when it wakes. Each part that travels (each account, the saved searches, the snippets, the shortcuts, …)
   carries a version the server counts up, and the newest write of a part wins. Merging within a part, such as two
   snippets added on two Macs at once, can come later if it turns out to matter.

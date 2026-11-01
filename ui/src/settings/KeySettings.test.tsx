@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShortcutSettings } from './KeySettings'
-import type { Keymap } from '../../../server/keys.js'
+import type { Keymap } from '../../../server/keys.ts'
 
 /** The section, saving as App does: what it saves is what it shows next. */
 function setup(keys?: Keymap) {

@@ -5,7 +5,7 @@ import worklet from './pcm-worklet.js?url&no-inline'
 
 /*
  * Dictation's audio: the microphone, taken in the page on every system, as 16 kHz PCM, posted to the local server a quarter
- * second at a time, and what the engine there hears, a line at a time. See server/voice/voice.js and VOICE.md.
+ * second at a time, and what the engine there hears, a line at a time. See server/voice/voice.ts and VOICE.md.
  */
 
 export type Listening = {

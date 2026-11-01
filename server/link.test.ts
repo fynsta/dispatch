@@ -1,0 +1,357 @@
+import express from 'express'
+import { once } from 'node:events'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/platform.ts'
+import { jobs, saveJobs } from './mail/schedule.ts'
+import { removeAccount, saveAccount } from './accounts/accounts.ts'
+import { saveCalendarChoices } from './calendar/choices.ts'
+import { saveLocalRules } from './mail/rules.ts'
+import { saveMuted } from './mail/mute.ts'
+import { setSecret } from './secrets.ts'
+import { settings, updateSettings } from './settings.ts'
+import * as calendars from './calendar/calendars.ts'
+import * as link from './link.ts'
+import * as scheduler from './scheduler.ts'
+
+// A Dispatch server as link.ts sees it: what it was handed, and what it answers.
+let server
+let url
+const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
+let down = false
+let listening = 0 // the streams of its news open
+const refuse = new Set() // account IDs the server refuses
+let pages = true // whether its booking pages answer
+
+beforeAll(async () => {
+  const app = express()
+  app.use(express.json())
+  app.get('/book', (req, res) => (pages ? res.set('x-dispatch', 'booking').send('') : res.status(404).end()))
+  app.use((req, res, next) => (down ? res.status(503).json({ error: 'Down for a moment.' }) : req.get('x-dispatch-token') === 'tok' ? next() : res.status(401).end()))
+  app.get('/api/link', (req, res) => res.json({ dispatch: true }))
+  app.put('/api/link/accounts/:id', (req, res) => (refuse.has(req.params.id) ? res.status(400).json({ error: 'Refused.' }) : ((held.accounts[req.params.id] = req.body), res.json({}))))
+  app.delete('/api/link/accounts/:id', (req, res) => (delete held.accounts[req.params.id], res.json({})))
+  app.put('/api/link/oauth', (req, res) => ((held.oauth = req.body.clients), res.json({})))
+  app.put('/api/link/muted', (req, res) => ((held.muted = req.body.muted), res.json({})))
+  app.put('/api/link/rules', (req, res) => ((held.rules = req.body.rules), res.json({})))
+  app.put('/api/link/calendars', (req, res) => ((held.calendars = req.body.choices), res.json({})))
+  app.put('/api/link/booking', (req, res) => ((held.booking = req.body), res.json({})))
+  app.get('/api/link/booking/links', (req, res) => res.json([{ id: 'o-abcdef' }]))
+  app.get('/api/link/jobs', (req, res) => res.json(held.jobs))
+  app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
+  app.delete('/api/link/jobs/:id', (req, res) => {
+    const job = held.jobs.find((j) => j.id === req.params.id)
+    held.jobs = held.jobs.filter((j) => j !== job)
+    return job ? res.json({ job }) : res.status(404).json({ error: 'Gone.' })
+  })
+  app.post('/api/link/forget', (req, res) => (held.forgot.push(req.body), res.json({})))
+  app.get('/api/events', (req, res) => {
+    if (held.eventsTo) return res.redirect(307, held.eventsTo)
+    listening += 1
+    req.on('close', () => (listening -= 1))
+    res.set('content-type', 'text/event-stream').flushHeaders()
+  })
+  server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  url = `http://127.0.0.1:${server.address().port}`
+})
+afterAll(() => server.close())
+
+let account
+beforeEach(() => {
+  resetData()
+  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] })
+  down = false
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+  setSecret(account.id, 'hunter2')
+})
+afterEach(async () => {
+  await link.unlink({ anyway: true })
+})
+
+// soon() hands over half a second on; this waits until a hand-over has ended, however long it took.
+let ticks = 0
+const told = (event) => event.type === 'server' && ticks++
+link.start(told)
+async function handedOver() {
+  const was = ticks
+  link.soon()
+  await vi.waitFor(() => expect(ticks).toBeGreaterThan(was), { timeout: 10_000, interval: 50 })
+}
+
+const send = (fields = {}) => ({ id: 'send-1', kind: 'send', at: '2026-10-21T10:00:00Z', draft: { accountId: account.id, to: 'you@example.com', subject: 'Hi' }, ...fields })
+const snooze = (uid, fields = {}) => ({ id: `snooze-${uid}`, kind: 'snooze', at: '2026-10-21T10:00:00Z', accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid, messageId: '<1@x>' }], ids: [], threadId: null, ...fields })
+
+describe('where passwords may go', () => {
+  it('takes HTTPS, and HTTP only on this machine or over Tailscale', () => {
+    expect(link.safe('https://dispatch.example.com')).toBe(true)
+    expect(link.safe('http://localhost:4517')).toBe(true)
+    expect(link.safe('http://127.0.0.1:4517')).toBe(true)
+    expect(link.safe('http://box.tail1234.ts.net:4517')).toBe(true)
+    expect(link.safe('http://100.101.102.103:4517')).toBe(true)
+    expect(link.safe('http://dispatch.example.com')).toBe(false)
+    expect(link.safe('http://192.168.1.20:4517')).toBe(false)
+    expect(link.safe('http://100.200.1.1')).toBe(false)
+    expect(link.safe('ftp://example.com')).toBe(false)
+  })
+
+  it('takes 127. only as an address, not as the start of a public name', () => {
+    expect(link.safe('http://127.0.0.1.nip.io:4517')).toBe(false)
+    expect(link.safe('http://127.evil.example.com')).toBe(false)
+    expect(link.publicProblem('https://127.evil.example.com')).toBe(null)
+    expect(link.publicProblem('https://127.0.0.2')).not.toBe(null)
+  })
+
+  it('refuses to link to an address that would carry passwords in the clear, or a token the server refuses', async () => {
+    await expect(link.link('http://dispatch.example.com', 'tok')).rejects.toThrow(/https/)
+    await expect(link.link(url, 'wrong')).rejects.toThrow(/token/)
+    expect(link.linked()).toBe(false)
+  })
+})
+
+describe('a server that sends the request on elsewhere', () => {
+  it('is not followed with the token', async () => {
+    const seen = []
+    const other = express()
+    other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.json({ dispatch: true })))
+    const elsewhere = other.listen(0, '127.0.0.1')
+    await once(elsewhere, 'listening')
+    const redirecting = express()
+    redirecting.use((req, res) => res.redirect(307, `http://127.0.0.1:${elsewhere.address().port}${req.url}`))
+    const moved = redirecting.listen(0, '127.0.0.1')
+    await once(moved, 'listening')
+    try {
+      await expect(link.link(`http://127.0.0.1:${moved.address().port}`, 'tok')).rejects.toThrow('sent the request on to')
+      expect(seen).toEqual([])
+      expect(link.linked()).toBe(false)
+    } finally {
+      elsewhere.close()
+      moved.close()
+    }
+  })
+
+  it('is not followed with the token by the stream of its news either', async () => {
+    const seen = []
+    const other = express()
+    other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.set('content-type', 'text/event-stream').flushHeaders()))
+    const elsewhere = other.listen(0, '127.0.0.1')
+    await once(elsewhere, 'listening')
+    // The server sends its news stream on elsewhere.
+    held.eventsTo = `http://127.0.0.1:${elsewhere.address().port}/steal`
+    try {
+      await link.link(url, 'tok')
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(seen).toEqual([])
+    } finally {
+      held.eventsTo = null
+      elsewhere.close()
+    }
+  })
+})
+
+describe('what the server can run', () => {
+  it('leaves a message to sign or encrypt, one being sent or held for Undo, and a snooze moved offline to this Mac', () => {
+    expect(link.handable(send())).toBe(true)
+    expect(link.handable(send({ draft: { sign: true } }))).toBe(false)
+    expect(link.handable(send({ draft: { encrypt: true } }))).toBe(false)
+    expect(link.handable(send({ sending: '2026-10-21T10:00:00Z' }))).toBe(false)
+    expect(link.handable(send({ held: true }))).toBe(false)
+    expect(link.handable(snooze(11))).toBe(true)
+    expect(link.handable(snooze(-5))).toBe(false)
+    expect(link.handable({ id: 'r', kind: 'remind' })).toBe(true)
+  })
+})
+
+describe('linked', () => {
+  it('hands over the accounts with their secrets, muted conversations, filters and the jobs it can run, which leave this Mac', async () => {
+    saveMuted([{ id: 'm', accountId: account.id, threadId: null, ids: ['<a@x>'], subject: 'Lunch' }])
+    saveLocalRules({ [account.id]: [{ id: 'r', when: { from: 'news' }, then: { archive: true } }] })
+    saveJobs([send(), snooze(-5), snooze(12)])
+    const status = await link.link(url, ' tok ')
+    expect(held.accounts[account.id]).toMatchObject({ account: { email: 'me@example.com' }, secret: 'hunter2' })
+    expect(held.muted).toHaveLength(1)
+    expect(held.rules[account.id]).toHaveLength(1)
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1', 'snooze-12'])
+    expect(jobs().map((j) => j.id)).toEqual(['snooze--5'])
+    expect(status).toMatchObject({ linked: true, url, reachable: true, accounts: 1, jobs: 2, waiting: 0 })
+    expect(settings().server).toEqual({ url })
+    expect(JSON.stringify(settings())).not.toContain('tok')
+  })
+
+  it('hands over again only what changed, and takes a removed account off the server', async () => {
+    await link.link(url, 'tok')
+    held.accounts[account.id].secret = 'seen'
+    saveJobs([send({ id: 'send-2' })])
+    await handedOver()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-2'])
+    expect(held.accounts[account.id].secret).toBe('seen')
+
+    setSecret(account.id, 'new password')
+    await handedOver()
+    expect(held.accounts[account.id].secret).toBe('new password')
+
+    removeAccount(account.id)
+    await handedOver()
+    expect(held.accounts).toEqual({})
+  })
+
+  it('hands over a shared mailbox without a secret of its own, after the account it opens through', async () => {
+    const parent = saveAccount({ kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', imap: { host: 'outlook.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 587 } })
+    setSecret(parent.id, 'refresh')
+    const shared = saveAccount({ kind: 'microsoft', via: parent.id, name: 'Team', email: 'info@contoso.example', username: 'info@contoso.example', imap: parent.imap, smtp: parent.smtp })
+    const other = saveAccount({ kind: 'password', name: 'Other', email: 'other@example.com', username: 'other@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(other.id, 'pw')
+    saveJobs([send()])
+    const status = await link.link(url, 'tok')
+    expect(Object.keys(held.accounts).sort()).toEqual([account.id, parent.id, shared.id, other.id].sort())
+    expect(held.accounts[shared.id].account.via).toBe(parent.id)
+    expect(held.accounts[shared.id].secret).toBeUndefined()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1'])
+    expect(status).toMatchObject({ reachable: true, error: null })
+  })
+
+  it('goes on with the rest when the server refuses one account, and says so', async () => {
+    const bad = saveAccount({ kind: 'password', name: 'Bad', email: 'bad@example.com', username: 'bad@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(bad.id, 'pw')
+    const good = saveAccount({ kind: 'password', name: 'Good', email: 'good@example.com', username: 'good@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    setSecret(good.id, 'pw')
+    saveJobs([send()])
+    refuse.add(bad.id)
+    const status = await link.link(url, 'tok')
+    refuse.clear()
+    expect(held.accounts[good.id]).toBeDefined()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1'])
+    expect(status).toMatchObject({ reachable: false, error: 'Refused.' })
+  })
+
+  it('keeps jobs here while the server can’t be reached, and says why', async () => {
+    await link.link(url, 'tok')
+    down = true
+    saveJobs([send({ id: 'send-3' })])
+    await handedOver()
+    expect(jobs().map((j) => j.id)).toEqual(['send-3'])
+    expect(link.status()).toMatchObject({ reachable: false, error: 'Down for a moment.', waiting: 1 })
+    down = false
+    await handedOver()
+    expect(jobs()).toEqual([])
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-3'])
+  })
+
+  it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {
+    saveJobs([send(), snooze(12)])
+    await link.link(url, 'tok')
+    expect((await link.take('send-1')).draft.subject).toBe('Hi')
+    expect(await link.take('send-1')).toBeNull()
+    link.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
+  })
+
+  it('brings the jobs back on unlinking, and takes the accounts, muted conversations and filters off the server', async () => {
+    saveJobs([send(), snooze(12)])
+    await link.link(url, 'tok')
+    await link.unlink()
+    expect(jobs().map((j) => j.id).sort()).toEqual(['send-1', 'snooze-12'])
+    expect(held).toMatchObject({ accounts: {}, muted: [], rules: {}, jobs: [] })
+    expect(link.linked()).toBe(false)
+    expect(settings().server).toBeUndefined()
+  })
+
+  it('unlinks anyway without the server, or not at all', async () => {
+    await link.link(url, 'tok')
+    down = true
+    await expect(link.unlink()).rejects.toThrow(/can’t be reached/)
+    expect(link.linked()).toBe(true)
+    await link.unlink({ anyway: true })
+    expect(link.linked()).toBe(false)
+  })
+
+  it('hands over the calendars followed, and booking once the server has a public address, which unlinking takes away', async () => {
+    saveCalendarChoices({ hidden: ['cal-1'] })
+    await link.link(url, 'tok')
+    expect(held.calendars).toMatchObject({ hidden: ['cal-1'] })
+    expect(held.booking).toEqual({ settings: null })
+    expect(link.bookable()).toBe(false)
+    updateSettings({ server: { ...settings().server, public: 'https://book.example.com' } })
+    await handedOver()
+    expect(link.bookable()).toBe(true)
+    expect(held.booking.address).toBe('https://book.example.com')
+    expect(held.booking.personal).toEqual({ id: expect.stringMatching(/^me-[2-9a-z]{6}$/), open: true })
+    expect(held.booking.settings).toMatchObject({ name: 'Me', title: '{name} and Me', lengths: [30, 60], zone: expect.any(String) })
+    expect(await link.booking('GET', '/links')).toEqual([{ id: 'o-abcdef' }])
+    // Booking turned off with the calendars hands over nothing to book with.
+    updateSettings({ calendar: false })
+    await handedOver()
+    expect(held.booking).toEqual({ settings: null })
+    updateSettings({ calendar: true })
+    await handedOver()
+    await link.unlink()
+    expect(held.booking).toEqual({ settings: null })
+  })
+
+  it('stops listening to the server’s news once the server here closes', async () => {
+    await link.link(url, 'tok')
+    await vi.waitFor(() => expect(listening).toBe(1))
+    try {
+      scheduler.stopAll()
+      await vi.waitFor(() => expect(listening).toBe(0))
+    } finally {
+      link.start(told)
+    }
+  })
+})
+
+describe('the public address', () => {
+  afterEach(() => {
+    delete process.env.DISPATCH_LOCAL_BOOKING
+    pages = true
+  })
+
+  it('is the address linked to when people outside reach its booking pages there', async () => {
+    // As a demo's server on this Mac stands for one people reach (link.ts `publicProblem`).
+    process.env.DISPATCH_LOCAL_BOOKING = '1'
+    await link.link(url, 'tok')
+    expect(settings().server).toEqual({ url, public: url })
+    await link.unlink()
+    pages = false
+    await link.link(url, 'tok')
+    expect(settings().server).toEqual({ url })
+  })
+
+  it('takes only an https:// address that people outside reach', () => {
+    expect(link.publicProblem('https://book.example.com')).toBeNull()
+    expect(link.publicProblem('http://book.example.com')).toMatch(/https/)
+    expect(link.publicProblem('https://localhost:4517')).toMatch(/this machine/)
+    expect(link.publicProblem('https://box.tail1234.ts.net')).toMatch(/Tailscale/)
+    expect(link.publicProblem('https://100.101.102.103')).toMatch(/private/)
+    expect(link.publicProblem('https://192.168.1.20')).toMatch(/private/)
+    expect(link.publicProblem('nonsense')).toMatch(/address/)
+  })
+})
+
+describe('Busy in', () => {
+  it('keeps of a list saved before only what differs from the default, so a calendar added later counts', () => {
+    vi.spyOn(calendars, 'list').mockReturnValue([
+      { id: 'work', hidden: false },
+      { id: 'side', hidden: false },
+      { id: 'holidays', hidden: true },
+      { id: 'team', hidden: true },
+    ])
+    // Side unticked, Team ticked though hidden; Holidays, hidden, left as it was.
+    updateSettings({ booking: { settings: { busyIn: ['work', 'team'], lengths: [30] }, personal: { id: 'me-abc234', open: true } } })
+    expect(link.bookingSettings().settings).toEqual({ busy: { side: false, team: true }, lengths: [30] })
+    expect(settings().booking.settings.busyIn).toBeUndefined()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('an account’s main calendar', () => {
+  it('is the one named as its address, else its own by name, else its first', () => {
+    const c = (id, name, source = account.id) => ({ id, name, source })
+    expect(link.mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'me@example.com'), c('x', 'Calendar', 'other')])).toBe('b')
+    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Kalender')])).toBe('b')
+    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Side project')])).toBe('a')
+    expect(link.mainCalendar(account.id, [c('x', 'Calendar', 'other')])).toBeNull()
+    expect(link.mainCalendar('nobody', [c('a', 'Team')])).toBeNull()
+  })
+})
+

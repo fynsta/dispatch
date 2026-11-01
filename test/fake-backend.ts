@@ -111,7 +111,7 @@ export class FakeServer {
   /** What GET /api/draft answers, by Message-ID. */
   drafts = new Map<string, Draft>()
   scheduled: Scheduled = { snoozed: [], sends: [] }
-  /** Drafts kept on this Mac, by ID, as server/mail/kept.js keeps them. */
+  /** Drafts kept on this Mac, by ID, as server/mail/kept.ts keeps them. */
   kept = new Map<string, { draft: Draft; open: boolean; error?: string }>()
   /** Drafts deleted, by the token that undoes it. */
   discarded = new Map<string, Summary[]>()
@@ -259,7 +259,7 @@ export class FakeServer {
   }
 
   /**
-   * The split of the inbox a message is in, '' for the inbox's own list, as server/mail/splits.js puts it: the first saved
+   * The split of the inbox a message is in, '' for the inbox's own list, as server/mail/splits.ts puts it: the first saved
    * search marked to split it that finds the message, reading from: and words only.
    */
   splitOf(m: Summary) {

@@ -11,7 +11,7 @@ export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
  */
 export type Badge = { count?: number; dot?: boolean; alert?: boolean; label: string }
 
-/** A hint at the window's foot: what its keys do, and the shortcuts they are, by their IDs in server/keys.js, or a key as it is pressed. */
+/** A hint at the window's foot: what its keys do, and the shortcuts they are, by their IDs in server/keys.ts, or a key as it is pressed. */
 export type Hint = { label: string; ids?: string[]; pressed?: string }
 
 export type Section = {

@@ -4,7 +4,7 @@ A design for dictating mail in Dispatch: saying a message, a reply or an instruc
 it, in German or English, with the keyboard still in charge, on the Mac, Windows and Linux. Phases 1 to 3 are built (see *Phases* at the end); live providers, recipients and
 search by voice are not. It builds on what is here: the composer's Markdown body and its one-step undo of what AI wrote
 ([Composer.tsx](../ui/src/compose/Composer.tsx)), the ⌘J line ([WriteBar.tsx](../ui/src/ai/WriteBar.tsx)) and the prompts in
-[write.js](../server/ai/write.js), the lines of JSON that AI streams to the page, `shown` and `computer` in
+[write.js](../server/ai/write.ts), the lines of JSON that AI streams to the page, `shown` and `computer` in
 [keys.ts](../ui/src/keys.ts) and [platform.ts](../ui/src/platform.ts) for keys and words off the Mac, and permissions asked for
 when they are first wanted, as Save to contacts asks.
 
@@ -225,11 +225,11 @@ Asked for only the first time `⌘D` is pressed, never at start.
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
-| Microphone | macOS asks once. `NSMicrophoneUsageDescription` in `Info.plist`: "Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac." main.js asks with `systemPreferences.askForMediaAccess('microphone')` when `getMediaAccessStatus` is `not-determined` | No question: desktop apps all have the microphone or none, by *Let desktop apps access your microphone* in Settings → Privacy & security → Microphone. `getMediaAccessStatus('microphone')` reads it | No question for an AppImage or a `.deb`; PipeWire or PulseAudio give the page the microphone |
+| Microphone | macOS asks once. `NSMicrophoneUsageDescription` in `Info.plist`: "Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac." main.ts asks with `systemPreferences.askForMediaAccess('microphone')` when `getMediaAccessStatus` is `not-determined` | No question: desktop apps all have the microphone or none, by *Let desktop apps access your microphone* in Settings → Privacy & security → Microphone. `getMediaAccessStatus('microphone')` reads it | No question for an AppImage or a `.deb`; PipeWire or PulseAudio give the page the microphone |
 | Speech recognition | `NSSpeechRecognitionUsageDescription`: "Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it." asked by the helper with `requestAuthorization` right after the microphone, on macOS 12 to 15 only: `SFSpeechRecognizer` needs it, and `SpeechTranscriber` doesn't (tried on macOS 27: it heard speech with the permission never asked), so from macOS 26 the microphone is the one question | None: Whisper is Dispatch's own | None |
 | Refused | The strip's error with *Open settings* (`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`). macOS doesn't ask twice; once allowed there, Dispatch must be restarted, which the strip says | *Open settings* opens `ms-settings:privacy-microphone` | The error names the sound settings; there is no permission to open |
 
-On every system, the page's `getUserMedia` also passes Electron's permission handler: main.js allows `media` with audio
+On every system, the page's `getUserMedia` also passes Electron's permission handler: main.ts allows `media` with audio
 only, to the app's own page, and nothing else, as the printing window's handler refuses all. Restricted by an
 organisation's profile or policy, the strip says that instead, without the button.
 
@@ -284,16 +284,16 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 
 | Part | Native and main | Server | UI |
 |---|---|---|---|
-| Taking the audio | `main.js`: `hearOnlyHere` (the page's permission handler), `microphone` (`askForMediaAccess` on the Mac, Windows' setting) and `microphoneSettings`, given to the server in `desktop` | `/api/voice/:id/audio` takes it, a quarter second a post | `voice.ts` (`getUserMedia`, the session), `pcm-worklet.js` (16 kHz PCM and loudness, a file of its own: the page's `script-src 'self'` refuses it inlined) |
-| Engines | `native/speech/main.swift` (PCM on stdin into `SpeechAnalyzer`, or `SFSpeechRecognizer` before macOS 26), built by `scripts/build-speech.sh`; whisper.cpp's `whisper-server`, built in CI | `voice.js` (settings, the engine interface, sessions), `phrases.js` (cutting at pauses, WAV in memory), `whisper.js` (the server, its models, downloads and checksums) | |
-| Speech providers | | `speech.js`: the providers and their keys, as `ai.js` has AI's; `transcribe(wav, { prompt, language })` over OpenAI's API, phrase by phrase | |
+| Taking the audio | `main.ts`: `hearOnlyHere` (the page's permission handler), `microphone` (`askForMediaAccess` on the Mac, Windows' setting) and `microphoneSettings`, given to the server in `desktop` | `/api/voice/:id/audio` takes it, a quarter second a post | `voice.ts` (`getUserMedia`, the session), `pcm-worklet.js` (16 kHz PCM and loudness, a file of its own: the page's `script-src 'self'` refuses it inlined) |
+| Engines | `native/speech/main.swift` (PCM on stdin into `SpeechAnalyzer`, or `SFSpeechRecognizer` before macOS 26), built by `scripts/build-speech.sh`; whisper.cpp's `whisper-server`, built in CI | `voice.ts` (settings, the engine interface, sessions), `phrases.ts` (cutting at pauses, WAV in memory), `whisper.ts` (the server, its models, downloads and checksums) | |
+| Speech providers | | `speech.ts`: the providers and their keys, as `ai.ts` has AI's; `transcribe(wav, { prompt, language })` over OpenAI's API, phrase by phrase | |
 | Routes | | `GET`/`PUT /api/voice`, `/api/voice/check`, `/microphone`, `/system-settings`, `/download` (lines of progress), `DELETE /api/voice/models/:model`, `/api/voice/listen` (lines of JSON, as `/api/ai/write` streams), `/:id/audio`, `/:id/stop` | `api.ts` (`apiLines`, `apiBytes`) |
 | Composer | | | `Dictation.tsx` (`useDictation`, `DictationStrip`, `MicButton`, `Dictated`), `Composer.tsx` (`hear`, `obey`, `tidy`, ⌘D and ⌘Z) |
 | Commands and language | | | `spoken.ts` (the commands in both languages, `languageOf`, `fitted`, `commandEdit`, `namesIn`); not `dictation.ts`, which a Mac's disk can't tell from `Dictation.tsx` |
 | The ⌘J lines | | | `Ai.tsx` (`WriteBar`, `ConversationAsk`, `AskMail`, with `useSpokenLine`) |
-| Tidy up | | `write.js`: `tidy` | `Composer.tsx` (`tidy`) |
-| Reply by voice | | | `server/keys.js` (`dictate-reply`, `⌘D`, in `reading`), `app/shortcuts.ts` (`shortcut`), `app/commands.tsx` (the palette's commands) |
-| Settings | | `accounts.js` (`settings.voice`) | `DictationSettings` in `Dictation.tsx`, in `Writing.tsx` |
+| Tidy up | | `write.ts`: `tidy` | `Composer.tsx` (`tidy`) |
+| Reply by voice | | | `server/keys.ts` (`dictate-reply`, `⌘D`, in `reading`), `app/shortcuts.ts` (`shortcut`), `app/commands.tsx` (the palette's commands) |
+| Settings | | `accounts.ts` (`settings.voice`) | `DictationSettings` in `Dictation.tsx`, in `Writing.tsx` |
 | Packaging | `scripts/package.sh` (the helper, `assets/Info.plist` with the two strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
 | Words | | | `locales/de/Dictation.ts`, `locales/de/voice.ts`, and the other files' tables. macOS's two questions are in English only: electron-packager writes no `InfoPlist.strings` |
 
@@ -301,13 +301,13 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 
 - `spoken.test.ts`: each command in both languages said alone and inside a sentence, where a command puts its line
   break, spacing and capitals around a phrase, and `languageOf` on German and English.
-- `voice.test.js`: cutting at pauses (a cough dropped, a breath not cut, 25 seconds at most, the room's hum not taken
-  for speech, partials), the WAV, the providers against `test/ai-stub.js`, which speaks OpenAI's transcription API and
+- `voice.test.ts`: cutting at pauses (a cough dropped, a breath not cut, 25 seconds at most, the room's hum not taken
+  for speech, partials), the WAV, the providers against `test/ai-stub.ts`, which speaks OpenAI's transcription API and
   whisper.cpp's server (`/inference`), with the model, language, names and key sent and refusals in words; sessions with
   phrases answered out of order coming out in order, an error that doesn't end them, the seconds counted; Whisper's
   partials; models downloaded, checked and refused when changed; and a stand-in for the Swift helper (a script that
   answers its commands), for Apple's engine. These run on all three systems in CI.
-- `index.test.js`: a whole session over HTTP, and what is refused before one starts. `main.test.js`: the microphone
+- `index.test.ts`: a whole session over HTTP, and what is refused before one starts. `main.test.ts`: the microphone
   asked for on a Mac and read on Windows, and the page alone allowed audio.
 - `Dictation.test.tsx` and `App.dictation.test.tsx`, with the audio layer standing in for itself: what is final goes in
   at the caret and what is volatile doesn't, the commands, `⌘Z`, `Esc`, a held `⌘D`, the language and `⌘⇧D`, reply by
@@ -334,7 +334,7 @@ takes dictation where the caret is in it, as the message does.
    `SFSpeechRecognizer` before it, the permissions, the strip, `⌘D` tapped and held, a reply by voice, the commands,
    undo, the language of the conversation, and Settings → Writing → Dictation without the providers. Off the Mac the
    feature is hidden until phase 2.
-2. **Whisper and speech providers, for Windows and Linux.** `whisper.js`, the binary in the installers, the model's
+2. **Whisper and speech providers, for Windows and Linux.** `whisper.ts`, the binary in the installers, the model's
    download and choice, and the same on the Mac as the mixed-language engine. Speech providers over OpenAI's
    transcription API, phrase by phrase, with their keys, on all three systems, and the choice at the first `Ctrl+D`: on
    Windows and Linux they and Whisper arrive together.

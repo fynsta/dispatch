@@ -426,7 +426,7 @@ small, explicit set of tested policy decisions.
 The follow-up removes `BRANDS`, `FAMOUS` and `CONFUSABLE`. The default build now uses 115 selected Wikidata entities
 with 916 current domain assertions, source revisions, multilingual name evidence, statement references and qualifiers;
 Unicode 18.0.0's 6,712 mappings; and the first 20,000 normalized Majestic sites (1,000 edit-distance targets).
-`identity-overrides.js` retains a small reviewed list of exact, sourced gaps, not suffix or local-bank-prefix guesses.
+`identity-overrides.ts` retains a small reviewed list of exact, sourced gaps, not suffix or local-bank-prefix guesses.
 Identity evidence is a website/domain assertion, not a claim of authorized mail delegation. Exemptions expire after
 180 days, and archived RWS no longer supplies them. Common-name and filler-word policy remains explicit code.
 

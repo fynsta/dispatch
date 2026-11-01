@@ -53,7 +53,7 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 - *Reading.* Dispatch decrypts a message when it is opened and checks its signature, and the reader says so beside the sender: *Signed by …*, *Encrypted*, or plainly what is wrong (signed by someone else than the sender, a certificate expired or untrusted, a key it doesn't have). Phishing hints can count a valid signature as the sender's own.
 - *Writing.* *Sign* and *Encrypt* in the composer and the palette, with signing on by default for an account that has a certificate. *Encrypt* is possible only when every recipient has a certificate or key, and the composer names those who don't. The copy in Sent is encrypted to yourself as well, so you can read it later; so are drafts, which otherwise sit readable on the server.
-- *Sending* stays as it is: `send.js` builds the whole message with `MailComposer`, which would then be signed and wrapped before it goes over SMTP or Graph's `sendMail`, which takes MIME.
+- *Sending* stays as it is: `send.ts` builds the whole message with `MailComposer`, which would then be signed and wrapped before it goes over SMTP or Graph's `sendMail`, which takes MIME.
 - *S/MIME keys* stay in the macOS Keychain, where Apple Mail already finds them, if Dispatch can sign and decrypt through it (`security cms`, or the Security framework) without holding the private key itself; otherwise imported from a `.p12` and kept like the passwords. Recipients' certificates come from the signed mail they've sent, and from the Keychain.
 - *PGP* with OpenPGP.js: your key generated or imported, kept encrypted like the passwords; recipients' keys from the Autocrypt headers of mail they've sent, their domain's Web Key Directory, and keys.openpgp.org when you ask. PGP/MIME to send; inline PGP read, never written.
 
@@ -85,7 +85,7 @@ Mail, calendars, people, tasks and accounts are all done, in October 2026.
 
 - **Reminders' repeating rules** ("Repeating tasks keep their whole rule"). `native/reminders.swift` now reads and writes
   a rule's weekdays with their week numbers, days of the month, months, BYSETPOS and its end (UNTIL or COUNT), and
-  drops WKST, which EventKit takes none of. It builds, but has only met `test/fake-reminders.js`, never EventKit. To
+  drops WKST, which EventKit takes none of. It builds, but has only met `test/fake-reminders.ts`, never EventKit. To
   check: in a list of test reminders, make "every Mon, Wed, Fri", "every weekday", "monthly on the last day" and one
   ending after 5 times; tick each off in Dispatch, and see that Reminders' next one keeps its rule, and that Reminders
   shows the rule Dispatch wrote for one made in Dispatch.
@@ -94,7 +94,7 @@ Mail, calendars, people, tasks and accounts are all done, in October 2026.
   about skipped occurrences, trusting Outlook to keep them, but nobody has seen what Outlook does with them when the
   whole series moves to another day. To check: in a test Outlook calendar, delete one occurrence of a weekly series,
   move the series a day later with All events, and see whether the deleted one stays gone (on its new day) or comes
-  back. If it comes back, Dispatch should delete it again after the move (`mscal.js`, `update`).
+  back. If it comes back, Dispatch should delete it again after the move (`mscal.ts`, `update`).
 
 ## Dispatch on the phone
 
@@ -116,11 +116,11 @@ Done, the summaries and dictation stay at the desk, and the phone's own mail app
 
 - *Capacitor*, keeping React and the web view: HTML mail renders there anyway, and what doesn't touch the screen or
   Node moves as it is, with its tests (`threads.ts`, `quotes.ts`, `markdown.ts`, `searches.ts`, `times.ts`, `dark.ts`,
-  `i18n.ts` and the German, `query.js`, `format.js`, `phishing.js`). `App.tsx` and `styles.css`, made for keys and
+  `i18n.ts` and the German, `query.ts`, `format.ts`, `phishing.ts`). `App.tsx` and `styles.css`, made for keys and
   wide windows, don't: the phone gets a shell of its own.
 - *The server can't come along*: it needs Node, `node:sqlite`, Express and sockets held open, and iOS stops an app in
   the background. On the phone: IMAP and SMTP over a native socket plugin, the cache and its search on a SQLite plugin,
-  sync and the outbox as `cache.js`, `sync.js` and `outbox.js` do them, secrets in the Keychain, Google and Microsoft
+  sync and the outbox as `cache.ts`, `sync.ts` and `outbox.ts` do them, secrets in the Keychain, Google and Microsoft
   signed in through the system browser.
 - *A Dispatch service in the cloud* for what has to run while the phone sleeps (below).
 
@@ -176,8 +176,8 @@ isn't a fit for serverless: IDLE needs a connection that stays open, though send
   mute and filters running with every device asleep, and the settings kept in step between devices. Self-hosting the
   same service from a Docker image stays possible for people who want it for nothing and run it themselves; it keeps
   the paid plan honest, and answers anyone who won't hand over their passwords.
-- *Done, self-hosted:* the image (`Dockerfile`, `compose.yaml`, `server/standalone.js`, 57 MB) runs the whole server,
-  and a Mac links to it in Settings → Dispatch server (`server/link.js`): it hands over the accounts with their
+- *Done, self-hosted:* the image (`Dockerfile`, `compose.yaml`, `server/standalone.ts`, 57 MB) runs the whole server,
+  and a Mac links to it in Settings → Dispatch server (`server/link.ts`): it hands over the accounts with their
   secrets, Google's and Microsoft's included, the filters, muted conversations and jobs, which the server then runs; the
   Mac keeps its own copy for reading and search. Left: settings and the rest of the table above kept in step, the
   woken order (`woken.json`) shown on the Mac, push to the phone, and the hosted, paid service on the same code.

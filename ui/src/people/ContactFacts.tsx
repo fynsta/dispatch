@@ -1,5 +1,5 @@
 import { Cake, Globe, MapPin, NotebookText, Phone } from 'lucide-react'
-import { birthdayParts, KIND_NAMES, nextBirthday, placeLines, placeText, siteLink, type ContactDetails } from '../../../server/contacts/details.js'
+import { birthdayParts, KIND_NAMES, nextBirthday, placeLines, placeText, siteLink, type ContactDetails } from '../../../server/contacts/details.ts'
 import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { mac } from '../platform'

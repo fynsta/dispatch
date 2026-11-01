@@ -1,4 +1,4 @@
-import { fold } from '../../../server/fold.js'
+import { fold } from '../../../server/fold.ts'
 import { call, type Draft, type Saved, type Snippet, type Template, type TemplateInfo } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { signatureOf, swapSignature, withFirstName } from './drafts'

@@ -1,9 +1,9 @@
 /*
  * Find and replace in the composer's text, as it shows, and find in the conversation read: where what is looked for is, and the
  * edit that replaces it. Case is ignored unless asked for, and so are accents and the like ("strasse" finds Straße, "e" finds
- * "é"; see server/fold.js); asked to match case, a letter is only itself.
+ * "é"; see server/fold.ts); asked to match case, a letter is only itself.
  */
-import { foldMap, variants } from '../../../server/fold.js'
+import { foldMap, variants } from '../../../server/fold.ts'
 import type { Edit } from './rich'
 
 export type Match = [start: number, end: number]

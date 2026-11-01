@@ -15,7 +15,7 @@ const sentAlone = new Set<string>()
 
 /**
  * Where a message asks to know it was opened: a line saying who asks, with Send receipt and Don’t send; either way it
- * isn't asked again (see server/mail/receipts.js). With receipts set to Always, one the server says may go without asking
+ * isn't asked again (see server/mail/receipts.ts). With receipts set to Always, one the server says may go without asking
  * (`auto`) is sent as it shows. Once sent, the line says so.
  */
 export function ReceiptAsk({ summary, message }: { summary: Summary; message: Message }) {

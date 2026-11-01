@@ -3,7 +3,7 @@ import { call, type Summary } from '../api'
 
 /**
  * Handoff, on a Mac: the conversation read in the window in front is offered to the user's other devices, by its newest
- * message (server/handoff.js); reading none, nothing is. `conversation` undefined, where there is no Handoff, says nothing.
+ * message (server/handoff.ts); reading none, nothing is. `conversation` undefined, where there is no Handoff, says nothing.
  */
 export function useHandoff(conversation: Summary[] | null | undefined) {
   const on = conversation !== undefined

@@ -4,7 +4,7 @@ import type { Account } from '../api'
 import { t } from '../i18n'
 
 /*
- * Save to contacts asks here for what the account hasn't allowed yet (see server/contacts/save-contact.js): signing in to Google or
+ * Save to contacts asks here for what the account hasn't allowed yet (see server/contacts/save-contact.ts): signing in to Google or
  * Microsoft again for the `save-contacts` permission, after which it saves them. Esc leaves it.
  */
 export function SaveContactAccess({ account, name, error, onAllowed, onClose }: { account: Account; name: string; error: string; onAllowed: () => void; onClose: () => void }) {

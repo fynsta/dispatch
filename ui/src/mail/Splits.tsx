@@ -116,7 +116,7 @@ type TabsProps = {
 }
 
 /**
- * The splits of an inbox above its list (server/mail/splits.js): Inbox, what none of them finds, then each saved search that
+ * The splits of an inbox above its list (server/mail/splits.ts): Inbox, what none of them finds, then each saved search that
  * splits it, in order, with what is unread in it; and + to split off another search.
  */
 export function SplitTabs({ splits, current, unread, keyOf, onPick, onAdd }: TabsProps) {

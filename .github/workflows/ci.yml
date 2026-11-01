@@ -4,7 +4,7 @@ name: CI
 # which each run keeps for a week. The Mac app is built and tested on the Mac (scripts/package.sh).
 #
 # A tag `v0.3.0` (the version in package.json) also makes a GitHub release of them, with the latest*.yml files the
-# installed apps look for to update themselves (server/updates.js).
+# installed apps look for to update themselves (server/updates.ts).
 on:
   push:
     tags: ['v*']

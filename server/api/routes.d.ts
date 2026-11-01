@@ -2,7 +2,7 @@
  * What the API's routes are given and answer, written once, for the server and the window. Each area's file in this folder
  * lists its routes, by method and path as the server has them ('PATCH /api/tasks/:id'), with what each is given in its
  * body or its query and what it answers. The server's route files take `app` as that area's `App`, which checks what
- * they read and answer (scripts/check-api.mjs, in npm run typecheck); the window calls them by the same name with
+ * they read and answer (npm run typecheck); the window calls them by the same name with
  * `call` (ui/src/api.ts), which checks what it sends and types what comes back.
  */
 import type { Routes as Accounts } from './accounts.js'
@@ -47,8 +47,8 @@ type Of<R, M extends Method, P> = R[`${M} ${P & string}` & keyof R] extends infe
 /** A request, as a route's handler reads it. */
 export type Req<P, T extends Route> = {
   params: Params<P>
-  body: T extends { body: infer B } ? B : Record<string, never>
-  query: T extends { query: infer Q } ? Q : Record<string, never>
+  body: [T] extends [never] ? any : T extends { body: infer B } ? B : Record<string, never>
+  query: [T] extends [never] ? any : T extends { query: infer Q } ? Q : Record<string, never>
   [more: string]: any
 }
 /**
@@ -59,6 +59,7 @@ export type Req<P, T extends Route> = {
 export type Res<A, L = never> = {
   json(answer: A extends Elsewhere ? unknown : A): any
   status(code: number): Res<any>
+  write(chunk: string | Uint8Array): unknown
   __lines?: L
   [more: string]: any
 }

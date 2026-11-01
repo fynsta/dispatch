@@ -1,10 +1,10 @@
 # Calendar
 
-A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](../server/calendar/events.js) writes iCalendar for CalDAV; [gcal.js](../server/calendar/gcal.js) and [mscal.js](../server/calendar/mscal.js) write through their APIs. It builds on what is already here: [invite.js](../server/calendar/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](../server/feeds/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](../server/accounts/oauth.js) already gets tokens for further scopes; and [pictures.js](../server/contacts/pictures.js) shows how to do without a scope Microsoft refuses.
+A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](../server/calendar/events.ts) writes iCalendar for CalDAV; [gcal.js](../server/calendar/gcal.ts) and [mscal.js](../server/calendar/mscal.ts) write through their APIs. It builds on what is already here: [invite.js](../server/calendar/invite.ts) parses iCalendar, including the time zones Outlook defines itself; [feeds.ts](../server/feeds/feeds.ts) shows how a second local store and a background fetcher fit in; [oauth.js](../server/accounts/oauth.ts) already gets tokens for further scopes; and [pictures.js](../server/contacts/pictures.ts) shows how to do without a scope Microsoft refuses.
 
 ## Where events come from
 
-Each source of calendars is a small provider module with one shape, as [sources.js](../server/mail/sources.js) has for mail and feeds:
+Each source of calendars is a small provider module with one shape, as [sources.js](../server/mail/sources.ts) has for mail and feeds:
 
 ```
 { calendars(), changes(calendarId, cursor) → { upserts, deletes, cursor },
@@ -15,7 +15,7 @@ Each source of calendars is a small provider module with one shape, as [sources.
 |---|---|---|---|
 | Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for at sign-in with all the others, on one consent page; an account added before offers to sign in again |
 | Microsoft | Graph `calendarView/delta` | delta link | `Calendars.ReadWrite`, kept apart from mail as `ProfilePhoto.Read.All` is, so mail never waits on it: a token of its own, from a sign-in that asks for it once calendars are wanted |
-| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](../server/accounts/discover.js) |
+| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.ts`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](../server/accounts/discover.ts) |
 | Subscriptions (`webcal://`, `.ics` addresses) | HTTP GET with ETag, as feeds are | The whole file | None |
 
 What that means for the order of work:
@@ -32,23 +32,23 @@ A copy, as the mail cache is: the servers have the events, so it can be built ag
 - `occurrences`: `(calendar, event, instance_key, start_utc, end_utc, all_day)`, by start. The UI reads only these.
 - An FTS table over title, location and description, so search finds events too.
 
-**Repeating events.** Google (`singleEvents`) and Graph (`calendarView`) list each occurrence themselves. For CalDAV and subscriptions, a new `server/calendar/recur.js` works them out from `RRULE`, `RDATE`, `EXDATE` and the occurrences a `RECURRENCE-ID` changes: DAILY, WEEKLY, MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS. It fills six months back to eighteen ahead, and further when the view goes past that. It is written here rather than taken from a package, as the feed and invitation parsers are, and tested against RFC 5545's examples.
+**Repeating events.** Google (`singleEvents`) and Graph (`calendarView`) list each occurrence themselves. For CalDAV and subscriptions, a new `server/calendar/recur.ts` works them out from `RRULE`, `RDATE`, `EXDATE` and the occurrences a `RECURRENCE-ID` changes: DAILY, WEEKLY, MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS. It fills six months back to eighteen ahead, and further when the view goes past that. It is written here rather than taken from a package, as the feed and invitation parsers are, and tested against RFC 5545's examples.
 
-**One parser.** `components()`, `time()` and the time zone rules move from `invite.js` to `ical.js`, which invitations, subscriptions and CalDAV share.
+**One parser.** `components()`, `time()` and the time zone rules move from `invite.ts` to `ical.ts`, which invitations, subscriptions and CalDAV share.
 
 **Times** are kept as UTC instants with the zone they were given in; all-day events as dates. They show in this Mac's zone, and the editor names the event's own zone when it is another.
 
 **Sync** runs at start, every five minutes, and at once when IDLE brings in an invitation, so the event is there as soon as the mail.
 
 **Writing** changes the copy first, as the source will have it, and goes to the source behind, from a queue
-([writing.js](../server/calendar/writing.js), see [COPY-FIRST.md](COPY-FIRST.md)); once the queue is done the calendar
+([writing.ts](../server/calendar/writing.ts), see [COPY-FIRST.md](COPY-FIRST.md)); once the queue is done the calendar
 is fetched again, which brings back what the source made of it. A change to an occurrence of a repeating event is, for CalDAV, a VEVENT with its RECURRENCE-ID; for Google, a change to the instance (`<id>_<start>`); for Graph, to the occurrence, whose series `X-DISPATCH-SERIES` names. Changing all of them moves the event's own start by as much as the occurrence moved. Changing one and those after it splits the series, as Google and Outlook do: its rule ends before that occurrence (an UNTIL, or Graph's range ending the day before), and a new event repeats from it on with what is left of a COUNT, taking the occurrences changed apart and left out after it (for CalDAV; Google and Graph keep their own); deleting them only ends the rule. From the first occurrence, it is all of them.
 
-**Rules** are an RRULE's value, which a draft carries as `repeat` (`events.js` `ruleOf`, null to stop repeating), its UNTIL written as the event's start gives times (`untilFor`). Google takes it as it is; Graph as a pattern and a range (`mscal.js` `recurrenceOf`), and gives its series' back (`ruleFrom`), which each occurrence keeps as `X-DISPATCH-RRULE` so the editor can show it. A CalDAV PUT carries the ETag it was read with, so a change made elsewhere meanwhile is refused rather than lost.
+**Rules** are an RRULE's value, which a draft carries as `repeat` (`events.ts` `ruleOf`, null to stop repeating), its UNTIL written as the event's start gives times (`untilFor`). Google takes it as it is; Graph as a pattern and a range (`mscal.ts` `recurrenceOf`), and gives its series' back (`ruleFrom`), which each occurrence keeps as `X-DISPATCH-RRULE` so the editor can show it. A CalDAV PUT carries the ETag it was read with, so a change made elsewhere meanwhile is refused rather than lost.
 
-**Invitations** are their organizer's to change, as Google and Outlook have it: `calendars.js` refuses to change one (`mine` in `occurrences` says which are the owner's own), and to delete one unless it was called off; the UI declines it instead. One called off stays until the user deletes it, as Outlook keeps it: Graph marks it `isCancelled`, which `mscal.js` writes as `STATUS:CANCELLED`, and `recur.js` keeps a cancelled occurrence that comes without its series. Outlook's mail about it carries no invitation, only a link to the item; `calledOffAsk` in `sources.js` gives its Message-ID, title and organizer, and the reader asks `/api/called-off`. For a Microsoft account, Exchange says what the mail does and when the meeting was (`meetingmail.js`, Graph's eventMessage through `Mail.ReadBasic`), which stays with the message after the meeting is gone, and the calendar is asked only for the occurrence to remove: called off, that organizer, one of those titles, at that time, none unless exactly one fits (`cancelledIn`). Where Graph can't say, only such an occurrence makes the card. The reader asks apart from the message, whose body the UI keeps, and again as the calendars change. The store's version went to 5 to fetch every calendar again, for the cancellations Microsoft calendars left out before. Proposing another time, which Graph allows with an answer and Google's API does not, is left for later.
+**Invitations** are their organizer's to change, as Google and Outlook have it: `calendars.ts` refuses to change one (`mine` in `occurrences` says which are the owner's own), and to delete one unless it was called off; the UI declines it instead. One called off stays until the user deletes it, as Outlook keeps it: Graph marks it `isCancelled`, which `mscal.ts` writes as `STATUS:CANCELLED`, and `recur.ts` keeps a cancelled occurrence that comes without its series. Outlook's mail about it carries no invitation, only a link to the item; `calledOffAsk` in `sources.ts` gives its Message-ID, title and organizer, and the reader asks `/api/called-off`. For a Microsoft account, Exchange says what the mail does and when the meeting was (`meetingmail.ts`, Graph's eventMessage through `Mail.ReadBasic`), which stays with the message after the meeting is gone, and the calendar is asked only for the occurrence to remove: called off, that organizer, one of those titles, at that time, none unless exactly one fits (`cancelledIn`). Where Graph can't say, only such an occurrence makes the card. The reader asks apart from the message, whose body the UI keeps, and again as the calendars change. The store's version went to 5 to fetch every calendar again, for the cancellations Microsoft calendars left out before. Proposing another time, which Graph allows with an answer and Google's API does not, is left for later.
 
-**Reminders** are kept per occurrence in `calendars.db` (`remind`, ms before the start): the event's first VALARM that shows or sounds; none when Google or Graph say it has none (`X-DISPATCH-NO-ALARM`); else ten minutes for a timed event in an account's calendar, and none for a subscription's, whose feeds (holidays, timetables) rarely say. The server looks every twenty seconds for those come due and hands them to `onReminder` in main.js.
+**Reminders** are kept per occurrence in `calendars.db` (`remind`, ms before the start): the event's first VALARM that shows or sounds; none when Google or Graph say it has none (`X-DISPATCH-NO-ALARM`); else ten minutes for a timed event in an account's calendar, and none for a subscription's, whose feeds (holidays, timetables) rarely say. The server looks every twenty seconds for those come due and hands them to `onReminder` in main.ts.
 
 ## What the user sees
 
@@ -65,14 +65,14 @@ is fetched again, which brings back what the source made of it. A change to an o
 
 ## Testing
 
-- Unit tests for `recur.js` against RFC 5545's examples, and for `ical.js` reading and writing back.
-- Stand-ins for Google and Graph beside `test/fake-imap.js`.
+- Unit tests for `recur.ts` against RFC 5545's examples, and for `ical.ts` reading and writing back.
+- Stand-ins for Google and Graph beside `test/fake-imap.ts`.
 - Radicale in Docker beside Dovecot and Mailpit, in `test/servers.sh` and `scripts/demo/run.sh`.
-- A demo driver, `calendar.js`, whose seed fills Radicale as well as the inbox.
+- A demo driver, `calendar.ts`, whose seed fills Radicale as well as the inbox.
 
 ## Phases
 
-1. **Reading.** `ical.js`, `recur.js` and `calendars.db`; subscriptions and CalDAV first, since Radicale tests both on this Mac. The week, day and agenda views, the day panel, and clashes on invitations. Then Google, and Microsoft once it is allowed.
+1. **Reading.** `ical.ts`, `recur.ts` and `calendars.db`; subscriptions and CalDAV first, since Radicale tests both on this Mac. The week, day and agenda views, the day panel, and clashes on invitations. Then Google, and Microsoft once it is allowed.
 2. **Writing.** The one-line new event and the editor, moving and deleting, and answering invitations through the provider.
 3. **Guests, reminders and links.** Inviting guests by iMIP, notifications with Join, and `dispatch:` links.
 

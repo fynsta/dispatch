@@ -1,4 +1,4 @@
-import { escapeHtml as escape } from '../../../server/mail/markdown.js'
+import { escapeHtml as escape } from '../../../server/mail/markdown.ts'
 import { FEEDS, formatPerson, type Message, type Person, type Summary } from '../api'
 import { language, locale, t, tn } from '../i18n'
 import { trackersIn, withoutTrackers } from './images'

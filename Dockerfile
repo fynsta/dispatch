@@ -1,8 +1,8 @@
 # Dispatch's server on a server of its own: sync, IDLE, snooze and send later, mute and filters, and the booking pages,
-# with the UI for a browser when DISPATCH_UI=1. See server/standalone.js for what it reads from the environment, and
+# with the UI for a browser when DISPATCH_UI=1. See server/standalone.ts for what it reads from the environment, and
 # compose.yaml for running it.
 
-# The UI, and the server bundled with only the code it runs from its dependencies (server/rolldown.config.js), built
+# The UI, and the server bundled with only the code it runs from its dependencies (server/rolldown.config.ts), built
 # with the dev dependencies; Electron's own binary isn't needed for either.
 FROM node:24.22.1-alpine3.24 AS build
 WORKDIR /dispatch
@@ -12,7 +12,7 @@ RUN npm ci --ignore-scripts
 COPY vite.config.ts ./
 COPY ui ui
 COPY server server
-RUN npx vite build && npx rolldown -c server/rolldown.config.js
+RUN npx vite build && npx rolldown -c server/rolldown.config.ts
 
 # Node alone, without npm, and what the build made.
 FROM alpine:3.24

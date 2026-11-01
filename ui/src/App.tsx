@@ -6,7 +6,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { hueOf } from '../../server/colors.js'
+import { hueOf } from '../../server/colors.ts'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
 import {
@@ -614,7 +614,7 @@ function Main() {
   })
   const { showLabel, dismissWarning, goTo, openSearch, openEvent, closeSearch, short, cycleInbox } = nav
 
-  /** Runs a shortcut, by its ID in server/keys.js; returns whether it was one here. One the palette has runs as it would. */
+  /** Runs a shortcut, by its ID in server/keys.ts; returns whether it was one here. One the palette has runs as it would. */
   function runShortcut(id: string): boolean {
     return shortcut(id, {
       calendarOpen, calendarView, tasksOpen, tasksView, goTo, besideList, open, closeSearch, undoLast, answering,

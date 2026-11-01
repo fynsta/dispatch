@@ -1,6 +1,6 @@
 import { shortName, type Account, type Task, type TaskList } from '../api'
-import { listColor as colorOfList } from '../../../server/colors.js'
-import { has } from '../../../server/fold.js'
+import { listColor as colorOfList } from '../../../server/colors.ts'
+import { has } from '../../../server/fold.ts'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from '../calendar/calendar'
 import { language, locale, phrase, t, tn } from '../i18n'
 import { computer } from '../platform'
@@ -285,7 +285,7 @@ export function repeatText(rule: string, now = new Date()) {
   const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
   let monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
   // A task due on the 29th or 30th (or 29 February) repeats by the last of the days from the 28th to it, which keeps it in
-  // a month too short (server/tasks/tasks.js, anchored): that is the plain "every month" (or year) it was, said as before.
+  // a month too short (server/tasks/tasks.ts, anchored): that is the plain "every month" (or year) it was, said as before.
   const keeps = parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)
   if (keeps) monthDays = []
 

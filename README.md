@@ -3,7 +3,7 @@
 A keyboard-first mail client for the Mac, Windows and Linux, for Gmail, Microsoft 365 and any IMAP host. What it does,
 every shortcut and every command, is in the [reference](https://dispatch.fynnstarke.com/reference.html) (`site/reference/`).
 
-This README is for working on it. Electron (`main.js`) runs a local server (`server/`: [ImapFlow](https://github.com/postalsys/imapflow),
+This README is for working on it. Electron (`main.ts`) runs a local server (`server/`: [ImapFlow](https://github.com/postalsys/imapflow),
 [Nodemailer](https://nodemailer.com), [mailparser](https://github.com/nodemailer/mailparser)) behind a React UI (`ui/`).
 [MAP.md](MAP.md) lays out how the code is organised, [AGENTS.md](AGENTS.md) how to work here, and the files in `docs/`
 are designs: [CACHE.md](docs/CACHE.md) the copy of mail on the Mac, [AI.md](docs/AI.md), [CALENDAR.md](docs/CALENDAR.md),
@@ -30,7 +30,7 @@ node scripts/update-lookalike-domains.mjs
 ```
 
 Review domain additions, removals, references and conflicts before releasing. The identity seed contains Wikidata
-entity IDs; it does not invent domains from names. Exact, sourced exceptions live in `server/trust/identity-overrides.js`.
+entity IDs; it does not invent domains from names. Exact, sourced exceptions live in `server/trust/identity-overrides.ts`.
 Identity exemptions expire after 180 days; release refreshed data before then. Generated data ships with the signed
 app/release; source hashes identify inputs and do not certify ownership. There is no unsigned remote identity update.
 
@@ -150,7 +150,7 @@ CI (`.github/workflows/ci.yml`) runs the tests on Windows and Linux for every pu
 
 The offline lookalike-domain snapshot is regenerated with `node scripts/update-lookalike-domains.mjs`. The script pins
 its source revisions; update Chromium's revision there to refresh it, then review the data diff and run
-`npm test -- server/trust/domains.test.js server/trust/phishing.test.js`. The generated `server/trust/data/domain-data.js` carries the source
+`npm test -- server/trust/domains.test.ts server/trust/phishing.test.ts`. The generated `server/trust/data/domain-data.js` carries the source
 URLs, input hashes and licenses into desktop packages and the server bundle. Chromium's list is a popularity list,
 not evidence of ownership or safe mail. Related Website Sets stopped accepting submissions in 2025; that frozen
 snapshot only avoids mismatches between explicitly listed sites. Neither list bypasses authentication failures.
@@ -192,7 +192,7 @@ their how-tos.
 ## Release
 
 Raise `version` in `package.json`, commit, and push a tag `v<version>`, such as `v0.3.0`. CI makes a GitHub release of
-the installers with the `latest*.yml` files installed apps update from (`server/updates.js`); the repository has to be
+the installers with the `latest*.yml` files installed apps update from (`server/updates.ts`); the repository has to be
 public for them to find it. A Mac build can't update itself until it is signed with a Developer ID and notarized.
 
 The website is `site/`; pushing it to `main` deploys it.

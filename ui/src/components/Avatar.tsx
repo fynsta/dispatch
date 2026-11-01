@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { hueFor, initialsOf } from '../../../server/colors.js'
+import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { displayName, pictureUrl, type Person } from '../api'
 
 // Addresses the server had no picture for, and when: most people have none, and every list that shows them would ask again.

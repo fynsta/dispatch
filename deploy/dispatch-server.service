@@ -15,7 +15,7 @@ WorkingDirectory=/opt/dispatch-server
 # It takes nginx's word for who asks (DISPATCH_TRUST_PROXY), which the booking pages' limits go by.
 # Snooze, send later and the mornings' tasks keep TZ. DISPATCH_UI=1 would serve the UI for a browser too.
 Environment=NODE_ENV=production DISPATCH_DATA=/var/lib/dispatch DISPATCH_KEY_FILE=/etc/dispatch/dispatch.key DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=4517 DISPATCH_TRUST_PROXY=loopback TZ=Europe/Berlin
-ExecStart=/usr/bin/node server/standalone.js
+ExecStart=/usr/bin/node server/standalone.ts
 Restart=on-failure
 RestartSec=5
 MemoryHigh=300M

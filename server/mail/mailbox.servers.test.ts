@@ -1,0 +1,135 @@
+// Filters and the auto-reply against Dovecot: kept in a Sieve script through ManageSieve and run by Dovecot on delivery,
+// or, for a host without Sieve, kept and run by Dispatch.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { saveAccount } from '../accounts/accounts.ts'
+import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.ts'
+import { settled } from '../contacts/writing.ts'
+import { block, unblock } from './block.ts'
+import * as mail from './mail.ts'
+import * as mailbox from './mailbox.ts'
+import * as rules from './rules.ts'
+import * as sieve from './sieve.ts'
+
+let account
+let client
+
+/** The messages in a folder, as subject and flags. */
+async function inFolder(path) {
+  const lock = await client.getMailboxLock(path)
+  try {
+    return (await client.fetchAll('1:*', { envelope: true, flags: true }).catch(() => [])).map((m) => ({ subject: m.envelope.subject, flags: [...m.flags].sort() }))
+  } finally {
+    lock.release()
+  }
+}
+
+beforeAll(async () => {
+  await serversReady()
+  account = saveAccount({ ...testAccount(), sieve: SIEVE })
+  client = await seeder(account)
+  await client.mailboxCreate('Receipts')
+})
+
+afterAll(async () => {
+  await client?.logout()
+  await mail.forget(account.id)
+})
+
+describe('Sieve on Dovecot', () => {
+  it('finds what the host’s Sieve can do', async () => {
+    expect(await mailbox.capabilities(account)).toEqual({
+      autoReply: { where: 'sieve', audiences: ['all', 'organisation'], schedule: true },
+      filters: { where: 'sieve', when: ['from', 'to', 'subject', 'words', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
+    })
+  })
+
+  it('keeps the script that was active before running, beside Dispatch’s', async () => {
+    await sieve.putActive(account, 'mine', () => 'require "imap4flags";\nif header :contains "subject" "Flag me" { addflag "\\\\Flagged"; }\n')
+    const { rules: saved } = await mailbox.saveFilter(account, { when: { from: 'shop.example' }, then: { folder: 'Receipts', read: true } })
+    expect(saved).toEqual([{ id: expect.any(String), when: { from: 'shop.example' }, then: { folder: 'Receipts', read: true } }])
+    expect(await sieve.scripts(account)).toEqual(expect.arrayContaining([{ name: 'dispatch', active: true }, { name: 'mine', active: false }]))
+
+    await deliver(account, raw({ from: 'Shop <orders@shop.example>', to: account.email, subject: 'Your receipt' }))
+    await deliver(account, raw({ from: 'Ben <ben@example.com>', to: account.email, subject: 'Flag me please' }))
+    await eventually(async () => (await inFolder('Receipts')).length === 1)
+    expect(await inFolder('Receipts')).toEqual([{ subject: 'Your receipt', flags: ['\\Seen'] }])
+    expect(await inFolder('INBOX')).toEqual([{ subject: 'Flag me please', flags: ['\\Flagged'] }])
+  })
+
+  it('changes and deletes a filter, and reads them back from the script', async () => {
+    const [rule] = (await mailbox.filters(account)).rules
+    await mailbox.saveFilter(account, { when: { subject: 'Invoice', attachment: true }, then: { archive: true, star: true } }, rule.id)
+    expect((await mailbox.filters(account)).rules).toEqual([{ id: rule.id, when: { subject: 'Invoice', attachment: true }, then: { archive: true, star: true } }])
+    expect((await mailbox.deleteFilter(account, rule.id)).rules).toEqual([])
+  })
+
+  it('sets the auto-reply, which the server checks and keeps', async () => {
+    const reply = { enabled: true, subject: 'Away', text: 'Back on **Monday**.\nUntil then, ask "Ben".', start: '2026-10-24', end: '2026-11-01', audience: 'all' }
+    expect((await mailbox.setAutoReply(account, reply)).value).toEqual(reply)
+    const script = await sieve.script(account, 'dispatch')
+    expect(script).toContain('vacation :days 4 :subject "Away"')
+    expect(script).toContain('include :personal "mine";')
+    expect((await mailbox.setAutoReply(account, { ...reply, enabled: false })).value.enabled).toBe(false)
+    expect(await sieve.script(account, 'dispatch')).not.toContain('vacation :days')
+  })
+
+  it('blocks senders exactly in one filter, to Spam, not others whose addresses have theirs in them, and unblocks them', async () => {
+    expect(block('Anne@Company.com')).toEqual({ blocked: true })
+    block('ben@company.com')
+    await settled()
+    expect(await sieve.script(account, 'dispatch')).toContain('address :all :is "from" ["anne@company.com", "ben@company.com"]')
+    // Blocking's filter is listed as who is blocked, not among the user's own.
+    expect((await mailbox.filters(account)).rules.filter((r) => r.then.trash)).toEqual([])
+    await deliver(account, raw({ from: 'Anne <ANNE@company.com>', to: account.email, subject: 'From Anne' }))
+    await deliver(account, raw({ from: 'Ben <ben@company.com>', to: account.email, subject: 'From Ben' }))
+    await deliver(account, raw({ from: 'Marianne <marianne@company.com>', to: account.email, subject: 'From Marianne' }))
+    await deliver(account, raw({ from: 'Anne <anne@company.com.au>', to: account.email, subject: 'From Australia' }))
+    await eventually(async () => (await inFolder('Junk')).length === 2 && (await inFolder('INBOX')).length === 3)
+    expect((await inFolder('Junk')).map((m) => [m.subject, m.flags]).sort()).toEqual([['From Anne', ['\\Seen']], ['From Ben', ['\\Seen']]])
+    expect((await inFolder('INBOX')).map((m) => m.subject)).toEqual(expect.arrayContaining(['From Marianne', 'From Australia']))
+
+    unblock('anne@company.com')
+    unblock('ben@company.com')
+    await settled()
+    expect(await sieve.script(account, 'dispatch')).not.toContain('company.com')
+  })
+
+  it('says why the server refuses a script', async () => {
+    await expect(sieve.putActive(account, 'broken', () => 'if nonsense {')).rejects.toThrow(/error/i)
+  })
+})
+
+describe('filters Dispatch runs, for a host without Sieve', () => {
+  let other
+  let otherClient
+
+  beforeAll(async () => {
+    // Nothing takes Sieve scripts on this port.
+    other = saveAccount({ ...testAccount(), sieve: { host: 'localhost', port: 1 } })
+    otherClient = await seeder(other)
+    await otherClient.mailboxCreate('Receipts')
+  })
+
+  afterAll(async () => {
+    await otherClient?.logout()
+    await mail.forget(other.id)
+  })
+
+  it('runs them on what came while Dispatch was closed, from where they last ran', async () => {
+    expect((await mailbox.capabilities(other)).filters.where).toBe('dispatch')
+    await mailbox.saveFilter(other, { when: { from: 'shop.example' }, then: { folder: 'Receipts', star: true } })
+    await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'Before' }), [])
+    // The first time, they start from what arrives next.
+    expect(await rules.sweep(other)).toBe(0)
+    await otherClient.append('INBOX', raw({ from: 'orders@shop.example', to: other.email, subject: 'After' }), [])
+    await otherClient.append('INBOX', raw({ from: 'ben@example.com', to: other.email, subject: 'Hello' }), [])
+    expect(await rules.sweep(other)).toBe(1)
+    expect(await rules.sweep(other)).toBe(0)
+    const lock = await otherClient.getMailboxLock('Receipts')
+    try {
+      expect((await otherClient.fetchAll('1:*', { envelope: true, flags: true })).map((m) => [m.envelope.subject, [...m.flags]])).toEqual([['After', ['\\Flagged']]])
+    } finally {
+      lock.release()
+    }
+  })
+})

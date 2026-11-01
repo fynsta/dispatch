@@ -11,7 +11,7 @@
  * A name that starts with all that is typed comes first, the name itself before a longer one.
  */
 
-import { fold, variants } from '../../server/fold.js'
+import { fold, variants } from '../../server/fold.ts'
 
 /** Words that mean the same to someone looking for a command, in English and German. A word typed finds the others. */
 export const WORDS: string[][] = [
@@ -68,7 +68,7 @@ export const WORDS: string[][] = [
   ['encryption', 'encrypt', 'encrypted', 'verschlüsselung', 'verschlüsseln', 'verschlüsselt'],
 ]
 
-/** Lower case, without accents, as words are compared: "Löschen" is "loschen", "Straße" "strasse" (see server/fold.js). */
+/** Lower case, without accents, as words are compared: "Löschen" is "loschen", "Straße" "strasse" (see server/fold.ts). */
 export const plain = (s: string) => fold(s)
 
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)

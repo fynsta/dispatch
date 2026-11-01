@@ -5,17 +5,19 @@ or component by name. A new area or a folder that moves updates this map in the 
 
 ## The three parts
 
-- `main.js`: the Electron app: windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
-  `menu.js` the menu bar and the keys it takes, `notify.js` the notifications of mail, events, tasks and alerts, and
-  `icons.js` their icons (someone's picture or initials, an event's day, a task's tick),
-  `print.js` printing and PDFs. The keyboard shortcuts, which the menu and the window both run, are listed once in
-  `server/keys.js`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
-- `server/`: the local HTTP server (`index.js`, `startServer`), which holds the accounts, talks to the mail, calendar
+- `main.ts`: the Electron app: windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
+  `menu.ts` the menu bar and the keys it takes, `notify.ts` the notifications of mail, events, tasks and alerts, and
+  `icons.ts` their icons (someone's picture or initials, an event's day, a task's tick),
+  `print.ts` printing and PDFs, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
+  with `server/remote.ts` carrying calls between the two, each of which then answers with a promise). The keyboard shortcuts, which the menu and the window both run, are listed once in
+  `server/keys.ts`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
+- `server/`: the local HTTP server (`index.ts`, `startServer`), which holds the accounts, talks to the mail, calendar
   and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. What the API carries is
   typed once, for both: the events in `events.d.ts`, and each area's routes, what they are given and answer, in
-  `api/<area>.d.ts` (`api/routes.d.ts` says how); `scripts/check-api.mjs`, in `npm run typecheck`, checks the server's
-  side. `standalone.js` runs the same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It
-  imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.js`).
+  `api/<area>.d.ts` (`api/routes.d.ts` says how). The server and the Electron app are TypeScript that
+  Node runs as it is, stripping the types (`tsconfig.json` allows only what strips away); `npm run typecheck` checks them
+  in strict mode, what they send against those types too. `standalone.ts` runs the same server on a server of its own (`Dockerfile`, `compose.yaml`, `deploy/`). It
+  imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.ts`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
   but `api.ts`, `styles` and `locales`. The hooks read what they share from the providers `data.tsx` (what the server
@@ -38,39 +40,43 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
   the sidebar and toolbar. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
-  and the one card of `Booked.tsx`. `flightChanges.js` says what became of a message's flights as later mail says
-  (moved, renumbered, cancelled), from what each message says of flights, kept with the copy of mail by
-  `cacheFlights.js`. `booked.js` goes the other way: the mail
+  and the one card of `Booked.tsx`. `booked.ts` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
-  message booked which event is kept once found, in `calendar/links.js`, with a stay's times to check in and out, which
+  message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
-  `languages.js` detects the mail's languages and selects the fallback patterns in `vocabulary.js`; `dates.js` supplies
-  locale month names. `quoting.js` shares quote boundaries between the reader, drafts and AI; `forwarded.js` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.js` what an
+  `languages.ts` detects the mail's languages and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies
+  locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.ts` what an
   address is, for the server and every field in the window that takes one.
-- `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.js`, `itineraries.js`
-  and `passes.js` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
-  (`scripts/update-flight-data.mjs`); `hotels.js` hotel stays, `trains.js` trains, `reservations.js` tables, tickets and
-  appointments, with what reading them shares in `bookings.js`. `markup.js` reads the schema.org items all of them find.
+- `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.ts`, `itineraries.ts`
+  and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
+  (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains, `reservations.ts` tables, tickets and
+  appointments, with what reading them shares in `bookings.ts`. `markup.ts` reads the schema.org items all of them find. `flightChanges.ts` says what became of a message's flights as later mail says (moved, renumbered, cancelled), from
+  what each message says of flights, kept with the copy of mail by `mail/cacheFlights.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
-- `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.js` when an event's guests are
-  busy, which the editor shows in `GuestTimes.tsx`; `writing.js` changes events in the copy
-  first and queues them for their server, `reading.js` reads an event, its meeting link and search from it; `rrule.js`
+- `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.ts` when an event's guests are
+  busy, which the editor shows in `GuestTimes.tsx`; `calendars.ts` is the area's API, which fetches the calendars and
+  answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
+  their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
+  first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
   reads a repeat rule into its parts and writes it back, for the server and the UI alike; `data/` holds Outlook's Windows zone names in IANA's
-  (`scripts/update-windows-zones.mjs`). `birthdays.js` is the Birthdays calendar, made from the contacts' birthdays as
-  a source beside accounts and subscriptions. `invite.js` reads and writes what mail carries of invitations (iMIP), and
-  `proposals.js` what became of a guest's proposal of another time, and the free times to propose (with booking's
-  `availability.js`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
+  (`scripts/update-windows-zones.mjs`). `birthdays.ts` is the Birthdays calendar, made from the contacts' birthdays as
+  a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP), and
+  `proposals.ts` what became of a guest's proposal of another time, and the free times to propose (with booking's
+  `availability.ts`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
-- `tasks/`: tasks, their providers and Apple's Reminders; `syncing.js` keeps the accounts' lists in step, `waiting.js`
-  queues changes for their servers, `files.js` holds a task's files.
-- `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.js` queues
-  blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.js` says who
-  someone is and whom you owe an answer; `save-contact.js` writes contacts and Google's labels, `vcard.js` CardDAV's
-  cards. `details.js` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
-  its rules, for the server and the UI alike; `contactfields.js` reads and writes them as Google and Outlook keep them.
+- `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` is the area's face and writes tasks, below it
+  `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in, `fetching.ts` takes an
+  account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
+  the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due, and `syncing.ts` does what waits
+  and fetches, when due or at once.
+- `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
+  blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.ts` says who
+  someone is and whom you owe an answer; `save-contact.ts` writes contacts and Google's labels, `vcard.ts` CardDAV's
+  cards. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
+  its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them.
   In the UI, `app/usePeople.tsx` holds People's state and keys, `app/useGroups.ts` what changes groups, and `people/` the
   list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, and `ContactFacts.tsx`, the details in the panel).
@@ -84,37 +90,37 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips, date and time pickers,
   avatars, and the switches and choices settings are made of (`Controls.tsx`).
 
-What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.js`, which opens
-every SQLite file and brings it to its version, and `server/files.js`, which reads and writes the app data's JSON files
-(`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.js` the settings, `secrets.js` the
-passwords and keys, `accounts/accounts.js` the accounts, `mail/mute.js` the muted conversations, and so on. What a module
-keeps by an account's ID goes when the account does through `forget.js`'s `onForget`. `server/queue.js` is the one queue every area's copy-first changes wait
-in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.js` starts every
+What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
+every SQLite file and brings it to its version, and `server/files.ts`, which reads and writes the app data's JSON files
+(`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
+passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
+keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`. `server/queue.ts` is the one queue every area's copy-first changes wait
+in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.ts` starts every
 loop that runs while the server does (`every`, and `retrying` for one that waits longer each time), so closing it is one
 `stopAll`; use it in place of `setInterval` or a chain of `setTimeout`s.
-`server/arrivals.js` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
+`server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
 The rest of the top of `server/`, by what it is for:
 
-- `link.js` (with `routes/link.js` and `routes/later.js`): this Mac linked to a Dispatch server of its own, which runs
-  the snoozes, sends and reminders while the Mac sleeps; `sealing.js` keeps that server's secrets.
-- On the Mac: `handoff.js` (Handoff), `spotlight.js` (mail in Spotlight), `shortcuts.js` (what Shortcuts actions
-  read), `reminding.js` (events' reminders), `notifications.js` and `notified.js` (which mail notifies, and taking
-  those notifications back), `tones.js` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.js` (updating on Windows and Linux), `report.js` (Report a Bug).
-- What every area uses: `words.js` (the server's own text, with `system.js` for "this Mac"), `colors.js` (the colors
-  of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.js` (WebDAV for
-  CalDAV and CardDAV), `reach.js` (which accounts' servers can't be reached now), `public-only.js` (addresses from mail or a site reach only the internet), `settings-file.js`
-  (settings exported to another Mac), `stalls.js` (what held the main process up), `log.js`.
+- `link.ts` (with `routes/link.ts` and `routes/later.ts`): this Mac linked to a Dispatch server of its own, which runs
+  the snoozes, sends and reminders while the Mac sleeps; `sealing.ts` keeps that server's secrets.
+- On the Mac: `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
+  read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
+  those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
+- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `colors.ts` (the colors
+  of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for
+  CalDAV and CardDAV), `reach.ts` (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
+  (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.
 
 ## Tests
 
-Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
-The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.js`, the Electron app's
-`main.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker), and
+Every module has its test beside it (`x.test.ts`, `X.test.tsx`; `x.servers.test.ts` against Dovecot and Mailpit).
+The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.ts`, the Electron app's
+`main.test.ts`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.ts`, `servers.sh` for Docker), and
 `flights/` and `hotels/`, real travel mail made anonymous, with the flights or stays each must read
-(`server/bookings/flights.mails.test.js`, `hotels.mails.test.js`), `trains/`, `restaurants/`, `tickets/` and
-`appointments/`, mail laid out as their senders lay it out, with what each must read (`trains.mails.test.js`,
-`reservations.mails.test.js`), and `codes/`, real mail with the one-time code it brings
-or none (`server/mail/codes.mails.test.js`). `scripts/mail-fixtures.mjs` makes such fixtures from a copy of the cache.
+(`server/bookings/flights.mails.test.ts`, `hotels.mails.test.ts`), `trains/`, `restaurants/`, `tickets/` and
+`appointments/`, mail laid out as their senders lay it out, with what each must read (`trains.mails.test.ts`,
+`reservations.mails.test.ts`), and `codes/`, real mail with the one-time code it brings
+or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes such fixtures from a copy of the cache.
 
 ## Around the app
 
@@ -123,6 +129,6 @@ or none (`server/mail/codes.mails.test.js`). `scripts/mail-fixtures.mjs` makes s
 - `site/`: the website and the reference, deployed by `.github/workflows/deploy-site.yml`.
 - `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
-  and who imports a module's names) and `frozen-reads.mjs` (where server code may change what `files.js` read in place).
+  and who imports a module's names) and `frozen-reads.mjs` (where server code may change what `files.ts` read in place).
 - `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)); `design/`: mockups.
 - `LICENSE` (AGPL-3.0-or-later) and `NOTICE`.

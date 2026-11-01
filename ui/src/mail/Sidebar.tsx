@@ -1,6 +1,6 @@
 import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { hueOf } from '../../../server/colors.js'
+import { hueOf } from '../../../server/colors.ts'
 import { accountName, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'

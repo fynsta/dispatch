@@ -6,7 +6,7 @@ import type { App as AppOf } from './routes.js'
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {
   /** `here`: snoozed for the user alone, where others read the same mail, so not moved. */
-  snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[]; here?: true }[]
+  snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number | null; messageId: string | null }[]; here?: true }[]
   /**
    * `error` says why a message due already has not gone yet; it is tried again each minute. `soon`: sent while its
    * server could not be reached, it goes as soon as the server answers.

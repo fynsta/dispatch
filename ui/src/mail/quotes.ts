@@ -4,8 +4,8 @@
  * or below it, shows whole, and so does a forwarded message, which is what is being sent.
  */
 
-import { trimQuoteDocument } from '../../../server/mail/quoting.js'
-export { trimTextQuote } from '../../../server/mail/quoting.js'
+import { trimQuoteDocument } from '../../../server/mail/quoting.ts'
+export { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 /** HTML mail without the quote at its end, or null where it has none to hide. */
 export function trimQuote(html: string, subject = ''): string | null {

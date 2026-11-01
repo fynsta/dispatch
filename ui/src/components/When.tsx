@@ -1,6 +1,6 @@
 import { Clock } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { has } from '../../../server/fold.js'
+import { has } from '../../../server/fold.ts'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { describe, parse, type Choice } from '../times'

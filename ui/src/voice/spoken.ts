@@ -1,4 +1,4 @@
-import { fold } from '../../../server/fold.js'
+import { fold } from '../../../server/fold.ts'
 import type { VoiceLanguage } from '../api'
 
 /**

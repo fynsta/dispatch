@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useLayoutEffect } from 'react'
 import type { Account } from '../api'
-import { commanded, lookup, type Keymap, type Place } from '../../../server/keys.js'
+import { commanded, lookup, type Keymap, type Place } from '../../../server/keys.ts'
 import { asCommand, composingKey, keyOf } from '../keys'
 import type { Overlay } from './shared'
 import { useCalendar } from './useCalendar'

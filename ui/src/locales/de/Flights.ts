@@ -13,8 +13,8 @@ export default {
   'Show in calendar': 'Im Kalender zeigen',
   'Add to calendar': 'Zum Kalender hinzufügen',
   'Add {flight} to calendar': '{flight} zum Kalender hinzufügen',
-  'Cancelled': 'Annulliert',
-  'Cancelled since': 'Seitdem annulliert',
+  'Cancelled': 'Abgesagt',
+  'Cancelled since': 'Seitdem abgesagt',
   'Changed since': 'Seitdem geändert',
   'Changed from': 'Geändert gegenüber',
   // Gmail's German title, which the event is found by.

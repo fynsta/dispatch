@@ -9,7 +9,7 @@ import { titled } from '../keys'
 import { whenOf } from '../mail/searches'
 
 /*
- * The mailbox's own settings, kept with its mail (see server/mail/mailbox.js): its auto-reply, and the filters that sort new mail.
+ * The mailbox's own settings, kept with its mail (see server/mail/mailbox.ts): its auto-reply, and the filters that sort new mail.
  * Each sheet works for one account or several at once: what it offers is what all of them can do, and saving goes to each.
  * Signing in to Gmail or Outlook allows changing them; an account that may not offers to sign in again (see Access.tsx).
  */

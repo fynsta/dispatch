@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { isAddress } from '../../../server/mail/addresses.js'
+import { isAddress } from '../../../server/mail/addresses.ts'
 import { accountName, type Account, type Identity, type Settings } from '../api'
 import { phrase, t } from '../i18n'
 

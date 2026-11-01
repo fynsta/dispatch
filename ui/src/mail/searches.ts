@@ -1,5 +1,5 @@
 import { suggest } from '../compose/AddressInput'
-import { has } from '../../../server/fold.js'
+import { has } from '../../../server/fold.ts'
 import { CONTACTS, FEEDS, type Contact, type FilterWhen, type SavedSearch } from '../api'
 import { phrase } from '../i18n'
 import type { View } from './Sidebar'
@@ -11,7 +11,7 @@ export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s
 export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && view.account !== FEEDS && view.account !== CONTACTS
 
 /**
- * The splits of an inbox, in order, as server/mail/splits.js has them: the saved searches marked to split it, saved in all
+ * The splits of an inbox, in order, as server/mail/splits.ts has them: the saved searches marked to split it, saved in all
  * accounts' inbox or in this account's. All accounts' inbox shows every account's splits, each with that account's mail.
  */
 export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] =>

@@ -11,7 +11,7 @@ import {
   type ContactDetails,
   type Phone,
   type Place,
-} from '../../../server/contacts/details.js'
+} from '../../../server/contacts/details.ts'
 import { locale, t } from '../i18n'
 
 /** Edit contact's details as typed: the birthday in its parts, the year left empty where it isn't known. */

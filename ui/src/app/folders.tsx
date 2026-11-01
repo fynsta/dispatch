@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { accountName, call, FEEDS, FOLDER_COLORS, mboxUrl, type Account, type Folder, type FolderSize } from '../api'
-import { refusal } from '../../../server/mail/foldernames.js'
+import { refusal } from '../../../server/mail/foldernames.ts'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
@@ -101,7 +101,7 @@ export function folderActions({
 
   /**
    * Why the server would refuse a folder named `name` in `parent` (a path, or null for the top), said while it is typed, by
-   * the server's own rules (server/mail/foldernames.js); null if it wouldn't. The delimiter is the one the folders show,
+   * the server's own rules (server/mail/foldernames.ts); null if it wouldn't. The delimiter is the one the folders show,
    * Gmail's `/`, or else not known, and left to the server.
    */
   function folderRefuses(account: Account, name: string, parent: string | null, itself?: string) {

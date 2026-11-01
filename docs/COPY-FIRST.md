@@ -17,14 +17,14 @@ events, tasks. Some routes tell no other window at all. Found in October 2026:
   labels and folders tell no other window.
 - **Calendar**, the worst. Deleting, answering, editing, a drag in the month view or of an all-day event: the old event
   stays until the provider has it, the whole calendar is fetched again and the guests' mail has gone over SMTP, one by
-  one (`server/routes/calendar.js`). An answer from an invitation in the reader waits the same.
+  one (`server/routes/calendar.ts`). An answer from an invitation in the reader waits the same.
 - **Tasks.** Making a task or a step, moving one to another list, undoing a make or a delete: they wait for the
   provider and the list's fetch. Changing and deleting are already at once.
 - **People.** Blocking goes through every account's filters, one after the other, before the person's mail leaves the
   list; unblocking, groups and saving a contact wait too. None of them tells other windows.
 - **Accounts.** Removing one can wait for a sync that is under way.
 
-Offline, Dispatch already does it the other way round: `server/mail/outbox.js` changes the copy at once and keeps the
+Offline, Dispatch already does it the other way round: `server/mail/outbox.ts` changes the copy at once and keeps the
 action until the server answers, and tasks keep theirs in `waiting`. The design makes that the only way, online too.
 
 ## The rule
@@ -62,7 +62,7 @@ can't do it just now (`reach.passing`) is asked again a few times first, as now.
 
 ### One queue
 
-Every area does what waits through [queue.js](../server/queue.js), so the rules above are written once: a run per line
+Every area does what waits through [queue.js](../server/queue.ts), so the rules above are written once: a run per line
 (an account's mail, a calendar, an account's tasks, an account's blocks or a place's contacts), in order; a line that
 can't be reached stops, says so once and once it is back, and is tried again 30 seconds later as well as when its area
 asks (a sync, a round of fetches); a server that can't do it just now is asked again up to ten times; refusals are said
@@ -88,7 +88,7 @@ emits or is named as changing nothing a window shows (settings alone, AI, files)
 
 ## Mail
 
-`outbox.js` has every action already, with what each does to the copy: flag, move (with stand-in UIDs and Gmail's labels:
+`outbox.ts` has every action already, with what each does to the copy: flag, move (with stand-in UIDs and Gmail's labels:
 All Mail keeping a copy, Done from a label), restore, label, discard, and folders made, renamed and deleted. The change:
 
 - `now()` goes. Every action takes the path offline takes today (`cache.*`, then `keep`), and `keep` starts `flush` for
@@ -102,7 +102,7 @@ All Mail keeping a copy, Done from a label), restore, label, discard, and folder
 - **Deleting drafts** needs the draft as it was, for Undo. It is read from the copy's `source` where kept; otherwise the
   queued action reads it at the server before it deletes, and Undo, while that is waiting, calls it off instead.
 - **Moves' undo** gets stand-in UIDs where it now gets the server's. `restore` takes them already.
-- **Sending** stays as it is: it already answers at once and waits out Undo in `schedule.js`.
+- **Sending** stays as it is: it already answers at once and waits out Undo in `schedule.ts`.
 
 On Gmail the copy's model is wrong for most actions today (see Gmail, measured, below): it changes the one folder an
 action is done in, where Gmail changes the message in every folder. That is fixed first, as the first step of mail, since
@@ -122,12 +122,12 @@ copy-first shows the model's guess far more often than offline does.
 - A folder whose copy isn't complete yet, as while an account's first sync runs, is listed by the server: what waits in
   the outbox is done first, or the list would show what the user just did undone. While folders made, renamed or deleted
   wait, the folder list is the outbox's, not the server's, so a folder can be made in one just made.
-- `server/index.told.test.js` is the route test: every `POST`, `PUT`, `PATCH` and `DELETE` route of mail's three route
+- `server/index.told.test.ts` is the route test: every `POST`, `PUT`, `PATCH` and `DELETE` route of mail's three route
   files either tells the windows, checked against the event stream, or is named with why it needn't.
 
 ## Calendar
 
-Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Added, after tasks' `waiting.js`:
+Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Added, after tasks' `waiting.ts`:
 
 - **A `waiting` table** per calendar: the action (make, change, delete, answer), the event as the provider is to get it,
   and, for CalDAV, the ETag it was read with, so a change made elsewhere meanwhile is still refused rather than lost.
@@ -144,10 +144,10 @@ Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Ad
   goes from the queue.
 - **Subscriptions** stay read only, and adding one still waits for its fetch, which is what it is.
 
-**Built**, in October 2026, in [writing.js](../server/calendar/writing.js), as above, with these differences:
+**Built**, in October 2026, in [writing.ts](../server/calendar/writing.ts), as above, with these differences:
 
 - The queue is per calendar rather than per account, and its stand-ins are hrefs (`waiting:…`) rather than event IDs: the
-  copy's guess is the resource as `events.js` would write it, for Google and Microsoft too, and the fetch once the queue
+  copy's guess is the resource as `events.ts` would write it, for Google and Microsoft too, and the fetch once the queue
   is done drops the stand-ins for what the provider made. A `calendar` event names both IDs (`renamed`), and an old ID
   asked for later finds the event made.
 - What waits to change a resource is put with the ETag the change before it left, not the one it was read with, or
@@ -158,11 +158,11 @@ Calendars have a copy (`calendars.db`: `events`, `occurrences`) but no queue. Ad
   server still has. Unreachable, what waits is tried at each round of fetches, once a minute, and the notice says so.
 - Booking still waits for the event to be made, as its page gives the booker the UID; it waits on the queue.
 - An answer to an invitation in mail, not in the calendar, tells the windows too, so another window's invitation shows it.
-- [index.told.test.js](../server/index.told.test.js) checks `routes/calendar.js`'s routes as it does mail's.
+- [index.told.test.ts](../server/index.told.test.ts) checks `routes/calendar.ts`'s routes as it does mail's.
 
 ## Tasks
 
-Tasks have it already for offline (`waiting.js`: `reaching`, `wait`, `flush`, stand-in IDs and `renamed`). As mail's:
+Tasks have it already for offline (`waiting.ts`: `reaching`, `wait`, `flush`, stand-in IDs and `renamed`). As mail's:
 `reaching` stops trying the server first, and every change waits behind the answer.
 
 - Making a task or a step shows it at once with its stand-in ID.
@@ -172,7 +172,7 @@ Tasks have it already for offline (`waiting.js`: `reaching`, `wait`, `flush`, st
   is uploaded from the queue; one refused goes, with a notice. Today files don't wait at all, and say so.
 - Apple's Reminders answer at once on this Mac, and stay as they are.
 
-**Built**, in October 2026, in [waiting.js](../server/tasks/waiting.js), as above, with these differences:
+**Built**, in October 2026, in [waiting.js](../server/tasks/waiting.ts), as above, with these differences:
 
 - `reaching` no longer tries the server: it changes the copy and keeps the change, and `soon` has it done behind. The
   changes CalDAV refused at once, as one made elsewhere meanwhile (412), are refusals like any other: a notice, and the
@@ -184,7 +184,7 @@ Tasks have it already for offline (`waiting.js`: `reaching`, `wait`, `flush`, st
   (`renamed`), so the task picked stays picked.
 - Files are To Do's alone among the sources (Google's and Reminders' keep none); one taken away while it is being added
   is never added.
-- [index.told.test.js](../server/index.told.test.js) checks `routes/tasks.js`'s routes as it does mail's.
+- [index.told.test.ts](../server/index.told.test.ts) checks `routes/tasks.ts`'s routes as it does mail's.
 
 ## People
 
@@ -200,12 +200,12 @@ from the address books.
 - Each emits `people`, which windows listen to by reading the person panel, groups and address books again. Today none
   of these routes tells another window.
 
-**Built**, in October 2026, in [contacts/writing.js](../server/contacts/writing.js), as above, with these differences:
+**Built**, in October 2026, in [contacts/writing.js](../server/contacts/writing.ts), as above, with these differences:
 
 - What waits is kept on disk, as the other areas' queues are, in settings' `peopleWaiting`, rather than in memory: each
   action on a line of its own place (an account's blocks, an account's or an address book's contacts and groups), so a
-  block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.js`,
-  `save-contact.js`, `groups.js`.
+  block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.ts`,
+  `save-contact.ts`, `groups.ts`.
 - Blocked senders share one filter per account ("Blocked in Dispatch" in Outlook; Gmail takes 50 addresses a filter,
   Outlook 100, and more filters hold the rest), which a block or unblock brings to everyone blocked at the time it is
   done: one change waits per account, however many people are blocked or unblocked meanwhile, and a filter made while
@@ -224,7 +224,7 @@ from the address books.
 Removing an account answers once it is out of the settings and the windows are told (`accounts`); stopping its sync,
 logging out and dropping its copy go on behind.
 
-**Built**, in October 2026, in `forgetAccount` ([index.js](../server/index.js)), as above. What waits for the account (its
+**Built**, in October 2026, in `forgetAccount` ([index.js](../server/index.ts)), as above. What waits for the account (its
 outbox, calendars' and tasks' queues), its calendars, tasks and address books go at once with it, as they are this
 Mac's alone and quick to drop; its mail goes once its connections have closed, or a sync under way would put some back.
 Quit before that, the mail of an account no longer there goes at the next start.
@@ -237,7 +237,7 @@ setting.
 
 ## Testing
 
-Each area gets the same three tests, against its fake host (`test/fake-imap.js`, the fake calendar and task providers)
+Each area gets the same three tests, against its fake host (`test/fake-imap.ts`, the fake calendar and task providers)
 with a gate that holds the server's answer:
 
 - **at once:** with the server held, the route answers, the copy has the change, the area's event went out, and the
@@ -291,10 +291,10 @@ exclusive, and All Mail is everything not in them. So the outbox, on Gmail, shou
 leaves, and put the message in, or take it out of, each kept folder as those labels say. One function, `gmailFolders(labels,
 flags)`, then does for every action what each now does by hand, and the wrong rows above go.
 
-**Built** in [gmail-copy.js](../server/mail/gmail-copy.js): the outbox takes each Gmail message's state from its
+**Built** in [gmail-copy.js](../server/mail/gmail-copy.ts): the outbox takes each Gmail message's state from its
 copies before an action (`taken`), lets the action move its own rows as before, then brings every other copy in step
 (`changed`). An action keeps the state it took, so calling it off puts every copy back under its own UIDs (`putBack`).
-`gmail-copy.test.js` has a test for each row above. Run against the test account again, the copy matched Gmail in all 24
+`gmail-copy.test.ts` has a test for each row above. Run against the test account again, the copy matched Gmail in all 24
 cases. Three of them, labelling, first showed Gmail not labelling at all: `mail.label` meets the bug below, as Gmail
 ignores UIDs it hasn't told the connection of. With All Mail selected anew before each, they matched as well.
 

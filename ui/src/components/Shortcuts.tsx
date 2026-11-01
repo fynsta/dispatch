@@ -1,6 +1,6 @@
 import { Fragment, useContext } from 'react'
 import { phrase, t } from '../i18n'
-import type { Keymap } from '../../../server/keys.js'
+import type { Keymap } from '../../../server/keys.ts'
 import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 

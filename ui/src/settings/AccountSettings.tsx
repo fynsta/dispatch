@@ -1,7 +1,7 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
-import { COLORS, hueOf } from '../../../server/colors.js'
+import { COLORS, hueOf } from '../../../server/colors.ts'
 import { call, shortName, type Account } from '../api'
 import { Confirm } from '../components/Confirm'
 import { t } from '../i18n'

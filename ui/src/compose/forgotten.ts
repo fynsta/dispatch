@@ -1,5 +1,5 @@
-import { languagesOf, wordsFor } from '../../../server/mail/languages.js'
-import { forwardedStart } from '../../../server/mail/quoting.js'
+import { languagesOf, wordsFor } from '../../../server/mail/languages.ts'
+import { forwardedStart } from '../../../server/mail/quoting.ts'
 
 /**
  * What the user wrote themselves: the text above the signature (after `-- `) and above a forwarded message, without

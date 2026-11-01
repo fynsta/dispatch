@@ -1,13 +1,13 @@
 import { AtSign, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { isAddress } from '../../../server/mail/addresses.js'
+import { isAddress } from '../../../server/mail/addresses.ts'
 import type { Account, Notifications, Settings } from '../api'
 import { Connection, LineSwitch } from './Connections'
 import { Avatar } from '../components/Avatar'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import { mac } from '../platform'
-import { TONES, toneFile } from '../../../server/tones.js'
+import { TONES, toneFile } from '../../../server/tones.ts'
 
 /**
  * Notifications, in two parts. Mail: which new mail notifies while Dispatch is in the background, on or off, from

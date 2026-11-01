@@ -47,7 +47,7 @@ export function useTasks({
   const tasksOn = settings.tasks !== false
   const all = accounts ?? []
 
-  // The tasks a stand-in's ID became once their server made them (server/tasks/waiting.js), for the one picked to follow.
+  // The tasks a stand-in's ID became once their server made them (server/tasks/waiting.ts), for the one picked to follow.
   const [renamed, setRenamed] = useState<Record<string, string>>({})
   // Given with the tasks they name, so the one picked is never looked for before it is there.
   const refreshTasks = (moved?: Record<string, string>) =>

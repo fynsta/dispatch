@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds dispatch-speech, the helper for Apple's speech recognition (native/speech/main.swift), into native/speech/build/,
-# for Apple silicon and Intel, from macOS 12 on, with its Info.plist linked in; server/voice/voice.js finds it there, and
+# for Apple silicon and Intel, from macOS 12 on, with its Info.plist linked in; server/voice/voice.ts finds it there, and
 # scripts/package.sh puts it in the app.
 set -euo pipefail
 cd "${0:A:h}/.."

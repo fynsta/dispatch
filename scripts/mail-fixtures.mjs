@@ -19,7 +19,7 @@ import { parseHTML } from 'linkedom'
 const DROPPED = /^(?:href|src|srcset|background|action|ping|on\w+|data-[\w-]*|xmlns(?::\w+)?)$/i
 // Attributes that hold words a reader sees, swapped as the text is.
 const WORDS = /^(?:alt|title|aria-label|placeholder|value|content)$/i
-// What a parser reads of a mail: codes.js reads the first 60,000 characters of its HTML.
+// What a parser reads of a mail: codes.ts reads the first 60,000 characters of its HTML.
 const HTML = 60_000
 const TEXT = 8000
 

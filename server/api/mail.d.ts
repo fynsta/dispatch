@@ -282,7 +282,7 @@ export type Bounce = {
  * How to undo a move: the messages, now in `from`, go back to `to`. `here`: a snooze for the user alone, which moved
  * nothing, by its job's ID.
  */
-export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[]; here?: string }
+export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[]; here?: string }
 /** A message, by where it is. */
 export type Item = { accountId: string; folder: string; uid: number; messageId?: string | null }
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
@@ -290,7 +290,7 @@ export type Conversation = { items: Item[]; ids?: string[]; threadId?: string | 
 /** Where messages are moved: the account's folder with that role, or a folder by its path. */
 export type MoveTo = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string }
 /** What undoing moves brought back: each message's folder, its UID before (`was`) and its UID there now, where known. */
-export type Restored = { accountId: string; folder: string; was: number; uid?: number | null }
+export type Restored = { accountId: string; folder: string; was: number | null; uid?: number | null }
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 export type FolderSize = { folders: number; messages: number }
 /** A view's list, or a search in it: `account` a source's ID, `role` a folder's role, `split` an inbox split's ID. */

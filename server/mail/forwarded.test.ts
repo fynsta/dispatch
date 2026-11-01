@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { forwardInText, headerIn, originOf, personIn, shownFirst } from './forwarded.ts'
+
+describe('personIn', () => {
+  it('reads a name and address as each app writes them', () => {
+    expect(personIn('Anna Becker <Anna@Example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
+    expect(personIn('Anna Becker [mailto:anna@example.org]')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
+    expect(personIn('"Becker, Anna" <anna@example.org>')).toEqual({ name: 'Becker, Anna', address: 'anna@example.org' })
+    expect(personIn('anna@example.org')).toEqual({ address: 'anna@example.org' })
+    expect(personIn('Anna Becker')).toEqual({ name: 'Anna Becker' })
+  })
+})
+
+describe('headerIn', () => {
+  it('reads Gmail’s, Outlook’s and Apple Mail’s fields, in any order and language', () => {
+    expect(headerIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', '', 'Hi'])).toEqual({
+      from: { name: 'Anna', address: 'anna@example.org' },
+      date: 'Tue, 28 Oct 2026 at 09:14',
+      subject: 'Rooms',
+      to: [{ name: 'Lea', address: 'lea@example.org' }, { name: 'Kim, Ben', address: 'ben@example.org' }],
+      end: 4,
+    })
+    expect(headerIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })
+  })
+
+  it('needs fields, one of them who it was from', () => {
+    expect(headerIn(['Forwarded message', 'Hi Lea,'])).toBeNull()
+    expect(headerIn(['Note: bring snacks', 'Time: noon'])).toBeNull()
+  })
+})
+
+describe('forwardInText', () => {
+  it('splits what the forwarder wrote from the mail passed on', () => {
+    const text = 'Can you take this one?\n\n---------- Forwarded message ---------\nFrom: Anna <anna@example.org>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Rooms\nTo: Lea <lea@example.org>\n\n\nHi Lea,\n\nThe hotel needs the count.\n'
+    expect(forwardInText(text)).toEqual({
+      note: 'Can you take this one?',
+      header: { from: { name: 'Anna', address: 'anna@example.org' }, date: 'Tue, 28 Oct 2026 at 09:14', subject: 'Rooms', to: [{ name: 'Lea', address: 'lea@example.org' }] },
+      text: 'Hi Lea,\n\nThe hotel needs the count.',
+    })
+  })
+
+  it('finds Apple Mail’s, and Outlook’s by its subject alone', () => {
+    expect(forwardInText('Begin forwarded message:\n\nFrom: Anna <anna@example.org>\nSubject: Rooms\nDate: 28 October 2026\nTo: Lea\n\nHi')).toMatchObject({ note: '', text: 'Hi' })
+    const outlook = 'FYI\n\n________________________________\nFrom: Anna <anna@example.org>\nSent: Tuesday, October 28, 2026 9:14 AM\nTo: Lea\nSubject: Rooms\n\nHi'
+    expect(forwardInText(outlook, 'FW: Rooms')).toMatchObject({ note: 'FYI', header: { subject: 'Rooms' }, text: 'Hi' })
+    expect(forwardInText(outlook, 'Rooms')).toBeNull()
+  })
+
+  it('leaves mail that forwards nothing', () => {
+    expect(forwardInText('From: the team\nTo: everyone\n\nHello')).toBeNull()
+    expect(forwardInText('I forwarded the message to Anna.')).toBeNull()
+  })
+})
+
+describe('shownFirst and originOf', () => {
+  const header = (from) => `---------- Forwarded message ---------\nFrom: ${from}\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\n`
+
+  it('show what the forwarder wrote, else the mail passed on, and whom it is from', () => {
+    expect(shownFirst(`FYI\n\n${header('Anna <anna@example.org>')}Hi Lea`)).toBe('FYI')
+    expect(shownFirst(`${header('Greta <greta@example.org>')}${header('Billing <billing@example.com>')}Invoice attached.`)).toBe('Invoice attached.')
+    expect(originOf(`FYI\n\n${header('Anna <anna@example.org>')}Hi Lea`)).toEqual({ name: 'Anna', address: 'anna@example.org' })
+  })
+
+  it('leave other mail as it is', () => {
+    expect(shownFirst('Lunch?')).toBe('Lunch?')
+    expect(originOf('Lunch?')).toBeNull()
+  })
+})

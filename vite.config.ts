@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import { describeBuild } from './server/build.js'
+import { describeBuild } from './server/build.ts'
 
 /** Writes which commit the build is made from beside the UI, as build.json, for the log to say (server/build.js). */
 const buildInfo = (): Plugin => ({

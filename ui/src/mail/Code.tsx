@@ -11,7 +11,7 @@ export function copyCode(code: string) {
   ) ?? Promise.resolve(false)
 }
 
-/** The one-time code a message brings (see server/mail/codes.js), a character to a box, with Copy code. */
+/** The one-time code a message brings (see server/mail/codes.ts), a character to a box, with Copy code. */
 export function CodeCard({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => setCopied(false), [code])

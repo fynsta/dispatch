@@ -12,7 +12,7 @@ import { useView } from './view'
 
 /**
  * Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K. Those that split an inbox take what they
- * find there into lists of their own (server/mail/splits.js), which count apart; `splits` are those of the inbox shown, and
+ * find there into lists of their own (server/mail/splits.ts), which count apart; `splits` are those of the inbox shown, and
  * `splitShown` the one whose list shows.
  */
 export function useSearches({

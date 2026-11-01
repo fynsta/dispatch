@@ -24,7 +24,7 @@
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
 # A seed with `places` is what Photon finds when an event's place is typed (photon.mjs).
 # A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
-# A seed with `"server": true` runs a Dispatch server of its own beside the backend (server/standalone.js, as the Docker image
+# A seed with `"server": true` runs a Dispatch server of its own beside the backend (server/standalone.ts, as the Docker image
 # does), with a data folder of its own, for a driver to link to with the address and token in `servers.dispatch`; what it
 # holds at the end is printed. guest(…) in a driver opens its booking pages as someone booking would, in a window of their
 # own, offscreen, whose picture showPage() shows over the app (record.cjs).
@@ -81,16 +81,16 @@ npx vite build --logLevel error
 
 # Apple's Reminders as the stand-in keeps them (reminders.mjs), never the user's own.
 node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
-export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.js DISPATCH_FAKE_REMINDERS=$work/reminders.json
+export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.ts DISPATCH_FAKE_REMINDERS=$work/reminders.json
 
 if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   echo "Starting a Dispatch server on $serverport…"
   mkdir -p "$work/server"
   DISPATCH_MAIL_DNS=none DISPATCH_DATA="$work/server" DISPATCH_KEY=$(openssl rand -base64 32) DISPATCH_TOKEN=$servertoken DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=$serverport \
-    node server/standalone.js >"$work/server.log" 2>&1 &
+    node server/standalone.ts >"$work/server.log" 2>&1 &
   dispatch=$!
   for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$serverport/" && break; sleep 0.5; done
-  # Its booking pages, at its address on this Mac, stand for those people outside reach (link.js `publicProblem`).
+  # Its booking pages, at its address on this Mac, stand for those people outside reach (link.ts `publicProblem`).
   export DISPATCH_LOCAL_BOOKING=1
 fi
 
@@ -101,10 +101,10 @@ export DISPATCH_PHOTON=http://127.0.0.1:$photonport/api/
 
 # The Keychain's identities as the stand-in keeps them (keychain.mjs), never the user's own.
 node scripts/demo/keychain.mjs "$seed" "$work/keychain.json"
-export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.js DISPATCH_FAKE_KEYCHAIN=$work/keychain.json
-# Spotlight as the stand-in keeps what it is given (test/fake-spotlight.js), never this Mac's own; and shortcuts.json in
+export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.ts DISPATCH_FAKE_KEYCHAIN=$work/keychain.json
+# Spotlight as the stand-in keeps what it is given (test/fake-spotlight.ts), never this Mac's own; and shortcuts.json in
 # the backend's data folder, which the Shortcuts actions read, for spotlight() and shortcut() in helpers.js.
-export DISPATCH_SPOTLIGHT_HELPER=$PWD/test/fake-spotlight.js DISPATCH_FAKE_SPOTLIGHT=$work/spotlight.json DISPATCH_SHORTCUTS=1 DEMO_SHORTCUTS=$work/data/shortcuts.json
+export DISPATCH_SPOTLIGHT_HELPER=$PWD/test/fake-spotlight.ts DISPATCH_FAKE_SPOTLIGHT=$work/spotlight.json DISPATCH_SHORTCUTS=1 DEMO_SHORTCUTS=$work/data/shortcuts.json
 
 # The page runs SPEED times as fast as real time (record.cjs): the backend holds a message sent for Undo's seconds as the page counts them.
 export DISPATCH_TIME_SCALE=${SPEED:-3}

@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.js'
+import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
 import { providers } from './apis.mjs'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS, DEMO_AI, DEMO_FEEDS } = process.env
@@ -127,14 +127,14 @@ for (const m of seed.messages ?? []) {
   for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? []), ...(m.starred ? ['[Gmail]/Starred'] : []), ...(m.important ? ['[Gmail]/Important'] : [])]) host.put(path, all)
 }
 
-// The tests' platform (test/platform.js): a throwaway data folder, given to the server before the accounts are saved there.
-const { platform, userData } = await import('../../../test/platform.js')
-const { setPlatform } = await import('../../../server/platform.js')
+// The tests' platform (test/platform.ts): a throwaway data folder, given to the server before the accounts are saved there.
+const { platform, userData } = await import('../../../test/platform.ts')
+const { setPlatform } = await import('../../../server/platform.ts')
 setPlatform(platform)
-const { saveAccount } = await import('../../../server/accounts/accounts.js')
-const { setSecret } = await import('../../../server/secrets.js')
-const { updateSettings } = await import('../../../server/settings.js')
-const { googleServers, microsoftServers } = await import('../../../server/accounts/discover.js')
+const { saveAccount } = await import('../../../server/accounts/accounts.ts')
+const { setSecret } = await import('../../../server/secrets.ts')
+const { updateSettings } = await import('../../../server/settings.ts')
+const { googleServers, microsoftServers } = await import('../../../server/accounts/discover.ts')
 // Client registrations, which signing in needs; the tokens are the demo's whatever they say.
 writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'demo', clientSecret: 'demo' }, microsoft: { clientId: 'demo' } }))
 // With `welcome`, Dispatch has no account yet: the driver signs in, and the consent screen allows what it asks for.
@@ -145,7 +145,7 @@ const saved = (seed.welcome ? [] : accounts).map((a) => {
 })
 if (seed.signature && saved.length) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
 
-const { startServer } = await import('../../../server/index.js')
+const { startServer } = await import('../../../server/index.ts')
 // It keeps a copy of mail, as the app does: the person panel and search count from it.
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal, keepCache: true })
 console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)

@@ -173,7 +173,7 @@ export function Availability({
                   })}
                   {(times?.busy ?? []).map((b, i) => {
                     if (b.allDay) return b.start.slice(0, 10) <= d.key && d.key < (b.end ?? b.start).slice(0, 10) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
-                    const at = place(Date.parse(b.start), Date.parse(b.end), d.start)
+                    const at = place(Date.parse(b.start), Date.parse(b.end ?? b.start), d.start)
                     return at && <i key={i} className="busy" style={at} />
                   })}
                 </span>

@@ -1,7 +1,7 @@
 import { Bell, CalendarDays, CirclePlus, Clock, Mail, Repeat } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
-import { has } from '../../../server/fold.js'
+import { has } from '../../../server/fold.ts'
 import { read as readFile } from '../compose/Composer'
 import { addDays, dayKey, startOfDay } from '../calendar/calendar'
 import { t, tn, tx } from '../i18n'

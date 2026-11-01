@@ -1,0 +1,554 @@
+import { day as dayOf, tokens } from '../mail/query.ts'
+
+/*
+ * Search as you'd say it, read on this Mac: `?` and words in the search field, in English or German, as Dispatch's own
+ * search (query.js). Who it is from, to or with; when, as today, last week, in March, since Monday, the last 3 days or
+ * next week; unread, starred, newsletters, attachments and folders. The words it doesn't read are searched for as they
+ * are, a plural as the word it comes from. With AI on, the model reads what was typed instead (ask.js); this reading is
+ * what is searched when it is off or can't be reached. `tidied` puts right what a model answers in Gmail's words that
+ * Dispatch doesn't read.
+ */
+
+// Words as they are compared: lower case, without accents, apostrophes or hyphens.
+const fold = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’-]/g, '')
+/**
+ * The words, to look up any word in, or none.
+ */
+const set = (words: string): Set<string | null | undefined> => new Set(words.split(' '))
+
+const FILLER = set(
+  [
+    'find show search look looking for me all any every my mine our the a an that those these which who whom where what when some',
+    'mail mails email emails message messages letter letters conversation conversations thread threads please i got get gets',
+    'received receive recieved have has had did do does was were is are be been of in on at and or it its there they them',
+    'to from with sent about regarding concerning re event events meeting meetings appointment appointments calendar',
+    'everything something stuff things thing just only also can you could would help need want whats wheres ones',
+    'zeig zeige zeigen finde finden such suche suchen alle alles meine mein meinen meiner meinem unsere die der das den dem des',
+    'ein eine einen einer einem nachricht nachrichten brief unterhaltung unterhaltungen mit von und oder ich mir mich habe hab',
+    'hat hatte haben bekommen erhalten gekriegt bekam welche welcher was wann wo wer bitte zum zur zu im am um auf in uber',
+    'wegen bezuglich betreffend termin termine terminen veranstaltung veranstaltungen besprechung besprechungen gibt es ist',
+    'sind war waren noch schon nur auch kann an gesendet geschickt verschickt geschrieben by this not last latest recent newest new',
+    'aus anything everything nothing organized organised organizes hosted organisiert happening planned geplant',
+  ].join(' '),
+)
+const ARTICLES = set('the a an any dem der den die einem einer einen ein eine')
+const ME = set('me myself mir mich')
+
+const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, ein: 1, eine: 1, einem: 1, einer: 1, einen: 1, two: 2, zwei: 2, three: 3, drei: 3, four: 4, vier: 4, five: 5, funf: 5, six: 6, sechs: 6, seven: 7, sieben: 7, eight: 8, acht: 8, nine: 9, neun: 9, ten: 10, zehn: 10, twelve: 12, zwolf: 12 }
+const UNITS = {
+  ...Object.fromEntries('day days tag tage tagen tages'.split(' ').map((w) => [w, 'd'])),
+  ...Object.fromEntries('week weeks woche wochen'.split(' ').map((w) => [w, 'w'])),
+  ...Object.fromEntries('month months monat monate monaten monats'.split(' ').map((w) => [w, 'm'])),
+  ...Object.fromEntries('year years jahr jahre jahren jahres'.split(' ').map((w) => [w, 'y'])),
+}
+const MONTHS = [
+  'january jan januar jaenner janner',
+  'february feb februar',
+  'march mar marz maerz',
+  'april apr',
+  'may mai',
+  'june jun juni',
+  'july jul juli',
+  'august aug',
+  'september sep sept',
+  'october oct oktober okt',
+  'november nov',
+  'december dec dezember dez',
+].map(set)
+const WEEKDAYS = ['sunday sonntag', 'monday montag', 'tuesday dienstag', 'wednesday mittwoch', 'thursday donnerstag', 'friday freitag', 'saturday samstag sonnabend'].map(set)
+const LAST = set('last letzte letzten letzter letztes letztem vergangene vergangenen vergangener vergangenes vergangenem previous vorige vorigen voriger voriges vorigem')
+const NEXT = set('next nachste nachsten nachster nachstes nachstem naechste naechsten coming upcoming kommende kommenden kommender kommendes bevorstehende anstehende')
+// What is still to come, said alone: from today on.
+const COMING = set('coming upcoming kommende kommenden bevorstehende anstehende')
+const THIS = set('this diese dieser diesen diesem dieses current')
+const PAST = set('past recent')
+const PART_OF_DAY = set('morning afternoon evening night morgen fruh vormittag mittag nachmittag abend nacht')
+
+const ATTACHED = set('attachment attachments attached anhang anhangen anhange angehangt pdf pdfs')
+const FILES = new Set([...ATTACHED, ...set('file files datei dateien document documents dokument dokumente photo photos foto fotos picture pictures image images bild bilder')])
+const WITHOUT = set('without ohne no not kein keine keinen keiner except')
+const BULK = set('newsletter newsletters promotions werbung mailinglist mailinglists mailinglisten mailingliste')
+const UNREAD = set('unread ungelesen ungelesene ungelesenen ungelesener')
+const STARRED = set('starred flagged markiert markierte markierten important wichtig wichtige wichtigen')
+const PLACES: Record<string, string> = {
+  inbox: 'inbox',
+  posteingang: 'inbox',
+  archive: 'archive',
+  archived: 'archive',
+  archiv: 'archive',
+  archiviert: 'archive',
+  archivierte: 'archive',
+  trash: 'trash',
+  deleted: 'trash',
+  papierkorb: 'trash',
+  geloscht: 'trash',
+  geloschte: 'trash',
+  spam: 'spam',
+  junk: 'spam',
+  drafts: 'drafts',
+  draft: 'drafts',
+  entwurf: 'drafts',
+  entwurfe: 'drafts',
+  snoozed: 'snoozed',
+  everywhere: 'anywhere',
+  anywhere: 'anywhere',
+  uberall: 'anywhere',
+}
+const SENT = set('sent wrote emailed mailed send gesendet geschickt verschickt geschrieben gemailt')
+// What a word in small letters after "to" goes with, as mail sent to someone.
+const TOWARDS = set('sent mail mails email emails message messages wrote written forwarded replied reply replies invitation invitations invite invites')
+const SUBJECT = set('subject betreff titled called named')
+// Words that end a name: anything this reading knows.
+const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.flatMap((m) => [...m]), ...WEEKDAYS.flatMap((d) => [...d]), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
+// The terms of query.js; anything else before a colon is a word.
+const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid label filename larger smaller size list deliveredto category')
+
+// The words that say whose mail it is, and the term each is.
+const ROLES: Record<string, string> = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const plus = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
+const monthStart = (year: number, month: number) => new Date(year, month, 1)
+// Weeks start on Monday.
+const monday = (d: Date) => plus(midnight(d), -((d.getDay() + 6) % 7))
+const quoted = (value: string) => (/\s/.test(value) ? `"${value}"` : value)
+
+/**
+ * A search's term or phrase as it was typed, or a word: `orig` as typed, `word` as compared.
+ */
+export type Item = { term?: string; phrase?: string; orig?: string; word?: string; possessive?: boolean }
+/** A time said, as `when` reads it.
+ */
+export type Time = { from?: Date; to?: Date | null; newer?: string; older?: string; next: number }
+
+/**
+ * What was typed after `?`, as a search in Dispatch's words: `{ query }`, with `read` true where something in it was
+ * understood as more than words.
+ */
+export function understood(text: string, now = new Date()) {
+  const items: Item[] = []
+  for (const token of tokens(text.replace(/^\s*\?/, ''))) {
+    // An OR between words, and a minus before one, mean what they do in any search.
+    if (token.raw === 'OR' || (token.key && token.value && OPERATORS.has(token.key)) || (!token.key && /^-[\p{L}\p{N}]/u.test(token.raw))) items.push({ term: token.raw })
+    else if (!token.key && token.raw.replace(/^-/, '').startsWith('"')) items.push({ phrase: token.raw })
+    else
+      for (const piece of token.raw.split(/\s+/)) {
+        // A word without the punctuation around it, but for an address's @ and the dots within a date or a domain.
+        const orig = piece.replace(/^[^\p{L}\p{N}@]+|[^\p{L}\p{N}]+$/gu, '')
+        if (orig) items.push({ orig, word: fold(orig), possessive: /['’]s$/i.test(orig) })
+      }
+  }
+  const today = midnight(now)
+  const terms: string[] = []
+  const used = new Set()
+  const word = (i: number) => (items[i] && !used.has(i) ? (items[i].word ?? null) : null)
+  const range = (from: Date | null | undefined, to: Date | null | undefined) => ([from && `after:${iso(from)}`, to && `before:${iso(to)}`].filter(Boolean) as string[])
+
+  /**
+   * A number at `i`, in digits or words: { n, next }.
+   */
+  const number = (i: number) => {
+    const w = word(i)
+    if (w == null) return null
+    if (/^\d{1,3}$/.test(w)) return { n: +w, next: i + 1 }
+    return NUMBERS[w] ? { n: NUMBERS[w], next: i + 1 } : null
+  }
+
+  /**
+   * A weekday's number (0 for Sunday) at `i`, or -1.
+   */
+  const weekday = (i: number) => WEEKDAYS.findIndex((d) => d.has(word(i)))
+  /**
+   * A month's number (0 for January) at `i`, or -1; "may" and "mar" only where a month is plainly meant.
+   */
+  const month = (i: number, plainly: boolean) => {
+    const found = MONTHS.findIndex((m) => m.has(word(i)))
+    return found >= 0 && (plainly || !['may', 'mar', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec', 'jan', 'feb', 'apr'].includes(word(i) ?? '')) ? found : -1
+  }
+  const dayNumber = (i: number) => {
+    const w = word(i)?.replace(/(st|nd|rd|th)$/, '')
+    return w && /^\d{1,2}$/.test(w) && +w >= 1 && +w <= 31 ? +w : null
+  }
+  const yearAt = (i: number) => (/^(19|20)\d\d$/.test(word(i) ?? '') ? Number(word(i)) : null)
+  /**
+   * A month's name that is a person's first name here: April, May, Jan, August, Mai, followed by a capitalised name.
+   */
+  const namedMonth = (i: number) => MONTHS.some((m) => m.has(word(i))) && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test((items[i + 1].orig as string)) && !KNOWN.has(items[i + 1].word) && yearAt(i + 1) == null
+
+  /**
+   * A time said from `i`: { from, to } (to the day after its end), or { newer } or { older } as query.js's 3d, 2w;
+   * with `next`, the item after it. `plainly` where the words before say a time comes.
+   */
+  function when(i: number, plainly = false): Time | null {
+    let w = word(i)
+    if (w == null) return null
+    // On, in, during, the …
+    if (['in', 'im', 'on', 'am', 'during', 'wahrend', 'from', 'von', 'vom'].includes(w)) {
+      // From May Smith, von Jan Müller: someone, whom the people below read.
+      if (['from', 'von', 'vom'].includes(w) && namedMonth(i + 1)) return null
+      const after = when(ARTICLES.has(word(i + 1)) ? i + 2 : i + 1, true)
+      return after ?? null
+    }
+    if (w === 'the' && word(i + 1) === 'day') {
+      // the day before yesterday, the day after tomorrow
+      if (word(i + 2) === 'before' && word(i + 3) === 'yesterday') return { from: plus(today, -2), to: plus(today, -1), next: i + 4 }
+      if (word(i + 2) === 'after' && word(i + 3) === 'tomorrow') return { from: plus(today, 2), to: plus(today, 3), next: i + 4 }
+    }
+    if (w === 'day' && word(i + 1) === 'before' && word(i + 2) === 'yesterday') return { from: plus(today, -2), to: plus(today, -1), next: i + 3 }
+    const partOfDay = (n: number) => (PART_OF_DAY.has(word(n)) ? n + 1 : n)
+    if (w === 'today' || w === 'heute' || w === 'tonight') return { from: today, to: plus(today, 1), next: partOfDay(i + 1) }
+    if (THIS.has(w) && PART_OF_DAY.has(word(i + 1))) return { from: today, to: plus(today, 1), next: i + 2 }
+    if (w === 'yesterday' || w === 'gestern') return { from: plus(today, -1), to: today, next: partOfDay(i + 1) }
+    if (w === 'vorgestern') return { from: plus(today, -2), to: plus(today, -1), next: partOfDay(i + 1) }
+    if (w === 'tomorrow' || w === 'morgen') return { from: plus(today, 1), to: plus(today, 2), next: partOfDay(i + 1) }
+    if (w === 'ubermorgen') return { from: plus(today, 2), to: plus(today, 3), next: i + 1 }
+
+    // N days ago, vor N Tagen: that day, week, month or year.
+    const count = number(w === 'vor' ? i + 1 : i)
+    if (count) {
+      const unit = UNITS[word(count.next) ?? '']
+      if (unit && (w === 'vor' || word(count.next + 1) === 'ago')) return { ...ago(count.n, unit), next: count.next + (w === 'vor' ? 1 : 2) }
+    }
+    // Older than N days; more than, over N days ago; älter als N Tage.
+    if ((w === 'older' && word(i + 1) === 'than') || (w === 'alter' && word(i + 1) === 'als') || ((w === 'more' || w === 'over') && word(i + 1) === 'than') || (w === 'over' && number(i + 1))) {
+      const from = w === 'over' && word(i + 1) !== 'than' ? i + 1 : i + 2
+      const n = number(from)
+      const unit = n && UNITS[word(n.next) ?? '']
+      if (unit) return { older: `${n.n}${unit}`, next: word(n.next + 1) === 'ago' ? n.next + 2 : n.next + 1 }
+    }
+    // Last, past, next, this: a week, month or year; a weekday; or N of them.
+    const which = LAST.has(w) ? 'last' : NEXT.has(w) ? 'next' : THIS.has(w) ? 'this' : PAST.has(w) ? 'past' : null
+    if (which) {
+      const n = number(i + 1)
+      const unitAt = n ? n.next : i + 1
+      const unit = UNITS[word(unitAt) ?? '']
+      if (unit && n && which !== 'this') {
+        const k = n.n
+        if (which === 'next') return { from: today, to: ahead(k, unit), next: unitAt + 1 }
+        return { newer: `${k}${unit}`, next: unitAt + 1 }
+      }
+      if (unit && which === 'past') return { newer: `1${unit}`, next: unitAt + 1 }
+      if (unit) {
+        const found = calendarUnit(unit, which === 'last' ? -1 : which === 'next' ? 1 : 0)
+        // A month of that year, said after it: last year in March.
+        let at = unitAt + 1
+        if (['in', 'im'].includes(word(at) ?? '')) at++
+        const named = unit === 'y' ? month(at, true) : -1
+        if (named >= 0) return { from: monthStart(found.from.getFullYear(), named), to: monthStart(found.from.getFullYear(), named + 1), next: at + 1 }
+        return { ...found, next: unitAt + 1 }
+      }
+      const d = weekday(i + 1)
+      if (d >= 0) {
+        // Last Friday is before today; this Friday today or after it, next Friday after it.
+        const forward = (d - today.getDay() + 7) % 7
+        const at = which === 'last' ? plus(today, -((today.getDay() - d + 7) % 7 || 7)) : plus(today, which === 'next' ? forward || 7 : forward)
+        return { from: at, to: plus(at, 1), next: i + 2 }
+      }
+      const m = month(i + 1, true)
+      if (m >= 0) {
+        const year = which === 'next' ? (m > today.getMonth() ? today.getFullYear() : today.getFullYear() + 1) : which === 'last' ? (m < today.getMonth() ? today.getFullYear() : today.getFullYear() - 1) : today.getFullYear()
+        return { from: monthStart(year, m), to: monthStart(year, m + 1), next: i + 2 }
+      }
+      return COMING.has(w) ? { from: today, to: null, next: i + 1 } : null
+    }
+    // A weekday alone: the last one, today if it is today.
+    const d = weekday(i)
+    if (d >= 0) {
+      const at = plus(today, -((today.getDay() - d + 7) % 7))
+      return { from: at, to: plus(at, 1), next: i + 1 }
+    }
+    // 1. Oktober, 1 October 2025, October 1st, März, March 2025.
+    const date = dayNumber(i)
+    if (date && month(i + 1, true) >= 0) return dayIn(month(i + 1, true), date, i + 2)
+    const m = !plainly && namedMonth(i) ? -1 : month(i, plainly || yearAt(i + 1) != null || dayNumber(i + 1) != null)
+    if (m >= 0) {
+      const on = dayNumber(i + 1)
+      if (on) return dayIn(m, on, i + 2)
+      const year = yearAt(i + 1) ?? (m <= today.getMonth() ? today.getFullYear() : today.getFullYear() - 1)
+      return { from: monthStart(year, m), to: monthStart(year, m + 1), next: yearAt(i + 1) ? i + 2 : i + 1 }
+    }
+    const year = yearAt(i)
+    if (year) return { from: monthStart(year, 0), to: monthStart(year + 1, 0), next: i + 1 }
+    // 2026-10-01, 1.10.2026
+    const exact = items[i].orig && dayOf(items[i].orig)
+    if (exact) return { from: exact, to: plus(exact, 1), next: i + 1 }
+    // 3.10., as German writes a day of this year: the last one that fell on it.
+    // Only where a time is meant (vom, am, seit), as 12.50 alone is an amount.
+    const short = plainly && items[i].orig?.match(/^(\d{1,2})\.(\d{1,2})$/)
+    if (short && +short[2] >= 1 && +short[2] <= 12 && new Date(2000, +short[2] - 1, +short[1]).getMonth() === +short[2] - 1) return dayIn(+short[2] - 1, +short[1], i + 1)
+    return null
+
+    function dayIn(m: number, on: number, next: number) {
+      let year = yearAt(next)
+      if (year == null) year = new Date(today.getFullYear(), m, on) <= today ? today.getFullYear() : today.getFullYear() - 1
+      const at = new Date(year, m, on)
+      return { from: at, to: plus(at, 1), next: year === yearAt(next) ? next + 1 : next }
+    }
+  }
+
+  function ago(n: number, unit: string) {
+    if (unit === 'd') return { from: plus(today, -n), to: plus(today, -n + 1) }
+    if (unit === 'w') return { from: plus(monday(today), -7 * n), to: plus(monday(today), -7 * n + 7) }
+    if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() - n), to: monthStart(today.getFullYear(), today.getMonth() - n + 1) }
+    return { from: monthStart(today.getFullYear() - n, 0), to: monthStart(today.getFullYear() - n + 1, 0) }
+  }
+  function ahead(n: number, unit: string) {
+    if (unit === 'd') return plus(today, n + 1)
+    if (unit === 'w') return plus(today, 7 * n + 1)
+    if (unit === 'm') return new Date(today.getFullYear(), today.getMonth() + n, today.getDate() + 1)
+    return new Date(today.getFullYear() + n, today.getMonth(), today.getDate() + 1)
+  }
+  function calendarUnit(unit: string, by: number) {
+    if (unit === 'd') return { from: plus(today, by), to: plus(today, by + 1) }
+    if (unit === 'w') return { from: plus(monday(today), 7 * by), to: plus(monday(today), 7 * by + 7) }
+    if (unit === 'm') return { from: monthStart(today.getFullYear(), today.getMonth() + by), to: monthStart(today.getFullYear(), today.getMonth() + by + 1) }
+    return { from: monthStart(today.getFullYear() + by, 0), to: monthStart(today.getFullYear() + by + 1, 0) }
+  }
+
+  /**
+   * The time terms for what `when` read.
+   */
+  function timeTerms(t: Time, how = 'in') {
+    if (t.newer) return [`newer_than:${t.newer}`]
+    if (t.older) return [`older_than:${t.older}`]
+    if (how === 'since') return range(t.from, null)
+    if (how === 'after') return range(t.to ?? t.from, null)
+    if (how === 'before') return range(null, t.from)
+    if (how === 'until') return range(null, t.to ?? t.from)
+    return range(t.from, t.to)
+  }
+
+  /**
+   * Someone named from `i`: an address, a domain, or a name and the capitalised names after it; { value, next } or `me`.
+   */
+  function someone(i: number) {
+    const w = word(i)
+    if (w == null || items[i].phrase) return items[i]?.phrase && !used.has(i) ? { value: items[i].phrase, next: i + 1 } : null
+    if (ME.has(w)) return { me: true, next: i + 1 }
+    const orig = (items[i].orig as string).replace(/['’]s$/i, '')
+    if (/@|^[\w-]+(\.[\w-]+)+$/.test(orig) && !/^\d/.test(orig)) return { value: orig.toLowerCase(), next: i + 1 }
+    // A month's name followed by a surname is a person; a date, 3.10.2026, is none.
+    if ((KNOWN.has(w) && !namedMonth(i)) || /^\d+$/.test(w) || dayOf(orig)) return null
+    const names = [orig]
+    let next = i + 1
+    while (word(next) != null && /^\p{Lu}\p{L}*$/u.test((items[next].orig as string).replace(/['’]s$/i, '')) && !KNOWN.has(word(next))) {
+      names.push((items[next].orig as string).replace(/['’]s$/i, ''))
+      next++
+    }
+    return { value: quoted(names.join(' ')), next }
+  }
+
+  const ownSent = (i: number) => {
+    // I sent, I've sent, I wrote; ich … geschickt: within the next few words.
+    for (let j = i + 1; j <= i + 5 && j < items.length; j++) if (SENT.has(word(j))) return j
+    return -1
+  }
+
+  for (let i = 0; i < items.length; i++) {
+    if (used.has(i)) continue
+    const item = items[i]
+    if (item.term) {
+      terms.push(item.term)
+      continue
+    }
+    if (item.phrase) {
+      terms.push(item.phrase)
+      continue
+    }
+    const { word: w, orig } = (item as { word: string, orig: string })
+    const take = (next: number, ...found: string[]) => {
+      terms.push(...found)
+      for (let j = i; j < next; j++) used.add(j)
+    }
+
+    // Times, and since, after, before and until one.
+    const time = when(i)
+    if (time) {
+      take(time.next, ...timeTerms(time))
+      continue
+    }
+    const how = ({ since: 'since', seit: 'since', ab: 'since', after: 'after', nach: 'after', before: 'before', vor: 'before', until: 'until', till: 'until', bis: 'until' } as Record<string, string>)[w]
+    const then = how && when(i + 1, true)
+    if (then) {
+      take(then.next, ...timeTerms(then, how))
+      continue
+    }
+
+    // Not from Anna, nicht von Anna, except to Ben: who, turned around.
+    if (['not', 'nicht', 'except', 'ohne', 'without'].includes(w) && ROLES[word(i + 1) ?? ''] && ROLES[word(i + 1) ?? ''] !== 'with') {
+      const who = someone(i + 2)
+      if (who && !who.me && (ROLES[word(i + 1) ?? ''] !== 'to' || /^[\p{Lu}@"]|@|\./u.test((items[i + 2].phrase ?? items[i + 2].orig as string)))) {
+        take(who.next, `-${ROLES[word(i + 1) ?? '']}:${who.value}`)
+        continue
+      }
+    }
+
+    // Attachments, with and without them.
+    if (['with', 'mit'].includes(w) || WITHOUT.has(w)) {
+      const at = ARTICLES.has(word(i + 1)) ? i + 2 : i + 1
+      if (FILES.has(word(at))) {
+        take(at + 1, WITHOUT.has(w) ? '-has:attachment' : 'has:attachment')
+        continue
+      }
+      if (BULK.has(word(at)) && WITHOUT.has(w)) {
+        take(at + 1, '-is:bulk')
+        continue
+      }
+      if (word(at) === 'mailing' && /^lists?$/.test(word(at + 1) ?? '') && WITHOUT.has(w)) {
+        take(at + 2, '-is:bulk')
+        continue
+      }
+      if (['task', 'tasks', 'aufgabe', 'aufgaben'].includes(word(at) ?? '')) {
+        take(at + 1, WITHOUT.has(w) ? '-has:task' : 'has:task')
+        continue
+      }
+      if ((word(at) === 'star' || word(at) === 'stern') && !WITHOUT.has(w)) {
+        take(at + 1, 'is:starred')
+        continue
+      }
+    }
+    if (ATTACHED.has(w)) {
+      take(i + 1, 'has:attachment')
+      continue
+    }
+    if (BULK.has(w)) {
+      take(i + 1, 'is:bulk')
+      continue
+    }
+    if (w === 'mailing' && /^lists?$/.test(word(i + 1) ?? '')) {
+      take(i + 2, 'is:bulk')
+      continue
+    }
+    if (UNREAD.has(w)) {
+      take(i + 1, 'is:unread')
+      continue
+    }
+    if ((w === 'not' && word(i + 1) === 'read') || (w === 'nicht' && word(i + 1) === 'gelesen') || (['havent', 'didnt'].includes(w) && word(i + 1) === 'read')) {
+      take(i + 2, 'is:unread')
+      continue
+    }
+    if (STARRED.has(w)) {
+      take(i + 1, 'is:starred')
+      continue
+    }
+    if (PLACES[w] && !(w === 'draft' && word(i + 1) != null && !FILLER.has(word(i + 1)))) {
+      take(i + 1, `in:${PLACES[w]}`)
+      continue
+    }
+
+    // Mail of one's own: from me, I sent, sent mail, gesendete.
+    if ((w === 'i' || w === 'ich' || w === 'ive') && ownSent(i) >= 0) {
+      const verb = ownSent(i)
+      used.add(verb)
+      take(i + 1, 'in:sent')
+      // I sent Ben, I wrote Anna: to them.
+      const who = w !== 'ich' && verb === i + 1 && someone(verb + 1)
+      if (who && !who.me) {
+        terms.push(`to:${who.value}`)
+        for (let j = verb + 1; j < who.next; j++) used.add(j)
+      }
+      continue
+    }
+    if (w === 'sent' && ['mail', 'mails', 'messages', 'folder', 'items', 'to'].includes(word(i + 1) ?? '')) {
+      take(i + 1, 'in:sent')
+      continue
+    }
+    if (['gesendete', 'gesendeten', 'verschickte', 'verschickten'].includes(w)) {
+      take(i + 1, 'in:sent')
+      continue
+    }
+
+    // Subject, betreff, with the subject: the word or phrase after it.
+    if (SUBJECT.has(w) || (['with', 'mit'].includes(w) && SUBJECT.has(word(i + 1)))) {
+      const at = SUBJECT.has(w) ? i + 1 : i + 2
+      const value = items[at]?.phrase ?? (word(at) != null && !KNOWN.has(word(at)) ? items[at].orig : null)
+      if (value) {
+        take(at + 1, `subject:${value}`)
+        continue
+      }
+    }
+    // People: from, to, with, between, cc.
+    const by = w === 'sent' || w === 'written' || w === 'geschickt' ? (['by', 'von'].includes(word(i + 1) ?? '') ? i + 1 : -1) : i
+    const role = ROLES[word(by) ?? '']
+    if (role) {
+      const who = someone(by + 1)
+      // "an" and "to" before a word in small letters are no one (how to pay), but for mail sent to someone.
+      const named = who && (who.me || /^[\p{Lu}@"]|@|\./u.test((items[by + 1].phrase ?? items[by + 1].orig as string)))
+      // Or right after who it is from: from anna to bob.
+      const afterFrom = used.has(by - 1) && /^(from|with|cc):/.test(terms.at(-1) ?? '')
+      const toWhom = !['an', 'to'].includes(word(by) ?? '') || named || afterFrom || TOWARDS.has(word(by - 1)) || TOWARDS.has(items[by - 1]?.word)
+      if (who && toWhom) {
+        if (who.me) take(who.next, ...(role === 'from' ? ['in:sent'] : []))
+        else take(who.next, `${role}:${who.value}`)
+        continue
+      }
+    }
+    if (w === 'between' || w === 'zwischen') {
+      const one = someone(i + 1)
+      const other = one && ['and', 'und', '&'].includes(word(one.next) ?? '') && someone(one.next + 1)
+      if (one && other) {
+        take(other.next, ...[one, other].filter((p) => !p.me).map((p) => `with:${p.value}`))
+        continue
+      }
+    }
+    // Carla sent, Ben wrote: from them.
+    if (/^\p{Lu}/u.test(orig) && !KNOWN.has(w) && ['sent', 'wrote', 'emailed', 'mailed', 'forwarded'].includes(word(i + 1) ?? '')) {
+      take(i + 2, `from:${orig}`)
+      continue
+    }
+    // Anna's invoice: from Anna.
+    if (item.possessive && /^\p{Lu}/u.test(orig)) {
+      take(i + 1, `from:${orig.replace(/['’]s$/i, '')}`)
+      continue
+    }
+    if (FILLER.has(w)) continue
+    terms.push(stem(orig))
+  }
+  // Each term once, and the ORs that join two terms, none at an end or doubled where what they joined was left out.
+  const joined = terms.filter((t, i) => t === 'OR' || terms.indexOf(t) === i)
+  while (joined[0] === 'OR') joined.shift()
+  while (joined.at(-1) === 'OR') joined.pop()
+  const query = joined.filter((t, i) => t !== 'OR' || joined[i - 1] !== 'OR').join(' ')
+  return { query: query || text.replace(/^\s*\?/, '').trim(), read: terms.some((t) => /^-?[a-z_]+:/.test(t)) }
+}
+
+/**
+ * A plural, as the start of the word it comes from, which finds it and its plural: invoices, companies, passes, Rechnungen.
+ */
+function stem(word: string) {
+  const w = word.replace(/['’]s$/i, '')
+  if (/^\p{L}{5,}$/u.test(w)) {
+    if (/ies$/i.test(w)) return w.slice(0, -3)
+    if (/(ss|x|ch|sh|z)es$/i.test(w)) return w.slice(0, -2)
+    if (/ungen$/i.test(w)) return w.slice(0, -2)
+    if (/[^su]s$/i.test(w) && !/(ss|us|is|ous)$/i.test(w)) return w.slice(0, -1)
+  }
+  return w
+}
+
+/**
+ * A search a model wrote, in Dispatch's words: Gmail's filename:, has:pdf and has:drive are attachments, its categories
+ * of mail sent to many are is:bulk, is:important is starred, older: and newer: are before: and after:, and on: is that day.
+ */
+export function tidied(query: string) {
+  const replaced = query
+    .replace(/(^|\s)(-?)filename:("[^"]*"|\S+)/gi, '$1$2has:attachment')
+    .replace(/(^|\s)(-?)has:(pdf|document|spreadsheet|presentation|drive|youtube|files?|attachments?|image|images|photos?)\b/gi, '$1$2has:attachment')
+    .replace(/(^|\s)(-?)category:(promotions|updates|forums|social)\b/gi, '$1$2is:bulk')
+    .replace(/(^|\s)(-?)is:important\b/gi, '$1$2is:starred')
+    .replace(/(^|\s)(-?)older:(\S+)/gi, '$1$2before:$3')
+    .replace(/(^|\s)(-?)newer:(\S+)/gi, '$1$2after:$3')
+    .replace(/(^|\s)on:(\S+)/gi, (all: string, space: string, value: string) => {
+      const at = dayOf(value)
+      return at ? `${space}after:${iso(at)} before:${iso(plus(at, 1))}` : all
+    })
+  return withoutRepeats(tokens(replaced).map((t) => t.raw))
+}
+
+/**
+ * Terms joined by spaces, each once, but for those an OR joins, which are alternatives, and the ORs themselves.
+ */
+const withoutRepeats = (terms: string[]) => terms.filter((term, i) => term === 'OR' || terms.indexOf(term) === i || terms[i - 1] === 'OR' || terms[i + 1] === 'OR').join(' ')
+

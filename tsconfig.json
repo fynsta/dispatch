@@ -1,17 +1,20 @@
 {
-  // The Electron app and the server, JavaScript checked by its JSDoc (npm run typecheck); the window has ui/tsconfig.json.
+  // The Electron app and the server (npm run typecheck); the window has ui/tsconfig.json. Node runs the .ts files as they
+  // are, stripping the types, so only syntax that strips away is allowed, and imports name the .ts files.
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
     "noEmit": true,
     "target": "ES2023",
     "lib": ["ES2024", "DOM"],
     "module": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowJs": true,
     "skipLibCheck": true,
     "maxNodeModuleJsDepth": 0,
     "types": ["node"],
-    "strict": false
+    "strict": true
   },
-  "include": ["main.js", "desktop/**/*.js", "server/**/*.js", "server/**/*.d.ts"],
-  "exclude": ["**/*.test.js", "server/**/data/**"]
+  "include": ["main.ts", "desktop/**/*.ts", "server/**/*.ts"],
+  "exclude": ["**/*.test.ts"]
 }

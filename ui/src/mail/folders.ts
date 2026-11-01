@@ -39,7 +39,7 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // The order the sidebar lists them in, as Gmail and Outlook do.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
-export { deletesForGood, GMAIL_OWN } from '../../../server/mail/foldernames.js'
+export { deletesForGood, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 
 /**
  * A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, another user's

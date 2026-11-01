@@ -1,5 +1,5 @@
-import { addressIn, isAddress } from '../../../server/mail/addresses.js'
-import { escapeHtml as escape } from '../../../server/mail/markdown.js'
+import { addressIn, isAddress } from '../../../server/mail/addresses.ts'
+import { escapeHtml as escape } from '../../../server/mail/markdown.ts'
 import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from '../api'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
@@ -64,7 +64,7 @@ export function recipients(line: string) {
 /** The addresses in a To, Cc or Bcc line, in lower case. */
 export const addressesIn = (line: string) => recipients(line).map(addressIn)
 
-/** An address nobody reads, as noreply@github.com or do-not-reply@shop.example (as `NO_REPLY` in server/contacts/person.js). */
+/** An address nobody reads, as noreply@github.com or do-not-reply@shop.example (as `NO_REPLY` in server/contacts/together.ts). */
 export const takesNoReplies = (address: string) => /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i.test(address)
 
 /** An address alone, or a name and its <address>. */

@@ -2,7 +2,7 @@
 import type { Summary } from './mail.js'
 import type { Occurrence } from './calendar.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
-import type { ContactDetails } from '../contacts/details.js'
+import type { ContactDetails } from '../contacts/details.ts'
 
 export type Contact = { name: string; address: string; weight: number }
 /**
@@ -98,7 +98,7 @@ export type Correspondent = {
   domain: string | null
   /** Whether a Google account, Outlook or a CardDAV address book has them among its saved contacts. */
   saved: boolean
-  /** A saved contact's birthday, as details.js keeps it. */
+  /** A saved contact's birthday, as details.ts keeps it. */
   birthday?: string | null
   /** Found in a company directory as People was filtered, with no mail or saved contact. */
   directory?: boolean

@@ -2,7 +2,7 @@
 //   node scripts/imports.mjs                  the modules most imported and importing most, the import cycles, and how
 //                                             often each of the server's areas imports another
 //   node scripts/imports.mjs cycles           the cycles alone; exits 1 when there are any
-//   node scripts/imports.mjs users <module>   which modules import each of <module>'s names (server/settings.js)
+//   node scripts/imports.mjs users <module>   which modules import each of <module>'s names (server/settings.ts)
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
@@ -22,7 +22,8 @@ function resolve(from, spec) {
   return candidates.find((c) => known.has(c)) ?? null
 }
 
-const IMPORTS = /(?:import|export)\s+(type\s+)?(?:(\{[^}]*\})|\*\s+as\s+\w+|\w+(?:\s*,\s*\{[^}]*\})?)\s+from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|^import\s+['"]([^'"]+)['"]/gm
+// A dynamic import() is one at run time; `import('./x.ts').Name` is a type, which leaves no cycle.
+const IMPORTS = /(?:import|export)\s+(type\s+)?(?:(\{[^}]*\})|\*\s+as\s+\w+|\w+(?:\s*,\s*\{[^}]*\})?)\s+from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)(?!\.(?!then\b)\w)|^import\s+['"]([^'"]+)['"]/gm
 
 /** What `file` imports at run time: type-only imports leave no cycle. */
 function importsOf(file) {
@@ -66,7 +67,7 @@ if (command === 'cycles') {
   for (const c of found) console.log(`${c.length}  ${c.join(' ')}`)
   process.exit(found.length ? 1 : 0)
 } else if (command === 'users') {
-  if (!target) throw new Error('Which module? node scripts/imports.mjs users server/settings.js')
+  if (!target) throw new Error('Which module? node scripts/imports.mjs users server/settings.ts')
   const users = {}
   for (const file of all) {
     for (const m of readFileSync(file, 'utf8').matchAll(/(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)) {

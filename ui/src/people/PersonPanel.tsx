@@ -7,7 +7,7 @@ import { displayName, type Account, type Person, type PersonFile, type PersonInf
 import { groupKind } from './groups'
 import { shortDate } from '../mail/MessageList'
 import { Avatar } from '../components/Avatar'
-import { hueFor } from '../../../server/colors.js'
+import { hueFor } from '../../../server/colors.ts'
 import { AccountBadge } from '../mail/Sidebar'
 import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'

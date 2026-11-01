@@ -6,7 +6,7 @@ import { Hint } from '../components/Controls'
 
 /**
  * Settings → Dispatch server: linking this Mac to a Dispatch server of the user's own, by its address and token, and
- * then whether it answers, what it holds and what waits here for it, and unlinking. See server/link.js.
+ * then whether it answers, what it holds and what waits here for it, and unlinking. See server/link.ts.
  */
 export function ServerSettings() {
   const [state, setState] = useState<ServerState | null>(null)

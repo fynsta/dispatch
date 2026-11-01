@@ -5,21 +5,21 @@ together. What is built is in *Today*; the rest is designed, not built.
 
 ## Today
 
-- **Mailing lists** are read from their headers ([server/mail/lists.js](../server/mail/lists.js)): "via" the list after the sender,
+- **Mailing lists** are read from their headers ([server/mail/lists.ts](../server/mail/lists.ts)): "via" the list after the sender,
   ⇧L replying to its List-Post, muting a list by its List-Id, ⌘U unsubscribing.
-- **Send-as addresses** ([server/accounts/identities.js](../server/accounts/identities.js)): Gmail's "Send mail as", and addresses typed in
+- **Send-as addresses** ([server/accounts/identities.ts](../server/accounts/identities.ts)): Gmail's "Send mail as", and addresses typed in
   by hand for any account, a Microsoft shared mailbox among them. A reply goes from the address the mail came to
   (`identityFor` in `ui/src/compose/drafts.ts`).
 - **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
-- **Contact groups** from Google (labels) and CardDAV books ([server/contacts/groups.js](../server/contacts/groups.js), `/api/groups`): suggested
+- **Contact groups** from Google (labels) and CardDAV books ([server/contacts/groups.ts](../server/contacts/groups.ts), `/api/groups`): suggested
   in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
-  Written too: ⌘K *New group*, *Add Name to group…* and *Remove Name from Group* (`groups.js` `newGroup`, `changeGroup`;
-  Google labels in `save-contact.js`, CardDAV group cards in `addressbooks.js` and `carddav.js`, Apple's kind, as iCloud
+  Written too: ⌘K *New group*, *Add Name to group…* and *Remove Name from Group* (`groups.ts` `newGroup`, `changeGroup`;
+  Google labels in `save-contact.ts`, CardDAV group cards in `addressbooks.ts` and `carddav.ts`, Apple's kind, as iCloud
   writes them). A group of no one yet is listed, to put people in. A group made, and who is put in or taken out, show at
-  once, in every window, and the account or book does it behind (`writing.js`, see [COPY-FIRST.md](COPY-FIRST.md)); a new
+  once, in every window, and the account or book does it behind (`writing.ts`, see [COPY-FIRST.md](COPY-FIRST.md)); a new
   group has a stand-in ID (`waiting:…`) until then. More than ten of one in To and Cc say so in the composer, with *Move to Bcc* (also in ⌘K): `Composer.tsx`
   (`exposed`, `moveToBcc`).
-- **Group addresses** ([server/contacts/groups.js](../server/contacts/groups.js), `/api/group-addresses`, `/api/group-members`): Microsoft's
+- **Group addresses** ([server/contacts/groups.ts](../server/contacts/groups.ts), `/api/group-addresses`, `/api/group-members`): Microsoft's
   groups and distribution lists from Graph's `/me/people` (the *groups* permission, `People.Read`) and directories'
   groups with an address; suggested in To as themselves, *to Team* in the list (the reader names whom it went to already), ⇧L answering the group,
   Reply all leaving out members a directory names, and `from:`/`to:`/`cc:`/`bcc:`/`with:` taking a contact group's name.
@@ -29,10 +29,10 @@ together. What is built is in *Today*; the rest is designed, not built.
   the panel offers to ask for. Learnt from mail alone too (`learntGroups`): an address mail from two people or more came
   to the user through, in To or Cc where none of their addresses is, as a Google Group's does; learnt again as the copy
   of mail changes.
-- **Microsoft shared mailboxes** ([server/accounts/shared.js](../server/accounts/shared.js)): added by address in a Microsoft account's
+- **Microsoft shared mailboxes** ([server/accounts/shared.ts](../server/accounts/shared.ts)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
-  sender where its `Sender:` differs (`sources.js`, the reader's `byWhom`), and the retry on behalf of the mailbox where
-  Send As is refused (`send.js` `deliver`, `sendsOnBehalf`), and *Snooze for me* (`schedule.js`'s `snooze-here` jobs,
+  sender where its `Sender:` differs (`sources.ts`, the reader's `byWhom`), and the retry on behalf of the mailbox where
+  Send As is refused (`send.ts` `deliver`, `sendsOnBehalf`), and *Snooze for me* (`schedule.ts`'s `snooze-here` jobs,
   also for folders another user shares).
 
 ## Three things, by who keeps the members
@@ -128,7 +128,7 @@ This is the case that matters most: at work and at universities, a team's addres
   Tasks say so, pointing to Outlook on the web: Graph reaches another mailbox's settings and tasks only with permissions
   an admin grants an app (`MailboxSettings.*` and `Tasks.*` have no `.Shared`). Its calendar comes with
   `Calendars.ReadWrite.Shared`, which people may allow themselves (the *shared-calendars* permission, asked for when
-  Calendars first shows it; `mscal.js` asks Graph for `users/<address>/…`). **Built**.
+  Calendars first shows it; `mscal.ts` asks Graph for `users/<address>/…`). **Built**.
 - **Notifications are off at first** for it, with the account's own switch in Settings → Notifications, and while they
   are off its mail leaves the Dock's count alone: a team inbox pings for everything everyone handles.
 - **What others see.** Read, Done, moves and deletes are the mailbox's, so colleagues see them. Snoozing moves mail out
@@ -158,7 +158,7 @@ it), and replying as the group is Gmail's send-as, which Dispatch already reads.
 
 Dovecot, Fastmail and others share folders through IMAP's NAMESPACE (*Other users*, *Shared*). They show under the
 account below a **Shared** heading, and the rights the server gives (ACL's `MYRIGHTS`, RFC 4314) decide what is offered:
-a folder you may only read has no Done, move or delete. **Built** ([server/mail/mail.js](../server/mail/mail.js) `sharedOf`,
+a folder you may only read has no Done, move or delete. **Built** ([server/mail/mail.ts](../server/mail/mail.ts) `sharedOf`,
 `rightsIn`, `destinationFor`; `ui/src/mail/folders.ts` `mayIn`), as found against Dovecot 2.4 with a shared namespace in
 `test/dovecot.conf`:
 

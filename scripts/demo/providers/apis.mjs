@@ -4,9 +4,9 @@
 // the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
 // to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
-import { documentOf } from '../../../server/mail/doclinks.js'
-import { PERMISSIONS } from '../../../server/accounts/oauth.js'
-import { fakeTasks } from '../../../test/fake-tasks.js'
+import { documentOf } from '../../../server/mail/doclinks.ts'
+import { PERMISSIONS } from '../../../server/accounts/oauth.ts'
+import { fakeTasks } from '../../../test/fake-tasks.ts'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
 const GOOGLE_CONTACTS = 'https://www.googleapis.com/auth/contacts'
@@ -32,7 +32,7 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * list of { name, email, organization }, a saved one with the names of the Google `groups` (labels) it is in), `allowed`
  * (by account address: PERMISSIONS ids granted besides sign-in's) and `denied` (by account address: those of sign-in's it
  * didn't allow).
- * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
+ * `taskLists` (by account address: lists as test/fake-tasks.ts takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
  * `shared` lists who may open one, the addresses or 'anyone', and without it Dispatch isn't told. Files put in a Drive or

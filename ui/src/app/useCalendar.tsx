@@ -29,7 +29,7 @@ export function useCalendar({ leave }: { leave: () => void }) {
   // Calendar is on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
 
-  // The events a stand-in's ID became once their server made them (server/calendar/writing.js), for the one open to follow.
+  // The events a stand-in's ID became once their server made them (server/calendar/writing.ts), for the one open to follow.
   const [renamed, setRenamed] = useState<Record<string, string>>({})
   const refreshCalendars = (moved?: Record<string, string>) => {
     if (moved) setRenamed(moved)

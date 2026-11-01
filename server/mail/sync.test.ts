@@ -1,0 +1,552 @@
+// Syncing the copy of mail from a host without CONDSTORE or QRESYNC, as Outlook is, held in memory; cache.servers.test.js
+// syncs from Dovecot, which has both.
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../../test/platform.ts'
+import { FakeHost, GMAIL_FOLDERS, ImapFlow } from '../../test/fake-imap.ts'
+import { saveAccount } from '../accounts/accounts.ts'
+import { setSecret } from '../secrets.ts'
+import { updateSettings } from '../settings.ts'
+import * as cache from './cache.ts'
+import * as mail from './mail.ts'
+import * as outbox from './outbox.ts'
+import * as sync from './sync.ts'
+
+vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
+
+const DAY = 24 * 3600_000
+let host
+let account
+
+beforeEach(() => {
+  resetData()
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sync-')))
+  host = new FakeHost('outlook.example.com')
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: { host: 'outlook.example.com', port: 993 }, smtp: {} })
+  setSecret(account.id, 'secret')
+  sync.start(() => {})
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  await sync.stopAll()
+  await mail.forget(account.id)
+  cache.close()
+})
+
+const seen = (uid) => cache.kept(account.id, 'INBOX', uid).seen
+const flagFetches = () => host.called('fetchAll').filter((c) => c.args[1].flags && !c.args[1].envelope)
+
+describe('flags on a host without CONDSTORE', () => {
+  beforeEach(() => {
+    // Older than the plain text kept, so that a sync fetches only headers and flags.
+    host.add('INBOX', Array.from({ length: 2005 }, (_, i) => ({ subject: `Message ${i + 1}`, date: new Date(Date.UTC(2024, 0, 1, 0, i)) })))
+  })
+
+  it('checks those of the newest messages each sync, and those of all once a day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(2005)
+    // Read in another app: the oldest, beyond the newest 2,000, and the newest.
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    host.messages('INBOX')[2004].flags.add('\\Seen')
+    // STATUS cannot tell of changed flags here, so a folder syncs at least hourly.
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect([seen(1), seen(2005)]).toEqual([false, true])
+    expect(flagFetches().map((c) => c.args[0])).toEqual([expect.stringMatching(/^6:2005$/)])
+    // A day after the first sync fetched all of them, all of them again.
+    vi.advanceTimersByTime(DAY)
+    await sync.soon(account, 'INBOX')
+    expect(seen(1)).toBe(true)
+    expect(flagFetches().at(-1).args.slice(0, 2)).toEqual(['1:*', { uid: true, flags: true, labels: false }])
+    // And not again that day.
+    host.messages('INBOX')[1].flags.add('\\Seen')
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect(seen(2)).toBe(false)
+  })
+
+  it('remembers when they were all checked, across restarts', async () => {
+    await sync.soon(account, 'INBOX')
+    expect(Date.parse(cache.folder(account.id, 'INBOX').flagsChecked)).toBeGreaterThan(Date.now() - 60_000)
+    expect(cache.folder(account.id, 'INBOX').uidnext).toBe(2006)
+  })
+})
+
+describe('drafts', () => {
+  it('keeps what is in Drafts as a draft, though the host gives it no \\Draft flag, as Gmail does there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Seen'] })
+    await mail.folders(account)
+    await sync.soon(account, 'Drafts')
+    expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
+    // And still when its flags are fetched again.
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'Drafts')
+    expect(flagFetches()).not.toHaveLength(0)
+    expect(cache.kept(account.id, 'Drafts', 1).draft).toBe(true)
+  })
+
+  it('brings back one taken out of the copy alone, as a deletion called off, once told to look though STATUS shows nothing', async () => {
+    host.add('Drafts', { subject: 'Re: Your flat', flags: ['\\Draft'] })
+    await mail.folders(account)
+    await sync.soon(account, 'Drafts')
+    cache.remove(account.id, 'Drafts', [1])
+    await sync.soon(account, 'Drafts')
+    expect(cache.count(account.id, 'Drafts')).toBe(0)
+    await sync.soon(account, 'Drafts', { heard: true })
+    expect(cache.kept(account.id, 'Drafts', 1).subject).toBe('Re: Your flat')
+  })
+})
+
+describe('a change the server announces, on a host without CONDSTORE', () => {
+  it('syncs the folder though STATUS shows nothing, so a message read in another app shows read', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    // Nothing STATUS counts has changed, so asked as the timer asks, it is left alone.
+    await sync.soon(account, 'INBOX')
+    expect(seen(1)).toBe(false)
+    // Told of a change by the connection idling in it, it is looked at.
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(seen(1)).toBe(true)
+  })
+})
+
+describe('HTML', () => {
+  it('keeps that of recent mail, so that it reads offline as online', async () => {
+    const recent = new Date(Date.now() - DAY)
+    host.add('INBOX', [
+      { subject: 'Newsletter', date: recent, contentType: 'text/html; charset=utf-8', body: '<h1>October</h1><p>All the news.</p>' },
+      { subject: 'Plain', date: recent, body: 'Just text.' },
+      { subject: 'Old', date: new Date(Date.now() - 400 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Long ago.</p>' },
+    ])
+    await sync.soon(account, 'INBOX')
+    expect(cache.kept(account.id, 'INBOX', 1).html).toContain('<h1>October</h1>')
+    expect(cache.kept(account.id, 'INBOX', 2).html).toBeNull()
+    expect(cache.kept(account.id, 'INBOX', 3).html).toBeNull()
+    expect(cache.wantingHtml(account.id, 'INBOX', new Date(Date.now() - 90 * DAY).toISOString(), 10)).toEqual([])
+  })
+})
+
+describe('how long mail is kept', () => {
+  const mails = () => [
+    { subject: 'Last week', date: new Date(Date.now() - 7 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Recent.</p>' },
+    { subject: 'Last spring', date: new Date(Date.now() - 200 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Spring.</p>' },
+    { subject: 'Years ago', date: new Date(Date.now() - 800 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Ancient.</p>' },
+  ]
+  const kept = (uid) => cache.kept(account.id, 'INBOX', uid)
+
+  it('keeps the text and the HTML for 12 months to begin with, and for as long as Settings → Advanced says, all of it for 0', async () => {
+    host.add('INBOX', mails())
+    await sync.soon(account, 'INBOX')
+    expect(kept(2).html).toContain('Spring.')
+    expect(kept(2).body).toContain('Spring.')
+    expect(kept(3).html).toBeNull()
+    expect(kept(3).body).toBeNull()
+    // Made longer, the next sync of a folder nothing changed in fetches what is wanted now.
+    updateSettings({ keepMail: 0 })
+    await sync.soon(account, 'INBOX')
+    expect(kept(3).html).toContain('Ancient.')
+    expect(kept(3).body).toContain('Ancient.')
+  })
+
+  it('lets go of what is older once it is made shorter, and takes 12 months for what makes no sense', async () => {
+    host.add('INBOX', mails())
+    await sync.soon(account, 'INBOX')
+    updateSettings({ keepMail: 90 })
+    sync.trimMail()
+    expect(kept(1).html).toContain('Recent.')
+    expect(kept(1).body).toContain('Recent.')
+    expect(kept(2).html).toBeNull()
+    expect(kept(2).body).toBeNull()
+    // Not fetched again.
+    await sync.soon(account, 'INBOX')
+    expect(kept(2).html).toBeNull()
+    updateSettings({ keepMail: 'soon' })
+    expect(Date.now() - Date.parse(sync.keptSince())).toBeCloseTo(365 * DAY, -4)
+  })
+
+  it('keeps all of it for a number of days too large for a date, rather than failing every sync', () => {
+    updateSettings({ keepMail: 1e9 })
+    expect(sync.keptSince()).toBe(new Date(0).toISOString())
+  })
+})
+
+describe('senders’ offsets from UTC', () => {
+  it('fetches the Date headers of the last year’s mail kept without them, and keeps none for a header without one', async () => {
+    const recent = new Date(Date.now() - DAY)
+    host.add('INBOX', [{ subject: 'From Berlin', date: recent }, { subject: 'Old', date: new Date(Date.now() - 400 * DAY) }])
+    await sync.soon(account, 'INBOX')
+    // A copy from before kept no offsets; the next sync fetches them.
+    cache.putZones(account.id, 'INBOX', new Map([[1, null]]))
+    host.add('INBOX', { subject: 'Later', date: recent })
+    await sync.soon(account, 'INBOX')
+    expect(cache.wantingZones(account.id, 'INBOX', new Date(Date.now() - 365 * DAY).toISOString(), 10)).toEqual([])
+    expect(host.called('fetchAll').some((c) => c.args[1].headers?.join() === 'date' && c.args[0] === '1')).toBe(true)
+    expect(cache.wantingZones(account.id, 'INBOX', '2000-01-01', 10)).toEqual([])
+  })
+})
+
+describe('unread counts', () => {
+  it('come from the copy once the inbox is all there', async () => {
+    host.add('INBOX', [{ subject: 'One' }, { subject: 'Two', flags: ['\\Seen'] }, { subject: 'Three' }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    const asked = host.called('status').length
+    expect(await mail.unread(account)).toBe(2)
+    expect(host.called('status')).toHaveLength(asked)
+  })
+})
+
+describe('a search that fails', () => {
+  it('stops the folder’s sync without taking anything out of the copy', async () => {
+    host.add('INBOX', [{ subject: 'One' }, { subject: 'Two' }])
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(2)
+    // Something came, so the next sync compares the UIDs; ImapFlow answers a SEARCH that failed with false.
+    host.add('INBOX', { subject: 'Three' })
+    const search = vi.spyOn(ImapFlow.prototype, 'search').mockResolvedValue(false)
+    await sync.soon(account, 'INBOX')
+    expect(search).toHaveBeenCalled()
+    expect(cache.count(account.id, 'INBOX')).toBe(2)
+    search.mockRestore()
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(3)
+  })
+})
+
+describe('a message the server fails on', () => {
+  // As Gmail hangs up on some messages ("BYE System Error"), whichever others a fetch asks for with them.
+  const recent = (i) => new Date(Date.now() - DAY + i * 60_000)
+  beforeEach(() => (sync.timing.pause = 0))
+  afterEach(() => (sync.timing.pause = 2000))
+
+  it('leaves the rest of the folder syncing, and fetches it with less', async () => {
+    host.add('INBOX', Array.from({ length: 300 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), body: `Text ${i + 1}`, unreadable: i === 250 ? 'text' : null })))
+    // Finding it among 200 takes more hang-ups than one sync allows: the next goes on from there.
+    for (let i = 0; i < 4; i++) await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(300)
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+    // Without the start of its text, it has its headers all the same.
+    expect(cache.kept(account.id, 'INBOX', 251).subject).toBe('Message 251')
+    expect(cache.wantingBodies(account.id, 'INBOX', sync.keptSince(), 500)).toEqual([])
+  })
+
+  it('leaves out one it fails on whatever is asked, and asks for it no more until Dispatch starts again', async () => {
+    host.add('INBOX', Array.from({ length: 20 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), unreadable: i === 4 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(19)
+    expect(cache.kept(account.id, 'INBOX', 5)).toBeFalsy()
+    host.calls.length = 0
+    host.add('INBOX', { subject: 'Message 21', date: recent(21) })
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(20)
+    expect(host.called('fetchAll').filter((c) => c.args[1].envelope).map((c) => c.args[0])).toEqual(['21'])
+  })
+
+  it('does not leave out a message of a folder made anew for the UID another message had before', async () => {
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `Old ${i + 1}`, date: recent(i), unreadable: i === 4 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(5)
+    // Made anew: another UIDVALIDITY, UIDs from 1 again, and nothing unreadable.
+    host.mailboxes.delete('INBOX')
+    host.addFolder({ path: 'INBOX', specialUse: '\\Inbox' })
+    host.box('INBOX').uidValidity = 2n
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `New ${i + 1}`, date: recent(10 + i) })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.page(account.id, 'INBOX', 0, 50).map((m) => m.subject).sort()).toEqual(['New 1', 'New 2', 'New 3', 'New 4', 'New 5', 'New 6'])
+  })
+
+  it('keeps nothing of an account removed while its folder syncs', async () => {
+    host.add('INBOX', Array.from({ length: 450 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i) })))
+    const put = cache.put
+    let removed = null
+    vi.spyOn(cache, 'put').mockImplementation((...args) => {
+      put(...args)
+      // As removing the account does, once the first headers are kept.
+      removed ??= sync.stop(account.id).then(() => cache.forget(account.id))
+    })
+    await sync.soon(account, 'INBOX')
+    await removed
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(cache.count(account.id, 'INBOX')).toBe(0)
+  })
+
+  it('stops after a few hang-ups, keeping what came, and goes on from the messages it last failed on', async () => {
+    // Two it fails on whatever is asked, among 400: more hang-ups than one sync allows.
+    host.add('INBOX', Array.from({ length: 400 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), unreadable: i === 10 || i === 300 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    const first = cache.count(account.id, 'INBOX')
+    expect(first).toBeGreaterThan(0)
+    expect(first).toBeLessThan(398)
+    expect(cache.folder(account.id, 'INBOX').complete).toBeFalsy()
+    for (let i = 0; i < 5 && !cache.folder(account.id, 'INBOX').complete; i++) await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(398)
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+  })
+
+  it('keeps the images of the rest when the server hangs up on one message’s', async () => {
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), contentType: 'text/html; charset=utf-8', body: `<p>${i + 1}</p>` })))
+    const real = mail.imagesOf
+    // As Gmail hung up on BODY[2] of some messages, whichever others came with them.
+    vi.spyOn(mail, 'imagesOf').mockImplementation(async (client, wanting) => {
+      if (wanting.some((w) => w.uid === 3)) {
+        client.drop()
+        throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
+      }
+      return real(client, wanting)
+    })
+    await sync.soon(account, 'INBOX')
+    expect(cache.wantingImages(account.id, 'INBOX', sync.keptSince(), 50)).toEqual([])
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+  })
+
+  it('lets go of its connection once nothing waits to sync, and connects again for the next', async () => {
+    sync.timing.idle = 20
+    try {
+      host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
+      await sync.soon(account, 'INBOX')
+      const syncing = () => host.connections.filter((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+      const [first] = syncing()
+      expect(first.loggedOut).toBe(false)
+      await vi.waitFor(() => expect(first.loggedOut).toBe(true))
+      host.add('INBOX', [{ subject: 'Again', date: recent(1) }])
+      await sync.soon(account, 'INBOX')
+      expect(cache.count(account.id, 'INBOX')).toBe(2)
+    } finally {
+      sync.timing.idle = 60_000
+    }
+  })
+
+  it('closes the connection of a sync that failed, rather than leaving it open on the server', async () => {
+    host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
+    vi.spyOn(cache, 'put').mockImplementationOnce(() => {
+      throw new Error('Disk full')
+    })
+    await sync.soon(account, 'INBOX')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const syncing = host.connections.find((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+    expect(syncing.loggedOut).toBe(true)
+  })
+})
+
+
+describe('stopping', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('connects no more for an account stopped as its sync ends, though more of the folder waits to be fetched', async () => {
+    // More than one sync keeps as they came, so the sync asks for another.
+    host.add('INBOX', Array.from({ length: 201 }, (_, i) => ({ subject: `Message ${i + 1}`, date: new Date(Date.now() - DAY) })))
+    const sweep = cache.sweep
+    let stopped = null
+    let connected
+    vi.spyOn(cache, 'sweep').mockImplementation(() => {
+      // As removing the account does, after the sync's last step that asks the server.
+      connected ??= host.connections.length
+      stopped ??= sync.stop(account.id)
+      return sweep()
+    })
+    await sync.soon(account, 'INBOX')
+    await stopped
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(host.connections).toHaveLength(connected)
+  })
+
+  it('logs out a connection made while the one before was still logging out', async () => {
+    host.add('INBOX', [{ subject: 'Hi', date: new Date() }])
+    vi.spyOn(cache, 'put').mockImplementationOnce(() => {
+      throw new Error('Disk full')
+    })
+    // The failed sync's connection takes its time to log out, as a server does.
+    let loggedOut
+    const logout = ImapFlow.prototype.logout
+    vi.spyOn(ImapFlow.prototype, 'logout').mockImplementationOnce(async function () {
+      await new Promise((resolve) => (loggedOut = resolve))
+      return logout.call(this)
+    })
+    await sync.soon(account, 'INBOX')
+    host.add('INBOX', { subject: 'Again', date: new Date() })
+    await sync.soon(account, 'INBOX')
+    const [first, second] = host.connections.filter((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+    loggedOut()
+    await vi.waitFor(() => expect(first.loggedOut).toBe(true))
+    await sync.stop(account.id)
+    expect(second.loggedOut).toBe(true)
+  })
+})
+
+describe('what the user does while a folder syncs', () => {
+  /**
+   * Holds the next call of `name` that `when` picks, on any connection. With `answered`, the server answers it as things
+   * stand, and the answer comes once released, as one read before the user acted; else the server does it once released.
+   */
+  function held(name, { answered = false, when = () => true } = {}) {
+    const original = ImapFlow.prototype[name]
+    let release
+    let reach
+    const gate = new Promise((resolve) => (release = resolve))
+    const reached = new Promise((resolve) => (reach = resolve))
+    gates.push(release)
+    const spy = vi.spyOn(ImapFlow.prototype, name).mockImplementation(async function (...args) {
+      if (!when(...args)) return original.apply(this, args)
+      spy.mockRestore()
+      const answer = answered ? await original.apply(this, args) : null
+      reach()
+      await gate
+      return answered ? answer : original.apply(this, args)
+    })
+    return { reached, release }
+  }
+  let gates
+  const uids = (path) => cache.uids(account.id, path).toSorted()
+  const message = (path, uid) => ({ uid, messageId: cache.described(account.id, path, [uid])[0].messageId })
+
+  beforeEach(async () => {
+    gates = []
+    await mail.folders(account)
+    host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Again' }])
+    // A folder with nothing in it is not searched.
+    host.add('Archive', { subject: 'Filed' })
+    await Promise.all(['INBOX', 'Archive', 'Trash'].map((path) => sync.soon(account, path)))
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    gates.forEach((release) => release())
+    await outbox.flush(account.id).catch(() => {})
+    outbox.forget(account.id)
+  })
+
+  it('leaves a message archived meanwhile out of the inbox', async () => {
+    const search = held('search', { answered: true })
+    const moving = held('messageMove')
+    const syncing = sync.soon(account, 'INBOX', { heard: true })
+    await search.reached
+    await outbox.move(account, 'INBOX', [message('INBOX', 1)], { role: 'archive' })
+    search.release()
+    await syncing
+    expect(uids('INBOX')).toEqual([2])
+    moving.release()
+    await outbox.flush(account.id)
+    expect(uids('INBOX')).toEqual([2])
+    expect(uids('Archive')).toEqual([1, 2])
+  })
+
+  it('keeps a message moved into the folder meanwhile, before and after the server gave it its UID', async () => {
+    for (const first of ['sync', 'move']) {
+      const search = held('search', { answered: true })
+      const moving = held('messageMove')
+      const syncing = sync.soon(account, 'Archive', { heard: true })
+      await search.reached
+      await outbox.move(account, 'INBOX', [message('INBOX', uids('INBOX')[0])], { role: 'archive' })
+      if (first === 'move') (moving.release(), await outbox.flush(account.id))
+      search.release()
+      await syncing
+      expect(cache.count(account.id, 'Archive')).toBe(first === 'sync' ? 2 : 3)
+      moving.release()
+      await outbox.flush(account.id)
+    }
+    expect(uids('Archive')).toEqual([1, 2, 3])
+    expect(uids('INBOX')).toEqual([])
+  })
+
+  it('keeps a message marked read meanwhile read', async () => {
+    const flags = held('fetchAll', { answered: true, when: (range, query) => query.flags && !query.envelope })
+    const marking = held('messageFlagsAdd')
+    const syncing = sync.soon(account, 'INBOX', { heard: true })
+    await flags.reached
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    flags.release()
+    await syncing
+    expect(seen(1)).toBe(true)
+    marking.release()
+    await outbox.flush(account.id)
+    expect(seen(1)).toBe(true)
+  })
+
+  it('leaves Trash cleared meanwhile empty', async () => {
+    host.add('Trash', [{ subject: 'Old' }, { subject: 'Older' }])
+    await sync.soon(account, 'Trash')
+    expect(cache.count(account.id, 'Trash')).toBe(2)
+    host.add('Trash', { subject: 'Oldest' })
+    const search = held('search', { answered: true })
+    const clearing = held('messageDelete')
+    const syncing = sync.soon(account, 'Trash')
+    await search.reached
+    outbox.empty(account, 'Trash')
+    search.release()
+    await syncing
+    expect(cache.count(account.id, 'Trash')).toBe(0)
+    clearing.release()
+    await outbox.flush(account.id)
+    expect(host.messages('Trash')).toEqual([])
+  })
+})
+
+describe('a host with too many connections open', () => {
+  const TOO_MANY = '[ALERT] Too many simultaneous connections. (Failure)'
+
+  it('is let be for a few minutes once it says so, rather than signed in to again for each folder', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    host.add('INBOX', [{ subject: 'Hi', date: new Date(Date.now() - DAY) }])
+    // From no connection at all, as after the Mac slept.
+    await sync.stopAll()
+    await mail.forget(account.id)
+    host.refuseLogin = TOO_MANY
+    const before = host.connections.length
+    sync.start(() => {})
+    await Promise.all(['INBOX', 'Sent', 'Drafts', 'Trash'].map((path) => sync.soon(account, path)))
+    const tried = host.connections.length
+    expect(tried - before).toBeLessThanOrEqual(2)
+    // Nor does opening mail sign in meanwhile; it says why as the host did.
+    await expect(mail.source(account, 'INBOX', 1)).rejects.toMatchObject({ responseText: TOO_MANY })
+    expect(host.connections).toHaveLength(tried)
+    // Once Gmail has let go of the connections it still counted, the next sync signs in.
+    host.refuseLogin = null
+    vi.advanceTimersByTime(3 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(1)
+  })
+})
+
+describe('Gmail, where a message is in All Mail as well as its other folders', () => {
+  let gmail
+  let me
+
+  beforeEach(() => {
+    gmail = new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
+    me = saveAccount({ kind: 'password', name: 'Me', email: 'me@gmail.com', username: '', imap: { host: 'imap.gmail.com', port: 993 }, smtp: {} })
+    setSecret(me.id, 'secret')
+  })
+
+  afterEach(() => mail.forget(me.id))
+
+  // What a fetch asks for beyond the headers and flags: the message as it came, its text, or its parts.
+  const contents = (path) => gmail.called('fetchAll').filter((c) => c.path === path && (c.args[1].source || c.args[1].bodyStructure || c.args[1].bodyParts?.[0]?.maxLength === mail.BODY_MOST))
+
+  it('fetches what it holds once, for every folder it is in', async () => {
+    const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
+    gmail.put('[Gmail]/All Mail', hi)
+    await sync.soon(me, 'INBOX')
+    expect(contents('INBOX')).not.toHaveLength(0)
+    await sync.soon(me, '[Gmail]/All Mail')
+    expect(contents('[Gmail]/All Mail')).toEqual([])
+    const kept = cache.kept(me.id, '[Gmail]/All Mail', 1)
+    expect(kept.body).toContain('See you at eight')
+    expect(cache.keptSource(me.id, '[Gmail]/All Mail', 1)?.toString()).toContain('See you at eight')
+  })
+
+  it('and so where only its text is kept, not the message as it came', async () => {
+    updateSettings({ keepOriginals: 0 })
+    const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
+    gmail.put('[Gmail]/All Mail', hi)
+    await sync.soon(me, 'INBOX')
+    await sync.soon(me, '[Gmail]/All Mail')
+    expect(contents('[Gmail]/All Mail')).toEqual([])
+    expect(cache.kept(me.id, '[Gmail]/All Mail', 1).body).toContain('See you at eight')
+  })
+})

@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error: the server is plain JavaScript
-import { saveAccount } from "../../server/accounts/accounts.js";
+import { saveAccount } from "../../server/accounts/accounts.ts";
 // @ts-expect-error: the server is plain JavaScript
-import { startServer } from "../../server/index.js";
+import { startServer } from "../../server/index.ts";
 import { ask, DispatchError, linkTo } from "./dispatch";
 
 const dir = mkdtempSync(join(tmpdir(), "dispatch-raycast-"));

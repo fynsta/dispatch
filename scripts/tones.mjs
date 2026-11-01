@@ -1,10 +1,10 @@
-// Makes the notifications' sounds (server/tones.js) as WAV files in ui/public/sounds, from which the window plays them as
+// Makes the notifications' sounds (server/tones.ts) as WAV files in ui/public/sounds, from which the window plays them as
 // Settings → Notifications picks one and the Mac's notifications take them, from the app's Resources. Run it again after
 // changing one: node scripts/tones.mjs
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TONES } from '../server/tones.js'
+import { TONES } from '../server/tones.ts'
 
 const RATE = 44_100
 

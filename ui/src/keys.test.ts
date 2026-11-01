@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clashes, lookup, SHORTCUTS } from '../../server/keys.js'
+import { clashes, lookup, SHORTCUTS } from '../../server/keys.ts'
 import { ariaKey, asCommand, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })

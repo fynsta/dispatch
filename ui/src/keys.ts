@@ -1,16 +1,16 @@
 import { createContext, useContext } from 'react'
-import { keymap, type Keymap } from '../../server/keys.js'
+import { keymap, type Keymap } from '../../server/keys.ts'
 import { t } from './i18n'
 import { mac, system } from './platform'
 
 /**
  * The window's keyboard: the key a keydown is, and keys as they show. Which shortcuts there are and their keys is
- * server/keys.js's, which the menu bar's are too. `shown` writes a key as the system says it, Ctrl+K for ⌘K.
+ * server/keys.ts's, which the menu bar's are too. `shown` writes a key as the system says it, Ctrl+K for ⌘K.
  */
 
 /**
  * Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, ⌘+, ⌘− and ⌘0 zoom
- * (in desktop/menu.js's View menu), and the rest are the system's.
+ * (in desktop/menu.ts's View menu), and the rest are the system's.
  */
 const ZOOM = ['⌘+', '⌘=', '⌘-', '⌘0']
 const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', ...ZOOM, '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])

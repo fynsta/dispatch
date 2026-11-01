@@ -1,4 +1,4 @@
-import { isAddress } from '../../../server/mail/addresses.js'
+import { isAddress } from '../../../server/mail/addresses.ts'
 import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type EventFile, type Person } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 

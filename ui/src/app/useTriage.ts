@@ -470,7 +470,7 @@ export function useTriage({
 
   /** When a conversation in Snoozed comes back. */
   function wakeOf(t: Thread) {
-    const same = (m: { uid?: number; messageId: string | null }) => t.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
+    const same = (m: { uid?: number | null; messageId: string | null }) => t.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
     const job = scheduled.snoozed.find((j) => j.accountId === t.accountId && j.folder === t.folder && j.messages.some(same))
     return job && describe(new Date(job.at))
   }

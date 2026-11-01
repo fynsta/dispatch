@@ -1,5 +1,5 @@
 // Photon for a demo, for scripts/demo/run.sh: the seed's `places` answered as Photon answers a search, so that no video
-// asks the real service (server/calendar/places.js reads its address from DISPATCH_PHOTON).
+// asks the real service (server/calendar/places.ts reads its address from DISPATCH_PHOTON).
 //
 //   node scripts/demo/photon.mjs <port> <seed.json>
 //

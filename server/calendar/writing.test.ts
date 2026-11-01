@@ -1,0 +1,241 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { saveAccount } from '../accounts/accounts.ts'
+import { saveCalendarChoices } from './choices.ts'
+import * as calendars from './calendars.ts'
+import { flush } from './writing.ts'
+
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+const ics = (...events) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'])
+const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const HOUR = 3600_000
+const soon = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR
+const lunch = ['UID:lunch', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Lunch', 'ORGANIZER:mailto:me@example.com', 'ATTENDEE:mailto:anna@example.com']
+const summaries = () => calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => o.summary)
+
+const account = { id: 'queue', kind: 'password', email: 'me@example.com', name: 'Me', imap: {}, smtp: {} }
+// The calendar's server: what it keeps, what it was asked, and a gate that holds its answers until opened; `refuse` and
+// `away` make it refuse or not answer.
+let stored
+let asked
+let gate
+let refuse
+let away
+// `cursored` has fetches give only what changed since the last one's cursor, as Google's and Microsoft's do (here
+// nothing), and `unfetched` has them fail.
+let cursored
+let unfetched
+// `slow`, when set, holds a fetch's answer until it is opened, and says when the fetch has begun.
+let slow
+const answer = async (what) => {
+  asked.push(what)
+  await gate.held
+  if (away) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+  if (refuse) throw new Error(refuse)
+}
+let told
+let notices
+let mailed
+
+beforeAll(() => {
+  calendars.addSource('queued', (a) => a?.id === 'queue', {
+    calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
+    changes: async (owner, calendar) => {
+      if (unfetched) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+      if (cursored && calendar.cursor) return { cursor: 'since', changed: [] }
+      const all = Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text }))
+      if (slow) {
+        slow.begun()
+        await slow.held
+      }
+      return { cursor: cursored ? 'since' : null, all }
+    },
+    create: async (owner, calendar, draft, { uid }) => {
+      await answer(['create', draft.summary])
+      stored[`/cal/home/${uid}.ics`] = ics([`UID:${uid}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`])
+      return { uid, href: `/cal/home/${uid}.ics`, mail: [{ method: 'REQUEST', summary: draft.summary }] }
+    },
+    update: async (owner, calendar, resource, patch) => {
+      await answer(['update', resource.href, resource.etag, patch.summary])
+      stored[resource.href] = stored[resource.href].replace(/SUMMARY:.*/, `SUMMARY:${patch.summary}`)
+      return { etag: `"${patch.summary}"`, mail: [] }
+    },
+    remove: async (owner, calendar, resource) => {
+      await answer(['remove', resource.href])
+      delete stored[resource.href]
+      return { mail: [{ method: 'CANCEL', summary: 'Lunch' }] }
+    },
+    respond: async () => ({ mail: [] }),
+  })
+})
+
+let dir
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'dispatch-writing-'))
+  saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
+  saveAccount(account)
+  calendars.open(dir)
+  stored = { '/cal/home/lunch.ics': ics(lunch) }
+  asked = []
+  refuse = null
+  away = false
+  cursored = false
+  unfetched = false
+  slow = null
+  let open
+  gate = { held: new Promise((resolve) => (open = resolve)), open: () => open() }
+  told = []
+  notices = []
+  mailed = []
+  calendars.onWrite({ changed: (event) => told.push(event), notice: (text, alert) => notices.push({ text, alert }), mailGuests: async (owner, mail) => mailed.push(...mail) })
+  await calendars.refreshNow()
+})
+afterEach(async () => {
+  gate.open()
+  await calendars.settled()
+  calendars.close()
+})
+
+describe('a change to an event', () => {
+  it('is in the copy at once and told of, while its server still has it to do, and mails the guests once it has', async () => {
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await calendars.change(shown.id, { summary: 'Brunch' })
+    expect(summaries()).toEqual(['Brunch'])
+    expect(told).toEqual([{ type: 'calendar' }])
+    expect(asked).toEqual([['update', '/cal/home/lunch.ics', '"' + ics(lunch).length + '"', 'Brunch']])
+    expect(stored['/cal/home/lunch.ics']).toContain('SUMMARY:Lunch')
+    // A fetch meanwhile leaves the copy as it is, not as the server had it.
+    expect(await calendars.refreshNow()).toBe(false)
+    expect(summaries()).toEqual(['Brunch'])
+    gate.open()
+    await calendars.settled()
+    expect(stored['/cal/home/lunch.ics']).toContain('SUMMARY:Brunch')
+    expect(summaries()).toEqual(['Brunch'])
+    expect(told.at(-1)).toEqual({ type: 'calendar' })
+    expect(notices).toEqual([])
+  })
+
+  it('shows a new event at once by a stand-in, which becomes the event its server made', async () => {
+    const [home] = calendars.writable()
+    const { id, done } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
+    expect(summaries()).toEqual(['Lunch', 'Dentist'])
+    expect(calendars.event(id)).toMatchObject({ summary: 'Dentist', writable: true })
+    // Changed before its server has made it, the change is to the event made.
+    await calendars.change(id, { summary: 'Dentist, later' })
+    expect(summaries()).toEqual(['Lunch', 'Dentist, later'])
+    gate.open()
+    const { uid } = await done
+    await calendars.settled()
+    expect(asked.map((a) => a.slice(0, 2))).toEqual([['create', 'Dentist'], ['update', `/cal/home/${uid}.ics`]])
+    expect(mailed).toEqual([{ method: 'REQUEST', summary: 'Dentist' }])
+    const made = calendars.between(soon - HOUR, soon + 24 * HOUR).find((o) => o.uid === uid)
+    expect(made).toMatchObject({ summary: 'Dentist, later' })
+    expect(told.find((e) => e.renamed)).toEqual({ type: 'calendar', renamed: { [id]: made.id } })
+    // Asked for by the stand-in's ID still, as by a window that asked before it heard, it is the event made.
+    expect(calendars.event(id)).toMatchObject({ id: made.id, summary: 'Dentist, later' })
+    await calendars.change(id, { summary: 'Dentist, at last' })
+    await calendars.settled()
+    expect(asked.at(-1)).toEqual(['update', `/cal/home/${uid}.ics`, expect.anything(), 'Dentist, at last'])
+  })
+
+  it('is kept, and so is a new event’s stand-in, when a fetch begun before them answers with what the server had', async () => {
+    const [home] = calendars.writable()
+    let begun
+    let open
+    slow = { begun: () => begun(), held: new Promise((resolve) => (open = resolve)) }
+    const started = new Promise((resolve) => (begun = resolve))
+    const fetching = calendars.refresh(home.id)
+    await started
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await calendars.change(shown.id, { summary: 'Brunch' })
+    await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    slow = null
+    open()
+    const changed = await fetching
+    expect(summaries()).toEqual(['Brunch', 'Dentist'])
+    expect(changed).toBe(false)
+    gate.open()
+    await calendars.settled()
+    expect(summaries()).toEqual(['Brunch', 'Dentist'])
+  })
+
+  it('is put to its server with the ETag the change before it left, rather than the one it was read with', async () => {
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await calendars.change(shown.id, { summary: 'Brunch' })
+    await calendars.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
+    gate.open()
+    await calendars.settled()
+    expect(asked.map((a) => a[2])).toEqual([`"${ics(lunch).length}"`, '"Brunch"'])
+    expect(summaries()).toEqual(['Dinner'])
+  })
+})
+
+describe('a change its server refuses', () => {
+  it('comes back as the server has it, with one notice that says what was not done', async () => {
+    refuse = 'Gone at the server'
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const { done } = await calendars.remove(shown.id)
+    expect(summaries()).toEqual([])
+    gate.open()
+    await expect(done).rejects.toThrow('Gone at the server')
+    await calendars.settled()
+    expect(summaries()).toEqual(['Lunch'])
+    expect(notices).toEqual([{ text: 'me@example.com would not do this: Delete “Lunch” (Gone at the server).', alert: true }])
+    expect(mailed).toEqual([])
+  })
+
+  it('comes back by a later fetch when the one after the refusal fails, from a server that gives only what changed', async () => {
+    cursored = true
+    await calendars.refreshNow()
+    refuse = 'Gone at the server'
+    unfetched = true
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const { done } = await calendars.remove(shown.id)
+    gate.open()
+    await expect(done).rejects.toThrow('Gone at the server')
+    await calendars.settled()
+    expect(summaries()).toEqual([])
+    unfetched = false
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Lunch'])
+  })
+
+  it('takes what waited to change an event it would not make with it', async () => {
+    refuse = 'No room'
+    const [home] = calendars.writable()
+    const { id } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    const { done } = await calendars.change(id, { summary: 'Dentist, later' })
+    gate.open()
+    await expect(done).rejects.toThrow('No room')
+    await calendars.settled()
+    expect(asked).toEqual([['create', 'Dentist']])
+    expect(summaries()).toEqual(['Lunch'])
+    expect(notices).toHaveLength(1)
+  })
+})
+
+describe('a change its server can’t be reached for', () => {
+  it('waits, says so once, is kept when Dispatch quits, and is done once its server answers', async () => {
+    away = true
+    gate.open()
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await calendars.change(shown.id, { summary: 'Brunch' })
+    await calendars.settled()
+    await calendars.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
+    await calendars.settled()
+    expect(notices).toEqual([{ text: 'me@example.com can’t be reached. Dispatch makes your changes to its calendar once it can.', alert: undefined }])
+    expect(asked).toHaveLength(1)
+    // Quit and started again: what waits is still there, and so is the copy as it was changed.
+    calendars.close()
+    calendars.open(dir)
+    expect(summaries()).toEqual(['Dinner'])
+    away = false
+    await flush(calendars.writable()[0].id)
+    await calendars.settled()
+    expect(asked.slice(1).map((a) => a[3])).toEqual(['Brunch', 'Dinner'])
+    expect(summaries()).toEqual(['Dinner'])
+    expect(notices.at(-1).text).toBe('me@example.com is back. What you changed in its calendar meanwhile is done.')
+  })
+})

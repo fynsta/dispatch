@@ -42,7 +42,7 @@ export type BookingState =
  */
 export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null; booked: null }
 /** What the picker shows: the free times, what is busy, the hours by weekday and the zone they are in. */
-export type FreeTimes = { free: { start: string; end: string }[]; busy: { start: string; end: string; allDay: boolean }[]; hours: Record<number, [string, string][]>; zone: string }
+export type FreeTimes = { free: { start: string; end: string }[]; busy: { start: string; end?: string; allDay: boolean }[]; hours: Record<number, [string, string][]>; zone: string }
 /** What a link for one message is made with. */
 export type BookingLinkFields = Pick<BookingLink, 'length' | 'days' | 'to' | 'calendar'>
 /** What Settings → Booking changes: some of the settings, and whether the user's own link is open. */
@@ -57,8 +57,10 @@ export type BookingHanded = { settings: null } | { settings: BookingSettings & {
 export type HandedAccount = Account & { username?: string; imap: { host: string; port: number }; smtp: { host: string; port: number } }
 /** A job of schedule.json (see server/mail/schedule.js): a snooze, a message to send later, a reminder of no reply. */
 export type Job = { id: string; kind: 'send' | 'snooze' | 'remind' | 'snooze-here'; at: string; [more: string]: unknown }
+/** A muted conversation or list as muted.json keeps it, by its own ID, with its subject and the moves waiting offline. */
+export type MutedEntry = Muted & { id: string; subject: string; queued?: string[] }
 /** Which calendars are followed, named, colored and hidden, and the subscriptions, as accounts.js keeps them. */
-export type CalendarChoices = { subscriptions: { id: string; url: string }[]; names: Record<string, string>; colors: Record<string, string>; hidden: string[] }
+export type CalendarChoices = { subscriptions: { id: string; url: string; added: string }[]; names: Record<string, string>; colors: Record<string, string>; hidden: string[] }
 
 export type Routes = {
   // On the Mac, for Settings → Dispatch server. Linking and unlinking are refused in words, unlinking with `anyway` not.
@@ -85,7 +87,7 @@ export type Routes = {
   'PUT /api/link/accounts/:id': { body: { account: HandedAccount; secret?: string }; answer: {} }
   'DELETE /api/link/accounts/:id': { answer: {} }
   'PUT /api/link/oauth': { body: { clients: Record<string, { clientId: string; clientSecret?: string }> }; answer: {} }
-  'PUT /api/link/muted': { body: { muted: Muted[] }; answer: {} }
+  'PUT /api/link/muted': { body: { muted: MutedEntry[] }; answer: {} }
   // Dispatch's own filters, by account.
   'PUT /api/link/rules': { body: { rules: Record<string, Filter[]> }; answer: {} }
   'GET /api/link/jobs': { answer: Job[] }

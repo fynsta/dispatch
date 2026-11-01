@@ -1,11 +1,11 @@
 #!/bin/zsh
 # Puts this checkout's Dispatch server on a server without Docker, set up once as the README's "Without Docker" says:
-# bundles it (server/rolldown.config.js), copies the bundle to /opt/dispatch-server over SSH and restarts it.
+# bundles it (server/rolldown.config.ts), copies the bundle to /opt/dispatch-server over SSH and restarts it.
 #   scripts/deploy-server.sh <ssh host>
 set -euo pipefail
 cd "${0:A:h}/.."
 host=${1:?Usage: scripts/deploy-server.sh <ssh host>}
-npx rolldown -c server/rolldown.config.js
+npx rolldown -c server/rolldown.config.ts
 ssh "$host" 'mkdir -p /opt/dispatch-server/server'
 rsync -rlt --delete dist/server/ "$host:/opt/dispatch-server/server/"
 rsync package.json "$host:/opt/dispatch-server/package.json"

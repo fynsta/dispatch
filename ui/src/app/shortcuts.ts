@@ -1,4 +1,4 @@
-// What each key does, by the shortcut’s ID (server/keys.js), in the part of the window it is pressed in, as App hands it its state.
+// What each key does, by the shortcut’s ID (server/keys.ts), in the part of the window it is pressed in, as App hands it its state.
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Person, Settings } from '../api'
 import type { CalendarHandle } from '../calendar/CalendarView'

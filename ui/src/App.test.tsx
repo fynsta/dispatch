@@ -778,7 +778,7 @@ describe('news from the server', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
   })
 
-  // What main.js tells of a notification clicked: the message, and the split of the inbox it went to, if any.
+  // What main.ts tells of a notification clicked: the message, and the split of the inbox it went to, if any.
   const clicked = (m: Summary, split?: string) => emit({ type: 'open', id: m.id, accountId: m.accountId, messageId: m.messageId, ...(split && { split }) })
   const opened = (subject: string) => waitFor(() => expect(screen.getByRole('heading', { name: subject })).toBeInTheDocument())
   /** The inbox with Ben's mail split off, which tells of new mail. */

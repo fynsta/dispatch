@@ -276,7 +276,7 @@ export const feedIconUrl = (id: string, version: string) => urlOf('GET /api/feed
 export const feedPageIconUrl = (uid: number) => urlOf('GET /api/feeds/items/:uid/icon', { uid: String(uid) })
 /** The feeds as an OPML file to save. */
 export const opmlUrl = () => urlOf('GET /api/feeds/opml')
-/** The settings as a file to take to another Mac; see server/settings-file.js. */
+/** The settings as a file to take to another Mac; see server/settings-file.ts. */
 export const settingsFileUrl = () => urlOf('GET /api/settings/file')
 
 /** The server's news as it happens: new mail, and a notification clicked. */

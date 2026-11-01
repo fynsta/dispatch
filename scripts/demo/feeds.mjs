@@ -23,7 +23,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
-import { escapeHtml as escape } from '../../server/mail/markdown.js'
+import { escapeHtml as escape } from '../../server/mail/markdown.ts'
 
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []

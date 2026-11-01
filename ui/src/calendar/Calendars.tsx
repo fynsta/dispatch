@@ -1,6 +1,6 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { calendarColor } from '../../../server/colors.js'
+import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Switch } from '../components/Controls'

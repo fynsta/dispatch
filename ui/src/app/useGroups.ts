@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { isAddress } from '../../../server/mail/addresses.js'
+import { isAddress } from '../../../server/mail/addresses.ts'
 import { call, displayName, type Account, type AddressBook, type ContactGroup, type Person } from '../api'
 import { forgetGroups, loadGroups } from '../compose/AddressInput'
 import type { ContactPlace } from '../people/NewContact'

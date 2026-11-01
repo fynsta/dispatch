@@ -1,6 +1,6 @@
 # Working on Dispatch
 
-Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local server (`server/`, ImapFlow, Nodemailer,
+Dispatch is a keyboard-first Mac mail client: Electron (`main.ts`), a local server (`server/`, ImapFlow, Nodemailer,
 mailparser) and a React UI (`ui/`). [MAP.md](MAP.md) lays out how the code is organised: start there rather than
 reading around, and keep it current when an area is added or moves. The README is for working on Dispatch:
 setting up, running, testing, filming, packaging, releasing and deploying the server. Features aren't described there;
@@ -48,9 +48,9 @@ for what was saved before.
 
 Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there
 is and use it. What both the server and the window need, such as what a folder's name may be, lives once, in a module under
-`server/` with no imports of the server's own, which `ui/src` imports. `server/fold.js`, `server/mail/markdown.js` and
-`server/mail/foldernames.js` are such modules, each with a `.d.ts` beside it. Its words are English, marked with `phrase`,
-and each side says them through its own `t`. To check something in the window before the server would, import the
+`server/` with no imports of the server's own, which `ui/src` imports. `server/fold.ts`, `server/mail/markdown.ts` and
+`server/mail/foldernames.ts` are such modules: TypeScript the window's strict check reads as it is, so they are typed
+once, in the module itself. Its words are English, marked with `phrase`, and each side says them through its own `t`. To check something in the window before the server would, import the
 server's rule; don't copy it.
 
 The same goes for what the window shows and what is worked out for it. Before building a picker, a field, a card, a menu
@@ -104,7 +104,7 @@ doesn't name it again: "Block", not "Block Anna".
 - `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers), `npm run test:servers` the tests
   against Dovecot and Mailpit in Docker.
 - Run only the test files relevant to the change, such as
-  `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.js` (these start at once). Several agents share
+  `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts` (these start at once). Several agents share
   this Mac; don't `pkill` vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).
 - Never use the user's real mail accounts or their running Dispatch. The headless backend shares the installed app's
   data unless it gets a folder of its own: `--user-data-dir=<scratch folder>`. Test mail goes to Dovecot and Mailpit.
@@ -137,7 +137,7 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `dragFile(path, stops, 'drop' | 'leave' | 'cancel')` for a file of the checkout dragged in from outside as a real drag, which a message's frame takes as it would (`drop-hint-stuck.js`), `wheel(el, dy, dx)` for a real wheel gesture over something, which scrolls what Chromium picks under the pointer (`wide-mail-scroll.js`), `field`, `top`, `row`, `body` for the composer's text (which takes and gives its Markdown as `value`), `paste(el, { 'text/plain': … })` for what ⌘V pastes, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail and CalDAV servers away and back, `deliver({ to, from, subject, text or html })` for mail to arrive in a test inbox as another server would deliver it (`arrival-content.js`), `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would, `spotlight(query)` for what Spotlight holds of a search (the stand-in in `test/fake-spotlight.js`), `shortcut('unread' | 'find' | 'accounts', query)` for what a Shortcuts action reads, asked as the actions ask it, `speak(seconds)` for dictation to hear, a tone in place of a microphone). Return what you
+   `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `dragFile(path, stops, 'drop' | 'leave' | 'cancel')` for a file of the checkout dragged in from outside as a real drag, which a message's frame takes as it would (`drop-hint-stuck.js`), `wheel(el, dy, dx)` for a real wheel gesture over something, which scrolls what Chromium picks under the pointer (`wide-mail-scroll.js`), `field`, `top`, `row`, `body` for the composer's text (which takes and gives its Markdown as `value`), `paste(el, { 'text/plain': … })` for what ⌘V pastes, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail and CalDAV servers away and back, `deliver({ to, from, subject, text or html })` for mail to arrive in a test inbox as another server would deliver it (`arrival-content.js`), `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would, `spotlight(query)` for what Spotlight holds of a search (the stand-in in `test/fake-spotlight.ts`), `shortcut('unread' | 'find' | 'accounts', query)` for what a Shortcuts action reads, asked as the actions ask it, `speak(seconds)` for dictation to hear, a tone in place of a microphone). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail;
@@ -146,7 +146,7 @@ To show your change:
    `feeds` turns feeds on and follows them, served on this Mac by `feeds.mjs` with a page per item (`feed-folders.seed.json`:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).
    `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
-   every demo answers Reminders from a stand-in (`test/fake-reminders.js`), never the user's own (`reminders.js`).
+   every demo answers Reminders from a stand-in (`test/fake-reminders.ts`), never the user's own (`reminders.ts`).
    `voice` dictates through a stand-in for Whisper that hears each `speak()` as the next of its `phrases`
    (`dictation.seed.json`); film it with `SPEED=1`, as the audio keeps real time.
    `shared` makes folders other users share with the account, each `{ owner, folder, rights, messages }` (`shared-folders.seed.json`).
@@ -154,7 +154,7 @@ To show your change:
    it; whom it leaves out, their calendars aren't shared (`guest-free-busy.seed.json`).
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
-   `"server": true` runs a Dispatch server beside the backend (`server/standalone.js`, as the Docker image does), whose
+   `"server": true` runs a Dispatch server beside the backend (`server/standalone.ts`, as the Docker image does), whose
    address and token the driver finds in `servers.dispatch` to link to; what it holds is printed (`dispatch-server.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
    Microsoft's sign-in and APIs answered on this Mac (`scripts/demo/providers/`). The seed gives each account a `kind`,
@@ -193,7 +193,7 @@ Things that trip drivers up:
 ## Windows and Linux
 
 Dispatch runs on Windows and Linux too: off the Mac, Ctrl is ⌘ (`ui/src/platform.ts`, `keyOf` and `shown` in
-`ui/src/keys.ts`), `main.js` has the tray and links as arguments, and `desktop/menu.js` the menu without the app menu. A change that
+`ui/src/keys.ts`), `main.ts` has the tray and links as arguments, and `desktop/menu.ts` the menu without the app menu. A change that
 shows keys or says "this Mac" goes through `shown` and `here`. To check them from this Mac:
 
 - `.github/workflows/ci.yml` runs the tests and builds the installers on `windows-latest` and `ubuntu-latest` for every
@@ -210,7 +210,7 @@ To check that macOS hands `mailto:` or `dispatch:` links to a packaged build wit
 
 - Package a copy with another name and bundle ID (`npx electron-packager . DispatchLinkTest --app-bundle-id=com.fynsta.dispatch.linktest --protocol=dispatch …`), never with `npm run package`, which replaces `~/Applications/Dispatch.app`.
 - Put it in a folder that isn't temporary, such as the ignored `dist/`. Launch Services marks apps under `/private/tmp` as launch-disabled, and they never get links.
-- In the copy's `main.js` only (`npx asar extract` its `app.asar` into `app/`, then re-sign ad hoc):
+- In the copy's `main.ts` only (`npx asar extract` its `app.asar` into `app/`, then re-sign ad hoc):
   - change `app.setName` to the copy's name, so it gets a keychain item of its own instead of asking for Dispatch's;
   - make `show()` only `server.tell(event)` when headless.
 - Register the copy with `lsregister -f`. Launch it with `open -g -n --env DISPATCH_HEADLESS=1 --env DISPATCH_PORT=<free port> --env DISPATCH_TOKEN=… <app> --args --user-data-dir=<scratch>`. Open its UI in the browser pane and send links with `open -g '<link>'`, which keeps them in the background.

@@ -14,7 +14,7 @@ scripts/build-shortcuts.sh
 scripts/build-speech.sh
 whisper=()
 [[ -x vendor/whisper/whisper-server ]] && whisper=(--extra-resource=vendor/whisper)
-# The notifications' sounds (server/tones.js), loose in Resources, where macOS looks for them by name.
+# The notifications' sounds (server/tones.ts), loose in Resources, where macOS looks for them by name.
 sounds=(ui/public/sounds/*.wav(N))
 sounds=(${sounds/#/--extra-resource=})
 share=()
@@ -29,7 +29,7 @@ fi
 # for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 # dispatch: links are Dispatch's own, for Shortcuts, Raycast and scripts.
-# The app holds main.js and its desktop/ modules, the server and its modules, and of dist/ only the UI: the helpers go in as Resources, and the rest
+# The app holds main.ts and its desktop/ modules, the server and its modules, and of dist/ only the UI: the helpers go in as Resources, and the rest
 # are builds and zips. What else is in the checkout (demos/ with its videos, the docs, tests, and the caches in
 # node_modules/, as Vite's and Vitest's) stays out, as electron-packager would take it all.
 npx electron-packager . Dispatch \

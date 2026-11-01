@@ -34,16 +34,16 @@ As for calendars, each source is a small module with one shape:
   create(account, list, fields) → remote, update(account, list, task, patch), remove(account, list, task) }
 ```
 
-CalDAV keeps whole iCalendar resources, as calendars do, so tasks.js writes it itself (`todos.js`); Google's
-(`gtasks.js`) and Microsoft's (`mstodo.js`) give each task's fields. Moving a task to another list is made there and
+CalDAV keeps whole iCalendar resources, as calendars do, so tasks.js writes it itself (`todos.ts`); Google's
+(`gtasks.ts`) and Microsoft's (`mstodo.ts`) give each task's fields. Moving a task to another list is made there and
 deleted here, for every source; To Do makes a task a checklist item the same way, having no call for it (`reparents`).
 
 | Source | Protocol | Incremental sync | Consent |
 |---|---|---|---|
-| Google | Tasks API v1, a new `gtasks.js` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
-| Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.js` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
-| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/calendar/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
-| Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.js` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
+| Google | Tasks API v1, a new `gtasks.ts` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
+| Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.ts` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
+| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/calendar/caldav.ts) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
+| Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.ts` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
 | On this Mac | none: Dispatch's own | none | none |
 
 What that means for the order of work:
@@ -85,15 +85,15 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - `waiting`: what is to be done at an account's server that can't be reached, in order (see Sync).
 - An FTS table over title and notes.
 
-**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendar/calendars.js) shows it): at
+**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](../server/calendar/calendars.ts) shows it): at
 start, every five minutes, and at once after a change made here. A change is made in the copy at once and waits in
-`waiting` ([waiting.js](../server/tasks/waiting.js), see [COPY-FIRST.md](COPY-FIRST.md)), as mail's actions wait in
-[outbox.js](../server/mail/outbox.js), and is done at the server behind the answer (`soon`): for CalDAV the resource to put or
+`waiting` ([waiting.js](../server/tasks/waiting.ts), see [COPY-FIRST.md](COPY-FIRST.md)), as mail's actions wait in
+[outbox.js](../server/mail/outbox.ts), and is done at the server behind the answer (`soon`): for CalDAV the resource to put or
 delete, coalesced per resource; for Google and Microsoft the task to make, change or delete, a task made with an ID of its
 own (`w…`) until the server gives it one (`renamed`, told the windows so the task picked follows it), and in To Do a file
 to add or take away, shown as being added meanwhile. Anything changed after waits behind it, and the account's lists are
 not fetched meanwhile, which would take the changes back. Then the lists are fetched again, whole after a refusal. While
-the server can't be reached (`unreachable` in [reach.js](../server/reach.js)), what waits stays, each round and Fetch
+the server can't be reached (`unreachable` in [reach.js](../server/reach.ts)), what waits stays, each round and Fetch
 again try it again (`flush`), and Tasks says the list's changes wait; what the server refuses is dropped and told of.
 Apple's Reminders answer on this Mac, and are changed there first.
 
@@ -134,7 +134,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
   to tick; in the agenda, above that day's events. Those overdue and not done show on today, not on the day gone.
   Settings → Views → *Tasks in the calendar* leaves them out.
 - **Reminders.** A notification at the reminder's time where the task has one, or at the time it is due at, with
-  *Done* and *Tomorrow* on it (`remindTask` in main.js, the server's `taskAction`), and one each morning at a time set
+  *Done* and *Tomorrow* on it (`remindTask` in main.ts, the server's `taskAction`), and one each morning at a time set
   in Settings → Notifications, "3 tasks due today", which opens Today (`tasksDue`, `morningDue` in tasks.js, told once
   a day). Both follow the notification settings, as mail's do. A reminder is a VALARM at a time in CalDAV, To Do's
   `reminderDateTime`, and this Mac's own; Google keeps none, so its lists offer no reminder.
@@ -157,61 +157,61 @@ Apple's Reminders answer on this Mac, and are changed there first.
 
 | Part | Server | UI |
 |---|---|---|
-| Store, sync round, writing, links to mail | `tasks.js` (beside `calendars.js`) | `api.ts` (types) |
-| Providers | `gtasks.js`, `mstodo.js`; for CalDAV, `taskLists` in `caldav.js`, `readTodo` in `ical.js`, VTODOs written by `todos.js` | |
-| Permissions | `oauth.js`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
-| Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `server/routes/tasks.js`; `{ type: 'tasks' }` on `/api/events` | |
+| Store, sync round, writing, links to mail | `tasks.ts` (beside `calendars.ts`) | `api.ts` (types) |
+| Providers | `gtasks.ts`, `mstodo.ts`; for CalDAV, `taskLists` in `caldav.ts`, `readTodo` in `ical.ts`, VTODOs written by `todos.ts` | |
+| Permissions | `oauth.ts`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
+| Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `server/routes/tasks.ts`; `{ type: 'tasks' }` on `/api/events` | |
 | View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |
-| Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
+| Mail side | `rfc822msgid:` in `query.ts` and `cache.ts`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
 | Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
 | One-line entry | | `parseTask` beside `parseEvent` in `times.ts` |
-| Keys | | `server/keys.js`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |
-| Reminders | `due` in `tasks.js` | `remind` in `main.js` |
+| Keys | | `server/keys.ts`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |
+| Reminders | `due` in `tasks.ts` | `remind` in `main.ts` |
 
 ## Testing
 
-- Unit tests for VTODO reading and writing back, `parseTask`, the groups, and the store (`tasks.test.js`, `tasks.test.ts`), the routes (`index.test.js`) and the view (`App.tasks.test.tsx`).
-- Stand-ins for Google Tasks and Graph's To Do in `test/fake-tasks.js`, which `tasks.providers.test.js` and the demo's
+- Unit tests for VTODO reading and writing back, `parseTask`, the groups, and the store (`tasks.test.ts`, `tasks.test.ts`), the routes (`index.test.ts`) and the view (`App.tasks.test.tsx`).
+- Stand-ins for Google Tasks and Graph's To Do in `test/fake-tasks.ts`, which `tasks.providers.test.ts` and the demo's
   `scripts/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
-- Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.js` makes and changes.
+- Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.ts` makes and changes.
 - Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; `site-screens.js` takes the
   reference's still of Tasks, and `tasks-german.js` stills of each screen in German.
 
 ## Phases
 
-1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.js`, VTODO, the view, the keys, `T` from mail with the mark and the
+1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.ts`, VTODO, the view, the keys, `T` from mail with the mark and the
    strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Then: `has:task`, changes made offline
    waiting for the server (for every source, not CalDAV's alone), reordering, and more lists on this Mac than one; demo
    driver `tasks-phase1.js`.
-2. **Google, then Microsoft.** Built: `gtasks.js` with the Gmail-made links, `mstodo.js` with checklists as steps and the
+2. **Google, then Microsoft.** Built: `gtasks.ts` with the Gmail-made links, `mstodo.ts` with checklists as steps and the
    mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
    importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.
 3. **Calendar and reminders.** Built: tasks in the all-day strip, the day panel and the agenda; reminders and the
    morning notification; `dispatch:` links. Demo driver `tasks-calendar.js`; notifications don't show headless, so
-   main.test.js and the server's tests prove them.
+   main.test.ts and the server's tests prove them.
 4. **Repeats and suggestions.** Built: repeating tasks, an RRULE (every day, week, month or year, or every n of them),
    read from the line ("every week", "daily", "every monday") or set on a task's page; one read from CalDAV or Reminders
-   keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.js`), and its page says all of
+   keeps its BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, UNTIL and COUNT (`repeatOf` in `ical.ts`), and its page says all of
    it ("Every Mon, Wed, Fri", "Every month on the 1st Monday, until Dec 31": `repeatText`), the repeat picker offering
    it first so ↵ keeps it (demo driver `repeat-text.js`). Ticked off, the next one is
-   made, due on the next day the rule gives (`walls` in `recur.js`) but not before today, a COUNT as many fewer, and none
+   made, due on the next day the rule gives (`walls` in `recur.ts`) but not before today, a COUNT as many fewer, and none
    once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
    (`anchored`, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
    undone, and the one done repeats no more; Z takes both back. CalDAV keeps it as an RRULE with a DTSTART of the day it
    is due; To Do as its recurrence pattern, its weekdays, first to fourth or last weekday, month, day and end read and
-   written as the same rule (`ruleOf`, `recurrenceOf` in `mstodo.js`), and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
+   written as the same rule (`ruleOf`, `recurrenceOf` in `mstodo.ts`), and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
    the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing
    it first. Demo driver `tasks-more.js`.
 
 5. **Apple's Reminders.** Built: `native/reminders.swift`, a command-line helper over EventKit, one command a run
-   (JSON in and out) and `watch`, which says when Reminders changes; `reminders.js`, a source of the shape above whose
+   (JSON in and out) and `watch`, which says when Reminders changes; `reminders.ts`, a source of the shape above whose
    lists are those of a stand-in account, `reminders`, shown from Manage task lists once macOS allows it. Reminders
    keeps a day or a time, a priority (1–4 is important), an alarm as the reminder, a recurrence rule, and a URL, where
    a task made from mail keeps `message://<Message-ID>`, as Apple's Mail makes it; both that and `mid:` open the
    conversation here. EventKit gives no subtasks, so these lists keep no steps. `scripts/package.sh` builds the helper
    into `Contents/Resources` and adds `NSRemindersFullAccessUsageDescription` (`assets/Info.plist`); the helper runs as
-   Dispatch's child, so macOS asks for Dispatch. Tests and demos run `test/fake-reminders.js` in its place
-   (`DISPATCH_REMINDERS_HELPER`), never the user's own Reminders; demo driver `reminders.js`.
+   Dispatch's child, so macOS asks for Dispatch. Tests and demos run `test/fake-reminders.ts` in its place
+   (`DISPATCH_REMINDERS_HELPER`), never the user's own Reminders; demo driver `reminders.ts`.
 
 Each phase adds what it brings to the README, `site/reference.html` (a Tasks section, the shortcut tables, the
 palette list) and [MAP.md](../MAP.md).

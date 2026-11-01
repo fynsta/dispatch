@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
-import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.js'
+import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { locale, phrase, t, tn } from '../i18n'
 
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
@@ -38,7 +38,8 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
       const at = o.stay?.[part]
       if (!at) return []
       const start = new Date(at)
-      const summary = t(part === 'checkIn' ? 'Check-in · {hotel}' : 'Check-out · {hotel}', { hotel: o.stay!.hotel })
+      const hotel = o.stay!.hotel
+      const summary = part === 'checkIn' ? t('Check-in · {hotel}', { hotel }) : t('Check-out · {hotel}', { hotel })
       return [{ ...o, part, allDay: false, start: start.toISOString(), end: new Date(start.getTime() + STAY_PART).toISOString(), summary }]
     })
     return [o, ...parts]
@@ -213,7 +214,7 @@ export function instantIn(date: string, time: string, zone = hereZone()) {
     const w = wallOf(new Date(instant), zone)
     return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
   }
-  // A wall time the clocks show twice is its first time, as iCalendar reads one (server/calendar/ical.js, namedOffset): of the offsets
+  // A wall time the clocks show twice is its first time, as iCalendar reads one (server/calendar/ical.ts, namedOffset): of the offsets
   // a day either side, the largest that holds at the instant it gives.
   const holding = [offset(wall - DAY), offset(wall + DAY)].filter((o) => offset(wall - o) === o)
   if (holding.length) return new Date(wall - Math.max(...holding))

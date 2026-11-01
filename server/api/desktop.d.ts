@@ -5,6 +5,9 @@ import type { DraftReply } from './mail.js'
 import type { App as AppOf } from './routes.js'
 import type { Appearance } from './settings.js'
 
+/** A function's answer, which comes as a promise where the app runs the server in a process of its own (desktop/server.js). */
+type Answer<T> = T | Promise<T>
+
 /**
  * What only the app can do, as main.js hands it to startServer (see its comment there); each is missing where the app
  * can't, headless or on another system, and all of them in a browser or on a server of its own.
@@ -12,10 +15,10 @@ import type { Appearance } from './settings.js'
 export type Abilities = {
   quickLook?: (filename: string, content: Buffer) => unknown
   keyring?: boolean
-  mailApp?: { isDefault(): boolean; makeDefault(): unknown }
-  login?: { on(): boolean; set(on: boolean): unknown }
+  mailApp?: { isDefault(): Answer<boolean>; makeDefault(): unknown }
+  login?: { on(): Answer<boolean>; set(on: boolean): unknown }
   theme?: (theme: Appearance['theme']) => unknown
-  updates?: { state(): Updates; check(options?: { manual?: boolean }): Promise<Updates>; install(): boolean; start(): void; stop(): void } | null
+  updates?: { state(): Answer<Updates>; check(options?: { manual?: boolean }): Promise<Updates>; install(): Answer<boolean>; start(): void; stop(): void } | null
   keys?: (changed: Record<string, string[]> | undefined) => unknown
   language?: (chosen: string | undefined) => unknown
   print?: (html: string, allowed: string[], title: string) => unknown

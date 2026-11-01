@@ -14,11 +14,11 @@ export default defineConfig({
         test: {
           name: 'server',
           // The Raycast extension's way to Dispatch is tried against the server too.
-          include: ['main.test.js', 'desktop/**/*.test.js', 'server/**/*.test.js', 'raycast/src/**/*.test.ts'],
-          exclude: ['server/**/*.servers.test.js'],
+          include: ['main.test.ts', 'desktop/**/*.test.ts', 'server/**/*.test.ts', 'raycast/src/**/*.test.ts'],
+          exclude: ['server/**/*.servers.test.ts'],
           environment: 'node',
-          setupFiles: ['test/server-setup.js'],
-          // The Windows runner, loaded, takes some of index.test.js's over five seconds.
+          setupFiles: ['test/server-setup.ts'],
+          // The Windows runner, loaded, takes some of index.test.ts's over five seconds.
           ...(process.env.CI && { testTimeout: 30_000 }),
         },
       },
@@ -41,9 +41,9 @@ export default defineConfig({
       {
         test: {
           name: 'servers',
-          include: ['server/**/*.servers.test.js'],
+          include: ['server/**/*.servers.test.ts'],
           environment: 'node',
-          setupFiles: ['test/server-setup.js'],
+          setupFiles: ['test/server-setup.ts'],
           testTimeout: 30_000,
           hookTimeout: 60_000,
           fileParallelism: false,

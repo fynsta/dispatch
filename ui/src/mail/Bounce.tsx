@@ -5,7 +5,7 @@ import { phrase, t, tn } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 
-// Why it couldn't go, as bounce.js reads it from the report's code.
+// Why it couldn't go, as bounce.ts reads it from the report's code.
 const WHY: Record<string, string> = {
   address: phrase('There is no such address.'),
   domain: phrase('{domain} takes no mail, or doesn’t exist.'),
