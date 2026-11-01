@@ -45,9 +45,9 @@ imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aipo
 seed=${driver:r}.seed.json
 [[ -f $seed ]] || seed=
 [[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
-# A first run (`welcome`) on Google or Microsoft signs in through their consent screens, which only the stand-ins have:
-# on Dovecot the accounts would be added there already, and the driver would find no welcome.
-[[ -z ${PROVIDERS:-} && -n $seed ]] && grep -q '"welcome": *true' "$seed" && grep -qE '"kind": *"(google|microsoft)"' "$seed" && PROVIDERS=1
+# A seed with a Google or Microsoft account needs the stand-ins for them: on Dovecot the account would be a plain IMAP
+# one, with no Google contacts or calendars, and a first run (`welcome`) would find no consent screens.
+[[ -z ${PROVIDERS:-} && -n $seed ]] && grep -qE '"kind": *"(google|microsoft)"' "$seed" && PROVIDERS=1
 fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
 backend= stub= feedsite= dispatch= photon=
