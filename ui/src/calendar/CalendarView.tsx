@@ -311,11 +311,13 @@ export const CalendarView = forwardRef<
   const stepBy = (by: number) => setAnchorOnly((a) => step(mode, a, by, began.current))
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  useEffect(() => {
-    if (!renamed) return
-    setOpen((id) => (id && renamed[id]) ?? id)
-    setSelected((id) => (id && renamed[id]) ?? id)
-  }, [renamed])
+  // Moved in the render the new IDs come in, as the events are listed under them, so the one open never closes.
+  const [followed, setFollowed] = useState(renamed)
+  if (followed !== renamed) {
+    setFollowed(renamed)
+    setOpen((id) => (id && renamed?.[id]) ?? id)
+    setSelected((id) => (id && renamed?.[id]) ?? id)
+  }
   const [menu, setMenu] = useState<{
     occurrence: Occurrence
     x: number
@@ -342,7 +344,8 @@ export const CalendarView = forwardRef<
 
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
-  const list = occurrences ?? []
+  // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
+  const list = useMemo(() => (occurrences ?? []).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o)), [occurrences, renamed])
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only its organizer changes an event, as in Google and Outlook; an invitation is answered, or copied with ⌥.
   const movable = (o: Occurrence) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
@@ -581,7 +584,7 @@ export const CalendarView = forwardRef<
           )}
           {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
+          {opened && <EventDetail id={opened.id} renamed={renamed} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}

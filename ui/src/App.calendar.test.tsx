@@ -249,9 +249,15 @@ describe('the calendar', () => {
     server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
     // Dinner shows once the calendar has loaded again.
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
+    // At every change to the page, not only where waitFor looks: the event is never closed or blank while its ID moves.
+    const shown: string[] = []
+    const changes = new MutationObserver(() => shown.push(document.querySelector('.event-detail h2')?.textContent ?? 'nothing'))
+    changes.observe(document.body, { childList: true, subtree: true, characterData: true })
     emit({ type: 'calendar', renamed: { [was.id]: 'made' } })
     await waitFor(() => expect(agendaRows()).toContain('Dinner'))
-    await waitFor(() => expect(document.querySelector('.agenda-row.selected .agenda-what')?.textContent).toBe('Planning'))
+    changes.disconnect()
+    expect(new Set(shown)).toEqual(new Set(['Planning']))
+    expect(document.querySelector('.agenda-row.selected .agenda-what')?.textContent).toBe('Planning')
     expect(within(screen.getByRole('complementary', { name: 'Event' })).getByRole('heading', { name: 'Planning' })).toBeTruthy()
   })
 

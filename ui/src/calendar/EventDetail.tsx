@@ -37,17 +37,20 @@ export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tent
  * One occurrence in full, beside the calendar or in the day panel, what is done to it in the window's head where it has
  * one; a guest clicked shows in People.
  */
-export function EventDetail({ id, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+export function EventDetail({ id, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The mail that booked it, as Gmail puts flights and stays in the calendar without what the mail says.
   const [booking, setBooking] = useState<Booking | null>(null)
   const mail = booking?.mail
   const key = useKey()
+  // Another event starts blank; this one under the ID its server gave it (`renamed`) stays as it is while it loads again.
+  const [shown, setShown] = useState(id)
+  if (shown !== id) {
+    setShown(id)
+    if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null))
+  }
   useEffect(() => {
-    setEvent(null)
-    setError(null)
-    setBooking(null)
     let current = true
     call('GET /api/event/booking', { id })
       .then((found) => current && setBooking(found))
@@ -57,9 +60,13 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson, on
     }
   }, [id])
   useEffect(() => {
+    let current = true
     call('GET /api/event', { id })
-      .then((e) => (setEvent(e), setError(null)))
-      .catch((e) => setError(e.message))
+      .then((e) => current && (setEvent(e), setError(null)))
+      .catch((e) => current && setError(e.message))
+    return () => {
+      current = false
+    }
   }, [id, version])
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const at = event && new Date(msOf(event.start))
