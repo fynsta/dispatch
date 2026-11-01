@@ -9,7 +9,7 @@ import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
 import { composingKey, shown, titled, useKey } from '../keys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
-import { computer, system } from '../platform'
+import { computer, mac, system } from '../platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
@@ -71,7 +71,12 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
   { label: phrase('Mail from'), section: 'notifications', also: 'people everyone vip' },
-  { label: phrase('Play a sound'), section: 'notifications' },
+  ...(mac
+    ? [
+        { label: phrase('Sound'), section: 'notifications' as const, also: 'tone chime silent quiet mute play' },
+        { label: phrase('Reminder sound'), section: 'notifications' as const, also: 'tone chime event task alarm' },
+      ]
+    : [{ label: phrase('Play a sound'), section: 'notifications' as const, also: 'tone silent quiet mute' }]),
   { label: phrase('Show a preview'), section: 'notifications', also: 'subject text privacy' },
   { label: phrase('VIPs'), section: 'notifications', also: 'important senders always notify' },
   { label: phrase('Event reminders'), section: 'notifications', also: 'calendar alarm alert meeting starts' },

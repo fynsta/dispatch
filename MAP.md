@@ -6,7 +6,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 ## The three parts
 
 - `main.js`: the Electron app: windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
-  `menu.js` the menu bar and the keys it takes, `notify.js` the notifications of mail, events, tasks and alerts,
+  `menu.js` the menu bar and the keys it takes, `notify.js` the notifications of mail, events, tasks and alerts, and
+  `icons.js` their icons (someone's picture or initials, an event's day, a task's tick),
   `print.js` printing and PDFs. The keyboard shortcuts, which the menu and the window both run, are listed once in
   `server/keys.js`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
 - `server/`: the local HTTP server (`index.js`, `startServer`), which holds the accounts, talks to the mail, calendar
@@ -83,8 +84,9 @@ The rest of the top of `server/`, by what it is for:
   the snoozes, sends and reminders while the Mac sleeps; `sealing.js` keeps that server's secrets.
 - On the Mac: `handoff.js` (Handoff), `spotlight.js` (mail in Spotlight), `shortcuts.js` (what Shortcuts actions
   read), `reminding.js` (events' reminders), `notifications.js` and `notified.js` (which mail notifies, and taking
-  those notifications back), `updates.js` (updating on Windows and Linux), `report.js` (Report a Bug).
-- What every area uses: `words.js` (the server's own text, with `system.js` for "this Mac"), `dav.js` (WebDAV for
+  those notifications back), `tones.js` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.js` (updating on Windows and Linux), `report.js` (Report a Bug).
+- What every area uses: `words.js` (the server's own text, with `system.js` for "this Mac"), `colors.js` (the colors
+  of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.js` (WebDAV for
   CalDAV and CardDAV), `public-only.js` (addresses from mail or a site reach only the internet), `settings-file.js`
   (settings exported to another Mac), `stalls.js` (what held the main process up), `log.js`.
 

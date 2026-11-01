@@ -223,22 +223,56 @@ describe('spelling', () => {
 describe('new mail notifications', () => {
   it('shows one per message, by the sender’s name, address or the account, with the subject and a preview', async () => {
     await launch()
-    fake.options.onNewMail(account, [
-      message({ preview: 'Shall we try the new place?' }),
-      message({ id: 'a:INBOX:2', from: { address: 'ben@example.com' }, subject: '' }),
-      message({ id: 'a:INBOX:3', from: {}, subject: 'Hi', vip: true }),
+    await fake.options.onNewMail(account, [
+      message({ preview: 'Shall we try the new place?', threadId: 't1' }),
+      message({ id: 'a:INBOX:2', uid: 2, messageId: '<2@test>', from: { address: 'ben@example.com' }, subject: '' }),
+      message({ id: 'a:INBOX:3', uid: 3, messageId: '<3@test>', from: {}, subject: 'Hi', vip: true }),
     ])
     expect(fake.notifications.map((n) => n.options)).toEqual([
-      { title: 'Anna', subtitle: 'Lunch?', body: 'Shall we try the new place?', silent: false, ...buttons },
-      { title: 'ben@example.com', subtitle: '(no subject)', body: '', silent: false, ...buttons },
-      { title: '★ me@example.com', subtitle: 'Hi', body: '', silent: false, ...buttons },
+      { id: 'a/1', groupId: 'a/t1', icon: { person: 'Anna' }, title: 'Anna', subtitle: 'Lunch?', body: 'Shall we try the new place?', silent: false, ...buttons },
+      { id: 'a/2', groupId: 'a/<2@test>', icon: { person: 'ben@example.com' }, title: 'ben@example.com', subtitle: '(no subject)', body: '', silent: false, ...buttons },
+      { id: 'a/3', groupId: 'a/<3@test>', title: '★ me@example.com', subtitle: 'Hi', body: '', silent: false, ...buttons },
     ])
     expect(fake.notifications.every((n) => n.shown)).toBe(true)
   })
 
+  it('stacks those of one conversation together, and names the account where there are several', async () => {
+    await launch()
+    fake.accounts = [{ id: 'a' }, { id: 'b' }]
+    await fake.options.onNewMail({ ...account, label: 'Work' }, [message({ threadId: 't1' }), message({ id: 'a:INBOX:2', uid: 2, threadId: 't1', subject: 'Re: Lunch?' })])
+    expect(fake.notifications.map((n) => [n.options.groupId, n.options.groupTitle, n.options.subtitle])).toEqual([
+      ['a/t1', 'Work', 'Work · Lunch?'],
+      ['a/t1', 'Work', 'Work · Re: Lunch?'],
+    ])
+  })
+
+  it('draws no one for mail from no one', async () => {
+    await launch()
+    await fake.options.onNewMail(account, [message({ from: {} })])
+    expect(fake.notifications[0].options).not.toHaveProperty('icon')
+  })
+
+  it('makes the sound picked', async () => {
+    await launch()
+    await fake.options.onNewMail(account, [message()], { sound: true, tone: 'dispatch-chime.wav' })
+    await fake.options.onNewMail(account, [message({ uid: 2 })], { sound: false, tone: 'dispatch-chime.wav' })
+    expect(fake.notifications.map((n) => [n.options.silent, n.options.sound])).toEqual([
+      [false, 'dispatch-chime.wav'],
+      [true, undefined],
+    ])
+  })
+
+  it('shows none for a message read while its picture was drawn', async () => {
+    await launch()
+    const shown = fake.options.onNewMail(account, [message()])
+    fake.options.onRead('a', 1)
+    await shown
+    expect(fake.notifications).toEqual([])
+  })
+
   it('puts the subject above the preview where there are no subtitles', async () => {
     await launch({ system: 'win32' })
-    fake.options.onNewMail(account, [message({ preview: 'Shall we try the new place?' }), message({ id: 'a:INBOX:2' })])
+    await fake.options.onNewMail(account, [message({ preview: 'Shall we try the new place?' }), message({ id: 'a:INBOX:2', uid: 2 })])
     expect(fake.notifications.map((n) => [n.options.title, n.options.subtitle, n.options.body])).toEqual([
       ['Anna', undefined, 'Lunch?\nShall we try the new place?'],
       ['Anna', undefined, 'Lunch?'],
@@ -248,43 +282,43 @@ describe('new mail notifications', () => {
   it('speaks the language Settings picks', async () => {
     await launch()
     fake.options.desktop.language('de')
-    fake.options.onNewMail(account, [message({ subject: '' })])
-    fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
-    expect(fake.notifications.map((n) => n.options)).toEqual([
-      { title: 'Anna', subtitle: '(Kein Betreff)', body: '', silent: false, actions: ['Erledigt', 'Zurückstellen', 'Löschen'].map((text) => ({ type: 'button', text })), hasReply: true, replyPlaceholder: 'Antworten' },
-      { title: '4 neue E-Mails', body: 'me@example.com', silent: false },
+    await fake.options.onNewMail(account, [message({ subject: '' })])
+    await fake.options.onNewMail(account, [1, 2, 3, 4, 5].map((n) => message({ id: `a:INBOX:${n}`, uid: n, from: { name: `P${n}` } })))
+    expect(fake.notifications.map((n) => [n.options.subtitle, n.options.actions?.map((a) => a.text), n.options.replyPlaceholder, n.options.title, n.options.body])).toEqual([
+      ['(Kein Betreff)', ['Erledigt', 'Zurückstellen', 'Löschen'], 'Antworten', 'Anna', ''],
+      [undefined, undefined, undefined, '5 neue E-Mails', 'P1, P2, P3 und 2 weitere'],
     ])
   })
 
   it('comes quietly without a sound', async () => {
     await launch()
-    fake.options.onNewMail(account, [message()], { sound: false })
-    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: 'Anna', subtitle: 'Lunch?', body: '', silent: true, ...buttons }])
+    await fake.options.onNewMail(account, [message()], { sound: false })
+    expect(fake.notifications.map((n) => n.options.silent)).toEqual([true])
   })
 
-  it('shows one for all of them when more than three come at once', async () => {
+  it('shows one for all of them when more than three come at once, naming who they are from', async () => {
     await launch()
-    fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
-    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: '4 new messages', body: 'me@example.com', silent: false }])
+    await fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}`, uid: n, from: { name: n % 2 ? 'Anna' : 'Ben' } })))
+    expect(fake.notifications.map((n) => n.options)).toEqual([{ groupId: 'a', title: '4 new messages', body: 'Anna, Ben', silent: false }])
   })
 
   it('shows none while Dispatch is in front', async () => {
     await launch()
     fake.focused = fake.windows[0]
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     expect(fake.notifications).toEqual([])
   })
 
   it('shows none where notifications are not supported', async () => {
     await launch()
     fake.supported = false
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     expect(fake.notifications).toEqual([])
   })
 
   it('brings Dispatch forward and opens the message when clicked', async () => {
     await launch()
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
     expect(fake.windows[0].focus).toHaveBeenCalled()
@@ -293,7 +327,7 @@ describe('new mail notifications', () => {
 
   it('opens the message in the split of the inbox it went to', async () => {
     await launch()
-    fake.options.onNewMail(account, [message({ split: 's1' })])
+    await fake.options.onNewMail(account, [message({ split: 's1' })])
     fake.notifications[0].handlers.click()
     expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1', accountId: 'a', messageId: '<1@test>', split: 's1' })
   })
@@ -301,7 +335,7 @@ describe('new mail notifications', () => {
   it('opens a window to show the message in when none is open', async () => {
     await launch()
     fake.windows.length = 0
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     fake.notifications[0].handlers.click()
     expect(fake.windows).toHaveLength(1)
     expect(fake.windows[0].show).toHaveBeenCalled()
@@ -311,7 +345,7 @@ describe('new mail notifications', () => {
 
   it('opens no message from the notification for many', async () => {
     await launch()
-    fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
+    await fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
     expect(fake.tell).not.toHaveBeenCalled()
@@ -320,7 +354,7 @@ describe('new mail notifications', () => {
 
   it('marks the message done, snoozes it or deletes it from its buttons, without the window', async () => {
     await launch()
-    fake.options.onNewMail(account, [message({ threadId: 't1' })])
+    await fake.options.onNewMail(account, [message({ threadId: 't1' })])
     fake.windows[0].show.mockClear()
     for (const actionIndex of [0, 1, 2]) fake.notifications[0].handlers.action({ actionIndex })
     expect(fake.mailAction.mock.calls).toEqual(['done', 'snooze', 'delete'].map((action) => [{ ...item, threadId: 't1' }, action]))
@@ -330,7 +364,7 @@ describe('new mail notifications', () => {
   it('says so when a button’s action fails', async () => {
     await launch()
     fake.mailAction.mockRejectedValueOnce(new Error('Connection lost')).mockRejectedValueOnce(new Error('Connection lost'))
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     fake.notifications[0].handlers.action({ actionIndex: 0 })
     fake.notifications[0].handlers.action({ actionIndex: 2 })
     await vi.waitFor(() =>
@@ -340,7 +374,7 @@ describe('new mail notifications', () => {
 
   it('takes a message’s notification back once it is read, and leaves the others', async () => {
     await launch()
-    fake.options.onNewMail(account, [message(), message({ id: 'a:INBOX:2', uid: 2 })])
+    await fake.options.onNewMail(account, [message(), message({ id: 'a:INBOX:2', uid: 2 })])
     for (const n of fake.notifications) n.close = vi.fn(() => n.handlers.close())
     fake.options.onRead('a', 1)
     fake.options.onRead('a', 1)
@@ -350,7 +384,7 @@ describe('new mail notifications', () => {
 
   it('hands a reply typed into it to the window, which sends it, and ignores an empty one', async () => {
     await launch()
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     fake.notifications[0].handlers.reply({ reply: '  ' })
     expect(fake.tell).not.toHaveBeenCalled()
     fake.notifications[0].handlers.reply({ reply: 'Sounds good' })
@@ -361,7 +395,7 @@ describe('new mail notifications', () => {
   it('keeps a notification until it closes, so its buttons still answer', async () => {
     const { Notification } = await import('electron')
     await launch()
-    fake.options.onNewMail(account, [message()])
+    await fake.options.onNewMail(account, [message()])
     const [notification] = fake.notifications
     expect(notification).toBeInstanceOf(Notification)
     expect(notification.handlers.close).toBeTypeOf('function')
@@ -374,8 +408,8 @@ describe('event reminders', () => {
 
   it('say when it starts and where, with Snooze, and Join where it is held online', async () => {
     await launch()
-    fake.options.onReminder(standup)
-    fake.options.onReminder({ ...standup, meeting: 'https://meet.example.com/abc' })
+    await fake.options.onReminder(standup)
+    await fake.options.onReminder({ ...standup, meeting: 'https://meet.example.com/abc' })
     expect(fake.notifications.map((n) => [n.options.title, n.options.body.replace(/, .*?·/, ',·'), n.options.actions.map((a) => a.text)])).toEqual([
       ['Standup', 'In 10 minutes,· Room 2', ['Snooze']],
       ['Standup', 'In 10 minutes,· Room 2', ['Join', 'Snooze']],
@@ -393,9 +427,9 @@ describe('event reminders', () => {
     try {
       const at = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString()
       fake.idle = 900
-      fake.options.onReminder({ ...standup, id: 'board', summary: 'Team Weekly', start: at(15), end: at(75), meeting: 'https://teams.microsoft.com/l/meetup-join/1' })
-      fake.options.onReminder({ ...standup, id: 'short', summary: 'Quick call', start: at(1), end: at(11) })
-      fake.options.onReminder({ ...standup, id: 'clicked', summary: 'Seen', start: at(15), end: at(45) })
+      await fake.options.onReminder({ ...standup, id: 'board', summary: 'Team Weekly', start: at(15), end: at(75), meeting: 'https://teams.microsoft.com/l/meetup-join/1' })
+      await fake.options.onReminder({ ...standup, id: 'short', summary: 'Quick call', start: at(1), end: at(11) })
+      await fake.options.onReminder({ ...standup, id: 'clicked', summary: 'Seen', start: at(15), end: at(45) })
       fake.notifications[2].handlers.click()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(fake.notifications).toHaveLength(3)
@@ -412,7 +446,7 @@ describe('event reminders', () => {
       expect(fake.notifications[3].options.body).toMatch(/^In 4 minutes/)
       expect(fake.notifications[3].options.actions.map((a) => a.text)).toEqual(['Join', 'Snooze'])
       // Someone at it already sees the reminder when it comes.
-      fake.options.onReminder({ ...standup, id: 'next', end: at(60) })
+      await fake.options.onReminder({ ...standup, id: 'next', end: at(60) })
       fake.idle = 900
       await vi.advanceTimersByTimeAsync(60_000)
       fake.idle = 2
@@ -423,9 +457,19 @@ describe('event reminders', () => {
     }
   })
 
+  it('show the day in the calendar’s color, and one starting now stays until dismissed', async () => {
+    await launch()
+    await fake.options.onReminder({ ...standup, color: 'hsl(145 65% 50%)' })
+    await fake.options.onReminder({ ...standup, id: 'o2', start: new Date().toISOString() })
+    expect(fake.notifications.map((n) => [n.options.id, n.options.icon, n.options.timeoutType, n.options.urgency])).toEqual([
+      ['event/o1', { event: 'hsl(145 65% 50%)' }, undefined, undefined],
+      ['event/o2', { event: null }, 'never', 'critical'],
+    ])
+  })
+
   it('join only a web page, as a link in mail opens', async () => {
     await launch()
-    fake.options.onReminder({ ...standup, meeting: 'file:///Applications/Calculator.app' })
+    await fake.options.onReminder({ ...standup, meeting: 'file:///Applications/Calculator.app' })
     fake.notifications[0].handlers.action({ actionIndex: 0 })
     expect(fake.shell.openExternal).not.toHaveBeenCalled()
   })
@@ -436,7 +480,7 @@ describe('task notifications', () => {
 
   it('reminds of a task with Done and Tomorrow, which change it without the window, and a click shows it', async () => {
     await launch()
-    fake.options.onTaskReminder(task)
+    await fake.options.onTaskReminder(task)
     const [shown] = fake.notifications
     expect(shown.options).toMatchObject({ title: 'Send Anna the contract', body: expect.stringMatching(/^Due .+ · Contract renewal$/), actions: [{ type: 'button', text: 'Done' }, { type: 'button', text: 'Tomorrow' }] })
     expect(shown.shown).toBe(true)
@@ -448,10 +492,16 @@ describe('task notifications', () => {
     expect(fake.tell).toHaveBeenCalledWith({ type: 'task', id: 't1' })
   })
 
+  it('shows a tick in the list’s color, with the sound picked for reminders', async () => {
+    await launch()
+    await fake.options.onTaskReminder({ ...task, color: '#e03a22' }, { sound: true, tone: 'dispatch-rise.wav' })
+    expect(fake.notifications[0].options).toMatchObject({ id: 'task/t1', icon: { task: '#e03a22' }, silent: false, sound: 'dispatch-rise.wav' })
+  })
+
   it('says each morning how many tasks are due, naming the first three', async () => {
     await launch()
-    fake.options.onTasksDue([1, 2, 3, 4].map((n) => ({ id: `t${n}`, title: `Task ${n}` })), { sound: false })
-    expect(fake.notifications[0].options).toEqual({ title: '4 tasks due today', body: 'Task 1, Task 2, Task 3 and 1 more', silent: true })
+    await fake.options.onTasksDue([1, 2, 3, 4].map((n) => ({ id: `t${n}`, title: `Task ${n}` })), { sound: false })
+    expect(fake.notifications[0].options).toEqual({ title: '4 tasks due today', body: 'Task 1, Task 2, Task 3 and 1 more', icon: { task: null }, silent: true })
     fake.notifications[0].handlers.click()
     expect(fake.tell).toHaveBeenCalledWith({ type: 'task' })
   })
@@ -989,10 +1039,16 @@ describe('alerts', () => {
   it('shows news the user must hear of while Dispatch is in the background', async () => {
     await launch()
     fake.options.onAlert('“Hi” was not sent.')
-    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: 'Dispatch', body: '“Hi” was not sent.' }])
+    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: '', body: '“Hi” was not sent.' }])
     expect(fake.notifications[0].shown).toBe(true)
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
+  })
+
+  it('names Dispatch where the system doesn’t head a notification with it', async () => {
+    await launch({ system: 'win32' })
+    fake.options.onAlert('“Hi” was not sent.')
+    expect(fake.notifications[0].options.title).toBe('Dispatch')
   })
 
   it('leaves the news to the window when it is in front, or when notifications are not supported', async () => {

@@ -60,7 +60,7 @@ export const fake = (() => {
   }
   fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template: fake.checked(template) })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
-    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', plainText: false, idle: 0 })
+    Object.assign(fake, { windows: [], notifications: [], accounts: [{ id: 'a' }], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', plainText: false, idle: 0 })
     fake.app.requestSingleInstanceLock.mockReturnValue(true)
     for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
@@ -166,6 +166,17 @@ vi.mock('electron', () => {
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../server/index.js', () => ({ startServer: fake.startServer }))
+// Notifications' icons, which a page of no window draws: each says what it would draw.
+vi.mock('../desktop/icons.js', () => ({
+  iconMaker: () => ({
+    person: async ({ name, address }) => ({ person: name || address }),
+    event: async ({ color }) => ({ event: color ?? null }),
+    task: async ({ color }) => ({ task: color ?? null }),
+  }),
+}))
+// The accounts, whose number says whether a notification names the one its mail came to.
+fake.accounts = [{ id: 'a' }]
+vi.mock('../server/accounts/accounts.js', async (original) => ({ ...(await original()), listAccounts: () => fake.accounts }))
 // The pictures of feed items, which a test says: by default none.
 fake.feedPictures = new Set()
 vi.mock('../server/feeds/feeds.js', () => ({ isPicture: (url) => fake.feedPictures.has(url) }))

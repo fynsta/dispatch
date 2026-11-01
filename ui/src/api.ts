@@ -278,21 +278,6 @@ export const events = (window?: string) => new EventSource(urlOf('GET /api/event
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
-/** The colors an account can have, as hues, which the avatars' saturation and lightness make fit either scheme. */
-export const COLORS = [
-  { hue: 215, name: phrase('Blue') },
-  { hue: 185, name: phrase('Teal') },
-  { hue: 145, name: phrase('Green') },
-  { hue: 45, name: phrase('Yellow') },
-  { hue: 25, name: phrase('Orange') },
-  { hue: 355, name: phrase('Red') },
-  { hue: 320, name: phrase('Pink') },
-  { hue: 265, name: phrase('Purple') },
-]
-
-/** An account's hue: the one picked for it, else one of the colors chosen by its ID, so it stays the same. */
-export const hueOf = (a: Account) => a.color ?? COLORS[[...a.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % COLORS.length, 0)].hue
-
 /** What an account is called where there is room: its label, else its address. */
 export const accountName = (a: Account) => a.label || a.email
 

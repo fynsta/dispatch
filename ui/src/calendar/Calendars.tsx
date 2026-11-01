@@ -1,5 +1,6 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { calendarColor } from '../../../server/colors.js'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Connection, Offer } from '../settings/Connections'
@@ -70,11 +71,7 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
 }
 
 /** A calendar's color: its own, else its account's, else the calendars' blue. */
-export function colorOf(calendar: CalendarInfo | undefined, accounts: Account[] | null) {
-  if (calendar?.color) return calendar.color
-  const account = accounts?.find((a) => a.id === calendar?.source)
-  return account?.color != null ? `hsl(${account.color} 65% 50%)` : 'var(--accent)'
-}
+export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
 
 /**
  * The calendars shown: those of Google and Microsoft accounts, and of IMAP accounts, which Dispatch finds on their host's

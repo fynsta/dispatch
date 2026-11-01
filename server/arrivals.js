@@ -46,7 +46,7 @@ export function startArrivals({ broadcast, onNewMail, onRead, onBadge, withSplit
     const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
     const notified = toNotify(settings(), account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
-      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound })
+      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound, tone: notified.tone })
       notifiedMail.add(account.id, notified.messages)
     }
     schedule.answered(account, messages)

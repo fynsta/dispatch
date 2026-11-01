@@ -6,6 +6,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { hueOf } from '../../server/colors.js'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
 import {
@@ -13,7 +14,6 @@ import {
   CONTACTS,
   events,
   FEEDS,
-  hueOf,
   type Account,
   type Correspondent,
   type Draft,

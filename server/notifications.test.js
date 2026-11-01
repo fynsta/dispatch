@@ -21,6 +21,12 @@ describe('toNotify', () => {
     expect(toNotify({ notifications: { from: 'people', sound: false } }, account, [anna, shop], writtenTo)).toEqual({ messages: [anna], sound: false })
   })
 
+  it('makes the sound picked for mail, the system’s for none or one no longer made', () => {
+    expect(toNotify({ notifications: { tone: 'chime', reminderTone: 'rise' } }, account, [anna], writtenTo)).toMatchObject({ sound: true, tone: 'dispatch-chime.wav' })
+    expect(toNotify({ notifications: { tone: 'gone' } }, account, [anna], writtenTo)).not.toHaveProperty('tone')
+    expect(toNotify({ notifications: { tone: 'chime', sound: false } }, account, [anna], writtenTo)).toEqual({ messages: [anna], sound: false })
+  })
+
   it('keeps quiet of mail a split of the inbox takes, unless the split notifies', () => {
     const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
     expect(toNotify({ searches: [shopping] }, account, [anna, shop], writtenTo).messages).toEqual([anna])

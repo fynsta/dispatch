@@ -125,7 +125,12 @@ export type SavedSearch = { id: string; name: string; query: string; account?: s
  */
 export type Notifications = {
   on?: boolean
+  /** Whether mail's notifications make a sound, and reminders'. */
   sound?: boolean
+  reminderSound?: boolean
+  /** The sound of mail's and of reminders' notifications, by its ID in server/tones.js; the system's for none. */
+  tone?: string
+  reminderTone?: string
   from?: 'everyone' | 'people' | 'vips'
   left?: string[]
   tasksAt?: string | null

@@ -41,6 +41,9 @@ Particularly look for improvements in:
 
 If you disagree with a change, ask why it is done that way. If you still disagree, say so in your report, and leave it out of the commit.
 
+Dispatch has no users yet. Change settings, stored data and APIs as the design needs, with no fallbacks or migrations
+for what was saved before.
+
 ## One rule, one place
 
 Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there

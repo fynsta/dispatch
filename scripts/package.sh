@@ -14,6 +14,9 @@ scripts/build-shortcuts.sh
 scripts/build-speech.sh
 whisper=()
 [[ -x vendor/whisper/whisper-server ]] && whisper=(--extra-resource=vendor/whisper)
+# The notifications' sounds (server/tones.js), loose in Resources, where macOS looks for them by name.
+sounds=(ui/public/sounds/*.wav(N))
+sounds=(${sounds/#/--extra-resource=})
 share=()
 if [[ ${1:-} == --share ]]; then
   oauth=~/Library/Application\ Support/Dispatch/oauth.json
@@ -34,7 +37,7 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(?!(main\.js|desktop|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
   --ignore='^/node_modules/\.' --ignore='^/(server|desktop)/.*\.test\.js$'

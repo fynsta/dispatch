@@ -1,4 +1,5 @@
-import { hueOf, shortName, type Account, type Task, type TaskList } from '../api'
+import { shortName, type Account, type Task, type TaskList } from '../api'
+import { listColor as colorOfList } from '../../../server/colors.js'
 import { has } from '../../../server/fold.js'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from '../calendar/calendar'
 import { language, locale, phrase, t, tn } from '../i18n'
@@ -99,11 +100,7 @@ export const ownName = (list: TaskList) => (list.source === 'local' && list.id =
 export const soleList = (group: { name: string; account?: Account; lists: TaskList[] }) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
 
 /** A list's color: the server's, else its account's, else the accent for the list on this Mac. */
-export function listColor(list: TaskList | undefined, accounts: Account[]) {
-  if (list?.color) return list.color
-  const account = accounts.find((a) => a.id === list?.source)
-  return account ? `hsl(${hueOf(account)} 55% 55%)` : 'var(--accent)'
-}
+export const listColor = (list: TaskList | undefined, accounts: Account[]) => colorOfList(list, accounts) ?? 'var(--accent)'
 
 /** The list a new task goes in: the account's own for mail from it, else the one last used, else the first. */
 export function listFor(lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) {

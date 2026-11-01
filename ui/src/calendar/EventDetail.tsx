@@ -5,7 +5,7 @@ import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from
 import { FileLinks } from './EventFiles'
 import type { EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
-import { initialsOf } from '../components/Avatar'
+import { initialsOf } from '../../../server/colors.js'
 import { ContextMenu } from '../components/ContextMenu'
 import { named } from '../components/Palette'
 import { HeadActions } from '../components/SectionHead'

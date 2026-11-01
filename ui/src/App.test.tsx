@@ -963,20 +963,46 @@ describe('settings', () => {
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
     fireEvent.click(screen.getByRole('radio', { name: 'People you’ve written to' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Play a sound' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sound' }), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('switch', { name: 'me@work.org' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'] } })
     fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
-    expect(screen.queryByRole('switch', { name: 'Play a sound' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Sound' })).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
   })
 
-  it('turns events’ reminders off beside the mail’s and tasks’ notifications', async () => {
+  it('picks a sound of Dispatch’s for mail and another for reminders, and plays each as it is picked', async () => {
+    const played: string[] = []
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      played.push(this.src)
+      return Promise.resolve()
+    })
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+    const pick = (name: string, option: string) => {
+      const select = screen.getByRole<HTMLSelectElement>('combobox', { name })
+      fireEvent.change(select, { target: { value: String([...select.options].findIndex((o) => o.text === option)) } })
+    }
+    pick('Sound', 'Chime')
+    pick('Reminder sound', 'Rise')
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: true, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
+    expect(played.map((src) => src.split('/').pop())).toEqual(['dispatch-chime.wav', 'dispatch-rise.wav'])
+    // Quiet mail leaves reminders' sound as it is, and keeps the tone for when a sound is picked again.
+    pick('Sound', 'None')
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Reminder sound' }).selectedOptions[0].text).toBe('Rise')
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { sound: false, tone: 'chime', reminderSound: true, reminderTone: 'rise' } })
+    play.mockRestore()
+  })
+
+  it('keeps reminders in a section of their own, which mail’s switch leaves alone', async () => {
+    const server = await start()
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Mail', 'VIPs', 'Reminders'])
+    fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Event reminders' }))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { events: false } })
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { on: false, events: false } })
   })
 
   it('keeps the VIPs, and hides the preview', async () => {

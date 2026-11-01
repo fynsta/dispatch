@@ -97,6 +97,14 @@ export default {
   'People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.':
     '„Personen, denen du geschrieben hast“ lässt Newsletter, Belege und Fremde aus. Ihre E-Mails kommen trotzdem an, ohne Mitteilung.',
   'Play a sound': 'Ton abspielen',
+  Sound: 'Ton',
+  'Reminder sound': 'Ton für Erinnerungen',
+  'System sound': 'Systemton',
+  Chime: 'Glockenspiel',
+  Pop: 'Plopp',
+  Bell: 'Glocke',
+  Drop: 'Tropfen',
+  Rise: 'Aufstieg',
   'Show a preview': 'Vorschau zeigen',
   'The subject and the start of the message. A notification goes away once its message is read, here or elsewhere.':
     'Der Betreff und der Anfang der E-Mail. Eine Mitteilung verschwindet, sobald ihre E-Mail gelesen ist, hier oder anderswo.',

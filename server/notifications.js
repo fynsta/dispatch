@@ -1,10 +1,11 @@
 /*
- * Settings → Notifications and the Dock, kept in settings.json as `notifications` ({ on, sound, from, left, preview, vips })
- * and `badge`. Notifications are on, with a sound and a preview, for everyone's mail in every
- * account, unless set otherwise; `vips` are the addresses whose mail always notifies.
+ * Settings → Notifications and the Dock, kept in settings.json as `notifications` ({ on, sound, tone, from, left, preview, vips,
+ * and reminders' reminderSound and reminderTone }) and `badge`. Mail notifies, with a sound and a preview, for everyone's
+ * mail in every account, unless set otherwise; `vips` are the addresses whose mail always notifies. `on` is mail's alone.
  */
 
 import { splitOf } from './mail/splits.js'
+import { toneFile } from './tones.js'
 
 /** Whether an address is one of the user's VIPs. */
 export const isVip = ({ notifications = {} }, address) => Boolean(address) && (notifications.vips ?? []).includes(address.toLowerCase())
@@ -18,7 +19,7 @@ export const isVip = ({ notifications = {} }, address) => Boolean(address) && (n
  */
 export function toNotify(settings, account, messages, writtenTo, own = []) {
   const { notifications = {}, searches } = settings
-  if (notifications.on === false) return { messages: [], sound: false }
+  if (notifications.on === false) return { messages: [], ...soundOf(settings) }
   const from = notifications.from ?? 'everyone'
   const left = notifications.left?.includes(account.id) || from === 'vips'
   const known = from === 'people' ? writtenTo() : null
@@ -32,8 +33,18 @@ export function toNotify(settings, account, messages, writtenTo, own = []) {
       .map((m) => ({ m, split: splitOf(searches, account.id, m, undefined, own) }))
       .filter(loud)
       .map(({ m, split }) => (split ? { ...m, split: split.id } : m)),
-    sound: notifications.sound !== false,
+    ...soundOf(settings),
   }
+}
+
+/**
+ * Whether notifications make a sound, and which file of server/tones.js for mail's or, with `reminder`, events' and
+ * tasks'; without one, the system's.
+ */
+export function soundOf({ notifications = {} }, { reminder = false } = {}) {
+  const sound = reminder ? notifications.reminderSound !== false : notifications.on !== false && notifications.sound !== false
+  const tone = sound ? toneFile(reminder ? notifications.reminderTone : notifications.tone) : undefined
+  return { sound, ...(tone && { tone }) }
 }
 
 /** The line a notification shows of a message's text, unless Settings → Notifications hides it. */

@@ -49,7 +49,7 @@ describe('Settings search', () => {
     render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'sound' } })
     expect(screen.queryByRole('tab')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Play a sound/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sound/ }))
     expect(onSection).toHaveBeenCalledWith('notifications')
     expect(screen.getAllByRole('tab').length).toBeGreaterThan(5)
   })
