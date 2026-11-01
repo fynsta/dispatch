@@ -476,6 +476,29 @@ describe('invitations', () => {
     expect(document.querySelector('.invite')).not.toHaveTextContent(/guest/)
   })
 
+  it('mark a conversation of the invitation alone done once answered, and not when the answer could not be given', async () => {
+    const server = withCalendar()
+    const [message] = server.mail
+    server.bodies.set(message.messageId!, {
+      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] },
+    })
+    let refused = true
+    server.on('POST rsvp', ({ body }) => {
+      if (refused) throw new Refusal('The Id is invalid.', 400)
+      return { answer: body.answer }
+    })
+    await start(server)
+    press('Enter')
+    fireEvent.click(await screen.findByRole('button', { name: 'No' }))
+    await waitFor(() => expect(document.querySelector('.invite .error')).toHaveTextContent('The Id is invalid.'))
+    expect(screen.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'false')
+    expect(server.requests('POST move')).toHaveLength(0)
+    refused = false
+    fireEvent.click(screen.getByRole('button', { name: 'No' }))
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'archive' })
+  })
+
   it('removes a meeting called off from the calendar at once, as Outlook does, and marks its mail done', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })

@@ -523,7 +523,10 @@ function movedPattern(pattern: Json, from: number, to: number): Json {
 }
 
 /** The series an occurrence kept as `ics` is one of, or the event itself. */
-const seriesOf = ({ href, ics }: Pick<Target, 'href' | 'ics'>) => ics?.match(new RegExp(`^${SERIES}:(.+)$`, 'm'))?.[1].trim() ?? href
+function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
+  const event = ics && calendarOf(ics)?.events[0]
+  return (event && text(event, SERIES)) || href
+}
 
 /**
  * Makes an event in a calendar from a draft; Graph invites its guests itself.

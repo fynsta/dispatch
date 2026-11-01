@@ -83,6 +83,7 @@ export function MessageBody({
   onShowInvite,
   onInvite,
   onRemoveInvite,
+  onAnsweredInvite,
   calendarVersion,
   onFindMail,
   onShowEvent,
@@ -111,6 +112,7 @@ export function MessageBody({
   onShowInvite: Props['onShowInvite']
   onInvite: Props['onInvite']
   onRemoveInvite: Props['onRemoveInvite']
+  onAnsweredInvite: Props['onAnsweredInvite']
   calendarVersion: Props['calendarVersion']
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
@@ -311,7 +313,7 @@ export function MessageBody({
       )}
       {message.security && <SecurityNote security={message.security} />}
       {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
-      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} version={calendarVersion} />
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onFindMail} />}
       {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onFindMail} />}

@@ -11,6 +11,7 @@ const { saveAccount } = await import('../accounts/accounts.ts')
 const { saveCalendarChoices } = await import('./choices.ts')
 const calendars = await import('./calendars.ts')
 const mscal = await import('./mscal.ts')
+const { fold } = await import('./ical.ts')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.ts')
 const { unreachable } = await import('../reach.ts')
 
@@ -315,7 +316,7 @@ describe('the zones of Microsoft events', () => {
 
 describe('writing to Microsoft calendars', () => {
   const calendar = { remote: 'AAMk-cal' }
-  const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'X-DISPATCH-SERIES:standup-series\r\n' })
+  const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\nX-DISPATCH-SERIES:standup-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' })
 
   it('says Microsoft could not be reached as the network does, so the change waits rather than counting as refused', async () => {
     const closed = createServer()
@@ -422,6 +423,14 @@ describe('writing to Microsoft calendars', () => {
       { method: 'DELETE', path: '/me/events/standup-series', body: null },
       { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
     ])
+  })
+
+  it('answers the series of an occurrence kept with its long series line folded, as Exchange’s IDs are', async () => {
+    const series = `AAMk-standup-series-${'x'.repeat(120)}`
+    stored[series] = { id: series, responseRequested: true }
+    const kept = { ...occurrence(2), ics: `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\n${fold(`X-DISPATCH-SERIES:${series}`)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` }
+    await mscal.respond(account, calendar, kept, 'declined')
+    expect(written).toEqual([{ method: 'POST', path: `/me/events/${series}/decline`, body: { sendResponse: true } }])
   })
 
   it('answers without sending a response when the organizer did not request one', async () => {

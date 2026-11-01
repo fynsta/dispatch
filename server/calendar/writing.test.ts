@@ -67,7 +67,10 @@ beforeAll(() => {
       delete stored[resource.href]
       return { mail: [{ method: 'CANCEL', summary: 'Lunch' }] }
     },
-    respond: async () => ({ mail: [] }),
+    respond: async (owner, calendar, resource, rsvp) => {
+      await answer(['respond', resource.href, rsvp])
+      return { mail: [] }
+    },
   })
 })
 
@@ -169,6 +172,26 @@ describe('a change to an event', () => {
     await calendars.settled()
     expect(asked.map((a) => a[2])).toEqual([`"${ics(lunch).length}"`, '"Brunch"'])
     expect(summaries()).toEqual(['Dinner'])
+  })
+})
+
+describe('an answer to an invitation', () => {
+  it('is given once its server took it, fails as the server refuses it, and waits while the server is away', async () => {
+    stored = { '/cal/home/offsite.ics': ics(['UID:offsite', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Offsite', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']) }
+    await calendars.refreshNow()
+    const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const took = (await calendars.respond(shown.id, 'accepted')).given()
+    gate.open()
+    await took
+    expect(asked).toEqual([['respond', '/cal/home/offsite.ics', 'accepted']])
+    refuse = 'The Id is invalid.'
+    await expect((await calendars.respond(shown.id, 'declined')).given()).rejects.toThrow('The Id is invalid.')
+    refuse = null
+    away = true
+    await (await calendars.respond(shown.id, 'tentative')).given()
+    expect(calendars.event(shown.id)?.answer).toBe('tentative')
+    away = false
+    await flush(calendars.writable()[0].id)
   })
 })
 

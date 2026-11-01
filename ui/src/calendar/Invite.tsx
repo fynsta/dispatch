@@ -82,7 +82,7 @@ function useMeeting(message: Message, accountId: string, version: number) {
 /**
  * A message's invitation, or the meeting it invites to or says was called off, which Outlook mails its own accounts
  * without an invitation and Exchange tells of; called off and still in the calendar, `onRemove` removes it from there.
- * `onFound` hears of an invitation so found, which the message doesn't carry.
+ * `onFound` hears of an invitation so found, which the message doesn't carry; `onAnswered`, of its answer given.
  */
 export function MessageInvite({
   message,
@@ -91,6 +91,7 @@ export function MessageInvite({
   onShow,
   onFound,
   onRemove,
+  onAnswered,
   version = 0,
 }: {
   message: Message
@@ -99,6 +100,7 @@ export function MessageInvite({
   onShow?: (invite: Invite) => void
   onFound?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
+  onAnswered?: () => void
   version?: number
 }) {
   const { invite: found, calendars, removed } = useMeeting(message, summary.accountId, version)
@@ -110,13 +112,14 @@ export function MessageInvite({
   }, [heard])
   if (!invite) return null
   const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
-  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} gone={gone} />
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} gone={gone} />
 }
 
 /**
  * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
  * answer the organizer. With `onShow`, its title shows its day in the calendar; called off and still in the calendar
  * (`event`), `onRemove` removes it from there; `gone` says it was `removed` from there, or is `absent`, not there.
+ * `onAnswered` hears of Yes, Maybe or No given.
  */
 export function InviteCard({
   invite,
@@ -124,6 +127,7 @@ export function InviteCard({
   isOwn,
   onShow,
   onRemove,
+  onAnswered,
   gone,
 }: {
   invite: Invite
@@ -131,6 +135,7 @@ export function InviteCard({
   isOwn: (p: Person) => boolean
   onShow?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
+  onAnswered?: () => void
   gone?: 'removed' | 'absent'
 }) {
   const [answer, setAnswer] = useState(invite.answer)
@@ -153,6 +158,7 @@ export function InviteCard({
     setError('')
     try {
       await call('POST /api/rsvp', { ...itemOf(summary), answer: to, tell })
+      onAnswered?.()
     } catch (e) {
       setAnswer(was)
       setError((e as Error).message)

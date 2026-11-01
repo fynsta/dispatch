@@ -40,10 +40,11 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     const organizer = invite?.organizer
     if (!invite || !organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     if (invite.answer === answer) return res.json({ answer })
-    // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
+    // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer; one the
+    // server refuses comes back unanswered.
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar) {
-      await calendars.respond(inCalendar, answer, { tell })
+      await (await calendars.respond(inCalendar, answer, { tell })).given()
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
@@ -74,13 +75,13 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar && calendars.kindOf(account.id) === 'microsoft') {
       const answer = invite.answer === 'declined' ? 'declined' : 'tentative'
-      await calendars.respond(inCalendar, answer, { proposal: { ...proposed, comment: said } })
+      await (await calendars.respond(inCalendar, answer, { proposal: { ...proposed, comment: said } })).given()
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer, proposed })
       log.info('rsvp: proposed a new time in the calendar', { account: account.id })
       return res.json({ answer })
     }
     const answer = invite.answer ?? 'tentative'
-    if (inCalendar && !invite.answer) await calendars.respond(inCalendar, answer)
+    if (inCalendar && !invite.answer) await (await calendars.respond(inCalendar, answer)).given()
     const me = await ownAddress(account, invite.attendees)
     const at = new Date(start).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })
     const unsaved = await mailAbout(account, parsed, {

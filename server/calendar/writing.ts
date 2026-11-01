@@ -214,11 +214,12 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 /**
  * Answers an invitation in a calendar: accepted, tentative or declined, telling the organizer unless not to `tell`. Resolves
  * to { done }, as `create` has it; the answer it already has is not given again, unless with a `proposal` of another time
- * ({ start, end, comment }), which only a Microsoft calendar's writer takes.
+ * ({ start, end, comment }), which only a Microsoft calendar's writer takes. `given()` resolves once the server took it, or
+ * can't be reached and it waits; it fails as the server refuses.
  */
 export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null }: { tell?: boolean; proposal?: Proposal | null } = {}) {
   if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
-  if (!proposal && event(id)?.answer === answer) return { done: Promise.resolve() }
+  if (!proposal && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
   const resource = resourceFor(id)
   const { calendar, account } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
@@ -226,7 +227,8 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   guess(calendar.id, () => ({
     set: ([resource, ...siblings(calendar.id, resource)].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer, { tell }) })).filter((r) => r.ics) as import('./copy.ts').Resource[]),
   }))
-  return { done: wait(calendar, { kind: 'respond', resource, answer, tell, ...(proposal && { proposal }), title: event(id)?.summary ?? '' }) }
+  const done = wait(calendar, { kind: 'respond', resource, answer, tell, ...(proposal && { proposal }), title: event(id)?.summary ?? '' })
+  return { done, given: () => Promise.race([done, flush(calendar.id)]) }
 }
 
 // --- The queue

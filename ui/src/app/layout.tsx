@@ -349,7 +349,7 @@ function mainPane(scope: AppLayoutScope) {
   const { calendarOn, calendarOpen, calendarView } = calendar
   const { tasksOn, tasksOpen, taskData, tasksView } = tasks
   const { isMe } = people
-  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, openMail } = scope
+  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
   return (
         <main>
           {calendarOpen ? (
@@ -420,6 +420,7 @@ function mainPane(scope: AppLayoutScope) {
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
               onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}
               onRemoveInvite={calendarOn ? removeInvite : undefined}
+              onAnsweredInvite={answeredInvite}
               calendarVersion={calendar.calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}

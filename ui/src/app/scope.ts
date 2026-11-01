@@ -97,6 +97,7 @@ export type AppScope = {
   reader: RefObject<ReaderControl | null>
   refresh: () => Promise<void>
   removeInvite: (invite: Invite) => void
+  answeredInvite: () => void
   room: { width: number; height: number }
   safetyVersion: number
   sash: (name: keyof Sizes, max?: number) => { min: number; max: number; onSize: (size: number | null) => void; onDone: (size: number | null) => void }

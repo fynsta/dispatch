@@ -369,6 +369,12 @@ function Main() {
     calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
+  // An invitation answered whose conversation is that message alone is done with, as a called-off one removed is.
+  function answeredInvite() {
+    const thread = openThread
+    if (thread?.messages.length === 1 && !isDoneless(thread) && !isFeed(thread)) markDone([thread])
+  }
+
   function showOriginal() {
     const m = (openThread && reader.current?.focused()) || current?.latest
     if (m) setOverlay({ name: 'source', summary: m })
@@ -725,7 +731,7 @@ function Main() {
     dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
     openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
-    removeInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
+    removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
     setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
     toggleSidebar, touring, tourLive, images,
   }
