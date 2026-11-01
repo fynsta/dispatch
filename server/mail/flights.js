@@ -1,10 +1,10 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.js'
-import { eventOf } from './bookings.js'
+import { eventOf, valueAfter } from './bookings.js'
 import { airlines, airports } from './data/flight-data.js'
-import { fromText, numbersIn } from './itineraries.js'
+import { flightsNamed, fromText, linesOf, numbersIn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
 import { fromPass } from './passes.js'
-import { languagesOf, patternsFor } from './languages.js'
+import { languagesOf, patternsFor, wordsFor } from './languages.js'
 
 /*
  * The flights a message books, to show as Gmail does in a card: from the schema.org markup airlines and agencies hide in
@@ -29,9 +29,11 @@ const LONGEST = 80
  * `date`; [] for none. Markup and passes come first, as the sender says them outright; the text is read for what they
  * leave out (see itineraries.js).
  */
-export function flightsOf({ html, text, date, passes = [] }) {
+export function flightsOf({ html, text, subject, date, passes = [] }) {
+  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
+  if (cancels({ html, text, subject }, markup)) return []
   const marked = [
-    ...(html && /FlightReservation/i.test(html) ? fromMarkup(html) : []),
+    ...markup.filter((r) => !r.cancelled).flatMap((r) => r.flights),
     ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now())),
   ]
   const read = fromText({ html, text, date: date ? new Date(date) : new Date() })
@@ -50,9 +52,44 @@ export function flightsOf({ html, text, date, passes = [] }) {
   })
   // What the markup says outright is kept over what the text seems to say of the same flight.
   const marks = new Set(filled.map((m) => `${String(m.airline).toUpperCase()}${Number(m.number)}`))
-  return dedupe(
-    [...filled, ...read.filter((r) => !marks.has(`${r.airline}${Number(r.number)}`))].map(clean).filter(Boolean),
-  )
+  const flights = dedupe([...filled, ...read.filter((r) => !marks.has(`${r.airline}${Number(r.number)}`))].map(clean).filter(Boolean))
+  const reference = flights.some((f) => !f.reference) && referenceIn({ html, text })
+  return reference ? flights.map((f) => (f.reference ? f : { ...f, reference })) : flights
+}
+
+// A booking's code, as airlines give them: "ZNOJIX", "XYRPKO".
+const PNR = /^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,8}(?![\p{L}\p{N}])/u
+
+/** The booking code a mail's text gives, after a label that says it is one: "Booking code: XYRPKO"; '' for none. */
+export function referenceIn({ html, text }) {
+  const lines = linesOf(html, text)
+  const languages = languagesOf({ html, text: lines.join('\n') })
+  const labels = new RegExp(`${wordsFor('airlineReference', languages).source}|${wordsFor('reference', languages).source}`, 'imu')
+  return valueAfter(lines, labels, PNR).match(PNR)?.[0] ?? ''
+}
+
+/** Whether a mail says its flights are cancelled: its markup all says so, or, without any, its subject. */
+function cancels({ html, text, subject }, markup) {
+  if (markup.length) return markup.every((r) => r.cancelled)
+  return wordsFor('cancelled', languagesOf({ html, text, subject })).test(String(subject ?? ''))
+}
+
+/**
+ * The flights a mail says are cancelled, each { airline, number, departs }, `departs` its day or time where the mail
+ * gives it, else null; [] for a mail that cancels none.
+ */
+export function cancelledIn({ html, text, subject, date }) {
+  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
+  const key = (f) => `${String(f.airline).toUpperCase()}${Number(f.number)}`
+  if (markup.length)
+    return markup
+      .filter((r) => r.cancelled)
+      .flatMap((r) => r.flights)
+      .map((f) => ({ airline: String(f.airline ?? '').toUpperCase(), number: String(Number(f.number)), departs: DAY.test(f.departs ?? '') ? wall(f.departs) : null }))
+      .filter((f) => CODE.test(f.airline) && NUMBER.test(f.number))
+  if (!cancels({ html, text, subject }, markup)) return []
+  const read = new Map(fromText({ html, text, date: date ? new Date(date) : new Date() }).map((f) => [key(f), f.departs]))
+  return flightsNamed({ html, text, subject, date }).map((f) => ({ airline: f.airline, number: f.number, departs: read.get(key(f)) ?? f.day }))
 }
 
 const DAY_MS = 86_400_000
@@ -233,8 +270,12 @@ const short = (value) => {
 
 // --- Markup
 
-/** The flights the FlightReservations in `html` book, as JSON-LD or as microdata. */
-export const fromMarkup = (html) => itemsOf(html, 'FlightReservation').flatMap(reservation)
+/** The FlightReservations in `html`, as JSON-LD or as microdata: each one's flights, and whether it says it is cancelled. */
+const reservationsIn = (html) =>
+  itemsOf(html, 'FlightReservation').map((item) => ({
+    flights: reservation(item),
+    cancelled: /cancel/i.test(String(first(item.reservationStatus) ?? '')),
+  }))
 
 /** A FlightReservation's flights: the one it is for, or each where it is for several. */
 function reservation(item) {

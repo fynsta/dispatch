@@ -40,7 +40,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the sidebar and toolbar. `flights.js`, `itineraries.js` and `passes.js` (Wallet boarding passes) read the flights mail
   books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`); `hotels.js` its
   hotel stays, `trains.js` its trains, `reservations.js` its tables, tickets and appointments, with what reading them
-  shares in `bookings.js`. `markup.js` reads the schema.org items all of them find in mail. The window shows flights as
+  shares in `bookings.js`. `markup.js` reads the schema.org items all of them find in mail. `flightChanges.js` says what
+  became of a message's flights as later mail says (moved, renumbered, cancelled), from what each message says of flights,
+  kept with the copy of mail by `cacheFlights.js`. The window shows flights as
   stubs (`ui/src/mail/Flights.tsx`), the rest on the one card of `Booked.tsx`. `booked.js` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event is kept once found, in `calendar/links.js`.

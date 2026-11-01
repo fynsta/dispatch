@@ -1,0 +1,45 @@
+{
+  "subject": "Expedia: Bestätigung der Flugbuchung – Cagliari, Italy (CAG-Elmas) – Fr., 15. Oktober (Reiseplannr. 83915026471830)",
+  "sent": "2027-05-09T14:36:32.000Z",
+  "flights": [
+    {
+      "airline": "AZ",
+      "number": "614",
+      "name": "ITA Airways",
+      "from": {
+        "code": "HAM",
+        "name": "Hamburg Airport",
+        "city": "Hamburg"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2027-10-15T07:20",
+      "arrives": "2027-10-15T08:50",
+      "minutes": 90,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "1481",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "CAG",
+        "name": "Cagliari / Elmas Airport",
+        "city": "Cagliari"
+      },
+      "departs": "2027-10-15T15:20",
+      "arrives": "2027-10-15T16:25",
+      "minutes": 65,
+      "reference": "QXVNJB"
+    }
+  ],
+  "text": "\n"
+}

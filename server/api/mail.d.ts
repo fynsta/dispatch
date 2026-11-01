@@ -1,6 +1,7 @@
 // Mail's routes (server/routes/mail.js): folders, the mailbox's own settings, lists, reading, and what is done to messages.
 import type { Invite } from './calendar.js'
 import type { App as AppOf } from './routes.js'
+import type { TaskMail } from './tasks.js'
 import type { Security } from './trust.js'
 
 export type Person = { name?: string; address?: string }
@@ -87,6 +88,13 @@ export type Flight = {
   seat?: string
   /** Its event in the user's calendars, as Gmail puts flights there. */
   event?: BookedEvent
+  /**
+   * What became of it, where mail that came after says other than this one: cancelled, or its new number and times; and
+   * the mail that says so.
+   */
+  change?: { mail: TaskMail; cancelled?: true; number?: string; departs?: string; arrives?: string }
+  /** What it was before, where the last mail of its booking before this one said other: its number and times then. */
+  was?: { mail: TaskMail; number?: string; departs?: string; arrives?: string }
 }
 /**
  * A hotel stay a message books. Its times are the hotel's clock: from when one may check in and by when one must check

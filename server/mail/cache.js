@@ -23,7 +23,7 @@ export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 17
+const VERSION = 18
 // Changes that only add, by the version each makes, made in place so as not to sync all of it again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -36,7 +36,11 @@ const ADDED = {
       if (origin) set.run(JSON.stringify(origin), row.rowid)
     }
   },
+  18: (db) => db.exec(FLIGHTS),
 }
+// What each message says of flights, as flights.js reads them, kept by cacheFlights.js: those it books and cancels, the
+// booking codes it gives and the flights it names, as JSON.
+const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -115,6 +119,7 @@ const SCHEMA = `
   CREATE TABLE refs (message INTEGER NOT NULL, account TEXT NOT NULL, ref TEXT NOT NULL);
   CREATE INDEX refs_by_ref ON refs (account, ref);
   CREATE INDEX refs_by_message ON refs (message);
+  ${FLIGHTS};
   ${TEXT_INDEX}
 `
 // The most a search answers with, per account.
@@ -213,6 +218,7 @@ export function forget(accountId) {
     db.prepare('DELETE FROM folders WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM lists WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM summaries WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM flights WHERE account = ?').run(accountId)
   })
 }
 

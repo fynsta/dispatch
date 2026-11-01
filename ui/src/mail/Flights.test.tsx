@@ -74,6 +74,41 @@ describe('the flights a message books', () => {
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
   })
 
+  it('shows what later mail changed beside what this one says, opens that mail, and adds no flight it no longer holds for', () => {
+    const open = vi.fn()
+    const add = vi.fn()
+    const moved = { messageId: '<moved@gotogate.test>', accountId: 'a1', subject: 'Your Flight Schedule Has Changed', from: 'Gotogate', date: '2026-10-15T07:39:12.000Z' }
+    const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
+    render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, number: '98', arrives: '2026-11-11T23:30' } }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} onOpenMail={open} />)
+    const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
+    // The old struck through, the new under it, and no length the old times made.
+    expect(first.querySelectorAll('s')).toHaveLength(2)
+    expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM11:30 PM')
+    expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM11:30 PM')
+    expect(first).toHaveTextContent('QR 124 QR 98')
+    expect(screen.getByRole('region')).toHaveTextContent('Changed since')
+    fireEvent.click(screen.getByRole('button', { name: /Your Flight Schedule Has Changed/ }))
+    expect(open).toHaveBeenCalledWith('<moved@gotogate.test>')
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
+  })
+
+  it('shows what a mail that changes a flight changed it from, and opens the mail before', () => {
+    const open = vi.fn()
+    const booked = { messageId: '<booked@trips.test>', accountId: 'a1', subject: 'Your flight to Hong Kong is booked', from: 'Trips', date: '2026-10-14T08:49:48.000Z' }
+    render(<FlightsCard message={message([{ ...doha, arrives: '2026-11-11T23:30', was: { mail: booked, arrives: '2026-11-11T22:50' } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={open} />)
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha').querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM11:30 PM')
+    expect(screen.getByRole('region')).toHaveTextContent('Changed from')
+    fireEvent.click(screen.getByRole('button', { name: /Your flight to Hong Kong is booked/ }))
+    expect(open).toHaveBeenCalledWith('<booked@trips.test>')
+  })
+
+  it('says a flight later mail cancelled', () => {
+    const cancelled = { messageId: '<cancelled@swiss.test>', accountId: 'a1', subject: 'Your flight is cancelled', from: 'SWISS', date: '2026-10-20T08:00:00.000Z' }
+    render(<FlightsCard message={message([{ ...doha, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={() => {}} />)
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Cancelled')).toHaveTextContent('QR 96Cancelled')
+    expect(screen.getByRole('region')).toHaveTextContent('Cancelled since')
+  })
+
   it('says Add to calendar in German, naming its event as Gmail does there', () => {
     setLanguage('de')
     const add = vi.fn()

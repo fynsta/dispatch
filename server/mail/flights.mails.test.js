@@ -18,7 +18,7 @@ const mails = readdirSync(dir)
 
 describe('flightsOf, on real mail', () => {
   it.each(mails)('%s', (name) => {
-    const { sent, flights } = JSON.parse(readFileSync(new URL(`${name}.json`, dir), 'utf8'))
-    expect(flightsOf({ html: readFileSync(new URL(`${name}.html`, dir), 'utf8'), date: sent })).toEqual(flights)
+    const { subject, sent, flights } = JSON.parse(readFileSync(new URL(`${name}.json`, dir), 'utf8'))
+    expect(flightsOf({ html: readFileSync(new URL(`${name}.html`, dir), 'utf8'), subject, date: sent })).toEqual(flights)
   })
 })

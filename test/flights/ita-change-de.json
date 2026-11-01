@@ -1,0 +1,83 @@
+{
+  "subject": "ITA Airways info PNR QXVNJB",
+  "sent": "2027-06-29T12:18:21.000Z",
+  "flights": [
+    {
+      "airline": "AZ",
+      "number": "9268",
+      "name": "ITA Airways",
+      "from": {
+        "code": "HAM",
+        "name": "Hamburg Airport",
+        "city": "Hamburg"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2027-10-15T09:25",
+      "arrives": "2027-10-15T10:55",
+      "minutes": 90,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "4622",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "CAG",
+        "name": "Cagliari / Elmas Airport",
+        "city": "Cagliari"
+      },
+      "departs": "2027-10-15T15:20",
+      "arrives": "2027-10-15T16:25",
+      "minutes": 65,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "6892",
+      "name": "ITA Airways",
+      "from": {
+        "code": "OLB",
+        "name": "Olbia / Costa Smeralda Airport",
+        "city": "Olbia"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2027-10-24T10:50",
+      "arrives": "2027-10-24T12:10",
+      "minutes": 80,
+      "reference": "QXVNJB"
+    },
+    {
+      "airline": "AZ",
+      "number": "163",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "HAM",
+        "name": "Hamburg Airport",
+        "city": "Hamburg"
+      },
+      "departs": "2027-10-24T13:20",
+      "arrives": "2027-10-24T14:55",
+      "minutes": 95,
+      "reference": "QXVNJB"
+    }
+  ],
+  "text": "\n To view this email as a web page, go to the link below,  or copy and paste it into your browser's address window.    https://example.com/410488141875    \n \n\n \n\n \n \n\n \n\n\n \n \n\n \n\nSehr geehrte/r Kunde/in,\n\n \nWir informieren Sie daruber, dass wir Ihre Buchung vom 15/10/2027 Flug AZ614 von Hamburg HAM nach Rome FCO aufgrund einer Flugplananderung wie folgt andern mussen:\n\n \nBuchungscode: QXVNJB\n\n \n\n Rome FCO\n AZ 163\n Hamburg HAM\n\n 24/10/2027\n 24/10/2027\n\n 13:20Alle Zeiten sind in lokaler Zeit angegeben\n 14:55\n\n\n \n\nWir möchten uns für die Unannehmlichkeiten entschuldigen und hoffen, dass die neue Reiseroute mit Ihren Planungen vereinbar ist.\n\n\n  Wenn Sie Ihr Ticket uber ein Reiseburo gebucht haben und Unterstutzung benotigen, wenden Sie sich bitte an Ihr Reiseburo.\n\n\n Weitere Informationen zu den anderen Optionen zur Verwaltung Ihres Tickets finden Sie \nhttps://example.com/ \nhier .\n\n\nWeitere Informationen uber Ihre Rechte als Fluggast finden Sie \nhttps://example.com/ \nhier .\n\n  \nWir bedanken uns fur Ihr Verstandnis und wunschen Ihnen einen guten Flug.\n\nITA Airways\n\n \n\n\n\n \n \n\n \nhttps://example.com/627926524378 \n\nhttps://example.com/627926524378 \n\n\nhttps://example.com/893781575313 \n\n   \nhttps://example.com/547044089829 \n\n\nhttps://example.com/421501521901 \n\n   \nhttps://example.com/667006943526 \n\n   \nhttps://example.com/273094574317 \n\n   \nhttps://example.com/088267277129 \n\n   \nhttps://example.com/448953688619 \n\n\n\nITALIA TRASPORTO AEREO S.P.A. ROME (RM) VIA VENTI SETTEMBRE 97 ZIP CODE 26094 - PEC address \nmailto:alex@example.com?subject= \nalex@example.com  - REA Number RM - 9070035 - P. I., tax number and registration number to the Business Register 98987838670 - Share Capital EUR 117.837.691,83 full paid-up - https://example.com/\n\n\n\n \n \n\n\n \n \n\n"
+}

@@ -36,6 +36,8 @@ const BRACKETED = /\(([A-Z]{3})(?=\s*[)\-–—·,])/g
 const LEADING = /^([A-Z]{3}) ?[·•|]/
 // An airport with the time a flight leaves or lands there, as Cathay sets them: "HKG 13:45".
 const TIMED = /^([A-Z]{3}) (?:[01]?\d|2[0-3]):[0-5]\d$/
+// An airport after its city's name, as ITA sets them: "Zurich ZRH".
+const AFTER_CITY = /^\p{Lu}[\p{L} .'’/-]{1,30} ([A-Z]{3})$/u
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
 const TIME = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?: ?([ap])\.?m\.?)?/gi
 const MONTH = '(\\p{L}{3,20})\\.?'
@@ -48,15 +50,18 @@ const DATES = [
   ],
   // 03.04.2026
   [/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/gu, (m) => ({ y: +m[3], m: +m[2], d: +m[1] })],
-  // 19/06/2023, only where which is the day can't be mistaken: one of the two is past 12
+  // 19/06/2023, where which is the day can't be mistaken: one of the two is past 12, or the mail isn't in English, whose
+  // Americans alone put the month first
   [
     /(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/gu,
-    (m) =>
+    (m, languages) =>
       +m[1] > 12 && +m[2] <= 12
         ? { y: +m[3], m: +m[2], d: +m[1] }
         : +m[2] > 12 && +m[1] <= 12
           ? { y: +m[3], m: +m[1], d: +m[2] }
-          : null,
+          : [...languages].includes('en')
+            ? null
+            : { y: +m[3], m: +m[2], d: +m[1] },
   ],
   // 03APR26, 09Dec2026, 01May
   [
@@ -92,13 +97,14 @@ export function fromText({ html, text, date }) {
   const firsts = [...new Map(at.map((a) => [a.key, a])).values()].map((token) => at.find((a) => a.key === token.key))
   // Airlines put a flight's details around its number, after it or before it, the same way all through a mail. Around it,
   // a line is a flight's when it is nearer its number than another flight's. Astride it, where it leaves from is above it
-  // and where it lands below, up to the next flight's, as Opodo sets them out.
-  const ways = ['around', 'after', 'before', 'astride'].map((way) =>
+  // and where it lands below, up to the next flight's, as Opodo sets them out, with its day above it; or beneath where it
+  // lands, as ITA does.
+  const ways = ['around', 'after', 'before', 'beneath', 'astride'].map((way) =>
     firsts.flatMap((token) => {
       const others = at.filter((a) => a.key !== token.key)
       const previous = Math.max(-Infinity, ...others.filter((o) => o.i < token.i).map((o) => o.i))
       const next = Math.min(Infinity, ...others.filter((o) => o.i > token.i).map((o) => o.i))
-      if (way === 'astride')
+      if (way === 'astride' || way === 'beneath')
         return (
           astride(
             lines,
@@ -107,6 +113,7 @@ export function fromText({ html, text, date }) {
             Math.min(next - 1, token.i + NEAR, lines.length - 1),
             date,
             languages,
+            way === 'beneath',
           ) ?? []
         )
       const lo =
@@ -124,12 +131,15 @@ export function fromText({ html, text, date }) {
       return segment(lines, token, Math.max(lo, 0), Math.min(hi, lines.length - 1), date, languages) ?? []
     }),
   )
-  ways[3] = onTheirDays(ways[3])
+  ways[4] = onTheirDays(ways[4])
   // The right way reads every flight from the same places beside its number, as an itinerary lays each out alike; a way
   // that reads one flight's day before its number and the next one's after has taken another flight's. Of those that read
-  // all alike, the one that reads the most; where none does, only the flights every way that reads them reads the same.
+  // all alike, the one that reads the most, and of those the most times; where none does, only the flights every way that
+  // reads them reads the same.
   const alike = ways.filter((flights) => flights.length && new Set(flights.map((f) => f.layout)).size === 1)
-  const most = (list) => list.reduce((best, flights) => (flights.length > best.length ? flights : best), [])
+  const read_ = (flights) => [flights.length, flights.filter((f) => f.departs.length > 10).length + flights.filter((f) => f.arrives).length]
+  const more = (a, b) => read_(a)[0] > read_(b)[0] || (read_(a)[0] === read_(b)[0] && read_(a)[1] > read_(b)[1])
+  const most = (list) => list.reduce((best, flights) => (more(flights, best) ? flights : best), [])
   const what = (f) => `${f.departs.slice(0, 10)} ${f.from.code} ${f.to.code}`
   const read = alike.length
     ? most(alike)
@@ -143,9 +153,23 @@ export function fromText({ html, text, date }) {
 }
 
 /** The flights a mail's `html` (or `text`) and `subject` name by their numbers, as "QR124", however little else it says of them. */
-export const numbersIn = ({ html, text, subject = '' }) => [
-  ...new Set(numbersOn([subject, ...linesOf(html, text)]).map((n) => n.key)),
-]
+export const numbersIn = (mail) => flightsNamed(mail).map((f) => `${f.airline}${f.number}`)
+
+/**
+ * The flights a mail's `html` (or `text`) and `subject` name by their numbers, each with the day on its line where there
+ * is one, as a cancellation says them: "Your flight LH692 on 26.07.2021 from Stavanger to Reykjavik is cancelled."
+ */
+export function flightsNamed({ html, text, subject = '', date }) {
+  const lines = [subject, ...linesOf(html, text)]
+  const languages = languagesOf({ html, text: lines.join('\n') })
+  const sent = date ? new Date(date) : new Date()
+  const named = new Map()
+  for (const n of numbersOn(lines)) {
+    const day = lines[n.i].length <= LONGEST_LINE ? (datesIn(lines[n.i], sent, languages)[0]?.iso ?? null) : null
+    if (!named.get(n.key)?.day) named.set(n.key, { airline: n.airline, number: n.number, day })
+  }
+  return [...named.values()]
+}
 
 /** Each flight number on `lines`, with the line it is on. */
 function numbersOn(lines) {
@@ -157,8 +181,28 @@ function numbersOn(lines) {
       if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`))
         found.push({ i, key: `${m[1]}${+m[2]}`, airline: m[1], number: String(+m[2]) })
     }
+    // A number after its airline's name, as Expedia writes it: "ITA Airways 571 10:40 Uhr".
+    for (const m of line.matchAll(byAirlineName())) {
+      const code = byName.get(m[1])
+      if (!/^(?:199\d|20[0-3]\d)$/.test(m[2]) && !found.some((f) => f.i === i && f.key === `${code}${+m[2]}`))
+        found.push({ i, key: `${code}${+m[2]}`, airline: code, number: String(+m[2]) })
+    }
   })
   return found
+}
+
+// The airlines by their names, and what finds a name with a flight's number after it, made when first asked. A name of
+// several airlines is none's.
+let byName = null
+let byNameFound = null
+function byAirlineName() {
+  if (byNameFound) return byNameFound
+  const codes = new Map()
+  for (const [code, name] of Object.entries(airlines)) if (name.length >= 5) codes.set(name, codes.has(name) ? null : code)
+  byName = new Map([...codes].filter(([, code]) => code))
+  const names = [...byName.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  byNameFound = new RegExp(`(?<![\\p{L}\\p{N}])(${names.join('|')}) (\\d{1,4})(?![\\p{L}\\p{N}]|[.,:/]\\d)`, 'gu')
+  return byNameFound
 }
 
 /**
@@ -203,12 +247,13 @@ function segment(lines, token, lo, hi, sent, languages) {
  * The flight `token` names where it is set out astride its number, from lines `lo` to `hi`: the airport nearest above it
  * and the one nearest below, written as codes where the mail gives any; the last day above it, under which an itinerary
  * lists the day's flights; the last time between that day and the number, and the first below it, by its airport, with a
- * day of its own where one comes first. Null without the two airports and the day.
+ * day of its own where one comes first. Null without the two airports and the day. `beneath`, the day is the first below
+ * where it lands, and the first two times after it when it leaves and lands.
  */
-function astride(lines, token, lo, hi, sent, languages) {
+function astride(lines, token, lo, hi, sent, languages, beneath = false) {
   const known = (code) => Boolean(airports[code]) && !STOP.has(code)
   const codeOn = (line) =>
-    [line.trim().match(ALONE)?.[1], line.trim().match(LEADING)?.[1], line.trim().match(TIMED)?.[1]].find(
+    [ALONE, LEADING, TIMED, AFTER_CITY].map((p) => line.trim().match(p)?.[1]).find(
       (c) => c && known(c),
     )
   const nearest = (from, to, step, find) => {
@@ -224,12 +269,29 @@ function astride(lines, token, lo, hi, sent, languages) {
       !wordsFor('issued', languages).test(lines[i]) &&
       datesIn(lines[i], sent, languages).at(-1)) ||
     null
+  const timesOn = (i) =>
+    wordsFor('otherTime', languages).test(lines[i]) ? [] : [...lines[i].matchAll(TIME)].map(clock)
+  if (beneath) {
+    let dayAt = to.i + 1
+    while (dayAt <= hi && !dayOn(dayAt)) dayAt++
+    if (dayAt > hi) return null
+    const day = dayOn(dayAt).iso
+    const [departs, arrives] = Array.from({ length: hi - dayAt + 1 }, (_, k) => timesOn(dayAt + k)).flat()
+    return {
+      airline: token.airline,
+      number: token.number,
+      name: airlines[token.airline] || '',
+      from: { code: from.code, name: airports[from.code][0] },
+      to: { code: to.code, name: airports[to.code][0] },
+      departs: departs ? `${day}T${departs}` : day,
+      ...(arrives && arrives > departs && { arrives: `${day}T${arrives}` }),
+      layout: 'beneath',
+    }
+  }
   let dayAt = token.i - 1
   while (dayAt >= 0 && !dayOn(dayAt)) dayAt--
   if (dayAt < 0) return null
   const day = dayOn(dayAt).iso
-  const timesOn = (i) =>
-    wordsFor('otherTime', languages).test(lines[i]) ? [] : [...lines[i].matchAll(TIME)].map(clock)
   let departs = null
   for (let i = Math.max(dayAt, lo); i < token.i; i++) departs = timesOn(i).at(-1) ?? departs
   let arrives = null
@@ -284,6 +346,11 @@ function airportsIn(near, at) {
       .filter((m) => known(m[1]) && known(m[2]) && m[1] !== m[2])
       .map((m) => ({ i, pair: [m[1], m[2]], at: [i, i] })),
   )
+  // Two in brackets on one line are its route too, as Expedia gives it: "von Rome, Italy (FCO-…) nach Palermo, Italy (PMO-…)".
+  for (const { i, line } of short) {
+    const both = [...new Set([...line.matchAll(BRACKETED)].map((m) => m[1]).filter(known))]
+    if (both.length === 2) pairs.push({ i, pair: both, at: [i, i] })
+  }
   const codes = []
   for (const { i, line } of short) {
     const trimmed = line.trim()
@@ -291,6 +358,7 @@ function airportsIn(near, at) {
       trimmed.match(ALONE)?.[1],
       trimmed.match(LEADING)?.[1],
       trimmed.match(TIMED)?.[1],
+      trimmed.match(AFTER_CITY)?.[1],
       ...[...trimmed.matchAll(BRACKETED)].map((m) => m[1]),
     ].filter((c) => c && known(c))
     // An airport written out, as "SAN FRANCISCO INTL" or "Frankfurt/Main", where its line has no code.
@@ -426,10 +494,10 @@ function timesIn(near, day, languages) {
         on(n.line).length === 1 &&
         datesIn(n.line, new Date(day.iso), languages).length,
     )
-    return [
-      inDayLine[0],
-      next && { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso), languages)[0].iso },
-    ]
+    if (next) return [inDayLine[0], { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso), languages)[0].iso }]
+    // Else on a line that says it is the landing, as Expedia gives it: "Ankunft: 14:15".
+    const landing = near.find((n) => n.i > day.i && wordsFor('arrival', languages).test(n.line) && on(n.line).length === 1)
+    return [inDayLine[0], landing && on(landing.line)[0] > inDayLine[0] && { time: on(landing.line)[0] }]
   }
   const times = []
   near.forEach(({ i, line }, k) => {
@@ -485,11 +553,19 @@ function splitLines(html, text) {
       .filter(Boolean)
   const { document } = parseHTML(`<html><body>${html}</body></html>`)
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
+  // What is struck through is what no longer holds, as a changed itinerary shows the old time beside the new.
+  for (const element of document.querySelectorAll('del, s, strike, [style*="line-through"]')) element.remove()
   // A sender's machine-readable date takes precedence over its translated rendering.
   for (const element of document.querySelectorAll('time[datetime]')) {
     const at = element.getAttribute('datetime')
     if (/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?/.test(at)) element.textContent = at
   }
+  // A line break in the source shows as a space, except where it is kept.
+  const spaced = (node) => {
+    if (node.nodeType === 3) node.textContent = node.textContent.replace(/[\r\n]+/g, ' ')
+    else if (!/^(?:PRE|TEXTAREA)$/.test(node.nodeName)) for (const child of node.childNodes) spaced(child)
+  }
+  spaced(document.body)
   for (const element of document.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, h5, h6, table, td, th'))
     element.after(document.createTextNode('\n'))
   return document.body.textContent

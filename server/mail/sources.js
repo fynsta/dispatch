@@ -8,6 +8,7 @@ import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
 import { flightsIn, spanned } from './flights.js'
+import { withChanges } from './flightChanges.js'
 import { hotelsIn } from './hotels.js'
 import { GMAIL_ADDS } from './bookings.js'
 import { appointmentsIn, restaurantsIn, ticketsIn } from './reservations.js'
@@ -211,11 +212,11 @@ function mailSource(account) {
       const flights = trusted
         ? checked(
             'its flights',
-            () =>
-              flightsIn(
-                { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date, passes },
-                calendars.flightEvents,
-              ).map(spanned),
+            () => {
+              const said = { html: parsed.html, text: parsed.text, subject: parsed.subject }
+              const read = flightsIn({ ...said, date: parsed.date, passes }, calendars.flightEvents).map(spanned)
+              return withChanges(account.id, { ...said, messageId: parsed.messageId, sent: parsed.date, address: sender }, read)
+            },
             [],
           )
         : []
