@@ -5,7 +5,7 @@ import { addDays, HOUR, isAllDay, onDay, sameDay, startOfDay, type Occurrence } 
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
-import { Hours, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
+import { Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
 import { locale, t } from '../i18n'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks } from '../tasks/TasksView'
@@ -23,6 +23,7 @@ export function DayPanel({
   calendars,
   accounts,
   version,
+  renamed,
   actions,
   pending,
   onSettled,
@@ -37,6 +38,8 @@ export function DayPanel({
   calendars: CalendarInfo[]
   accounts: Account[]
   version: number
+  /** The IDs events made had while their server made them, and those they have now (`renamed` in CalendarView). */
+  renamed?: Record<string, string>
   actions: EventActions
   pending?: Pending | null
   onSettled?: () => void
@@ -51,9 +54,10 @@ export function DayPanel({
 }) {
   const key = useKey()
   const [open, setOpen] = useState<Occurrence | null>(null)
+  useFollow(renamed, (to) => setOpen((o) => (o && to[o.id] ? { ...o, id: to[o.id] } : o)))
   const from = startOfDay(day)
   const to = addDays(day, 1)
-  const { occurrences } = useOccurrences(from, to, version)
+  const { occurrences } = useOccurrences(from, to, version, renamed)
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
   const list = occurrences ?? []
@@ -84,7 +88,7 @@ export function DayPanel({
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail id={open.id} renamed={renamed} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}

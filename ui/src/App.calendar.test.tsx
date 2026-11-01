@@ -389,6 +389,22 @@ describe('the day beside the mail', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull())
   })
 
+  it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
+    const server = await start()
+    press('d')
+    const panel = await screen.findByRole('complementary', { name: 'Day' })
+    fireEvent.click(await within(panel).findByText('Planning'))
+    await within(panel).findByRole('heading', { name: 'Planning' })
+    // The old ID is the server's no longer, as after it starts again.
+    const was = server.occurrences.find((o) => o.summary === 'Planning')!
+    server.occurrences = server.occurrences.map((o) => (o === was ? { ...o, id: 'made', summary: 'Planning, made' } : o))
+    server.eventDetails.made = server.eventDetails['Planning@' + at(0, 14)]
+    emit({ type: 'calendar', renamed: { [was.id]: 'made' } })
+    await waitFor(() => expect(panel).toHaveTextContent(/Planning, made|no longer in the calendar/))
+    expect(panel).not.toHaveTextContent('no longer in the calendar')
+    expect(within(panel).getByRole('heading', { name: 'Planning, made' })).toBeTruthy()
+  })
+
   it('closes when its edge is dragged hard to the right, unless dragged back before letting go', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
     await start()

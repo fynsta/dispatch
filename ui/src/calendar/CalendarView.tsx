@@ -21,7 +21,7 @@ const OPENS_AT = 8
 const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
 
 /** The occurrences of the calendars shown in a span, loaded again when `version` says something changed. */
-export function useOccurrences(from: Date, to: Date, version: number) {
+export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>) {
   const [found, setFound] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const span = `${from.toISOString()} ${to.toISOString()}`
@@ -34,7 +34,18 @@ export function useOccurrences(from: Date, to: Date, version: number) {
       current = false
     }
   }, [span, version])
-  return { occurrences: found, error }
+  // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
+  const occurrences = useMemo(() => found?.map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o)) ?? null, [found, renamed])
+  return { occurrences, error }
+}
+
+/** Has what a view holds of an event (`follow`) take the IDs its server gave events, in the render they come in, so it never closes. */
+export function useFollow(renamed: Record<string, string> | undefined, follow: (renamed: Record<string, string>) => void) {
+  const [followed, setFollowed] = useState(renamed)
+  if (followed !== renamed) {
+    setFollowed(renamed)
+    if (renamed) follow(renamed)
+  }
 }
 
 /** Says, once a new event just made has loaded at its time, that the time drawn for it can go. */
@@ -311,13 +322,10 @@ export const CalendarView = forwardRef<
   const stepBy = (by: number) => setAnchorOnly((a) => step(mode, a, by, began.current))
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  // Moved in the render the new IDs come in, as the events are listed under them, so the one open never closes.
-  const [followed, setFollowed] = useState(renamed)
-  if (followed !== renamed) {
-    setFollowed(renamed)
-    setOpen((id) => (id && renamed?.[id]) ?? id)
-    setSelected((id) => (id && renamed?.[id]) ?? id)
-  }
+  useFollow(renamed, (to) => {
+    setOpen((id) => (id && to[id]) ?? id)
+    setSelected((id) => (id && to[id]) ?? id)
+  })
   const [menu, setMenu] = useState<{
     occurrence: Occurrence
     x: number
@@ -325,7 +333,7 @@ export const CalendarView = forwardRef<
   } | null>(null)
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
   const { from, to } = spanOf(days)
-  const { occurrences, error } = useOccurrences(from, to, version)
+  const { occurrences, error } = useOccurrences(from, to, version, renamed)
   // An event asked for by its uid (`show`), opened once its day has come: the occurrence on that day, if it repeats.
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
@@ -344,8 +352,7 @@ export const CalendarView = forwardRef<
 
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
-  // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
-  const list = useMemo(() => (occurrences ?? []).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o)), [occurrences, renamed])
+  const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only its organizer changes an event, as in Google and Outlook; an invitation is answered, or copied with ⌥.
   const movable = (o: Occurrence) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'

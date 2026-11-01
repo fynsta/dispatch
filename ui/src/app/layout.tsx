@@ -561,6 +561,7 @@ function sidePanels(scope: AppLayoutScope) {
             calendars={calendar.calendars}
             accounts={accounts}
             version={calendar.calendarVersion}
+            renamed={calendar.renamed}
             actions={calendar.dialogs.actions}
             pending={calendar.dialogs.pending}
             onSettled={calendar.dialogs.settle}
