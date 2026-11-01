@@ -24,7 +24,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 18
+const VERSION = 19
 // Changes that only add, by the version each makes, made in place so as not to sync all of it again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -39,10 +39,13 @@ const ADDED = {
     }
   },
   18: (db: DatabaseSync) => db.exec(FLIGHTS),
+  19: (db: DatabaseSync) => db.exec(STAYS),
 }
-// What each message says of flights, as flights.ts reads them, kept by cacheFlights.ts: those it books and cancels, the
+// What each message says of flights, as flights.ts reads them, kept by cacheBookings.ts: those it books and cancels, the
 // booking codes it gives and the flights it names, as JSON.
 const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
+// What each message says of stays, as hotels.ts reads them, kept by cacheBookings.ts: those it books and cancels, as JSON.
+const STAYS = 'CREATE TABLE IF NOT EXISTS stays (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 // The full-text index and the triggers that keep it in step with `messages`. What goes in is folded (see fold.js), as what is
 // looked for is, so ß finds ss and ø finds o, which the tokenizer's own folding of accents doesn't.
 const TEXT_INDEX = `
@@ -122,6 +125,7 @@ const SCHEMA = `
   CREATE INDEX refs_by_ref ON refs (account, ref);
   CREATE INDEX refs_by_message ON refs (message);
   ${FLIGHTS};
+  ${STAYS};
   ${TEXT_INDEX}
 `
 export type DatabaseSync = import('node:sqlite').DatabaseSync
@@ -227,6 +231,7 @@ export function forget(accountId: string) {
     db.prepare('DELETE FROM lists WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM summaries WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM flights WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM stays WHERE account = ?').run(accountId)
   })
 }
 

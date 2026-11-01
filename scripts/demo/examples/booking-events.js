@@ -30,22 +30,22 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       to: 'mila@test.local',
       // Not "Booking.com", which from another domain is a brand claimed, and shows no card.
       from: 'Stays <noreply@stays.test>',
-      subject: '🛄 Thanks! Your booking is confirmed at Maple Inn by Wyndham Los Angeles LAX Airport Stadium Area',
+      subject: '🛄 Thanks! Your booking is confirmed at Pinecrest Inn Los Angeles Airport',
       html: cells(
         'Confirmation: 3846190527',
         'Thanks Mila! Your booking in Los Angeles is confirmed.',
-        `Maple Inn by Wyndham Los Angeles LAX Airport Stadium Area is expecting you on ${short(arrive)}`,
+        `Pinecrest Inn Los Angeles Airport is expecting you on ${short(arrive)}`,
         'Check-in',
         `${long(arrive)} (16:00 - 00:00)`,
         'Check-out',
         `${long(leave)} (10:30 - 11:00)`,
         'Location',
-        '480 North Alder Street Boulevard, Los Angeles, CA 90301, United States',
+        '9250 Cedar Ridge Way, Seattle, WA 98188, United States',
         'Phone',
-        '+1 206-555-0173',
+        '+1 310-555-0142',
       ),
     })
-    await until(() => row(/Maple Inn/) && row(/Boarding pass/))
+    await until(() => row(/Pinecrest Inn/) && row(/Boarding pass/))
     await sleep(1500)
 
     await say('Gmail put neither of these in the calendar', 2400)
@@ -77,7 +77,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     await back()
     await sleep(800)
 
-    await click(row(/Maple Inn/))
+    await click(row(/Pinecrest Inn/))
     await until(() => button(/^Add to calendar$/))
     seen.push(`stay: ${foot('.booked-foot')}`)
     await pointAt(button(/^Add to calendar$/))
@@ -92,8 +92,8 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     await until(() => !editor() && button(/Show in calendar/))
     seen.push(`stay after: ${foot('.booked-foot')}`)
     await click(button(/Show in calendar/))
-    await until(() => $('.calendar') && /Stay at Maple Inn/.test($('.calendar').innerText))
-    seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Maple Inn[^\n]*/)[0]}`)
+    await until(() => $('.calendar') && /Stay at Pinecrest Inn/.test($('.calendar').innerText))
+    seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Pinecrest Inn[^\n]*/)[0]}`)
     await sleep(3000)
   } catch (e) {
     seen.push(`failed: ${e.message}`, `rows: ${[...document.querySelectorAll('.list-row')].map((r) => r.innerText.replace(/\s+/g, ' ').slice(0, 60)).join(' / ')}`)

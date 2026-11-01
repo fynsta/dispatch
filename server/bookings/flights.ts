@@ -1,5 +1,5 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
-import { eventOf, valueAfter } from './bookings.ts'
+import { calledOff, callsOff, eventOf, valueAfter } from './bookings.ts'
 import { airlines, airports, flightsNamed, fromText, linesOf, numbersIn } from './itineraries.ts'
 import { first, itemsOf, wall } from './markup.ts'
 import { fromPass } from './passes.ts'
@@ -79,13 +79,9 @@ export function referenceIn({ html, text }: Pick<Mail, 'html' | 'text'>): string
 
 type Reservation = { flights: Found[]; cancelled: boolean }
 
-/**
- * Whether a mail says its flights are cancelled: its markup all says so, or, without any, its subject.
- */
-function cancels({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'>, markup: Reservation[]) {
-  if (markup.length) return markup.every((r) => r.cancelled)
-  return wordsFor('cancelled', languagesOf({ html, text, subject })).test(String(subject ?? ''))
-}
+/** Whether a mail says its flights are cancelled (see callsOff). */
+const cancels = ({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'>, markup: Reservation[]) =>
+  callsOff(markup.map((r) => r.cancelled), subject, languagesOf({ html, text, subject }))
 
 /**
  * The flights a mail says are cancelled, each { airline, number, departs }, `departs` its day or time where the mail
@@ -304,7 +300,7 @@ const short = (value: unknown) => {
 const reservationsIn = (html: string): Reservation[] =>
   itemsOf(html, 'FlightReservation').map((item) => ({
     flights: reservation(item),
-    cancelled: /cancel/i.test(String(first(item.reservationStatus) ?? '')),
+    cancelled: calledOff(item),
   }))
 
 /**

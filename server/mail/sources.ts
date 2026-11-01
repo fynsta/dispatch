@@ -12,6 +12,7 @@ import { codeOf } from './codes.ts'
 import { flightsIn, spanned } from '../bookings/flights.ts'
 import { withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
+import { withStayChanges } from '../bookings/stayChanges.ts'
 import { GMAIL_ADDS } from '../bookings/bookings.ts'
 import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.ts'
 import { trainsIn } from '../bookings/trains.ts'
@@ -241,14 +242,15 @@ function mailSource(account: MailAccount) {
       const hotels = trusted
         ? checked(
             'its hotels',
-            () =>
-              hotelsIn(
-                { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date },
-                calendars.stayEvents,
-              ),
+            () => {
+              const read = hotelsIn({ html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }, calendars.stayEvents)
+              return withStayChanges(account.id, { messageId: parsed.messageId, sent: parsed.date, address: sender }, read)
+            },
             [],
           )
         : []
+      // What it books, without what it cancels, which neither books an event nor waits for Gmail to.
+      const holds = { flights, hotels: hotels.filter((h) => !h.cancelled) }
       // The trains, tables, tickets and appointments it books, by kind, those it books none of left out.
       const booked = trusted
         ? Object.fromEntries(
@@ -266,10 +268,11 @@ function mailSource(account: MailAccount) {
             }),
           )
         : {}
-      for (const [kind, bookings] of Object.entries({ flights, hotels, ...booked }))
+      for (const [kind, bookings] of Object.entries({ ...holds, ...booked }))
         checked('its links to its events', () => keepLinks(account.id, parsed.messageId, kind, bookings), null)
+      // A cancellation's number, as its PIN, is no code to copy.
       const code = trusted && !flights.length && !hotels.length && !Object.keys(booked).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null })
-      const gmailAdds = gmailAddsUntil(account, parsed.date, [...flights, ...hotels, ...Object.values(booked).flat()])
+      const gmailAdds = gmailAddsUntil(account, parsed.date, [...holds.flights, ...holds.hotels, ...Object.values(booked).flat()])
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
       const asksReceipt =

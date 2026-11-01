@@ -1,6 +1,7 @@
 import { fold } from '../fold.ts'
 import { datesIn, timesOn } from './itineraries.ts'
 import { wordsFor } from '../mail/languages.ts'
+import { first } from './markup.ts'
 
 /*
  * What reading a booking from mail takes, whatever it books: a stay (hotels.js), a train (trains.js), a table, a ticket or
@@ -56,6 +57,16 @@ export function valueAfter(lines: readonly string[], label: RegExp, like = /./) 
   }
   return ''
 }
+
+/** Whether a schema.org reservation says it is called off, as its reservationStatus ReservationCancelled does. */
+export const calledOff = (item: { reservationStatus?: unknown }) => /cancel/i.test(String(first(item.reservationStatus) ?? ''))
+
+/**
+ * Whether a mail calls off what it books: each of its markup's reservations says so (`called`, whether each does), or,
+ * where it has none, its subject.
+ */
+export const callsOff = (called: boolean[], subject: string | null | undefined, languages: string[]) =>
+  called.length ? called.every(Boolean) : wordsFor('cancelled', languages).test(String(subject ?? ''))
 
 /** A name for comparing, as a calendar's title and the mail may write it: "Frankfurt(Main)Hbf", "frankfurt main hbf". */
 export const plain = (value: string | null | undefined) =>

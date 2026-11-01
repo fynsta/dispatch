@@ -174,29 +174,6 @@
   color: var(--danger);
 }
 
-/* The mail before or since that changed them, which opens it. */
-.flight-stubs-since {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--danger) 5%, var(--bg));
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--danger);
-}
-
-.flight-stubs-since .mail-card {
-  background: var(--bg);
-  font-size: var(--text);
-  font-weight: normal;
-  text-transform: none;
-  letter-spacing: normal;
-  color: var(--fg);
-}
-
 .flight-stubs-foot {
   display: flex;
   align-items: center;

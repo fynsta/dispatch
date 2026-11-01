@@ -1,4 +1,4 @@
-import { A_REFERENCE, linked, plain, sameName, short, startsAt, valueAfter } from './bookings.ts'
+import { A_REFERENCE, calledOff, callsOff, linked, plain, sameName, short, startsAt, valueAfter } from './bookings.ts'
 import { datesIn, linesOf, timesOn } from './itineraries.ts'
 import { first, itemsOf, wall } from './markup.ts'
 import { languagesOf, wordsFor } from '../mail/languages.ts'
@@ -26,7 +26,7 @@ const ABOVE = 3
 // The longest a journey is taken to be, as a day misread could make one of a week.
 const LONGEST_HOURS = 30
 
-export type Train = import('../api/mail.js').Train
+export type Train =import('../api/mail.js').Train
 export type Mail = import('./bookings.ts').Mail
 /**
  * A journey as the markup gives it, before it is checked.
@@ -44,12 +44,12 @@ export type DayOn = { iso: string; index: number; length: number }
  * The journeys `html` and `text` book, with `subject`, sent at `date`; [] for none.
  */
 export function trainsOf({ html, text, subject, date }: Mail): Train[] {
-  const items = html && /TrainReservation/i.test(html) ? itemsOf(html, 'TrainReservation') : []
-  if (items.some((item) => /cancel/i.test(String(first(item.reservationStatus) ?? '')))) return []
+  const all = html && /TrainReservation/i.test(html) ? itemsOf(html, 'TrainReservation') : []
   const sent = date ? new Date(date) : new Date()
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  if (!items.length && wordsFor('cancelled', languages).test(String(subject ?? ''))) return []
+  if (callsOff(all.map(calledOff), subject, languages)) return []
+  const items = all.filter((item) => !calledOff(item))
   const read = fromText(lines, sent, languages)
   if (!items.length) return read.map((leg) => clean(leg, true)).filter((t) => t !== null)
   // What the markup leaves out, the text's leg that leaves at the same time from the same station may give.

@@ -105,7 +105,7 @@ describe('the flights a message books', () => {
   it('says a flight later mail cancelled', () => {
     const cancelled = { messageId: '<cancelled@swiss.test>', accountId: 'a1', subject: 'Your flight is cancelled', from: 'SWISS', date: '2026-10-20T08:00:00.000Z' }
     render(<FlightsCard message={message([{ ...doha, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={() => {}} />)
-    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Cancelled')).toHaveTextContent('QR 96Cancelled')
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Flight cancelled')).toHaveTextContent('QR 124Flight cancelled')
     expect(screen.getByRole('region')).toHaveTextContent('Cancelled since')
   })
 

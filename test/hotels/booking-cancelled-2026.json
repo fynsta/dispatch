@@ -1,0 +1,14 @@
+{
+  "subject": "Booking cancelled for 霧ヶ峰荘",
+  "sent": "2026-10-28T08:14:22.000Z",
+  "hotels": [],
+  "cancelled": [
+    {
+      "name": "霧ヶ峰荘",
+      "checkIn": "2026-12-11T16:00",
+      "checkOut": "2026-12-13T10:00",
+      "phone": "+81 460 55 0147",
+      "reference": "6049271835"
+    }
+  ]
+}

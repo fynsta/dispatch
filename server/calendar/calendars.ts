@@ -479,7 +479,7 @@ export function flightOf(summary: string | null | undefined) {
 
 /**
  * The events in all calendars for hotel stays, starting from `from` to `to` (ms), as Gmail puts the stays of the mail it
- * reads there: all day from the day in to the day out, titled "Stay at Maple Inn", each with the hotel's name. Those called
+ * reads there: all day from the day in to the day out, titled "Stay at Pinecrest Inn", each with the hotel's name. Those called
  * off are left out.
  */
 export function stayEvents(from: number, to: number, stays: Parameters<typeof matchesStay>[0][] = []) {
@@ -524,7 +524,7 @@ export const gmailMakesEvents = (source: string) =>
 
 export type Title = string | null | undefined
 
-/** The hotel an event's title names as Gmail titles stays, "Maple Inn" of "Stay at Maple Inn"; null for none. */
+/** The hotel an event's title names as Gmail titles stays, "Pinecrest Inn" of "Stay at Pinecrest Inn"; null for none. */
 export const stayOf = (summary: Title) => titledName('stay', summary)
 /** The station a train goes to, as Gmail titles its event: "München Hbf" of "Train to München Hbf"; null for none. */
 export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)

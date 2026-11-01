@@ -691,7 +691,7 @@ describe('accounts’ calendars', () => {
     // A game or a concert is titled by its own name.
     expect(found('tickets', [{ name: 'Seattle Hawks vs. Denver Peaks' }])).toEqual(['Seattle Hawks vs. Denver Peaks'])
     expect(found('tickets', [])).toEqual([])
-    expect([calendars.trainOf('Train to Amsterdam Centraal'), calendars.tableOf('Reservation at Bellavista'), calendars.appointmentOf('Appointment with Swapfiets'), calendars.trainOf('Stay at Maple Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
+    expect([calendars.trainOf('Train to Amsterdam Centraal'), calendars.tableOf('Reservation at Bellavista'), calendars.appointmentOf('Appointment with Swapfiets'), calendars.trainOf('Stay at Pinecrest Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
   })
 
   it('says which events Gmail made, and whether an account has any', async () => {

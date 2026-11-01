@@ -7,9 +7,9 @@ import { HotelsCard } from './Hotels'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 
-const losAngeles: Hotel = { name: 'Maple Inn LAX', checkIn: '2026-12-03T16:00', checkOut: '2026-12-04T11:00', address: '480 North Alder Street Boulevard, Los Angeles, CA 90301', phone: '+1 206-555-0173', reference: '3846190527' }
+const losAngeles: Hotel = { name: 'Pinecrest Inn', checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', address: '9250 Cedar Ridge Way, Seattle, WA 98188', phone: '+1 310-555-0142', reference: '3846190527' }
 const zermatt: Hotel = { name: 'Pension Bergsicht', checkIn: '2027-01-08', checkOut: '2027-01-15' }
-const event = { id: 'ev1', start: '2026-12-03', end: '2026-12-05', summary: 'Stay at Maple Inn LAX' }
+const event = { id: 'ev1', start: '2026-12-10', end: '2026-12-12', summary: 'Stay at Pinecrest Inn' }
 
 const message = (hotels: Hotel[]) =>
   ({ subject: 'Booked', from: { name: 'Stays', address: 'noreply@stays.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, hotels }) as Message
@@ -24,16 +24,16 @@ describe('the hotel stays a message books', () => {
     const shown = vi.fn()
     render(card([{ ...losAngeles, event }], { onShowEvent: shown }))
     expect(screen.getByRole('region')).toHaveAccessibleName('Hotel')
-    const stay = screen.getByLabelText('Stay at Maple Inn LAX')
-    expect(stay).toHaveTextContent('Maple Inn LAX480 North Alder Street Boulevard, Los Angeles, CA 90301')
+    const stay = screen.getByLabelText('Stay at Pinecrest Inn')
+    expect(stay).toHaveTextContent('Pinecrest Inn9250 Cedar Ridge Way, Seattle, WA 98188')
     // Whatever this Mac's time zone.
-    expect(stay).toHaveTextContent('Check-inThu, Dec 3from 4:00 PM1 nightCheck-outFri, Dec 4by 11:00 AM')
-    expect(stay).toHaveTextContent('Booking 3846190527 · +1 206-555-0173')
+    expect(stay).toHaveTextContent('Check-inThu, Dec 10from 4:00 PM1 nightCheck-outFri, Dec 11by 11:00 AM')
+    expect(stay).toHaveTextContent('Booking 3846190527 · +1 310-555-0142')
     // Maps opens as an event's place opens it, by the server's rule for which.
     fireEvent.click(screen.getByRole('button', { name: 'Directions' }))
-    await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: '480 North Alder Street Boulevard, Los Angeles, CA 90301' }))
+    await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: '9250 Cedar Ridge Way, Seattle, WA 98188' }))
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
-    expect(shown).toHaveBeenCalledWith('2026-12-03', 'ev1')
+    expect(shown).toHaveBeenCalledWith('2026-12-10', 'ev1')
   })
 
   it('shows days without times, and nothing where the mail gives no booking, phone or address, nor the calendar no event', () => {
@@ -61,13 +61,29 @@ describe('the hotel stays a message books', () => {
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
     expect(add).toHaveBeenCalledWith({
-      summary: 'Stay at Maple Inn LAX',
-      location: '480 North Alder Street Boulevard, Los Angeles, CA 90301',
-      description: 'Maple Inn LAX\n480 North Alder Street Boulevard, Los Angeles, CA 90301\n+1 206-555-0173\n\nCheck-in: Thu, Dec 3, 2026 4:00 PM\nCheck-out: Fri, Dec 4, 2026 11:00 AM\nBooking 3846190527',
-      start: '2026-12-03',
-      end: '2026-12-04',
+      summary: 'Stay at Pinecrest Inn',
+      location: '9250 Cedar Ridge Way, Seattle, WA 98188',
+      description: 'Pinecrest Inn\n9250 Cedar Ridge Way, Seattle, WA 98188\n+1 310-555-0142\n\nCheck-in: Thu, Dec 10, 2026 4:00 PM\nCheck-out: Fri, Dec 11, 2026 11:00 AM\nBooking 3846190527',
+      start: '2026-12-10',
+      end: '2026-12-11',
       allDay: true,
     })
+  })
+
+  it('says a stay its mail calls off is cancelled, and offers no Add to calendar', () => {
+    render(card([{ ...losAngeles, cancelled: true }], { onAddEvent: () => {} }))
+    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Pinecrest InnBooking cancelled9250 Cedar Ridge Way')
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+  })
+
+  it('says a stay later mail calls off is cancelled, opens that mail, and offers no Add to calendar', () => {
+    const open = vi.fn()
+    const cancelled = { messageId: '<cancelled@stays.test>', accountId: 'a1', subject: 'Booking cancelled for Pinecrest Inn', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
+    render(<HotelsCard message={message([{ ...losAngeles, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onAddEvent={() => {}} onOpenMail={open} />)
+    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Cancelled in')
+    fireEvent.click(screen.getByRole('button', { name: /Booking cancelled for Pinecrest Inn/ }))
+    expect(open).toHaveBeenCalledWith('<cancelled@stays.test>')
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
   it('says it in German, naming the stay’s event as Gmail does there', () => {

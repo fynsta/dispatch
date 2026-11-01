@@ -110,6 +110,10 @@ export type Hotel = {
   reference?: string
   /** Its event in the user's calendars, as Gmail puts stays there. */
   event?: BookedEvent
+  /** That this message calls it off. */
+  cancelled?: true
+  /** That mail of the same booking that came after this one calls it off, and the mail that says so. */
+  change?: { mail: TaskMail; cancelled: true }
 }
 /** The event in the user's calendars of what a message books, as Gmail puts bookings there. */
 export type BookedEvent = { id: string; start: string; end: string; summary: string }

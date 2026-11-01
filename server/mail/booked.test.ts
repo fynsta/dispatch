@@ -46,10 +46,10 @@ describe('the mail that booked an event', () => {
   })
 
   it('finds a stay by its hotel’s name', async () => {
-    state.event = { id: 'inn', calendar: 'mine', summary: 'Stay at Maple Inn', start: '2026-12-09', allDay: true }
+    state.event = { id: 'inn', calendar: 'mine', summary: 'Stay at Pinecrest Inn', start: '2026-12-09', allDay: true }
     state.found.home = [message(3, 'Booking confirmed')]
-    state.booked[3] = { hotels: [{ name: 'Maple Inn', event: { id: 'inn' } }] }
-    expect(await bookingOf('inn')).toMatchObject({ mail: { messageId: '<3@qatar>', accountId: 'home' }, kind: 'hotels', booked: { name: 'Maple Inn' } })
+    state.booked[3] = { hotels: [{ name: 'Pinecrest Inn', event: { id: 'inn' } }] }
+    expect(await bookingOf('inn')).toMatchObject({ mail: { messageId: '<3@qatar>', accountId: 'home' }, kind: 'hotels', booked: { name: 'Pinecrest Inn' } })
   })
 
   it('is none for an event that is no flight or stay, or that no mail has', async () => {

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { call, type Booked, type EventDraft, type Flight, type Message, type Summary } from '../api'
 import { locale, t, tx } from '../i18n'
-import { AddToCalendar, at, dayIn, dayOf, said, whenIn } from './Booked'
+import { AddToCalendar, at, BookedMail, dayIn, dayOf, said, whenIn } from './Booked'
 import { EventKindIcon } from '../components/EventKindIcon'
-import { MailCard } from '../components/MailCard'
 
 /**
  * What a message books of one kind, asked again as the calendars change (`version`) while one has no event yet: Gmail puts
@@ -80,10 +79,10 @@ function Stub({ flight }: { flight: Flight }) {
   const day = dayOf(flight.departs)
   const change = flight.change
   const moved = changesOf(flight)
-  const whose = [change?.cancelled ? t('Cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
+  const whose = [change?.cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
   const label = t('Flight {number}, {from} to {to}', { number: `${flight.airline} ${moved.number[1]}`, from: city(flight.from), to: city(flight.to) })
   return (
-    <div className={change?.cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={change?.cancelled ? `${label}, ${t('Cancelled')}` : label}>
+    <div className={change?.cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={change?.cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
       <span className="flight-stub-day">
         <span className="flight-stub-weekday">{day.toLocaleDateString(locale(), { weekday: 'short' })}</span>
         <span className="flight-stub-date">{day.getDate()}</span>
@@ -183,13 +182,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
           </div>
         )
       })}
-      {onOpenMail &&
-        told.map(({ mail, label }) => (
-          <div key={mail.messageId} className="flight-stubs-since">
-            <span>{label}</span>
-            <MailCard mail={mail} onOpen={(m) => onOpenMail(m.messageId)} />
-          </div>
-        ))}
+      {onOpenMail && told.map(({ mail, label }) => <BookedMail key={mail.messageId} label={label} mail={mail} onOpen={onOpenMail} />)}
       {(references.length > 0 || (shown && onShowEvent) || missing) && (
         <div className="flight-stubs-foot">
           <span>{references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}</span>

@@ -1,4 +1,4 @@
-import { A_PHONE, A_REFERENCE, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.ts'
+import { A_PHONE, A_REFERENCE, calledOff, callsOff, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.ts'
 import { linesOf } from './itineraries.ts'
 import { addressOf, first, itemsOf, wall } from './markup.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
@@ -90,11 +90,10 @@ export const matches = (booked: { name: string; start: string }, name: string, e
  */
 function read({ html, text, subject, date }: Mail, type: string, marked: (item: Item) => Found, fromText: (lines: readonly string[], languages: string[], subject: string, sent: Date) => Found | null): Booking[] {
   const items = html && new RegExp(type, 'i').test(html) ? itemsOf(html, type) : []
-  if (items.some((item) => /cancel/i.test(String(first(item.reservationStatus) ?? '')))) return []
-  if (items.length) return items.map(marked).map(clean).filter((b) => b !== null)
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  if (wordsFor('cancelled', languages).test(String(subject ?? ''))) return []
+  if (callsOff(items.map(calledOff), subject, languages)) return []
+  if (items.length) return items.filter((item) => !calledOff(item)).map(marked).map(clean).filter((b) => b !== null)
   const sent = date ? new Date(date) : new Date()
   return [fromText(lines, languages, String(subject ?? ''), sent)].map((found) => found && clean(found)).filter((b) => b !== null)
 }

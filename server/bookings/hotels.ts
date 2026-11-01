@@ -1,4 +1,4 @@
-import { A_PHONE, A_REFERENCE, linked, plain, short, valueAfter } from './bookings.ts'
+import { A_PHONE, A_REFERENCE, calledOff, callsOff, linked, plain, short, valueAfter } from './bookings.ts'
 import { datesIn, linesOf, timesOn } from './itineraries.ts'
 import { addressOf, first, itemsOf, wall } from './markup.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
@@ -27,27 +27,37 @@ export type Found = { name?: any; checkIn?: any; checkOut?: any; address?: any; 
 export type DayOn = { day: string; times: string[] }
 
 /**
- * The stays `html` and `text` book, with `subject`, sent at `date`; [] for none.
+ * What `html` and `text` say of stays, with `subject`, sent at `date`: those they book (`booked`) and those they call off
+ * (`cancelled`), as a reservation's markup says, or where there is none, the subject (see callsOff).
  */
-export function hotelsOf({ html, text, subject, date }: Mail): Hotel[] {
+export function staysIn({ html, text, subject, date }: Mail): { booked: Hotel[]; cancelled: Hotel[] } {
   const items = html && /LodgingReservation/i.test(html) ? itemsOf(html, 'LodgingReservation') : []
-  // A reservation called off books no stay, nor does the text beside it.
-  if (items.some((item) => /cancel/i.test(String(first(item.reservationStatus) ?? '')))) return []
-  const marked = items.map(reservation)
-  const read = fromText({ html, text, subject, date: date ? new Date(date) : new Date() })
+  const lines = linesOf(html, text)
+  const languages = languagesOf({ html, text: lines.join('\n'), subject })
+  const read = fromText(lines, languages, { html, subject, date: date ? new Date(date) : new Date() })
+  const cancels = callsOff(items.map(calledOff), subject, languages)
+  if (!items.length) return cancels ? { booked: [], cancelled: [read].map(clean).filter((s) => s !== null) } : { booked: [read].map(clean).filter((s) => s !== null), cancelled: [] }
   // What the markup leaves out, the text of the same stay may give.
-  const stays = marked.length ? marked.map((m) => (read && sameStay(m, read) ? fill(m, read) : m)) : [read]
-  return stays.map(clean).filter((s) => s !== null)
+  const of = (marked: typeof items) => marked.map(reservation).map((m) => (read && sameStay(m, read) ? fill(m, read) : m)).map(clean).filter((s) => s !== null)
+  return { booked: of(items.filter((item) => !calledOff(item))), cancelled: of(items.filter(calledOff)) }
 }
 
+/** The stays a message books; [] for none. */
+export const hotelsOf = (mail: Mail) => staysIn(mail).booked
+
+/** The stays a message calls off; [] for none. */
+export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
+
 /**
- * The stays a message books, each with its event in the user's calendars where there is one (`event`), as Gmail puts them
- * there: `eventsFor(from, to, stays)` gives the stays' events that start between `from` and `to` (see calendars.stayEvents).
- * An event is a stay's that starts on its day in, at a hotel by its name, as Gmail and the mail may name it more or less in
- * full.
+ * The stays a message books, and those it calls off (`cancelled`), each with its event in the user's calendars where there
+ * is one (`event`), as Gmail puts them there: `eventsFor(from, to, stays)` gives the stays' events that start between
+ * `from` and `to` (see calendars.stayEvents). An event is a stay's that starts on its day in, at a hotel by its name, as
+ * Gmail and the mail may name it more or less in full.
  */
 export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Hotel> = () => []) {
-  return linked(hotelsOf({ html, text, subject, date }), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
+  const { booked, cancelled } = staysIn({ html, text, subject, date })
+  const stays: Hotel[] = [...booked, ...cancelled.map((stay) => ({ ...stay, cancelled: true as const }))]
+  return linked(stays, date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }
 
 /**
@@ -134,9 +144,7 @@ const dayOrTime = (value: unknown) =>
  * The stay a mail's text books, or null where it gives no day in or out. Its hotel is '' where the text doesn't name it,
  * for markup that does to take the rest from (see clean).
  */
-function fromText({ html, text, subject, date }: Omit<Mail, 'date'> & { date: Date }): Found | null {
-  const lines = linesOf(html, text)
-  const languages = languagesOf({ html, text: lines.join('\n'), subject })
+function fromText(lines: readonly string[], languages: string[], { html, subject, date }: Pick<Mail, 'html' | 'subject'> & { date: Date }): Found | null {
   const incoming = wordsFor('checkIn', languages)
   const outgoing = wordsFor('checkOut', languages)
   const [checkIn, checkOut] =
@@ -225,6 +233,7 @@ function named(lines: readonly string[], subject: string, languages: string[]) {
     .replace(/\s*-\s*NoReply$/i, '')
   for (const pattern of [
     ...patternsFor('bookedAt', languages),
+    ...patternsFor('cancelledFor', languages),
     ...patternsFor('confirmed', languages),
     ...patternsFor('hostel', languages),
   ]) {

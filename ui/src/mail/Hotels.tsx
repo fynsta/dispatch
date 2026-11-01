@@ -1,6 +1,6 @@
 import type { EventDraft, Hotel, Message, Summary } from '../api'
 import { t, tx } from '../i18n'
-import { at, BookedCard, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
+import { at, BookedCard, BookedMail, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
 
 /** How many nights between the day in and the day out. */
@@ -21,8 +21,11 @@ const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   allDay: true,
 })
 
-/** One stay: the hotel and where it is, the days in and out either side of how many nights, and the booking's number. */
-function Stay({ stay, gmailAdds, onShowEvent, onAddEvent }: { stay: Hotel; gmailAdds?: string; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
+/**
+ * One stay: the hotel and where it is, the days in and out either side of how many nights, and the booking's number; and
+ * where it is called off, that it is, with the mail since that called it off.
+ */
+function Stay({ stay, gmailAdds, onShowEvent, onAddEvent, onOpenMail }: { stay: Hotel; gmailAdds?: string; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
   const nights = nightsOf(stay)
   return (
     <BookedCard
@@ -30,6 +33,8 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvent }: { stay: Hotel; gmail
       label={t('Stay at {hotel}', { hotel: stay.name })}
       title={stay.name}
       sub={stay.address}
+      cancelled={stay.cancelled || stay.change ? t('Booking cancelled') : undefined}
+      told={stay.change && onOpenMail && <BookedMail label={t('Cancelled in')} mail={stay.change.mail} onOpen={onOpenMail} />}
       details={[stay.reference && tx('Booking {codes}', { codes: <b key="codes">{stay.reference}</b> }), stay.phone].filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))}
       address={stay.address}
       event={stay.event}
@@ -45,14 +50,17 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvent }: { stay: Hotel; gmail
   )
 }
 
-/** The hotel stays a message books, a card each above it, as Gmail shows them, with Show in calendar for those it put there. */
-export function HotelsCard({ message, summary, version, onShowEvent, onAddEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
+/**
+ * The hotel stays a message books or calls off, a card each above it, as Gmail shows them, with Show in calendar for those
+ * it put there.
+ */
+export function HotelsCard({ message, summary, version, onShowEvent, onAddEvent, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
   const hotels = useBooked('hotels', message, summary, version)
   if (!hotels.length) return null
   return (
     <section className="booked-cards" aria-label={hotels.length === 1 ? t('Hotel') : t('{n} hotels', { n: hotels.length })}>
       {hotels.map((stay) => (
-        <Stay key={`${stay.name}${stay.checkIn}`} stay={stay} gmailAdds={message.gmailAdds} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />
+        <Stay key={`${stay.name}${stay.checkIn}`} stay={stay} gmailAdds={message.gmailAdds} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onOpenMail} />
       ))}
     </section>
   )

@@ -28,7 +28,7 @@ const STAY_PART = 30 * 60_000
 
 /**
  * `list` with each stay whose mail gives the times to check in and out drawn at them as well, besides its days all day:
- * "Check-in · Maple Inn" at 16:00 on its first, "Check-out · Maple Inn" at 11:00 on its last, by the hotel's clock, each
+ * "Check-in · Pinecrest Inn" at 16:00 on its first, "Check-out · Pinecrest Inn" at 11:00 on its last, by the hotel's clock, each
  * the stay (its `id`), to open it. React keys them by `keyOf`.
  */
 export function withStayTimes(list: Occurrence[]): Occurrence[] {

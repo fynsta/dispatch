@@ -25,12 +25,12 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       to: 'mila@test.local',
       // Not "Booking.com", which from another domain is a brand claimed, and shows no card.
       from: 'Stays <noreply@stays.test>',
-      subject: '🛄 Thanks! Your booking is confirmed at Maple Inn by Wyndham Los Angeles LAX Airport Stadium Area',
+      subject: '🛄 Thanks! Your booking is confirmed at Pinecrest Inn Los Angeles Airport',
       html: cells(
         'Confirmation: 3846190527',
         'PIN: 4417 (Confidential)',
         'Thanks Mila! Your booking in Los Angeles is confirmed.',
-        `Maple Inn by Wyndham Los Angeles LAX Airport Stadium Area is expecting you on ${short(arrive)}`,
+        `Pinecrest Inn Los Angeles Airport is expecting you on ${short(arrive)}`,
         'Reservation details',
         'Check-in',
         `${long(arrive)} (16:00 - 00:00)`,
@@ -39,9 +39,9 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
         'Your reservation',
         '1 night, King Room - Non-Smoking',
         'Location',
-        '480 North Alder Street Boulevard, Los Angeles, CA 90301, United States',
+        '9250 Cedar Ridge Way, Seattle, WA 98188, United States',
         'Phone',
-        '+1 206-555-0173',
+        '+1 310-555-0142',
       ),
     })
     const lodging = {
@@ -58,11 +58,11 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       subject: 'Your week in Zermatt',
       html: `<script type="application/ld+json">${JSON.stringify(lodging)}</script><p>Dear Mila,</p><p>we look forward to welcoming you to Zermatt.</p>`,
     })
-    await until(() => row(/Maple Inn/) && row(/Zermatt/))
+    await until(() => row(/Pinecrest Inn/) && row(/Zermatt/))
     await sleep(1500)
 
     await say('A hotel booking shows its stay above the message', 2400)
-    await click(row(/Maple Inn/))
+    await click(row(/Pinecrest Inn/))
     await until(card)
     seen.push(`booking.com: ${lines().join(' | ')}`)
     await pointAt(card())

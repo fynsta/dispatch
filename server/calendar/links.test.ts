@@ -29,8 +29,8 @@ describe('which message booked which event', () => {
     const kinds = withBookings([
       o('final@google.com', 'Cup final'),
       o('a', 'Flight to Doha (QR 124)'),
-      o('b', 'Stay at Maple Inn', true),
-      o('c', 'Stay at Maple Inn'),
+      o('b', 'Stay at Pinecrest Inn', true),
+      o('c', 'Stay at Pinecrest Inn'),
       o('d', 'Train to München Hbf'),
       o('e', 'Reservation at Bellavista'),
       o('f', 'Appointment with Swapfiets'),
@@ -42,15 +42,15 @@ describe('which message booked which event', () => {
 
   it('gives a stay its mail’s times to check in and out, and its hotel, where the mail gives a time', () => {
     keepLinks('a1', '<days@booking.com>', 'hotels', [
-      { name: 'Maple Inn', checkIn: '2026-12-03T16:00', checkOut: '2026-12-04T11:00', event: eventOf('days@google.com') },
+      { name: 'Pinecrest Inn', checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', event: eventOf('days@google.com') },
       { name: 'Krone', checkIn: '2026-12-10', checkOut: '2026-12-12', event: eventOf('krone@google.com') },
     ])
     const [days, krone, timed] = withBookings([
-      { uid: 'days@google.com', summary: 'Stay at Maple Inn', allDay: true },
+      { uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: true },
       { uid: 'krone@google.com', summary: 'Stay at Krone', allDay: true },
-      { uid: 'days@google.com', summary: 'Stay at Maple Inn', allDay: false },
+      { uid: 'days@google.com', summary: 'Stay at Pinecrest Inn', allDay: false },
     ])
-    expect(days.stay).toEqual({ checkIn: '2026-12-03T16:00', checkOut: '2026-12-04T11:00', hotel: 'Maple Inn' })
+    expect(days.stay).toEqual({ checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', hotel: 'Pinecrest Inn' })
     // Days alone say no more than its event; one made timed by the user is theirs.
     expect(krone.stay).toBeUndefined()
     expect(timed.stay).toBeUndefined()

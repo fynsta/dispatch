@@ -581,10 +581,11 @@ function splitLines(html: Mail['html'], text: Mail['text']) {
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
   // What is struck through is what no longer holds, as a changed itinerary shows the old time beside the new.
   for (const element of document.querySelectorAll('del, s, strike, [style*="line-through"]')) element.remove()
-  // A sender's machine-readable date takes precedence over its translated rendering.
+  // A sender's machine-readable date takes precedence over its translated rendering, by the clock where it is: without
+  // the offset after it, which would read as a time.
   for (const element of document.querySelectorAll('time[datetime]')) {
-    const at = element.getAttribute('datetime')
-    if (at && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?/.test(at)) element.textContent = at
+    const at = element.getAttribute('datetime')?.match(/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?/)
+    if (at) element.textContent = at[0]
   }
   // A line break in the source shows as a space, except where it is kept.
   const spaced = (node: Node): void => {

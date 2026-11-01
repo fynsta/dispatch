@@ -132,17 +132,17 @@ describe('onDay and isAllDay', () => {
 
 describe('a stay’s check-in and check-out', () => {
   it('draws them at their times, each the stay to open and none to move, besides its nights all day', () => {
-    const stay = occurrence('2026-12-03', '2026-12-05', { kind: 'hotels', summary: 'Stay at Maple Inn', stay: { checkIn: '2026-12-03T16:00', checkOut: '2026-12-05T11:00', hotel: 'Maple Inn' } })
+    const stay = occurrence('2026-12-10', '2026-12-12', { kind: 'hotels', summary: 'Stay at Pinecrest Inn', stay: { checkIn: '2026-12-10T16:00', checkOut: '2026-12-12T11:00', hotel: 'Pinecrest Inn' } })
     const [nights, checkIn, checkOut] = withStayTimes([stay])
     expect(nights).toBe(stay)
-    expect(checkIn).toMatchObject({ id: stay.id, part: 'checkIn', allDay: false, start: at('2026-12-03T16:00'), end: at('2026-12-03T16:30'), summary: 'Check-in · Maple Inn' })
-    expect(checkOut).toMatchObject({ id: stay.id, part: 'checkOut', start: at('2026-12-05T11:00'), summary: 'Check-out · Maple Inn' })
+    expect(checkIn).toMatchObject({ id: stay.id, part: 'checkIn', allDay: false, start: at('2026-12-10T16:00'), end: at('2026-12-10T16:30'), summary: 'Check-in · Pinecrest Inn' })
+    expect(checkOut).toMatchObject({ id: stay.id, part: 'checkOut', start: at('2026-12-12T11:00'), summary: 'Check-out · Pinecrest Inn' })
     expect(new Set([nights, checkIn, checkOut].map(keyOf)).size).toBe(3)
     expect([nights, checkIn].map(movableIn(new Set(['c'])))).toEqual([true, false])
   })
 
   it('draws only the one the mail gives a time of', () => {
-    const stay = occurrence('2026-12-03', '2026-12-05', { stay: { checkIn: '2026-12-03T15:00', hotel: 'Krone' } })
+    const stay = occurrence('2026-12-10', '2026-12-12', { stay: { checkIn: '2026-12-10T15:00', hotel: 'Krone' } })
     expect(withStayTimes([stay]).map((o) => o.part ?? 'nights')).toEqual(['nights', 'checkIn'])
   })
 })

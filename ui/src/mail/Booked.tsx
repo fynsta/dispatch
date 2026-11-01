@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { call, type Booked, type BookedEvent, type EventDraft } from '../api'
+import { call, type Booked, type BookedEvent, type EventDraft, type TaskMail } from '../api'
 import { EventKindIcon } from '../components/EventKindIcon'
+import { MailCard } from '../components/MailCard'
 import { locale, t } from '../i18n'
 import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
@@ -50,22 +51,25 @@ type Actions = {
 
 /**
  * A booking, as a card shows each: what it is and where at the top (`title`, `sub`), `children` in a row under them (its
- * days or times, with what is between them), and at the foot its details, as its booking's number, with Directions, and
- * Show in calendar where Gmail put it there or else Add to calendar.
+ * days or times, with what is between them), the mail that says what became of it (`told`), and at the foot its details,
+ * as its booking's number, with Directions, and Show in calendar where Gmail put it there or else Add to calendar. One
+ * called off says so (`cancelled`, in words) and offers no Add to calendar.
  */
-export function BookedCard({ kind, label, title, sub, details, children, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode }) {
+export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
   const shown = event && onShowEvent ? event : null
-  const adds = !event && draft && onAddEvent
+  const adds = !event && !cancelled && draft && onAddEvent
   return (
-    <div className="booked" aria-label={label}>
+    <div className={cancelled ? 'booked booked-cancelled' : 'booked'} aria-label={cancelled ? `${label}, ${cancelled}` : label}>
       <div className="booked-head">
         <b>
           <EventKindIcon kind={kind} size={15} className="booked-icon" />
           {title}
         </b>
+        {cancelled && <span className="booked-status">{cancelled}</span>}
         {sub && <span>{sub}</span>}
       </div>
       <div className="booked-row">{children}</div>
+      {told}
       {(details || address || shown || adds) && (
         <div className="booked-foot">
           <span>{details}</span>
@@ -87,6 +91,14 @@ export function BookedCard({ kind, label, title, sub, details, children, address
     </div>
   )
 }
+
+/** The mail that says what became of a booking, under what it says of it (`label`, "Cancelled since"), which opens it. */
+export const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
+  <div className="booked-mail">
+    <span>{label}</span>
+    <MailCard mail={mail} onOpen={(m) => onOpen(m.messageId)} />
+  </div>
+)
 
 /** What is between a booking's ends, on a line from one to the other: "1 night", "3 h 16". */
 export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>

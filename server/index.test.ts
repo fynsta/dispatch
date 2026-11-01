@@ -180,15 +180,15 @@ describe('who may ask', () => {
     cache.open(dir)
     try {
       const summary = (uid, subject, date) => ({ uid, messageId: `<${uid}@trip.com>`, parents: [], threadId: null, from: { name: 'Trip.com', address: 'noreply@trip.com' }, to: [], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: subject })
-      cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Golden Lotus House', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
-      const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Tung_Nam_Lou?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
+      cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Beco do Porto', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
+      const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Harbour_Lane?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
       cache.putSources(id, 'INBOX', new Map([[7, original]]))
       // Older mail keeps its text, but not as it came.
       cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
       mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
       const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`, { headers: { 'x-dispatch-token': token } })
       expect(eml.status).toBe(200)
-      expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Tung%20Nam%20Lou.eml`)
+      expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Harbour%20Lane.eml`)
       expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
       // Not kept as it came, it says why.
       for (const uid of [8, 10]) {

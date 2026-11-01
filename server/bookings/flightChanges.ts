@@ -1,5 +1,5 @@
-import { flightsBesides, keepFlights, unreadAbout } from '../mail/cacheFlights.ts'
-import type { Besides, Said } from '../mail/cacheFlights.ts'
+import { flightsBesides, keepFlights, unreadAbout } from '../mail/cacheBookings.ts'
+import type { Besides, Said } from '../mail/cacheBookings.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
 import type { Flight, Mail } from './flights.ts'
@@ -12,7 +12,7 @@ type Was = NonNullable<Flight['was']>
  * What became of the flights a message books, as mail of the same booking that came after says: a new time, number or
  * day, or that it is cancelled (`change`); and what they were before, as the mail of it that came before says (`was`).
  * The card still shows what its message says, with the other beside it and the mail that says so. What each message says
- * is kept with the copy of mail (cacheFlights.ts); mail that names the same flights is read from the copy the first time
+ * is kept with the copy of mail (cacheBookings.ts); mail that names the same flights is read from the copy the first time
  * it is asked for.
  *
  * Mail is of the same booking where it gives the same booking code, or comes from the same sender's domain, or where
@@ -25,7 +25,7 @@ const DAY_MS = 86_400_000
 const ROUNDS = 3
 
 /**
- * What a message says of flights, as cacheFlights.ts keeps it, `booked` those it books as flightsIn reads them.
+ * What a message says of flights, as cacheBookings.ts keeps it, `booked` those it books as flightsIn reads them.
  */
 export function saidOf({ html, text, subject, date }: Mail, booked: Flight[] = flightsOf({ html, text, subject, date })): Said {
   return {
