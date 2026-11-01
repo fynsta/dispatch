@@ -98,9 +98,13 @@ export function useTasks({
   })
   // Moving a task and opening its conversation are the app's, which a task's menu offers wherever it shows.
   const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (tasks) => chooseTaskList(tasks), openMail: (mail) => openTaskMail(mail) }
-  // Tasks on their days in the calendar and the day beside the mail, but those of the lists its sidebar unticks.
+  // Tasks on their days in the calendar and the day beside the mail, but those of the lists its sidebar unticks, and, unless Settings shows them, those done.
   const leftOut = settings.calendarTasksHidden ?? []
-  const calendarData = useMemo(() => taskData && { ...taskData, tasks: taskData.tasks.filter((task) => !leftOut.includes(task.list)) }, [taskData, leftOut.join()])
+  const doneHidden = settings.calendarDoneHidden !== false
+  const calendarData = useMemo(
+    () => taskData && { ...taskData, tasks: taskData.tasks.filter((task) => !leftOut.includes(task.list) && !(doneHidden && task.done)) },
+    [taskData, leftOut.join(), doneHidden],
+  )
   const calendarTasks = tasksOn ? { data: calendarData, actions: taskActions, onOpen: (task: Task) => showTask(task.id) } : undefined
   // The open tasks made from mail, by the mail's Message-ID: a conversation with one shows it.
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])

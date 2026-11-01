@@ -94,6 +94,8 @@ export type Settings = {
   calendar?: boolean
   /** The task lists whose tasks the calendar leaves out, by ID, as its sidebar unticks them; every other list's show there on their day. */
   calendarTasksHidden?: string[]
+  /** Whether the calendar leaves out tasks that are done: Settings → Calendars. On unless turned off. */
+  calendarDoneHidden?: boolean
   /** Whether Tasks show, in the rail and the palette: Settings → Sections. On unless turned off. */
   tasks?: boolean
   people?: boolean

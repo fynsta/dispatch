@@ -263,7 +263,13 @@ function settingsOverlay(scope: AppOverlaysScope) {
             />
           )}
           {overlay.section === 'calendars' && (
-            <CalendarSettings accounts={accounts} onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })} onChanged={() => (calendar.refreshCalendars(), refreshAccounts())} />
+            <CalendarSettings
+              accounts={accounts}
+              doneHidden={settings.calendarDoneHidden !== false}
+              onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
+              onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
+              onChanged={() => (calendar.refreshCalendars(), refreshAccounts())}
+            />
           )}
           {overlay.section === 'address-books' && (
             <>

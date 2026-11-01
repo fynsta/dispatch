@@ -155,6 +155,7 @@ export default {
   'Booking': 'Buchungen',
   'Your booking link': 'Dein Buchungslink',
   'Days off': 'Freie Tage',
+  'Hide done tasks': 'Erledigte Aufgaben ausblenden',
   'Public address': 'Öffentliche Adresse',
   'Read receipts': 'Lesebestätigungen',
   'Ask each time': 'Jedes Mal fragen',

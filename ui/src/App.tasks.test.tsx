@@ -640,6 +640,21 @@ describe('tasks in the calendar', () => {
     await waitFor(() => expect([...document.querySelectorAll('.day-panel .day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment']))
   })
 
+  it('leaves tasks done off their days unless Settings → Calendars shows them', async () => {
+    const given = withTasks()
+    given.tasks.push(task('t6', 'Book the train', { due: dayOf(0), done: new Date().toISOString() }))
+    await start(given)
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-panel .day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment']))
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendars' }))
+    const hide = screen.getByRole('switch', { name: 'Hide done tasks' })
+    expect(hide).toBeChecked()
+    fireEvent.click(hide)
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarDoneHidden: false })
+    await waitFor(() => expect(document.querySelector('.day-panel .day-task[data-done]')?.textContent).toContain('Book the train'))
+  })
+
   it('leaves out the tasks of a list the calendar’s sidebar unticks, as it does a calendar’s events', async () => {
     const given = withTasks()
     given.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]

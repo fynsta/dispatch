@@ -19,6 +19,7 @@ export default {
   'Calendar server, if Dispatch can’t find it': 'Kalenderserver, falls Dispatch ihn nicht findet',
   'Access calendars': 'Auf Kalender zugreifen',
   Subscriptions: 'Abonnements',
+  'Hide done tasks': 'Erledigte Aufgaben ausblenden',
   'None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.':
     'Noch keine. Ein Abonnement ist die .ics-Adresse eines Kalenders, etwa eines mit Feiertagen oder dem eines Teams.',
   Subscribe: 'Abonnieren',

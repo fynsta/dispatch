@@ -23,7 +23,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click }) => {
   await say('Tick one off right there')
   await click(task(/landlord/).querySelector('.tick'))
   await sleep(1600)
-  seen.push(`after ticking: ${[...document.querySelectorAll('.week-day.today .day-task[data-done] .day-task-title')].map((n) => n.textContent).join(' | ')} done`)
+  seen.push(`after ticking: ${strip('.week-day.today').join(' | ')}`)
   await say('Click one to open it in Tasks')
   await click(task(/passport/).querySelector('.day-task-title'))
   await wait(() => $('.task-page'))

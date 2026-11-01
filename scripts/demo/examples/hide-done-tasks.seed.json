@@ -1,0 +1,32 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [{ "summary": "Q4 planning", "day": 0, "at": "15:00", "minutes": 60 }]
+    },
+    {
+      "name": "Reminders",
+      "color": "#FF9500",
+      "tasks": [
+        { "summary": "Book the train to Berlin", "day": 0, "done": true },
+        { "summary": "Slides for the offsite", "day": 1 },
+        { "summary": "Send the invoice", "day": 1, "done": true }
+      ]
+    }
+  ],
+  "tasks": [
+    { "title": "Make the passport appointment", "day": 0, "important": true },
+    { "title": "Call the landlord about the heating", "day": 0 }
+  ],
+  "messages": [
+    {
+      "from": "Anna Weber <anna@test.local>",
+      "subject": "Contract renewal",
+      "text": "Hi Mila,\n\nlegal is happy with clause 4 now. Could you send me both signed copies by Friday?\n\nThanks,\nAnna",
+      "minutesAgo": 200
+    }
+  ]
+}

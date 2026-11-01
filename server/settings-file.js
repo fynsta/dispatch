@@ -39,6 +39,7 @@ export const PORTABLE = [
   'feedClick',
   'calendar',
   'calendarTasksHidden',
+  'calendarDoneHidden',
   'tasks',
   'people',
   'blocked',

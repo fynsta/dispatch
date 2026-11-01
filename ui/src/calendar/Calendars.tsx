@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { calendarColor } from '../../../server/colors.js'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
+import { Switch } from '../components/Controls'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
@@ -78,7 +79,20 @@ export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] 
  * CalDAV server, once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
  * unfollow.
  */
-export function CalendarSettings({ accounts, onSubscribe, onChanged }: { accounts: Account[]; onSubscribe: () => void; onChanged: () => void }) {
+export function CalendarSettings({
+  accounts,
+  doneHidden = true,
+  onDoneHidden,
+  onSubscribe,
+  onChanged,
+}: {
+  accounts: Account[]
+  /** Whether tasks done are left off their days, and the switch for it, while Tasks are on. */
+  doneHidden?: boolean
+  onDoneHidden?: (hidden: boolean) => void
+  onSubscribe: () => void
+  onChanged: () => void
+}) {
   const [calendars, setCalendars] = useState<CalendarInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -253,6 +267,8 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
           <Plus size={15} /> {t('Subscribe to a calendar')}
         </button>
       </Connection>
+
+      {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">
