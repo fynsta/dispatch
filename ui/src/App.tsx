@@ -5,7 +5,7 @@ import {
   SquarePen,
   UserPlus,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { hueOf } from '../../server/colors.js'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
@@ -15,23 +15,16 @@ import {
   events,
   FEEDS,
   type Account,
-  type Correspondent,
   type Draft,
   type Invite,
   type Saved,
   type Settings,
-  type Sizes,
   type Summary,
-  type Task,
   focusedWindow,
 } from './api'
-import type { FoundElse } from './mail/Found'
-import { filterContacts } from './people/Contacts'
-import { matches, topLevel } from './tasks/tasks'
 import { carriesFiles } from './compose/Composer'
 import { folderName, roleName } from './mail/folders'
 import { parseLink, resolveLink } from './links'
-import type { Occurrence } from './calendar/calendar'
 import { focusBack } from './focusBack'
 import { named, type Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
@@ -50,14 +43,10 @@ import { ScreenProvider, useScreen, useShared } from './app/screen'
 import { sizeKey, type Trash, type Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
-import {
-  clamp,
-  READER_BELOW_LIST,
-  READER_BESIDE_LIST,
-  READER_WIDTH,
-  SIZES,
-} from './app/sizes'
+import { useFound } from './app/useFound'
+import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
+import { useRoom } from './app/useRoom'
 import type { Live } from './app/tours'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
@@ -110,20 +99,7 @@ function Main() {
   // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
-  // The room under the toolbar, as the window is sized, which says what fits beside what; 0 until measured.
-  const [room, setRoom] = useState({ width: 0, height: 0 })
-  const roomWatch = useRef<ResizeObserver | null>(null)
-  const measureRoom = useCallback((el: HTMLDivElement | null) => {
-    roomWatch.current?.disconnect()
-    if (!el) return
-    setRoom({ width: el.clientWidth, height: el.clientHeight })
-    if (typeof ResizeObserver === 'undefined') return
-    roomWatch.current = new ResizeObserver(([entry]) => setRoom({ width: entry.contentRect.width, height: entry.contentRect.height }))
-    roomWatch.current.observe(el)
-  }, [])
-  // The sizes kept, and one being dragged, which is kept once let go.
-  const [dragged, setDragged] = useState<Sizes>({})
-  const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
+  const { room, measureRoom, measured, sizeOf, setDragged, listWidth, listHeight, paneFits, sash, panels } = useRoom({ pane, settings, saveSettings })
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
   // The search closed while reading what it found: it ends as that conversation is left, which stays open till then.
@@ -218,30 +194,11 @@ function Main() {
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
-  // Where mail opens beside the list, the list's size, as dragged but leaving the reader its least; where they don't both
-  // fit, mail opens in the list's place. Unmeasured, as in tests, everything fits.
-  const measured = room.width > 0
-  const listWidth = clamp(sizeOf('list'), SIZES.list[1], measured ? room.width - READER_BESIDE_LIST : Infinity)
-  const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight[1], measured ? room.height - READER_BELOW_LIST : Infinity)
-  const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
   // The calendar or Tasks, in the place of the list and the reader.
   const elsewhere = calendarOpen || tasksOpen
   const besideList = listKept && paneFits && !elsewhere && !inContacts && !focusedWindow
   listBeside.current = besideList
-  /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
-  const panelFits = (width: number) => panelRoom() - width >= READER_WIDTH
-  const panelRoom = () => room.width - (besideList && pane === 'right' ? listWidth : 0)
-  // A panel on the right drags no wider than leaves the conversation its least (in People, the list), so it never gives
-  // way under the pointer.
-  const panelMax = measured ? (inContacts ? room.width - 312 : panelRoom() - READER_WIDTH) : undefined
-  const roomForPerson = () => !measured || panelFits(sizeOf('person'))
-  /** What a sash between panels needs: how far it drags, and to show and keep the size it is dragged to. */
-  const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
-    min: SIZES[name][1],
-    max: Math.max(SIZES[name][1], Math.min(SIZES[name][2], max)),
-    onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
-    onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
-  })
+  const { panelMax, roomForPerson, cramped, squeezed } = panels({ besideList, inContacts, dayShown: Boolean(dayShown) })
   // Dictation, ⌘D, where this copy of Dispatch can hear at all.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = showsPeople(settings)
@@ -301,19 +258,7 @@ function Main() {
     editScheduled,
   } = composer
 
-  // Handoff, on a Mac: the conversation read in the window in front is offered to the user's other devices, by its newest
-  // message (server/handoff.js); reading none, nothing is.
-  const handedOff = shownConversation ? ([...shownConversation].reverse().find((m) => m.messageId && !m.draft) ?? null) : null
-  const handoffKey = handedOff ? `${handedOff.accountId} ${handedOff.messageId}` : ''
-  useEffect(() => {
-    if (!desktop.handoff) return
-    const tell = () => {
-      if (document.hasFocus()) call('POST /api/reading', handedOff ? { accountId: handedOff.accountId, messageId: handedOff.messageId } : {}).catch(() => {})
-    }
-    tell()
-    window.addEventListener('focus', tell)
-    return () => window.removeEventListener('focus', tell)
-  }, [handoffKey, desktop.handoff])
+  useHandoff(desktop.handoff ? shownConversation : undefined)
 
   // Closing the palette, a dialog or a menu gives focus back to what it was opened from.
   useEffect(() => focusBack(), [])
@@ -595,11 +540,6 @@ function Main() {
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
   }
 
-  // Where the conversation would get too narrow beside the person panel or the day, they show over it instead; in People,
-  // the panel gives way where the list would have less than 312 px left.
-  const cramped = !panelFits(dayShown ? sizeOf('day') : sizeOf('person'))
-  const squeezed = room.width - sizeOf('person') < 312
-
   /**
    * The conversation of the message with this Message-ID, in `accountId` if it is known, opened in the folder it is in:
    * its inbox while it is there, or with `split` that split of it, else All Mail or the like. Where the copy of mail hasn't
@@ -702,33 +642,15 @@ function Main() {
     setChecked, movedUnder,
   })
 
-  // The events, tasks and people the search finds too, over the mail it finds; none in the feeds. Tasks and people are
-  // found by its words, without what is written as from:, is: and the like, which only mail has.
-  const searched = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
-  const words = searched.replace(/(^|\s)-?[\w-]+:("[^"]*"|\S+)/g, ' ').trim()
-  const [foundEvents, setFoundEvents] = useState<Occurrence[]>([])
-  const [everyone, setEveryone] = useState<Correspondent[] | null>(null)
-  useEffect(() => {
-    if (!searched || !calendar.calendarOn) return setFoundEvents([])
-    let gone = false
-    call('GET /api/occurrences/search', { q: searched }).then(
-      (events) => !gone && setFoundEvents(events),
-      () => !gone && setFoundEvents([]),
-    )
-    return () => void (gone = true)
-  }, [searched, calendar.calendarOn, calendar.calendarVersion])
-  useEffect(() => {
-    if (!words || !peopleOn) return
-    call('GET /api/people').then(setEveryone, () => setEveryone([]))
-  }, [words, peopleOn])
-  const found: FoundElse = useMemo(() => {
-    const open = (t: Task) => (t.done ? 1 : 0)
-    return {
-      events: foundEvents,
-      tasks: words && tasks.tasksOn ? topLevel(tasks.taskData?.tasks ?? []).filter((t) => matches(t, words)).sort((a, b) => open(a) - open(b)) : [],
-      people: words && peopleOn ? filterContacts(everyone ?? [], words) : [],
-    }
-  }, [foundEvents, words, tasks.tasksOn, tasks.taskData, peopleOn, everyone])
+  // What the search finds besides mail; none in the feeds.
+  const found = useFound({
+    searched: search && !leavingSearch && !inFeeds && !inContacts ? search : '',
+    calendarOn: calendar.calendarOn,
+    calendarVersion: calendar.calendarVersion,
+    tasksOn: tasks.tasksOn,
+    tasks: tasks.taskData?.tasks,
+    peopleOn,
+  })
 
   if (!accounts) return <div className="app"><div className="empty"><span className="spinner" /></div></div>
   if (!accounts.length)
