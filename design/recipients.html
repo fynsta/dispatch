@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch Recipients</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Manrope:wght@600..800&display=swap">
+<style>
+/* The reader's header with many recipients: each line keeps to one row and ends in "+N", which opens every address. */
+:root {
+  --page: #eceff3;
+  --bg: #ffffff;
+  --hover: #f3f6f9;
+  --chip: #edf1f5;
+  --selected: #e8eefb;
+  --line: #e2e7eb;
+  --fg: #192127;
+  --muted: #525e66;
+  --faint: #616c74;
+  --danger: #b42318;
+  --accent: #245acb;
+  --accent-ring: rgba(36, 90, 203, 0.22);
+  --shadow: 0 24px 64px rgba(25, 33, 39, 0.14), 0 2px 8px rgba(25, 33, 39, 0.06);
+  --font: 'DM Sans', -apple-system, system-ui, sans-serif;
+  --font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+    --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f; --accent: #8cadf8;
+    --accent-ring: rgba(140, 173, 248, 0.25);
+    --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0a0d10; --bg: #12171b; --hover: #20282e; --chip: #232b32; --selected: #1d2c45; --line: #283038;
+  --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0; --danger: #ff9b8f; --accent: #8cadf8;
+  --accent-ring: rgba(140, 173, 248, 0.25);
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  padding: 32px 16px 64px;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  font: 600 10.5px/1 var(--font); color: var(--muted);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+
+.intro { max-width: 860px; margin: 0 auto 24px; }
+.intro h1 { font: 800 24px/1.25 var(--font-display); letter-spacing: -0.035em; margin: 0 0 6px; }
+.intro p { margin: 0; color: var(--muted); max-width: 64ch; }
+
+.controls {
+  max-width: 860px; margin: 0 auto 20px;
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center;
+  color: var(--muted); font-size: 12px;
+}
+.controls label { display: flex; align-items: center; gap: 8px; }
+.controls input[type=range] { width: 200px; accent-color: var(--accent); }
+.controls output { font-variant-numeric: tabular-nums; min-width: 4ch; color: var(--fg); }
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 2px; }
+.seg button { padding: 3px 10px; border-radius: 999px; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.stage { max-width: 860px; margin: 0 auto; display: grid; gap: 28px; }
+.case > h2 {
+  display: flex; align-items: baseline; gap: 10px;
+  font: 700 12px/1 var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--faint);
+  margin: 0 0 10px;
+}
+.case > h2 .note { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+.window {
+  background: var(--bg);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+/* Stands for the reader's .page, its width set by the slider. */
+.page { width: var(--w, 760px); max-width: 100%; padding: 28px 28px 24px; }
+.page h3 { font: 800 20px/1.25 var(--font-display); letter-spacing: -0.035em; margin: 0 0 18px; }
+.body-lines { margin-top: 18px; display: grid; gap: 8px; }
+.body-lines i { display: block; height: 9px; border-radius: 5px; background: var(--chip); }
+
+.meta { display: flex; align-items: flex-start; gap: 12px; }
+.avatar {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700;
+  background: hsl(212 55% 88%); color: #192127;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .avatar { background: hsl(212 28% 30%); color: #e6ebee; } }
+:root[data-theme="dark"] .avatar { background: hsl(212 28% 30%); color: #e6ebee; }
+.who { flex: 1; min-width: 0; }
+.who > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+time { flex: none; font-variant-numeric: tabular-nums; }
+.person-name:hover { text-decoration: underline; }
+
+/* The new line: names that fit, then a pill counting the rest. Never an ellipsis. */
+.recipients-line { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.recipients-line > .recipients-label { flex: none; }
+.recipients-line > .recipients-names { overflow: hidden; min-width: 0; }
+.recipients-more {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.recipients-more:hover { background: var(--selected); }
+
+/* Opened: the same lines wrap, the rest of the names after the label like a hanging indent, and the pill folds them again. */
+.who > .recipients-line.open { display: grid; grid-template-columns: auto 1fr; column-gap: 4px; white-space: normal; overflow: visible; }
+.recipients-line.open > .recipients-names { overflow: visible; min-width: 0; }
+.recipients-line.open .person-name,
+.recipients-line.open .person-name-last { white-space: nowrap; }
+.recipients-line.open .recipients-more { margin-left: 6px; }
+.recipients-tip {
+  position: fixed; z-index: 3; pointer-events: none;
+  padding: 3px 8px; border-radius: 6px;
+  background: var(--fg); color: var(--bg); font-size: 11.5px;
+}
+
+/* The "Today" case keeps the reader's current rule as it is. */
+.today .who > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.notes { max-width: 860px; margin: 32px auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.notes div { background: var(--bg); border-radius: 8px; padding: 14px 16px; border: 1px solid var(--line); }
+.notes h4 { margin: 0 0 4px; font: 700 13px/1.3 var(--font-display); }
+.notes p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 560px) {
+  .page { padding: 20px 16px; }
+  .recipients-all { margin-left: 0; grid-template-columns: 1fr; }
+  .recipients-field { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <h1>Recipients that don't fit</h1>
+  <p>Today each of To, Cc and Bcc is one line cut off with "…", and the rest can't be seen. Proposed: each line shows the names that fit and ends in a count of the rest; that count lets its line wrap to show everyone, and <kbd>⇧</kbd><kbd>R</kbd> does it for every line.</p>
+</header>
+
+<div class="controls">
+  <label>Reader width <input id="width" type="range" min="340" max="820" value="680"><output id="width-out">680</output></label>
+  <span class="seg" role="group" aria-label="Theme">
+    <button data-theme-pick="" aria-pressed="true">System</button>
+    <button data-theme-pick="light" aria-pressed="false">Light</button>
+    <button data-theme-pick="dark" aria-pressed="false">Dark</button>
+  </span>
+</div>
+
+<main class="stage">
+  <section class="case today">
+    <h2>Today <span class="note">cut off, no way to the rest</span></h2>
+    <div class="window"><div class="page" data-case="today"></div></div>
+  </section>
+
+  <section class="case">
+    <h2>Folded <span class="note">what fits, then +N</span></h2>
+    <div class="window"><div class="page" data-case="folded"></div></div>
+  </section>
+
+  <section class="case">
+    <h2>Opened <span class="note">To unfolded, Cc still folded</span></h2>
+    <div class="window"><div class="page" data-case="opened"></div></div>
+  </section>
+</main>
+
+<section class="notes">
+  <div><h4>One row each, like now</h4><p>The header keeps its height for the usual mail. Only names that fit whole are shown, so none is ever half a name.</p></div>
+  <div><h4>One line at a time</h4><p>A line's +N unfolds that line alone, and its Fewer folds it. <kbd>⇧</kbd><kbd>R</kbd> unfolds every line at once; <kbd>esc</kbd> folds them all.</p></div>
+  <div><h4>Addresses on hover</h4><p>Hovering a name shows its address; clicking it opens the person panel, right-clicking their menu, as now.</p></div>
+</section>
+
+<script>
+const me = { name: 'Fynn Klein', address: 'fynn@example.org', me: true }
+const to = [
+  { name: 'Anna Becker', address: 'anna.becker@northwind.io' },
+  { name: 'Ben Ortiz', address: 'ben@ortiz.dev' },
+  { name: 'Clara Weiß', address: 'clara.weiss@uni-frankfurt.example' },
+  me,
+  { name: 'David Kim', address: 'dkim@halcyon-labs.com' },
+  { name: 'Elif Yılmaz', address: 'elif.yilmaz@mainzer-werk.de' },
+  { name: 'Frederik Lang', address: 'f.lang@langundpartner.example' },
+  { name: 'Greta Hoffmann', address: 'greta@hoffmann-design.studio' },
+  { name: 'Hannes Vogt', address: 'hannes.vogt@stadtwerke-darmstadt.example' },
+  { name: 'Ines Moreau', address: 'ines.moreau@atelier-moreau.fr' },
+  { name: 'Jonas Richter', address: 'jonas@richter.consulting' },
+  { name: 'Katarzyna Nowak', address: 'k.nowak@vistula-ventures.pl' },
+]
+const cc = [
+  { name: 'Lea Schubert', address: 'lea.schubert@northwind.io' },
+  { name: 'Marco Bianchi', address: 'marco.bianchi@capitale.example' },
+  { name: 'Nora Lindqvist', address: 'nora@lindqvist.se' },
+  { name: 'Oskar Brandt', address: 'oskar.brandt@frankfurt-school.example' },
+  { name: 'Paula Engel', address: 'paula.engel@engel-recht.de' },
+]
+const bcc = [{ name: 'Office', address: 'office@example.org' }]
+const fields = [['to', to], ['cc', cc], ['bcc', bcc]]
+
+const label = (p) => (p.me ? 'Me' : p.name)
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? (e.className = v) : e.setAttribute(k, v)
+  e.append(...kids)
+  return e
+}
+
+function head(page) {
+  page.innerHTML = ''
+  page.append(el('h3', {}, 'Offsite in October: rooms, travel and the agenda'))
+  const who = el('div', { class: 'who' })
+  const meta = el('div', { class: 'meta' }, el('div', { class: 'avatar' }, 'AB'), who, el('time', { class: 'muted small' }, '28 Oct 2026, 09:14'))
+  who.append(el('div', {}, el('strong', { class: 'person-name' }, 'Anna Becker'), ' ', el('span', { class: 'muted' }, 'anna.becker@northwind.io')))
+  page.append(meta)
+  return { who, meta }
+}
+
+function body(page) {
+  const lines = el('div', { class: 'body-lines' })
+  for (const w of [96, 88, 92, 54]) lines.append(Object.assign(el('i'), { style: `width:${w}%` }))
+  page.append(lines)
+}
+
+function today(page) {
+  const { who } = head(page)
+  for (const [field, people] of fields)
+    who.append(el('div', { class: 'muted small' }, `${field} `, people.map(label).join(', ')))
+  body(page)
+}
+
+/** One line of a field: as many whole names as fit beside the count of the rest. */
+function line(field, people, open, opened) {
+  const names = el('span', { class: 'recipients-names' })
+  const more = el('button', { class: 'recipients-more', 'aria-expanded': String(opened) })
+  more.addEventListener('click', open)
+  const row = el('div', { class: 'muted small recipients-line' }, el('span', { class: 'recipients-label' }, field), names, more)
+  row.fit = () => {
+    row.classList.remove('open')
+    names.textContent = ''
+    row.append(more)
+    more.hidden = true
+    const spans = people.map((p, i) => el('span', {}, i ? ', ' : '', el('span', { class: 'person-name', 'data-address': p.address }, label(p))))
+    names.append(...spans)
+    if (names.scrollWidth <= names.clientWidth) return
+    more.hidden = false
+    if (opened) {
+      row.classList.add('open')
+      const last = names.lastChild.lastChild
+      const together = el('span', { class: 'person-name-last' })
+      last.replaceWith(together)
+      together.append(last, more)
+      more.textContent = 'Fewer'
+      more.title = 'Fewer recipients (⇧R)'
+      return
+    }
+    more.title = 'All recipients (⇧R)'
+    let shown = spans.length
+    while (shown > 1) {
+      spans[--shown].remove()
+      more.textContent = `+${people.length - shown}`
+      if (names.scrollWidth <= names.clientWidth) break
+    }
+  }
+  return row
+}
+
+/** `open` holds the fields whose line is unfolded; each line's pill folds or unfolds that line alone. */
+function proposed(page, open) {
+  const { who } = head(page)
+  page.open = open
+  const toggle = (f) => () => {
+    const next = new Set(open)
+    next.has(f) ? next.delete(f) : next.add(f)
+    proposed(page, next)
+  }
+  const rows = fields.map(([f, p]) => line(f, p, toggle(f), open.has(f)))
+  who.append(...rows)
+  body(page)
+  page.fit = () => rows.forEach((r) => r.fit())
+  page.fit()
+}
+
+const pages = [...document.querySelectorAll('[data-case]')]
+function draw() {
+  for (const p of pages) {
+    if (p.dataset.case === 'today') today(p)
+    else proposed(p, new Set(p.dataset.case === 'opened' ? ['to'] : []))
+  }
+}
+draw()
+document.fonts.ready.then(() => pages.forEach((p) => p.fit?.()))
+
+const width = document.getElementById('width')
+const out = document.getElementById('width-out')
+width.addEventListener('input', () => {
+  out.value = width.value
+  document.documentElement.style.setProperty('--w', `${width.value}px`)
+  pages.forEach((p) => p.fit?.())
+})
+document.documentElement.style.setProperty('--w', `${width.value}px`)
+new ResizeObserver(() => pages.forEach((p) => p.fit?.())).observe(document.querySelector('.stage'))
+
+for (const b of document.querySelectorAll('[data-theme-pick]'))
+  b.addEventListener('click', () => {
+    const v = b.dataset.themePick
+    v ? (document.documentElement.dataset.theme = v) : delete document.documentElement.dataset.theme
+    document.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  })
+document.addEventListener('keydown', (e) => {
+  const p = pages[1]
+  if (e.key === 'R' && e.shiftKey) proposed(p, new Set(p.open.size ? [] : fields.map(([f]) => f)))
+  if (e.key === 'Escape' && p.open.size) proposed(p, new Set())
+})
+
+// A name's address shows at once on hover, as the reader's tooltip would.
+const tip = el('div', { class: 'recipients-tip', hidden: '' })
+document.body.append(tip)
+document.addEventListener('mouseover', (e) => {
+  const name = e.target.closest?.('[data-address]')
+  if (!name) return (tip.hidden = true)
+  const r = name.getBoundingClientRect()
+  tip.textContent = name.dataset.address
+  tip.hidden = false
+  tip.style.left = `${r.left}px`
+  tip.style.top = `${r.bottom + 4}px`
+})
+</script>
+</body>
+</html>
