@@ -11,7 +11,7 @@ import { IMAP, PASSWORD, raw, seeder, serversReady, testAccount } from '../../te
 import * as cache from './cache.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import * as sync from './sync.js'
 
 let account

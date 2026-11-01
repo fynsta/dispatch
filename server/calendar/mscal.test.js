@@ -12,7 +12,7 @@ const { saveCalendarChoices } = await import('./choices.js')
 const calendars = await import('./calendars.js')
 const mscal = await import('./mscal.js')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.js')
-const { unreachable } = await import('../mail/reach.js')
+const { unreachable } = await import('../reach.js')
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
 // `changes` says came since it; a link in `gone` is one Graph no longer knows.

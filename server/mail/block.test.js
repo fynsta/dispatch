@@ -133,7 +133,7 @@ describe('blocking someone', () => {
   })
 
   it('says nothing of an account the windows show offline already', async () => {
-    const reach = await import('./reach.js')
+    const reach = await import('../reach.js')
     reach.wentDown(home.id)
     hosts.away.add(home.id)
     await done(block('spam@pushy.example'))

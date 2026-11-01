@@ -2,7 +2,7 @@ import { ImapFlow } from 'imapflow'
 import { accessToken } from '../accounts/oauth.js'
 import * as log from '../log.js'
 import { getSecret } from '../secrets.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 
 // The connections to an account's IMAP server: the one requests share, and those of their own, as sync.js keeps.
 

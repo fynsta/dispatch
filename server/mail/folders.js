@@ -4,7 +4,7 @@ import { graphFolders } from '../accounts/apis.js'
 import * as cache from './cache.js'
 import { cleaned, deletesForGood, GMAIL_OWN, refusal } from './foldernames.js'
 import * as log from '../log.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import { phrase, t } from '../words.js'
 import { about, clients, imap, inMailbox } from './imap.js'
 

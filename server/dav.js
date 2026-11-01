@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { getDomain } from 'tldts'
 import { t } from './words.js'
-import { notReached } from './mail/reach.js'
+import { notReached } from './reach.js'
 
 /*
  * WebDAV as CalDAV (caldav.js) and CardDAV (carddav.js) servers speak it: requests signed in with a username and password,

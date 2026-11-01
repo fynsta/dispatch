@@ -102,7 +102,7 @@ The rest of the top of `server/`, by what it is for:
   those notifications back), `tones.js` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.js` (updating on Windows and Linux), `report.js` (Report a Bug).
 - What every area uses: `words.js` (the server's own text, with `system.js` for "this Mac"), `colors.js` (the colors
   of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.js` (WebDAV for
-  CalDAV and CardDAV), `public-only.js` (addresses from mail or a site reach only the internet), `settings-file.js`
+  CalDAV and CardDAV), `reach.js` (which accounts' servers can't be reached now), `public-only.js` (addresses from mail or a site reach only the internet), `settings-file.js`
   (settings exported to another Mac), `stalls.js` (what held the main process up), `log.js`.
 
 ## Tests

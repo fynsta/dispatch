@@ -3,7 +3,7 @@ import { connect as tls } from 'node:tls'
 import { getSecret } from '../secrets.js'
 import * as log from '../log.js'
 import { isLocal } from './mail.js'
-import { isDown, unreachable } from './reach.js'
+import { isDown, unreachable } from '../reach.js'
 import { t } from '../words.js'
 
 /*

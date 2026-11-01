@@ -3,7 +3,7 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, r
 import { join } from 'node:path'
 import * as log from '../log.js'
 import { dataDir } from '../platform.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import * as scheduler from '../scheduler.js'
 import { t } from '../words.js'
 

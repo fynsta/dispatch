@@ -1,7 +1,7 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text } from './ical.js'
 import { t } from '../words.js'
-import { notReached } from '../mail/reach.js'
+import { notReached } from '../reach.js'
 
 const TIMEOUT = 20_000
 const LARGEST = 10 * 1024 * 1024

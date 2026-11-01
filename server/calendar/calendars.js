@@ -18,7 +18,7 @@ import { addressOf, fromFile, get, hostOf, subscriptionCalendars, subscriptionCh
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.js'
 import { held, retry, standsIn, waitsIn } from './writing.js'
 import { event } from './reading.js'
-import { onChange as onReach } from '../mail/reach.js'
+import { onChange as onReach } from '../reach.js'
 import * as scheduler from '../scheduler.js'
 import { languagesOf, patternsFor } from '../mail/languages.js'
 import { sameName } from '../bookings/bookings.js'

@@ -1,7 +1,7 @@
 import { gmail, needsAccess } from '../accounts/apis.js'
 import { accessToken, GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.js'
 import { phrase, t } from '../words.js'
-import { notReached } from '../mail/reach.js'
+import { notReached } from '../reach.js'
 
 /*
  * The tasks of Google accounts, through the Google Tasks API with the token the account signed in with, once it allows

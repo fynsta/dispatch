@@ -9,7 +9,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import * as log from './log.js'
-import { passing, unreachable } from './mail/reach.js'
+import { passing, unreachable } from './reach.js'
 import { t } from './words.js'
 
 /** How many times in all a server that could not do an action just now is asked before it counts as a refusal. */

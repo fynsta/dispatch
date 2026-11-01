@@ -1,10 +1,11 @@
 /*
- * Which accounts' servers cannot be reached: no network, or the host not answering. mail.js marks an account so when a
- * connection fails that way and clears it when one succeeds; outbox.js keeps what the user does meanwhile. A refused
+ * Which accounts' servers cannot be reached: no network, or the host not answering. The mail, calendar, task and contact
+ * servers' clients mark an account so when a connection fails that way and clear it when one succeeds; outbox.js and
+ * queue.js keep what the user does meanwhile. A refused
  * password or sign-in is not this: trying again later would not help.
  */
 
-import { t } from '../words.js'
+import { t } from './words.js'
 
 // What Node, ImapFlow and Nodemailer call a connection that never came, or broke.
 const CODES = new Set(

@@ -11,7 +11,7 @@ import { accessToken } from '../accounts/oauth.js'
 import { isPersonalMicrosoft } from '../accounts/discover.js'
 import { movedRule, parseRule } from './recur.js'
 import { ruleParts } from './rrule.js'
-import { notReached } from '../mail/reach.js'
+import { notReached } from '../reach.js'
 import { phrase, t } from '../words.js'
 
 /*

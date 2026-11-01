@@ -4,7 +4,7 @@ import { repeatOf } from '../calendar/ical.js'
 import { ruleParts } from '../calendar/rrule.js'
 import { accessToken } from '../accounts/oauth.js'
 import { phrase, t } from '../words.js'
-import { notReached } from '../mail/reach.js'
+import { notReached } from '../reach.js'
 
 /*
  * The tasks of Microsoft accounts, in Microsoft To Do, through Graph with a token for TASKS_SCOPE of their own, as

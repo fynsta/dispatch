@@ -11,7 +11,7 @@ vi.mock('./mail.js', () => mail)
 vi.mock('./send.js', () => smtp)
 
 import * as outbox from './outbox.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import * as schedule from './schedule.js'
 import { setLanguage } from '../words.js'
 

@@ -1,10 +1,11 @@
 // Fetching feeds, pages and icons over HTTP: in the charset they say, as their cache headers allow, and never too large.
 import { fetchPublic } from '../public-only.js'
 import { t } from '../words.js'
-import { ICON_LARGEST, hostOf } from './feeds.js'
 
 const TIMEOUT = 20_000
 const LARGEST = 5 * 1024 * 1024
+// An icon may be this large.
+const ICON_LARGEST = 256 * 1024
 const AGENT = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
 
@@ -123,5 +124,14 @@ export function decode(bytes, type) {
     return new TextDecoder(charset).decode(bytes)
   } catch {
     return new TextDecoder().decode(bytes)
+  }
+}
+
+/** A site's name as feeds show it: its host, without www. */
+export function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
   }
 }

@@ -4,7 +4,7 @@ import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.js'
 import { movedRule } from './recur.js'
-import { notReached } from '../mail/reach.js'
+import { notReached } from '../reach.js'
 import { phrase, t } from '../words.js'
 
 /*

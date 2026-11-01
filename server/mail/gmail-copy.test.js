@@ -26,7 +26,7 @@ const { mail } = vi.hoisted(() => ({
 vi.mock('./mail.js', async (original) => ({ ...(await original()), ...mail }))
 
 import * as outbox from './outbox.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 
 const ROLES = { inbox: 'INBOX', all: '[Gmail]/All Mail', trash: '[Gmail]/Trash', spam: '[Gmail]/Spam', drafts: '[Gmail]/Drafts', sent: '[Gmail]/Sent Mail', starred: '[Gmail]/Starred' }
 const { all: ALL, trash: TRASH, spam: SPAM, drafts: DRAFTS } = ROLES

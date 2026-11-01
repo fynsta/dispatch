@@ -43,7 +43,7 @@ vi.mock('./junkreport.js', () => junkReport)
 import { keepFolders, keptFolders } from './mail.js'
 import * as mute from './mute.js'
 import * as outbox from './outbox.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import * as schedule from './schedule.js'
 
 let account

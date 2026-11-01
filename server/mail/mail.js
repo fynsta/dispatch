@@ -1,6 +1,6 @@
 import * as cache from './cache.js'
 import * as log from '../log.js'
-import * as reach from './reach.js'
+import * as reach from '../reach.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
 import { t } from '../words.js'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'

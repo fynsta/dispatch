@@ -12,7 +12,7 @@ import * as calendars from '../server/calendar/calendars.js'
 import * as feeds from '../server/feeds/feeds.js'
 import { startServer } from '../server/index.js'
 import * as outbox from '../server/mail/outbox.js'
-import * as reach from '../server/mail/reach.js'
+import * as reach from '../server/reach.js'
 import * as tasks from '../server/tasks/tasks.js'
 
 export { mocks }

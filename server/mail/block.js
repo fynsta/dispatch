@@ -4,7 +4,7 @@ import { settings, updateSettings } from '../settings.js'
 import { callOff, doer, say, told, wait } from '../contacts/writing.js'
 import * as log from '../log.js'
 import { deleteFilter, setBlocked } from './mailbox.js'
-import { unreachable } from './reach.js'
+import { unreachable } from '../reach.js'
 import { t } from '../words.js'
 
 // Blocking someone: their address in settings.blocked, and in every account the filters that send blocked senders' mail

@@ -9,7 +9,7 @@ import { ago, clauses, day } from '../mail/query.js'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 import * as scheduler from '../scheduler.js'
 import { t } from '../words.js'
-import { get, getImage } from './fetch.js'
+import { get, getImage, hostOf } from './fetch.js'
 
 /*
  * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
@@ -153,9 +153,8 @@ const LONGEST = 24 * 3600_000
 const FIRST = 10
 // Feeds brought in from another reader's OPML show fewer, so that a hundred of them do not bury the rest.
 const FIRST_IMPORTED = 3
-// An icon is looked for again after a week, and may be this large.
+// An icon is looked for again after a week.
 const ICON_AGAIN = 7 * 24 * 3600_000
-export const ICON_LARGEST = 256 * 1024
 // Read items go after this long, unless they are starred.
 const KEEP = 30 * 24 * 3600_000
 const PAGE = 50
@@ -894,12 +893,4 @@ export function unread(now = new Date()) {
     if (r.folder) counts[FOLDER + r.folder] = (counts[FOLDER + r.folder] ?? 0) + r.n
   }
   return counts
-}
-
-export function hostOf(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
 }

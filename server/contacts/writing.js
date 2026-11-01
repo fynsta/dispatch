@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { settings, updateSettings } from '../settings.js'
-import { isDown } from '../mail/reach.js'
+import { isDown } from '../reach.js'
 import { queue, standIn, standIns, standsIn } from '../queue.js'
 import { phrase } from '../words.js'
 

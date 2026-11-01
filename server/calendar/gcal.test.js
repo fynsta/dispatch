@@ -19,7 +19,7 @@ const { updateSettings } = await import('../settings.js')
 const calendars = await import('./calendars.js')
 const gcal = await import('./gcal.js')
 const freebusy = await import('./freebusy.js')
-const { unreachable } = await import('../mail/reach.js')
+const { unreachable } = await import('../reach.js')
 
 // Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
 // from where it was given, each calendar's its own. `changes` are what came since each token; a token in `gone` is one
