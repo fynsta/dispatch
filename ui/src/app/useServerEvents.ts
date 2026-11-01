@@ -97,6 +97,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       setSearchText(null)
       setView(where)
     } else if (event.type === 'calendar') {
+      bodies.forgetBooked()
       calendar.refreshCalendars(event.renamed)
     } else if (event.type === 'tasks') {
       tasks.refreshTasks(event.renamed)

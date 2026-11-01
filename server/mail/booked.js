@@ -1,6 +1,7 @@
 import { listAccounts } from '../accounts/accounts.js'
 import { addressesOf } from '../accounts/identities.js'
 import * as calendars from '../calendar/calendars.js'
+import { linkOf } from '../calendar/links.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
 import { sourceOf } from './sources.js'
@@ -36,7 +37,8 @@ function bookedBy(event) {
  * The mail that booked an event as Gmail puts bookings in the calendar: the message whose bookings of the event's kind,
  * read as its cards read them (flights.js, hotels.js, trains.js, reservations.js), have this event. Looked for by
  * `bookedBy`'s words in mail from a little over a year before the event to just after it, as a mail's card looks for its
- * events, in the event's account first; or the mail the event links to, as a copy of Gmail's does. `writtenTo` as
+ * events, in the event's account first; or the mail the event links to, as a copy of Gmail's does, or that was found for
+ * it before (links.js). `writtenTo` as
  * sources.js's message takes it. With the mail, what of it the event is where it was found by that; null where no mail has it.
  * @returns {Promise<import('../api/calendar.js').Booking | null>}
  */
@@ -46,6 +48,18 @@ export async function bookingOf(id, writtenTo) {
   // A copy of Gmail's keeps the mail it came from, whatever it is called now.
   const linked = event.mail && listAccounts().map((a) => cache.withMessageId(a.id, event.mail)).find(Boolean)
   if (linked) return { mail: mailOf(linked, linked.accountId) }
+  // What of a message the event is, as its card reads it.
+  const bookedIn = async (accountId, m, kind) =>
+    (await sourceOf(accountId)
+      .message(m.folder, m.uid, { peek: true, writtenTo })
+      .catch(() => null))?.[kind]?.find((b) => b.event?.id === event.id)
+  // One found before, by a mail's card or the search below, while that mail is still here.
+  const known = linkOf(event.uid)
+  const kept = known && cache.withMessageId(known.account, known.messageId)
+  if (kept) {
+    const booked = await bookedIn(known.account, kept, known.kind)
+    return { mail: mailOf(kept, known.account), ...(booked && { kind: known.kind, booked }) }
+  }
   const by = bookedBy(event)
   if (!by) return null
   const start = Date.parse(event.start)
@@ -56,10 +70,8 @@ export async function bookingOf(id, writtenTo) {
   for (const account of accounts) {
     for (const m of await mail.search(account, 'INBOX', query, addressesOf(account), READ).catch(() => [])) {
       if (!m.messageId) continue
-      const read = await sourceOf(account.id)
-        .message(m.folder, m.uid, { peek: true, writtenTo })
-        .catch(() => null)
-      const booked = read?.[by.kind]?.find((b) => b.event?.id === event.id)
+      // Reading it keeps its links, so that this is not looked for again.
+      const booked = await bookedIn(account.id, m, by.kind)
       if (booked) return { mail: mailOf(m, account.id), kind: by.kind, booked }
     }
   }

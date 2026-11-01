@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
-const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: {}, searched: [], kept: {} }))
+const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: {}, searched: [], kept: {}, links: {} }))
 
 vi.mock('../calendar/calendars.js', async (actual) => ({
   ...(await actual()),
@@ -13,6 +13,7 @@ vi.mock('../accounts/identities.js', () => ({ addressesOf: (a) => [a.email] }))
 vi.mock('./mail.js', () => ({
   search: async (account, path, query) => (state.searched.push([account.id, query]), state.found[account.id] ?? []),
 }))
+vi.mock('../calendar/links.js', () => ({ linkOf: (uid) => state.links[uid] ?? null }))
 vi.mock('./cache.js', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null }))
 vi.mock('./sources.js', () => ({ sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   state.booked = {}
   state.searched = []
   state.kept = {}
+  state.links = {}
 })
 
 describe('the mail that booked an event', () => {
@@ -80,5 +82,18 @@ describe('the mail that booked an event', () => {
     state.found.work = [message(6, 'Your tickets')]
     state.booked[6] = { tickets: [{ name: 'Seattle Hawks vs. Denver Peaks', event: { id: 'game' } }] }
     expect(await bookingOf('game')).toMatchObject({ kind: 'tickets', mail: { messageId: '<6@qatar>' } })
+  })
+
+  it('is the message found for the event before, without looking through mail again, while that message is still here', async () => {
+    state.event = { ...flight, uid: 'qr96@google.com' }
+    state.links['qr96@google.com'] = { account: 'work', messageId: '<2@qatar>', kind: 'flights' }
+    state.kept['work <2@qatar>'] = message(2, 'Your trip to Doha')
+    state.booked[2] = { flights: [{ airline: 'QR', number: '96', event: { id: 'qr96' } }] }
+    expect(await bookingOf('qr96')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'work' }, kind: 'flights', booked: { number: '96' } })
+    expect(state.searched).toEqual([])
+    // Gone since, it is looked for again.
+    state.kept = {}
+    await bookingOf('qr96')
+    expect(state.searched.map(([account]) => account)).toEqual(['work', 'home'])
   })
 })

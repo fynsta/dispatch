@@ -1,4 +1,4 @@
-import { call, type Message, type Summary } from '../api'
+import { call, type Booked, type Message, type Summary } from '../api'
 
 /**
  * Message bodies, kept once fetched, and fetched ahead of being opened so that opening one shows it at once.
@@ -19,7 +19,12 @@ export type Bodies = {
   forgetFeed: (feed: string) => void
   /** Recompute mail's security evidence after a reputation update or configuration change. */
   forgetSafety: () => void
+  /** Lets go of mail that books something, whose events the calendars may have now, as Gmail puts them there. */
+  forgetBooked: () => void
 }
+
+// The kinds of booking a message may give, each of which may have its event.
+const BOOKED = { flights: true, hotels: true, trains: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
 
 // A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it and a feed's
 // setting for whole articles; past this many characters the least recently used go.
@@ -121,6 +126,13 @@ export function bodyStore(limit = LIMIT): Bodies {
     forgetSafety() {
       for (const [id, entry] of kept) {
         if (entry.feed) continue
+        kept.delete(id)
+        used -= entry.size
+      }
+    },
+    forgetBooked() {
+      for (const [id, entry] of kept) {
+        if (!(Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => entry.message?.[kind]?.length)) continue
         kept.delete(id)
         used -= entry.size
       }

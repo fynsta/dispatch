@@ -42,7 +42,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   hotel stays, `trains.js` its trains, `reservations.js` its tables, tickets and appointments, with what reading them
   shares in `bookings.js`. `markup.js` reads the schema.org items all of them find in mail. The window shows flights as
   stubs (`ui/src/mail/Flights.tsx`), the rest on the one card of `Booked.tsx`. `booked.js` goes the other way: the mail
-  that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail.
+  that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
+  message booked which event is kept once found, in `calendar/links.js`.
   `languages.js` detects the mail's languages and selects the fallback patterns in `vocabulary.js`; `dates.js` supplies
   locale month names. `quoting.js` shares quote boundaries between the reader, drafts and AI; `forwarded.js` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.js` what an
   address is, for the server and every field in the window that takes one.

@@ -716,6 +716,26 @@ describe('the toolbar', () => {
 })
 
 describe('news from the server', () => {
+  it('shows a booking’s event in a mail read before Gmail put it in the calendar, as soon as it opens again', async () => {
+    const server = inbox()
+    const flight = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }
+    server.bodies.set('<numbers@test>', { flights: [flight] })
+    await start(server)
+    press('o')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument())
+    press('u')
+    await waitFor(() => expect(reading()).toBeNull())
+    // Gmail puts the flight in the calendar; the window keeps the body it read before.
+    server.bodies.set('<numbers@test>', { flights: [{ ...flight, event: { id: 'qr124', start: flight.span.start, end: flight.span.end, summary: 'Flight to Doha (QR 124)' } }] })
+    emit({ type: 'calendar' })
+    press('o')
+    await waitFor(() => expect(reading()).toBeTruthy())
+    // What shows first, not what a second look finds a moment later.
+    await waitFor(() => expect(document.querySelector('.flight-stubs')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument()
+  })
+
   it('shows new mail as it arrives', async () => {
     const server = await start()
     const unread = server.requests('GET unread').length

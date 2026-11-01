@@ -2,6 +2,7 @@ import libmime from 'libmime'
 import { answers, getAccount, listAccounts, settings } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as calendars from '../calendar/calendars.js'
+import { keepLinks } from '../calendar/links.js'
 import * as feeds from '../feeds/feeds.js'
 import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
@@ -244,6 +245,8 @@ function mailSource(account) {
             }),
           )
         : {}
+      for (const [kind, bookings] of Object.entries({ flights, hotels, ...booked }))
+        checked('its links to its events', () => keepLinks(account.id, parsed.messageId, kind, bookings), null)
       const code = trusted && !flights.length && !hotels.length && !Object.keys(booked).length && codeOf(parsed)
       const gmailAdds = gmailAddsUntil(account, parsed.date, [...flights, ...hotels, ...Object.values(booked).flat()])
       const receipt = await receiptOf(parsed)

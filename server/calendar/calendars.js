@@ -46,8 +46,9 @@ export { answerOf, event, meetingLink, search } from './reading.js'
 // 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
 // the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
 // without summer time; 8 for every reminder an event has, where only the first was kept. 9 only adds `waiting`, which a
-// file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say.
-const VERSION = 10
+// file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say; 11
+// adds `booked`.
+const VERSION = 11
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -73,6 +74,8 @@ const SCHEMA = `
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  -- Which message booked an event, by the event's UID, the booking's kind (flights, hotels, …), once found (see links.js).
+  CREATE TABLE booked (uid TEXT PRIMARY KEY, account TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL);
 `
 // What is to be done at a calendar's server, in order (see writing.js): the user's, so kept when the copy is made again.
 const WAITING =
