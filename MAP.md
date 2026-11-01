@@ -44,7 +44,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   address is, for the server and every field in the window that takes one.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
-- `calendar/`: calendars, iCalendar, invitations, availability and booking; `writing.js` changes events in the copy
+- `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.js` when an event's guests are
+  busy, which the editor shows in `GuestTimes.tsx`; `writing.js` changes events in the copy
   first and queues them for their server, `reading.js` reads an event, its meeting link and search from it; `rrule.js`
   reads a repeat rule into its parts and writes it back, for the server and the UI alike; `data/` holds Outlook's Windows zone names in IANA's
   (`scripts/update-windows-zones.mjs`). `invite.js` reads and writes what mail carries of invitations (iMIP), and

@@ -6,8 +6,9 @@ import { addressesOf } from '../accounts/identities.js'
 import * as log from '../log.js'
 import { htmlToText } from '../mail/format.js'
 import { escapeHtml } from '../mail/markdown.js'
-import { attachLine, calendarOf, cn, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
+import { attachLine, calendarOf, cn, DAY, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.js'
 import { accessToken } from '../accounts/oauth.js'
+import { isPersonalMicrosoft } from '../accounts/discover.js'
 import { movedRule, parseRule } from './recur.js'
 import { ruleParts } from './rrule.js'
 import { notReached } from '../mail/reach.js'
@@ -26,7 +27,6 @@ import { phrase, t } from '../words.js'
 
 let GRAPH = 'https://graph.microsoft.com/v1.0'
 const TIMEOUT = 30_000
-const DAY = 86_400_000
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
@@ -94,6 +94,31 @@ export async function calendars(account) {
     url = page['@odata.nextLink']
   }
   return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false }))
+}
+
+// What Outlook counts as taking up someone's time; 'free' and 'workingElsewhere' don't.
+const TAKEN = new Set(['busy', 'tentative', 'oof'])
+const SCHEDULES = 20
+
+/**
+ * When each of `addresses` is busy from `from` to `to` (ISO instants): { [address]: [{ start, end }] }, or null for
+ * someone whose calendar Exchange won't show, as anyone's outside the organisation. A personal account sees no one's.
+ */
+export async function busy(account, addresses, from, to) {
+  if (isPersonalMicrosoft(account.email)) return Object.fromEntries(addresses.map((a) => [a, null]))
+  const found = {}
+  for (let i = 0; i < addresses.length; i += SCHEDULES) {
+    const { value = [] } = await graph(account, 'me/calendar/getSchedule', {
+      method: 'POST',
+      body: { schedules: addresses.slice(i, i + SCHEDULES), startTime: toGraph(from), endTime: toGraph(to) },
+    })
+    for (const s of value) {
+      found[s.scheduleId.toLowerCase()] = s.error
+        ? null
+        : (s.scheduleItems ?? []).filter((item) => TAKEN.has(item.status)).map((item) => ({ start: fromGraph(item.start), end: fromGraph(item.end) }))
+    }
+  }
+  return Object.fromEntries(addresses.map((a) => [a, found[a.toLowerCase()] ?? null]))
 }
 
 /**
@@ -212,12 +237,17 @@ async function linkFiles(account, id, files) {
 
 const PARTSTAT = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
-/** A time as Graph gives it in UTC ("2026-10-22T08:00:00.0000000"), as an iCalendar value: an instant, or a day alone. */
+/** A time as Graph gives it in UTC, asked for so ({ dateTime: "2026-10-22T08:00:00.0000000" }), as an ISO instant. */
+const fromGraph = (time) => new Date(`${time.dateTime.replace(/\.\d+$/, '')}Z`).toISOString()
+/** An instant (ISO) as Graph takes one in UTC. */
+const toGraph = (at) => ({ dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })
+
+/** A time as Graph gives it in UTC, as an iCalendar value: an instant, or a day alone. */
 function valueOf(time, allDay) {
-  const at = time?.dateTime?.replace(/\.\d+$/, '')
-  if (!at) return null
+  if (!time?.dateTime) return null
+  const at = fromGraph(time)
   if (allDay) return { params: ';VALUE=DATE', value: at.slice(0, 10).replace(/-/g, '') }
-  return { params: '', value: stamp(new Date(`${at}Z`)) }
+  return { params: '', value: stamp(new Date(at)) }
 }
 
 /** The IANA zone of one Outlook names, as "Europe/Berlin" or "W. Europe Standard Time"; null for one not known. */
@@ -228,7 +258,7 @@ function icsOf(account, event, files = []) {
   const start = valueOf(event.start, event.isAllDay)
   const end = valueOf(event.end, event.isAllDay)
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
-  const zoned = (name, time, zone) => zonedLine(name, `${time.dateTime.replace(/\.\d+$/, '')}Z`, { zone: zoneOf(zone) })
+  const zoned = (name, time, zone) => zonedLine(name, fromGraph(time), { zone: zoneOf(zone) })
   if (start) lines.push(event.isAllDay ? `DTSTART${start.params}:${start.value}` : zoned('DTSTART', event.start, event.originalStartTimeZone))
   if (end) lines.push(event.isAllDay ? `DTEND${end.params}:${end.value}` : zoned('DTEND', event.end, event.originalEndTimeZone))
   if (event.type === 'occurrence' || event.type === 'exception') {
@@ -378,7 +408,7 @@ const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 function timeOf(at, allDay, zone) {
   if (allDay) return { dateTime: `${at.slice(0, 10)}T00:00:00`, timeZone: here() }
   const wall = zone && wallIn(Date.parse(at), zone)
-  if (!wall) return { dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' }
+  if (!wall) return toGraph(at)
   return { dateTime: wall.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, '$1-$2-$3T$4:$5:$6'), timeZone: zone }
 }
 
@@ -517,7 +547,7 @@ export async function update(account, calendar, resource, draft, { which = 'all'
   if (draft.start && was) {
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
-    const from = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`)
+    const from = Date.parse(fromGraph(master.start))
     // A time moves by as much on the clock of its zone, not by as many hours as lie between, which a change of summer time
     // in between would make one more or less.
     const zone = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)

@@ -1,4 +1,4 @@
-import { instantOf, wallIn, wallMs } from './ical.js'
+import { DAY, instantOf, wallIn, wallMs } from './ical.js'
 
 /*
  * When someone may book time: the free times a booking link offers (see AVAILABILITY.md and booking.js), worked out from
@@ -26,7 +26,6 @@ export const DEFAULTS = {
 }
 
 const MINUTE = 60_000
-const DAY = 86_400_000
 
 /** The settings with what is left out filled in, and what doesn't make sense taken out. */
 export function settled(given = {}) {

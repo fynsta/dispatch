@@ -2,7 +2,7 @@ import { needsAccess } from '../accounts/apis.js'
 import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
 import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
-import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from '../accounts/oauth.js'
+import { accessToken, GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.js'
 import { movedRule } from './recur.js'
 import { notReached } from '../mail/reach.js'
 import { phrase, t } from '../words.js'
@@ -20,6 +20,7 @@ import { phrase, t } from '../words.js'
 let API = 'https://www.googleapis.com/calendar/v3'
 const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it.')
+const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign in again to allow it.')
 
 /** Where the API is asked, for the tests' stand-in. */
 export const useApi = (url) => (API = url)
@@ -76,6 +77,16 @@ export async function calendars(account) {
       color: c.backgroundColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null,
       writable: c.accessRole === 'owner' || c.accessRole === 'writer',
     }))
+}
+
+/**
+ * When each of `addresses` is busy from `from` to `to` (ISO instants): { [address]: [{ start, end }] }, or null for
+ * someone whose calendar Google won't show the account, as anyone's outside its organisation but those who share theirs.
+ */
+export async function busy(account, addresses, from, to) {
+  if (!(await hasScope(account, GOOGLE_FREE_BUSY_SCOPE))) throw needsAccess('google', NO_FREE_BUSY, 'free-busy')
+  const { calendars = {} } = await google(account, 'freeBusy', {}, { method: 'POST', body: { timeMin: from, timeMax: to, items: addresses.map((id) => ({ id })) } })
+  return Object.fromEntries(addresses.map((a) => [a, calendars[a] && !calendars[a].errors?.length ? (calendars[a].busy ?? []).map(({ start, end }) => ({ start, end })) : null]))
 }
 
 /**
@@ -285,7 +296,7 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const wall = clock ? wallMs(wallIn(Date.parse(draft.start), zone)) - wallMs(wallIn(Date.parse(was.start), zone)) : by
     const begins = new Date(clock ? instantOf(wallMs(wallIn(Date.parse(from), zone)) + wall, zone) : Date.parse(from) + by)
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
-    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, 86_400_000)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
+    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
     // The days its rule picks move by as many days as its start, on the start's own clock.
     const dayOf = (instant) => {
       const wall = !draft.allDay && knownZone(zone) && wallIn(instant, zone)

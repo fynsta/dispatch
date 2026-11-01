@@ -1,11 +1,11 @@
 import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Summary } from '../api'
+import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Span, type Summary } from '../api'
 import { phrase, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, describe } from '../times'
-import { NewTime, type Span } from './NewTime'
+import { NewTime } from './NewTime'
 import { when } from './meetingTimes'
 
 const ANSWERS = [

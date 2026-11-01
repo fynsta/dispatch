@@ -35,7 +35,7 @@ export const KEPT = 'kept'
 export const defaultReminders = (allDay: boolean): number[] => (allDay ? [] : [10])
 
 /** The people in a list typed into an address field: "Anna <anna@example.com>, ben@example.com". */
-export function peopleIn(text: string): Person[] {
+export function peopleIn(text: string): (Person & { address: string })[] {
   const parts = text.match(/("[^"]*"|[^,;])+/g) ?? []
   return parts
     .map((part) => part.trim())

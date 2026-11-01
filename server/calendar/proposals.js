@@ -1,14 +1,13 @@
 import { answers, settings } from '../accounts/accounts.js'
 import { dayIn, freeTimes } from './availability.js'
 import { between, event, inCalendar, msOf } from './calendars.js'
+import { DAY } from './ical.js'
 
 /*
  * Another time for a meeting. A guest proposing one for a meeting the user organizes (an iMIP COUNTER): who proposed it,
  * the meeting as the user's calendar has it, and whether it was moved there or kept where it was, as answers.json
  * remembers by `keyOf`. And the free times the user might propose in place of an invitation's.
  */
-
-const DAY = 86_400_000
 
 /**
  * Up to three free times for a meeting from `start` to `end` (ISO instants) in place of it, one a day in the next two weeks, in the

@@ -2,6 +2,7 @@ import { getAccount, listAccounts, saveAccount, saveAnswer } from '../accounts/a
 import * as calendars from '../calendar/calendars.js'
 import * as identities from '../accounts/identities.js'
 import { draftOf } from '../calendar/events.js'
+import { freeBusy } from '../calendar/freebusy.js'
 import { mapsLink } from '../calendar/maps.js'
 import { places } from '../calendar/places.js'
 import { counterTo, declineCounterTo, imip, inviteText, replyTo } from '../calendar/invite.js'
@@ -226,7 +227,13 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
     res.json(timesFor({ start: String(start), end: String(end), uid: uid ? String(uid) : undefined }))
   })
 
-  app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
+  app.post('/api/free-busy', async (req, res) => {
+    const { calendar, guests, start, end, uid } = req.body
+    if (!isTime(start) || !isTime(end) || !Array.isArray(guests) || !guests.every((g) => typeof g === 'string')) throw misfit()
+    res.json(await freeBusy({ calendar: String(calendar), guests, start, end, uid: uid ? String(uid) : undefined }))
+  })
+
+  app.get('/api/clashes',(req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
   // Events made, changed, deleted and answered in the calendars Dispatch can write to; see calendars.js. A draft is as
   // events.js has it; `which` says whether a change to a repeating event is to this occurrence ('one'), this one and those

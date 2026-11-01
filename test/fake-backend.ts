@@ -299,10 +299,10 @@ export class FakeServer {
       // Null, as a route answers that found nothing, stays null.
       return answer(200, result === null ? null : call.result)
     } catch (e) {
-      // `access`, as the server answers when Google or Microsoft has not allowed what was asked yet.
+      // `access`, as the server answers when Google or Microsoft has not allowed `permission` yet.
       // `privacy`, when macOS has refused what was asked.
-      const { access, privacy } = e as { access?: string; privacy?: boolean }
-      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message, ...(access && { access }), ...(privacy && { privacy }) })
+      const { access, permission, privacy } = e as { access?: string; permission?: string; privacy?: boolean }
+      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message, ...(access && { access, permission }), ...(privacy && { privacy }) })
     }
   }
 

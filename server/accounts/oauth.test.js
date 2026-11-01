@@ -59,7 +59,7 @@ describe('startSignIn', () => {
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
       scope:
-        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/drive.file',
+        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.events.freebusy https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/drive.file',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',
@@ -389,6 +389,7 @@ describe('permissions', () => {
       { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [SETTINGS], admin: false, granted: true },
       { id: 'contacts', what: 'Show your contacts’ pictures and who they are', scopes: CONTACTS.split(' '), admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, admin: false, granted: false },
+      { id: 'free-busy', what: 'Show when guests are free', scopes: ['https://www.googleapis.com/auth/calendar.events.freebusy'], admin: false, granted: false },
       { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], admin: false, granted: false },
       { id: 'tasks', what: 'Show and change your tasks', scopes: ['https://www.googleapis.com/auth/tasks'], admin: false, granted: false },
       { id: 'files', what: 'Show the names of Drive files you link to', scopes: ['https://www.googleapis.com/auth/drive.metadata.readonly'], admin: false, granted: false },
@@ -400,7 +401,7 @@ describe('permissions', () => {
   it('counts Google’s contacts scope, which saving someone asks for, as reading them too', async () => {
     reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${GOOGLE_CONTACTS_WRITE_SCOPE} https://www.googleapis.com/auth/contacts.other.readonly` })
     const granted = Object.fromEntries((await permissions(add('google'))).map((p) => [p.id, p.granted]))
-    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true, tasks: false, files: false, uploads: false })
+    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'free-busy': false, 'save-contacts': true, tasks: false, files: false, uploads: false })
   })
 
   it('asks Google for saving to contacts at sign-in with the rest, and Microsoft only when asked', () => {

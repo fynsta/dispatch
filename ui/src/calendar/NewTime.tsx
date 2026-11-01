@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { call, displayName, type Invite } from '../api'
+import { call, displayName, type Invite, type Span } from '../api'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
 import { describe } from '../times'
 import { instantIn, wallOf } from './calendar'
-
-export type Span = { start: string; end: string }
 
 /**
  * Proposing another time for an invitation, on its card: the day and the times picked as the event editor picks them, at

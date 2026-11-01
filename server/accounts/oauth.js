@@ -16,6 +16,8 @@ export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/cont
 // Google Tasks (see gtasks.js).
 export const GOOGLE_TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks'
 export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
+// When guests are busy, as the event editor shows it (see gcal.js `busy`): the times alone, never what fills them.
+export const GOOGLE_FREE_BUSY_SCOPE = 'https://www.googleapis.com/auth/calendar.events.freebusy'
 // The names of Drive files the user links to, which a link pasted into the composer shows in its place (see doclinks.js):
 // their names and the like, never what is in them.
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
@@ -65,6 +67,7 @@ export const PERMISSIONS = {
       atSignIn: true,
     },
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
+    { id: 'free-busy', what: 'Show when guests are free', scopes: [GOOGLE_FREE_BUSY_SCOPE], atSignIn: true },
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], atSignIn: true },
     { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE], atSignIn: true },
     { id: 'files', what: 'Show the names of Drive files you link to', scopes: [GOOGLE_DRIVE_SCOPE], atSignIn: true },

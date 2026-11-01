@@ -10,9 +10,10 @@ import { composingKey, shown } from '../keys'
 import { computer } from '../platform'
 import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, wallOf } from './calendar'
 import { colorOf } from './Calendars'
-import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
+import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, peopleIn, rezoned, type Fields } from './editorFields'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
+import { GuestTimes } from './GuestTimes'
 import { PlaceInput } from './PlaceInput'
 
 const REMINDERS: [number, string][] = [
@@ -97,6 +98,7 @@ export function EventEditor({
   const calendar = calendars.find((c) => c.id === fields.calendar)
   const account = accounts.find((a) => a.id === calendar?.source)
   const kind = account?.kind
+  const guests = useMemo(() => peopleIn(fields.guests), [fields.guests])
   const maker = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
   // A link Google or Microsoft made, which is theirs to keep: neither given in the notes nor in the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
@@ -246,7 +248,27 @@ export function EventEditor({
       )}
       {row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
       {row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
-      {(!event || event.mine) && row(<Users size={16} />, <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />)}
+      {(!event || event.mine) &&
+        row(
+          <Users size={16} />,
+          <>
+            <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />
+            {account && (kind === 'google' || kind === 'microsoft') && !fields.allDay && guests.length > 0 && (
+              <GuestTimes
+                calendar={fields.calendar}
+                account={account}
+                guests={guests}
+                start={instantIn(fields.startDate, fields.startTime, fields.zone)}
+                end={instantIn(fields.endDate, fields.endTime, fields.endZone)}
+                uid={event?.uid}
+                onMove={(at) => {
+                  const wall = wallOf(at, fields.zone)
+                  setStart(wall.date, wall.time)
+                }}
+              />
+            )}
+          </>,
+        )}
       {row(
         <Video size={16} />,
         made ? (

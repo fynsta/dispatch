@@ -31,6 +31,8 @@ let written = []
 let failing = null
 // The attachments of events by their ID, which Graph's beta gives at /beta/me/events/<id>/attachments.
 let attached = {}
+// What getSchedule answers of each address asked for; others are unknown to the organisation.
+let schedules = {}
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -39,6 +41,7 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req) text += chunk
     written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null })
     if (req.method === failing) return send(500, { error: { code: 'ErrorInternalServerError', message: 'Something went wrong.' } })
+    if (url.pathname.endsWith('/calendar/getSchedule')) return send(200, { value: JSON.parse(text).schedules.map((s) => schedules[s] ?? { scheduleId: s, error: { message: 'The user is not in this organisation.', responseCode: 'UnknownUser' } }) })
     if (url.pathname.match(/\/(accept|decline|tentativelyAccept)$/) && stored['standup-series']?.responseRequested === false && JSON.parse(text).sendResponse)
       return send(400, { error: { code: 'ErrorInvalidRequest', message: "Your request can't be completed. The meeting organizer hasn't requested a response." } })
     if (req.method === 'DELETE' || url.pathname.match(/\/(accept|decline|tentativelyAccept)$/)) return res.writeHead(202).end()
@@ -128,6 +131,36 @@ const found = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.betw
 const summaries = (...span) => found(...span).map((o) => o.summary)
 
 describe('Microsoft calendars', () => {
+  it('tells when colleagues are busy, tentative or away counting, and whose calendars Exchange won’t show', async () => {
+    schedules = {
+      'anna@northwind.test': {
+        scheduleId: 'Anna@northwind.test',
+        scheduleItems: [
+          { status: 'busy', start: graphTime(soon), end: graphTime(soon + HOUR) },
+          { status: 'free', start: graphTime(soon + HOUR), end: graphTime(soon + 2 * HOUR) },
+          { status: 'workingElsewhere', start: graphTime(soon + 2 * HOUR), end: graphTime(soon + 3 * HOUR) },
+          { status: 'tentative', start: graphTime(soon + 3 * HOUR), end: graphTime(soon + 4 * HOUR) },
+          { status: 'oof', start: graphTime(soon + 5 * HOUR), end: graphTime(soon + 6 * HOUR) },
+        ],
+      },
+    }
+    const iso = (ms) => new Date(ms).toISOString()
+    expect(await mscal.busy(account, ['anna@northwind.test', 'someone@gmail.com'], iso(soon), iso(soon + 24 * HOUR))).toEqual({
+      'anna@northwind.test': [
+        { start: iso(soon), end: iso(soon + HOUR) },
+        { start: iso(soon + 3 * HOUR), end: iso(soon + 4 * HOUR) },
+        { start: iso(soon + 5 * HOUR), end: iso(soon + 6 * HOUR) },
+      ],
+      'someone@gmail.com': null,
+    })
+    expect(written.at(-1).body.startTime).toEqual({ dateTime: iso(soon).replace('Z', ''), timeZone: 'UTC' })
+  })
+
+  it('sees no one’s calendar from a personal account', async () => {
+    expect(await mscal.busy({ ...account, email: 'me@outlook.com' }, ['anna@northwind.test'], new Date(soon).toISOString(), new Date(soon + HOUR).toISOString())).toEqual({ 'anna@northwind.test': null })
+    expect(written).toEqual([])
+  })
+
   it('of a shared mailbox are its own, asked through the account it opens through, which allows them apart', async () => {
     // Saved without its calendars shown, so the other tests' refreshes leave it alone.
     const shared = saveAccount({ id: 'm2', kind: 'microsoft', via: account.id, email: 'info@northwind.test', name: 'Info', imap: {}, smtp: {} })

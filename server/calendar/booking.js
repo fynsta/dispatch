@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { bookingData, saveBookingData } from '../accounts/accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
+import { DAY } from './ical.js'
 import { fold } from '../fold.js'
 import * as log from '../log.js'
 import { isAddress } from '../mail/addresses.js'
@@ -40,7 +41,6 @@ export function linkId(name) {
   return `${word || 'book'}-${randomLetters(6)}`
 }
 
-const DAY = 86_400_000
 const MINUTE = 60_000
 // A link for one message runs out two weeks after it is made; a booking's token once its meeting is over.
 const RUNS = 14 * DAY

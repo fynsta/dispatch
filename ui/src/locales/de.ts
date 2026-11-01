@@ -27,6 +27,7 @@ import Editor from './de/Editor'
 import DayPanel from './de/DayPanel'
 import Events from './de/Events'
 import EventEditor from './de/EventEditor'
+import GuestTimes from './de/GuestTimes'
 import QuickEvent from './de/QuickEvent'
 import Feeds from './de/Feeds'
 import Found from './de/Found'
@@ -105,6 +106,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   DayPanel: DayPanel,
   Events: Events,
   EventEditor: EventEditor,
+  GuestTimes: GuestTimes,
   QuickEvent: QuickEvent,
   Found: Found,
   Feeds: Feeds,

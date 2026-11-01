@@ -116,6 +116,13 @@ export type Rsvp = 'accepted' | 'tentative' | 'declined'
 /** Which occurrences of a repeating event a change is to: this one, this one and those after it, or all of them. */
 export type Which = 'one' | 'following' | 'all'
 
+export type Span = { start: string; end: string }
+/**
+ * When the user (`you`) and each guest are busy from `from` to `to`, a guest's null where their calendar can't be seen;
+ * and the times all are free.
+ */
+export type FreeBusy = { from: string; to: string; you: (Span & { allDay: boolean })[]; guests: Record<string, Span[] | null>; free: Span[] }
+
 export type Routes = {
   // `calendar` when it was answered in the account's calendar rather than by mail; `warning` when the mail went but
   // couldn't be saved to Sent.
@@ -147,6 +154,8 @@ export type Routes = {
   'GET /api/meeting': { query: { account: string } & NonNullable<Message['meeting']>; answer: { invite: Invite | null; calendars: boolean } }
   // Up to three free times, one a day, to propose in place of a meeting from `start` to `end`, its own time of day first.
   'GET /api/free-times': { query: { start: string; end: string; uid?: string }; answer: { start: string; end: string }[] }
+  // When the user and an event's guests are busy in the week from its day, and when all are free (see freebusy.js).
+  'POST /api/free-busy': { body: { calendar: string; guests: string[]; start: string; end: string; uid?: string }; answer: FreeBusy }
   // What is busy from `start` to `end`, but the event `uid`.
   'GET /api/clashes': { query: { start: string; end: string; uid?: string }; answer: Occurrence[] }
   'GET /api/calendars/writable': { answer: CalendarInfo[] }

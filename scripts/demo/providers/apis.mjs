@@ -14,6 +14,7 @@ const GOOGLE_READ_CONTACTS = ['https://www.googleapis.com/auth/contacts.readonly
 const GRAPH_READ_CONTACTS = ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite']
 const GRAPH_WRITE_CONTACTS = 'https://graph.microsoft.com/Contacts.ReadWrite'
 const GOOGLE_TASKS = 'https://www.googleapis.com/auth/tasks'
+const GOOGLE_FREE_BUSY = 'https://www.googleapis.com/auth/calendar.events.freebusy'
 const GRAPH_TASKS = 'https://graph.microsoft.com/Tasks.ReadWrite'
 const DRIVE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
 const GRAPH_FILES = 'https://graph.microsoft.com/Files.Read.All'
@@ -39,6 +40,8 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
  * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
+ * `busy` (by address: [{ day, at, minutes }]) is when other people are busy, as Google's freeBusy and Graph's getSchedule
+ * tell it; whoever it leaves out, neither shows.
  * `groups` (by account address: [{ name, address, subclass }]) are the groups and distribution lists Graph's /me/people
  * has for a Microsoft account once it allows People.Read; `subclass` is Graph's, 'UnifiedGroup' or 'PublicDistributionList'.
  * `shared` are Microsoft shared mailboxes ({ email, members, send }), whose folders Graph lists and which it sends from for their
@@ -47,7 +50,7 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * mailbox it went from.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ groups = {}, shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, busy = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -147,11 +150,19 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ id: `sent${Date.now()}`, threadId: threadId ?? `thread${Date.now()}`, labelIds: ['SENT'] })
   }
 
+  // Who is busy when, as the seed's `busy` gives it; anyone it leaves out keeps their calendar to themselves.
+  const busyOf = (address) => busy[address]?.map((b) => ({ start: at(b.day, b.at), end: at(b.day, b.at, b.minutes) })) ?? null
+
   // Google's events as changed in the demo, by ID: what a PATCH gave them, as Google keeps it.
   const patched = new Map()
   // An event's `files` ({ name, url, type }) are the Drive files it links to.
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
+    if (path === 'freeBusy' && init?.method === 'POST') {
+      if (!has(email, [GOOGLE_FREE_BUSY])) return scopeShort(403)
+      const { items } = JSON.parse(init.body)
+      return answer({ calendars: Object.fromEntries(items.map(({ id }) => [id, busyOf(id) ? { busy: busyOf(id) } : { errors: [{ domain: 'global', reason: 'notFound' }], busy: [] }])) })
+    }
     if (path === 'users/me/calendarList') return answer({ items: calendarsOf(email).map((c) => ({ id: c.id, summary: c.name, backgroundColor: c.color, accessRole: 'owner' })), nextSyncToken: 'list' })
     const one = path.match(/^calendars\/[^/]+\/events\/([^/]+)$/)
     if (one && init?.method === 'PATCH') {
@@ -259,6 +270,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (answering && init?.method === 'POST') {
       answered.set(decodeURIComponent(answering[1]), { accept: 'accepted', tentativelyAccept: 'tentativelyAccepted', decline: 'declined' }[answering[2]])
       return new Response(null, { status: 202 })
+    }
+    if (path === 'me/calendar/getSchedule' && init?.method === 'POST') {
+      const { schedules } = JSON.parse(init.body)
+      const item = (b) => ({ status: 'busy', start: graphTime(b.start), end: graphTime(b.end) })
+      return answer({ value: schedules.map((s) => (busyOf(s) ? { scheduleId: s, scheduleItems: busyOf(s).map(item) } : { scheduleId: s, error: { message: 'Not in this organisation.', responseCode: 'UnknownUser' } })) })
     }
     const view = path.match(/^me\/calendars\/([^/]+)\/calendarView\/delta$/)
     if (view) return answer({ value: views.get(decodeURIComponent(view[1])) ?? [], '@odata.deltaLink': `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${view[1]}` })

@@ -1,7 +1,7 @@
 import { calendarChoices } from '../accounts/accounts.js'
 import * as mscal from './mscal.js'
 import { seriesZone } from './events.js'
-import { calendarOf, first, knownZone, readEvent, text } from './ical.js'
+import { calendarOf, DAY, first, knownZone, readEvent, text } from './ical.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { current } from './writing.js'
@@ -162,8 +162,8 @@ export function event(id) {
   const occurrence = expand(
     read.events.filter((e) => text(e, 'UID') === name.uid),
     read.zones,
-    at - 400 * 86_400_000,
-    at + 400 * 86_400_000,
+    at - 400 * DAY,
+    at + 400 * DAY,
   ).find((o) => o.key === name.key)
   if (!occurrence) return null
   const calendar = list().find((c) => c.id === name.calendar)

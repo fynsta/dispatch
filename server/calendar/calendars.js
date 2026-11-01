@@ -6,7 +6,7 @@ import * as gcal from './gcal.js'
 import { addressesOf } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
 import { NO_ALARM } from './events.js'
-import { calendarOf, duration, first, readEvent, text } from './ical.js'
+import { calendarOf, DAY, duration, first, readEvent, text } from './ical.js'
 import * as log from '../log.js'
 import { dataDir } from '../platform.js'
 import { during } from '../stalls.js'
@@ -76,7 +76,7 @@ const SCHEMA = `
 // What is to be done at a calendar's server, in order (see writing.js): the user's, so kept when the copy is made again.
 const WAITING =
   'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
-export const MONTH = 30 * 86_400_000
+export const MONTH = 30 * DAY
 // Occurrences are kept from this long ago to this far ahead, and worked out again a month after.
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
@@ -698,7 +698,8 @@ const writers = {
   google: gcal,
   microsoft: mscal,
 }
-// A source added by addSource writes with its own create, update, remove and respond, if it has them.
+// A source added by addSource writes with its own create, update, remove and respond, if it has them. Google's and
+// Microsoft's also say when guests are busy (`busy`, see freebusy.js).
 export const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[kind] : null)
 
 /**

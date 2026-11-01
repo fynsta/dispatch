@@ -1,0 +1,105 @@
+/* When the user and an event's guests are busy, under the guests in the event editor: a row each, the event across them. */
+.guest-times {
+  margin-top: var(--s3);
+}
+
+.guest-times-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 88px) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px var(--s3);
+}
+
+.guest-times-hours {
+  position: relative;
+  height: 14px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.guest-times-hours span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.guest-times-hours span:first-child {
+  transform: none;
+}
+
+.guest-times-name {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-times-track {
+  position: relative;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  cursor: pointer;
+}
+
+.guest-times-busy {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--muted) 45%, var(--chip));
+}
+
+.guest-times-all-day {
+  background: color-mix(in srgb, var(--muted) 18%, var(--chip));
+}
+
+/* Someone whose calendar can't be seen: no times, and saying so. */
+.guest-times-unknown {
+  background: repeating-linear-gradient(-45deg, var(--chip) 0 5px, var(--bg) 5px 10px);
+}
+
+.guest-times-unseen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: var(--s2);
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.guest-times-event {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border: 1.5px solid var(--event);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--event) 16%, transparent);
+  pointer-events: none;
+}
+
+.guest-times-clash {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+.guest-times-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+
+.guest-times-foot .link {
+  white-space: nowrap;
+}
+
+.guest-times-foot .link:disabled {
+  color: var(--faint);
+  cursor: default;
+}

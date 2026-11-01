@@ -357,6 +357,7 @@ export const GERMAN = {
   'Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.': 'Microsoft hat Dispatch nicht erlaubt, Dateien im OneDrive dieses Kontos abzulegen.',
   'Only Google and Microsoft accounts can share files as links.': 'Nur Google- und Microsoft-Konten können Dateien als Links teilen.',
   'Dispatch may not read this account’s calendars yet. Sign in again to allow it.': 'Dispatch darf die Kalender dieses Kontos noch nicht lesen. Melde dich noch einmal an, um es zu erlauben.',
+  'Dispatch may not see when guests are free yet. Sign in again to allow it.': 'Dispatch darf noch nicht sehen, wann Teilnehmer Zeit haben. Melde dich noch einmal an, um es zu erlauben.',
   'Dispatch may not see this account’s tasks yet. Sign in again to allow it.': 'Dispatch darf die Aufgaben dieses Kontos noch nicht sehen. Melde dich noch einmal an, um es zu erlauben.',
   'Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.':
     'Dispatch darf die Kalender dieses Kontos noch nicht lesen. Melde dich noch einmal an, um es zu erlauben; bei der Arbeit oder an der Hochschule muss es vielleicht erst der Admin deiner Organisation genehmigen.',

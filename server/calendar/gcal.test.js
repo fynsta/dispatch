@@ -8,6 +8,7 @@ const oauth = vi.hoisted(() => ({
   accessToken: vi.fn(async () => 'token'),
   hasScope: vi.fn(async () => true),
   GOOGLE_CALENDAR_SCOPES: ['calendarlist', 'events'],
+  GOOGLE_FREE_BUSY_SCOPE: 'freebusy',
   GMAIL_SETTINGS_SCOPE: 'settings',
 }))
 vi.mock('../accounts/oauth.js', () => oauth)
@@ -15,6 +16,7 @@ vi.mock('../accounts/oauth.js', () => oauth)
 const { saveAccount, saveCalendarChoices, updateSettings } = await import('../accounts/accounts.js')
 const calendars = await import('./calendars.js')
 const gcal = await import('./gcal.js')
+const freebusy = await import('./freebusy.js')
 const { unreachable } = await import('../mail/reach.js')
 
 // Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
@@ -29,6 +31,8 @@ let asked
 // `failing` with an error of Google's own.
 let written = []
 let failing = null
+// What /freeBusy answers of each calendar asked for.
+let freeBusy = {}
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -38,6 +42,7 @@ const server = createServer(async (req, res) => {
     written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null })
     if (req.method === failing) return send(500, { error: { message: 'Backend Error' } })
     if (req.method === 'DELETE') return res.writeHead(204).end()
+    if (url.pathname === '/freeBusy') return send(200, { calendars: freeBusy })
     return send(200, req.method === 'POST' ? { id: 'made' } : {})
   }
   asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), auth: req.headers.authorization })
@@ -101,6 +106,7 @@ beforeEach(() => {
   asked = []
   written = []
   failing = null
+  freeBusy = {}
   oauth.hasScope.mockResolvedValue(true)
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
@@ -201,6 +207,39 @@ describe('Google calendars', () => {
   it('asks for another sign-in when the account has not allowed its calendars', async () => {
     oauth.hasScope.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
     await expect(gcal.checkAccess(account)).rejects.toMatchObject({ access: 'google', message: 'Dispatch may not read this account’s calendars yet. Sign in again to allow it.' })
+  })
+
+  it('tells when guests are busy, and whose calendars Google won’t show', async () => {
+    freeBusy = {
+      'anna@example.com': { busy: [{ start: iso(soon), end: iso(soon + HOUR) }] },
+      'stranger@example.org': { errors: [{ domain: 'global', reason: 'notFound' }], busy: [] },
+    }
+    expect(await gcal.busy(account, ['anna@example.com', 'stranger@example.org', 'nobody@example.net'], iso(soon), iso(soon + 24 * HOUR))).toEqual({
+      'anna@example.com': [{ start: iso(soon), end: iso(soon + HOUR) }],
+      'stranger@example.org': null,
+      'nobody@example.net': null,
+    })
+    expect(written.at(-1).body).toEqual({ timeMin: iso(soon), timeMax: iso(soon + 24 * HOUR), items: [{ id: 'anna@example.com' }, { id: 'stranger@example.org' }, { id: 'nobody@example.net' }] })
+  })
+
+  it('asks for another sign-in to see when guests are free', async () => {
+    oauth.hasScope.mockResolvedValueOnce(false)
+    await expect(gcal.busy(account, ['anna@example.com'], iso(soon), iso(soon + HOUR))).rejects.toMatchObject({ access: 'google', permission: 'free-busy' })
+  })
+
+  it('finds the times the user and the guests are all free', async () => {
+    await calendars.refreshNow()
+    const [mine] = calendars.list()
+    // Anna is busy in the hour after the standup; the lunch is free time, the standup the user's own.
+    freeBusy = { 'anna@example.com': { busy: [{ start: iso(soon + HOUR / 4), end: iso(soon + 1.25 * HOUR) }] } }
+    updateSettings({ booking: { settings: { hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [['00:00', '24:00']]])) } } })
+    const found = await freebusy.freeBusy({ calendar: mine.id, guests: ['anna@example.com'], start: iso(soon), end: iso(soon + HOUR) }, soon - HOUR)
+    expect(found.you).toContainEqual({ start: iso(soon), end: iso(soon + HOUR / 4), allDay: false })
+    expect(found.guests).toEqual({ 'anna@example.com': [{ start: iso(soon + HOUR / 4), end: iso(soon + 1.25 * HOUR) }] })
+    const starts = found.free.map((f) => f.start)
+    expect(starts).not.toContain(iso(soon))
+    expect(starts).not.toContain(iso(soon + HOUR / 2))
+    expect(starts).toContain(iso(soon + 1.5 * HOUR))
   })
 
   it('leaves Google accounts whose calendars are not shown alone', async () => {

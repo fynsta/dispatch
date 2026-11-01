@@ -84,6 +84,7 @@ In the [Google Cloud console](https://console.cloud.google.com), create a projec
   - `https://www.googleapis.com/auth/contacts.readonly` and `…/contacts.other.readonly`, contacts and their pictures;
   - `https://www.googleapis.com/auth/contacts`, Save to contacts, asked for when first used;
   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `…/calendar.events`, calendars;
+  - `https://www.googleapis.com/auth/calendar.events.freebusy`, when guests are busy;
   - `https://www.googleapis.com/auth/drive.metadata.readonly`, the names of Drive files pasted as links and who may open them (restricted);
   - `https://www.googleapis.com/auth/drive.file`, files too large to send put in Drive and linked to.
 - *APIs & Services → Library*: enable the Gmail API (sending and settings), People API, Calendar API and Drive API.
