@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Account, CalendarInfo, TaskMail } from '../api'
-import { addDays, HOUR, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
+import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -113,7 +113,7 @@ export function DayPanel({
               onOpen={setOpen}
               onMove={actions.move}
               onCopy={actions.copy}
-              movable={(o) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'}
+              movable={movableIn(writable)}
               onSlot={(at) => actions.create(slotDraft(at), true)}
               pending={pending}
               onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}

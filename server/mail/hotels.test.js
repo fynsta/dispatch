@@ -303,10 +303,10 @@ describe('hotelsIn', () => {
     expect(eventsFor).not.toHaveBeenCalled()
   })
 
-  it('links one through the day out, as Add to calendar makes it', () => {
+  it('links only one ending on the day out, as Gmail and Add to calendar make them, not through it', () => {
     const through = stay('Hotel Linde', '2026-11-20')
     through.event.end = '2026-11-23'
-    expect(hotelsIn({ html, date: sent }, () => [through])[0].event?.end).toBe('2026-11-23')
+    expect(hotelsIn({ html, date: sent }, () => [through])[0].event).toBeUndefined()
   })
 
   it('does not link an event of a different length, or choose arbitrarily between matching events', () => {

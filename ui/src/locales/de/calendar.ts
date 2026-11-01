@@ -32,4 +32,6 @@ export default {
   '{repeat}, once': '{repeat}, einmal',
   '{repeat}, {n} times': '{repeat}, {n}-mal',
   '{repeat}, until {date}': '{repeat}, bis {date}',
+  'Check-in · {hotel}': 'Check-in · {hotel}',
+  'Check-out · {hotel}': 'Check-out · {hotel}',
 } satisfies Record<string, string>

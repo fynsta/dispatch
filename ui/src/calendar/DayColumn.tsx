@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { addDays, eventStyle, HOUR, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, whenOf, type Occurrence } from './calendar'
+import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, whenOf, type Occurrence } from './calendar'
 import type { Pending } from './eventDrafts'
 import { EventName } from './EventName'
 import { t } from '../i18n'
@@ -153,8 +153,8 @@ export function DayColumn({
   }
 
   function down(e: ReactPointerEvent, o: Occurrence) {
-    // An event that cannot be moved can still be copied, with ⌥.
-    if (drag?.settling || e.button !== 0 || !onMove || !(movable?.(o) || (e.altKey && onCopy))) return
+    // An event that cannot be moved can still be copied, with ⌥; a stay's check-in or check-out is neither.
+    if (o.part || drag?.settling || e.button !== 0 || !onMove || !(movable?.(o) || (e.altKey && onCopy))) return
     e.stopPropagation()
     capture(e)
     setDrag({
@@ -263,7 +263,7 @@ export function DayColumn({
         }
         const when = moving ? dragged(o, moving) : null
         return (
-          <Fragment key={o.id}>
+          <Fragment key={keyOf(o)}>
             <button
               className={[
                 'event',

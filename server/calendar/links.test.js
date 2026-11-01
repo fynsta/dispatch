@@ -40,6 +40,22 @@ describe('which message booked which event', () => {
     expect(kinds).toEqual(['tickets', 'flights', 'hotels', null, 'trains', 'restaurants', 'appointments', null, 'birthday'])
   })
 
+  it('gives a stay its mail’s times to check in and out, and its hotel, where the mail gives a time', () => {
+    keepLinks('a1', '<days@booking.com>', 'hotels', [
+      { name: 'Maple Inn', checkIn: '2026-12-03T16:00', checkOut: '2026-12-04T11:00', event: eventOf('days@google.com') },
+      { name: 'Krone', checkIn: '2026-12-10', checkOut: '2026-12-12', event: eventOf('krone@google.com') },
+    ])
+    const [days, krone, timed] = withBookings([
+      { uid: 'days@google.com', summary: 'Stay at Maple Inn', allDay: true },
+      { uid: 'krone@google.com', summary: 'Stay at Krone', allDay: true },
+      { uid: 'days@google.com', summary: 'Stay at Maple Inn', allDay: false },
+    ])
+    expect(days.stay).toEqual({ checkIn: '2026-12-03T16:00', checkOut: '2026-12-04T11:00', hotel: 'Maple Inn' })
+    // Days alone say no more than its event; one made timed by the user is theirs.
+    expect(krone.stay).toBeUndefined()
+    expect(timed.stay).toBeUndefined()
+  })
+
   it('keeps nothing of a message without a Message-ID', () => {
     keepLinks('a1', undefined, 'flights', [{ event: eventOf('qr96@google.com') }])
     expect(linkOf('qr96@google.com')).toBeNull()

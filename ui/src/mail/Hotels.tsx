@@ -1,5 +1,4 @@
 import type { EventDraft, Hotel, Message, Summary } from '../api'
-import { addDays, dayKey } from '../calendar/calendar'
 import { t, tx } from '../i18n'
 import { at, BookedCard, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
@@ -16,8 +15,9 @@ const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   summary: t('Stay at {hotel}', { hotel: stay.name }),
   location: stay.address ?? '',
   description: stayText(stay),
+  // Its nights, ending on the day out, as Gmail's do.
   start: stay.checkIn.slice(0, 10),
-  end: dayKey(addDays(dayOf(stay.checkOut), 1)),
+  end: stay.checkOut.slice(0, 10),
   allDay: true,
 })
 

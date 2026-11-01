@@ -55,7 +55,7 @@ describe('the hotel stays a message books', () => {
     expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
-  it('adds a stay the calendar hasn’t, all day from the day in through the day out, as Gmail names it', () => {
+  it('adds a stay the calendar hasn’t, all day its nights, ending on the day out, as Gmail names and makes it', () => {
     const add = vi.fn()
     render(card([losAngeles, { ...zermatt, event: { ...event, start: '2027-01-08', end: '2027-01-15' } }], { onShowEvent: () => {}, onAddEvent: add }))
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
@@ -65,7 +65,7 @@ describe('the hotel stays a message books', () => {
       location: '480 North Alder Street Boulevard, Los Angeles, CA 90301',
       description: 'Maple Inn LAX\n480 North Alder Street Boulevard, Los Angeles, CA 90301\n+1 206-555-0173\n\nCheck-in: Thu, Dec 3, 2026 4:00 PM\nCheck-out: Fri, Dec 4, 2026 11:00 AM\nBooking 3846190527',
       start: '2026-12-03',
-      end: '2026-12-05',
+      end: '2026-12-04',
       allDay: true,
     })
   })

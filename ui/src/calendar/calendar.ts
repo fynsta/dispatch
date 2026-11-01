@@ -23,6 +23,34 @@ export const AGENDA_DAYS = 14
 /** A start or end in ms: an instant, or a day's midnight here. */
 export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
+// How long a stay's check-in and check-out are drawn.
+const STAY_PART = 30 * 60_000
+
+/**
+ * `list` with each stay whose mail gives the times to check in and out drawn at them as well, besides its days all day:
+ * "Check-in · Maple Inn" at 16:00 on its first, "Check-out · Maple Inn" at 11:00 on its last, by the hotel's clock, each
+ * the stay (its `id`), to open it. React keys them by `keyOf`.
+ */
+export function withStayTimes(list: Occurrence[]): Occurrence[] {
+  return list.flatMap((o) => {
+    if (!o.stay) return [o]
+    const parts = (['checkIn', 'checkOut'] as const).flatMap((part) => {
+      const at = o.stay?.[part]
+      if (!at) return []
+      const start = new Date(at)
+      const summary = t(part === 'checkIn' ? 'Check-in · {hotel}' : 'Check-out · {hotel}', { hotel: o.stay!.hotel })
+      return [{ ...o, part, allDay: false, start: start.toISOString(), end: new Date(start.getTime() + STAY_PART).toISOString(), summary }]
+    })
+    return [o, ...parts]
+  })
+}
+
+/** Whether the user may move an event, of the calendars `writable`: their own, not cancelled, and not a stay's part. */
+export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
+
+/** What tells an occurrence from the others the views draw: its ID, and which part of a stay it is. */
+export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
+
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()

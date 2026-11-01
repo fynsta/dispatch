@@ -31,6 +31,13 @@ export type Occurrence = {
    * the mail that booked it or as Gmail titles it, as /api/occurrences gives it.
    */
   kind?: EventKind
+  /**
+   * A stay's times to check in from and out by, by the hotel's clock ('2026-12-03T16:00'), where the mail that booked it
+   * gives them, and the hotel; its event is all day all the same. `part`: in the views, the check-in or check-out drawn of
+   * it at its time.
+   */
+  stay?: { checkIn?: string; checkOut?: string; hotel: string }
+  part?: 'checkIn' | 'checkOut'
 }
 export type EventKind = 'birthday' | keyof Booked
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */

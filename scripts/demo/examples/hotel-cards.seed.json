@@ -8,7 +8,7 @@
     {
       "name": "Mila",
       "color": "#1BADF8",
-      "events": [{ "summary": "Stay at Hotel Bergsicht", "day": 60, "days": 8, "location": "Bahnhofstrasse 4, 3920 Zermatt, Switzerland" }]
+      "events": [{ "summary": "Stay at Hotel Bergsicht", "day": 60, "days": 7, "location": "Bahnhofstrasse 4, 3920 Zermatt, Switzerland" }]
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
-import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, withStayTimes, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -36,7 +36,7 @@ export function useOccurrences(from: Date, to: Date, version: number, renamed?: 
     }
   }, [span, version])
   // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
-  const occurrences = useMemo(() => found?.map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o)) ?? null, [found, renamed])
+  const occurrences = useMemo(() => (found ? withStayTimes(found.map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null), [found, renamed])
   return { occurrences, error }
 }
 
@@ -229,7 +229,7 @@ function MonthGrid({
                 const allDay = isAllDay(o, day)
                 return (
                   <button
-                    key={o.id}
+                    key={keyOf(o)}
                     className={['event', 'month-event', allDay ? 'all-day-event' : 'timed', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && allDay && 'tentative', o.status === 'cancelled' && 'cancelled']
                       .filter(Boolean)
                       .join(' ')}
@@ -358,7 +358,7 @@ export const CalendarView = forwardRef<
   const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only its organizer changes an event, as in Google and Outlook; an invitation is answered, or copied with ⌥.
-  const movable = (o: Occurrence) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
+  const movable = movableIn(writable)
   const chosen = list.find((o) => o.id === (open ?? selected))
   useSettled(list, pending, onSettled)
 
@@ -533,7 +533,7 @@ export const CalendarView = forwardRef<
                     {events.length === 0 && !(tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length) && <p className="muted small">{t('Nothing')}</p>}
                     {events.map((o) => (
                       <button
-                        key={o.id}
+                        key={keyOf(o)}
                         role="listitem"
                         className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
                         style={eventStyle(colors(o))}
