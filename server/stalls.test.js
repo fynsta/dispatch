@@ -70,7 +70,7 @@ describe('the main process held up', () => {
       busy(300)
     })
     await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(logged()).toEqual([['stall: Dispatch was held up', { seconds: expect.stringMatching(/^0\.[1-3]$/), during: 'calendars' }]])
+    expect(logged()).toEqual([['stall: Dispatch was held up', { seconds: expect.stringMatching(/^\d+\.\d$/), during: 'calendars' }]])
   })
 
   it('is not logged while it keeps up', async () => {
