@@ -1114,18 +1114,17 @@ describe('dictation’s microphone', () => {
     }
   })
 
-  it('shows a feed item’s picture from a site that keeps its pictures from other sites, and no other', async () => {
+  it('shows a picture from a site that keeps its pictures from other sites, in mail and feeds alike', async () => {
     await launch()
     const answer = (url, resourceType, responseHeaders) => new Promise((resolve) => fake.session.answered({ url, resourceType, responseHeaders }, resolve))
-    // leebutterman.com sends Cross-Origin-Resource-Policy: same-site, which keeps the picture from the window's page.
-    const headers = { 'content-type': ['image/png'], 'Cross-Origin-Resource-Policy': ['same-site'], 'cross-origin-embedder-policy': ['require-corp'] }
+    // claude.ai sends its mail's logo with Cross-Origin-Resource-Policy: same-origin, and leebutterman.com a feed's
+    // picture with same-site, which keep them from the window's page.
     const kept = { 'content-type': ['image/png'], 'cross-origin-embedder-policy': ['require-corp'] }
-    const mine = 'https://www.leebutterman.com/assets/a.png'
-    fake.feedPictures.add(mine)
-    expect((await answer(mine, 'image', headers)).responseHeaders).toEqual(kept)
-    // A picture in mail, or anything else a feed did not send, keeps its policy; so does what is not a picture.
-    expect((await answer('https://www.leebutterman.com/assets/in-mail.png', 'image', headers)).responseHeaders).toEqual(headers)
-    expect((await answer(mine, 'script', headers)).responseHeaders).toEqual(headers)
+    const headers = (policy) => ({ ...kept, 'Cross-Origin-Resource-Policy': [policy] })
+    expect((await answer('https://claude.ai/images/email/claude_logo_chip.png', 'image', headers('same-origin'))).responseHeaders).toEqual(kept)
+    expect((await answer('https://www.leebutterman.com/assets/a.png', 'image', headers('same-site'))).responseHeaders).toEqual(kept)
+    // What is not a picture keeps its policy.
+    expect((await answer('https://claude.ai/a.js', 'script', headers('same-origin'))).responseHeaders).toEqual(headers('same-origin'))
   })
 })
 

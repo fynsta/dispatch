@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { settings } from './server/accounts/accounts.js'
-import { isPicture } from './server/feeds/feeds.js'
 import { startServer } from './server/index.js'
 import { safeName } from './server/mail/save-files.js'
 import { createUpdates } from './server/updates.js'
@@ -485,7 +484,7 @@ app.whenReady().then(async () => {
   })
   origin = server.url
   hearOnlyHere()
-  showPicturesOfFeeds()
+  showPictures()
   if (mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1')) tellShortcuts()
   if (headless) {
     // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
@@ -526,13 +525,14 @@ function hearOnlyHere() {
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
 }
 
-// A site may keep its pictures from other sites (Cross-Origin-Resource-Policy: same-site, as leebutterman.com sends), which
-// leaves a feed's item without them. Only the pictures a feed's items carry are let through; mail's, and anything else, keep it.
-function showPicturesOfFeeds() {
+// A site may keep its pictures from other sites (Cross-Origin-Resource-Policy, as claude.ai sends on its mail's logo),
+// which leaves a box where a mail's or a feed's picture belongs. A picture loads only once images are on, in a frame
+// without scripts, so the window shows it wherever it came from, as Gmail's proxy does.
+function showPictures() {
   const policy = ([name]) => name.toLowerCase() === 'cross-origin-resource-policy'
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const headers = Object.entries(details.responseHeaders ?? {})
-    if (details.resourceType !== 'image' || !headers.some(policy) || !isPicture(details.url)) return callback({ responseHeaders: details.responseHeaders })
+    if (details.resourceType !== 'image' || !headers.some(policy)) return callback({ responseHeaders: details.responseHeaders })
     callback({ responseHeaders: Object.fromEntries(headers.filter((header) => !policy(header))) })
   })
 }

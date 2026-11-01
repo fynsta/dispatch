@@ -177,9 +177,6 @@ vi.mock('../desktop/icons.js', () => ({
 // The accounts, whose number says whether a notification names the one its mail came to.
 fake.accounts = [{ id: 'a' }]
 vi.mock('../server/accounts/accounts.js', async (original) => ({ ...(await original()), listAccounts: () => fake.accounts }))
-// The pictures of feed items, which a test says: by default none.
-fake.feedPictures = new Set()
-vi.mock('../server/feeds/feeds.js', () => ({ isPicture: (url) => fake.feedPictures.has(url) }))
 // electron-updater, which looks at the real app's files as it loads.
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },

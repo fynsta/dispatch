@@ -836,15 +836,6 @@ function fetchArticle(row) {
   return fetching.get(row.uid)
 }
 
-/** Whether `url` is a picture of an item, in what its feed sent or in its article, as the window asks before it shows one a site keeps from other sites. */
-export function isPicture(url) {
-  if (!db) return false
-  // As an attribute's whole value, written with its & as it is or as &amp;.
-  const needles = [url, url.replace(/&/g, '&amp;')].flatMap((address) => [`"${address}"`, `'${address}'`])
-  const found = db.prepare(`SELECT 1 FROM items WHERE ${needles.map((_, i) => `instr(html, ?${i + 1}) > 0 OR instr(article, ?${i + 1}) > 0`).join(' OR ')} LIMIT 1`)
-  return Boolean(found.get(...needles))
-}
-
 /** Sets `seen` or `starred` on items; an item read is kept from `now`, unless it was read already. */
 export function setFlag(uids, flag, value, now = new Date()) {
   const column = { seen: 'seen', starred: 'starred' }[flag]
