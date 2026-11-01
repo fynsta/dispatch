@@ -1,0 +1,7 @@
+{
+  "subject": "Ihr ÖBB Ticket: Linz Hbf – Innsbruck Hbf",
+  "sent": "2027-03-03T19:22:05.000Z",
+  "trains": [
+    { "line":"RJX 160", "from": { "name": "Linz Hbf", "platform": "8", "city": "Linz", "country": "AT", "timeZone": "Europe/Vienna" }, "to": { "name": "Innsbruck Hbf", "platform": "4", "city": "Innsbruck", "country": "AT", "timeZone": "Europe/Vienna" }, "departs": "2027-03-26T08:25", "arrives": "2027-03-26T10:52", "coach": "31", "seat": "18", "reference": "5M9TD3WB" }
+  ]
+}

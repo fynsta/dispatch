@@ -1,7 +1,7 @@
+import { A_PHONE, A_REFERENCE, linked, plain, short, valueAfter } from './bookings.js'
 import { datesIn, linesOf, timesOn } from './itineraries.js'
-import { first, itemsOf, wall } from './markup.js'
+import { addressOf, first, itemsOf, wall } from './markup.js'
 import { languagesOf, patternsFor, wordsFor } from './languages.js'
-import { fold } from '../fold.js'
 
 /*
  * The hotel stays a message books, to show as Gmail does in a card: from the schema.org markup hotels and agencies hide
@@ -13,7 +13,6 @@ import { fold } from '../fold.js'
  * Times are the hotel's clock: '2026-12-03T16:00', from when one may check in and by when one must leave, or the day alone.
  */
 
-const LONGEST = 120
 // The most nights a stay is taken to be, as a day misread could make one of a year.
 const NIGHTS = 90
 const DAY_MS = 86_400_000
@@ -30,30 +29,14 @@ export function hotelsOf({ html, text, subject, date }) {
   return stays.map(clean).filter(Boolean)
 }
 
-// How long before a mail came, and after, the stays it books may begin.
-const BEFORE = 3 * DAY_MS
-const AFTER = 400 * DAY_MS
-
 /**
  * The stays a message books, each with its event in the user's calendars where there is one (`event`), as Gmail puts them
- * there: `eventsFor(from, to)` gives the stays' events that start between `from` and `to` (see calendars.stayEvents). An
- * event is a stay's that starts on its day in, at a hotel by its name, as Gmail and the mail may name it more or less in full.
+ * there: `eventsFor(from, to, stays)` gives the stays' events that start between `from` and `to` (see calendars.stayEvents).
+ * An event is a stay's that starts on its day in, at a hotel by its name, as Gmail and the mail may name it more or less in
+ * full.
  */
 export function hotelsIn({ html, text, subject, date }, eventsFor = () => []) {
-  const stays = hotelsOf({ html, text, subject, date })
-  if (!stays.length) return stays
-  const sent = date ? Date.parse(date) : Date.now()
-  const events = eventsFor(sent - BEFORE, sent + AFTER, stays)
-  return stays.map((stay) => {
-    const matches = events.filter((e) => matchesStay(stay, e.name, e.event))
-    const found = matches.length === 1 ? matches[0] : null
-    return found
-      ? {
-          ...stay,
-          event: { id: found.event.id, start: found.event.start, end: found.event.end, summary: found.event.summary },
-        }
-      : stay
-  })
+  return linked(hotelsOf({ html, text, subject, date }), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }
 
 /**
@@ -63,10 +46,6 @@ export function hotelsIn({ html, text, subject, date }, eventsFor = () => []) {
 export function matchesStay(stay, name, event, exactName = false) {
   const out = stay.checkOut.slice(0, 10)
   const after = new Date(Date.parse(`${out}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
-  const plain = (value) =>
-    fold(value)
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
   const a = plain(stay.name)
   const b = plain(name)
   return (
@@ -115,13 +94,6 @@ function clean(stay) {
   }
 }
 
-const short = (value) => {
-  const text = String(value ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return text && text.length <= LONGEST ? text : ''
-}
-
 // --- Markup
 
 /** A LodgingReservation as a stay: Google's checkinDate and schema.org's checkinTime alike. */
@@ -143,30 +115,7 @@ const dayOrTime = (value) =>
     ? String(value).slice(0, 10)
     : value
 
-/**
- * A PostalAddress in one line, as a letter would give it: "Los Angeles, CA 90301" where it has a region, else
- * "8001 Zürich". The address as given where it is a line already.
- */
-function addressOf(address) {
-  if (!address || typeof address !== 'object') return address
-  const [street, city, region, code, country] = [
-    'streetAddress',
-    'addressLocality',
-    'addressRegion',
-    'postalCode',
-    'addressCountry',
-  ].map((k) => first(address[k]))
-  const place = region
-    ? [city, [region, code].filter(Boolean).join(' ')].filter(Boolean).join(', ')
-    : [code, city].filter(Boolean).join(' ')
-  return [street, place, typeof country === 'object' ? first(country?.name) : country].filter(Boolean).join(', ')
-}
-
 // --- Text
-
-// What a phone number and a booking's number look like.
-const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
-const A_REFERENCE = /^[A-Z0-9][A-Z0-9.\-]{3,23}$/i
 
 /**
  * The stay a mail's text books, or null where it gives no day in or out. Its hotel is '' where the text doesn't name it,
@@ -251,23 +200,6 @@ function timeSpan(line, languages) {
     .replace(/\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?/gi, '')
     .replace(new RegExp(wordsFor('timeSpan', languages).source, 'giu'), '')
   return /^[\s()\-–—]*$/.test(rest)
-}
-
-/**
- * The first value after a label that looks like one (`like`), on its line or alone on the line below; '' for none. Trip.com
- * gives the hotel's own confirmation number after its own: "Bestätigungsnummer des Hotels: …".
- */
-function valueAfter(lines, label, like = /./) {
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(label)
-    if (!m) continue
-    const rest = lines[i].slice(m[0].length).trim()
-    // A label alone on its line, or with its value: not a sentence that starts with the same word.
-    if (rest && rest.split(' ').length > 12) continue
-    const value = rest || lines[i + 1] || ''
-    if (like.test(value)) return value
-  }
-  return ''
 }
 
 function named(lines, subject, languages) {

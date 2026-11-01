@@ -18,8 +18,9 @@
 @import './styles/composer.css';
 @import './styles/palette.css';
 @import './styles/cards.css';
+@import './styles/mail-card.css';
 @import './styles/flights.css';
-@import './styles/hotels.css';
+@import './styles/booked.css';
 @import './styles/calendar.css';
 @import './styles/connections.css';
 @import './styles/ai.css';

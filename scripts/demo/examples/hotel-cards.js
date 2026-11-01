@@ -8,8 +8,8 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
       await sleep(200)
     }
   }
-  const card = () => $('.hotel-stays')
-  const lines = () => [...document.querySelectorAll('.hotel-stay-head, .hotel-stay-days, .hotel-stay-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
+  const card = () => $('.booked-cards')
+  const lines = () => [...document.querySelectorAll('.booked-head, .booked-row, .booked-foot')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
   const ahead = (days) => new Date(Date.now() + days * 86_400_000)
   const pad = (n) => String(n).padStart(2, '0')

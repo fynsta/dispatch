@@ -79,7 +79,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
 
     await click(row(/Maple Inn/))
     await until(() => button(/^Add to calendar$/))
-    seen.push(`stay: ${foot('.hotel-stay-foot')}`)
+    seen.push(`stay: ${foot('.booked-foot')}`)
     await pointAt(button(/^Add to calendar$/))
     await say('A hotel stay, all day from check-in to check-out', 2400)
     await click(button(/^Add to calendar$/))
@@ -90,7 +90,7 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     await say('A stay runs from check-in through check-out', 2600)
     await click(button(/Make event/))
     await until(() => !editor() && button(/Show in calendar/))
-    seen.push(`stay after: ${foot('.hotel-stay-foot')}`)
+    seen.push(`stay after: ${foot('.booked-foot')}`)
     await click(button(/Show in calendar/))
     await until(() => $('.calendar') && /Stay at Maple Inn/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Maple Inn[^\n]*/)[0]}`)

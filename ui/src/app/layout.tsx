@@ -360,6 +360,7 @@ function mainPane(scope: AppLayoutScope) {
               tasks={tasks.calendarTasks}
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
               onPerson={people.showPerson}
+              onOpenMail={tasks.openTaskMail}
             />
           ) : tasksOpen ? (
             <TasksView
@@ -567,6 +568,7 @@ function sidePanels(scope: AppLayoutScope) {
             onClose={() => setDayShown(null)}
             tasks={tasks.calendarTasks}
             onPerson={people.showPerson}
+            onOpenMail={tasks.openTaskMail}
           />
         )}
     </>

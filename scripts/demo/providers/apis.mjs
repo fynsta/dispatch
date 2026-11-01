@@ -155,6 +155,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
 
   // Google's events as changed in the demo, by ID: what a PATCH gave them, as Google keeps it.
   const patched = new Map()
+  // The events made in the demo, { calendar, event } as Google keeps them.
+  const made = []
   // An event's `files` ({ name, url, type }) are the Drive files it links to.
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
@@ -171,17 +173,34 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       console.log(`demo-calendar: ${email} changed ${decodeURIComponent(one[1])}: ${JSON.stringify(body)}`)
       return answer({ id: decodeURIComponent(one[1]) })
     }
+    if (one && init?.method === 'DELETE') {
+      patched.set(decodeURIComponent(one[1]), { ...patched.get(decodeURIComponent(one[1])), status: 'cancelled' })
+      console.log(`demo-calendar: ${email} deleted ${decodeURIComponent(one[1])}`)
+      return new Response(null, { status: 204 })
+    }
     const found = path.match(/^calendars\/([^/]+)\/events$/)
     if (!found) return
-    const calendar = calendarsOf(email).find((c) => c.id === decodeURIComponent(found[1]))
+    const calendarId = decodeURIComponent(found[1])
+    if (init?.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      const id = `made${made.length}`
+      made.push({ calendar: calendarId, event: { ...body, id, iCalUID: `${id}@google.com`, status: 'confirmed', organizer: { email, self: true } } })
+      patched.set(id, {})
+      console.log(`demo-calendar: ${email} made ${id}: ${JSON.stringify(body)}`)
+      return answer({ id, iCalUID: `${id}@google.com` })
+    }
+    const calendar = calendarsOf(email).find((c) => c.id === calendarId)
     const items = (calendar?.events ?? []).map((e, i) => {
       const id = `${calendar.id.split('@')[0]}-e${i}`
       const attachments = (e.files ?? []).map((f) => ({ fileUrl: f.url, title: f.name, mimeType: f.type }))
-      return { id, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email }, attachments, ...patched.get(id) }
+      // `fromGmail`, one Gmail made from a mail, which says only what Google says of those to other apps.
+      const gmail = e.fromGmail && { eventType: 'fromGmail', description: 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar' }
+      return { id, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email }, attachments, ...gmail, ...patched.get(id) }
     })
-    // Since its token, the events changed in the demo.
+    items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
+    // Since its token, the events changed in the demo; at first, those not deleted.
     const since = url.searchParams.get('syncToken')
-    return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items, nextSyncToken: 'events' })
+    return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items.filter((e) => e.status !== 'cancelled'), nextSyncToken: 'events' })
   }
 
   async function people(url, init, email) {

@@ -118,6 +118,19 @@ export function repeatOf(rule) {
   return ruleOfParts({ FREQ: parts.FREQ, ...(interval > 1 && { INTERVAL: interval }), ...Object.fromEntries(kept.map((name) => [name, parts[name]])) })
 }
 
+/** A Message-ID as an RFC 2392 URL, the link a task or an event keeps to the mail it came from: mid: and the ID without its angle brackets, escaped as a URL's path is. */
+export const midOf = (messageId) => `mid:${encodeURIComponent(messageId.replace(/^<|>$/g, ''))}`
+
+/** The Message-ID, in angle brackets, a mid: URL names; null for any other. */
+export function messageOfMid(url) {
+  const mid = String(url ?? '').match(/^mid:([^/]+)/i)
+  try {
+    return mid ? `<${decodeURIComponent(mid[1])}>` : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * A VTODO as Dispatch reads it: its title and notes; when it is due, a day (YYYY-MM-DD) or an instant; when it was done,
  * or null; when to remind of it, an instant, or null; how it repeats (see repeatOf); whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
@@ -147,15 +160,7 @@ export function readTodo(todo, zones = []) {
       const name = l.params.FILENAME || l.params['X-FILENAME'] || 'file'
       return { id: fileId(name, l.value), name, type: l.params.FMTTYPE || 'application/octet-stream', content: l.value, size: Math.floor((l.value.length * 3) / 4) }
     })
-  const mid = text(todo, 'URL').match(/^mid:([^/]+)/i)
-  let messageId = null
-  if (mid) {
-    try {
-      messageId = `<${decodeURIComponent(mid[1])}>`
-    } catch {
-      messageId = null
-    }
-  }
+  const messageId = messageOfMid(text(todo, 'URL'))
   return {
     uid: text(todo, 'UID'),
     title: text(todo, 'SUMMARY'),

@@ -47,12 +47,12 @@ describe('the hotel stays a message books', () => {
 
   it('asks again as the calendars change, while a stay has no event, for the one Gmail put there since', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET hotels', () => [{ ...losAngeles, event }])
+    server.on('GET bookings', () => ({ hotels: [{ ...losAngeles, event }] }))
     const { rerender } = render(card([losAngeles], { onShowEvent: () => {} }))
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
     rerender(card([losAngeles], { version: 1, onShowEvent: () => {} }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
-    expect(server.requests('GET hotels')).toHaveLength(1)
+    expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
   it('adds a stay the calendar hasn’t, all day from the day in through the day out, as Gmail names it', () => {
@@ -63,7 +63,7 @@ describe('the hotel stays a message books', () => {
     expect(add).toHaveBeenCalledWith({
       summary: 'Stay at Maple Inn LAX',
       location: '480 North Alder Street Boulevard, Los Angeles, CA 90301',
-      description: 'Booking 3846190527\n+1 206-555-0173',
+      description: 'Maple Inn LAX\n480 North Alder Street Boulevard, Los Angeles, CA 90301\n+1 206-555-0173\n\nCheck-in: Thu, Dec 3, 2026 4:00 PM\nCheck-out: Fri, Dec 4, 2026 11:00 AM\nBooking 3846190527',
       start: '2026-12-03',
       end: '2026-12-05',
       allDay: true,

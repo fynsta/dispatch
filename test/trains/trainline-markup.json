@@ -1,0 +1,7 @@
+{
+  "subject": "Your Eurostar tickets for 19 Mar",
+  "sent": "2027-03-08T09:15:00.000Z",
+  "trains": [
+    { "line":"Eurostar 9116", "operator": "Eurostar", "from": { "name": "Brussels Midi", "city": "Brussels", "country": "BE", "timeZone": "Europe/Brussels" }, "to": { "name": "London St Pancras International", "city": "London", "country": "GB", "timeZone": "Europe/London" }, "departs": "2027-03-19T07:56", "arrives": "2027-03-19T08:58", "coach": "7", "seat": "34", "reference": "TL7M3K9" }
+  ]
+}

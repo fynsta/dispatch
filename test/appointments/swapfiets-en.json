@@ -1,0 +1,7 @@
+{
+  "subject": "Your appointment with Swapfiets",
+  "sent": "2027-03-01T08:00:00.000Z",
+  "appointments": [
+    { "name": "Swapfiets", "start": "2027-03-04T17:30", "address": "Oudegracht 245, 3511 NK Utrecht" }
+  ]
+}

@@ -1,7 +1,7 @@
 import { calendarChoices } from '../accounts/accounts.js'
 import * as mscal from './mscal.js'
-import { seriesZone } from './events.js'
-import { calendarOf, DAY, first, knownZone, readEvent, text } from './ical.js'
+import { FROM_GMAIL, seriesZone } from './events.js'
+import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
 import { current } from './writing.js'
@@ -200,5 +200,7 @@ export function event(id) {
     repeat: first(series, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
     url: text(occurrence.event, 'URL') || null,
     meeting: meetingLink(occurrence.event),
+    fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
+    mail: messageOfMid(text(occurrence.event, 'URL')),
   }
 }

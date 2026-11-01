@@ -415,6 +415,11 @@ export class FakeImapFlow extends EventEmitter {
     // Gmail finds a message by its Message-ID, as a task names the mail it came from.
     const id = query.gmraw?.match(/^rfc822msgid:<?([^>\s]+)>?$/i)?.[1]
     if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id
+    // Of Gmail's words, those OR joins, "phrases", and the days after: and before: name, which every message here is within.
+    if (query.gmraw && / OR |\b(?:after|before):/.test(query.gmraw)) {
+      const either = query.gmraw.replace(/\b(?:after|before):\S+/g, '').split(/\s+OR\s+/).map((w) => w.trim().replace(/^"|"$/g, '')).filter(Boolean)
+      return either.some((w) => m.source.toString().toLowerCase().includes(w.toLowerCase()))
+    }
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
     if (query.threadId) return m.threadId === query.threadId
     if (query.emailId) return m.emailId === query.emailId

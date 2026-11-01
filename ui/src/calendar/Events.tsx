@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { call, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Rsvp, type Which as Occurrences } from '../api'
+import { call, type Account, type Booking, type CalendarEvent,type CalendarInfo, type EventDraft, type Rsvp, type Which as Occurrences } from '../api'
 import { dayKey, type Occurrence } from './calendar'
 import { Confirm } from '../components/Confirm'
 import { locale, phrase, t } from '../i18n'
@@ -7,6 +7,9 @@ import { shown } from '../keys'
 import { EventEditor } from './EventEditor'
 import { defaultCalendar, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
+import { flightText } from '../mail/Flights'
+import { stayText } from '../mail/Hotels'
+import { appointmentText, tableText, ticketText, trainText } from '../mail/Bookings'
 
 /*
  * Making and changing events: a line that reads what it is given ("Lunch with Anna tomorrow 12:30 at Café Rosa"), the
@@ -14,6 +17,29 @@ import { QuickEvent } from './QuickEvent'
  * to this one, this one and those after it, or all of them. `useEventActions` holds the dialogs, for the calendar, the
  * day beside the mail and the palette to share.
  */
+
+/** What an event of a booking says, as "Add to calendar" on the card above its mail writes it; '' where it isn't known. */
+export function bookingText(booking: Booking) {
+  switch (booking.kind) {
+    case 'flights':
+      return flightText(booking.booked)
+    case 'hotels':
+      return stayText(booking.booked)
+    case 'trains':
+      return trainText(booking.booked)
+    case 'restaurants':
+      return tableText(booking.booked)
+    case 'tickets':
+      return ticketText(booking.booked)
+    case 'appointments':
+      return appointmentText(booking.booked)
+    default:
+      return ''
+  }
+}
+
+/** An event as opened to change or copy it, with the mail that booked it where one did. */
+type Opened = CalendarEvent & { booked?: Booking }
 
 // The type of the dialog below, which shares its name.
 export type Which = Occurrences
@@ -102,7 +128,7 @@ export function Which({
 
 type Dialog =
   | { name: 'quick' }
-  | { name: 'editor'; event: CalendarEvent | null; draft: (Partial<EventDraft> & { calendar?: string }) | null }
+  | { name: 'editor'; event: CalendarEvent | null; draft: (Partial<EventDraft> & { calendar?: string }) | null; replaces?: CalendarEvent }
   | { name: 'which'; title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
@@ -159,9 +185,10 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
 
   /**
    * A copy of an event as a new one's draft: what it says, how long it lasts and when it reminds; its guests only when it is
-   * one's own, since a copy of an invitation invites nobody. It goes in the event's calendar while that can have events.
+   * one's own, since a copy of an invitation invites nobody. It goes in the event's calendar while that can have events,
+   * and links to the mail that booked it.
    */
-  const copyOf = (event: CalendarEvent): Partial<EventDraft> & { calendar?: string } => ({
+  const copyOf = (event: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
     summary: event.summary,
     location: event.location,
@@ -173,9 +200,16 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
     ...(event.endTimeZone && { endTimeZone: event.endTimeZone }),
     guests: event.mine ? event.attendees.filter((a) => a.address !== event.organizer?.address) : [],
     ...(event.reminders && { reminders: event.reminders }),
+    ...(event.booked && { mail: { messageId: event.booked.mail.messageId, subject: event.booked.mail.subject } }),
   })
   const organizerOf = (event: CalendarEvent) => event.organizer?.name || event.organizer?.address || t('its organizer')
-  const opened = (id: string) => call('GET /api/event', { id })
+  // An event with the mail that booked it; one that says nothing says what that mail does, as Gmail's own say only that Google hides it.
+  const opened = (id: string): Promise<Opened> =>
+    call('GET /api/event', { id }).then((event) =>
+      call('GET /api/event/booking', { id })
+        .then((booked) => (booked ? { ...event, booked, description: event.description || bookingText(booked) } : event))
+        .catch(() => event),
+    )
 
   const actions: EventActions = {
     create: (draft, editor) => {
@@ -184,13 +218,16 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       setDialog(editor || draft ? { name: 'editor', event: null, draft: draft ?? null } : { name: 'quick' })
     },
     edit: (id) =>
-      call('GET /api/event', { id })
+      opened(id)
         .then((event) =>
           !event.writable
             ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
             : !event.mine
               ? notify(shown(t('Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.', { organizer: organizerOf(event), event: named(event) })))
-              : setDialog({ name: 'editor', event, draft: null }),
+              : // Google lets no other app change what Gmail made: it is changed as an event of one's own in its place.
+                event.fromGmail
+                ? setDialog({ name: 'editor', event: null, draft: copyOf(event), replaces: event })
+                : setDialog({ name: 'editor', event, draft: null }),
         )
         .catch(failed(t('The event could not be opened'))),
     remove: (o, how) =>
@@ -269,9 +306,17 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         calendars={calendars}
         accounts={accounts}
         onClose={close}
+        replacing={Boolean(dialog.replaces)}
         onSave={async (calendar, draft, patch) => {
           const event = dialog.event
-          if (!event) return make(calendar, draft)
+          const replaced = dialog.replaces
+          // A copy links to the mail its event came from, which the editor doesn't show.
+          const made = { ...draft, ...(dialog.draft?.mail && { mail: dialog.draft.mail }) }
+          if (replaced) {
+            await make(calendar, made)
+            return void call('DELETE /api/event', { id: replaced.id, which: 'all' }).catch(failed(t('The event Gmail made was not deleted')))
+          }
+          if (!event) return make(calendar, made)
           if (!Object.keys(patch).length) return
           const save = (w: Which) =>
             call('PATCH /api/event', { id: event.id, which: w, ...patch })

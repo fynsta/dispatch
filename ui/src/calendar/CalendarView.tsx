@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { call, type Account, type CalendarInfo, type Task } from '../api'
+import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -290,8 +290,10 @@ export const CalendarView = forwardRef<
     eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
     /** A guest of an event, shown in People. */
     onPerson?: (address: string) => void
+    /** The mail an event came from, opened. */
+    onOpenMail?: (mail: TaskMail) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash, onPerson }, ref) {
+>(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -579,7 +581,7 @@ export const CalendarView = forwardRef<
           )}
           {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} />}
+          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}

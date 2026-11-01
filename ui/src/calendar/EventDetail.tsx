@@ -1,12 +1,13 @@
-import { AlignLeft, Copy, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, type CalendarEvent } from '../api'
+import { call, type Booking, type CalendarEvent, type TaskMail } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
 import { FileLinks } from './EventFiles'
-import type { EventActions } from './Events'
+import { bookingText, type EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
 import { initialsOf } from '../../../server/colors.js'
 import { ContextMenu } from '../components/ContextMenu'
+import { MailCard } from '../components/MailCard'
 import { named } from '../components/Palette'
 import { HeadActions } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
@@ -36,13 +37,24 @@ export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tent
  * One occurrence in full, beside the calendar or in the day panel, what is done to it in the window's head where it has
  * one; a guest clicked shows in People.
  */
-export function EventDetail({ id, color, version, actions, onClose, onPerson }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void }) {
+export function EventDetail({ id, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The mail that booked it, as Gmail puts flights and stays in the calendar without what the mail says.
+  const [booking, setBooking] = useState<Booking | null>(null)
+  const mail = booking?.mail
   const key = useKey()
   useEffect(() => {
     setEvent(null)
     setError(null)
+    setBooking(null)
+    let current = true
+    call('GET /api/event/booking', { id })
+      .then((found) => current && setBooking(found))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
   }, [id])
   useEffect(() => {
     call('GET /api/event', { id })
@@ -54,7 +66,7 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson }: 
   const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address) ?? []
   const going = guests.filter((a) => a.status === 'accepted').length
   // The link given on a Join line is the Join button already.
-  const notes = (event?.description ?? '')
+  const notes = (event?.description || (booking ? bookingText(booking) : ''))
     .split(/\r?\n/)
     .filter((line) => !(event?.meeting && line.trim() === `Join: ${event.meeting}`))
     .join('\n')
@@ -178,6 +190,16 @@ export function EventDetail({ id, color, version, actions, onClose, onPerson }: 
                 </dt>
                 <dd>
                   <FileLinks files={event.files} />
+                </dd>
+              </div>
+            )}
+            {mail && onOpenMail && (
+              <div>
+                <dt aria-label={t('From the conversation')}>
+                  <Mail size={15} />
+                </dt>
+                <dd>
+                  <MailCard mail={mail} onOpen={onOpenMail} />
                 </dd>
               </div>
             )}

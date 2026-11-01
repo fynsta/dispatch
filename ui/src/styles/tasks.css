@@ -512,45 +512,6 @@
   font: inherit;
 }
 
-/* The conversation a task came from, as a card that opens it. */
-.task-mail {
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px var(--s3);
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  text-align: left;
-}
-
-.task-mail:hover {
-  background: var(--hover);
-}
-
-.task-mail > svg,
-.task-mail > .avatar {
-  grid-row: 1 / 3;
-  color: var(--accent);
-}
-
-.task-mail strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.task-mail time {
-  font-size: var(--text-sm);
-  color: var(--faint);
-}
-
-.task-mail .muted {
-  grid-column: 2 / -1;
-  font-size: var(--text-sm);
-}
-
 /* Whom it is from, in People, below the card. */
 .task-person {
   margin-top: var(--s2);

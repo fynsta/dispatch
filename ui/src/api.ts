@@ -22,16 +22,19 @@ export type {
   TranslateRequest,
   WriteRequest,
 } from '../../server/api/ai.js'
-export type { CalendarEvent, CalendarInfo, EventDraft, EventFile, FreeBusy, Invite, Occurrence, Rsvp, Span, Which } from '../../server/api/calendar.js'
+export type { Booking, CalendarEvent, CalendarInfo, EventDraft, EventFile, FreeBusy, Invite, Occurrence, Rsvp, Span, Which } from '../../server/api/calendar.js'
 export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Template, TemplateInfo } from '../../server/api/compose.js'
 export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
 export type { Feed, Imported } from '../../server/api/feeds.js'
 export type { Reminder, Scheduled } from '../../server/api/later.js'
 export type { BookingChanges, BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'
 export type {
+  Appointment,
   Audience,
   AutoReply,
   AutoReplyState,
+  Booked,
+  BookedEvent,
   Bounce,
   Cursor,
   DraftReply,
@@ -52,7 +55,10 @@ export type {
   Page,
   Person,
   Receipt,
+  Restaurant,
   Summary,
+  Ticket,
+  Train,
 } from '../../server/api/mail.js'
 export type { AccountContacts, AddressBook, Contact, ContactGroup, Correspondent, DirectoryPerson, GroupAddress, GroupPlace, NewAddressBook, PersonFile, PersonInfo } from '../../server/api/people.js'
 export type { Appearance, FeedClick, Notifications, SavedSearch, Settings, SettingsImported, Sizes, Snippet } from '../../server/api/settings.js'

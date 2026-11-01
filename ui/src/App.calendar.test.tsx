@@ -669,6 +669,38 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', summary: 'Dentist, Dr. Weber' } }]))
   })
 
+  it('edits an event Gmail made as one’s own in its place, saying what its booking mail does', async () => {
+    const server = withHome()
+    const id = 'Dentist@' + at(0, 16)
+    server.eventDetails[id] = { fromGmail: true }
+    const stay = { name: 'Grand Fortune Hotel', address: '10F., No. 6-1 Sakura Street, 250-0311 Hakone', phone: '+81 3 5550 1234', checkIn: '2026-11-18T15:00', checkOut: '2026-11-20T11:00', reference: '5817132440' }
+    server.bookings[id] = { mail: { messageId: '<stay@agoda>', accountId: 'a1', subject: 'Your booking is confirmed', from: 'Agoda', date: '2026-10-01T08:00:00.000Z' }, kind: 'hotels', booked: stay }
+    await start(server)
+    await openAgenda()
+    pick('Dentist')
+    press('e')
+    const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    expect(editor).toHaveTextContent('Saving makes it an event of your own in place of the one Gmail made.')
+    expect(within(editor).getByRole('textbox', { name: 'Notes' })).toHaveValue(
+      'Grand Fortune Hotel\n10F., No. 6-1 Sakura Street, 250-0311 Hakone\n+81 3 5550 1234\n\nCheck-in: Wed, Nov 18, 2026 3:00 PM\nCheck-out: Fri, Nov 20, 2026 11:00 AM\nBooking 5817132440',
+    )
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: 'Dentist, Dr. Weber' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() =>
+      expect(server.changed).toEqual([
+        {
+          made: expect.objectContaining({
+            calendar: 'c2',
+            summary: 'Dentist, Dr. Weber',
+            description: expect.stringContaining('Booking 5817132440'),
+            mail: { messageId: '<stay@agoda>', subject: 'Your booking is confirmed' },
+          }),
+        },
+        { deleted: id, which: 'all' },
+      ]),
+    )
+  })
+
   it('makes a repeating event from one line, and in the editor with how often and until when', async () => {
     const server = await start(withHome())
     press('b')

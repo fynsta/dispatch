@@ -86,7 +86,7 @@ export type Flight = {
   reference?: string
   seat?: string
   /** Its event in the user's calendars, as Gmail puts flights there. */
-  event?: { id: string; start: string; end: string; summary: string }
+  event?: BookedEvent
 }
 /**
  * A hotel stay a message books. Its times are the hotel's clock: from when one may check in and by when one must check
@@ -101,8 +101,71 @@ export type Hotel = {
   phone?: string
   reference?: string
   /** Its event in the user's calendars, as Gmail puts stays there. */
-  event?: { id: string; start: string; end: string; summary: string }
+  event?: BookedEvent
 }
+/** The event in the user's calendars of what a message books, as Gmail puts bookings there. */
+export type BookedEvent = { id: string; start: string; end: string; summary: string }
+/**
+ * A train journey a message books, a leg each where it changes trains. Its times are the clock at its stations, as
+ * operators give them: '2026-11-13T10:13'.
+ */
+export type Train = {
+  /** The train as its operator names it, "ICE 599", and the operator, where the mail gives them. */
+  train?: string
+  operator?: string
+  /** The stations, by name as the mail gives them, "Frankfurt(Main)Hbf", each with its platform where it is given. */
+  from: { name: string; platform?: string }
+  to: { name: string; platform?: string }
+  departs: string
+  arrives?: string
+  /** Where one sits, and the booking's number, where the mail gives them. */
+  coach?: string
+  seat?: string
+  reference?: string
+  event?: BookedEvent
+}
+/** A table a message books at a restaurant, for `party` people, at `start` by the restaurant's clock: '2026-11-14T19:30'. */
+export type Restaurant = {
+  name: string
+  start: string
+  end?: string
+  party?: number
+  address?: string
+  phone?: string
+  reference?: string
+  event?: BookedEvent
+}
+/**
+ * A ticket a message books to a game, a concert or the like, at `start` by the clock where it is: '2026-11-15T13:25', or
+ * its day alone.
+ */
+export type Ticket = {
+  name: string
+  start: string
+  end?: string
+  /** Where it is, by name and address. */
+  venue?: string
+  address?: string
+  /** Where one sits, as the ticket gives it: its section or block, row and seats ("5, 6"). */
+  section?: string
+  row?: string
+  seats?: string
+  phone?: string
+  reference?: string
+  event?: BookedEvent
+}
+/** An appointment a message books, with whom (`name`), at `start` by the clock where it is: '2026-11-12T17:30'. */
+export type Appointment = {
+  name: string
+  start: string
+  end?: string
+  address?: string
+  phone?: string
+  reference?: string
+  event?: BookedEvent
+}
+/** What a message books, by kind: each as the Message gives them, [] for none. */
+export type Booked = { [K in 'flights' | 'hotels' | 'trains' | 'restaurants' | 'tickets' | 'appointments']: NonNullable<Message[K]> }
 export type Message = {
   subject: string
   from: Person
@@ -164,6 +227,16 @@ export type Message = {
   flights?: Flight[]
   /** The hotel stays it books (see server/mail/hotels.js). */
   hotels?: Hotel[]
+  /** The trains it books (see server/mail/trains.js), and the tables, tickets and appointments (reservations.js). */
+  trains?: Train[]
+  restaurants?: Restaurant[]
+  tickets?: Ticket[]
+  appointments?: Appointment[]
+  /**
+   * Until when Gmail may still put what it books in the calendar, for mail of a Google account that came a few minutes
+   * ago: adding it before then may add it twice.
+   */
+  gmailAdds?: string
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
 }
@@ -277,10 +350,8 @@ export type Routes = {
   'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string; whole?: string }; answer: Message }
   // Null where the copy of mail hasn't it.
   'GET /api/where': { query: { messageId: string; account?: string }; answer: { accountId: string; folder: string; inbox: boolean; date: string } | null }
-  // A message's flights again, as the calendars change.
-  'GET /api/flights': { query: { account: string; folder: string; uid: string }; answer: Flight[] }
-  // A message's hotel stays again, likewise.
-  'GET /api/hotels': { query: { account: string; folder: string; uid: string }; answer: Hotel[] }
+  // What a message books again, as the calendars change.
+  'GET /api/bookings': { query: { account: string; folder: string; uid: string }; answer: Booked }
   // Refused where it asks for none.
   'POST /api/receipt': { body: { accountId: string; folder: string; uid: number; send: boolean; automatically?: boolean }; answer: { sent: boolean } }
   // `sizes` by each conversation's `key`, for those the copy has whole.

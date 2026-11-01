@@ -1,4 +1,4 @@
-import { AlignLeft, Bell, ChevronDown, Clock, MapPin, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, CalendarEvent, CalendarInfo, EventDraft } from '../api'
 import { AddressInput } from '../compose/AddressInput'
@@ -77,9 +77,12 @@ export function EventEditor({
   accounts,
   onSave,
   onClose,
+  replacing = false,
 }: {
   event: CalendarEvent | null
   draft: (Partial<EventDraft> & { calendar?: string }) | null
+  /** Whether saving makes the draft in place of an event Gmail made, which Google lets no other app change. */
+  replacing?: boolean
   calendars: CalendarInfo[]
   accounts: Account[]
   onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<void>
@@ -180,7 +183,7 @@ export function EventEditor({
       as="form"
       high
       className="sheet event-editor"
-      label={event ? t('Edit event') : t('New event')}
+      label={event || replacing ? t('Edit event') : t('New event')}
       style={{ '--event': colorOf(calendar, accounts) } as CSSProperties}
       onClose={onClose}
       onKeyDown={onKeyDown}
@@ -188,7 +191,7 @@ export function EventEditor({
       {...files.drop}
     >
       <div className="event-editor-head">
-        <span className="event-editor-kind">{event ? t('Edit event') : t('New event')}</span>
+        <span className="event-editor-kind">{event || replacing ? t('Edit event') : t('New event')}</span>
         <label className="event-calendar-pick" title={t('Calendar')}>
           <span className="dot" />
           <select aria-label={t('Calendar')} value={fields.calendar} disabled={Boolean(event)} onChange={(e) => set('calendar', e.target.value)}>
@@ -201,6 +204,11 @@ export function EventEditor({
           {!event && <ChevronDown size={13} />}
         </label>
       </div>
+      {replacing && (
+        <p className="small event-editor-replacing" role="note">
+          <CircleAlert size={14} /> {t('Saving makes it an event of your own in place of the one Gmail made.')}
+        </p>
+      )}
       <input ref={title} className="event-title-input" aria-label={t('Title')} placeholder={t('Add a title')} value={fields.summary} onChange={(e) => set('summary', e.target.value)} />
 
       {row(
@@ -338,7 +346,7 @@ export function EventEditor({
           {t('Cancel')} <kbd>Esc</kbd>
         </button>
         <button type="submit" className="primary" disabled={busy || files.uploading}>
-          {busy ? <span className="spinner inline" /> : event ? t('Save') : t('Make event')} <kbd>{shown('⌘↵')}</kbd>
+          {busy ? <span className="spinner inline" /> : event || replacing ? t('Save') : t('Make event')} <kbd>{shown('⌘↵')}</kbd>
         </button>
       </div>
     </Dialog>

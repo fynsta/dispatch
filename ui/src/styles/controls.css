@@ -924,3 +924,16 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* What saving does to an event Gmail made, under the editor's head: a warning, as Gmail's goes. */
+.event-editor .event-editor-replacing {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+}
+
+.event-editor .event-editor-replacing svg {
+  flex: none;
+  color: var(--danger);
+}

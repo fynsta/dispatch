@@ -1,0 +1,7 @@
+{
+  "subject": "You Got Tickets To Seattle Seahawks vs. Denver Broncos",
+  "sent": "2026-12-02T18:11:00.000Z",
+  "tickets": [
+    { "name": "Seattle Seahawks vs. Denver Broncos", "start": "2027-01-03T13:25", "venue": "Lumen Field", "address": "800 Occidental Ave S, Seattle, WA 98134, US", "section": "134", "row": "7", "seats": "11, 12", "reference": "52-71694/SE9" }
+  ]
+}

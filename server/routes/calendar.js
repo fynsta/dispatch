@@ -13,7 +13,8 @@ import * as smtp from '../mail/send.js'
 import { inviteOf, meetingAsk, meetingIn } from '../mail/sources.js'
 import * as tasks from '../tasks/tasks.js'
 import { t } from '../words.js'
-import { isTime, misfit, shown } from './shared.js'
+import { isTime, misfit, shown, writtenTo } from './shared.js'
+import { bookingOf } from '../mail/booked.js'
 
 /**
  * Calendars and events: showing, making and changing them, answering invitations.
@@ -209,6 +210,8 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
     if (!event) return res.status(404).json({ error: t('That event is no longer in the calendar.') })
     res.json(event)
   })
+
+  app.get('/api/event/booking',async (req, res) => res.json(await bookingOf(String(req.query.id), writtenTo)))
 
   // The meeting a mail is about (see meetingIn): { invite, calendars }, `calendars` whether the account's calendars are
   // shown, so that one called off and not in them can say so.

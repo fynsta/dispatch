@@ -39,4 +39,5 @@ export default {
   Decline: 'Absagen',
   'The event was not copied': 'Das Ereignis wurde nicht kopiert',
   'its organizer': 'der Organisator',
+  'The event Gmail made was not deleted': 'Das von Gmail angelegte Ereignis wurde nicht gelöscht',
 } satisfies Record<string, string>

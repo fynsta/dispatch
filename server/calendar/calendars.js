@@ -20,6 +20,7 @@ import { event } from './reading.js'
 import { onChange as onReach } from '../mail/reach.js'
 import * as scheduler from '../scheduler.js'
 import { languagesOf, patternsFor } from '../mail/languages.js'
+import { sameName } from '../mail/bookings.js'
 import { matchesStay } from '../mail/hotels.js'
 
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
@@ -45,8 +46,8 @@ export { answerOf, event, meetingLink, search } from './reading.js'
 // 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
 // the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
 // without summer time; 8 for every reminder an event has, where only the first was kept. 9 only adds `waiting`, which a
-// file of 8 may have already.
-const VERSION = 9
+// file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say.
+const VERSION = 10
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -628,6 +629,8 @@ async function discover(source) {
 }
 
 let timer = null
+// Until when (ms) each account's calendars are fetched every round, by account (see hurry).
+const hurried = new Map()
 // Stops hearing of accounts' servers coming back (see start).
 let unheard = () => {}
 
@@ -643,7 +646,7 @@ export function start(onChange) {
       let changed = false
       if (Date.now() - listed > LONGEST / 4) ((changed = await discover()), (listed = Date.now()))
       for (const calendar of data().prepare('SELECT id, source, checked, failures FROM calendars').all()) {
-        const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
+        const every = hurried.get(calendar.source) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
         const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
         if (waitsIn(calendar.id) || !calendar.checked || Date.parse(calendar.checked) + wait <= Date.now())
           changed = (await refresh(calendar.id)) || changed
@@ -664,6 +667,15 @@ export function start(onChange) {
     for (const { id } of data().prepare('SELECT id FROM calendars WHERE source = ?').all(accountId))
       if (waitsIn(id)) retry(id)
   })
+}
+
+/**
+ * Fetches an account's calendars each minute rather than every five, until `until` (ms): while a booking waits for the event
+ * Gmail makes of it, so that it shows as soon as Gmail has.
+ */
+export function hurry(source, until) {
+  for (const [id, at] of hurried) if (at <= Date.now()) hurried.delete(id)
+  hurried.set(source, Math.max(hurried.get(source) ?? 0, until))
 }
 
 /**
@@ -803,9 +815,15 @@ export function flightEvents(numbers, from, to) {
   if (!numbers.length) return []
   const wanted = new Set(numbers)
   return titled('%(%)%', from, to).flatMap((row) => {
-    const m = row.summary.match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
-    return m && wanted.has(`${m[1]}${m[2]}`) ? [{ number: `${m[1]}${m[2]}`, event: shape(row) }] : []
+    const number = flightOf(row.summary)
+    return number && wanted.has(number.join('')) ? [{ number: number.join(''), event: shape(row) }] : []
   })
+}
+
+/** The airline and number of the flight an event's title names as Gmail titles them, ['QR', '96']; null for none. */
+export function flightOf(summary) {
+  const m = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
+  return m ? [m[1], m[2]] : null
 }
 
 /**
@@ -819,11 +837,43 @@ export function stayEvents(from, to, stays = []) {
     if (!event.allDay) return []
     // An exact hotel and date match needs no translated title prefix.
     if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event }]
-    const name = patternsFor('stay', languagesOf({ text: event.summary }))
-      .map((p) => event.summary.match(p)?.[1])
-      .find(Boolean)
-    return name ? [{ name: name.trim(), event }] : []
+    const name = stayOf(event.summary)
+    return name ? [{ name, event }] : []
   })
+}
+
+// What a title names as Gmail titles the bookings of each kind, by the words for it (vocabulary.js).
+const TITLES = { trains: 'trainTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
+
+/**
+ * The events in all calendars for the bookings of `kind` ('trains', 'restaurants', 'tickets', 'appointments'), starting
+ * from `from` to `to` (ms), as Gmail puts those of the mail it reads there, each with what its title names (see trainOf,
+ * tableOf and appointmentOf); for tickets, those titled by the name of one of `booked`, as Gmail titles a game or a concert
+ * by its own. Those called off are left out.
+ */
+export function bookedEvents(kind, from, to, booked = []) {
+  return titled('%', from, to).flatMap((row) => {
+    const event = shape(row)
+    const name = TITLES[kind] ? titledName(TITLES[kind], event.summary) : booked.some((b) => sameName(b.name, event.summary)) && event.summary
+    return name ? [{ name, event }] : []
+  })
+}
+
+/** The hotel an event's title names as Gmail titles stays, "Maple Inn" of "Stay at Maple Inn"; null for none. */
+export const stayOf = (summary) => titledName('stay', summary)
+/** The station a train goes to, as Gmail titles its event: "München Hbf" of "Train to München Hbf"; null for none. */
+export const trainOf = (summary) => titledName(TITLES.trains, summary)
+/** The restaurant of a table's event, "Bellavista" of "Reservation at Bellavista"; null for none. */
+export const tableOf = (summary) => titledName(TITLES.restaurants, summary)
+/** Whom an appointment is with, "Swapfiets" of "Appointment with Swapfiets"; null for none. */
+export const appointmentOf = (summary) => titledName(TITLES.appointments, summary)
+
+function titledName(feature, summary) {
+  const text = String(summary ?? '')
+  const name = patternsFor(feature, languagesOf({ text }))
+    .map((p) => text.match(p)?.[1])
+    .find(Boolean)
+  return name?.trim() || null
 }
 
 /**

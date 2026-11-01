@@ -4,6 +4,8 @@ import About from './de/About'
 import AddressBooks from './de/AddressBooks'
 import Availability from './de/Availability'
 import BookingSettings from './de/BookingSettings'
+import Booked from './de/Booked'
+import Bookings from './de/Bookings'
 import Bounce from './de/Bounce'
 import Code from './de/Code'
 import DatePicker from './de/DatePicker'
@@ -80,6 +82,8 @@ export const TABLES: Record<string, Record<string, string>> = {
   AddressBooks: AddressBooks,
   Availability: Availability,
   BookingSettings: BookingSettings,
+  Booked: Booked,
+  Bookings: Bookings,
   Bounce: Bounce,
   Code: Code,
   DatePicker: DatePicker,

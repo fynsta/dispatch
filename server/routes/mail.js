@@ -8,7 +8,7 @@ import * as mute from '../mail/mute.js'
 import * as outbox from '../mail/outbox.js'
 import * as schedule from '../mail/schedule.js'
 import * as smtp from '../mail/send.js'
-import { all as allSources, FEEDS, ownAddresses, restOf, sourceOf } from '../mail/sources.js'
+import { all as allSources, BOOKED, FEEDS, ownAddresses, restOf, sourceOf } from '../mail/sources.js'
 import { askedBy, receiptFor } from '../mail/receipts.js'
 import { inboxOf } from '../mail/splits.js'
 import * as sync from '../mail/sync.js'
@@ -206,16 +206,11 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
     res.json(found ? { accountId: found.accountId, ...found.at } : null)
   })
 
-  // The flights a message books, asked again once the calendars have changed, as Gmail puts them there after it comes.
-  app.get('/api/flights', async (req, res) => {
+  // What a message books, asked again once the calendars have changed, as Gmail puts its bookings there after it comes.
+  app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
-    res.json((await sourceOf(account).message(folder, uid, { peek: true, writtenTo })).flights ?? [])
-  })
-
-  // The hotel stays a message books, likewise.
-  app.get('/api/hotels', async (req, res) => {
-    const { account, folder, uid } = req.query
-    res.json((await sourceOf(account).message(folder, uid, { peek: true, writtenTo })).hotels ?? [])
+    const message = await sourceOf(account).message(folder, uid, { peek: true, writtenTo })
+    res.json(Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])))
   })
 
   // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address

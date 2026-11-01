@@ -196,6 +196,22 @@ describe('Google calendars', () => {
     expect(calendars.event(found.id).files).toEqual([{ name: "Menu; 'lunch'", url: 'https://drive.google.com/open?id=menu', type: 'application/pdf' }])
   })
 
+  it('leaves out the note Google gives other apps in place of what an event Gmail made says', async () => {
+    const note = 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar\n\nThis event was created from an email that you received in Gmail. https://mail.google.com/mail?extsrc=cal&plid=ACUX6DM'
+    events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', description: note }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(calendars.event(found.id)).toMatchObject({ summary: 'Flight to Lisbon', location: 'Café Rosa', description: '', fromGmail: true, mine: true })
+  })
+
+  it('changes no more of an event Gmail made than Google lets other apps: its reminders', async () => {
+    events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    await expect(calendars.change(found.id, { summary: 'Flight to Porto' })).rejects.toThrow('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.')
+    await expect(calendars.change(found.id, { reminders: [60] })).resolves.toBeTruthy()
+  })
+
   it('starts again from nothing when Google has forgotten its token', async () => {
     await calendars.refreshNow()
     gone.add('sync-1@me@gmail.com')
@@ -266,6 +282,16 @@ describe('writing to Google calendars', () => {
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },
       conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     })
+  })
+
+  it('links an event to the mail it was made from, as Gmail’s link to it, and reads the link back', async () => {
+    await gcal.create(account, calendar, { summary: 'Flight to Lisbon', start: iso(soon), end: iso(soon + HOUR), mail: { messageId: '<znqjix/1@qatar.com>', subject: 'Your booking' } })
+    const source = { title: 'Your booking', url: 'https://mail.google.com/mail/#search/rfc822msgid:znqjix%2F1%40qatar.com' }
+    expect(written[0].body.source).toEqual(source)
+    events['me@gmail.com'] = [{ ...lunch, source }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(calendars.event(found.id).mail).toBe('<znqjix/1@qatar.com>')
   })
 
   it('links an event to Drive’s files alone, as Google keeps them', async () => {

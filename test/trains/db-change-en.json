@@ -1,0 +1,8 @@
+{
+  "subject": "Your booking confirmation (Order 284915063771)",
+  "sent": "2027-03-02T17:03:40.000Z",
+  "trains": [
+    { "line":"ICE 615", "from": { "name": "Hannover Hbf", "platform": "9", "city": "Hannover", "country": "DE", "timeZone": "Europe/Berlin" }, "to": { "name": "Göttingen", "platform": "3", "city": "Göttingen", "country": "DE", "timeZone": "Europe/Berlin" }, "departs": "2027-03-26T10:58", "arrives": "2027-03-26T11:36", "coach": "12", "seat": "48", "reference": "284915063771" },
+    { "line":"IC 2142", "from": { "name": "Göttingen", "platform": "4", "city": "Göttingen", "country": "DE", "timeZone": "Europe/Berlin" }, "to": { "name": "Kassel-Wilhelmshöhe", "platform": "9", "city": "Kassel", "country": "DE", "timeZone": "Europe/Berlin" }, "departs": "2027-03-26T11:46", "arrives": "2027-03-26T12:44", "coach": "3", "seat": "26", "reference": "284915063771" }
+  ]
+}

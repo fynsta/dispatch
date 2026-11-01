@@ -1,0 +1,7 @@
+{
+  "subject": "Trenitalia - Purchase confirmation PNR J7P2WD",
+  "sent": "2027-03-01T12:30:00.000Z",
+  "trains": [
+    { "line":"Frecciarossa 9425", "from": { "name": "Napoli Centrale", "city": "Naples", "country": "IT", "timeZone": "Europe/Rome" }, "to": { "name": "Torino Porta Nuova", "city": "Turin", "country": "IT", "timeZone": "Europe/Rome" }, "departs": "2027-03-19T08:00", "arrives": "2027-03-19T11:10", "coach": "4", "seat": "12C", "reference": "J7P2WD" }
+  ]
+}

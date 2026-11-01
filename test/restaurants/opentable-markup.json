@@ -1,0 +1,7 @@
+{
+  "subject": "Reservation confirmed: Osteria Fiore, Saturday, March 13",
+  "sent": "2027-03-01T15:20:00.000Z",
+  "restaurants": [
+    { "name": "Osteria Fiore", "start": "2027-03-13T19:30", "party": 4, "address": "Rosenstraße 9, 50667 Köln, DE", "phone": "+49 221 5550 3392", "reference": "305917" }
+  ]
+}

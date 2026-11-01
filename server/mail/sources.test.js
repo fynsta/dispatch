@@ -11,7 +11,8 @@ import { saveAccount, setSecret, updateSettings } from '../accounts/accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
 import * as reach from './reach.js'
-import { filesOf, restOf, sourceOf } from './sources.js'
+import * as calendars from '../calendar/calendars.js'
+import { filesOf, gmailAddsUntil, restOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 
 vi.mock('imapflow', () => import('../../test/fake-imap.js'))
@@ -43,6 +44,23 @@ describe('a message sent on behalf of another address', () => {
     expect(behalf.by).toEqual({ name: 'Lena Vogel', address: 'lena@acme.de' })
     expect(herself.by).toBeUndefined()
     expect(plain.by).toBeUndefined()
+  })
+})
+
+describe('a booking Gmail may still put in the calendar', () => {
+  it('says so for a few minutes after a Google account’s mail comes, and fetches its calendars more often until then', () => {
+    const hurry = vi.spyOn(calendars, 'hurry').mockImplementation(() => {})
+    const google = { id: 'g1', kind: 'google' }
+    const came = new Date(Date.now() - 2 * 60_000)
+    const until = new Date(came.getTime() + 10 * 60_000).toISOString()
+    expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBe(until)
+    expect(hurry).toHaveBeenCalledWith('g1', Date.parse(until))
+    // Not once it has its event, nor for older mail, nor where nobody but the user puts bookings in the calendar.
+    expect(gmailAddsUntil(google, came, [{ name: 'Bellavista', event: {} }])).toBeNull()
+    expect(gmailAddsUntil(google, new Date(Date.now() - 11 * 60_000), [{ name: 'Bellavista' }])).toBeNull()
+    expect(gmailAddsUntil({ id: 'p1', kind: 'password' }, came, [{ name: 'Bellavista' }])).toBeNull()
+    expect(hurry).toHaveBeenCalledTimes(1)
+    hurry.mockRestore()
   })
 })
 

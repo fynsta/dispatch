@@ -10,6 +10,7 @@ import type { Command } from '../components/Palette'
 import { BounceCard } from './Bounce'
 import { FlightsCard } from './Flights'
 import { HotelsCard } from './Hotels'
+import { BookingsCard } from './Bookings'
 import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
@@ -313,6 +314,7 @@ export function MessageBody({
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />}
       {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />}
+      {!summary.draft && <BookingsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}

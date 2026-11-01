@@ -2,7 +2,8 @@ import { parseHTML } from 'linkedom'
 
 /*
  * The schema.org items senders hide in their HTML for Gmail to read, as JSON-LD or as microdata: a FlightReservation
- * (flights.js), a LodgingReservation (hotels.js). Microdata is given as JSON-LD would give it, so that both read alike.
+ * (flights.js), a LodgingReservation (hotels.js), a TrainReservation (trains.js), a table, a ticket or an
+ * appointment (reservations.js). Microdata is given as JSON-LD would give it, so that both read alike.
  */
 
 /** The items of a type `type` matches ('FlightReservation', with or without 'schema.org/' before it) in `html`. */
@@ -51,6 +52,25 @@ export function wall(value) {
   if (day.getUTCMonth() !== +mo - 1 || day.getUTCDate() !== +d) return null
   if (h == null) return `${y}-${mo}-${d}`
   return +h < 24 && +mi < 60 ? `${y}-${mo}-${d}T${h}:${mi}` : null
+}
+
+/**
+ * A PostalAddress in one line, as a letter would give it: "Los Angeles, CA 90301" where it has a region, else
+ * "8001 Zürich". The address as given where it is a line already.
+ */
+export function addressOf(address) {
+  if (!address || typeof address !== 'object') return address
+  const [street, city, region, code, country] = [
+    'streetAddress',
+    'addressLocality',
+    'addressRegion',
+    'postalCode',
+    'addressCountry',
+  ].map((k) => first(address[k]))
+  const place = region
+    ? [city, [region, code].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : [code, city].filter(Boolean).join(' ')
+  return [street, place, typeof country === 'object' ? first(country?.name) : country].filter(Boolean).join(', ')
 }
 
 /**

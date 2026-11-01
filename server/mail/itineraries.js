@@ -467,8 +467,17 @@ const clock = (m) => {
 /** The times a line names, as '16:00', '4:00 PM' being '16:00'. */
 export const timesOn = (line) => [...line.matchAll(TIME)].map((m) => clock(m))
 
-/** A message's text a cell, paragraph or line break to a line, without empty ones. */
+// The last message's lines, as each kind of booking reads them from the same message in turn (sources.js).
+let last = null
+
+/** A message's text a cell, paragraph or line break to a line, without empty ones; not to be changed, as it is shared. */
 export function linesOf(html, text) {
+  if (last && last.html === html && last.text === text) return last.lines
+  last = { html, text, lines: Object.freeze(splitLines(html, text)) }
+  return last.lines
+}
+
+function splitLines(html, text) {
   if (!html)
     return String(text ?? '')
       .split(/\r?\n/)

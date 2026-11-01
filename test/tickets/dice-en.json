@@ -1,0 +1,7 @@
+{
+  "subject": "Your tickets for Maple Harbour",
+  "sent": "2027-02-02T16:00:00.000Z",
+  "tickets": [
+    { "name": "Maple Harbour", "start": "2027-03-11T19:00", "venue": "The Roxwell, 85 Calder St, Chicago", "reference": "DC4096831" }
+  ]
+}

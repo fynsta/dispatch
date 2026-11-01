@@ -1,92 +1,57 @@
-import { call, type EventDraft, type Hotel, type Message, type Summary } from '../api'
+import type { EventDraft, Hotel, Message, Summary } from '../api'
 import { addDays, dayKey } from '../calendar/calendar'
-import { locale, t, tx } from '../i18n'
-import { mac } from '../platform'
-import { clock } from '../times'
-import { dayOf, useBooked } from './Flights'
-
-/** A time of a stay's, as the hotel's clock says it; '' for a day without one. */
-const at = (time: string) => (time.length > 10 ? clock(new Date(time)) : '')
+import { t, tx } from '../i18n'
+import { at, BookedCard, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
+import { useBooked } from './Flights'
 
 /** How many nights between the day in and the day out. */
 const nightsOf = (stay: Hotel) => Math.round((dayOf(stay.checkOut).getTime() - dayOf(stay.checkIn).getTime()) / 86_400_000)
 
-/** The day one checks in or out, with from or by when. */
-function End({ label, time, when, out }: { label: string; time: string; when: string; out?: boolean }) {
-  const day = dayOf(time)
-  return (
-    <span className={out ? 'hotel-stay-end hotel-stay-out' : 'hotel-stay-end'}>
-      <span className="hotel-stay-label">{label}</span>
-      <span className="hotel-stay-day">{day.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-      <span className="hotel-stay-time">{when}</span>
-    </span>
-  )
-}
+/** What an event of a stay says: the hotel, its days and the booking. */
+export const stayText = (stay: Hotel) =>
+  said([stay.name, stay.address, stay.phone], [`${t('Check-in')}: ${whenIn(stay.checkIn)}`, `${t('Check-out')}: ${whenIn(stay.checkOut)}`, stay.reference && t('Booking {codes}', { codes: stay.reference })])
 
 /** A stay's event, titled as Gmail titles them, which is how it is found again. */
 const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   summary: t('Stay at {hotel}', { hotel: stay.name }),
   location: stay.address ?? '',
-  description: [stay.reference && t('Booking {codes}', { codes: stay.reference }), stay.phone].filter(Boolean).join('\n'),
+  description: stayText(stay),
   start: stay.checkIn.slice(0, 10),
   end: dayKey(addDays(dayOf(stay.checkOut), 1)),
   allDay: true,
 })
 
 /** One stay: the hotel and where it is, the days in and out either side of how many nights, and the booking's number. */
-function Stay({ stay, onShowEvent, onAddEvent }: { stay: Hotel; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
+function Stay({ stay, gmailAdds, onShowEvent, onAddEvent }: { stay: Hotel; gmailAdds?: string; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
   const nights = nightsOf(stay)
-  const shown = stay.event && onShowEvent ? stay.event : null
-  const adds = !stay.event && onAddEvent
   return (
-    <div className="hotel-stay" aria-label={t('Stay at {hotel}', { hotel: stay.name })}>
-      <div className="hotel-stay-head">
-        <b>{stay.name}</b>
-        {stay.address && <span>{stay.address}</span>}
-      </div>
-      <div className="hotel-stay-days">
-        <End label={t('Check-in')} time={stay.checkIn} when={at(stay.checkIn) && t('from {time}', { time: at(stay.checkIn) })} />
-        <span className="hotel-stay-nights">{nights === 1 ? t('1 night') : t('{n} nights', { n: nights })}</span>
-        <End label={t('Check-out')} time={stay.checkOut} when={at(stay.checkOut) && t('by {time}', { time: at(stay.checkOut) })} out />
-      </div>
-      {(stay.reference || stay.phone || stay.address || shown || adds) && (
-        <div className="hotel-stay-foot">
-          <span>
-            {stay.reference && tx('Booking {codes}', { codes: <b key="codes">{stay.reference}</b> })}
-            {stay.reference && stay.phone && ' · '}
-            {stay.phone}
-          </span>
-          <span className="hotel-stay-actions">
-            {stay.address && (
-              <button type="button" className="ghost" title={mac ? t('Show in Maps') : t('Show on Google Maps')} onClick={() => call('POST /api/maps', { place: stay.address! }).catch(() => {})}>
-                {t('Directions')}
-              </button>
-            )}
-            {shown && (
-              <button className="ghost" onClick={() => onShowEvent!(shown.start, shown.id)}>
-                {t('Show in calendar')}
-              </button>
-            )}
-            {adds && (
-              <button type="button" className="ghost" onClick={() => adds(draftOf(stay))}>
-                {t('Add to calendar')}
-              </button>
-            )}
-          </span>
-        </div>
-      )}
-    </div>
+    <BookedCard
+      label={t('Stay at {hotel}', { hotel: stay.name })}
+      title={stay.name}
+      sub={stay.address}
+      details={[stay.reference && tx('Booking {codes}', { codes: <b key="codes">{stay.reference}</b> }), stay.phone].filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))}
+      address={stay.address}
+      event={stay.event}
+      draft={() => draftOf(stay)}
+      gmailAdds={gmailAdds}
+      onShowEvent={onShowEvent}
+      onAddEvent={onAddEvent}
+    >
+      <End label={t('Check-in')} main={dayIn(stay.checkIn)} sub={at(stay.checkIn) && t('from {time}', { time: at(stay.checkIn) })} />
+      <Between>{nights === 1 ? t('1 night') : t('{n} nights', { n: nights })}</Between>
+      <End label={t('Check-out')} main={dayIn(stay.checkOut)} sub={at(stay.checkOut) && t('by {time}', { time: at(stay.checkOut) })} out />
+    </BookedCard>
   )
 }
 
 /** The hotel stays a message books, a card each above it, as Gmail shows them, with Show in calendar for those it put there. */
 export function HotelsCard({ message, summary, version, onShowEvent, onAddEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
-  const hotels = useBooked('hotels', message, summary, version) as Hotel[]
+  const hotels = useBooked('hotels', message, summary, version)
   if (!hotels.length) return null
   return (
-    <section className="hotel-stays" aria-label={hotels.length === 1 ? t('Hotel') : t('{n} hotels', { n: hotels.length })}>
+    <section className="booked-cards" aria-label={hotels.length === 1 ? t('Hotel') : t('{n} hotels', { n: hotels.length })}>
       {hotels.map((stay) => (
-        <Stay key={`${stay.name}${stay.checkIn}`} stay={stay} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />
+        <Stay key={`${stay.name}${stay.checkIn}`} stay={stay} gmailAdds={message.gmailAdds} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />
       ))}
     </section>
   )

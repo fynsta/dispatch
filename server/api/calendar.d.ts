@@ -1,7 +1,8 @@
 // Calendar's routes (server/routes/calendar.js): calendars and events, showing, making and changing them, invitations.
 import type { Account } from './accounts.js'
-import type { Message, Person } from './mail.js'
+import type { Booked, Message, Person } from './mail.js'
 import type { App as AppOf } from './routes.js'
+import type { TaskMail } from './tasks.js'
 
 /**
  * A calendar shown: an account's (its `source` is the account's ID) or a subscription, whose `url` is its address. `color` is
@@ -26,6 +27,8 @@ export type Occurrence = {
   mine: boolean
 }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
+/** The mail that booked an event, with what of it the event is, by kind, where it was found by that. */
+export type Booking = { mail: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string
   calendar: string
@@ -39,6 +42,10 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   /** How the calendar's owner answered it, when invited; and whether it is their own, which they may change. */
   answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
   mine: boolean
+  /** Whether Gmail made it from a mail: Google lets other apps change only its reminders. */
+  fromGmail: boolean
+  /** The Message-ID of the mail it links to as the one it was made from, as a copy of Gmail's keeps it. */
+  mail: string | null
   /** Minutes before it starts that it reminds, each time, [] for never, or null for ten minutes before a timed one; the zone its times were given in. */
   reminders: number[] | null
   timeZone: string | null
@@ -67,6 +74,8 @@ export type EventDraft = {
   meeting?: boolean
   repeat?: string | null
   files?: EventFile[]
+  /** The mail it was made from, which it links to, as one made in place of an event Gmail made does. */
+  mail?: { messageId: string; subject: string | null }
 }
 /** A file an event links to, on Drive or OneDrive or elsewhere on the web; `type` its MIME type, where known. */
 export type EventFile = { name: string; url: string; type: string | null }
@@ -150,6 +159,8 @@ export type Routes = {
   // The places `q` may be the start of a name of, as lines to put in an event's place; none for under three letters.
   'GET /api/places': { query: { q: string }; answer: string[] }
   'GET /api/event': { query: { id: string }; answer: CalendarEvent }
+  // The mail that booked a flight's or a hotel stay's event (see booked.js); null where none did.
+  'GET /api/event/booking': { query: { id: string }; answer: Booking | null }
   // `calendars`: whether the account's calendars are shown.
   'GET /api/meeting': { query: { account: string } & NonNullable<Message['meeting']>; answer: { invite: Invite | null; calendars: boolean } }
   // Up to three free times, one a day, to propose in place of a meeting from `start` to `end`, its own time of day first.

@@ -1,0 +1,15 @@
+{
+  "subject": "Stornierungsbestätigung (Auftrag 615804392718)",
+  "sent": "2027-03-01T10:00:00.000Z",
+  "trains": [],
+  "cancelled": [
+    {
+      "line":"ICE 817",
+      "from": { "name": "Hamburg Hbf", "platform": "7", "city": "Hamburg", "country": "DE", "timeZone": "Europe/Berlin" },
+      "to": { "name": "Köln Hbf", "platform": "18", "city": "Köln", "country": "DE", "timeZone": "Europe/Berlin" },
+      "departs": "2027-03-19T10:13",
+      "arrives": "2027-03-19T13:29",
+      "reference": "615804392718"
+    }
+  ]
+}

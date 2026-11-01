@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react'
-import { call, type EventDraft, type Flight, type Message, type Summary } from '../api'
+import { call, type Booked, type EventDraft, type Flight, type Message, type Summary } from '../api'
 import { locale, t, tx } from '../i18n'
-import { clock } from '../times'
+import { AddToCalendar, at, dayOf, said, whenIn } from './Booked'
 
 /**
- * The flights or hotel stays a message books, asked again as the calendars change (`version`) while one has no event yet:
- * Gmail puts them in the calendar a little after the mail comes.
+ * What a message books of one kind, asked again as the calendars change (`version`) while one has no event yet: Gmail puts
+ * them in the calendar a little after the mail comes.
  */
-export function useBooked<K extends 'flights' | 'hotels'>(kind: K, message: Message, summary: Summary, version: number) {
-  type Booked = NonNullable<Message[K]>
-  const [booked, setBooked] = useState<Booked>((message[kind] ?? []) as Booked)
-  useEffect(() => setBooked((message[kind] ?? []) as Booked), [message])
+export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
+  const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
+  useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
   const waiting = booked.some((b) => !b.event)
   useEffect(() => {
     if (!version || !waiting) return
     let current = true
-    call(kind === 'flights' ? 'GET /api/flights' : 'GET /api/hotels', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
-      .then((found) => current && found.length && setBooked(found as Booked))
+    call('GET /api/bookings', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
+      .then((found) => current && found[kind]?.length && setBooked(found[kind]))
       .catch(() => {})
     return () => {
       current = false
@@ -28,14 +27,9 @@ export function useBooked<K extends 'flights' | 'hotels'>(kind: K, message: Mess
 /** Where a flight goes from or to, in words: its city, else its airport's name or code. */
 const city = (p: Flight['from']) => p.city ?? p.name ?? p.code ?? '?'
 
-/** A time of a flight's, as the clock at its airport says it; '' for a day without one. */
-const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
-
-/** How long between two times, as "5 h 40". */
-const length = (minutes: number) => (minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 }))
-
-/** A day by the clock of the place it is at, an airport or a hotel, '2026-12-09', in local time so its weekday and date are that day's. */
-export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
+/** How long between two times, as "5 h 40", or "45 min" for less than an hour. */
+export const length = (minutes: number) =>
+  minutes < 60 ? t('{n} min', { n: minutes }) : minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 })
 
 /** How many days after it leaves a flight lands, by the clocks at its airports: "+1" for the next day. */
 function later(flight: Flight) {
@@ -90,11 +84,21 @@ function Stub({ flight }: { flight: Flight }) {
   )
 }
 
+/** An airport in a line: "Zurich Airport (ZRH)". */
+const airport = (p: Flight['from']) => [p.name ?? city(p), p.code && p.code !== (p.name ?? city(p)) && `(${p.code})`].filter(Boolean).join(' ')
+
+/** What an event of a flight says: the flight, its airports and times, and the booking. */
+export const flightText = (flight: Flight) =>
+  said(
+    [[flight.name, `${flight.airline} ${flight.number}`].filter(Boolean).join(' '), `${airport(flight.from)} → ${airport(flight.to)}`],
+    [`${t('Departs')}: ${whenIn(flight.departs)}`, flight.arrives && `${t('Arrives')}: ${whenIn(flight.arrives)}`, flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })],
+  )
+
 /** A flight's event, titled as Gmail titles them, which is how it is found again. */
 const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
   summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
   location: [city(flight.from), flight.from.code].filter((p, k) => p && (k === 0 || p !== city(flight.from))).join(' '),
-  description: [flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join('\n'),
+  description: flightText(flight),
   start: span.start,
   end: span.end,
   allDay: false,
@@ -107,7 +111,7 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
  * under them the booking's code and Show in calendar, for the first the user's calendar has.
  */
 export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }) {
-  const flights = useBooked('flights', message, summary, version) as Flight[]
+  const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event
@@ -134,9 +138,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
               </button>
             )}
             {missing && (
-              <button type="button" className="ghost" onClick={() => onAddEvent!(draftOf(missing, missing.span!))}>
-                {flights.length > 1 ? t('Add {flight} to calendar', { flight: `${missing.airline} ${missing.number}` }) : t('Add to calendar')}
-              </button>
+              <AddToCalendar label={flights.length > 1 ? t('Add {flight} to calendar', { flight: `${missing.airline} ${missing.number}` }) : t('Add to calendar')} gmailAdds={message.gmailAdds} onAdd={() => onAddEvent!(draftOf(missing, missing.span!))} />
             )}
           </span>
         </div>

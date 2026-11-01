@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { taskFileUrl, type Account, type Task, type TaskFile, type TaskList, type TaskMail } from '../api'
 import { Editor } from '../compose/Editor'
 import { carriesFiles } from '../compose/Composer'
-import { Avatar } from '../components/Avatar'
+import { MailCard } from '../components/MailCard'
 import { Action } from '../mail/Toolbar'
 import { size } from '../mail/reading'
-import { locale, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
 import { dueText, late, listColor, listName, reordered, repeatText, stepsOf } from './tasks'
 import type { TaskActions } from './TasksView'
@@ -154,12 +154,7 @@ export function TaskPage({
       {task.mail && (
         <section className="task-section">
           <h3>{t('From the conversation')}</h3>
-          <button className="task-mail" title={titled(t('Open the conversation'), key('task-mail'))} onClick={() => onOpenMail(task.mail!)}>
-            {task.mail.from ? <Avatar person={{ name: task.mail.from, address: '' }} small /> : <Mail size={15} />}
-            <strong>{task.mail.subject || t('The conversation it was made from')}</strong>
-            {task.mail.date && <time>{new Date(task.mail.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</time>}
-            <span className="muted">{task.mail.from ? t('From {name}', { name: task.mail.from }) : t('Opens where it is now')}</span>
-          </button>
+          <MailCard mail={task.mail} keys={key('task-mail')} onOpen={onOpenMail} />
           {task.mail.address && onPerson && (
             <button className="ghost task-person" title={t('Show in People')} onClick={() => onPerson(task.mail!.address!)}>
               <UserRound size={15} /> {t('{name} in People', { name: task.mail.from || task.mail.address })}

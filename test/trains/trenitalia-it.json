@@ -1,0 +1,7 @@
+{
+  "subject": "Trenitalia - Conferma acquisto PNR B3W8NF",
+  "sent": "2027-03-01T12:34:00.000Z",
+  "trains": [
+    { "line":"Frecciarossa 9304", "from": { "name": "Firenze Santa Maria Novella", "city": "Florence", "country": "IT", "timeZone": "Europe/Rome" }, "to": { "name": "Bologna Centrale", "city": "Bologna", "country": "IT", "timeZone": "Europe/Rome" }, "departs": "2027-03-14T17:50", "arrives": "2027-03-14T19:22", "coach": "5", "seat": "2A", "reference": "B3W8NF" }
+  ]
+}

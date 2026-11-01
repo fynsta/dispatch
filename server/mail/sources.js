@@ -8,6 +8,9 @@ import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
 import { flightsIn, spanned } from './flights.js'
 import { hotelsIn } from './hotels.js'
+import { GMAIL_ADDS } from './bookings.js'
+import { appointmentsIn, restaurantsIn, ticketsIn } from './reservations.js'
+import { trainsIn } from './trains.js'
 import { passesOf } from './passes.js'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.js'
 import { proposalOf } from '../calendar/proposals.js'
@@ -63,6 +66,22 @@ export const all = () => [...listAccounts().map(mailSource), ...(feedsOn() && fe
 export const sourceOf = (id) => (id === FEEDS ? feedSource : mailSource(getAccount(id)))
 
 const PAGE = 50
+// What reads each kind of booking from a message, besides flights and stays, by the name the message gives them.
+const READERS = { trains: trainsIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
+/**
+ * Until when Gmail may still put what a message books in the calendar, as an ISO time: for a Google account's mail that
+ * came in the last few minutes and books something without its event yet; null otherwise. Its calendars are fetched more
+ * often until then, so that the event shows as soon as Gmail has made it.
+ */
+export function gmailAddsUntil(account, date, bookings) {
+  const until = new Date(date).getTime() + GMAIL_ADDS
+  if (account.kind !== 'google' || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
+  calendars.hurry(account.id, until)
+  return new Date(until).toISOString()
+}
+
+/** The kinds of booking a message may give, by the name it gives them (Booked in api/mail.d.ts). */
+export const BOOKED = ['flights', 'hotels', ...Object.keys(READERS)]
 
 /**
  * The messages of conversations ({ items, ids, threadId } each) beyond those their `items` name, in the folders the items
@@ -208,7 +227,25 @@ function mailSource(account) {
             [],
           )
         : []
-      const code = trusted && !flights.length && !hotels.length && codeOf(parsed)
+      // The trains, tables, tickets and appointments it books, by kind, those it books none of left out.
+      const booked = trusted
+        ? Object.fromEntries(
+            Object.entries(READERS).flatMap(([kind, readIn]) => {
+              const found = checked(
+                `its ${kind}`,
+                () =>
+                  readIn(
+                    { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date },
+                    (from, to, items) => calendars.bookedEvents(kind, from, to, items),
+                  ),
+                [],
+              )
+              return found.length ? [[kind, found]] : []
+            }),
+          )
+        : {}
+      const code = trusted && !flights.length && !hotels.length && !Object.keys(booked).length && codeOf(parsed)
+      const gmailAdds = gmailAddsUntil(account, parsed.date, [...flights, ...hotels, ...Object.values(booked).flat()])
       const receipt = await receiptOf(parsed)
       // Offline, its flags aren't known, which say whether a receipt was sent.
       const asksReceipt =
@@ -270,6 +307,9 @@ function mailSource(account) {
         ...(flights.length && { flights }),
         // The hotel stays it books, with their events in the calendars, likewise. See hotels.js.
         ...(hotels.length && { hotels }),
+        // Its trains, tables, tickets and appointments, likewise. See trains.js and reservations.js.
+        ...booked,
+        ...(gmailAdds && { gmailAdds }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.

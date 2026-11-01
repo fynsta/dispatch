@@ -63,7 +63,7 @@ async ({ sleep, $, say, press, keydown, click, consent }) => {
   await sleep(900)
   await click(task(/Check the cost estimate/))
   await sleep(1000)
-  seen.push(`its mail: ${$('.task-mail strong')?.textContent}`)
+  seen.push(`its mail: ${$('.task-section .mail-card strong')?.textContent}`)
   await press('⇧O', () => keydown(body, 'O', { shiftKey: true }))
   await wait(() => $('.reader h1')?.textContent.includes('Q4'))
   await sleep(1400)

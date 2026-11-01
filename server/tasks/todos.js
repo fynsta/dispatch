@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, stamp, text } from '../calendar/ical.js'
+import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, midOf, stamp, text } from '../calendar/ical.js'
 import { t } from '../words.js'
 
 /*
@@ -19,9 +19,6 @@ const IMPORTANT = 1
 
 const line = (raw) => ({ ...contentLine(raw), raw })
 const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'
-
-/** A Message-ID as an RFC 2392 URL: mid: and the ID without its angle brackets, escaped as a URL's path is. */
-export const midOf = (messageId) => `mid:${encodeURIComponent(messageId.replace(/^<|>$/g, ''))}`
 
 /** A due day or time as a DUE line: a day, or an instant in UTC. */
 const dueLine = (due) => (due.length === 10 ? `DUE;VALUE=DATE:${due.replace(/-/g, '')}` : `DUE:${stamp(new Date(due))}`)

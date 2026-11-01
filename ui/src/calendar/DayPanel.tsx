@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Account, CalendarInfo } from '../api'
+import type { Account, CalendarInfo, TaskMail } from '../api'
 import { addDays, HOUR, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -30,6 +30,7 @@ export function DayPanel({
   onClose,
   tasks,
   onPerson,
+  onOpenMail,
 }: {
   day: Date
   proposed: { start: string; end: string; summary: string } | null
@@ -45,6 +46,8 @@ export function DayPanel({
   tasks?: CalendarTasks
   /** A guest of an event, shown in People. */
   onPerson?: (address: string) => void
+  /** The mail an event came from, opened. */
+  onOpenMail?: (mail: TaskMail) => void
 }) {
   const key = useKey()
   const [open, setOpen] = useState<Occurrence | null>(null)
@@ -81,7 +84,7 @@ export function DayPanel({
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} />
+        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}

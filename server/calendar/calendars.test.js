@@ -665,6 +665,38 @@ describe('accounts’ calendars', () => {
     ])
   })
 
+  it('finds the trains, tables, tickets and appointments Gmail put in the calendar, by what their titles name', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const event = (uid, summary, h, cancelled = false) => [
+      `UID:${uid}`,
+      `DTSTART:${stamp(soon + h * HOUR)}`,
+      `DTEND:${stamp(soon + (h + 2) * HOUR)}`,
+      `SUMMARY:${summary}`,
+      ...(cancelled ? ['STATUS:CANCELLED'] : []),
+    ]
+    const events = [
+      event('ice', 'Train to München Hbf', 1),
+      event('zug', 'Zug nach Mannheim Hbf', 3),
+      event('gone', 'Train to Amsterdam Centraal', 5, true),
+      event('chiaia', 'Reservation at Bellavista', 7),
+      event('game', 'Seattle Hawks vs. Denver Peaks', 9),
+      event('bike', 'Appointment with Swapfiets', 11),
+      event('arzt', 'Termin bei Dr. med. Anna Weber', 13),
+      event('talk', 'Talk about the train to Mannheim', 15),
+    ]
+    changes = () => ({ cursor: 'booked', all: events.map((e, i) => ({ href: `/b${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    const found = (kind, booked) => calendars.bookedEvents(kind, soon - HOUR, soon + 20 * HOUR, booked).map((b) => b.name)
+    expect(found('trains')).toEqual(['München Hbf', 'Mannheim Hbf'])
+    expect(found('restaurants')).toEqual(['Bellavista'])
+    expect(found('appointments')).toEqual(['Swapfiets', 'Dr. med. Anna Weber'])
+    // A game or a concert is titled by its own name.
+    expect(found('tickets', [{ name: 'Seattle Hawks vs. Denver Peaks' }])).toEqual(['Seattle Hawks vs. Denver Peaks'])
+    expect(found('tickets', [])).toEqual([])
+    expect([calendars.trainOf('Train to Amsterdam Centraal'), calendars.tableOf('Reservation at Bellavista'), calendars.appointmentOf('Appointment with Swapfiets'), calendars.trainOf('Stay at Maple Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
+  })
+
   it('links stays by their dates and hotel name even without an English calendar title', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]

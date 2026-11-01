@@ -1,6 +1,6 @@
 import { needsAccess } from '../accounts/apis.js'
-import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, stamp, wallIn, wallMs } from './ical.js'
-import { NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
+import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, midOf, stamp, wallIn, wallMs } from './ical.js'
+import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events.js'
 import { addressesOf } from '../accounts/identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.js'
 import { movedRule } from './recur.js'
@@ -137,6 +137,9 @@ function resourceOf(href, events, stored) {
   return { href, etag: events.at(-1)?.etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
 }
 
+// A link to a message in Gmail by its Message-ID, which an event keeps as the mail it came from.
+const GMAIL_SOURCE = 'https://mail.google.com/mail/#search/rfc822msgid:'
+
 const PARTSTAT = { needsAction: 'NEEDS-ACTION', accepted: 'ACCEPTED', declined: 'DECLINED', tentative: 'TENTATIVE' }
 
 /** A start or end as an iCalendar line: a day, or a wall time in the zone Google gives, so the editor shows that zone. */
@@ -164,7 +167,11 @@ function veventOf(event) {
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`)
   if (event.summary) lines.push(`SUMMARY:${escapeText(event.summary)}`)
   if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`)
-  if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`)
+  // What an event Gmail made says, Google shows other apps only as a note to open Google Calendar.
+  if (event.description && event.eventType !== 'fromGmail') lines.push(`DESCRIPTION:${escapeText(event.description)}`)
+  if (event.eventType === 'fromGmail') lines.push(`${FROM_GMAIL}:TRUE`)
+  const source = event.source?.url?.startsWith(GMAIL_SOURCE) && decodeURIComponent(event.source.url.slice(GMAIL_SOURCE.length))
+  if (source) lines.push(`URL:${midOf(source)}`)
   if (event.transparency === 'transparent') lines.push('TRANSP:TRANSPARENT')
   if (event.organizer?.email) lines.push(`ORGANIZER${cn(event.organizer.displayName)}:mailto:${event.organizer.email}`)
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${cn(a.displayName)}:mailto:${a.email}`)
@@ -204,7 +211,9 @@ function bodyOf(draft, account) {
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
   // Google takes Drive's files alone.
   if (Array.isArray(draft.files)) body.attachments = draft.files.filter((f) => DRIVE.test(f.url)).map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
-  if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+  // The mail it came from, as Google Calendar links to it too.
+  if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
+  if (draft.meeting) body.conferenceData ={ createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
   // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.
   if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
@@ -321,7 +330,7 @@ export async function update(account, calendar, resource, draft, { which = 'all'
 
 /** What a new event takes of a Google event it carries on from: all it says, but what Google gives it of its own. */
 function carried(event) {
-  const kept = ['summary', 'description', 'location', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'attachments', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
+  const kept = ['summary', 'description', 'location', 'source', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'attachments', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
   const body = Object.fromEntries(kept.filter((k) => event[k] !== undefined).map((k) => [k, event[k]]))
   if (event.attendees) body.attendees = event.attendees.map(({ email, displayName, optional, responseStatus, resource }) => ({ email, displayName, optional, responseStatus, resource }))
   return body

@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe Q3 numbers are in.\n\nJonas", "minutesAgo": 120 }
+  ],
+  "calendars": [
+    {
+      "name": "Mila",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Train to Mannheim Hbf", "day": 9, "at": "10:58", "minutes": 38, "location": "Frankfurt(Main)Hbf" },
+        { "summary": "Reservation at Bellavista", "day": 12, "at": "19:30", "minutes": 120, "location": "Lindenstraße 16, 60322 Frankfurt am Main" },
+        { "summary": "Seattle Hawks vs. Denver Peaks", "day": 14, "at": "13:25", "minutes": 210, "location": "Meridian Stadium" }
+      ]
+    }
+  ]
+}

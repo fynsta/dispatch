@@ -1,0 +1,7 @@
+{
+  "subject": "Your reservation at Saltmarsh is confirmed",
+  "sent": "2027-03-01T21:02:00.000Z",
+  "restaurants": [
+    { "name": "Saltmarsh", "start": "2027-03-12T20:15", "party": 2, "address": "212 Dunmore St, Austin, TX 78701", "phone": "(512) 555-0143", "reference": "RZ-30476" }
+  ]
+}

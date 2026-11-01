@@ -397,6 +397,9 @@ export const GERMAN = {
   'The calendar is too large.': 'Der Kalender ist zu groß.',
   'Only its organizer can change this event. You can answer it, or copy it into your own calendar.':
     'Nur sein Organisator kann dieses Ereignis ändern. Du kannst darauf antworten oder es in deinen eigenen Kalender kopieren.',
+  'The mail it was made from': 'Die E-Mail, aus der es stammt',
+  'Gmail made this event, so only its reminders can change. Edit makes it an event of your own.':
+    'Gmail hat dieses Ereignis angelegt, darum lassen sich nur seine Erinnerungen ändern. Bearbeiten macht es zu deinem eigenen.',
   'Only its organizer can delete this event. Answer No to decline it.': 'Nur sein Organisator kann dieses Ereignis löschen. Antworte mit Nein, um abzusagen.',
   'That is not an answer.': 'Das ist keine Antwort.',
   'That invitation cannot be answered from its calendar.': 'Diese Einladung kann aus ihrem Kalender nicht beantwortet werden.',

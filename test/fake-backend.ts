@@ -7,6 +7,7 @@ import {
   formatPerson,
   type Account,
   type AutoReply,
+  type Booking,
   type CalendarEvent,
   type CalendarInfo,
   type Contact,
@@ -166,6 +167,8 @@ export class FakeServer {
   imported: Imported = { added: 0, known: 0, failed: [] }
   /** What GET event adds to an occurrence, by its ID: its description, organizer, guests and link to join. */
   eventDetails: Record<string, Partial<CalendarEvent>> = {}
+  // The mail that booked an event, by its ID.
+  bookings: Record<string, Booking> = {}
   /** What was asked of events: made, changed, deleted or answered. */
   changed: Record<string, unknown>[] = []
   /** The task lists, the one on this Mac first unless set, and the tasks, which the task routes change as the server would. */
@@ -603,6 +606,7 @@ export class FakeServer {
       const [from, to] = [Date.parse(params.get('start')!), Date.parse(params.get('end')!)]
       return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && msOf(o.start) < to && msOf(o.end) > from)
     },
+    'GET event/booking': ({ params }) => this.bookings[params.get('id') ?? ''] ?? null,
     'GET event': ({ params }): CalendarEvent => {
       const o = this.occurrences.find((x) => x.id === params.get('id'))
       if (!o) throw new Refusal('That event is no longer in the calendar.', 404)
@@ -625,6 +629,8 @@ export class FakeServer {
         endTimeZone: null,
         repeat: null,
         files: [],
+        fromGmail: false,
+        mail: null,
         ...this.eventDetails[o.id],
         answer: (o.answer as CalendarEvent['answer']) ?? null,
       }

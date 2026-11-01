@@ -42,13 +42,13 @@ describe('the flights a message books', () => {
 
   it('asks again as the calendars change, while a flight has no event, for the one Gmail put there since', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
-    server.on('GET flights', () => [{ ...doha, event }])
+    server.on('GET bookings', () => ({ flights: [{ ...doha, event }] }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX' })
     const { rerender } = render(<FlightsCard message={message([doha])} summary={summary} version={0} onShowEvent={() => {}} />)
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
     rerender(<FlightsCard message={message([doha])} summary={summary} version={1} onShowEvent={() => {}} />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Show in calendar' })).toBeInTheDocument())
-    expect(server.requests('GET flights')).toHaveLength(1)
+    expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
   it('adds the first flight the calendar hasn’t, as Gmail names it, where its times are known', () => {
@@ -63,7 +63,7 @@ describe('the flights a message books', () => {
     expect(add).toHaveBeenCalledWith({
       summary: 'Flight to Hong Kong (QR 306)',
       location: 'Doha DOH',
-      description: 'Booking HBRWDK\nSeat 31A',
+      description: 'Qatar Airways QR 306\nDoha (DOH) → Hong Kong (HKG)\n\nDeparts: Thu, Nov 12, 2026 1:55 AM\nArrives: Thu, Nov 12, 2026 2:50 PM\nBooking HBRWDK\nSeat 31A',
       start: '2026-11-11T22:55:00.000Z',
       end: '2026-11-12T06:50:00.000Z',
       allDay: false,

@@ -1,0 +1,105 @@
+import { fold } from '../fold.js'
+import { datesIn, timesOn } from './itineraries.js'
+import { wordsFor } from './languages.js'
+
+/*
+ * What reading a booking from mail takes, whatever it books: a stay (hotels.js), a train (trains.js), a table, a ticket or
+ * an appointment (reservations.js). Each card's times are the clock where it happens, '2026-11-14T19:30', as the mail
+ * gives them; each finds its event in the user's calendars, as Gmail puts bookings there, by when it starts and the name
+ * its title gives.
+ */
+
+const DAY_MS = 86_400_000
+// How long before a mail came, and after, what it books may begin.
+export const BEFORE = 3 * DAY_MS
+export const AFTER = 400 * DAY_MS
+
+// How long after a booking's mail comes Gmail may take to put it in the calendar, as it does a little after.
+export const GMAIL_ADDS = 10 * 60_000
+
+// What a phone number and a booking's number look like.
+export const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
+export const A_REFERENCE = /^[A-Z0-9][A-Z0-9./\-]{3,23}$/i
+
+/** A value in one line, or '' where it is longer than `longest`, as no name or number is. */
+export const short = (value, longest = 120) => {
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text && text.length <= longest ? text : ''
+}
+
+/**
+ * The first value after a label that looks like one (`like`), on its line or alone on the line below; '' for none. Trip.com
+ * gives the hotel's own confirmation number after its own: "Bestätigungsnummer des Hotels: …".
+ */
+export function valueAfter(lines, label, like = /./) {
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(label)
+    if (!m) continue
+    const rest = lines[i].slice(m[0].length).trim()
+    // A label alone on its line, or with its value: not a sentence that starts with the same word.
+    if (rest && rest.split(' ').length > 12) continue
+    const value = rest || lines[i + 1] || ''
+    if (like.test(value)) return value
+  }
+  return ''
+}
+
+/** A name for comparing, as a calendar's title and the mail may write it: "Frankfurt(Main)Hbf", "frankfurt main hbf". */
+export const plain = (value) =>
+  fold(value)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** Whether two names name the same, one written more fully than the other. */
+export function sameName(a, b) {
+  const [x, y] = [plain(a), plain(b)]
+  return Boolean(x && y) && (x.includes(y) || y.includes(x))
+}
+
+/**
+ * When the first line from `from` on that names a day says, with the time on it or alone on the line below:
+ * '2026-11-14T19:30', or the day alone where `timed` is false and it gives none; null for none. Lines that say when it was
+ * booked or issued are passed over.
+ */
+export function whenIn(lines, from, sent, languages, timed = true) {
+  const issued = wordsFor('issued', languages)
+  for (let i = Math.max(0, from); i < Math.min(lines.length, from + 16); i++) {
+    if (issued.test(lines[i])) continue
+    const day = datesIn(lines[i], sent, languages)[0]
+    if (!day) continue
+    const time = timesOn(lines[i].slice(day.index))[0] ?? (/^\D{0,12}\d{1,2}[:.]\d{2}\D{0,12}$/.test(lines[i + 1] ?? '') && timesOn(lines[i + 1])[0])
+    if (time) return `${day.iso}T${time}`
+    if (!timed) return day.iso
+  }
+  return null
+}
+
+/** An event as a card links it. */
+export const eventOf = (event) => ({ id: event.id, start: event.start, end: event.end, summary: event.summary })
+
+/**
+ * Whether an event starts when a booking does, `at` by the clock where it happens: on its day where either is a day
+ * alone; else at the same minute past the hour within half a day, as the event's instant is in a zone the booking doesn't
+ * give.
+ */
+export function startsAt(at, event) {
+  if (event.allDay || at.length <= 10) return event.start.slice(0, 10) === at.slice(0, 10)
+  const start = new Date(event.start)
+  return Math.abs(start.getTime() - Date.parse(`${at}Z`)) <= DAY_MS / 2 && start.getUTCMinutes() === +at.slice(14, 16)
+}
+
+/**
+ * Each booking with its event in the user's calendars (`event`) where one alone `matches` it, of those `eventsFor(from, to,
+ * bookings)` gives that start from a little before the mail came to a year after.
+ */
+export function linked(bookings, date, eventsFor, matches) {
+  if (!bookings.length) return bookings
+  const sent = date ? Date.parse(date) : Date.now()
+  const events = eventsFor(sent - BEFORE, sent + AFTER, bookings)
+  return bookings.map((booking) => {
+    const found = events.filter((e) => matches(booking, e.name, e.event))
+    return found.length === 1 ? { ...booking, event: eventOf(found[0].event) } : booking
+  })
+}

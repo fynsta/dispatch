@@ -1,0 +1,17 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [{ "summary": "Flight to Doha (QR 124)", "day": 1, "at": "15:10", "minutes": 400, "location": "Zürich ZRH", "fromGmail": true }]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Qatar Airways <booking@qatar.test>", "subject": "Your booking HBRWDK: QR 124 Zurich to Doha", "text": "Hi Mila,\n\nyour flight QR 124 from Zurich to Doha is booked. Booking reference HBRWDK.\n\nQatar Airways", "minutesAgo": 30 },
+    { "from": "Jonas Weber <jonas@northwind.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe Q3 numbers are in.\n\nJonas", "minutesAgo": 120 }
+  ]
+}

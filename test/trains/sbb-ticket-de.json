@@ -1,0 +1,7 @@
+{
+  "subject": "Ihr Billett: Basel SBB – Bern",
+  "sent": "2027-03-30T07:12:51.000Z",
+  "trains": [
+    { "line":"IC 5", "from": { "name": "Basel SBB", "platform": "9", "city": "Basel", "country": "CH", "timeZone": "Europe/Zurich" }, "to": { "name": "Luzern", "platform": "3", "city": "Luzern", "country": "CH", "timeZone": "Europe/Zurich" }, "departs": "2027-04-02T10:02", "arrives": "2027-04-02T10:58", "reference": "31-4062-9185" }
+  ]
+}

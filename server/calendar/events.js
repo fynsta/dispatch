@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.js'
-import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
+import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, midOf, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
 import { ruleOfParts, ruleParts } from './rrule.js'
 import { isAddress } from '../mail/addresses.js'
@@ -24,6 +24,8 @@ const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
 // What says an event has no reminder, where no VALARM would mean Dispatch's own.
 export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
+// What says Gmail made an event from a mail, which other apps may only give other reminders.
+export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
 
 const line = (raw) => ({ ...contentLine(raw), raw })
 const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'
@@ -91,6 +93,7 @@ function apply(event, calendar, patch, { organizer } = {}) {
     if (field === 'location' && patch.location !== text(event, 'LOCATION')) moved = true
     set(name, patch[field].trim() ? `${name}:${escapeText(patch[field].trim())}` : null)
   }
+  if (patch.mail) set('URL', `URL:${midOf(patch.mail.messageId)}`)
   if (patch.start) {
     const allDay = Boolean(patch.allDay)
     const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))
@@ -627,5 +630,7 @@ export function draftOf(body = {}) {
       .map((f) => ({ name: typeof f.name === 'string' ? f.name.trim().slice(0, 255) : '', url: f.url, type: typeof f.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(f.type) ? f.type : null }))
   }
   if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
+  if (typeof body.mail?.messageId === 'string' && body.mail.messageId.trim())
+    draft.mail = { messageId: body.mail.messageId.trim(), subject: typeof body.mail.subject === 'string' ? body.mail.subject.slice(0, 1000) : null }
   return draft
 }

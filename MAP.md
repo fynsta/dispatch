@@ -39,7 +39,10 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
   the sidebar and toolbar. `flights.js`, `itineraries.js` and `passes.js` (Wallet boarding passes) read the flights mail
   books, checked against the airports and airlines in `mail/data/` (`scripts/update-flight-data.mjs`); `hotels.js` its
-  hotel stays. `markup.js` reads the schema.org items both find in mail.
+  hotel stays, `trains.js` its trains, `reservations.js` its tables, tickets and appointments, with what reading them
+  shares in `bookings.js`. `markup.js` reads the schema.org items all of them find in mail. The window shows flights as
+  stubs (`ui/src/mail/Flights.tsx`), the rest on the one card of `Booked.tsx`. `booked.js` goes the other way: the mail
+  that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail.
   `languages.js` detects the mail's languages and selects the fallback patterns in `vocabulary.js`; `dates.js` supplies
   locale month names. `quoting.js` shares quote boundaries between the reader, drafts and AI; `forwarded.js` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.js` what an
   address is, for the server and every field in the window that takes one.
@@ -96,7 +99,9 @@ Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.
 The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.js`, the Electron app's
 `main.test.js`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.js`, `servers.sh` for Docker), and
 `flights/` and `hotels/`, real travel mail made anonymous, with the flights or stays each must read
-(`server/mail/flights.mails.test.js`, `hotels.mails.test.js`), and `codes/`, real mail with the one-time code it brings
+(`server/mail/flights.mails.test.js`, `hotels.mails.test.js`), `trains/`, `restaurants/`, `tickets/` and
+`appointments/`, mail laid out as their senders lay it out, with what each must read (`trains.mails.test.js`,
+`reservations.mails.test.js`), and `codes/`, real mail with the one-time code it brings
 or none (`codes.mails.test.js`). `scripts/mail-fixtures.mjs` makes such fixtures from a copy of the cache.
 
 ## Around the app
