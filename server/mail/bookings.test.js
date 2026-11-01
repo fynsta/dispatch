@@ -46,4 +46,11 @@ describe('linking bookings to the events Gmail made of them', () => {
     // Another restaurant at the same time is no event of this one.
     expect(restaurantsIn(mail('restaurants/thefork-de'), () => [at('Lilia', 'Reservation at Lilia', '2026-11-14T18:30:00.000Z')])[0].event).toBeUndefined()
   })
+
+  it('links the event Gmail made where the user added the booking as well', () => {
+    const own = { name: 'Swapfiets', event: event('own', 'Appointment with Swapfiets', '2026-11-12T16:30:00.000Z') }
+    const gmails = { name: 'Swapfiets', event: { ...event('gmail', 'Appointment with Swapfiets', '2026-11-12T16:30:00.000Z'), fromGmail: true } }
+    expect(appointmentsIn(mail('appointments/swapfiets-en'), () => [own, gmails])[0].event.id).toBe('gmail')
+    expect(appointmentsIn(mail('appointments/swapfiets-en'), () => [gmails, own])[0].event.id).toBe('gmail')
+  })
 })

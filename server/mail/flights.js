@@ -1,4 +1,5 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.js'
+import { eventOf } from './bookings.js'
 import { airlines, airports } from './data/flight-data.js'
 import { fromText, numbersIn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
@@ -72,9 +73,11 @@ export function flightsIn({ html, text, subject, date, passes }, eventsFor = () 
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used = new Set()
   const linked = read.map((flight) => {
-    const found = events.find(
+    const matches = events.filter(
       (e) => !used.has(e) && e.number === `${flight.airline}${flight.number}` && sameDay(flight, e.event),
     )
+    // Where the user added it as well, the one Gmail made.
+    const found = matches.find((e) => e.event.fromGmail) ?? matches[0]
     if (!found) return flight
     used.add(found)
     return { ...flight, event: eventOf(found.event) }
@@ -96,8 +99,6 @@ function sameDay(flight, event) {
   if (tz) return wallIn(event.start, tz).slice(0, 10) === flight.departs.slice(0, 10)
   return Math.abs(Date.parse(event.start) - Date.parse(`${flight.departs.slice(0, 10)}T12:00Z`)) <= 1.5 * DAY_MS
 }
-
-const eventOf = (event) => ({ id: event.id, start: event.start, end: event.end, summary: event.summary })
 
 /**
  * A flight as Gmail's event says it: "Flight to Doha (QR 124)", from "Zürich ZRH", at the time it starts by that airport's

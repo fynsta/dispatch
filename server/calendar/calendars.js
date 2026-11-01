@@ -5,7 +5,7 @@ import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import { addressesOf } from '../accounts/identities.js'
 import * as mscal from './mscal.js'
-import { NO_ALARM } from './events.js'
+import { FROM_GMAIL, NO_ALARM } from './events.js'
 import { calendarOf, DAY, duration, first, readEvent, text } from './ical.js'
 import * as log from '../log.js'
 import { dataDir } from '../platform.js'
@@ -819,7 +819,7 @@ export function flightEvents(numbers, from, to) {
   const wanted = new Set(numbers)
   return titled('%(%)%', from, to).flatMap((row) => {
     const number = flightOf(row.summary)
-    return number && wanted.has(number.join('')) ? [{ number: number.join(''), event: shape(row) }] : []
+    return number && wanted.has(number.join('')) ? [{ number: number.join(''), event: bookingEvent(shape(row)) }] : []
   })
 }
 
@@ -839,9 +839,9 @@ export function stayEvents(from, to, stays = []) {
     const event = shape(row)
     if (!event.allDay) return []
     // An exact hotel and date match needs no translated title prefix.
-    if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event }]
+    if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event: bookingEvent(event) }]
     const name = stayOf(event.summary)
-    return name ? [{ name, event }] : []
+    return name ? [{ name, event: bookingEvent(event) }] : []
   })
 }
 
@@ -858,9 +858,20 @@ export function bookedEvents(kind, from, to, booked = []) {
   return titled('%', from, to).flatMap((row) => {
     const event = shape(row)
     const name = TITLES[kind] ? titledName(TITLES[kind], event.summary) : booked.some((b) => sameName(b.name, event.summary)) && event.summary
-    return name ? [{ name, event }] : []
+    return name ? [{ name, event: bookingEvent(event) }] : []
   })
 }
+
+/** A booking's event, with whether Gmail made it, which a card links before a copy the user added too (see bookings.js). */
+const bookingEvent = (found) => ({ ...found, fromGmail: Boolean(event(found.id)?.fromGmail) })
+
+/** Whether Gmail puts the bookings of `source`'s mail in its calendars: whether there is an event there it made. */
+export const gmailMakesEvents = (source) =>
+  Boolean(
+    data()
+      .prepare('SELECT 1 FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ? LIMIT 1')
+      .get(source, `%${FROM_GMAIL}%`),
+  )
 
 /** The hotel an event's title names as Gmail titles stays, "Maple Inn" of "Stay at Maple Inn"; null for none. */
 export const stayOf = (summary) => titledName('stay', summary)

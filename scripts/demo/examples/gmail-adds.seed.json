@@ -16,6 +16,13 @@
             "day": 0,
             "at": "10:00",
             "minutes": 30
+          },
+          {
+            "summary": "Reservation at Bellavista",
+            "day": -6,
+            "at": "19:30",
+            "minutes": 120,
+            "fromGmail": true
           }
         ]
       }

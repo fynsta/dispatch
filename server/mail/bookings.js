@@ -92,7 +92,8 @@ export function startsAt(at, event) {
 
 /**
  * Each booking with its event in the user's calendars (`event`) where one alone `matches` it, of those `eventsFor(from, to,
- * bookings)` gives that start from a little before the mail came to a year after.
+ * bookings)` gives that start from a little before the mail came to a year after: or, where the user added it as well,
+ * the one Gmail made (`fromGmail`).
  */
 export function linked(bookings, date, eventsFor, matches) {
   if (!bookings.length) return bookings
@@ -100,6 +101,13 @@ export function linked(bookings, date, eventsFor, matches) {
   const events = eventsFor(sent - BEFORE, sent + AFTER, bookings)
   return bookings.map((booking) => {
     const found = events.filter((e) => matches(booking, e.name, e.event))
-    return found.length === 1 ? { ...booking, event: eventOf(found[0].event) } : booking
+    const one = found.length === 1 ? found[0] : onlyGmails(found)
+    return one ? { ...booking, event: eventOf(one.event) } : booking
   })
+}
+
+/** Of several events, the one Gmail made; null where it made none or more than one. */
+export function onlyGmails(found) {
+  const made = found.filter((e) => e.event.fromGmail)
+  return made.length === 1 ? made[0] : null
 }

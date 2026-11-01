@@ -50,6 +50,7 @@ describe('a message sent on behalf of another address', () => {
 describe('a booking Gmail may still put in the calendar', () => {
   it('says so for a few minutes after a Google account’s mail comes, and fetches its calendars more often until then', () => {
     const hurry = vi.spyOn(calendars, 'hurry').mockImplementation(() => {})
+    const makes = vi.spyOn(calendars, 'gmailMakesEvents').mockReturnValue(true)
     const google = { id: 'g1', kind: 'google' }
     const came = new Date(Date.now() - 2 * 60_000)
     const until = new Date(came.getTime() + 10 * 60_000).toISOString()
@@ -59,8 +60,13 @@ describe('a booking Gmail may still put in the calendar', () => {
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista', event: {} }])).toBeNull()
     expect(gmailAddsUntil(google, new Date(Date.now() - 11 * 60_000), [{ name: 'Bellavista' }])).toBeNull()
     expect(gmailAddsUntil({ id: 'p1', kind: 'password' }, came, [{ name: 'Bellavista' }])).toBeNull()
+    // Nor where Gmail has made no event in the account's calendars, as "Events from Gmail" is off there.
+    makes.mockReturnValue(false)
+    expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBeNull()
+    expect(makes).toHaveBeenLastCalledWith('g1')
     expect(hurry).toHaveBeenCalledTimes(1)
     hurry.mockRestore()
+    makes.mockRestore()
   })
 })
 

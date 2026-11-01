@@ -435,6 +435,13 @@ describe('flightsIn', () => {
     expect(asked.at(-1)).toEqual([['QR124'], '2026-10-11T10:00:00.000Z', '2027-11-18T10:00:00.000Z'])
   })
 
+  it('links the event Gmail made where the user added the flight as well', () => {
+    const own = { ...gmail[0], event: { ...gmail[0].event, id: 'own' } }
+    const made = { ...gmail[0], event: { ...gmail[0].event, fromGmail: true } }
+    const [flight] = flightsIn({ html: bookingJson, date: sent }, () => [own, made])
+    expect(flight.event.id).toBe('id-QR124')
+  })
+
   it('takes a flight the mail names only by its number from its event, at the time it leaves by the clock there', () => {
     const html = cells(
       'FYNN / MEIER 09DEC2026 SFO LIS',

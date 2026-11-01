@@ -70,13 +70,15 @@ const PAGE = 50
 // What reads each kind of booking from a message, besides flights and stays, by the name the message gives them.
 const READERS = { trains: trainsIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
 /**
- * Until when Gmail may still put what a message books in the calendar, as an ISO time: for a Google account's mail that
- * came in the last few minutes and books something without its event yet; null otherwise. Its calendars are fetched more
- * often until then, so that the event shows as soon as Gmail has made it.
+ * Until when Gmail may still put what a message books in the calendar, as an ISO time: for the mail of a Google account
+ * whose calendars have events Gmail made, that came in the last few minutes and books something without its event yet;
+ * null otherwise. Its calendars are fetched more often until then, so that the event shows as soon as Gmail has made it.
  */
 export function gmailAddsUntil(account, date, bookings) {
   const until = new Date(date).getTime() + GMAIL_ADDS
   if (account.kind !== 'google' || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
+  // Where Gmail has made no event, "Events from Gmail" is off in Google Calendar, or the mail books nothing it reads.
+  if (!calendars.gmailMakesEvents(account.id)) return null
   calendars.hurry(account.id, until)
   return new Date(until).toISOString()
 }

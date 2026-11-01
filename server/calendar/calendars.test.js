@@ -697,6 +697,20 @@ describe('accounts’ calendars', () => {
     expect([calendars.trainOf('Train to Amsterdam Centraal'), calendars.tableOf('Reservation at Bellavista'), calendars.appointmentOf('Appointment with Swapfiets'), calendars.trainOf('Stay at Maple Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
   })
 
+  it('says which events Gmail made, and whether an account has any', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const event = (uid, gmail) => [`UID:${uid}`, `DTSTART:${stamp(soon + HOUR)}`, `DTEND:${stamp(soon + 2 * HOUR)}`, 'SUMMARY:Appointment with Swapfiets', ...(gmail ? ['X-DISPATCH-FROM-GMAIL:TRUE'] : [])]
+    changes = () => ({ cursor: 'own', all: [{ href: '/own.ics', ics: ics([event('own', false)], []) }] })
+    await calendars.refreshNow()
+    expect(calendars.gmailMakesEvents(account.id)).toBe(false)
+    changes = () => ({ cursor: 'both', all: [{ href: '/own.ics', ics: ics([event('own', false)], []) }, { href: '/gmail.ics', ics: ics([event('gmail', true)], []) }] })
+    await calendars.refreshNow()
+    expect(calendars.gmailMakesEvents(account.id)).toBe(true)
+    expect(calendars.gmailMakesEvents('another')).toBe(false)
+    expect(calendars.bookedEvents('appointments', soon, soon + 2 * HOUR).map((b) => [b.event.uid, b.event.fromGmail]).sort()).toEqual([['gmail', true], ['own', false]])
+  })
+
   it('links stays by their dates and hotel name even without an English calendar title', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
