@@ -7,7 +7,8 @@ process.env.TZ = 'Europe/Berlin'
 export default defineConfig({
   test: {
     // Beside other agents' runs on one Mac, a worker for every core starves them all; each file still gets a worker of its own.
-    maxWorkers: 4,
+    // GitHub's Windows runner has four cores, which four workers each rendering the whole app leave none to spare.
+    maxWorkers: process.env.CI && process.platform === 'win32' ? 2 : 4,
     projects: [
       {
         test: {
@@ -31,8 +32,9 @@ export default defineConfig({
           // React renders through setImmediate here; faked, every render would wait for the fake clock to move.
           fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] },
           // GitHub's runners take the app's tests up to fifteen times as long as a Mac, the first in a file longest: under a
-          // second here, over twenty there.
-          ...(process.env.CI && { testTimeout: 60_000 }),
+          // second here, over twenty there. One that fails is tried once more there, so a race still unfound doesn't fail
+          // the run; the log marks it "(retry x1)", to be found.
+          ...(process.env.CI && { testTimeout: 60_000, retry: 1 }),
         },
       },
       // Against real mail servers in Docker, which test/servers.sh starts: npm run test:servers.

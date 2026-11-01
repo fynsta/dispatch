@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { Dialog } from './Dialog'
 
 /**
@@ -33,7 +33,8 @@ export function Confirm({
 }) {
   const yes = useRef<HTMLButtonElement>(null)
   const opened = useRef(Date.now())
-  useEffect(() => yes.current?.focus(), [waiting])
+  // Before it shows, so that ↵ pressed as it does answers it.
+  useLayoutEffect(() => yes.current?.focus(), [waiting])
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Enter' && (e.repeat || Date.now() - opened.current < ARMING)) return e.preventDefault()

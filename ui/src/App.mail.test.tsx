@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
 
@@ -1022,7 +1022,10 @@ describe('folders', () => {
     await start(server)
     fireEvent.click(folderItems('All accounts').find((item) => item.textContent === 'Trash')!)
     await waitFor(() => expect(rows()).toHaveLength(3))
+    // Once counted, its button has focus as soon as it can be pressed, so that ↵ pressed then deletes.
+    const focused = focusedAsShown(() => screen.queryByRole('button', { name: /Delete 3 messages for good/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear Trash of all accounts' }))
+    expect(await focused).toBe(true)
     const dialog = () => within(screen.getByRole('alertdialog'))
     await waitFor(() => expect(dialog().getByText('Everything in each account’s Trash is deleted for good: 2 in me@example.com, 1 in me@work.org.')).toBeInTheDocument())
     expect(dialog().getByText('All 3 messages go at once, from every account, and can’t be brought back.')).toHaveClass('warning')

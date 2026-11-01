@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown,paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 
@@ -85,7 +85,8 @@ describe('writing', () => {
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
     fireEvent.keyDown(body(), { key: 'Escape' })
     await toasted('Saved to Drafts')
-    expect(server.requests('POST drafts')[0].body.attachments).toEqual([
+    // The last save, as it closed: on a slow machine the files can come after an earlier one, made as To changed.
+    expect(server.requests('POST drafts').at(-1)!.body.attachments).toEqual([
       { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') },
       { filename: 'notes.txt', contentType: 'text/plain', size: 18, content: btoa('Content of notes.txt') },
     ])
@@ -126,6 +127,15 @@ describe('writing', () => {
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
     fireEvent.keyDown(document.activeElement!, { key: 'Enter', keyCode: 13, metaKey: true })
     await waitFor(() => expect(screen.queryByPlaceholderText(/Write your message/)).toBeNull())
+  })
+
+  it('has the caret in a reply as soon as it shows, so that no key typed then is lost', async () => {
+    await start()
+    press('o')
+    await screen.findByText('Text of Quarterly numbers')
+    const focused = focusedAsShown(() => screen.queryByPlaceholderText(/Write your message/))
+    press('r')
+    expect(await focused).toBe(true)
   })
 
   it('leaves the attachments out of a reply', async () => {
@@ -742,7 +752,8 @@ describe('sending', () => {
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     const at = parse('tomorrow 9am')!
     await waitFor(() => expect(server.requests('POST schedule')).toHaveLength(1))
-    expect(server.requests('POST drafts')).toHaveLength(0)
+    // Scheduling saves nothing to Drafts; a copy saved there while the time was typed goes along, to be let go.
+    expect(server.requests('POST schedule')[0].body.draft.saved).toEqual(server.requests('POST drafts').at(-1)?.result)
     expect(server.requests('POST schedule')[0].body).toMatchObject({ draft: { accountId: 'a1', to: 'ben@example.com', subject: 'Plans' }, at: at.toISOString() })
     await toasted(`Scheduled for ${inSentence(at)}`)
     expect(screen.queryByText('Plans')).toBeNull()

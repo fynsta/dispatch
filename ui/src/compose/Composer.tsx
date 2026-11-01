@@ -145,8 +145,8 @@ export function Composer(props: Props) {
   // And on this Mac, a moment after each change, so that what is typed outlives a quit and a Drafts folder out of reach.
   const kept = initial.kept ?? ''
 
-  // A reply starts at the top of the body, above the quote.
-  useEffect(() => {
+  // A reply starts at the top of the body, above the quote, before it shows: a key typed as it does goes there.
+  useLayoutEffect(() => {
     if (!initial.to) return
     placed.current = true
     body.current?.focus()

@@ -72,6 +72,18 @@ export const title = () => document.querySelector('header h1')?.firstChild?.text
 export const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 export const go = (key: string) => (press('g'), press(key))
 export const reading = () => document.querySelector('.reader')
+/**
+ * Whether focus is in what `find` finds as soon as the page shows it, before React's effects have run: where waitFor
+ * looks, and where a key pressed may land.
+ */
+export const focusedAsShown = (find: () => Element | null) =>
+  new Promise<boolean>((resolve) => {
+    const changes = new MutationObserver(() => {
+      const shown = find()
+      if (shown) (changes.disconnect(), resolve(shown.contains(document.activeElement)))
+    })
+    changes.observe(document.body, { childList: true, subtree: true, attributes: true })
+  })
 export const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
 export const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
