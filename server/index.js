@@ -531,12 +531,13 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
   }
 
   // A page to print, or to save as a PDF, as print.ts in the UI makes it.
+  /** @type {import('./routes/shared.js').Context['page']} */
   const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files share of this closure (routes/).
   const ctx = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
-  trustRoutes(app, ctx)
+  trustRoutes(app)
   composeRoutes(app, ctx)
   mailRoutes(app, ctx)
   filesRoutes(app, ctx)

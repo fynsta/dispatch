@@ -216,6 +216,8 @@ const feedOf = (id) => data().prepare('SELECT * FROM feeds WHERE id = ?').get(id
  * Follows the feed at `address`: a feed's own address, or a web page that names its feed, or a site with one at a usual place.
  * Its newest items show at once, `first` of them; the ones before are remembered, so they never come. `title` names it in
  * place of the name it gives itself. Returns the feed as `list` shows it.
+ * @param {string} address
+ * @param {{ title?: string, first?: number, folder?: string }} [options]
  */
 export async function subscribe(address, { title, first = FIRST, folder } = {}) {
   const urls = addressesOf(address)
@@ -441,6 +443,9 @@ async function findFeed(url) {
 /**
  * Saves the items a feed listed that are not yet kept; `hidden` ones only as known. One kept before takes what the feed
  * says of it now, as a post corrected, staying where it is in the list and read or not as it was. Returns how many new ones show.
+ * @param {string} feedId
+ * @param {import('./rss.js').Item[]} items
+ * @param {(item: import('./rss.js').Item) => boolean} [hidden]
  */
 function save(feedId, items, hidden = () => false) {
   const insert = db.prepare(

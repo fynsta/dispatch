@@ -114,7 +114,7 @@ function period(rule, start, k) {
  * The wall times a rule gives from `start` (a wall time, in ms, read as UTC) up to the wall time `limit`, `start` first.
  * `ends(wall)` says whether a wall time is past the rule's UNTIL.
  */
-export function* walls(rule, start, limit, ends = () => false) {
+export function* walls(rule, start, limit, ends = /** @type {(wall: number) => boolean} */ (() => false)) {
   yield start
   if (!rule.supported) return
   let emitted = 1

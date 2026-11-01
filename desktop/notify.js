@@ -20,6 +20,8 @@ const listed = (names) => names.slice(0, 3).join(', ') + (names.length > 3 ? t('
 // Nobody has used the keyboard or the mouse for this long, in seconds, as with the Mac asleep, its lid shut.
 const AWAY = 120
 
+/** @typedef {{ sound?: boolean, tone?: string }} Sound */
+
 /**
  * The notifications of new mail, events, tasks and alerts. `show` brings Dispatch forward with what to open, `server()`
  * is the server running, and `open` opens a meeting's link as a link in mail would.
@@ -43,6 +45,9 @@ export function notifier({ show, server, open }) {
    * and Reply, which writes the reply into a reply in the window and sends it as the composer does, after the delay in
    * which Z takes it back. Those of one conversation stack together. It goes once the message is read or leaves the inbox
    * (`withdraw`). Without `sound` it comes quietly, and with `tone` with that sound, as Settings → Notifications may say.
+   * @param account
+   * @param messages
+   * @param {Sound} [sound]
    */
   async function notify(account, messages, { sound = true, tone } = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
@@ -119,6 +124,8 @@ export function notifier({ show, server, open }) {
    * event in the calendar. One that came while nobody was at the computer, as when it woke for a moment with its lid
    * shut, comes again once someone is, if the event hasn't ended. One starting now stays until it is dismissed, where the
    * system lets a notification say so (Windows and Linux; on macOS that is the user's choice of alerts or banners).
+   * @param occurrence
+   * @param {Sound} [sound]
    */
   async function remind(occurrence, { sound = true, tone } = {}) {
     if (!Notification.isSupported()) return
@@ -171,6 +178,8 @@ export function notifier({ show, server, open }) {
   /**
    * A task whose time to remind of it came, with Done and Tomorrow, which mark it done or move it a day on without the
    * window; clicking it shows it in Tasks.
+   * @param task
+   * @param {Sound} [sound]
    */
   async function remindTask(task, { sound = true, tone } = {}) {
     if (!Notification.isSupported()) return
@@ -199,7 +208,11 @@ export function notifier({ show, server, open }) {
     notification.show()
   }
 
-  /** Each morning, what is due today and what is overdue, which a click shows in Tasks' Today. */
+  /**
+   * Each morning, what is due today and what is overdue, which a click shows in Tasks' Today.
+   * @param due
+   * @param {Sound} [sound]
+   */
   async function tasksDue(due, { sound = true, tone } = {}) {
     if (!Notification.isSupported()) return
     const icon = await drawn.task({})

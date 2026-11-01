@@ -44,7 +44,9 @@ const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
  */
 export async function capabilities(account) {
   if (account.kind === 'google') {
-    const audiences = ['all', 'contacts', ...(PERSONAL_GOOGLE.includes(domainOf(account)) ? [] : ['organisation'])]
+    /** @type {import('../api/mail.js').Audience[]} */
+    const audiences = ['all', 'contacts']
+    if (!PERSONAL_GOOGLE.includes(domainOf(account))) audiences.push('organisation')
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
   // A shared mailbox's settings and rules are its own, which Microsoft lets no one but an admin change: Dispatch's filters run.
@@ -105,7 +107,10 @@ function cleanReply(value, can) {
 }
 
 /** A day's start, and the start of the day after it, in local time. */
-const dayStart = (day) => new Date(...day.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0)))
+const dayStart = (day) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
 const dayAfter = (day) => new Date(dayStart(day).getTime() + 36 * 3600_000).setHours(0, 0, 0, 0)
 const dayOf = (time) => {
   const d = new Date(time)
@@ -327,8 +332,13 @@ async function gmailFilters(account) {
   return { rules, foreign }
 }
 
+/**
+ * @typedef {{ id: string, criteria?: { from?: string, to?: string, subject?: string, query?: string, hasAttachment?: boolean },
+ *   action?: { addLabelIds?: string[], removeLabelIds?: string[], forward?: string } }} GmailFilter
+ */
+
 /** A Gmail filter as Dispatch's, or null if it does what Dispatch's cannot. */
-function fromGmail({ id, criteria = {}, action = {} }, byId) {
+function fromGmail(/** @type {GmailFilter} */ { id, criteria = {}, action = {} }, byId) {
   // A whole address in `from` is matched as the sender's address, as `sender` is, and reads back as `from`.
   const KNOWN = ['from', 'to', 'subject', 'query', 'hasAttachment']
   if (Object.keys(criteria).some((k) => !KNOWN.includes(k)) || action.forward) return null
@@ -357,7 +367,7 @@ function fromGmail({ id, criteria = {}, action = {} }, byId) {
   return ruleOf(id, when, then)
 }
 
-function describeGmail({ criteria = {}, action = {} }, byId) {
+function describeGmail(/** @type {GmailFilter} */ { criteria = {}, action = {} }, byId) {
   const parts = Object.entries(criteria).map(([k, v]) => (v === true ? k : `${k}: ${v}`))
   const name = (l) => byId.get(l)?.name ?? l
   const does = [
@@ -541,7 +551,10 @@ const str = (text) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
  * The text of Dispatch's Sieve script: the auto-reply, then the filters in order, then the script that was active before.
  * `paths` are the account's Archive, Trash and Spam folders, `addresses` those it receives mail as, which the auto-reply answers.
  */
-export function sieveScript({ rules = [], autoReply = null, include = null }, { extensions, addresses = [], paths = {}, domain = '' }) {
+export function sieveScript(
+  { rules = [], autoReply = null, include = null },
+  /** @type {{ extensions: string[], addresses?: string[], paths?: { archive?: string, trash?: string, spam?: string }, domain?: string }} */ { extensions, addresses = [], paths = {}, domain = '' },
+) {
   const needs = new Set()
   const blocks = []
   const reply = autoReply?.enabled && autoReply.text.trim() ? autoReply : null

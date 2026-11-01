@@ -46,6 +46,7 @@ export function proposalOf(accountId, invite, from) {
   const saved = answers()[keyOf(accountId, { ...invite, proposer })]
   const there = now && msOf(now.start) === msOf(invite.start)
   const was = saved?.moved ?? (now && !there ? { start: now.start, end: now.end } : null)
+  /** @type {'moved' | 'kept' | null} */
   const outcome = saved?.moved || there ? 'moved' : saved === 'kept' ? 'kept' : null
   return { proposer, ...(id && { event: id }), ...(was && { was }), outcome }
 }

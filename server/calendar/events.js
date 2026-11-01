@@ -19,6 +19,11 @@ import { t } from '../words.js'
  * is how it repeats, an RRULE's value (see ruleOf), or null for not at all.
  */
 
+/**
+ * @typedef {{ name: string, address: string }} Organizer
+ * @typedef {Partial<import('../api/calendar.js').EventDraft>} Patch
+ */
+
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 // Fields an occurrence changed apart from its event does not repeat.
 const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
@@ -41,6 +46,9 @@ const isSecond = (instant, zone) => knownZone(zone) && instantOf(wallMs(wallIn(i
 /**
  * A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC; and in UTC too the
  * second time a clock shows twice, which in the zone would be the first.
+ * @param {string} name
+ * @param {string} at
+ * @param {{ allDay?: boolean, zone?: string | null }} options
  */
 export function timeLine(name, at, { allDay, zone }) {
   if (allDay) return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
@@ -80,7 +88,7 @@ export const seriesZone = (master) => zoneOf(master) ?? (first(master, 'RRULE') 
  * Takes a draft's fields into a VEVENT: what it says, when, who comes and when to remind. `organizer` ({ name, address })
  * organizes it once it has guests. Returns whether its time or place changed, which guests are told of.
  */
-function apply(event, calendar, patch, { organizer } = {}) {
+function apply(event, calendar, patch, { organizer } = /** @type {{ organizer?: Organizer }} */ ({})) {
   const set = (name, raw) => {
     const at = event.lines.findIndex((l) => l.name === name)
     event.lines = event.lines.filter((l) => l.name !== name)
@@ -138,7 +146,7 @@ function apply(event, calendar, patch, { organizer } = {}) {
 }
 
 /** A new event from a draft, as a calendar of its own: { uid, ics }. */
-export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } = {}) {
+export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } = /** @type {{ organizer?: Organizer, uid?: string }} */ ({})) {
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
   // A time that repeats is given in a zone, this Mac's where the draft names none, so that it keeps its time on the clock.
@@ -238,7 +246,7 @@ function twin(change, master, zones) {
 }
 
 /** A time line moved by `by` ms (whole days for a day), written as it was: in its zone, in UTC, or as a day. */
-function shifted(l, zones, by, { wall = by, zone } = {}) {
+function shifted(l, zones, by, { wall = by, zone } = /** @type {{ wall?: number, zone?: string }} */ ({})) {
   const values = l.value.split(',').map((value) => {
     const read = wallTime(l, zones, value.trim())
     if (!read) return value
@@ -294,6 +302,11 @@ function retimed(l, start, zones, by) {
  * Changes an occurrence of the event `uid` in a resource: `which` 'one' changes that occurrence alone (`key`, as its
  * RECURRENCE-ID names it, `was` its { start, end }), 'all' the event and every occurrence, moved by as much as this one
  * is. Returns { ics, moved }.
+ * @param {string} ics
+ * @param {{ uid: string, key?: string, was?: { start: string, end: string | null } }} occurrence
+ * @param {Patch} patch
+ * @param {{ which?: string, organizer?: Organizer }} [options]
+ * @returns {{ ics: string, moved: boolean }}
  */
 export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { which = 'all', organizer } = {}) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
@@ -503,7 +516,7 @@ function cut(calendar, uid, key) {
  * changed as `patch` says, as changing all of them would. Returns { ics, made: { uid, ics }, moved }; null when the
  * occurrence is the event's first, where changing all of them is the same.
  */
-export function splitEvent(ics, { uid, key, was }, patch, { organizer, newUid = `${randomUUID()}@dispatch` } = {}) {
+export function splitEvent(ics, { uid, key, was }, patch, { organizer, newUid = `${randomUUID()}@dispatch` } = /** @type {{ organizer?: Organizer, newUid?: string }} */ ({})) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const found = cut(calendar, uid, key)

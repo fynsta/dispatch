@@ -14,7 +14,7 @@ export function monthsFor(languages) {
   if (!cache.has(key)) {
     const months = new Map()
     for (const tag of tags)
-      for (const style of ['long', 'short'])
+      for (const style of /** @type {const} */ (['long', 'short']))
         for (const withDay of [false, true]) {
           const format = new Intl.DateTimeFormat(tag, {
             month: style,

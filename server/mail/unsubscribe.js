@@ -56,7 +56,7 @@ const refusal = () => Object.assign(new Error(t('Its unsubscribe link points int
 function post(url) {
   const body = 'List-Unsubscribe=One-Click'
   if (pointsInside(url)) return Promise.reject(refusal())
-  return new Promise((resolve, reject) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const req = request(url, {
       method: 'POST',
       lookup: publicLookup,
@@ -69,7 +69,7 @@ function post(url) {
       else reject(new Error(t('The sender refused the unsubscribe ({status}).', { status: res.statusCode })))
     })
     req.on('timeout', () => req.destroy(new Error(t('The sender did not answer the unsubscribe.'))))
-    req.on('error', (error) => reject(error.code === 'PRIVATE' ? refusal() : error))
+    req.on('error', (/** @type {NodeJS.ErrnoException} */ error) => reject(error.code === 'PRIVATE' ? refusal() : error))
     req.end(body)
-  })
+  }))
 }

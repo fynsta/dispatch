@@ -123,6 +123,7 @@ export async function editContact(address, fields) {
 
 doer('edit', {
   where: (action) => nameOf(action.place),
+  /** @param {{ place: any, address: string, name: string, organization: string, title: string, addresses: string[] }} action */
   async run({ place, address, ...fields }) {
     if (place.book) return addressBooks.editContact(place.book, address, fields)
     const account = getAccount(place.account)

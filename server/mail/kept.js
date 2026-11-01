@@ -72,6 +72,7 @@ export function forget(id) {
 }
 
 let store = null // (draft) => where it is saved in Drafts, { accountId, folder, uid }
+/** @type {(kept: object) => void} */
 let onSaved = () => {}
 let timer = null
 let running = null

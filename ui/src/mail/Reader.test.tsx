@@ -8,7 +8,8 @@ import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepHeights, linkText, opensOutside } from './MessageBody'
+import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepHeights, opensOutside } from './MessageBody'
+import { linkText } from './links'
 import { keyOf } from '../keys'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.

@@ -6,7 +6,7 @@ import { cleaned, deletesForGood, GMAIL_OWN, refusal } from './foldernames.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'
 import { phrase, t } from '../words.js'
-import { about, clients, imap, inMailbox } from './mail.js'
+import { about, clients, imap, inMailbox } from './imap.js'
 
 export const ROLES = {
   '\\Inbox': 'inbox',
@@ -76,6 +76,7 @@ export async function rightsIn(client, path) {
 }
 
 // Whether folders made, renamed or deleted wait in the outbox for an account, as outbox.js says (holdFolders).
+/** @type {(accountId: string) => boolean} */
 let foldersWait = () => false
 export const holdFolders = (waiting) => (foldersWait = waiting)
 
@@ -345,7 +346,7 @@ export async function makeFolderOnServer(account, path) {
  * to the top, would make of it: its new path, name and the folder it is in, and the paths of it and the folders in it
  * before and after, [{ from, to }], as IMAP renames those too.
  */
-export function renamedFolder(account, tree, path, { name, parent } = {}) {
+export function renamedFolder(account, tree, path, /** @type {{ name?: string, parent?: string | null }} */ { name, parent } = {}) {
   const { list, delimiter } = tree
   const folder = ownFolder(account, tree, path)
   const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
@@ -424,7 +425,10 @@ export async function deleteFolder(account, path) {
   return doomed
 }
 
-/** Deletes the folders `paths` on the server, in that order, telling `gone` of each. */
+/**
+ * Deletes the folders `paths` on the server, in that order, telling `gone` of each.
+ * @param {(path: string) => void} [gone]
+ */
 export async function deleteFoldersOnServer(account, paths, gone = () => {}) {
   await inMailbox(account, 'INBOX', async (client) => {
     for (const p of paths) {

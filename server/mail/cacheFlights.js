@@ -1,8 +1,8 @@
 // What each message says of flights, kept with the copy of mail: those it books and those it cancels, the booking codes it
 // gives and the flights it names, as flights.js reads them, so that a message's card can say what became of its flights
-// and what they were before (flightChanges.js). cache.js holds the database; a message the copy no longer has says nothing.
+// and what they were before (flightChanges.js). cacheDb.js holds the database; a message the copy no longer has says nothing.
 import { gunzipSync } from 'node:zlib'
-import { database } from './cache.js'
+import { database } from './cacheDb.js'
 
 /** Keeps what the message `messageId`, sent at `sent`, says of flights: `booked`, `cancelled`, `codes` and `named`. */
 export function keepFlights(accountId, messageId, sent, { booked, cancelled, codes, named }) {

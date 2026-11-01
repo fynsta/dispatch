@@ -1,6 +1,6 @@
 // What the copy of mail keeps of Gmail's ID of a message (X-GM-MSGID, `email_id`), the same in every folder it is in: its
 // copies found by it, and what they share. cache.js holds the database and says these again, so callers ask it.
-import { database, inTransaction } from './cache.js'
+import { database, inTransaction } from './cacheDb.js'
 
 /** The UIDs of up to `limit` messages of a folder kept from before the copy had Gmail's IDs. */
 export function wantingEmailIds(accountId, path, limit) {
@@ -71,7 +71,7 @@ export function gmailCopies(accountId, emailIds) {
 }
 
 /** Gmail's IDs of messages: those of a folder by UID, or those of conversations ({ threadId, ids }), as the copy has them. */
-export function emailIdsOf(accountId, { folder, uids = [], conversations = [] }) {
+export function emailIdsOf(accountId, /** @type {{ folder?: string, uids?: number[], conversations?: { threadId?: string, ids?: string[] }[] }} */ { folder, uids = [], conversations = [] }) {
   const db = database()
   if (!db) return []
   const inFolder = db.prepare('SELECT email_id FROM messages WHERE account = ? AND folder = ? AND uid = ?')

@@ -27,7 +27,7 @@ export const of = (account) => account?.kind === 'password' && Boolean(account.c
  * A request to the server, signed in as the account; see dav.js. The password goes only to the site of the account's
  * calendars, or while looking for them, of the server `site` names.
  */
-const request = (account, url, { site, ...options } = {}) =>
+const request = (account, url, { site, ...options } = /** @type {import('../dav.js').RequestOptions & { site?: string }} */ ({})) =>
   davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
 
 /**
@@ -210,7 +210,7 @@ export const hrefFor = (remote, uid) => new URL(`${encodeURIComponent(uid.replac
  * Puts an event's iCalendar at `href`: a new one (`create`) only if nothing is there yet, or one changed only if it still
  * has the ETag it was read with, when it was read with one. Returns the ETag it has now, when the server says.
  */
-export async function put(account, href, ics, { etag, create = !etag } = {}) {
+export async function put(account, href, ics, { etag, create = !etag } = /** @type {{ etag?: string | null, create?: boolean }} */ ({})) {
   const { headers } = await request(account, href, {
     method: 'PUT',
     body: ics,
@@ -220,7 +220,7 @@ export async function put(account, href, ics, { etag, create = !etag } = {}) {
 }
 
 /** Deletes the event at `href`, if it still has the ETag it was read with; one already gone is gone. */
-export async function remove(account, href, { etag } = {}) {
+export async function remove(account, href, { etag } = /** @type {{ etag?: string | null }} */ ({})) {
   try {
     await request(account, href, { method: 'DELETE', headers: etag ? { 'if-match': etag } : {} })
   } catch (error) {

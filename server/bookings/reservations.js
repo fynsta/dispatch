@@ -1,7 +1,7 @@
 import { A_PHONE, A_REFERENCE, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.js'
 import { linesOf } from './itineraries.js'
 import { addressOf, first, itemsOf, wall } from './markup.js'
-import { languagesOf, patternsFor, wordsFor } from './languages.js'
+import { languagesOf, patternsFor, wordsFor } from '../mail/languages.js'
 
 /*
  * The tables at restaurants, the tickets to games and concerts and the appointments a message books, to show as Gmail
@@ -62,10 +62,11 @@ export const appointmentsOf = (mail) =>
  * `eventsFor(from, to, booked)` gives the events that start between `from` and `to`, each with the name its title gives
  * ("Reservation at Bellavista", "Appointment with Swapfiets") or, as Gmail titles a game or a concert by its own name, the
  * title (see calendars.bookedEvents). An event is one's that starts when it does, by its name.
+ * @typedef {import('./bookings.js').EventsFor} EventsFor
  */
-export const restaurantsIn = (mail, eventsFor = () => []) => linked(restaurantsOf(mail), mail.date, eventsFor, matches)
-export const ticketsIn = (mail, eventsFor = () => []) => linked(ticketsOf(mail), mail.date, eventsFor, matches)
-export const appointmentsIn = (mail, eventsFor = () => []) => linked(appointmentsOf(mail), mail.date, eventsFor, matches)
+export const restaurantsIn = (mail, /** @type {EventsFor} */ eventsFor = () => []) => linked(restaurantsOf(mail), mail.date, eventsFor, matches)
+export const ticketsIn = (mail, /** @type {EventsFor} */ eventsFor = () => []) => linked(ticketsOf(mail), mail.date, eventsFor, matches)
+export const appointmentsIn = (mail, /** @type {EventsFor} */ eventsFor = () => []) => linked(appointmentsOf(mail), mail.date, eventsFor, matches)
 
 export const matches = (booked, name, event) => sameName(booked.name, name) && startsAt(booked.start, event)
 

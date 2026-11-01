@@ -46,10 +46,15 @@ export function sameSite(base, url) {
   return Boolean(site) && site === getDomain(b.hostname)
 }
 
+/** @typedef {{ method?: string, depth?: number, body?: string, headers?: Record<string, string> }} RequestOptions */
+
 /**
  * A request to the server, signed in as `user` with `password`; its text, the address it came from and its headers. Its
  * errors name what the server keeps (`what`: 'calendars', 'contacts'), whose password it is (`whose`) and what is changed
  * (`thing`: 'The event').
+ * @param {{ user: string, password: string, what?: string, whose?: string, thing?: string, site?: string }} signIn
+ * @param {string} url
+ * @param {RequestOptions} [options]
  */
 export async function request({ user, password, what, whose = 'the', thing = 'It', site }, url, { method = 'PROPFIND', depth, body, headers } = {}) {
   // The password goes only where the server it was given for is: a server may name other places (a calendar home, a

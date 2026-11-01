@@ -34,7 +34,7 @@ export function askedBy(parsed) {
  * mail app: it goes back to where the mail came from (its Return-Path), and the mail was written to the user (To or Cc),
  * with nothing about it to be `careful` of. Otherwise it is asked, as for Ask.
  */
-export function receiptAsked(parsed, { flags, own = [], careful = false } = {}) {
+export function receiptAsked(parsed, /** @type {{ flags?: Set<string>, own?: string[], careful?: boolean }} */ { flags, own = [], careful = false } = {}) {
   const how = settings().receipts ?? 'ask'
   const asked = askedBy(parsed)
   if (how === 'never' || !asked) return null

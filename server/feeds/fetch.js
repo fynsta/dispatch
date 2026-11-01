@@ -13,6 +13,8 @@ const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json
  * changed. `url` is where it answered; `moved` that address too when every redirect on the way said it moved for good
  * (301, 308), and `keep` how long it may be kept, as Cache-Control or Expires say. Failing, the error has the `status`,
  * and `wait`, how long the site asks to be left before it is asked again (Retry-After).
+ * @param {string} url
+ * @param {{ etag?: string, lastModified?: string, accept?: string, own?: string }} [options]
  */
 export async function get(url, { etag, lastModified, accept = ACCEPT, own = hostOf(url) } = {}) {
   let address = url

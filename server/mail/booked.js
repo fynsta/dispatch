@@ -66,7 +66,7 @@ export async function bookingOf(id, writtenTo) {
   const day = (ms) => new Date(ms).toISOString().slice(0, 10)
   const query = `${by.words.join(' OR ')} after:${day(start - 401 * DAY_MS)} before:${day(start + 4 * DAY_MS)}`
   const owner = calendars.list().find((c) => c.id === event.calendar)?.source
-  const accounts = listAccounts().toSorted((a, b) => (b.id === owner) - (a.id === owner))
+  const accounts = listAccounts().toSorted((a, b) => Number(b.id === owner) - Number(a.id === owner))
   for (const account of accounts) {
     for (const m of await mail.search(account, 'INBOX', query, addressesOf(account), READ).catch(() => [])) {
       if (!m.messageId) continue

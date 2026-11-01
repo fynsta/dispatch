@@ -6,7 +6,8 @@ import { woken } from './woken.js'
 import { actionOf } from './actions.js'
 import { fold as folded } from '../fold.js'
 import { dataDir } from '../platform.js'
-import { matching } from './cacheQuery.js'
+import { setDatabase, inTransaction } from './cacheDb.js'
+import { like, matching } from './cacheQuery.js'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.js'
 import { originOf } from './forwarded.js'
 import { previewOf } from './preview.js'
@@ -132,6 +133,7 @@ let db = null
 export function open(dir = join(dataDir(), 'cache')) {
   if (db) return
   db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, fold: true })
+  setDatabase(db)
   openSources(dir)
   sweep()
   // Everything here comes back from the servers, so it stays out of Time Machine.
@@ -142,24 +144,11 @@ export function open(dir = join(dataDir(), 'cache')) {
 export function close() {
   db?.close()
   db = null
+  setDatabase(null)
   closeSources()
 }
 
 export const isOpen = () => Boolean(db)
-// The database itself, for what is kept apart (cacheGmail.js); null while closed.
-export const database = () => db
-
-export function inTransaction(work) {
-  db.exec('BEGIN')
-  try {
-    const result = work()
-    db.exec('COMMIT')
-    return result
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
-}
 
 /**
  * What was last synced of a folder: { uidvalidity, modseq, complete, synced, uidnext, flagsChecked }, or null before its
@@ -942,7 +931,7 @@ export function searchPage(accountId, places, text, { after = null, own = [], no
   for (let limit = most * folders.length; ; limit *= 4) {
     const rows = select.all(...params, ...from.params, limit)
     messages = withWoke(accountId, once(rows.map(summary), folders))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || (a.folder < b.folder) - (a.folder > b.folder))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid || Number(a.folder < b.folder) - Number(a.folder > b.folder))
       .slice(0, most)
     if (messages.length >= most || rows.length < limit) break
   }
@@ -954,9 +943,6 @@ export function searchPage(accountId, places, text, { after = null, own = [], no
     .get(...params, ...rest.params).n
   return { messages, left }
 }
-
-// Text is compared as fold.js folds it; SQL's LIKE and lower() fold only ASCII.
-export const like = (value) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 /** A kept message as the list shows it, as mail.js summarises one. */
 function summary(row) {

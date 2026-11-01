@@ -15,7 +15,7 @@ export const absoluteHref = (calendar, href) => new URL(href, calendar.remote).h
  * the resource changed has now, which what waits to change it next is put with.
  */
 
-export async function davCreate(account, calendar, draft, { uid } = {}) {
+export async function davCreate(account, calendar, draft, { uid } = /** @type {{ uid?: string }} */ ({})) {
   const made = newEvent(draft, { organizer: meOf(account), ...(uid && { uid }) })
   const href = caldav.hrefFor(calendar.remote, made.uid)
   await caldav.put(account, href, made.ics)
@@ -63,7 +63,7 @@ export async function davRemove(account, calendar, resource, { which, untold = [
   const ics = resource.repeats && which === 'one' ? withoutOccurrence(resource.ics, resource) : null
   let etag
   if (ics) ({ etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false }))
-  else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag, create: false })
+  else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag })
   if (!organizes(resource.ics, resource.uid, account.email)) return { mail: [], etag }
   const guests = guestsOf(resource.ics, resource.uid, account.email).filter((g) => !untold.includes(g.address))
   if (!guests.length) return { mail: [], etag }

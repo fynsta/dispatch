@@ -391,6 +391,9 @@ function fieldsOf(given) {
 /**
  * Makes a task in a list from `given` (see fieldsOf, and `mail`, the conversation it is made from); returns it. A step
  * goes in the list of the task it is a step of.
+ * @param {string} listId
+ * @param given
+ * @param {{ mail?: Partial<import('../api/tasks.js').TaskMail> }} [options]
  */
 export async function create(listId, given, { mail } = {}) {
   const fields = { done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) }
@@ -438,7 +441,11 @@ function insertRow(id, list, parent, fields) {
     .run(id, list, parent, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind, fields.repeat)
 }
 
-/** Keeps the conversation a task came from, with what the task shows of it. */
+/**
+ * Keeps the conversation a task came from, with what the task shows of it.
+ * @param {string} id
+ * @param {Partial<import('../api/tasks.js').TaskMail>} mail
+ */
 function link(id, { messageId, accountId, subject, from, address, date }) {
   data()
     .prepare('INSERT OR REPLACE INTO links (task, message_id, account, subject, sender, date, address) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -638,7 +645,7 @@ export async function restore(gone) {
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, repeat: t.repeat ?? null, important: t.important, done: Boolean(t.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
   placeAt(made.id, first.position)
-  for (const step of steps) placeAt((await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })).id, step.position)
+  for (const step of steps) placeAt((await create(first.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })).id, step.position)
   for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }

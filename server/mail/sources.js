@@ -9,13 +9,13 @@ import * as feeds from '../feeds/feeds.js'
 import { addressesOf } from '../accounts/identities.js'
 import { actionOf } from './actions.js'
 import { codeOf } from './codes.js'
-import { flightsIn, spanned } from './flights.js'
+import { flightsIn, spanned } from '../bookings/flights.js'
 import { withChanges } from './flightChanges.js'
-import { hotelsIn } from './hotels.js'
-import { GMAIL_ADDS } from './bookings.js'
-import { appointmentsIn, restaurantsIn, ticketsIn } from './reservations.js'
-import { trainsIn } from './trains.js'
-import { passesOf } from './passes.js'
+import { hotelsIn } from '../bookings/hotels.js'
+import { GMAIL_ADDS } from '../bookings/bookings.js'
+import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.js'
+import { trainsIn } from '../bookings/trains.js'
+import { passesOf } from '../bookings/passes.js'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.js'
 import { proposalOf } from '../calendar/proposals.js'
 import { meetingOf } from './meetingmail.js'
@@ -54,6 +54,8 @@ function checked(what, check, none) {
  * A source: { id, email (what errors name it by), kind, folders(), page(path, at, split, oldest, size), search(path, q, deep, at, most), message(path, uid, { peek, writtenTo }),
  * conversation(path, { threadId, ids }), setFlag(path, uids, 'seen' | 'starred', value), move(path, items, to), restore(move), unread() }.
  */
+
+/** @typedef {{ peek?: boolean, whole?: boolean, writtenTo?: () => Set<string> }} MessageOptions */
 
 export const FEEDS = feeds.ID
 
@@ -151,7 +153,7 @@ function mailSource(account) {
     },
     search: (path, q, deep, at, most) => find(account, path, q, deep, at, most),
     // `writtenTo()` gives whom the user has written to, which tells mail that may not be from whom it says.
-    async message(path, uid, { peek, writtenTo = () => new Set() } = {}) {
+    async message(path, uid, /** @type {MessageOptions} */ { peek, writtenTo = () => new Set() } = {}) {
       let parsed
       try {
         // A stand-in for a message moved offline has no UID on the server yet. While the server is down, a message the copy
@@ -363,7 +365,7 @@ const feedSource = {
     return feeds.page(path, at, oldest)
   },
   search: async (path, q, deep, at, most) => ({ messages: feeds.search(path, q, undefined, most) }),
-  message: async (path, uid, { peek, whole } = {}) => feeds.message(uid, { peek, whole }),
+  message: async (path, uid, /** @type {MessageOptions} */ { peek, whole } = {}) => feeds.message(uid, { peek, whole }),
   // An item is a conversation of its own.
   conversation: async () => [],
   inFolder: async () => [],
@@ -492,6 +494,7 @@ const ANSWERED = ['accepted', 'tentative', 'declined']
  * The invitation in a parsed message, with how the user answered it: here, unless the account's calendar has an answer
  * given since (in Gmail, say), else as the calendar or the invitation says they did. Its `uid` is the one the account's
  * calendars know it by.
+ * @returns {import('../api/calendar.js').Invite | null}
  */
 export function inviteOf(account, parsed) {
   const ics = inviteText(parsed.attachments)
@@ -547,7 +550,7 @@ export function meetingAsk(parsed, invite) {
  * the message whether or not the meeting is still anywhere (meetingmail.js), and the calendar is asked only for the
  * occurrence then; where Exchange can't say, a Microsoft message with an ID is not matched by guesswork.
  */
-export async function meetingIn(account, { uid, start, subject, topic, organizer, name, messageId } = {}) {
+export async function meetingIn(account, /** @type {import('../api/mail.js').Message['meeting']} */ { uid, start, subject, topic, organizer, name, messageId } = {}) {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
   if (!meeting) return account.kind === 'microsoft' && messageId ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic], organizer }), topic)

@@ -18,7 +18,7 @@ export const muted = () => readData('muted.json', [])
 export const saveMuted = (list) => writeData('muted.json', list)
 onForget((id) => saveMuted(muted().filter((e) => e.accountId !== id)))
 
-const matches = (entry, { threadId, ids = [], list }) =>
+const matches = (entry, /** @type {{ threadId?: string, ids?: string[], list?: string }} */ { threadId, ids = [], list }) =>
   entry.list ? entry.list === list : Boolean((threadId && entry.threadId === threadId) || ids.some((id) => entry.ids.includes(id)))
 
 /** The muted conversation or list a message belongs to, by its thread ID or the Message-IDs it has and answers, or its List-Id. */

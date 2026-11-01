@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { constants, createDecipheriv, createHash, createPrivateKey, createPublicKey, privateDecrypt, randomBytes, webcrypto, X509Certificate } from 'node:crypto'
+import { constants, createDecipheriv, createHash, createPrivateKey, createPublicKey, privateDecrypt, randomBytes, X509Certificate } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,7 +25,7 @@ import { language, t } from '../words.js'
  * the authorities of the user's own certificates trusted too: colleagues' certificates mostly come from the same one.
  */
 
-pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto }))
+pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto }))
 
 /** Signs with a private key that is in the Keychain, a stand-in `{ algorithm, certificate }`, and otherwise as the engine does. */
 class KeychainEngine extends pkijs.CryptoEngine {
@@ -35,7 +35,7 @@ class KeychainEngine extends pkijs.CryptoEngine {
     return arrayBuffer(await keychain.sign(key.certificate, Buffer.from(data), `${key.algorithm.name === 'ECDSA' ? 'ecdsa' : 'rsa'}-${hash}`))
   }
 }
-const keychainEngine = new KeychainEngine({ name: 'node', crypto: webcrypto })
+const keychainEngine = new KeychainEngine({ name: 'node', crypto })
 
 const OID = {
   data: '1.2.840.113549.1.7.1',
@@ -215,7 +215,7 @@ async function decrypt(der, keys) {
   const enveloped = new pkijs.EnvelopedData({ schema: info.content })
   for (const { certificates, key } of keys) {
     const cert = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
-    const recipient = enveloped.recipientInfos.find((r) => r.variant === 1 && isOurs(r.value, cert))?.value
+    const recipient = /** @type {pkijs.KeyTransRecipientInfo | undefined} */ (enveloped.recipientInfos.find((r) => r.variant === 1 && isOurs(r.value, cert))?.value)
     if (!recipient) continue
     const wrapped = Buffer.from(recipient.encryptedKey.valueBlock.valueHexView)
     const algorithm = recipient.keyEncryptionAlgorithm.algorithmId
@@ -337,8 +337,8 @@ export async function sign(raw, { certificates, key }) {
     ? { name: 'ECDSA', namedCurve: { prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }[publicKey.asymmetricKeyDetails.namedCurve] }
     : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }
   // A key in the Keychain stays there, and signs through keychain.js.
-  const privateKey = key ? await webcrypto.subtle.importKey('pkcs8', key, algorithm, false, ['sign']) : { algorithm: { ...algorithm, ...(algorithm.hash && { hash: { name: algorithm.hash } }) }, certificate: certificates[0] }
-  await signed.sign(privateKey, 0, 'SHA-256', arrayBuffer(content), key ? undefined : keychainEngine)
+  const privateKey = key ? await crypto.subtle.importKey('pkcs8', key, algorithm, false, ['sign']) : { algorithm: { ...algorithm, ...(algorithm.hash && { hash: { name: algorithm.hash } }) }, certificate: certificates[0] }
+  await signed.sign(/** @type {CryptoKey} */ (privateKey), 0, 'SHA-256', arrayBuffer(content), key ? undefined : keychainEngine)
   const der = Buffer.from(new pkijs.ContentInfo({ contentType: OID.signedData, content: signed.toSchema(true) }).toSchema().toBER())
   const boundary = `----=_smime_${randomBytes(12).toString('hex')}`
   const outer = [

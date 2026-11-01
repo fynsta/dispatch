@@ -48,7 +48,7 @@ export const hostOf = (url) => {
 }
 
 /** Fetches a calendar as text; with the ETag it last had, `unchanged` when it has not changed. */
-export async function get(url, { etag } = {}) {
+export async function get(url, { etag } = /** @type {{ etag?: string | null }} */ ({})) {
   const res = await fetch(url, {
     headers: { 'user-agent': AGENT, accept: 'text/calendar, */*;q=0.1', ...(etag && { 'if-none-match': etag }) },
     redirect: 'follow',

@@ -9,6 +9,11 @@ import { t } from '../words.js'
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
 // `icon` is the address of the picture the feed names for itself, if it names one, and `ttl` how long it may be kept, if it says.
 
+/**
+ * @typedef {{ key: string, title: string, author: string | null, date: string, link: string | null, external?: string, html: string | null, text: string }} Item
+ * @typedef {{ title: string, siteUrl?: string, icon?: string, ttl?: number, items: Item[] }} Feed
+ */
+
 const options = {
   ignoreAttributes: false,
   attributeNamePrefix: '@',
@@ -28,7 +33,10 @@ const feedParser = new XMLParser({
   stopNodes: ['title', 'description', 'content:encoded', 'content', 'summary', 'itunes:summary', 'dc:title', 'dc:description'].map((name) => `*.${name}`),
 })
 
-/** The feed in `body`, which came from `url`, or null when it is no feed: a web page, say, which may name its feeds (see `feedLinks`). */
+/**
+ * The feed in `body`, which came from `url`, or null when it is no feed: a web page, say, which may name its feeds (see `feedLinks`).
+ * @returns {Feed | null}
+ */
 export function readFeed(body, url) {
   const feed = readAny(body, url)
   return feed && { ...feed, items: distinct(feed.items) }
@@ -218,6 +226,8 @@ function readJsonFeed(text, url) {
  * An item in the one shape: keyed by its ID, else by its link, else by what it says, which is the same each time it is read.
  * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`. What it
  * says has its addresses made absolute against `base`, and the episode or video it carries, of `enclosures`, after it.
+ * @param {{ id?: string, title?: string, author?: string, date?: string, link?: string, external?: string | null, html?: string, base?: string, enclosures?: { url: string, type: string }[] }} item
+ * @returns {Item}
  */
 function entry({ id, title, author, date, link, external: given, html: said, base, enclosures = [] }) {
   const html = linked(absoluteIn(said ?? '', base)) + enclosures.map((e) => player(e, said ?? '')).join('')

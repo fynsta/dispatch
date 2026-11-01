@@ -38,7 +38,7 @@ function readCard(card) {
   // N is family;given;additional;prefixes;suffixes, for a card without FN.
   const [family = '', given = ''] = parts(all('N')[0]?.value ?? '')
   const preferred = (l) => /\bpref\b/i.test(l.params.TYPE ?? '') || l.params.PREF === '1'
-  const emails = all('EMAIL').toSorted((a, b) => preferred(b) - preferred(a))
+  const emails = all('EMAIL').toSorted((a, b) => Number(preferred(b)) - Number(preferred(a)))
   const addresses = [...new Set(emails.map((l) => l.value.replace(/^mailto:/i, '').trim().toLowerCase()).filter(isAddress))]
   const [organization = '', department = ''] = parts(all('ORG')[0]?.value ?? '')
   return {

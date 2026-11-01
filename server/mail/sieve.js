@@ -95,7 +95,10 @@ class Session {
   constructor(account, socket) {
     this.account = account
     this.buffer = Buffer.alloc(0)
+    /** @type {(() => void) | null} */
     this.waiting = null
+    /** @type {string[]} */
+    this.extensions = []
     this.attach(socket)
   }
 
@@ -121,7 +124,7 @@ class Session {
         return parsed
       }
       if (this.failed) throw this.failed
-      await new Promise((resolve) => (this.waiting = resolve))
+      await /** @type {Promise<void>} */ (new Promise((resolve) => (this.waiting = resolve)))
       this.waiting = null
     }
   }

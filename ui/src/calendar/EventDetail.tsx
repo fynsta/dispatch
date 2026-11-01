@@ -12,7 +12,7 @@ import { MailCard } from '../components/MailCard'
 import { named } from '../components/Palette'
 import { HeadActions } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
-import { linkify } from '../mail/MessageBody'
+import { linkify } from '../mail/links'
 import { Action } from '../mail/Toolbar'
 import { mac } from '../platform'
 

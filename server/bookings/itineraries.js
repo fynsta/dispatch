@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { airlines, airports } from './data/flight-data.js'
-import { languagesOf, wordsFor } from './languages.js'
-import { monthKey, monthsFor } from './dates.js'
+import { languagesOf, wordsFor } from '../mail/languages.js'
+import { monthKey, monthsFor } from '../mail/dates.js'
 
 /*
  * The flights a mail's text books, for mail without schema.org markup (see flights.js), read the same way from every
@@ -41,6 +41,7 @@ const AFTER_CITY = /^\p{Lu}[\p{L} .'’/-]{1,30} ([A-Z]{3})$/u
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
 const TIME = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?: ?([ap])\.?m\.?)?/gi
 const MONTH = '(\\p{L}{3,20})\\.?'
+/** @type {[RegExp, (m: RegExpMatchArray, languages: string[]) => { y?: number, m: number, d: number } | null][]} */
 const DATES = [
   // 2026-04-03
   [/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/gu, (m) => ({ y: +m[1], m: +m[2], d: +m[3] })],

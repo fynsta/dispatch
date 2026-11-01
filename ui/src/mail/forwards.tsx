@@ -12,7 +12,7 @@ import { hueFor, initialsOf } from '../../../server/colors.js'
 import { t } from '../i18n'
 import { stamp } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.js'
-import { linkify } from './MessageBody'
+import { linkify } from './links'
 import { Named } from './Recipients'
 
 type Own = (person: Person) => boolean

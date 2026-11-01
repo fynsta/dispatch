@@ -294,13 +294,15 @@ function monthGrid(lang, month, free, picked, link) {
   return `<div class="days">${cells}</div>`
 }
 
+/** @typedef {{ name?: string, address?: string, guests?: string[], note?: string, start?: string, length?: string, tz?: string }} Form */
+
 /**
  * The page of an open link: the lengths, a month with the days that have free times, the times of the day picked, and,
  * once a time is picked, the form to book it. `month` ('YYYY-MM') is the month shown, of those with free times: the
  * picked day's, else the first. `error` says why the last booking was refused: 'taken', 'later', 'form' or 'address',
  * for `unreached`, which no mail reaches.
  */
-export function linkPage({ lang, id, about, tz, length, day, month, start, times, error, unreached, form = {}, askZone = false, now = Date.now() }) {
+export function linkPage({ lang, id, about, tz, length, day, month, start, times, error, unreached, form = /** @type {Form} */ ({}), askZone = false, now = Date.now() }) {
   const t = words(lang)
   const title = about.name ? t('Book time with {name}', { name: about.name }) : t('Book time')
   const page = `/book/${encodeURIComponent(id)}`
@@ -405,7 +407,10 @@ export function homePage({ lang }) {
   return shell(lang, 'Dispatch', head('Dispatch', t('A Dispatch server answers here.')), { kind: 'small' })
 }
 
-/** Asks before cancelling: opening the link cancels nothing, as mail scanners open every link before anyone reads it. */
+/**
+ * Asks before cancelling: opening the link cancels nothing, as mail scanners open every link before anyone reads it.
+ * @param {{ lang: string, token?: string, booking: ReturnType<typeof import('./booking.js').cancelling> }} page
+ */
 export function cancelPage({ lang, token, booking }) {
   const t = words(lang)
   if (!booking || booking.gone)

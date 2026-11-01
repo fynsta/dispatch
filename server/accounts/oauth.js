@@ -166,7 +166,7 @@ function signInUrl(state, { provider, loginHint, verifier, redirectUri, asked })
     code_challenge_method: 'S256',
     ...(loginHint && { login_hint: loginHint }),
     ...params,
-  })
+  }).toString()
   return url.toString()
 }
 
@@ -206,7 +206,7 @@ export async function finishSignIn({ state, code, error, error_description }) {
     if (signIn.provider === 'google' && !(tokens.scope ?? '').split(' ').includes(GMAIL_SCOPE)) {
       throw new Error(t('Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.'))
     }
-    const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url'))
+    const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url').toString())
     const email = (claims.email ?? claims.preferred_username).toLowerCase()
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
     // Signing in again keeps the name the account had, which may have been changed in Dispatch.

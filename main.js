@@ -144,6 +144,7 @@ function sized(window) {
  * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
  * sidebar, as large as suits it: a conversation as a page to read, the calendar, Tasks and People wider. `told` when the
  * server has the link for it already.
+ * @param {{ id?: string, link?: string, told?: boolean }} [options]
  */
 function openWindow({ id = randomUUID(), link, told = false } = {}) {
   const before = mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
@@ -349,6 +350,7 @@ function openBehind(url) {
  * where a new one can be made. Resolves to its path, or to nothing if the user cancels.
  */
 async function chooseFolder() {
+  /** @type {import('electron').OpenDialogOptions} */
   const options = {
     title: t('Save All Attachments'),
     buttonLabel: t('Save'),
@@ -520,7 +522,7 @@ function hearOnlyHere() {
   const ours = (url) => URL.canParse(url) && new URL(url).origin === new URL(origin).origin
   const granted = new Set(['media', 'clipboard-sanitized-write'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || (details.mediaTypes ?? []).every((type) => type === 'audio')))
+    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || (/** @type {import('electron').MediaAccessPermissionRequest} */ (details).mediaTypes ?? []).every((type) => type === 'audio')))
   })
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
 }
@@ -529,7 +531,7 @@ function hearOnlyHere() {
 // which leaves a box where a mail's or a feed's picture belongs. A picture loads only once images are on, in a frame
 // without scripts, so the window shows it wherever it came from, as Gmail's proxy does.
 function showPictures() {
-  const policy = ([name]) => name.toLowerCase() === 'cross-origin-resource-policy'
+  const policy = (/** @type {[string, string[]]} */ [name]) => name.toLowerCase() === 'cross-origin-resource-policy'
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const headers = Object.entries(details.responseHeaders ?? {})
     if (details.resourceType !== 'image' || !headers.some(policy)) return callback({ responseHeaders: details.responseHeaders })

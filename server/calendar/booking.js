@@ -29,6 +29,24 @@ import { language, t } from '../words.js'
  *   takesMail(domain)               whether mail can reach addresses there (`takesMail` below)
  */
 
+/**
+ * @typedef {import('./availability.js').Busy} Busy
+ * @typedef {{ id: string, made: string, until: string, length: number, days: string[], to: string[], calendar: string | null, booked: null | { at: string, start: string, uid: string | null } }} Link
+ * @typedef {{ token: string, link: string, made: string, start: string, end: string, calendar: string, uid: string | null, name: string, address: string }} Booking
+ * @typedef {{ settings: (import('../api/link.js').BookingSettings & { zone: string }) | null, personal: { id: string, open: boolean } | null, address: string | null, links: Link[], bookings: Booking[] }} Data
+ * @typedef {{
+ *   counting: (busy: Record<string, boolean>) => string[],
+ *   busy: (from: number, to: number, calendars: string[]) => Busy[],
+ *   refresh: (calendars: string[]) => Promise<boolean>,
+ *   create: (calendar: string, draft: Partial<import('../api/calendar.js').EventDraft>) => Promise<{ uid: string | null }>,
+ *   occurrence: (calendar: string, uid: string) => { start: string } | null,
+ *   remove: (calendar: string, uid: string, options?: { untold?: string[] }) => Promise<void>,
+ *   notice: (text: string) => void,
+ *   mailOwner: (calendar: string, mail: { subject: string, text: string, replyTo?: string }) => Promise<void>,
+ *   takesMail: (domain: string) => Promise<boolean>,
+ * }} Deps
+ */
+
 const bookingData = () => readData('booking.json', {})
 const saveBookingData = (data) => writeData('booking.json', data)
 
@@ -51,6 +69,7 @@ const MOST_GUESTS = 2
 const HOURLY = 5
 const LIMITS = { one: 60, all: 600 }
 
+/** @type {Deps} */
 let deps = {
   counting: () => [],
   busy: () => [],
@@ -63,6 +82,7 @@ let deps = {
   takesMail: (domain) => takesMail(domain),
 }
 
+/** @param {Partial<Deps>} given */
 export function start(given) {
   deps = { ...deps, ...given }
 }
@@ -70,6 +90,7 @@ export function start(given) {
 /**
  * What booking.json holds, without bookings whose meeting was over two days ago: one over earlier today still counts against
  * the day's limit, though it takes no time and has no cancel link any more (see `standing`).
+ * @returns {Data}
  */
 function load(now = Date.now()) {
   const data = { settings: null, personal: null, address: null, links: [], bookings: [], ...bookingData() }
@@ -132,7 +153,7 @@ export function openLinks(now = Date.now()) {
   const data = load(now)
   return data.links
     .filter((l) => !l.booked && Date.parse(l.until) > now)
-    .map((l) => ({ ...l, url: urlOf(data, l.id) }))
+    .map((l) => ({ ...l, booked: null, url: urlOf(data, l.id) }))
     .reverse()
 }
 
@@ -259,11 +280,12 @@ const spanText = (start, end, zone) =>
 /** The first of `addresses` no mail can reach, by its domain; null when all can be. */
 async function firstUnreached(addresses) {
   const domains = [...new Set(addresses.map((a) => a.split('@').pop()))]
-  const takes = new Map(await Promise.all(domains.map(async (d) => [d, await deps.takesMail(d)])))
+  const takes = new Map(await Promise.all(domains.map(async (d) => /** @type {[string, boolean]} */ ([d, await deps.takesMail(d)]))))
   return addresses.find((a) => !takes.get(a.split('@').pop())) ?? null
 }
 
 // Bookings are made one at a time, so that two people can't take the same time.
+/** @type {Promise<unknown>} */
 let queue = Promise.resolve()
 
 /**

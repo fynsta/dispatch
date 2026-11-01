@@ -60,7 +60,7 @@ export async function largest(account) {
       connection.connect(resolve)
     })
     // What EHLO's SIZE said, which nodemailer keeps to itself; 0 where it gave no number.
-    const said = connection._maxAllowedSize || null
+    const said = /** @type {any} */ (connection)._maxAllowedSize || null
     largestKnown.set(account.id, { largest: said, at: Date.now() })
     return said
   } catch (error) {
@@ -100,7 +100,7 @@ function withImageParts(html) {
  * `protect` with a password goes, for people encryption can't reach, as a line saying where it is, with its text and
  * files in files that open with the password (see protect.js); a draft stays as it was written.
  */
-export async function compose(account, draft, { keepBcc = false, forDrafts = false, encryptTo } = {}) {
+export async function compose(account, draft, /** @type {{ keepBcc?: boolean, forDrafts?: boolean, encryptTo?: string[] }} */ { keepBcc = false, forDrafts = false, encryptTo } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
   // An image deleted from the text goes from the message too.
@@ -265,7 +265,7 @@ export async function send(account, draft) {
  * which file the copy in Sent themselves, and the rest over SMTP, with the copy saved to Sent unless not `toSent`, where
  * it shows `bcc`, as the APIs' copies do. As `send`, it resolves to the error that kept the copy from Sent.
  */
-export async function deliver(account, raw, { from, recipients, inReplyTo, toSent = true, bcc }) {
+export async function deliver(account, raw, /** @type {{ from: string, recipients: string[], inReplyTo?: string, toSent?: boolean, bcc?: string }} */ { from, recipients, inReplyTo, toSent = true, bcc }) {
   if (account.kind === 'microsoft' && account.via) {
     // A shared mailbox sends as itself, through the account it was added through, and keeps the copy in its own Sent Items.
     const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {

@@ -7,7 +7,13 @@
 import { splitOf } from './mail/splits.js'
 import { toneFile } from './tones.js'
 
-/** Whether an address is one of the user's VIPs. */
+/** @typedef {import('./api/settings.js').Settings} Settings */
+
+/**
+ * Whether an address is one of the user's VIPs.
+ * @param {Settings} settings
+ * @param {string} address
+ */
 export const isVip = ({ notifications = {} }, address) => Boolean(address) && (notifications.vips ?? []).includes(address.toLowerCase())
 
 /**
@@ -16,6 +22,7 @@ export const isVip = ({ notifications = {} }, address) => Boolean(address) && (n
  * by the addresses `writtenTo` gives, or with 'vips' none. Mail a split of the inbox takes notifies only when the split is
  * set to (see splits.js), but a VIP's, and says which, as `split`, so that clicking it opens it there; `own` is the
  * account's addresses, which `me` in a split means.
+ * @param {Settings} settings
  */
 export function toNotify(settings, account, messages, writtenTo, own = []) {
   const { notifications = {}, searches } = settings
@@ -40,6 +47,8 @@ export function toNotify(settings, account, messages, writtenTo, own = []) {
 /**
  * Whether notifications make a sound, and which file of server/tones.js for mail's or, with `reminder`, events' and
  * tasks'; without one, the system's.
+ * @param {Settings} settings
+ * @param {{ reminder?: boolean }} [options]
  */
 export function soundOf({ notifications = {} }, { reminder = false } = {}) {
   const sound = reminder ? notifications.reminderSound !== false : notifications.on !== false && notifications.sound !== false
@@ -47,7 +56,11 @@ export function soundOf({ notifications = {} }, { reminder = false } = {}) {
   return { sound, ...(tone && { tone }) }
 }
 
-/** The line a notification shows of a message's text, unless Settings → Notifications hides it. */
+/**
+ * The line a notification shows of a message's text, unless Settings → Notifications hides it.
+ * @param {Settings} settings
+ * @param {{ snippet?: string }} message
+ */
 export function previewOf({ notifications = {} }, message) {
   if (notifications.preview === false) return ''
   const text = (message.snippet ?? '').replace(/\s+/g, ' ').trim()

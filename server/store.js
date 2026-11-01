@@ -19,6 +19,8 @@ import { watch } from './stalls.js'
  * function given the database, all in one transaction. Without a way there, or from a newer version, a `rebuildable` store
  * drops its tables but `keep`'s and takes `schema` again, which makes the kept ones IF NOT EXISTS; any other throws,
  * `newer` for a newer version. `fold` gives SQL fold.js's fold(). Each is written ahead to a log.
+ * @param {string} file
+ * @param {{ version: number, schema: string, migrations?: Record<number, string | ((db: DatabaseSync) => void)>, rebuildable?: boolean, keep?: string[], newer?: string, fold?: boolean }} options
  */
 export function openStore(file, { version, schema, migrations = {}, rebuildable = false, keep = [], newer, fold: folds = false }) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })

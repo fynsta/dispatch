@@ -231,11 +231,11 @@ export type Message = {
   action?: { name: string; url: string } | null
   /** The one-time code it brings, as a sign-in's or a verification's, to copy. */
   code?: string
-  /** The flights it books (see server/mail/flights.js). */
+  /** The flights it books (see server/bookings/flights.js). */
   flights?: Flight[]
-  /** The hotel stays it books (see server/mail/hotels.js). */
+  /** The hotel stays it books (see server/bookings/hotels.js). */
   hotels?: Hotel[]
-  /** The trains it books (see server/mail/trains.js), and the tables, tickets and appointments (reservations.js). */
+  /** The trains it books (see server/bookings/trains.js), and the tables, tickets and appointments (reservations.js). */
   trains?: Train[]
   restaurants?: Restaurant[]
   tickets?: Ticket[]

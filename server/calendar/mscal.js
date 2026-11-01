@@ -67,7 +67,7 @@ export async function checkAccess(account) {
  * Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text,
  * or with `html` as Outlook keeps them.
  */
-async function graph(account, url, { method = 'GET', body, html = false } = {}) {
+async function graph(account, url, { method = 'GET', body, html = false } = /** @type {{ method?: string, body?: object, html?: boolean }} */ ({})) {
   const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${pathFor(account, url)}`, {
     method,
     headers: {
@@ -344,7 +344,7 @@ export function recurrenceOf(rule, startDate, zone) {
 }
 
 /** Graph's recurrence as a rule (see events.js), without what its first day says already; null for none. */
-export function ruleFrom({ pattern, range } = {}) {
+export function ruleFrom({ pattern, range } = /** @type {any} */ ({})) {
   if (!pattern) return null
   const start = range?.startDate
   const days = (pattern.daysOfWeek ?? []).map((d) => CODES[WEEKDAYS.indexOf(d)]).filter(Boolean)

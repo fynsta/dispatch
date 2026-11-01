@@ -53,6 +53,7 @@ export function draftOfHtml(html) {
   if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
   const quote = quoteIn(document)
+  /** @type {ChildNode} */
   let start = quote
   // Its attribution goes with it, as "On Monday, Anna <anna@example.com> wrote:"; for Outlook, the line drawn above its header.
   const before = quote?.previousElementSibling

@@ -64,14 +64,16 @@ export async function bounceOf(parsed) {
   const part = parsed.attachments?.find((a) => REPORT.test(a.contentType))
   if (!part) return null
   const [about = {}, ...each] = groups(part.content.toString('utf8'))
-  const recipients = each
-    .map((g) => {
-      const address = valueOf(g['final-recipient'] || g['original-recipient']).toLowerCase()
-      const said = valueOf(g['diagnostic-code'])
-      const action = String(g.action ?? '').toLowerCase()
-      return { address, action, status: g.status ?? '', reason: reasonOf(g.status, said), said }
-    })
-    .filter((r) => r.address && ['failed', 'delayed'].includes(r.action))
+  const recipients = /** @type {NonNullable<import('../api/mail.js').Message['bounce']>['recipients']} */ (
+    each
+      .map((g) => {
+        const address = valueOf(g['final-recipient'] || g['original-recipient']).toLowerCase()
+        const said = valueOf(g['diagnostic-code'])
+        const action = String(g.action ?? '').toLowerCase()
+        return { address, action, status: g.status ?? '', reason: reasonOf(g.status, said), said }
+      })
+      .filter((r) => r.address && ['failed', 'delayed'].includes(r.action))
+  )
   if (!recipients.length) return null
   const attached = parsed.attachments.find((a) => ORIGINAL.test(a.contentType))
   const headers = attached && (await simpleParser(attached.content).catch(() => null))

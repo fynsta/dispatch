@@ -48,7 +48,12 @@ export async function checkAccess(account) {
   await token(account)
 }
 
-/** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants. */
+/**
+ * Graph at `url`, a path or a link it gave, in UTC, so that times come as instants.
+ * @param account
+ * @param {string} url
+ * @param {{ method?: string, body?: any, params?: Record<string, string> }} [options]
+ */
 async function graph(account, url, { method = 'GET', body, params } = {}) {
   const target = new URL(url.startsWith('http') ? url : `${GRAPH}/${url}`)
   for (const [key, value] of Object.entries(params ?? {})) target.searchParams.set(key, value)

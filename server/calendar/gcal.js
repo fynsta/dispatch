@@ -34,7 +34,7 @@ export async function checkAccess(account) {
   return API
 }
 
-async function google(account, path, params = {}, { method = 'GET', body } = {}) {
+async function google(account, path, params = {}, { method = 'GET', body } = /** @type {{ method?: string, body?: object }} */ ({})) {
   const url = new URL(`${API}/${path}`)
   for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value))
   const response = await fetch(url, {
@@ -199,6 +199,7 @@ const timeOf = (at, allDay, zone) => (allDay ? { date: at.slice(0, 10), dateTime
 
 /** A draft (see events.js) as the fields of a Google event, those it gives. */
 function bodyOf(draft, account) {
+  /** @type {Record<string, any>} */
   const body = {}
   if (typeof draft.summary === 'string') body.summary = draft.summary.trim()
   if (typeof draft.location === 'string') body.location = draft.location.trim()
@@ -217,7 +218,7 @@ function bodyOf(draft, account) {
   if (Array.isArray(draft.files)) body.attachments = draft.files.filter((f) => DRIVE.test(f.url)).map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
   // The mail it came from, as Google Calendar links to it too.
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
-  if (draft.meeting) body.conferenceData ={ createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+  if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
   // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.
   if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()

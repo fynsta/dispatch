@@ -1,7 +1,7 @@
 import { A_PHONE, A_REFERENCE, linked, plain, short, valueAfter } from './bookings.js'
 import { datesIn, linesOf, timesOn } from './itineraries.js'
 import { addressOf, first, itemsOf, wall } from './markup.js'
-import { languagesOf, patternsFor, wordsFor } from './languages.js'
+import { languagesOf, patternsFor, wordsFor } from '../mail/languages.js'
 
 /*
  * The hotel stays a message books, to show as Gmail does in a card: from the schema.org markup hotels and agencies hide
@@ -35,7 +35,7 @@ export function hotelsOf({ html, text, subject, date }) {
  * An event is a stay's that starts on its day in, at a hotel by its name, as Gmail and the mail may name it more or less in
  * full.
  */
-export function hotelsIn({ html, text, subject, date }, eventsFor = () => []) {
+export function hotelsIn({ html, text, subject, date }, /** @type {import('./bookings.js').EventsFor} */ eventsFor = () => []) {
   return linked(hotelsOf({ html, text, subject, date }), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }
 

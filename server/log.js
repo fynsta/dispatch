@@ -122,7 +122,7 @@ export function imapTrace(account) {
 /** Options for nodemailer that, with DISPATCH_DEBUG=smtp, write the account's SMTP conversation. */
 export function smtpTrace(account) {
   if (!traced('smtp')) return {}
-  const line = ({ tnx, cid } = {}, message = '', ...args) =>
+  const line = (/** @type {{ tnx?: string, cid?: string }} */ { tnx, cid } = {}, message = '', ...args) =>
     write('TRACE', `smtp: ${tnx === 'client' ? 'C: ' : tnx === 'server' ? 'S: ' : ''}${format(message, ...args)}`, { account: account.id, cid })
   // transactionLog logs commands and answers; nodemailer's debug option would log the message itself as well.
   return { transactionLog: true, logger: Object.fromEntries(['trace', 'debug', 'info', 'warn', 'error', 'fatal'].map((level) => [level, line])) }

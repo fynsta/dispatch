@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addWoken } from './woken.js'
 import { saveAccount } from '../accounts/accounts.js'
 import * as cache from './cache.js'
+import { database } from './cacheDb.js'
 
 let dir
 let made = 0
@@ -377,7 +378,7 @@ describe('a message in two folders, as on Gmail', () => {
   it('finds the other copies by their ID, not among every message of the account', () => {
     // Searched by the account alone, each message of a Gmail All Mail of thousands held the app up for seconds. The plan
     // says how SQLite looks, which a test's few messages are too quick to show.
-    const db = cache.database()
+    const db = database()
     const prepare = db.prepare
     const asked = []
     db.prepare = (sql) => (asked.push(sql), prepare(sql))
@@ -395,7 +396,7 @@ describe('a message in two folders, as on Gmail', () => {
   })
 
   it('finds the copies of messages by their IDs, not among every message of the account', () => {
-    const db = cache.database()
+    const db = database()
     const prepare = db.prepare
     let asked
     db.prepare = (sql) => ((asked = sql), prepare(sql))

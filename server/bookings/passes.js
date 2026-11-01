@@ -24,7 +24,7 @@ async function passJson(content) {
   const zip = new ZipReader(new Uint8ArrayReader(new Uint8Array(content)))
   try {
     const entry = (await zip.getEntries()).find((e) => e.filename === 'pass.json')
-    if (!entry || entry.uncompressedSize > LARGEST) return null
+    if (!entry || entry.directory === true || entry.uncompressedSize > LARGEST) return null
     // Some airlines start it with a byte-order mark, which JSON doesn't allow.
     return JSON.parse((await entry.getData(new TextWriter())).replace(/^\uFEFF/, ''))
   } finally {

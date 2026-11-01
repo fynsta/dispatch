@@ -34,10 +34,18 @@ export function saveKey(provider, key) {
   else removeSecret(secretId(provider))
 }
 
-/** Where the provider is: its own address, or for another server the one given. */
+/** @typedef {{ provider?: string, url?: string, model?: string }} Provider */
+
+/**
+ * Where the provider is: its own address, or for another server the one given.
+ * @param {Provider} c
+ */
 export const baseOf = ({ provider, url }) => (url?.trim() || PROVIDERS[provider]?.url || '').replace(/\/+$/, '')
 
-/** Why the provider can't be asked yet, in words for the user, or null. */
+/**
+ * Why the provider can't be asked yet, in words for the user, or null.
+ * @param {Provider} [c]
+ */
 export function readiness({ provider, url, model } = {}) {
   if (!PROVIDERS[provider]) return t('Pick a speech provider in Settings → Writing.')
   if (provider === 'other' && !url?.trim()) return t('Settings → Writing needs the address of the speech server.')
@@ -52,6 +60,9 @@ const headers = (key) => (key ? { authorization: `Bearer ${key}` } : {})
  * What `audio` (a WAV) says, as the provider in `c` = { provider, url, model } hears it, in `language` (a hint) and with
  * `prompt`, words to expect such as the names in a conversation. `path` is where a server takes it. A `partial` phrase,
  * one still being said, says so in a field servers ignore and the demos' stand-in reads.
+ * @param {Provider} c
+ * @param {BlobPart} audio
+ * @param {{ language?: string, prompt?: string, signal?: AbortSignal, path?: string, partial?: boolean }} [options]
  */
 export async function transcribe(c, audio, { language, prompt, signal, path = '/audio/transcriptions', partial = false } = {}) {
   const form = new FormData()

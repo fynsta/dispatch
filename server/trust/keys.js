@@ -108,7 +108,7 @@ export async function certificateFor(address) {
   if (!all.length) return { problem: null }
   const usable = all.filter((der) => !unusable(der))
   if (!usable.length) return { problem: unusable(all.at(-1)) }
-  return { certificate: usable.sort((a, b) => new Date(new X509Certificate(a).validTo) - new Date(new X509Certificate(b).validTo)).at(-1) }
+  return { certificate: usable.sort((a, b) => Date.parse(new X509Certificate(a).validTo) - Date.parse(new X509Certificate(b).validTo)).at(-1) }
 }
 
 /** The PGP key to encrypt to `address` with; else why there is none. */

@@ -78,7 +78,7 @@ export function filesRoutes(app, { broadcast, desktop, handed, page }) {
         const [accountId, folder] = JSON.parse(key)
         const uids = group.some((i) => i.uid === undefined) ? undefined : group.map((i) => Number(i.uid))
         for await (const m of mail.sources(getAccount(accountId), folder, uids)) {
-          if (!res.write(mboxEntry(m.source, m.internalDate, m.flags))) await once(res, 'drain')
+          if (!res.write(mboxEntry(m.source, m.internalDate, m.flags))) await once(/** @type {any} */ (res), 'drain')
           if (res.destroyed) return
         }
       }

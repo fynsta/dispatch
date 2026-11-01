@@ -47,14 +47,15 @@ function saveTaken(list) {
 }
 
 const RETRY = 60_000
-/** @type {import('../events.js').Broadcast} */
 let timer = null
+/** @type {import('../events.js').Broadcast} */
 let emit = () => {}
 // How a held message is sent, as /api/send sends one at once: what it answers, the app hears.
 let deliver = null
 // Who waits to hear what became of each held message: { resolve, reject } by its ID.
 const waiting = new Map()
 // Jobs left for another to run, as for the Dispatch server this Mac is linked to (link.js), which hands them over.
+/** @type {(job: any) => boolean} */
 let elsewhere = () => false
 
 const changed = () => emit({ type: 'scheduled' })
@@ -67,7 +68,7 @@ const matches = (items) => (m) => items.some((i) => (i.uid != null && i.uid === 
  * Starts doing what is due; `onEvent` hears of every change, of mail woken in a folder, and of mail sent or not. Jobs
  * `leave(job)` says another runs wait here until they are handed over. `send(draft)` sends a held message.
  */
-export function start(onEvent, { leave, send: sender } = {}) {
+export function start(onEvent, /** @type {{ leave?: (job: any) => boolean, send?: (draft: any) => Promise<any> }} */ { leave, send: sender } = {}) {
   emit = onEvent
   elsewhere = leave ?? (() => false)
   deliver = sender ?? null

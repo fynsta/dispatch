@@ -93,7 +93,7 @@ export async function download(name, onProgress, signal, source = process.env.DI
       if (!out.write(chunk)) await new Promise((resolve) => out.once('drain', resolve))
       onProgress?.(done, model.size)
     }
-    await new Promise((resolve, reject) => out.end((error) => (error ? reject(error) : resolve())))
+    await /** @type {Promise<void>} */ (new Promise((resolve, reject) => out.end((error) => (error ? reject(error) : resolve()))))
   } catch (error) {
     out.destroy()
     rmSync(partial, { force: true })
@@ -113,7 +113,7 @@ let idle = null
 const freePort = () =>
   new Promise((resolve, reject) => {
     const probe = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = probe.address()
+      const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address())
       probe.close(() => resolve(port))
     })
     probe.on('error', reject)

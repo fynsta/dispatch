@@ -1,7 +1,7 @@
 import { related } from '../trust/domains.js'
 import { flightsBesides, keepFlights, unreadAbout } from './cacheFlights.js'
-import { cancelledIn, flightsOf, referenceIn } from './flights.js'
-import { numbersIn } from './itineraries.js'
+import { cancelledIn, flightsOf, referenceIn } from '../bookings/flights.js'
+import { numbersIn } from '../bookings/itineraries.js'
 
 /*
  * What became of the flights a message books, as mail of the same booking that came after says: a new time, number or

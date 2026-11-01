@@ -62,7 +62,7 @@ export function startArrivals({ broadcast, onNewMail, onRead, onBadge, withSplit
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       showWhatIsAllowed(account)
       const changed = (account) => sync.soon(account, 'INBOX', { heard: true })
-      mail.watch(account, async (account, arrived, { uidvalidity, late } = {}) => {
+      mail.watch(account, async (account, arrived, /** @type {{ uidvalidity?: string, late?: boolean }} */ { uidvalidity, late } = {}) => {
         // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
         // filters count as having run on it, so that unlinking doesn't run them again on what was put back in the inbox.
         if (link.linked()) {

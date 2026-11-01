@@ -4,7 +4,7 @@ import { airlines, airports } from './data/flight-data.js'
 import { flightsNamed, fromText, linesOf, numbersIn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
 import { fromPass } from './passes.js'
-import { languagesOf, patternsFor, wordsFor } from './languages.js'
+import { languagesOf, patternsFor, wordsFor } from '../mail/languages.js'
 
 /*
  * The flights a message books, to show as Gmail does in a card: from the schema.org markup airlines and agencies hide in
@@ -102,8 +102,9 @@ const AFTER = 400 * DAY_MS
  * them there: `eventsFor(numbers, from, to)` gives the events of flights by number that start between `from` and `to`
  * (see calendars.flightEvents). A flight that the mail names only by its number, which Gmail understood, comes from its
  * event, as no other mail could have put it there with that number.
+ * @typedef {(numbers: string[], from: number, to: number) => { number: string, event: any }[]} FlightEventsFor
  */
-export function flightsIn({ html, text, subject, date, passes }, eventsFor = () => []) {
+export function flightsIn({ html, text, subject, date, passes }, /** @type {FlightEventsFor} */ eventsFor = () => []) {
   const sent = date ? Date.parse(date) : Date.now()
   const read = flightsOf({ html, text, date, passes })
   const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]

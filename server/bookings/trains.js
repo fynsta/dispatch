@@ -1,7 +1,7 @@
 import { A_REFERENCE, linked, plain, sameName, short, startsAt, valueAfter } from './bookings.js'
 import { datesIn, linesOf, timesOn } from './itineraries.js'
 import { first, itemsOf, wall } from './markup.js'
-import { languagesOf, wordsFor } from './languages.js'
+import { languagesOf, wordsFor } from '../mail/languages.js'
 
 /*
  * The train journeys a message books, to show as Gmail does in a card: from the schema.org markup rail operators and
@@ -51,7 +51,7 @@ export function trainsOf({ html, text, subject, date }) {
  * them there, titled "Train to München Hbf": `eventsFor(from, to)` gives the trains' events that start between `from` and
  * `to`, each with the station its title names (see calendars.bookedEvents).
  */
-export function trainsIn({ html, text, subject, date }, eventsFor = () => []) {
+export function trainsIn({ html, text, subject, date }, /** @type {import('./bookings.js').EventsFor} */ eventsFor = () => []) {
   return linked(trainsOf({ html, text, subject, date }), date, eventsFor, matchesTrain)
 }
 

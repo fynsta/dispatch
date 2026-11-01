@@ -43,7 +43,12 @@ export function helper() {
   return [packaged, repository].find((path) => path && existsSync(path)) ?? null
 }
 
-/** Runs the helper with `args`, giving each line of JSON it says to `onLine`, and what it ends with. */
+/**
+ * Runs the helper with `args`, giving each line of JSON it says to `onLine`, and what it ends with.
+ * @param {string[]} args
+ * @param {(line: any) => void} [onLine]
+ * @param {{ input?: boolean, signal?: AbortSignal }} [options]
+ */
 function run(args, onLine = () => {}, { input, signal } = {}) {
   const child = spawn(helper(), args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
   signal?.addEventListener('abort', () => child.kill())
@@ -137,7 +142,10 @@ export function state() {
   }
 }
 
-/** Changes Settings → Writing → Dictation. `key` is kept for the provider picked, or, empty, removed. */
+/**
+ * Changes Settings → Writing → Dictation. `key` is kept for the provider picked, or, empty, removed.
+ * @param {import('../api/voice.js').VoiceChanges} changes
+ */
 export function change({ key, ...changes }) {
   const next = { ...config() }
   for (const field of ['on', 'commands']) if (typeof changes[field] === 'boolean') next[field] = changes[field]
@@ -160,7 +168,12 @@ export function change({ key, ...changes }) {
 /** The models the speech provider's key may use, which shows that it works. */
 export const providerModels = () => speech.models(providerOf(config()))
 
-/** Downloads Whisper's model, or Apple's for a language, telling `onProgress(fraction)`. */
+/**
+ * Downloads Whisper's model, or Apple's for a language, telling `onProgress(fraction)`.
+ * @param {{ model?: 'turbo' | 'small', language?: import('../api/voice.js').VoiceLanguage }} which
+ * @param {(fraction: number) => void} onProgress
+ * @param {AbortSignal} [signal]
+ */
 export async function download({ model, language }, onProgress, signal) {
   if (model) return whisper.download(model, (done, total) => onProgress(done / total), signal)
   if (!helper() || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
@@ -200,12 +213,12 @@ const ENGINES = {
     const model = c.model === 'small' ? 'small' : 'turbo'
     const where = whisper.serve(model)
     const hear = async (audio, signal, partial) => speech.transcribe({ provider: 'other', url: await where }, audio, { language, prompt, signal, partial, path: '/inference' })
-    return phrased({ language, prompt, say, partials: true, hear })
+    return phrased({ say, partials: true, hear })
   },
 
   provider({ language, prompt, say, c, counted }) {
     const p = providerOf(c)
-    return phrased({ language, prompt, say, partials: false, hear: (audio, signal) => (counted(audio), speech.transcribe(p, audio, { language, prompt, signal })) })
+    return phrased({ say, partials: false, hear: (audio, signal) => (counted(audio), speech.transcribe(p, audio, { language, prompt, signal })) })
   },
 }
 
@@ -276,6 +289,8 @@ const sessions = new Map()
  * `say` each line for the page: the session's ID, its engine and language, and the session, to
  * `write(pcm)` to, `end()` (what was said is still heard) or `abort()`; `ended` says why it ended. Throws, in words, where
  * something must happen first, with what in `needs`.
+ * @param {import('../api/voice.js').ListenRequest} request
+ * @param say
  */
 export function listen({ language, names = [] }, say) {
   const c = config()

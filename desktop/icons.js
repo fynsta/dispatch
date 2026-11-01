@@ -140,7 +140,7 @@ export function iconMaker() {
     return within(icon({ kind: 'event', color: color || BLUE, weekday: at.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').toUpperCase(), day: String(at.getDate()) }), WAIT)
   }
 
-  /** A task's tick, in its list's color. */
+  /** A task's tick, in its list's color. @param {{ color?: string }} task */
   const task = ({ color }) => within(icon({ kind: 'task', color: color || BLUE }), WAIT)
 
   return { person, event, task }

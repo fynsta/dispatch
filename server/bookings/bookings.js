@@ -1,6 +1,6 @@
 import { fold } from '../fold.js'
 import { datesIn, timesOn } from './itineraries.js'
-import { wordsFor } from './languages.js'
+import { wordsFor } from '../mail/languages.js'
 
 /*
  * What reading a booking from mail takes, whatever it books: a stay (hotels.js), a train (trains.js), a table, a ticket or
@@ -16,6 +16,8 @@ export const AFTER = 400 * DAY_MS
 
 // How long after a booking's mail comes Gmail may take to put it in the calendar, as it does a little after.
 export const GMAIL_ADDS = 10 * 60_000
+
+/** @typedef {(from: number, to: number, booked: any[]) => { name: string, event: any }[]} EventsFor */
 
 // What a phone number and a booking's number look like.
 export const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
@@ -94,6 +96,7 @@ export function startsAt(at, event) {
  * Each booking with its event in the user's calendars (`event`) where one alone `matches` it, of those `eventsFor(from, to,
  * bookings)` gives that start from a little before the mail came to a year after: or, where the user added it as well,
  * the one Gmail made (`fromGmail`).
+ * @param {EventsFor} eventsFor
  */
 export function linked(bookings, date, eventsFor, matches) {
   if (!bookings.length) return bookings

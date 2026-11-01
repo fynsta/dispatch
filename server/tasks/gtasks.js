@@ -35,6 +35,12 @@ export async function checkAccess(account) {
   if (!(await hasScope(account, GOOGLE_TASKS_SCOPE))) throw needsAccess('google', NO_ACCESS, 'tasks')
 }
 
+/**
+ * @param account
+ * @param {string} path
+ * @param {Record<string, unknown>} [params]
+ * @param {{ method?: string, body?: any }} [options]
+ */
 async function google(account, path, params = {}, { method = 'GET', body } = {}) {
   const url = new URL(`${API}/${path}`)
   for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value))

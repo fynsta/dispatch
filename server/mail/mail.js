@@ -1,14 +1,13 @@
-import { ImapFlow } from 'imapflow'
-import { getSecret } from '../secrets.js'
 import * as cache from './cache.js'
 import * as log from '../log.js'
 import * as reach from './reach.js'
-import { accessToken } from '../accounts/oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
 import { t } from '../words.js'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.js'
-import { bodyText, htmlOf, summaries } from './messages.js'
-export { bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
+import { about, clients, connection, disconnect, imap, inMailbox, pack } from './imap.js'
+import { BODY_MOST, bodyText, htmlOf, references, ROBOT, summaries } from './messages.js'
+export { about, clients, connection, imap, inMailbox, isLocal, pack, verify } from './imap.js'
+export { BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, ROBOT, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.js'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.js'
 
 const PAGE = 50
@@ -27,15 +26,7 @@ export const SUMMARY = {
   headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
-// The plain text kept of a message, as the sync fetches it and the watcher of new mail too: the start of its body.
-export const BODY_MOST = 64 * 1024
 export const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }
-
-/** Plain text is allowed only to this Mac, where a local bridge or test server listens. */
-export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host)
-
-/** How log lines name an account: by ID and server, not by address. */
-export const about = (account) => ({ account: account.id, host: account.imap?.host })
 
 /**
  * Why the server would not send a message, in words, from what it answered, rather than ImapFlow's "Command failed"; the
@@ -55,82 +46,6 @@ export function failedWhy(account, error) {
   return error
 }
 
-async function credentials(account) {
-  return account.kind === 'password'
-    ? { user: account.username || account.email, pass: getSecret(account.id) }
-    : { user: account.email, accessToken: await accessToken(account) }
-}
-
-/** A connection of its own, beside the one requests share, as sync.js keeps for syncing. */
-export const connection = (account, options) => connect(account, undefined, options)
-
-// A host that says too many connections are open, as Gmail does past 15 for every app, still counts the ones that went
-// down unseen, as when the Mac slept or changed networks, until it times them out. Signing in again meanwhile, for each
-// folder a sync goes through, only meets the same answer: no connection is tried for the account for a few minutes.
-const CROWDED_FOR = 3 * 60_000
-const crowded = new Map() // account id → { until, error }
-
-async function connect(account, auth, options) {
-  const { host, port } = account.imap
-  const wait = crowded.get(account.id)
-  if (wait && Date.now() < wait.until) throw wait.error
-  crowded.delete(account.id)
-  let client
-  // A connection that cannot reach the server, or a token that cannot be renewed without one, marks the account offline.
-  try {
-    client = new ImapFlow({
-      host,
-      port,
-      secure: port === 993,
-      // Any other port must upgrade with STARTTLS, never fall back to plain text.
-      doSTARTTLS: port === 993 ? undefined : !isLocal(host),
-      auth: auth ?? (await credentials(account)),
-      ...log.imapTrace(account),
-      ...options,
-    })
-    // A dropped connection emits 'error'; unhandled, that would end the process. The next request reconnects.
-    client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
-    await client.connect()
-  } catch (error) {
-    if (reach.unreachable(error)) reach.wentDown(account.id)
-    if (/too many simultaneous connections/i.test(String(error.responseText ?? ''))) crowded.set(account.id, { until: Date.now() + CROWDED_FOR, error })
-    throw error
-  }
-  reach.cameBack(account.id)
-  return client
-}
-
-/** Logs in with the given password without keeping the connection. */
-export async function verify(account, pass) {
-  const client = await connect(account, { user: account.username || account.email, pass })
-  await client.logout()
-}
-
-export const clients = new Map() // account id → Promise<ImapFlow>
-
-export async function imap(account) {
-  const pending = clients.get(account.id)
-  if (pending) {
-    const client = await pending.catch(() => null)
-    if (client?.usable) return client
-    // Another request may already be reconnecting.
-    if (clients.get(account.id) !== pending) return imap(account)
-  }
-  const next = connect(account)
-  clients.set(account.id, next)
-  next.then(
-    () => {
-      log.recovered(`imap ${account.id}`)
-      log.info('imap: connected', about(account))
-    },
-    (error) => {
-      if (clients.get(account.id) === next) clients.delete(account.id)
-      log.failing(`imap ${account.id}`, 'imap: could not connect', { ...about(account), error })
-    },
-  )
-  return next
-}
-
 /** Finds out whether the account's server answers, over the shared connection, which connects again if it has to. */
 export async function reconnect(account) {
   try {
@@ -145,25 +60,12 @@ export async function reconnect(account) {
 }
 
 export async function forget(id) {
-  const client = await clients.get(id)?.catch(() => null)
-  clients.delete(id)
-  crowded.delete(id)
   folderCache.delete(id)
   graphMissing.delete(id)
   notMail.delete(id)
   contactCache.delete(id)
   unwatch(id)
-  await client?.logout().catch(() => {})
-}
-
-export async function inMailbox(account, path, work) {
-  const client = await imap(account)
-  const lock = await client.getMailboxLock(path)
-  try {
-    return await work(client)
-  } finally {
-    lock.release()
-  }
+  await disconnect(id)
 }
 
 /** How many messages the account's Drafts has: from the copy once all of it is in, else as the server counts them; 0 with no Drafts. */
@@ -320,7 +222,7 @@ export async function conversationFolders(account, path) {
 }
 
 /** The messages of a conversation that are in `folder`, found by its thread ID or the Message-IDs `ids` its messages have and answer. */
-export function inConversation(account, folder, { threadId, ids = [] }) {
+export function inConversation(account, folder, /** @type {{ threadId?: string, ids?: string[] }} */ { threadId, ids = [] }) {
   const byId = ids.slice(0, 40).flatMap((id) => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
   if (!threadId && !byId.length) return []
   return findIn(account, folder, threadId ? { threadId } : { or: byId }).then((found) => found.messages)
@@ -344,18 +246,6 @@ function findIn(account, folder, query, below = null, most = PAGE) {
   })
 }
 
-/** UIDs as the shortest IMAP set: [1, 2, 3, 7] as 1:3,7. A long list of them would make a command longer than some hosts take. */
-export function pack(uids) {
-  const sorted = [...new Set(uids)].sort((a, b) => a - b)
-  const parts = []
-  for (let i = 0; i < sorted.length; i++) {
-    const start = sorted[i]
-    while (sorted[i + 1] === sorted[i] + 1) i++
-    parts.push(start === sorted[i] ? String(start) : `${start}:${sorted[i]}`)
-  }
-  return parts.join(',')
-}
-
 /**
  * The messages in the inbox with a UID above `uid`, as the copy keeps them, if its UIDVALIDITY is still `uidvalidity`;
  * else none. Answers with the inbox's UIDVALIDITY and UIDNEXT too, as strings and a number.
@@ -373,11 +263,6 @@ export function arrivedSince(account, uidvalidity, uid) {
   })
 }
 
-export function references(m) {
-  const header = m.headers?.toString().match(/^references:(.*(?:\r?\n[ \t].*)*)/im)?.[1] ?? ''
-  return header.match(/<[^<>\s]+>/g) ?? []
-}
-
 /**
  * Puts mail from files into `path`, as mailfiles.js reads it: each message read and flagged as it was, dated as it was
  * sent, but none whose Message-ID its folder has already, so that importing a file again adds only what is new. Over a
@@ -389,7 +274,7 @@ export function references(m) {
  * in Inbox, Sent and the others. A folder of that name already there is used again. Its path is answered as `folder`,
  * and as `shown` the folder in it that took the most mail.
  */
-export async function importInto(account, path, messages, { onProgress, name } = {}) {
+export async function importInto(account, path, messages, /** @type {{ onProgress?: (imported: number) => void, name?: string }} */ { onProgress, name } = {}) {
   const client = await connection(account)
   const counts = { imported: 0, skipped: 0, failed: 0 }
   const into = new Map() // folder → how many went in
@@ -675,7 +560,7 @@ export const uidFor = (account, path, messageId) => inMailbox(account, path, (cl
  * Gmail's ID of a message ({ uid, messageId, emailId }, in `folder` if it is a UID), from itself or else the copy; undefined
  * off Gmail, or where it is not known.
  */
-function gmailIdOf(account, { uid, messageId, emailId }, folder) {
+function gmailIdOf(account, /** @type {{ uid?: number, messageId?: string, emailId?: string }} */ { uid, messageId, emailId }, folder = undefined) {
   if (account.kind !== 'google') return undefined
   return emailId ?? cache.emailIdOf(account.id, { folder, uid, messageId }) ?? undefined
 }
@@ -790,7 +675,7 @@ function messageIdOf(raw) {
  * Deletes a saved draft. Gmail would keep a message deleted from Drafts in All Mail, so there it goes through Trash.
  * With `uidvalidity`, only while the folder is still the one the UID was given in: in one made anew, it is another message.
  */
-export async function discardDraft(account, { folder, uid, uidvalidity }) {
+export async function discardDraft(account, /** @type {{ folder: string, uid: number, uidvalidity?: number | string }} */ { folder, uid, uidvalidity }) {
   if (!uid) return
   const trash = account.kind === 'google' ? await folderFor(account, 'trash') : null
   let anew = false
@@ -812,7 +697,6 @@ export async function discardDraft(account, { folder, uid, uidvalidity }) {
 }
 
 const contactCache = new Map() // account id → { at, people }
-export const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
 
 /** The people in the newest 500 messages of Sent, whom the account wrote to, and of the inbox, who wrote to it, with how often. */
 export async function contacts(account) {
@@ -871,7 +755,7 @@ export function watch(account, onNew, onChange) {
       // Some hosts drop a connection that idles for long; breaking IDLE every few minutes keeps it open.
       // The server only announces mail during IDLE, which ImapFlow otherwise starts 15 seconds after the last command:
       // this connection goes back to it at once, after opening the inbox and after fetching what arrived.
-      client = await connect(account, undefined, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
+      client = await connection(account, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
       if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
       watcher.client = client
       client.on('close', () => retry())

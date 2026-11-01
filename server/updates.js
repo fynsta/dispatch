@@ -11,6 +11,8 @@ import * as scheduler from './scheduler.js'
 const SIX_HOURS = 6 * 3600_000
 const AT_START = 30_000
 
+/** @typedef {import('./events.js').Updates} Updates */
+
 /**
  * What the app says of it, as /api/desktop and the 'update' event carry it: `status` is 'idle', 'checking',
  * 'downloading' (with `percent`), 'ready' (the release `next` waits to be installed), 'current' (a check found nothing newer),
@@ -18,14 +20,16 @@ const AT_START = 30_000
  *
  * `autoUpdater` is electron-updater's; `automatic()` says whether Settings lets Dispatch look by itself; `onChange(state)`
  * hears every change.
+ * @param {{ autoUpdater: any, version: string, automatic?: () => boolean, onChange?: (state: Updates) => void, log?: { info: (...args: any[]) => void, warn: (...args: any[]) => void } }} options
  */
 export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }) {
-  /** @type {import('./events.js').Updates} */
+  /** @type {Updates} */
   let state = { status: 'idle', version }
   let timer
   // Whether the user asked for the check under way: only then does a failure or "nothing new" show.
   let asked = false
 
+  /** @param {Omit<Updates, 'version'>} changes */
   const set = (changes) => {
     state = { version, ...changes }
     onChange(state)

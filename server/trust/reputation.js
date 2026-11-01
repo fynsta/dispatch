@@ -32,6 +32,7 @@ export function parseFeed(text) {
   return [...urls]
 }
 
+/** @param {{ file?: string, fetcher?: typeof fetch, now?: () => number, key?: string }} [options] */
 export function createReputation({ file, fetcher = globalThis.fetch, now = Date.now, key = '' } = {}) {
   let enabled = false, timer, pending, controller, epoch = 0, lastAttempt = 0, error = false, snapshot = null, listed = new Set(), changed = () => {}
   const interval = key ? HOUR : 12 * HOUR

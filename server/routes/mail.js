@@ -174,6 +174,7 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
    * The sources a view lists, from `account`, `folder`, `role` and `split` as the UI asks for them, with each one's folder
    * and split. Without an account, every account's inbox, or with `role` each account's folder with that role, such as
    * Sent; an account without one is left out.
+   * @param {import('../api/mail.js').View} view
    */
   async function viewOf({ account, folder, role, split, q }) {
     // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
@@ -212,7 +213,7 @@ export function mailRoutes(app, { broadcast, move, page, withSplitMail, withTask
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
     const message = await sourceOf(account).message(folder, uid, { peek: true, writtenTo })
-    res.json(Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])))
+    res.json(/** @type {import('../api/mail.js').Booked} */ (Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []]))))
   })
 
   // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address

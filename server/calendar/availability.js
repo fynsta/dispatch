@@ -27,7 +27,16 @@ export const DEFAULTS = {
 
 const MINUTE = 60_000
 
-/** The settings with what is left out filled in, and what doesn't make sense taken out. */
+/**
+ * @typedef {Partial<import('../api/link.js').BookingSettings> & { zone?: string }} Settings
+ * @typedef {{ start: string, end?: string, allDay?: boolean }} Busy
+ * @typedef {{ busy?: Busy[], booked?: string[], now?: number, length?: number, days?: string[], step?: number }} Context
+ */
+
+/**
+ * The settings with what is left out filled in, and what doesn't make sense taken out.
+ * @param {Settings} [given]
+ */
 export function settled(given = {}) {
   const s = { ...DEFAULTS, ...given }
   const hours = {}
@@ -78,6 +87,8 @@ const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
  *   now      the time now, in ms
  *   days     the days to offer, if only some ('YYYY-MM-DD'), as a link for one message has
  *   step     minutes between the times offered; the length, up to half an hour
+ * @param {Settings} given
+ * @param {Context} [context]
  */
 export function freeTimes(given, { busy = [], booked = [], now = Date.now(), length, days, step } = {}) {
   const s = settled(given)
@@ -123,7 +134,13 @@ export function freeTimes(given, { busy = [], booked = [], now = Date.now(), len
   return free
 }
 
-/** Whether a meeting from `start` (ISO) for `length` minutes is one of the free times; the same rules, for a booking posted. */
+/**
+ * Whether a meeting from `start` (ISO) for `length` minutes is one of the free times; the same rules, for a booking posted.
+ * @param {Settings} given
+ * @param {string} start
+ * @param {number} length
+ * @param {Context & { anyLength?: boolean }} [context]
+ */
 export function isFree(given, start, length, context = {}) {
   const at = Date.parse(start)
   if (!Number.isFinite(at)) return false

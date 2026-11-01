@@ -39,7 +39,11 @@ export function saveAccountWithSecret(account, secret) {
   return saved
 }
 
-/** Changes what the user sets for an account in Dispatch: its label, color, and the name recipients see. */
+/**
+ * Changes what the user sets for an account in Dispatch: its label, color, and the name recipients see.
+ * @param {string} id
+ * @param {Partial<Pick<import('../api/accounts.js').Account, 'label' | 'name' | 'color'>>} changes
+ */
 export function updateAccount(id, { label, color, name }) {
   const account = getAccount(id)
   const changes = {

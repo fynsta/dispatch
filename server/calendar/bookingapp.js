@@ -95,7 +95,8 @@ export function bookingPages(app, { trustProxy }) {
     const length = about.lengths.includes(Number(req.query.length)) ? Number(req.query.length) : about.lengths[0]
     res.json({ length, lengths: about.lengths, times: booking.times(req.params.link, length) })
   })
-  const showLink = (req, res, { status = 200, error, unreached, form: given, start } = {}) => {
+  /** @typedef {{ status?: number, error?: string, unreached?: string, form?: import('./bookpage.js').Form, start?: string }} Shown */
+  const showLink = (req, res, { status = 200, error, unreached, form: given, start } = /** @type {Shown} */ ({})) => {
     const id = req.params.link
     const about = booking.about(id)
     if (!about) return res.status(404).send(closedPage({ lang: lang(req) }))

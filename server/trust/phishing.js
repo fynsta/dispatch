@@ -44,6 +44,8 @@ const shown = (domain) => (domain.includes('xn--') ? `${domainToUnicode(domain)}
 /**
  * The sentences that say why a message may not be from whom it says, or none. `account` is the one it came to;
  * `known` the addresses the user has written to, and `own` the user's own, whose domains other mail may imitate.
+ * @param parsed
+ * @param {{ account?: { id: string, email: string }, known?: Set<string>, own?: string[] }} [about]
  */
 export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
   const from = [parsed.from?.value ?? []].flat()[0]

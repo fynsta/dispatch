@@ -21,8 +21,8 @@ import { event } from './reading.js'
 import { onChange as onReach } from '../mail/reach.js'
 import * as scheduler from '../scheduler.js'
 import { languagesOf, patternsFor } from '../mail/languages.js'
-import { sameName } from '../mail/bookings.js'
-import { matchesStay } from '../mail/hotels.js'
+import { sameName } from '../bookings/bookings.js'
+import { matchesStay } from '../bookings/hotels.js'
 import * as birthdays from './birthdays.js'
 import { BIRTHDAYS } from './birthdays.js'
 
@@ -168,7 +168,11 @@ export function list() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** Names, colors or hides a calendar, in Dispatch alone: `name` '' gives back the server's name, `color` null its color. */
+/**
+ * Names, colors or hides a calendar, in Dispatch alone: `name` '' gives back the server's name, `color` null its color.
+ * @param {string} id
+ * @param {import('../api/calendar.js').Routes['PATCH /api/calendars/:id']['body']} changed
+ */
 export function update(id, { name, color, hidden }) {
   if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id))
     throw new Error(t('That calendar no longer exists.'))
@@ -188,7 +192,7 @@ export function update(id, { name, color, hidden }) {
 }
 
 /** Follows the calendar at `address` (https, http or webcal), fetched at once to see that it is one. */
-export async function subscribe(address, { name } = {}) {
+export async function subscribe(address, { name } = /** @type {{ name?: string }} */ ({})) {
   const url = addressOf(address)
   const { subscriptions } = calendarChoices()
   const known = subscriptions.find((s) => s.url === url)
@@ -482,7 +486,7 @@ export function between(from, to, { hidden = false } = {}) {
 }
 
 /** What takes up the time from `start` to `end` (ISO instants), but the event `uid`: timed, busy occurrences only. */
-export function clashes(start, end, { uid } = {}) {
+export function clashes(start, end, { uid } = /** @type {{ uid?: string }} */ ({})) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
   return between(from, to).filter(
@@ -498,7 +502,14 @@ function unkeep(calendarId, href) {
   db.prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
 }
 
-/** Keeps a resource in a calendar's copy, and works out its occurrences again; `etag` undefined keeps the one it had. */
+/** @typedef {{ href: string, etag?: string | null, ics: string }} Resource */
+
+/**
+ * Keeps a resource in a calendar's copy, and works out its occurrences again; `etag` undefined keeps the one it had.
+ * @param {string} calendarId
+ * @param {Resource} resource
+ * @param {{ from: number, to: number }} window
+ */
 function keep(calendarId, { href, etag, ics }, window) {
   db.prepare(
     'INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' +
@@ -523,6 +534,9 @@ export function putInCopy(calendarId, { set = [], dropped = [] }) {
 /**
  * Takes what a source says changed into a calendar: its resources, their occurrences, and its cursor for next time. Those
  * whose href `dropped` says (writing.js's stand-ins) go too.
+ * @param {{ id: string }} calendar
+ * @param {{ cursor?: string | null, name?: string, color?: string | null, all?: Resource[], changed?: Resource[], removed?: string[] }} changes
+ * @param {(href: string) => boolean} [dropped]
  */
 function apply(calendar, { cursor, name, color, all, changed = [], removed = [] }, dropped = () => false) {
   const window = kept()
@@ -553,7 +567,7 @@ export const kindOf = (source) =>
     : accountKinds().find((k) => kinds[k].of(ownerOf(source)))
 
 /** The kinds of source that are accounts'. */
-const accountKinds = () => Object.keys(kinds).filter((k) => k !== SUBSCRIPTION && k !== BIRTHDAYS)
+const accountKinds = () => /** @type {(keyof typeof kinds)[]} */ (Object.keys(kinds)).filter((k) => k !== SUBSCRIPTION && k !== BIRTHDAYS)
 
 /**
  * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
@@ -735,7 +749,7 @@ export const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[
  * those that invite that address, the next from `at`, or the last before. Its first occurrence as `between` gives it, with
  * its description; null for none.
  */
-export function invitationTo(address, { uid, at = Date.now() } = {}) {
+export function invitationTo(address, { uid, at = Date.now() } = /** @type {{ uid?: string | null, at?: number }} */ ({})) {
   const found = data()
     .prepare('SELECT calendar, ics FROM resources WHERE instr(lower(ics), ?) > 0')
     .all(address.toLowerCase())
@@ -776,7 +790,7 @@ export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow
  * at `start` when Exchange gives when. Null unless
  * exactly one is found, so that a mail never stands for an event it is not about.
  */
-export function cancelledIn(accountId, { uid, start, titles = [], organizer } = {}) {
+export function cancelledIn(accountId, { uid, start, titles = [], organizer } = /** @type {{ uid?: string, start?: string, titles?: string[], organizer?: string }} */ ({})) {
   const rows = data()
     .prepare(
       `SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status = 'cancelled'`,

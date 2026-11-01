@@ -34,6 +34,7 @@ function signIn(book) {
 }
 
 // The password goes only to the site of the book's address, or while looking for it, of the server `site` names (see dav.js).
+/** @type {(book: any, url: string, options?: { site?: string } & import('../dav.js').RequestOptions) => ReturnType<typeof davRequest>} */
 const request = (book, url, { site, ...options } = {}) => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
 
 /**

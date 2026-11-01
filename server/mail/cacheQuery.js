@@ -1,7 +1,9 @@
 // A search as the copy of mail reads it: the words, phrases and operators of a query as SQL over the index and the columns.
 import { fold as folded, variants } from '../fold.js'
 import { ago, clauses, day } from './query.js'
-import { like } from './cache.js'
+
+// Text is compared as fold.js folds it; SQL's LIKE and lower() fold only ASCII.
+export const like = (value) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 /** The messages a query finds, without its `in:` terms, as SQL on `messages`: every group of its terms, each of them one that OR joins. */
 export function matching(text, now, own = []) {

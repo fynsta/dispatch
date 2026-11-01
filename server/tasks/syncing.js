@@ -217,6 +217,7 @@ export async function refreshNow(source) {
 
 let timer = null
 let notify = null
+/** @type {(text: string, alert?: boolean) => void} */
 export let tell = () => {}
 /** Tells the windows the copy changed, with `renamed`, { [a task's stand-in ID]: the ID it has now }, once made. */
 export const told = (renamed) => notify?.(renamed)

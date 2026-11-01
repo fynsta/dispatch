@@ -16,6 +16,7 @@ export function add(accountId, messages, now = Date.now()) {
 /**
  * Lets go of the notifications whose messages `done` says are read or gone ({ accountId, uid } → boolean), or that are
  * among `items` ({ accountId, folder, uid }), and answers with them, to take back.
+ * @param {{ done?: (n: { accountId: string, uid: number, at: number }) => boolean, items?: { accountId: string, folder: string, uid: number | string }[] }} [which]
  */
 export function withdraw({ done = () => false, items = [] } = {}) {
   const named = new Set(items.filter((i) => String(i.folder).toUpperCase() === 'INBOX').map((i) => keyOf(i.accountId, Number(i.uid))))

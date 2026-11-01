@@ -21,6 +21,9 @@ const NO_SHARED = phrase('Microsoft hasn’t allowed Dispatch to open shared mai
 /**
  * Asks the Gmail API for `path`, with the token the account signed in with; `body` goes as JSON. Changes to settings
  * (`settings: true`) need the account to have allowed GMAIL_SETTINGS_SCOPE, and fail with `access` set until it has.
+ * @param account
+ * @param {string} path
+ * @param {{ method?: string, body?: any, settings?: boolean }} [options]
  */
 export async function gmail(account, path, { method = 'GET', body, settings = false } = {}) {
   if (settings && !(await hasScope(account, GMAIL_SETTINGS_SCOPE))) throw needsAccess('google', NO_GMAIL_SETTINGS)
@@ -48,6 +51,9 @@ async function threadOf(account, id) {
  * takes the recipients, Bcc included, from its headers, leaves the Bcc line out of what they get and files a copy in
  * Sent. A reply goes in with the conversation of the message it answers, `inReplyTo`, which Gmail's API needs that
  * conversation's thread ID for. The message goes as it is, up to Gmail's 35 MB, where JSON would take it in base64.
+ * @param account
+ * @param {Buffer} raw
+ * @param {{ inReplyTo?: string }} [options]
  */
 export async function sendGmail(account, raw, { inReplyTo } = {}) {
   const threadId = inReplyTo ? await threadOf(account, inReplyTo).catch(() => null) : null
@@ -72,6 +78,9 @@ export async function sendGmail(account, raw, { inReplyTo } = {}) {
  * `beta` asks Graph's beta version, for what v1.0 lacks. Until the account has consented
  * to those scopes, or its admin has, it fails with `access` set. A shared mailbox's `me/` is the shared mailbox, asked
  * for through the account it was added through, with a token for its mail.
+ * @param account
+ * @param {string} path
+ * @param {{ method?: string, body?: any, headers?: Record<string, string>, scope?: string, beta?: boolean }} [options]
  */
 export async function graph(account, path, { method = 'GET', body, headers, scope = MAILBOX_SCOPES, beta = false } = {}) {
   const shared = Boolean(account.via)
@@ -97,6 +106,9 @@ export async function graph(account, path, { method = 'GET', body, headers, scop
 /**
  * The account's messages with the Message-ID `messageId`, in the folder `folder` (a Graph ID or well-known name such as
  * `junkemail`) or in any, with the fields `select`; more `options` go to graph().
+ * @param account
+ * @param {string} messageId
+ * @param {{ folder?: string, select?: string } & Parameters<typeof graph>[2]} [options]
  */
 export async function graphMessages(account, messageId, { folder, select = 'id', ...options } = {}) {
   const filter = `internetMessageId eq '${`<${messageId.replace(/^<|>$/g, '')}>`.replace(/'/g, "''")}'`

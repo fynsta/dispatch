@@ -18,6 +18,7 @@ import { t } from '../words.js'
  *   unreadCounts: () => Promise<import('../api/desktop.js').Unread>,
  *   desktop: import('../api/desktop.js').Abilities | undefined,
  *   handed: Map<string, { accountId: string, folder: string, uid: number }[]>,
+ *   page: (body: { html?: unknown, allowed?: unknown }) => [html: string, allowed: string[]],
  * } & Record<string, any>} Context
  */
 
@@ -33,7 +34,7 @@ export const linesOf = (res) => (line) => void (!res.writableEnded && res.write(
 /**
  * Marks an answer that carries someone else's bytes (a sender's file, a site's icon), served from Dispatch's own address,
  * as nothing but the type it is sent as: never read as another, and never run as a page that could call the API.
- * @template {{ set: (headers: Record<string, string>) => unknown }} R
+ * @template {import('../api/routes.js').Res<any, any>} R
  * @param {R} res
  * @returns {R}
  */

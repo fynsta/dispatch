@@ -11,7 +11,17 @@ import { previewOf } from './preview.js'
 import * as reach from './reach.js'
 import * as smime from '../trust/smime.js'
 import { t } from '../words.js'
-import { BODY_MOST, ROBOT, connection, inMailbox, pack, references } from './mail.js'
+import { connection, inMailbox, pack } from './imap.js'
+
+// The plain text kept of a message, as the sync fetches it and the watcher of new mail too: the start of its body.
+export const BODY_MOST = 64 * 1024
+
+export const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
+
+export function references(m) {
+  const header = m.headers?.toString().match(/^references:(.*(?:\r?\n[ \t].*)*)/im)?.[1] ?? ''
+  return header.match(/<[^<>\s]+>/g) ?? []
+}
 
 export const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
 

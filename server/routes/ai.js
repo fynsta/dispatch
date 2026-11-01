@@ -69,6 +69,7 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
 
   // Write with AI, ⌘J in the composer: the draft, or the part of it selected, as the model writes it; see write.js.
   app.post('/api/ai/write', async (req, res) => {
+    /** @type {Partial<import('../api/ai.js').WriteRequest>} */
     const draft = req.body ?? {}
     let account
     try {
@@ -322,6 +323,9 @@ export function aiRoutes(app, { calendarOn, tried, withTaskMail }) {
   /**
    * The searches for what someone wants, in two rounds with the quick model (see ask.js): searches to try, which run on
    * the mail of `accounts` and the calendars, and then, from what they found, the ones to keep: one, or with `many` up to three.
+   * @param {string} question
+   * @param accounts
+   * @param {{ many?: boolean, signal?: AbortSignal, languages?: string[] }} [options]
    */
   async function searchesFor(question, accounts, { many = false, signal, languages = [] } = {}) {
     const context = searchContext(accounts, languages)

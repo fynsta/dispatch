@@ -26,7 +26,7 @@ const PLACES = [
   { codes: UNKNOWN, find: /\{[^{}]*\}\s*=\s*req\.(body|query|params)\b|\breq\.(body|query|params)(\??\.\w+)+/g, span: 'match' },
 ]
 
-const flags = ['--allowJs', '--checkJs', '--noEmit', '--pretty', 'false', '--target', 'es2023', '--module', 'nodenext', '--skipLibCheck', '--maxNodeModuleJsDepth', '0', '--types', 'node']
+const flags = ['--ignoreConfig', '--allowJs','--checkJs', '--noEmit', '--pretty', 'false', '--target', 'es2023', '--module', 'nodenext', '--skipLibCheck', '--maxNodeModuleJsDepth', '0', '--types', 'node']
 const { stdout, status, error } = spawnSync(process.execPath, [tsc, ...flags, 'main.js', 'server/index.js', 'server/standalone.js'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 if (error || status === null) throw error ?? new Error('tsc stopped')
 

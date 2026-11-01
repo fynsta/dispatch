@@ -167,6 +167,8 @@ const plainPart = (text) => Buffer.from(`Content-Type: text/plain; charset=utf-8
  * `autocrypt`, the key the header carried for its sender, to keep; and `gossip`, the keys the sender says the others it
  * wrote to have, [{ address, key }], from the Autocrypt-Gossip headers inside what was encrypted, for those among its
  * recipients only, and never the sender's own or that of anyone whose key `keysFor` has.
+ * @param {Buffer} source
+ * @param {{ keys?: string[], keysFor?: (address: string) => string[] }} [options]
  */
 export async function open(source, { keys = [], keysFor = () => [] } = {}) {
   let raw = source
@@ -274,7 +276,7 @@ export async function sign(raw, armored) {
   const { outer, content } = contentOf(raw)
   const key = await openpgp.readPrivateKey({ armoredKey: armored })
   const signature = await openpgp.sign({ message: await openpgp.createMessage({ binary: content }), signingKeys: key, detached: true, format: 'object' })
-  const hash = openpgp.enums.read(openpgp.enums.hash, signature.packets[0].hashAlgorithm).toLowerCase()
+  const hash = openpgp.enums.read(openpgp.enums.hash, /** @type {openpgp.SignaturePacket} */ (signature.packets[0]).hashAlgorithm).toLowerCase()
   const boundary = boundaryOf('signed')
   return Buffer.concat([
     Buffer.from(

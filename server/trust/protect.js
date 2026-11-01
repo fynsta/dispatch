@@ -45,6 +45,7 @@ const UNICODE_FONTS = [
 ]
 const UNICODE_FONT = UNICODE_FONTS.find((path) => existsSync(path))
 
+/** @type {[number, number]} */
 const A4 = [595.28, 841.89]
 const MARGIN = 56
 const SIZE = 11

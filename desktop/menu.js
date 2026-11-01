@@ -4,6 +4,8 @@ import { language, t } from '../server/words.js'
 
 const mac = process.platform === 'darwin'
 
+/** @typedef {import('electron').MenuItemConstructorOptions} Item */
+
 /**
  * A key as the shortcuts write it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as
  * "G I" has none. Off the Mac ⌘ is Ctrl and ⌃ the Windows or Super key, as the window takes them there.
@@ -35,7 +37,9 @@ export function menuBar({ show, openWindow, zoomBy, updates }) {
   let keys = keymap({}, mac)
 
   function set() {
+    /** @type {Item} */
     const separator = { type: 'separator' }
+    /** @returns {Item} */
     const command = (label, id, own = false, run = () => show({ type: 'command', id })) => {
       const key = keys[id]?.find((k) => !k.includes(' '))
       const click = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded(key ?? ''))) || run()
@@ -53,6 +57,7 @@ export function menuBar({ show, openWindow, zoomBy, updates }) {
     ]
     // Electron names the standard items in English whatever the language, so in another they are named here.
     const english = language() === 'en'
+    /** @type {(role: Item['role'], label: string, submenu?: Item[]) => Item} */
     const standard = (role, label, submenu) => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
     const settings = [command(t('Settings…'), 'settings'), command(t('Appearance…'), 'appearance'), command(t('Signatures, Snippets and Templates…'), 'writing'), command(t('Send-as Addresses…'), 'identities')]
     const file = [
@@ -89,7 +94,7 @@ export function menuBar({ show, openWindow, zoomBy, updates }) {
         ...(mac
           ? [
               {
-                role: 'appMenu',
+                role: /** @type {const} */ ('appMenu'),
                 submenu: [
                   command(t('About {name}', { name: app.name }), 'about'),
                   separator,

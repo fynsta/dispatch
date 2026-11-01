@@ -108,6 +108,7 @@ function usageOf(used = {}) {
 /**
  * Changes Settings → AI. `key` is kept for the provider picked, or, empty, removed. Another provider brings its own key, if
  * one was saved for it, and its default model.
+ * @param {import('../api/ai.js').AiChanges} changes
  */
 export function change({ key, ...changes }) {
   const before = config()
@@ -314,6 +315,7 @@ const FALLS_BACK = /^claude-(opus-5|opus-5-5|sonnet-5-5|fable-5-1)$/
 const STREAMS = {
   async *anthropic({ model, key, url }, { system, prompt, maxTokens }, signal) {
     const fallback = FALLS_BACK.test(model) && !url?.trim()
+    /** @type {Anthropic.Beta.Messages.MessageCreateParams} */
     const request = {
       model,
       max_tokens: maxTokens,
@@ -429,7 +431,7 @@ async function refused(provider, response) {
 function anthropicError(error) {
   if (error instanceof Anthropic.APIUserAbortError) return error
   if (error instanceof Anthropic.AuthenticationError) return new Error(t('Anthropic didn’t accept the key.'))
-  if (error instanceof Anthropic.PermissionDeniedError) return new Error(t('Anthropic didn’t allow this key: {error}', { error: error.error?.error?.message ?? error.message }))
+  if (error instanceof Anthropic.PermissionDeniedError) return new Error(t('Anthropic didn’t allow this key: {error}', { error: /** @type {any} */ (error.error)?.error?.message ?? error.message }))
   if (error instanceof Anthropic.NotFoundError) return new Error(t('Anthropic doesn’t know that model.'))
   if (error instanceof Anthropic.RateLimitError) return new Error(t('Anthropic says to slow down. Try again in a moment.'))
   if (error instanceof Anthropic.APIConnectionError) return new Error(computer(t('{name} can’t be reached. Is this Mac online?', { name: 'Anthropic' })))
