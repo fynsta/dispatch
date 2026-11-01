@@ -91,10 +91,15 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ access_token: `demo:${email}`, expires_in: 3600, scope: [...granted.get(email)].join(' ') })
   }
 
+  // A contact's `fields` are what the People API keeps of it besides, as it gives them: phoneNumbers, birthdays and so on.
+  // One without an `email` is named by its name.
+  const resourceOf = (c) => `people/${c.email ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const googlePerson = (c) => ({
-    resourceName: `people/${c.email}`,
+    resourceName: resourceOf(c),
+    etag: `etag-${resourceOf(c)}`,
     names: c.name ? [{ displayName: c.name }] : [],
-    emailAddresses: [{ value: c.email }],
+    emailAddresses: c.email ? [{ value: c.email }] : [],
+    ...c.fields,
     ...(c.photo && { photos: [{ url: c.photo }] }),
     ...(c.organization && { organizations: [{ name: c.organization, ...(c.title && { title: c.title }), metadata: { primary: true } }] }),
     memberships: ['myContacts', ...(c.groups ?? [])].map((g) => ({ contactGroupMembership: { contactGroupResourceName: groupName(g) } })),
@@ -195,7 +200,10 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const attachments = (e.files ?? []).map((f) => ({ fileUrl: f.url, title: f.name, mimeType: f.type }))
       // `fromGmail`, one Gmail made from a mail, which says only what Google says of those to other apps.
       const gmail = e.fromGmail && { eventType: 'fromGmail', description: 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar' }
-      return { id, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email }, attachments, ...gmail, ...patched.get(id) }
+      // `birthday`, one Google made of a contact's birthday, a day each year.
+      const day = (n) => at(n, '00:00').slice(0, 10)
+      const times = e.birthday ? { start: { date: day(e.day) }, end: { date: day(e.day + 1) }, recurrence: ['RRULE:FREQ=YEARLY'], eventType: 'birthday', transparency: 'transparent' } : { start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) } }
+      return { id, status: 'confirmed', summary: e.summary, location: e.location, ...times, updated: new Date().toISOString(), organizer: { email }, attachments, ...gmail, ...patched.get(id) }
     })
     items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
     // Since its token, the events changed in the demo; at first, those not deleted.
@@ -231,7 +239,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const label = labelsOf(email).find((l) => groupName(l) === modify[1])
       const { resourceNamesToAdd = [], resourceNamesToRemove = [] } = JSON.parse(init.body)
       for (const c of book.get(email).saved) {
-        const named = `people/${c.email}`
+        const named = resourceOf(c)
         if (resourceNamesToAdd.includes(named)) c.groups = [...new Set([...(c.groups ?? []), label])]
         if (resourceNamesToRemove.includes(named)) c.groups = (c.groups ?? []).filter((g) => g !== label)
       }
@@ -244,6 +252,22 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const contact = { name: body.names?.[0]?.unstructuredName ?? '', email: body.emailAddresses[0].value, organization: body.organizations?.[0]?.name ?? '' }
       book.get(email).saved.push(contact)
       created.push({ account: email, provider: 'google', ...contact })
+      return answer(googlePerson(contact))
+    }
+    // A contact read whole, and changed: the fields `updatePersonFields` names, as given.
+    const update = path.match(/^(people\/[^:]+)(:updateContact)?$/)
+    const contact = update && book.get(email).saved.find((c) => resourceOf(c) === update[1])
+    if (contact && !update[2]) return answer(googlePerson(contact))
+    if (contact && init?.method === 'PATCH') {
+      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      const body = JSON.parse(init.body)
+      for (const field of url.searchParams.get('updatePersonFields').split(',')) {
+        if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
+        else if (field === 'emailAddresses') contact.email = body.emailAddresses?.[0]?.value ?? contact.email
+        else if (field === 'organizations') contact.organization = body.organizations?.[0]?.name ?? ''
+        else contact.fields = { ...contact.fields, [field]: body[field] }
+      }
+      console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'etag')))}`)
       return answer(googlePerson(contact))
     }
     return answer({ error: { message: 'Not in the demo.' } }, 404)

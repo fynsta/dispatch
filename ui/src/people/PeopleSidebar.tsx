@@ -1,4 +1,4 @@
-import { Bookmark, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
+import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import type { ContactGroup } from '../api'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
@@ -10,14 +10,16 @@ const SHOWN: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: Luc
   { shown: 'all', label: phrase('Everyone'), icon: Users },
   { shown: 'unanswered', label: phrase('Unanswered'), icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
   { shown: 'saved', label: phrase('Saved'), icon: Bookmark, title: phrase('The contacts saved in your accounts and address books') },
+  { shown: 'birthdays', label: phrase('Birthdays'), icon: Cake, title: phrase('Saved contacts by their next birthday') },
 ]
 
 /** The Groups heading's, among the sidebar's folded away. */
 const GROUPS = 'people-groups'
 
 /**
- * People's sidebar: everyone you have mail with, those waiting for your answer or your saved contacts, each with how
- * many, then under Groups each group by its name; at its foot, a new group and the address books' settings.
+ * People's sidebar: everyone you have mail with, those waiting for your answer, your saved contacts or those whose
+ * birthday is known, each with how many, then under Groups each group by its name; at its foot, a new group and the
+ * address books' settings.
  */
 export function PeopleSidebar({
   shown,

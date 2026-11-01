@@ -76,6 +76,8 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     server.on('POST maps', () => ({}))
     render(card({ tickets: [game], appointments: [bike] }))
     expect(screen.getByLabelText(game.name)).toHaveTextContent('Section 112 · Row 10 · Seats 5, 6 · Booking 41-59324/LB7')
+    // Each card's kind before its name, as its event in the calendar has it.
+    expect([...document.querySelectorAll('.booked-head svg')].map((s) => s.getAttribute('aria-label'))).toEqual(['Ticket', 'Appointment'])
     fireEvent.click(screen.getAllByRole('button', { name: 'Directions' })[1])
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: bike.address }))
   })

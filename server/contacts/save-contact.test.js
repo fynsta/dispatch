@@ -199,6 +199,69 @@ describe('editing a contact', () => {
     expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
+  it('writes a Google contact’s details, a number it had keeping what Google has of it', async () => {
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], phoneNumbers: [{ value: '+49 30 2', type: 'workFax', formattedType: 'Work Fax', metadata: { primary: true } }] }]
+    const details = {
+      phones: [
+        { kind: 'other', value: '+49 30 2' },
+        { kind: 'mobile', value: ' +49 170 1 ' },
+      ],
+      places: [{ kind: 'home', street: 'Torstraße 1\nHof 2', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '--05-17',
+      websites: ['anna.example'],
+      notes: 'Tea',
+    }
+    await edit('anna@acme.example', { ...anna, name: 'Anna Weber', details })
+    const update = requests.find((r) => r.path === '/v1/people/anna:updateContact')
+    expect(update.params.get('updatePersonFields')).toBe('names,emailAddresses,organizations,phoneNumbers,addresses,birthdays,urls,biographies')
+    expect(update.body).toMatchObject({
+      phoneNumbers: [
+        { value: '+49 30 2', type: 'workFax', formattedType: 'Work Fax' },
+        { value: '+49 170 1', type: 'mobile' },
+      ],
+      addresses: [{ type: 'home', streetAddress: 'Torstraße 1', extendedAddress: 'Hof 2', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthdays: [{ date: { month: 5, day: 17 } }],
+      urls: [{ value: 'anna.example' }],
+      biographies: [{ value: 'Tea', contentType: 'TEXT_PLAIN' }],
+    })
+    expect(waitingOf('edit')).toEqual([])
+  })
+
+  it('writes an Outlook contact’s details in the fields Outlook has, and refuses what it can’t keep', async () => {
+    microsoftAllowed.add(microsoft.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
+    answers['graph.microsoft.com'] = [200, { displayName: 'Anna Weber' }]
+    const details = {
+      phones: [
+        { kind: 'mobile', value: '+49 170 1' },
+        { kind: 'work', value: '+49 30 1' },
+      ],
+      places: [{ kind: 'work', street: 'Torstraße 1', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '1990-05-17',
+      websites: [],
+      notes: '',
+    }
+    await edit('anna@acme.example', { ...anna, name: 'Anna Weber', details })
+    expect(requests.find((r) => r.method === 'PATCH').body).toMatchObject({
+      mobilePhone: '+49 170 1',
+      homePhones: [],
+      businessPhones: ['+49 30 1'],
+      businessAddress: { street: 'Torstraße 1', city: 'Berlin', state: '', postalCode: '10119', countryOrRegion: 'Germany' },
+      homeAddress: { street: '', city: '' },
+      birthday: '1990-05-17T11:59:00Z',
+      businessHomePage: null,
+    })
+    const refused = (change) => editContact('anna@acme.example', { ...anna, details: { ...details, ...change } })
+    await expect(refused({ phones: [{ kind: 'other', value: '1' }] })).rejects.toThrow('Outlook keeps one mobile number, two home and two work numbers for a contact.')
+    await expect(refused({ places: [details.places[0], details.places[0]] })).rejects.toThrow('Outlook keeps one home, one work and one other address for a contact.')
+    await expect(refused({ websites: ['a.example', 'b.example'] })).rejects.toThrow('Outlook keeps one website for a contact.')
+    await expect(refused({ phones: [{ kind: 'home', value: 'call me' }] })).rejects.toThrow('call me isn’t a phone number.')
+    expect(waitingOf('edit')).toEqual([])
+    await expect(refused({ birthday: '--02-30' })).rejects.toThrow('That birthday isn’t a day of the year.')
+  })
+
   it('tells every window at once, shows the change while it waits, and finds a contact just saved by its address', async () => {
     googleAllowed.add(google.id)
     pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: google.id } }]]))

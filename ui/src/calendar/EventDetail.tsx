@@ -1,4 +1,5 @@
-import { AlignLeft, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { turns } from '../../../server/contacts/details.js'
 import { useEffect, useState } from 'react'
 import { call, type Booking, type CalendarEvent, type TaskMail } from '../api'
 import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
@@ -141,6 +142,23 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
             </div>
           )}
           <dl className="event-facts">
+            {event.birthday && (
+              <div>
+                <dt aria-label={t('Birthday')}>
+                  <Cake size={15} />
+                </dt>
+                <dd>
+                  {onPerson && event.birthday.of ? (
+                    <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(event.birthday!.of!)}>
+                      {event.summary}
+                    </button>
+                  ) : (
+                    event.summary
+                  )}
+                  {turns(event.birthday.born, at.getFullYear()) && <span className="muted"> · {t('turns {n}', { n: turns(event.birthday.born, at.getFullYear())! })}</span>}
+                </dd>
+              </div>
+            )}
             {event.location && (
               <div>
                 <dt aria-label={t('Where')}>

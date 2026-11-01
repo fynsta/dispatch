@@ -43,4 +43,6 @@ export default {
   'Duplicate…': 'Duplizieren…',
   'Get a booking link': 'Buchungslink holen',
   '{n} more': '{n} weitere',
+  Birthday: 'Geburtstag',
+  'turns {n}': 'wird {n}',
 }

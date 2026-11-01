@@ -1,6 +1,7 @@
 import { ArrowUpRight, Bookmark, Check, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.js'
+import { nextBirthday } from '../../../server/contacts/details.js'
 import { displayName, type ContactGroup, type Correspondent } from '../api'
 import { locale, t, tn } from '../i18n'
 import { shown as keyShown, titled, useKey } from '../keys'
@@ -27,8 +28,11 @@ export const withAll = ({ address, addresses = [] }: { address: string; addresse
 /** Contacts A to Z by their name, or their address without one. */
 export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.toSorted((a, b) => (a.name || a.address).localeCompare(b.name || b.address, locale(), { sensitivity: 'base' }))
 
-/** Everyone, those whose last message waits for your answer, the contacts saved in an account or address book, or one contact group's members. */
-export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'groups'
+/**
+ * Everyone, those whose last message waits for your answer, the contacts saved in an account or address book, those with
+ * a birthday, or one contact group's members.
+ */
+export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
 
 /**
  * The heading a row comes under, as People lists them: by when the last mail went, for the last you wrote with first;
@@ -102,9 +106,11 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const picking = marked.size > 0
-  // Headings between the rows: when the last mail went, or the first letter; none in a group, or while searching.
+  // Headings between the rows: when the last mail went, or the first letter; none in a group, or while searching. By
+  // birthday, the month of the next.
   const banded = !filter.trim() && shown !== 'groups'
   const now = new Date()
+  const bandFor = (c: Correspondent) => (shown === 'birthdays' ? birthdayBand(c, now) : bandOf(c, order, now))
 
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
@@ -128,7 +134,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   return (
     <div className="contacts">
       <SectionHead
-        title={group ? group.name : shown === 'unanswered' ? t('Unanswered') : t('People')}
+        title={group ? group.name : shown === 'unanswered' ? t('Unanswered') : shown === 'birthdays' ? t('Birthdays') : t('People')}
         subtitle={contacts && (filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people'))}
       >
         {/* The group's own, apart from what is done to the person picked in it. */}
@@ -142,7 +148,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
             <Action icon={<Ellipsis size={18} />} label={t('More for {group}', { group: group.name })} onClick={(e) => onGroupMenu(group, below(e.currentTarget))} />
           </>
         )}
-        {banded && (
+        {banded && shown !== 'birthdays' && (
           <div className="segmented" role="group" aria-label={t('Order')}>
             {(['recent', 'name'] as const).map((o) => (
               <button key={o} aria-pressed={order === o} title={titled(o === 'recent' ? t('The last you wrote with first') : t('A to Z by name'), key('people-order'))} onClick={() => onOrder(o)}>
@@ -180,13 +186,15 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
                 ? t('Nobody waits for your answer.')
                 : shown === 'saved'
                   ? t('No saved contacts yet.')
-                  : t('The people you write to show here.')}
+                  : shown === 'birthdays'
+                    ? t('No saved contact has a birthday yet. Edit contact adds one.')
+                    : t('The people you write to show here.')}
         </Empty>
       ) : (
         <div className={['list', picking && 'selecting'].filter(Boolean).join(' ')} ref={list} role="listbox" aria-label={group ? group.name : t('People')} aria-multiselectable>
           {contacts.map((c, i) => {
-            const band = banded ? bandOf(c, order, now) : null
-            const heading = band && (i === 0 || bandOf(contacts[i - 1], order, now) !== band) ? band : null
+            const band = banded ? bandFor(c) : null
+            const heading = band && (i === 0 || bandFor(contacts[i - 1]) !== band) ? band : null
             // While searching, whom a company directory has follow under their own heading.
             const directory = c.directory && !contacts[i - 1]?.directory ? t('In a company directory') : null
             return (
@@ -245,7 +253,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
           )}
         </span>
         <span className="place muted">{place}</span>
-        {lastOf(c)}
+        {shown === 'birthdays' && c.birthday ? birthdayOf(c.birthday, now) : lastOf(c)}
         {group ? (
           <button className="icon small more" title={titled(t('Take out of {group}', { group: group.name }), key('people-remove'))} aria-label={t('Take {name} out of {group}', { name, group: group.name })} onClick={(e) => (e.stopPropagation(), onTakeOut(group, c))}>
             <X size={15} />
@@ -264,6 +272,29 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
 function below(button: Element) {
   const box = button.getBoundingClientRect()
   return { x: box.left, y: box.bottom + 4 }
+}
+
+/** Saved contacts with a birthday, the next first; today's first of all. */
+export const byNextBirthday = <T extends Correspondent>(contacts: T[], now = new Date()) =>
+  contacts.filter((c) => c.birthday).toSorted((a, b) => nextBirthday(a.birthday!, now).days - nextBirthday(b.birthday!, now).days)
+
+/** The heading of someone's row by birthday: the month of their next, with its year where it isn't this one's. */
+function birthdayBand(c: Correspondent, now: Date) {
+  if (!c.birthday) return ''
+  const { date, days } = nextBirthday(c.birthday, now)
+  if (days === 0) return t('Today')
+  return date.toLocaleDateString(locale(), date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
+}
+
+/** When someone's next birthday is: today, tomorrow, or its day; the accent for those. */
+function birthdayOf(birthday: string, now: Date) {
+  const { date, days, turns } = nextBirthday(birthday, now)
+  const when = days === 0 ? t('Today') : days === 1 ? t('Tomorrow') : date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+  return (
+    <span className={days <= 1 ? 'date contact-waits' : 'date'} title={turns ? t('Turns {n}', { n: turns }) : undefined}>
+      {when}
+    </span>
+  )
 }
 
 /** When the last mail with someone went, and who wrote it: an arrow where you did, the accent where it waits for your answer. */

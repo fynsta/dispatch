@@ -106,7 +106,11 @@ async function sync(account, calendar, token) {
   const path = `calendars/${encodeURIComponent(calendar.remote)}/events`
   // Without a token, what is cancelled is left out, but for the occurrences of repeating events that are.
   const { items, syncToken } = await all(account, path, { maxResults: 2500, singleEvents: false, ...(token ? { syncToken: token } : { showDeleted: false }) })
-  const series = Map.groupBy(items, (e) => e.recurringEventId ?? e.id)
+  // Birthdays Google makes of the contacts' are the Birthdays calendar's (birthdays.js).
+  const series = Map.groupBy(
+    items.filter((e) => e.eventType !== 'birthday'),
+    (e) => e.recurringEventId ?? e.id,
+  )
   if (!token) return { cursor: syncToken, all: [...series].map(([href, events]) => resourceOf(href, events)).filter(Boolean) }
   const changed = []
   const removed = []

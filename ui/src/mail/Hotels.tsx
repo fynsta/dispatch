@@ -26,6 +26,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvent }: { stay: Hotel; gmail
   const nights = nightsOf(stay)
   return (
     <BookedCard
+      kind="hotels"
       label={t('Stay at {hotel}', { hotel: stay.name })}
       title={stay.name}
       sub={stay.address}

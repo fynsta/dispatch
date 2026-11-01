@@ -5,7 +5,7 @@ import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
 import type { ContactGroup, Correspondent, PersonInfo } from '../api'
 import { App } from '../App'
-import { filterContacts, memberRows } from './Contacts'
+import { byNextBirthday, filterContacts, memberRows } from './Contacts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
@@ -42,6 +42,7 @@ const info = (c: Correspondent): PersonInfo => ({
   department: null,
   saved: c.saved,
   savedIn: null,
+  details: null,
   domain: c.domain,
   bulk: false,
   count: c.count,
@@ -223,17 +224,19 @@ describe('groups', () => {
     expect(heading).toHaveTextContent('Groups2')
   })
 
-  it('⇧⌘1 to ⇧⌘3 show Everyone, Unanswered and Saved, and ⇧⌘4 one group after another', async () => {
+  it('⇧⌘1 to ⇧⌘4 show Everyone, Unanswered, Saved and Birthdays, and ⇧⌘5 one group after another', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
-    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
-    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('Family 1 person')
-    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Treasurer']))
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(screen.getByText('No saved contact has a birthday yet. Edit contact adds one.')).toBeTruthy())
     press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
     press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
@@ -284,12 +287,12 @@ describe('groups', () => {
     expect(server.requests('GET groups').length).toBeGreaterThan(2)
   })
 
-  it('has no Groups heading without groups, and ⇧⌘4 does nothing', async () => {
+  it('has no Groups heading without groups, and ⇧⌘5 does nothing', async () => {
     const server = await start({}, [me], (server) => server.on('GET groups', () => []))
     await openContacts()
     await waitFor(() => expect(server.requests('GET groups').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: 'Groups' })).toBeNull()
-    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
     expect(rows()).toHaveLength(3)
   })
 })
@@ -755,9 +758,10 @@ describe('a group shown alone', () => {
 })
 
 describe('editing a contact', () => {
-  it('opens with E for a saved one, and ⌘↵ writes its name and addresses where it is kept', async () => {
+  it('opens with E for a saved one, and ⌘↵ writes its name, addresses and details where it is kept', async () => {
+    const details = { phones: [{ kind: 'mobile' as const, value: '+49 170 1' }], places: [], birthday: null, websites: [], notes: '' }
     const server = await start({}, [me], (s) => {
-      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'] }))
+      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'], details }))
       s.on('PATCH contacts', () => ({ changed: true }))
     })
     await openContacts()
@@ -770,9 +774,29 @@ describe('editing a contact', () => {
     expect([...document.querySelectorAll('.contact-edit-addresses li > span:first-child')].map((s) => s.textContent)).toEqual(['zoe@quiet.example', 'zoe@home.example'])
     fireEvent.change(name, { target: { value: 'Zoë Quinn' } })
     fireEvent.click(screen.getByRole('button', { name: 'Make zoe@home.example the main address' }))
+    expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('+49 170 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a number' }))
+    // The number added takes the focus.
+    expect(document.activeElement).toBe(screen.getAllByRole('textbox', { name: 'Phone number' })[1])
+    fireEvent.change(document.activeElement!, { target: { value: 'no number' } })
+    // A birthday without its year, as many are known.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Day' }), { target: { value: '29' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Month' }), { target: { value: '2' } })
+    fireEvent.keyDown(name, { key: 'Enter', metaKey: true })
+    expect(await screen.findByText('no number isn’t a phone number.')).toBeTruthy()
+    expect(server.requests('PATCH contacts')).toEqual([])
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Phone number' })[1], { target: { value: '030 1234' } })
+    fireEvent.change(screen.getAllByRole('combobox', { name: 'Kind' })[1], { target: { value: 'work' } })
     fireEvent.keyDown(name, { key: 'Enter', metaKey: true })
     await waitFor(() =>
-      expect(server.requests('PATCH contacts')[0]?.body).toEqual({ address: 'zoe@quiet.example', name: 'Zoë Quinn', organization: '', title: '', addresses: ['zoe@home.example', 'zoe@quiet.example'] }),
+      expect(server.requests('PATCH contacts')[0]?.body).toEqual({
+        address: 'zoe@quiet.example',
+        name: 'Zoë Quinn',
+        organization: '',
+        title: '',
+        addresses: ['zoe@home.example', 'zoe@quiet.example'],
+        details: { ...details, phones: [...details.phones, { kind: 'work', value: '030 1234' }], birthday: '--02-29' },
+      }),
     )
     await waitFor(() => expect(document.querySelector('.contact-edit')).toBeNull())
   })
@@ -784,6 +808,19 @@ describe('finding a contact by what is written differently', () => {
     const list = [named('Jürgen Müller', 'jm@x.de'), named('Søren Strauß', 'ss@x.dk')]
     expect(filterContacts(list, 'mueller').map((c) => c.address)).toEqual(['jm@x.de'])
     expect(filterContacts(list, 'soren strauss').map((c) => c.address)).toEqual(['ss@x.dk'])
+  })
+})
+
+describe('People by birthday', () => {
+  it('lists those with a birthday, the next first, today’s before all', () => {
+    const now = new Date(2026, 4, 17, 9)
+    const list = [
+      { ...people[0], birthday: '1990-05-18' },
+      { ...people[1], birthday: null },
+      { ...people[2], birthday: '--05-17' },
+      { ...people[0], address: 'jan@x.de', birthday: '--01-02' },
+    ]
+    expect(byNextBirthday(list, now).map((c) => c.address)).toEqual(['zoe@quiet.example', 'anna@acme.example', 'jan@x.de'])
   })
 })
 

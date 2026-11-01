@@ -1,0 +1,44 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "allowed": { "mila@gmail.com": ["save-contacts"] },
+  "contacts": {
+    "mila@gmail.com": {
+      "saved": [
+        {
+          "name": "Anna Weber",
+          "email": "anna@studio-weber.test",
+          "organization": "Studio Weber",
+          "title": "Designer",
+          "fields": {
+            "phoneNumbers": [{ "value": "+49 170 2345678", "type": "mobile" }, { "value": "+49 30 9876543", "type": "work" }],
+            "addresses": [{ "type": "work", "streetAddress": "Torstraße 109", "postalCode": "10119", "city": "Berlin", "country": "Germany" }],
+            "birthdays": [{ "date": { "year": 1990, "month": 11, "day": 4 } }],
+            "urls": [{ "value": "https://studio-weber.test" }],
+            "biographies": [{ "value": "Met at the Berlin design week. Prefers calls in the morning." }]
+          }
+        },
+        { "name": "Jonas Becker", "email": "jonas@northwind.test", "organization": "Northwind" },
+        { "name": "Oma Gerda", "fields": { "birthdays": [{ "date": { "year": 1941, "month": 11, "day": 12 } }] } }
+      ]
+    }
+  },
+  "calendars": {
+    "mila@gmail.com": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [
+          { "summary": "Design review", "day": 1, "at": "10:00", "minutes": 60 },
+          { "summary": "Flight to Lisbon (TP 579)", "day": 5, "at": "07:40", "minutes": 190, "fromGmail": true },
+          { "summary": "Reservation at Bellavista", "day": 6, "at": "20:00", "minutes": 120, "fromGmail": true },
+          { "summary": "Anna Weber", "day": 3, "birthday": true }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Weber <anna@studio-weber.test>", "subject": "New logo drafts", "text": "Hi Mila,\n\nthe drafts are ready. Call me when you've had a look.\n\nAnna", "minutesAgo": 90 },
+    { "from": "Jonas Becker <jonas@northwind.test>", "subject": "Offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nJonas", "minutesAgo": 300, "seen": true }
+  ]
+}

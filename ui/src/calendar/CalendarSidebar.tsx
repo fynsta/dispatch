@@ -97,6 +97,14 @@ export function CalendarSidebar({
       <MonthGrid className="sidebar-month" chosen={chosen} focus={focus} onFocus={setFocus} onPick={(day) => (setChosen(day), setFocus(day), onDay(day))} />
       {accounts.map((a) => group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id)))}
       {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'))}
+      {/* The contacts' birthdays, of every account, a section of its own. */}
+      {calendars
+        .filter((c) => c.source === 'birthdays')
+        .map((c) => (
+          <NavGroup key={c.id} name={c.name} open flat onToggle={() => {}}>
+            {row(c)}
+          </NavGroup>
+        ))}
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)
         .map((g) => group(g.id, g.name, [], undefined, g.lists))}

@@ -31,6 +31,13 @@
   color: var(--fg);
 }
 
+/* The kind of booking, before its name, as its event in the calendar shows it too. */
+.booked-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--muted);
+}
+
 .booked-row {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(40px, 1fr) minmax(0, max-content);

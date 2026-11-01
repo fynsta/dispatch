@@ -7,6 +7,8 @@ import * as log from '../log.js'
 import { isAddress } from '../mail/addresses.js'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.js'
 import { forget, labelDeleted, savedContacts } from './pictures.js'
+import { cleanDetails, detailsRefusal } from './details.js'
+import { GOOGLE_DETAILS, googleFields, outlookFields } from './contactfields.js'
 import { nameParts } from './vcard.js'
 import { phrase, t } from '../words.js'
 
@@ -68,13 +70,23 @@ doer('save', {
   refused: (action, error) => say(t('Could not save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
-// Outlook keeps three addresses for a contact.
+// Outlook keeps three addresses for a contact, one mobile number, two home and two work numbers, one postal address of
+// each kind and one website.
 const OUTLOOK_ADDRESSES = 3
+const OUTLOOK_PHONES = { mobile: 1, home: 2, work: 2, other: 0 }
+
+/** Why Outlook would not keep `details` as they are, or null. */
+function outlookRefusal({ phones, places, websites }) {
+  if (Object.entries(OUTLOOK_PHONES).some(([kind, most]) => phones.filter((p) => p.kind === kind).length > most)) return t('Outlook keeps one mobile number, two home and two work numbers for a contact.')
+  if (new Set(places.map((p) => p.kind)).size < places.length) return t('Outlook keeps one home, one work and one other address for a contact.')
+  if (websites.length > 1) return t('Outlook keeps one website for a contact.')
+  return null
+}
 
 /**
- * Changes the saved contact with `address`: its name, organisation, title and addresses, the first its main one, where
- * it is kept (`place` as pictures.js reads it). An address that is another contact's is refused, as two contacts of one
- * person are for the provider to merge.
+ * Changes the saved contact with `address`: its name, organisation, title and addresses, the first its main one, and,
+ * where given, its `details` (details.js), where it is kept (`place` as pictures.js reads it). An address that is another
+ * contact's is refused, as two contacts of one person are for the provider to merge.
  */
 export async function editContact(address, fields) {
   address = String(address ?? '').trim().toLowerCase()
@@ -85,6 +97,9 @@ export async function editContact(address, fields) {
   if (!addresses.length) throw new Error(t('A contact needs an address.'))
   const wrong = addresses.find((a) => !isAddress(a))
   if (wrong) throw new Error(t('{address} isn’t an address.', { address: wrong }))
+  const refused = fields.details && detailsRefusal(fields.details)
+  if (refused) throw new Error(t(refused.text, refused.values))
+  const details = fields.details ? cleanDetails(fields.details) : undefined
   const saved = await savedContacts()
   const contact = saved.get(address)
   if (!contact?.place) throw new Error(t('{name} isn’t among your saved contacts.', { name: address }))
@@ -97,10 +112,12 @@ export async function editContact(address, fields) {
     if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
     if (account.kind === 'microsoft') {
       if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
+      const refusal = details && outlookRefusal(details)
+      if (refusal) throw new Error(refusal)
       await outlookToken(account)
     }
   }
-  wait({ kind: 'edit', line: lineOf(place.book ? place : { account: place.account }), place, address, name, organization, title, addresses })
+  wait({ kind: 'edit', line: lineOf(place.book ? place : { account: place.account }), place, address, name, organization, title, addresses, ...(details && { details }) })
   told()
 }
 
@@ -119,32 +136,36 @@ doer('edit', {
   refused: (action, error) => say(t('Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
-/** Google's People API, `people:updateContact`: an address it had keeps its type, an organisation its department. */
-async function googleEdit(account, contact, { name, organization, title, addresses }) {
-  const person = await googleWrite(account, `${contact}?personFields=names,emailAddresses,organizations`)
+/**
+ * Google's People API, `people:updateContact`: an address it had keeps its type, an organisation its department, and a
+ * phone number, postal address or website that stays the same keeps what Google has of it.
+ */
+async function googleEdit(account, contact, { name, organization, title, addresses, details }) {
+  const person = await googleWrite(account, `${contact}?personFields=names,emailAddresses,organizations,${GOOGLE_DETAILS}`)
   const bare = ({ metadata, ...rest }) => rest
   const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
   const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
-  await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations`, {
+  await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${details ? `,${GOOGLE_DETAILS}` : ''}`, {
     method: 'PATCH',
     body: JSON.stringify({
       etag: person.etag,
       names,
       emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e) => e.value?.toLowerCase() === a) ?? { value: a })),
       organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
+      ...(details && googleFields(person, details)),
     }),
   })
 }
 
 /** Microsoft Graph, `PATCH /me/contacts/{id}`, a name it changes split as Outlook shows it. */
-async function outlookEdit(account, contact, { name, organization, title, addresses }) {
+async function outlookEdit(account, contact, { name, organization, title, addresses, details }) {
   const path = `/${encodeURIComponent(contact)}`
   const was = await outlookContacts(account, `${path}?$select=displayName`)
   const { given, family } = nameParts(name)
   const names = was.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
   await outlookContacts(account, path, {
     method: 'PATCH',
-    body: JSON.stringify({ ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })) }),
+    body: JSON.stringify({ ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })), ...(details && outlookFields(details)) }),
   })
 }
 

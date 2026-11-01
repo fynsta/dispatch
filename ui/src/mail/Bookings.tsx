@@ -66,6 +66,7 @@ export const appointmentText = (appointment: Appointment) =>
 function Leg({ train, ...props }: { train: Train; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   return (
     <BookedCard
+      kind="trains"
       label={t('Train to {station}', { station: train.to.name })}
       title={train.train ?? t('Train')}
       sub={line(dayIn(train.departs), train.operator)}
@@ -110,10 +111,10 @@ export function TrainsCard({ message, summary, version, ...props }: Props) {
  * A table, a ticket or an appointment: what or whom it is with and where, its day and time under a word for it, how many
  * it is for at the right, and its details.
  */
-function Visit({ label, kind, booked, party, details, draft, ...props }: { label: string; kind: string; booked: Restaurant | Ticket | Appointment; party?: string; details: ReactNode[]; draft: () => Partial<EventDraft>; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
+function Visit({ type, label, kind, booked, party, details, draft, ...props }: { type: 'restaurants' | 'tickets' | 'appointments'; label: string; kind: string; booked: Restaurant | Ticket | Appointment; party?: string; details: ReactNode[]; draft: () => Partial<EventDraft>; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const venue = 'venue' in booked ? booked.venue : undefined
   return (
-    <BookedCard label={label} title={booked.name} sub={line(venue, booked.address)} details={line(...details, booking(booked.reference))} address={booked.address ?? venue} event={booked.event} draft={draft} {...props}>
+    <BookedCard kind={type} label={label} title={booked.name} sub={line(venue, booked.address)} details={line(...details, booking(booked.reference))} address={booked.address ?? venue} event={booked.event} draft={draft} {...props}>
       <End label={kind} main={dayIn(booked.start)} sub={[at(booked.start), at(booked.end)].filter(Boolean).join(' – ')} />
       <span />
       {party && <End main={party} out />}
@@ -130,6 +131,7 @@ export function RestaurantsCard({ message, summary, version, ...props }: Props) 
       {tables.map((table) => (
         <Visit
           key={`${table.name}${table.start}`}
+          type="restaurants"
           label={t('Reservation at {restaurant}', { restaurant: table.name })}
           kind={t('Table')}
           booked={table}
@@ -157,6 +159,7 @@ export function TicketsCard({ message, summary, version, ...props }: Props) {
       {tickets.map((ticket) => (
         <Visit
           key={`${ticket.name}${ticket.start}`}
+          type="tickets"
           label={ticket.name}
           kind={t('Ticket')}
           booked={ticket}
@@ -179,6 +182,7 @@ export function AppointmentsCard({ message, summary, version, ...props }: Props)
       {appointments.map((appointment) => (
         <Visit
           key={`${appointment.name}${appointment.start}`}
+          type="appointments"
           label={t('Appointment with {name}', { name: appointment.name })}
           kind={t('Appointment')}
           booked={appointment}

@@ -73,6 +73,7 @@ export function sectionSidebar(scope: AppScope) {
             all: people.everyone?.length,
             unanswered: people.everyone?.filter((c) => c.unanswered).length,
             saved: people.everyone?.filter((c) => c.saved).length,
+            birthdays: people.everyone?.filter((c) => c.birthday).length,
           }}
           groups={people.groups ?? []}
           groupShown={people.shownGroup?.id ?? null}

@@ -157,11 +157,18 @@ export async function saved() {
           saved: true,
           // Where it is kept, to change it.
           place: { book: books[i].id },
+          details: card.details,
         })
       }
     }
   }
   return people
+}
+
+/** The people in CardDAV books without an address who have a birthday, each { name, details, place }. */
+export async function unaddressed() {
+  const books = cardBooks()
+  return (await Promise.all(books.map(contactsOf))).flatMap(({ contacts }, i) => contacts.filter((c) => !c.addresses.length).map((c) => ({ name: c.name, details: c.details, place: { book: books[i].id } })))
 }
 
 const groupId = (book, group) => `${book.id} ${group.uid ?? group.name}`

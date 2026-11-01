@@ -22,6 +22,8 @@ import * as scheduler from '../scheduler.js'
 import { languagesOf, patternsFor } from '../mail/languages.js'
 import { sameName } from '../mail/bookings.js'
 import { matchesStay } from '../mail/hotels.js'
+import * as birthdays from './birthdays.js'
+import { BIRTHDAYS } from './birthdays.js'
 
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.js'
 export { answerOf, event, meetingLink, search } from './reading.js'
@@ -47,8 +49,8 @@ export { answerOf, event, meetingLink, search } from './reading.js'
 // the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
 // without summer time; 8 for every reminder an event has, where only the first was kept. 9 only adds `waiting`, which a
 // file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say; 11
-// adds `booked`.
-const VERSION = 11
+// adds `booked`; 12 leaves out the birthdays Google makes, which the Birthdays calendar has.
+const VERSION = 12
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -92,6 +94,7 @@ export const SUBSCRIPTION = 'subscription'
 let db = null
 const kinds = {
   [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
+  [BIRTHDAYS]: { calendars: birthdays.calendars, changes: birthdays.changes },
   caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes },
   google: { of: gcal.of, calendars: gcal.calendars, changes: gcal.changes },
   microsoft: { of: mscal.of, calendars: mscal.calendars, changes: mscal.changes },
@@ -439,6 +442,7 @@ export const shape = (o) => ({
   answer: o.answer ?? null,
   repeats: Boolean(o.repeats),
   mine: Boolean(o.mine ?? true),
+  ...(o.calendar.startsWith(`${BIRTHDAYS}:`) && { kind: 'birthday' }),
 })
 
 /**
@@ -537,13 +541,17 @@ function apply(calendar, { cursor, name, color, all, changed = [], removed = [] 
 /** Who owns the calendars of a source: a subscription, or an account. */
 export function ownerOf(source, id) {
   if (source === SUBSCRIPTION) return calendarChoices().subscriptions.find((s) => s.id === id) ?? null
+  if (source === BIRTHDAYS) return {}
   return listAccounts().find((a) => a.id === source) ?? null
 }
 
 export const kindOf = (source) =>
-  source === SUBSCRIPTION
-    ? SUBSCRIPTION
-    : Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(ownerOf(source)))
+  source === SUBSCRIPTION || source === BIRTHDAYS
+    ? source
+    : accountKinds().find((k) => kinds[k].of(ownerOf(source)))
+
+/** The kinds of source that are accounts'. */
+const accountKinds = () => Object.keys(kinds).filter((k) => k !== SUBSCRIPTION && k !== BIRTHDAYS)
 
 /**
  * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
@@ -616,8 +624,11 @@ export async function fetchNow(id) {
 async function discover(source) {
   owners.clear()
   let changed = source ? false : subscriptionRows(calendarChoices().subscriptions)
+  // Whether anyone's birthday is known, for the Birthdays calendar to be there or not.
+  if (!source || source === BIRTHDAYS)
+    changed = ensureRows(BIRTHDAYS, await birthdays.calendars().catch((error) => (log.warn('calendars: could not read the birthdays', { error }), [])), { prune: true }) || changed
   for (const account of listAccounts().filter((a) => !source || a.id === source)) {
-    const kind = Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(account))
+    const kind = accountKinds().find((k) => kinds[k].of(account))
     if (!kind) continue
     try {
       changed = ensureRows(account.id, await kinds[kind].calendars(account), { prune: true }) || changed

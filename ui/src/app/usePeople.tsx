@@ -21,7 +21,7 @@ import {
   type Summary,
 } from '../api'
 import type { ContactFields } from '../people/EditContact'
-import { filterContacts, memberRows, sortByName, withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { byNextBirthday, filterContacts, memberRows, sortByName, withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
 import { useGroups } from './useGroups'
 import { blankDraft } from '../compose/drafts'
 import type { ContactPlace, NewContactFields } from '../people/NewContact'
@@ -214,6 +214,7 @@ export function usePeople({
   const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const shownContacts = useMemo((): ContactRow[] => {
     if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? [], contactFilter) : []
+    if (contactsShown === 'birthdays') return byNextBirthday(filterContacts(contacts ?? [], contactFilter))
     const listed = filterContacts(
       (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered)),
       contactFilter,
@@ -685,6 +686,7 @@ export function usePeople({
       case 'people-all':
       case 'people-unanswered':
       case 'people-saved':
+      case 'people-birthdays':
         showContacts(id.slice('people-'.length) as ContactsShown)
         return true
       case 'people-groups': {

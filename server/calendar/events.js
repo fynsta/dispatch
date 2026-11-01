@@ -26,6 +26,9 @@ const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
 export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
 // What says Gmail made an event from a mail, which other apps may only give other reminders.
 export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
+// What says an event of the Birthdays calendar is someone's birthday (details.js's), and whose, by their address.
+export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
+export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
 const line = (raw) => ({ ...contentLine(raw), raw })
 const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'

@@ -209,6 +209,13 @@
   white-space: nowrap;
 }
 
+/* What kind of event it is, before its name, as a birthday's cake. */
+.event-icon {
+  flex: none;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
 .event-when {
   max-width: 100%;
   overflow: hidden;

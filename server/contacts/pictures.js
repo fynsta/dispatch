@@ -5,6 +5,8 @@ import * as log from '../log.js'
 import { accessToken } from '../accounts/oauth.js'
 import { t } from '../words.js'
 import { waitingOf } from './writing.js'
+import { noDetails } from './details.js'
+import { GOOGLE_DETAILS, googleDetails, OUTLOOK_DETAILS, outlookDetails } from './contactfields.js'
 
 // Pictures of people, by address, as Gmail and Outlook show them, and who they are, as the person panel shows it.
 // What one account knows shows in every account's mail.
@@ -61,16 +63,17 @@ export async function profileOf(address) {
   const found = waitingOf('edit')
     .filter((e) => e.addresses.includes(address))
     .map(({ name, organization, title, addresses }) => ({ name, organization, title, addresses: addresses.filter((a) => a !== address) }))
+  // What a saved contact holds besides, savedContacts gives.
   for (const { profiles } of await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))) {
-    const { saved, place, ...profile } = profiles.get(address) ?? {}
+    const { saved, place, details, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
-  for (const profiles of await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))) {
-    const { saved, place, ...profile } = profiles.get(address) ?? {}
+  for (const { profiles } of await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))) {
+    const { saved, place, details, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
   {
-    const { saved, photo, place, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
+    const { saved, photo, place, details, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
   found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map((a) => microsoftProfile(a, address)))))
@@ -92,7 +95,7 @@ export async function savedContacts() {
   const accounts = listAccounts()
   const lists = [
     ...(await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))).map((p) => p.profiles),
-    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))),
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))).map((p) => p.profiles),
     await addressBooks.saved().catch(() => new Map()),
   ]
   const saved = new Map()
@@ -100,11 +103,11 @@ export async function savedContacts() {
   // Saved to contacts, they are, while the account or address book still waits to take them.
   for (const { address, name, organization, place } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, place, ...(name && { name }), ...(organization && { organization }) })
   // And changed, while it waits to be.
-  for (const { address, name, organization, title, addresses } of waitingOf('edit')) {
+  for (const { address, name, organization, title, addresses, details } of waitingOf('edit')) {
     const was = saved.get(address)
     if (!was) continue
     for (const a of [address, ...(was.addresses ?? [])]) saved.delete(a)
-    for (const a of addresses) saved.set(a, { ...was, name, organization: organization || null, title: title || null, addresses: addresses.filter((o) => o !== a) })
+    for (const a of addresses) saved.set(a, { ...was, name, organization: organization || null, title: title || null, addresses: addresses.filter((o) => o !== a), ...(details && { details }) })
   }
   return saved
 }
@@ -220,11 +223,15 @@ async function contacts(account) {
   // The first picture and profile each address has win: the account's own, then a contact's, then another contact's.
   const pictures = new Map()
   const profiles = new Map()
+  // Saved contacts without an address, and the account's own person, by their birthdays alone.
+  const unaddressed = []
   const add = (person, saved = false) => {
     const addresses = (person.emailAddresses ?? []).map((e) => e.value?.toLowerCase()).filter(Boolean)
     // A default photo is Google's letter on a colour, which the initials Dispatch shows already are.
     const photo = person.photos?.find((p) => !p.default)
     const organization = person.organizations?.find((o) => o.metadata?.primary) ?? person.organizations?.[0]
+    const details = saved ? googleDetails(person) : null
+    if (saved && !addresses.length && details.birthday) unaddressed.push({ name: person.names?.[0]?.displayName ?? '', details, place: { account: account.id, contact: person.resourceName } })
     for (const address of addresses) {
       if (photo && !pictures.has(address)) pictures.set(address, photo.url)
       if (profiles.has(address)) continue
@@ -235,19 +242,23 @@ async function contacts(account) {
         title: organization?.title,
         department: organization?.department,
         saved,
-        // Where a saved contact is kept, to change it.
-        ...(saved && { place: { account: account.id, contact: person.resourceName } }),
+        // Where a saved contact is kept, to change it, and what it holds besides.
+        ...(saved && { place: { account: account.id, contact: person.resourceName }, details }),
       })
     }
   }
   // Other contacts, the people mailed but not saved, have no organisations to give.
   const fields = 'names,emailAddresses,photos,organizations'
-  add(await get('people/me', [['personFields', fields]]))
+  const me = await get('people/me', [['personFields', `${fields},birthdays`]])
+  add(me)
+  // The account's own birthday, as Google's Birthdays calendar shows it.
+  const born = googleDetails(me).birthday
+  if (born) unaddressed.push({ name: me.names?.[0]?.displayName ?? '', details: { ...noDetails(), birthday: born } })
   let allowed = true
   // The account's labels, and who is in each: the first address of each contact in it, with their name.
   const groups = []
   try {
-    const connections = await all('people/me/connections', [['personFields', `${fields},memberships`]], 'connections')
+    const connections = await all('people/me/connections', [['personFields', `${fields},memberships,${GOOGLE_DETAILS}`]], 'connections')
     for (const person of connections) add(person, true)
     const labels = (await all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups')).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
     for (const label of labels) {
@@ -267,7 +278,17 @@ async function contacts(account) {
     log.info('pictures: no access to contacts, only to the account’s own picture; signing in again allows it', { account: account.id })
   }
   log.info('pictures: looked up', { account: account.id, found: pictures.size, people: profiles.size, groups: groups.length })
-  return { pictures, profiles, groups, allowed }
+  return { pictures, profiles, groups, allowed, unaddressed }
+}
+
+/** The saved contacts without an address that have a birthday, in every account and address book, each { name, details, place }. */
+export async function unaddressed() {
+  const accounts = listAccounts()
+  return [
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))).flatMap((p) => p.unaddressed ?? []),
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))).flatMap((p) => p.unaddressed),
+    ...(await addressBooks.unaddressed().catch(() => [])),
+  ]
 }
 
 async function microsoftPicture(account, address) {
@@ -275,26 +296,30 @@ async function microsoftPicture(account, address) {
   return keep(`microsoft ${account.id} ${address}`, account, () => graphPicture(account, address), undefined)
 }
 
-/** A Microsoft account's Outlook contacts, by address, once it allows Contacts.Read; none until then. */
+/**
+ * A Microsoft account's Outlook contacts, once it allows Contacts.Read; none until then: { profiles, unaddressed }, by
+ * address, and those without one that have a birthday.
+ */
 async function outlookContacts(account) {
+  const none = { profiles: new Map(), unaddressed: [] }
   // Whether it may is asked of Microsoft; what went wrong asking says so, rather than that it isn't allowed.
   const may = () => allowed(account, CONTACTS_SCOPE, 'Contacts.Read', 'signing in again').catch((error) => (noteRead(account, { error: error.message }), Promise.reject(error)))
   if (!(await keep(`contacts ${account.id}`, account, may, false))) {
     if (!read.get(account.id)?.error) noteRead(account, { allowed: false })
-    return new Map()
+    return none
   }
   return keep(
     `outlook ${account.id}`,
     account,
     () =>
       graphContacts(account).then(
-        (found) => (noteRead(account, { count: savedCount(found) }), found),
+        (found) => (noteRead(account, { count: savedCount(found.profiles) }), found),
         (error) => {
           noteRead(account, { error: error.message })
           throw error
         },
       ),
-    new Map(),
+    none,
     true,
   )
 }
@@ -348,7 +373,7 @@ async function graphContacts(account) {
     }
     return found
   }
-  const select = '$select=id,displayName,emailAddresses,companyName,jobTitle,department&$top=500'
+  const select = `$select=id,displayName,emailAddresses,companyName,jobTitle,department,${OUTLOOK_DETAILS}&$top=500`
   const contacts = await all(`me/contacts?${select}`)
   const folders = await all('me/contactFolders?$select=id&$top=100')
   for (let i = 0; i < folders.length; i++) {
@@ -357,8 +382,12 @@ async function graphContacts(account) {
     folders.push(...(await all(`me/contactFolders/${id}/childFolders?$select=id&$top=100`)))
   }
   const profiles = new Map()
+  const unaddressed = []
   for (const contact of contacts) {
     const addresses = [...new Set((contact.emailAddresses ?? []).map((e) => e.address?.toLowerCase()).filter((a) => a?.includes('@')))]
+    const details = outlookDetails(contact)
+    const place = { account: account.id, contact: contact.id }
+    if (!addresses.length && details.birthday) unaddressed.push({ name: contact.displayName ?? '', details, place })
     for (const address of addresses) {
       if (profiles.has(address)) continue
       profiles.set(address, {
@@ -368,12 +397,13 @@ async function graphContacts(account) {
         title: contact.jobTitle,
         department: contact.department,
         saved: true,
-        place: { account: account.id, contact: contact.id },
+        place,
+        details,
       })
     }
   }
   log.info('pictures: looked up Outlook contacts', { account: account.id, folders: folders.length + 1, people: profiles.size })
-  return profiles
+  return { profiles, unaddressed }
 }
 
 /** A colleague as Graph knows them: their name, title, department and organisation, and their other addresses. */

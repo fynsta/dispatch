@@ -356,3 +356,70 @@
   gap: var(--s2);
   margin-top: var(--s4);
 }
+
+/* Its phone numbers, postal addresses, birthday and websites: a line each, its kind picked before it. */
+.contact-details-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s1);
+}
+
+.contact-details-row > :is(input, select),
+.contact-details-place textarea,
+.contact-edit label.stacked textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 7px var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  outline: 0;
+}
+
+.contact-details-row > select {
+  flex: none;
+}
+
+.contact-details-row > .contact-details-short {
+  flex: 0 0 5.5em;
+}
+
+.contact-details-row > :is(input, select):focus,
+.contact-details-place textarea:focus,
+.contact-edit label.stacked textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.contact-details-gap {
+  flex: 1;
+}
+
+.contact-details-place {
+  display: grid;
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+}
+
+.contact-details-place .contact-details-row {
+  margin-bottom: 0;
+}
+
+.contact-details-place textarea,
+.contact-edit label.stacked textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.contact-details-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.contact-details-add:hover {
+  color: var(--fg);
+}

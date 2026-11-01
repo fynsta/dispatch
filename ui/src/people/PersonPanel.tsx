@@ -1,6 +1,7 @@
 import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, UserPen, Users, X } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { withAll } from './Contacts'
+import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from '../api'
 import { groupKind } from './groups'
@@ -176,7 +177,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         </div>
       )}
 
-      {(place || group || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0))) && (
+      {(place || group || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0 || info.details))) && (
         <dl className="person-facts">
           {group && (
             <div>
@@ -219,7 +220,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 <AtSign size={15} />
               </dt>
               {/* Each of their addresses, the one last used first; a click writes to it. */}
-              <dd className="person-addresses">
+              <dd className="person-lines">
                 {info.used.map((u) => (
                   <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
                     <span>{u.address}</span>
@@ -229,6 +230,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               </dd>
             </div>
           )}
+          {info?.details && <ContactFacts details={info.details} onCopy={onCopy} />}
           {info && info.count > 0 && (
             <div>
               <dt aria-label={t('Mail')}>

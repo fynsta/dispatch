@@ -421,13 +421,16 @@
   overflow-wrap: anywhere;
 }
 
-/* Each of their addresses, a click writing to it, with when it was last used. */
-.person-addresses {
+/*
+ * Their addresses, a click writing to one, with when it was last used; their phone numbers, a click copying one, and postal
+ * addresses, a click showing one in Maps, each with its kind.
+ */
+.person-lines {
   display: grid;
   gap: 2px;
 }
 
-.person-addresses button {
+.person-lines button {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -439,21 +442,40 @@
   color: var(--muted);
 }
 
-.person-addresses button:first-child {
+.person-lines button:first-child {
   color: var(--fg);
 }
 
-.person-addresses button:not(:disabled):hover {
+.person-lines button:not(:disabled):hover {
   background: var(--sidebar-hover);
 }
 
-.person-addresses button span:first-child {
+.person-lines button span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.person-addresses button .small {
+.person-lines button .small {
   flex: none;
+}
+
+.person-lines .person-place {
+  white-space: pre-line;
+}
+
+.person-sites {
+  display: grid;
+  gap: 2px;
+}
+
+.person-note {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+
+.person-birthday-soon {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* Their last message waits for your answer, in the accent, with Done for one that needs none. */

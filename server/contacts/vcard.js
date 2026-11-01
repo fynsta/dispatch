@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { components, escapeText, fold, quotedPrintable, unescape } from '../calendar/ical.js'
 import { isAddress } from '../mail/addresses.js'
+import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.js'
 
 /*
  * vCard (RFC 2426 and 6350), as CardDAV address books keep contacts: read for who someone is, and written for Save to
@@ -9,16 +10,19 @@ import { isAddress } from '../mail/addresses.js'
  */
 
 /**
- * The contacts in vCard text, each as { uid, name, addresses, organization, department, title, photo }: `addresses` lowercased,
- * the preferred first; `photo` { type, data } when the card carries it, { url } when it points to it. Cards without an
- * address are left out: Dispatch knows people by their address.
+ * The contacts in vCard text, each as { uid, name, addresses, organization, department, title, photo, details }: `addresses`
+ * lowercased, the preferred first; `photo` { type, data } when the card carries it, { url } when it points to it; `details`
+ * as details.js has them. Cards without an address are left out, as Dispatch knows people by their address, but for those
+ * with a birthday, which the Birthdays calendar shows.
  */
 export function readCards(text) {
   return components(text)
-    .filter((c) => c.name === 'VCARD')
+    .filter((c) => c.name === 'VCARD' && !isGroup(linesOf(c)))
     .map(readCard)
-    .filter((card) => card.addresses.length)
+    .filter((card) => card.addresses.length || (card.name && card.details.birthday))
 }
+
+const isGroup = (lines) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group')
 
 /** A card's lines without their groups, and with vCard 2.1's QUOTED-PRINTABLE values read. */
 const linesOf = (card) =>
@@ -46,7 +50,27 @@ function readCard(card) {
     department: department || null,
     title: value('TITLE') || null,
     photo: photoOf(all('PHOTO')[0]),
+    details: cleanDetails({
+      phones: all('TEL').map(phoneOf),
+      places: all('ADR').map(placeOf),
+      birthday: all('BDAY')[0]?.value,
+      websites: all('URL').map((l) => unescape(l.value)),
+      notes: value('NOTE'),
+    }),
   }
+}
+
+/** The kind a TEL or ADR line's TYPE says, of `kinds`; `other` for none of them. */
+const kindOf = (line, kinds) => {
+  const types = String(line.params.TYPE ?? '').toLowerCase().split(/[,\s]+/)
+  if (kinds.includes('mobile') && types.some((t) => t === 'cell' || t === 'iphone' || t === 'mobile')) return 'mobile'
+  return kinds.find((k) => types.includes(k)) ?? 'other'
+}
+const phoneOf = (line) => ({ kind: kindOf(line, PHONE_KINDS), value: line.value.replace(/^tel:/i, '') })
+// ADR is post office box;extended address;street;locality;region;postal code;country.
+const placeOf = (line) => {
+  const [, extended = '', street = '', city = '', region = '', postalCode = '', country = ''] = parts(line.value)
+  return { kind: kindOf(line, PLACE_KINDS), street: [street, extended].filter(Boolean).join('\n'), city, region, postalCode, country }
 }
 
 /**
@@ -58,7 +82,7 @@ export function readGroups(text) {
   return components(text)
     .filter((c) => c.name === 'VCARD')
     .map(linesOf)
-    .filter((lines) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group'))
+    .filter(isGroup)
     .map((lines) => {
       const value = (name) => unescape(lines.find((l) => l.name === name)?.value ?? '').trim()
       const members = lines
@@ -142,23 +166,50 @@ const nameLines = (name) => {
 }
 
 /**
- * A contact's vCard `text` with its name, organisation, title and addresses as given, the first address preferred. An
- * address it had keeps its line, with its type; the rest of the card, its department and the parts of a name that stays
- * the same too, stays as it was.
+ * A contact's vCard `text` with its name, organisation, title and addresses as given, the first address preferred, and its
+ * `details` (details.js), where given. An address, a phone number, a postal address or a website it had keeps its line,
+ * with its type and Apple's label; the rest of the card, its department and the parts of a name that stays the same too,
+ * stays as it was.
  */
-export function withContact(text, { name, organization = '', title = '', addresses }) {
+export function withContact(text, { name, organization = '', title = '', addresses, details }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
   const valueOf = (line) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
   const department = parts(lines.find((l) => local(l) === 'ORG')?.split(/:(.*)/s)[1] ?? '')[1] ?? ''
   const card = components(text).find((c) => c.name === 'VCARD')
   const renamed = !card || readCard(card).name !== name
-  return withLines(text, [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE'], [
+  const four = lines.some((l) => /^VERSION:4/i.test(l.trim()))
+  return withLines(text, [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])], [
     ...(renamed ? nameLines(name) : []),
     ...addresses.map((a) => emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`),
     ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
     ...(title ? [`TITLE:${escapeText(title)}`] : []),
+    ...(details ? detailLines(lines, details, four) : []),
   ])
+}
+
+const DETAIL_LINES = ['TEL', 'ADR', 'BDAY', 'URL', 'NOTE']
+const TEL_TYPES = { mobile: 'CELL', home: 'HOME', work: 'WORK', other: 'VOICE' }
+
+/** The lines of `details`, each the card's own (of `lines`) where it had it as it is. */
+function detailLines(lines, { phones, places, birthday, websites, notes }, four) {
+  // A line of the card as it reads alone, to see whether it says the same.
+  const read = (line) => linesOf(components(`BEGIN:VCARD\r\n${line}\r\nEND:VCARD`)[0])[0]
+  const had = lines.filter((l) => DETAIL_LINES.includes(local(l)))
+  const same = (name, wanted, of) => had.find((l) => local(l) === name && JSON.stringify(of(read(l))) === JSON.stringify(wanted))
+  const adr = (p) => `;${[p.street.split('\n')[1] ?? '', p.street.split('\n')[0], p.city, p.region, p.postalCode, p.country].map(escapeText).join(';')}`
+  const { year, month, day } = birthday ? birthdayParts(birthday) : {}
+  const mm = String(month).padStart(2, '0')
+  const dd = String(day).padStart(2, '0')
+  // vCard 3 has no birthday without a year: Apple writes 1604, and says so.
+  const bday = !birthday ? null : year ? `BDAY:${birthday}` : four ? `BDAY:--${mm}${dd}` : `BDAY;X-APPLE-OMIT-YEAR=1604:1604-${mm}-${dd}`
+  return [
+    ...phones.map((p) => same('TEL', p, phoneOf) ?? `TEL;TYPE=${TEL_TYPES[p.kind]}:${p.value}`),
+    ...places.map((p) => same('ADR', p, placeOf) ?? `ADR;TYPE=${p.kind.toUpperCase()}:${adr(p)}`),
+    ...(bday ? [had.find((l) => local(l) === 'BDAY' && cleanDetails({ birthday: read(l).value }).birthday === birthday) ?? bday] : []),
+    ...websites.map((w) => same('URL', w, (l) => unescape(l.value)) ?? `URL:${w}`),
+    ...(notes ? [`NOTE:${escapeText(notes)}`] : []),
+  ]
 }
 
 /** A group's vCard `text` named `name`. */

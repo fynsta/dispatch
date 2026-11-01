@@ -5,8 +5,9 @@ import type { App as AppOf } from './routes.js'
 import type { TaskMail } from './tasks.js'
 
 /**
- * A calendar shown: an account's (its `source` is the account's ID) or a subscription, whose `url` is its address. `color` is
- * a CSS color, set in Dispatch or by the server; `hidden` calendars are left out of the views.
+ * A calendar shown: an account's (its `source` is the account's ID), a subscription ('subscription'), whose `url` is its
+ * address, or the contacts' birthdays ('birthdays'). `color` is a CSS color, set in Dispatch or by the server; `hidden`
+ * calendars are left out of the views.
  */
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
 /** An event's occurrence, as the views list them. */
@@ -25,7 +26,13 @@ export type Occurrence = {
   repeats: boolean
   /** Whether it is the calendar owner's own, rather than an invitation, which only its organizer changes. */
   mine: boolean
+  /**
+   * What kind of event it is, where Dispatch knows: someone's birthday, of the Birthdays calendar, or a booking's kind, by
+   * the mail that booked it or as Gmail titles it, as /api/occurrences gives it.
+   */
+  kind?: EventKind
 }
+export type EventKind = 'birthday' | keyof Booked
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
 /** The mail that booked an event, with what of it the event is, by kind, where it was found by that. */
 export type Booking = { mail: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
@@ -38,12 +45,14 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   sequence: number
   /** Whether Dispatch can change it, and where its calendar comes from. */
   writable: boolean
-  kind: 'subscription' | 'caldav' | 'google' | 'microsoft' | null
+  kind: 'subscription' | 'birthdays' | 'caldav' | 'google' | 'microsoft' | null
   /** How the calendar's owner answered it, when invited; and whether it is their own, which they may change. */
   answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
   mine: boolean
   /** Whether Gmail made it from a mail: Google lets other apps change only its reminders. */
   fromGmail: boolean
+  /** For the Birthdays calendar's: the birthday, as details.js keeps it, and the address of whose it is, where known. */
+  birthday: { born: string; of: string | null } | null
   /** The Message-ID of the mail it links to as the one it was made from, as a copy of Gmail's keeps it. */
   mail: string | null
   /** Minutes before it starts that it reminds, each time, [] for never, or null for ten minutes before a timed one; the zone its times were given in. */

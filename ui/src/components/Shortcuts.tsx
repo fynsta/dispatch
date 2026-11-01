@@ -159,7 +159,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['people-remove', 'people-rename'], phrase('In a group: take out / rename it')],
       [['people-order'], phrase('Recent or A–Z')],
       [['people-search'], phrase('Search people; ⌘↵ there searches all mail')],
-      [['people-all', 'people-unanswered', 'people-saved', 'people-groups'], phrase('Everyone / unanswered / saved / next group')],
+      [['people-all', 'people-unanswered', 'people-saved', 'people-birthdays', 'people-groups'], phrase('Everyone / unanswered / saved / birthdays / next group')],
     ],
   ],
   [

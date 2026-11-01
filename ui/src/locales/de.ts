@@ -24,6 +24,9 @@ import Certificate from './de/Certificate'
 import ComposeWindow from './de/ComposeWindow'
 import Composer from './de/Composer'
 import Contacts from './de/Contacts'
+import ContactFacts from './de/ContactFacts'
+import EditDetails from './de/EditDetails'
+import EventKindIcon from './de/EventKindIcon'
 import Dictation from './de/Dictation'
 import Editor from './de/Editor'
 import DayPanel from './de/DayPanel'
@@ -104,6 +107,9 @@ export const TABLES: Record<string, Record<string, string>> = {
   ComposeWindow: ComposeWindow,
   Composer: Composer,
   Contacts: Contacts,
+  ContactFacts: ContactFacts,
+  EditDetails: EditDetails,
+  EventKindIcon: EventKindIcon,
   NewContact: NewContact,
   Dictation: Dictation,
   Editor: Editor,

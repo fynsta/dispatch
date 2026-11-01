@@ -113,6 +113,7 @@ export async function personOf(address) {
     saved,
     // Where their contact is kept, by name, while Edit contact may change it there.
     savedIn: contact?.place ? nameOf(contact.place) || null : null,
+    details: contact?.details ?? null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
     // Mail from a list or a machine says nothing of what you have to do with each other.
     bulk: fromThem.length > 0 && fromThem.every((m) => m.bulk),
@@ -270,6 +271,7 @@ function contact(person, profile, others) {
     title: profile?.title ?? null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
     saved: Boolean(profile),
+    birthday: profile?.details?.birthday ?? null,
     count: person.count,
     fromYou: person.fromYou,
     fromThem: person.fromThem,

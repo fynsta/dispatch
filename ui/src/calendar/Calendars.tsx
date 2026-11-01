@@ -238,6 +238,14 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
         )
       })}
 
+      {calendars
+        ?.filter((c) => c.source === 'birthdays')
+        .map((c) => (
+          <Connection key={c.id} title={c.name}>
+            {row(c)}
+          </Connection>
+        ))}
+
       <Connection title={t('Subscriptions')}>
         {subscriptions.map(row)}
         {calendars && !subscriptions.length && <p className="settings-card-empty">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}

@@ -1,6 +1,6 @@
 import { calendarChoices } from '../accounts/accounts.js'
 import * as mscal from './mscal.js'
-import { FROM_GMAIL, seriesZone } from './events.js'
+import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, seriesZone } from './events.js'
 import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.js'
 import { matchesEvent } from '../mail/query.js'
 import { expand } from './recur.js'
@@ -201,6 +201,7 @@ export function event(id) {
     url: text(occurrence.event, 'URL') || null,
     meeting: meetingLink(occurrence.event),
     fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
+    birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,
     mail: messageOfMid(text(occurrence.event, 'URL')),
   }
 }

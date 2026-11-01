@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readCards, readGroups, withContact, withMember, withName, writeCard, writeGroup } from './vcard.js'
+import { noDetails } from './details.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -55,7 +56,41 @@ describe('reading vCards', () => {
       department: 'Product',
       title: 'Product Lead',
       photo: { type: 'image/jpeg', data: Buffer.from('/9j/4AAQSkZJRg==', 'base64') },
+      details: noDetails(),
     })
+  })
+
+  it('reads phone numbers, postal addresses, a birthday, websites and a note, a birthday without a year as Apple writes it', () => {
+    const [card] = readCards(
+      crlf([
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Anna Weber',
+        'EMAIL:anna@acme.de',
+        'item1.TEL;type=CELL;type=VOICE;type=pref:+49 170 1234567',
+        'TEL;TYPE=WORK,VOICE:+49 30 1234',
+        'TEL;TYPE=FAX:+49 30 1235',
+        'item2.ADR;type=HOME;type=pref:;Hinterhaus;Torstraße 1;Berlin;;10119;Germany',
+        'item2.X-ABADR:de',
+        'BDAY;X-APPLE-OMIT-YEAR=1604:1604-02-29',
+        'URL:weber.example',
+        'NOTE:Met at the fair\\, 2024\\nLikes tea',
+        'END:VCARD',
+      ]),
+    )
+    expect(card.details).toEqual({
+      phones: [
+        { kind: 'mobile', value: '+49 170 1234567' },
+        { kind: 'work', value: '+49 30 1234' },
+        { kind: 'other', value: '+49 30 1235' },
+      ],
+      places: [{ kind: 'home', street: 'Torstraße 1\nHinterhaus', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '--02-29',
+      websites: ['weber.example'],
+      notes: 'Met at the fair, 2024\nLikes tea',
+    })
+    const [four] = readCards(crlf(['BEGIN:VCARD', 'VERSION:4.0', 'FN:B', 'EMAIL:b@example.com', 'BDAY:19900517', 'TEL;VALUE=uri;TYPE="home,voice":tel:+1-555-0100', 'END:VCARD']))
+    expect(four.details).toMatchObject({ birthday: '1990-05-17', phones: [{ kind: 'home', value: '+1-555-0100' }] })
   })
 
   it('reads a vCard 4, its name from N where it has no FN, and its picture as a data: URI', () => {
@@ -73,11 +108,15 @@ describe('reading vCards', () => {
     expect(card).toMatchObject({ name: 'Acme GmbH', organization: 'Acme GmbH', photo: { type: 'image/jpeg', data: Buffer.from([0, 1, 2]) } })
   })
 
-  it('leaves out cards without an address, and reads several in one text', () => {
+  it('leaves out cards without an address but those with a birthday, and reads several in one text', () => {
     const cards = readCards(
-      crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD', 'BEGIN:VCARD', 'VERSION:3.0', 'FN:B', 'EMAIL:b@example.com', 'EMAIL:not an address', 'END:VCARD']),
+      crlf([
+        'BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD',
+        'BEGIN:VCARD', 'VERSION:3.0', 'FN:B', 'EMAIL:b@example.com', 'EMAIL:not an address', 'END:VCARD',
+        'BEGIN:VCARD', 'VERSION:3.0', 'FN:Grandma', 'BDAY:1940-03-02', 'END:VCARD',
+      ]),
     )
-    expect(cards.map((c) => [c.name, c.addresses])).toEqual([['B', ['b@example.com']]])
+    expect(cards.map((c) => [c.name, c.addresses])).toEqual([['B', ['b@example.com']], ['Grandma', []]])
   })
 })
 
@@ -101,7 +140,7 @@ describe('writing a vCard', () => {
     const text = writeCard({ uid: 'u1', name: 'Anna Maria Weber', address: 'anna@acme.de', organization: 'Acme; Co' })
     expect(text).toContain('N:Maria Weber;Anna;;;\r\n')
     expect(text).toContain('ORG:Acme\\; Co\r\n')
-    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null }])
+    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null, details: noDetails() }])
   })
 
   it('names someone without a name by their address', () => {
@@ -126,11 +165,37 @@ describe('changing a vCard', () => {
 
   it('gives a contact its name, organisation, title and addresses, an address it had keeping its type, the rest as it was', () => {
     const changed = withContact(card, { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.de'] })
-    expect(readCards(changed)).toEqual([{ uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null }])
+    expect(readCards(changed)).toEqual([
+      { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] } },
+    ])
     expect(changed).toContain('N:Weber;Anna;;;\r\n')
     expect(changed).toContain('item1.EMAIL;TYPE=INTERNET,pref:anna@acme.de\r\n')
     expect(changed).toContain('TEL:+49 30 1234\r\n')
     expect(changed).not.toContain('anna@old.de')
+  })
+
+  it('gives a contact its details, a number it had keeping its line, and reads back the same', () => {
+    const details = {
+      phones: [
+        { kind: 'other', value: '+49 30 1234' },
+        { kind: 'mobile', value: '+49 170 1' },
+      ],
+      places: [{ kind: 'work', street: 'Torstraße 1\nHof 2', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '--05-17',
+      websites: ['https://weber.example'],
+      notes: 'Tea; no coffee',
+    }
+    const changed = withContact(card, { name: 'A. Weber', addresses: ['anna@acme.de'], details })
+    expect(readCards(changed)[0].details).toEqual(details)
+    expect(changed).toContain('TEL:+49 30 1234\r\n')
+    expect(changed).toContain('TEL;TYPE=CELL:+49 170 1\r\n')
+    expect(changed).toContain('ADR;TYPE=WORK:;Hof 2;Torstraße 1;Berlin;;10119;Germany\r\n')
+    // vCard 3 has no birthday without a year; vCard 4 has.
+    expect(changed).toContain('BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-17\r\n')
+    expect(withContact(card.replace('VERSION:3.0', 'VERSION:4.0'), { name: 'A. Weber', addresses: ['anna@acme.de'], details })).toContain('BDAY:--0517\r\n')
+    // Without details, they stay as they were.
+    expect(withContact(changed, { name: 'A. Weber', addresses: ['anna@acme.de'] })).toContain('TEL;TYPE=CELL:+49 170 1\r\n')
+    expect(readCards(withContact(changed, { name: 'A. Weber', addresses: ['anna@acme.de'], details: noDetails() }))[0].details).toEqual(noDetails())
   })
 
   it('keeps the name’s parts as they were while the name stays the same', () => {

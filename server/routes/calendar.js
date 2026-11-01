@@ -1,5 +1,6 @@
 import { getAccount, listAccounts, saveAccount, saveAnswer } from '../accounts/accounts.js'
 import * as calendars from '../calendar/calendars.js'
+import { withBookings } from '../calendar/links.js'
 import * as identities from '../accounts/identities.js'
 import { draftOf } from '../calendar/events.js'
 import { freeBusy } from '../calendar/freebusy.js'
@@ -188,11 +189,11 @@ export function calendarRoutes(app, { broadcast, calendarOn, openExternal, showC
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
     if (!(from < to)) return res.status(400).json({ error: t('That is not a span of time.') })
-    res.json(calendars.between(from, to))
+    res.json(withBookings(calendars.between(from, to)))
   })
 
   // The events a search finds, as the search field shows them above the mail it finds.
-  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? calendars.search(String(req.query.q ?? '')) : []))
+  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? withBookings(calendars.search(String(req.query.q ?? ''))) : []))
 
   // Shows a place, an event's or a hotel's a message books, in Maps, or on Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {

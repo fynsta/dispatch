@@ -1,29 +1,32 @@
 import { ArrowUp, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { isAddress } from '../../../server/mail/addresses.js'
+import type { ContactDetails } from '../../../server/contacts/details.js'
 import type { PersonInfo } from '../api'
+import { detailsOf, draftOf, EditDetails } from './EditDetails'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { composingKey, shown as keyShown } from '../keys'
 
-/** What Edit contact changes of a saved contact: their name, organisation, title and addresses, the main one first. */
-export type ContactFields = { name: string; organization: string; title: string; addresses: string[] }
+/** What Edit contact changes of a saved contact: their name, organisation, title, addresses, the main one first, and details. */
+export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; details: ContactDetails }
 
 /**
- * Edit contact, in the person panel: the saved contact's name, organisation, title and addresses, written back where it
- * is kept. ⌘↵ saves, Esc leaves it as it was. What went wrong saving shows under the fields.
+ * Edit contact, in the person panel: the saved contact's name, organisation, title, addresses and what it holds besides,
+ * written back where it is kept. ⌘↵ saves, Esc leaves it as it was. What went wrong saving shows under the fields.
  */
 export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSave: (fields: ContactFields) => Promise<void>; onCancel: () => void }) {
-  const [fields, setFields] = useState<ContactFields>({
+  const [fields, setFields] = useState<Omit<ContactFields, 'details'>>({
     name: info.name,
     organization: info.organization ?? '',
     title: info.title ?? '',
     addresses: [info.address, ...info.addresses],
   })
+  const [draft, setDraft] = useState(() => draftOf(info.details))
   const [adding, setAdding] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const set = (change: Partial<ContactFields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
+  const set = (change: Partial<typeof fields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
   const typed = adding.trim().toLowerCase()
 
   function add() {
@@ -37,9 +40,11 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     e?.preventDefault()
     if (busy) return
     if (typed) return add()
+    const made = detailsOf(draft)
+    if ('refusal' in made) return setError(made.refusal)
     setBusy(true)
     try {
-      await onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim() })
+      await onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), details: made.details })
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -108,6 +113,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
           </button>
         </div>
       </div>
+      <EditDetails draft={draft} onChange={(d) => (setDraft(d), setError(null))} />
       {info.savedIn && <p className="muted small">{t('Saved in {place}', { place: info.savedIn })}</p>}
       {error && <p className="error small">{error}</p>}
       <div className="contact-edit-buttons">

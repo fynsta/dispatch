@@ -8,6 +8,7 @@ import * as addressBooks from './contacts/addressbooks.js'
 import * as caldav from './calendar/caldav.js'
 import { bookingPages as servePages, startBooking } from './calendar/bookingapp.js'
 import * as calendars from './calendar/calendars.js'
+import { BIRTHDAYS } from './calendar/birthdays.js'
 import * as gcal from './calendar/gcal.js'
 import * as gtasks from './tasks/gtasks.js'
 import * as mscal from './calendar/mscal.js'
@@ -172,9 +173,17 @@ export async function startServer({ platform, host = '127.0.0.1', anyHost = fals
     mailGuests,
   })
   // Blocking, Save to contacts and contact groups show at once, and wait for their accounts and address books (see
-  // contacts/writing.js); what waited when Dispatch quit is done now.
+  // contacts/writing.js); what waited when Dispatch quit is done now. A contact's birthday changed shows in the calendar
+  // at once too.
   peopleWriting.onWrite({
-    changed: broadcast,
+    changed: (event) => {
+      broadcast(event)
+      if (calendarOn())
+        calendars
+          .refreshNow(BIRTHDAYS, { list: true })
+          .then((changed) => changed && broadcast({ type: 'calendar' }))
+          .catch((error) => log.warn('calendars: could not read the birthdays', { error }))
+    },
     notice: (text, alert) => {
       broadcast({ type: 'notice', text, ...(alert && { alert }) })
       if (alert) onAlert?.(text)

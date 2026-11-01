@@ -176,6 +176,27 @@ describe('the calendar', () => {
     expect(fromOf(2)).toBe(fromOf(0))
   })
 
+  it('marks an event by its kind, a birthday with a cake and a flight with a plane, in the week, the month and the agenda', async () => {
+    const server = withCalendar()
+    server.calendars.push({ id: 'birthdays:1', source: 'birthdays', name: 'Birthdays', color: null, writable: false, hidden: false, error: null, checked: null })
+    server.occurrences.push(
+      occurrence('Anna Weber', dayOf(0), dayOf(1), { calendar: 'birthdays:1', busy: false, repeats: true, kind: 'birthday' }),
+      occurrence('Flight to Lisbon (TP 579)', at(0, 11), at(0, 13), { kind: 'flights' }),
+    )
+    await start(server)
+    go('c')
+    const icons = (name: string) => [...document.querySelectorAll('.event, .agenda-row')].filter((e) => e.textContent?.includes(name)).map((e) => e.querySelector('svg[aria-label]')?.getAttribute('aria-label') ?? null)
+    await waitFor(() => expect(icons('Anna Weber')).toEqual(['Birthday']))
+    expect(icons('Lisbon')).toEqual(['Flight'])
+    expect(icons('Holiday')).toEqual([null])
+    press('m')
+    await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
+    expect(icons('Anna Weber')).toEqual(['Birthday'])
+    press('a')
+    await waitFor(() => expect(document.querySelector('.agenda-row')).toBeTruthy())
+    expect([...icons('Anna Weber'), ...icons('Lisbon')]).toEqual(['Birthday', 'Flight'])
+  })
+
   it('shows the month with M, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })

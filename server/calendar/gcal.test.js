@@ -204,6 +204,12 @@ describe('Google calendars', () => {
     expect(calendars.event(found.id)).toMatchObject({ summary: 'Flight to Lisbon', location: 'Café Rosa', description: '', fromGmail: true, mine: true })
   })
 
+  it('leaves out the birthdays Google makes of the contacts’, which the Birthdays calendar has', async () => {
+    events['me@gmail.com'] = [lunch, { ...lunch, id: 'bday', iCalUID: 'bday@google.com', eventType: 'birthday', summary: 'Anna Weber', birthdayProperties: { contact: 'people/c1', type: 'birthday' } }]
+    await calendars.refreshNow()
+    expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => o.summary)).toEqual([lunch.summary])
+  })
+
   it('changes no more of an event Gmail made than Google lets other apps: its reminders', async () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
     await calendars.refreshNow()

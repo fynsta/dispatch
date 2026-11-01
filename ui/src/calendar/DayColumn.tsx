@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { addDays, eventStyle, HOUR, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, whenOf, type Occurrence } from './calendar'
 import type { Pending } from './eventDrafts'
+import { EventName } from './EventName'
 import { t } from '../i18n'
 
 // Events move and change length by quarter hours.
@@ -286,7 +287,9 @@ export function DayColumn({
               onClick={() => (justDragged.current ? (justDragged.current = false) : onOpen(o))}
               onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}
             >
-              <span className="event-title">{o.summary || t('Untitled event')}</span>
+              <span className="event-title">
+                <EventName o={o} />
+              </span>
               {shownHeight < 30 && !moving && <span className="event-when">{clockOf(new Date(msOf(o.start)))}</span>}
               {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clockOf(when[0])} – ${clockOf(when[1])}` : whenOf(o, day)}</span>}
               {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
@@ -300,7 +303,7 @@ export function DayColumn({
               >
                 <span className="event-title">
                   {moving.copy ? '+ ' : ''}
-                  {o.summary || t('Untitled event')}
+                  <EventName o={o} />
                 </span>
                 <span className="event-when">
                   {clockOf(when[0])} – {clockOf(when[1])}

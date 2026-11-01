@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.js'
 import { saveAccount } from '../accounts/accounts.js'
 import { CONTACTS_SCOPE } from '../accounts/graph.js'
-import { accountContacts, forget, googleGroups, labelDeleted, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
+import { accountContacts, forget, googleGroups, labelDeleted, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.js'
+import { noDetails } from './details.js'
+import { OUTLOOK_DETAILS } from './contactfields.js'
 
 // Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
 // (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
@@ -99,8 +101,8 @@ describe('pictures from Google', () => {
     await pictureOf('anna@example.com')
     const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
     expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'contactGroups', 'otherContacts'])
-    expect(asked['people/me'].get('personFields')).toBe('names,emailAddresses,photos,organizations')
-    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships')
+    expect(asked['people/me'].get('personFields')).toBe('names,emailAddresses,photos,organizations,birthdays')
+    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships,phoneNumbers,addresses,birthdays,urls,biographies')
     expect(asked.contactGroups.get('groupFields')).toBe('name,groupType')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
     expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos')
@@ -442,6 +444,43 @@ describe('who people are', () => {
     expect(graphRequests).toEqual([])
   })
 
+  it('reads what a Google contact holds besides, and the birthdays of contacts without an address and of the account itself', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      me: { names: [{ displayName: 'Me' }], emailAddresses: [{ value: 'me@gmail.com' }], birthdays: [{ date: { month: 8, day: 3 } }] },
+      connections: {
+        connections: [
+          {
+            resourceName: 'people/c1',
+            names: [{ displayName: 'Anna' }],
+            emailAddresses: [{ value: 'anna@example.com' }],
+            phoneNumbers: [{ value: '+49 170 1', type: 'mobile' }, { value: '+49 30 2', type: 'workFax' }],
+            addresses: [{ type: 'home', streetAddress: 'Torstraße 1', postalCode: '10119', city: 'Berlin', country: 'Germany' }],
+            birthdays: [{ text: 'May 17' }, { date: { year: 1990, month: 5, day: 17 } }],
+            urls: [{ value: 'anna.example' }],
+            biographies: [{ value: 'Tea' }],
+          },
+          { resourceName: 'people/c2', names: [{ displayName: 'Grandma' }], birthdays: [{ date: { year: 1940, month: 3, day: 2 } }] },
+          { resourceName: 'people/c3', names: [{ displayName: 'Plumber' }], phoneNumbers: [{ value: '+49 170 9' }] },
+        ],
+      },
+    }
+    expect((await savedContacts()).get('anna@example.com').details).toEqual({
+      phones: [
+        { kind: 'mobile', value: '+49 170 1' },
+        { kind: 'other', value: '+49 30 2' },
+      ],
+      places: [{ kind: 'home', street: 'Torstraße 1', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '1990-05-17',
+      websites: ['anna.example'],
+      notes: 'Tea',
+    })
+    expect(await unaddressed()).toEqual([
+      { name: 'Me', details: { ...noDetails(), birthday: '--08-03' } },
+      { name: 'Grandma', details: { ...noDetails(), birthday: '1940-03-02' }, place: { account: expect.any(String), contact: 'people/c2' } },
+    ])
+  })
+
   it('takes what Google knows first, and what it doesn’t from Microsoft', async () => {
     google('me@gmail.com')
     microsoft('fynn@northwind.test')
@@ -476,10 +515,51 @@ describe('Outlook contacts', () => {
       department: undefined,
       saved: true,
       place: { account: me.id, contact: 'AAMk1' },
+      details: noDetails(),
     })
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
-    expect(graphRequests[0].select).toBe('id,displayName,emailAddresses,companyName,jobTitle,department')
+    expect(graphRequests[0].select).toBe(`id,displayName,emailAddresses,companyName,jobTitle,department,${OUTLOOK_DETAILS}`)
+  })
+
+  it('reads what a contact holds besides, a birthday on the day Outlook meant, and keeps those without an address who have a birthday', async () => {
+    microsoft('fynn@northwind.test')
+    contactsAllowed.add('fynn@northwind.test')
+    graph['fynn@northwind.test'] = {
+      'me/contacts': {
+        json: {
+          value: [
+            {
+              id: 'AAMk1',
+              displayName: 'Mara Köhler',
+              emailAddresses: [{ address: 'mara@northwind.test' }],
+              mobilePhone: '+49 170 1',
+              homePhones: ['+49 30 2'],
+              businessPhones: [],
+              homeAddress: {},
+              businessAddress: { street: 'Torstraße 1', city: 'Berlin', postalCode: '10119', countryOrRegion: 'Germany' },
+              // Midnight in Berlin, as an older Outlook wrote it.
+              birthday: '1990-05-16T22:00:00Z',
+              businessHomePage: 'northwind.test',
+              personalNotes: 'Tea',
+            },
+            { id: 'AAMk2', displayName: 'Grandpa', emailAddresses: [], birthday: '1604-02-29T11:59:00Z' },
+            { id: 'AAMk3', displayName: 'Plumber', emailAddresses: [], mobilePhone: '+49 170 9' },
+          ],
+        },
+      },
+    }
+    expect((await savedContacts()).get('mara@northwind.test').details).toEqual({
+      phones: [
+        { kind: 'mobile', value: '+49 170 1' },
+        { kind: 'home', value: '+49 30 2' },
+      ],
+      places: [{ kind: 'work', street: 'Torstraße 1', city: 'Berlin', region: '', postalCode: '10119', country: 'Germany' }],
+      birthday: '1990-05-17',
+      websites: ['northwind.test'],
+      notes: 'Tea',
+    })
+    expect(await unaddressed()).toEqual([{ name: 'Grandpa', details: { ...noDetails(), birthday: '--02-29' }, place: { account: expect.any(String), contact: 'AAMk2' } }])
   })
 
   it('reads every contact folder too, and the folders in those, as Outlook lists them all', async () => {

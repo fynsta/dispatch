@@ -38,6 +38,7 @@ const annaInfo: PersonInfo = {
   department: null,
   saved: true,
   savedIn: 'me@gmail.com',
+  details: null,
   domain: 'example.com',
   bulk: false,
   count: 42,
@@ -159,7 +160,7 @@ describe('the person panel', () => {
     expect(shown()).toBe('Anna Schmidt')
     expect(panel()!.querySelector('.person-head .address')!.textContent).toBe('anna@example.com')
     // Each of her addresses, the one last used first, with when.
-    expect([...panel()!.querySelectorAll('.person-addresses button')].map((b) => b.textContent)).toEqual([expect.stringMatching(/^anna@example\.comused /), 'anna@schmidt.example'])
+    expect([...panel()!.querySelectorAll('.person-lines button')].map((b) => b.textContent)).toEqual([expect.stringMatching(/^anna@example\.comused /), 'anna@schmidt.example'])
     expect(aside.getByRole('button', { name: 'anna@schmidt.example' })).toHaveAttribute('title', 'Write to anna@schmidt.example')
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
     expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])

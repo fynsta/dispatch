@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { call, type Booked, type EventDraft, type Flight, type Message, type Summary } from '../api'
 import { locale, t, tx } from '../i18n'
 import { AddToCalendar, at, dayOf, said, whenIn } from './Booked'
+import { EventKindIcon } from '../components/EventKindIcon'
 
 /**
  * What a message books of one kind, asked again as the calendars change (`version`) while one has no event yet: Gmail puts
@@ -76,6 +77,7 @@ function Stub({ flight }: { flight: Flight }) {
       </span>
       <span className="flight-stub-whose">
         <b>
+          <EventKindIcon kind="flights" size={13} className="booked-icon" />
           {flight.airline} {flight.number}
         </b>
         {whose && <span>{whose}</span>}

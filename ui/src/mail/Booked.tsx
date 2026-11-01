@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { call, type BookedEvent, type EventDraft } from '../api'
+import { call, type Booked, type BookedEvent, type EventDraft } from '../api'
+import { EventKindIcon } from '../components/EventKindIcon'
 import { locale, t } from '../i18n'
 import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
@@ -52,13 +53,16 @@ type Actions = {
  * days or times, with what is between them), and at the foot its details, as its booking's number, with Directions, and
  * Show in calendar where Gmail put it there or else Add to calendar.
  */
-export function BookedCard({ label, title, sub, details, children, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode }) {
+export function BookedCard({ kind, label, title, sub, details, children, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode }) {
   const shown = event && onShowEvent ? event : null
   const adds = !event && draft && onAddEvent
   return (
     <div className="booked" aria-label={label}>
       <div className="booked-head">
-        <b>{title}</b>
+        <b>
+          <EventKindIcon kind={kind} size={15} className="booked-icon" />
+          {title}
+        </b>
         {sub && <span>{sub}</span>}
       </div>
       <div className="booked-row">{children}</div>

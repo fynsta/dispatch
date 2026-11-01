@@ -12,6 +12,7 @@ import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
+import { EventName } from './EventName'
 
 /**
  * A day of the calendars beside the mail, where the person panel otherwise is: today, or the day of the invitation being
@@ -97,7 +98,7 @@ export function DayPanel({
               {tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
               {allDay.map((o) => (
                 <button key={o.id} className="event all-day-event" style={{ '--event': colors(o) } as React.CSSProperties} onClick={() => setOpen(o)}>
-                  {o.summary || t('Untitled event')}
+                  <EventName o={o} />
                 </button>
               ))}
             </div>

@@ -91,10 +91,10 @@ export function peopleRoutes(app, { broadcast }) {
     res.json({ saved: true })
   })
 
-  // Edit contact, and Same person as…: a saved contact's name, organisation, title and addresses changed where it is kept.
+  // Edit contact, and Same person as…: a saved contact's name, organisation, title, addresses and details changed where it is kept.
   app.patch('/api/contacts', async (req, res) => {
-    const { address, name, organization, title, addresses } = req.body
-    await editContact(address, { name, organization, title, addresses })
+    const { address, name, organization, title, addresses, details } = req.body
+    await editContact(address, { name, organization, title, addresses, details })
     res.json({ changed: true })
   })
 

@@ -2,6 +2,7 @@
 import type { Summary } from './mail.js'
 import type { Occurrence } from './calendar.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
+import type { ContactDetails } from '../contacts/details.js'
 
 export type Contact = { name: string; address: string; weight: number }
 /**
@@ -63,6 +64,8 @@ export type PersonInfo = {
   saved: boolean
   /** The account's address or the address book's name their contact is kept in, which Edit contact changes; null for none. */
   savedIn: string | null
+  /** What their saved contact holds besides: phone numbers, postal addresses, birthday, websites, a note; null if unsaved. */
+  details: ContactDetails | null
   /** Their address's domain, unless it is free mail. */
   domain: string | null
   /** Whether everything from them came from a list or a machine. */
@@ -95,6 +98,8 @@ export type Correspondent = {
   domain: string | null
   /** Whether a Google account, Outlook or a CardDAV address book has them among its saved contacts. */
   saved: boolean
+  /** A saved contact's birthday, as details.js keeps it. */
+  birthday?: string | null
   /** Found in a company directory as People was filtered, with no mail or saved contact. */
   directory?: boolean
   count: number
@@ -134,8 +139,8 @@ export type Routes = {
   'GET /api/group-members': { query: { address: string }; answer: { members: { name: string; address: string }[] | null } }
   // To an account's contacts (`accountId`) or a CardDAV book (`bookId`).
   'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
-  // The saved contact with `address` as given; `addresses` all of theirs, the main one first.
-  'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[] }; answer: { changed: true } }
+  // The saved contact with `address` as given; `addresses` all of theirs, the main one first; `details` as given, or as they were.
+  'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; details?: ContactDetails }; answer: { changed: true } }
   'GET /api/address-books': { answer: AddressBook[] }
   'GET /api/account-contacts': { answer: AccountContacts[] }
   'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }

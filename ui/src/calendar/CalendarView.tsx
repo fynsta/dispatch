@@ -3,6 +3,7 @@ import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLay
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, isAllDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
+import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { locale, phrase, t } from '../i18n'
@@ -104,7 +105,7 @@ function AllDay({
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
           <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
-            {o.summary || t('Untitled event')}
+            <EventName o={o} />
           </button>
         ))}
     </div>
@@ -245,7 +246,9 @@ function MonthGrid({
                     onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                   >
                     {!allDay && <span className="event-when">{time.format(new Date(Math.max(msOf(o.start), startOfDay(day).getTime())))}</span>}
-                    <span className="event-title">{o.summary || t('Untitled event')}</span>
+                    <span className="event-title">
+                      <EventName o={o} />
+                    </span>
                   </button>
                 )
               })}
@@ -539,7 +542,9 @@ export const CalendarView = forwardRef<
                       >
                         <span className="dot" />
                         <span className="agenda-when">{isAllDay(o, day) ? t('All day') : whenOf(o, day)}</span>
-                        <span className="agenda-what">{o.summary || t('Untitled event')}</span>
+                        <span className="agenda-what">
+                          <EventName o={o} />
+                        </span>
                         {o.location && <span className="muted agenda-where">{o.location}</span>}
                       </button>
                     ))}
