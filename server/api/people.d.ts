@@ -154,7 +154,9 @@ export type Routes = {
   // The saved contact with `address` as given; `addresses` all of theirs, the main one first; `details` as given, or as they were.
   'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; details?: ContactDetails }; answer: { changed: true } }
   'GET /api/contacts/duplicates': { answer: DuplicateGroup[] }
-  // Keeps the contact `keep` with everything the contacts `merge` hold, and deletes those, a few seconds on; `id` takes it back until then.
+  // A group's contacts are different people: it isn't listed again while they stay as they are.
+  'POST /api/contacts/duplicates/apart': { body: { id: string }; answer: {} }
+  // Merges the contacts `merge` with `keep` a few seconds on: in each account or address book one stays, with everything; `id` takes it back until then.
   'POST /api/contacts/merge': { body: { keep: string; merge: string[] }; answer: { id: string } }
   'POST /api/contacts/merge/undo': { body: { id: string }; answer: { undone: true } }
   'GET /api/address-books': { answer: AddressBook[] }

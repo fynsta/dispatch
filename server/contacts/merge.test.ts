@@ -2,38 +2,56 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { noDetails } from './details.ts'
-import { duplicates, mergeContacts, undoMerge } from './merge.ts'
+import { differentPeople, duplicates, mergeContacts, undoMerge } from './merge.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
 
 const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(async () => 'token'), hasScope: vi.fn() }))
 vi.mock('../accounts/oauth.ts', () => oauth)
 const pictures = vi.hoisted(() => ({ savedRecords: vi.fn(), savedContacts: vi.fn(async () => new Map()), forget: vi.fn(), labelDeleted: vi.fn() }))
 vi.mock('./pictures.ts', () => pictures)
+// An iCloud address book, whose cards are changed through addressbooks.ts.
+const books = vi.hoisted(() => ({
+  list: () => [{ id: 'icloud', name: 'iCloud' }],
+  editContact: vi.fn(async () => {}),
+  deleteContact: vi.fn(async () => {}),
+  cardPicture: vi.fn(async () => ({ type: 'image/jpeg', data: 'AAEC' })),
+  setCardPicture: vi.fn(async () => {}),
+}))
+vi.mock('./addressbooks.ts', () => books)
 
-// What Google's People API was sent; it answers `refuse` with a 400 where the path ends so.
-let requests: { method: string; path: string; body?: any }[]
+// What Google's People API and Graph were sent; a path ending in `refuse` is answered with a 400.
+let requests: { method: string; host: string; path: string; body?: any }[]
 let refuse: string | null
 const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
-  const { pathname } = new URL(url)
-  requests.push({ method: init.method ?? 'GET', path: pathname, body: init.body && JSON.parse(String(init.body)) })
+  const { host, pathname } = new URL(url)
+  const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body && 'bytes'
+  requests.push({ method: init.method ?? 'GET', host, path: decodeURIComponent(pathname), body })
   if (refuse && pathname.endsWith(refuse)) return Response.json({ error: { message: 'Contact changed meanwhile.' } }, { status: 400 })
-  return Response.json({ etag: 'e1', names: [{ displayName: 'Anna' }] })
+  if (pathname === '/v1/people/c2') return Response.json({ memberships: [{ contactGroupMembership: { contactGroupResourceName: 'contactGroups/myContacts' } }, { contactGroupMembership: { contactGroupResourceName: 'contactGroups/family' } }] })
+  return Response.json({ etag: 'e1', displayName: 'Anna' })
 })
+const sent = (host: string) => requests.filter((r) => r.host === host).map((r) => `${r.method} ${r.path}`)
 
 let told: number
 let notices: string[]
 let google: { id: string }
-const record = (contact: string, fields: object) => ({ id: `${google.id} ${contact}`, place: { account: google.id, contact }, name: '', addresses: [], organization: null, title: null, photo: false, details: noDetails(), ...fields })
+let outlook: { id: string }
+const add = (kind: string, email: string) => saveAccount({ kind, name: '', email, username: email, imap: { host: 'imap.example', port: 993 }, smtp: { host: 'smtp.example', port: 465 } })
+const record = (place: { account?: string; book?: string; contact: string }, fields: object) => ({ id: `${place.account ?? place.book} ${place.contact}`, place, name: '', addresses: [], organization: null, title: null, photo: false, details: noDetails(), ...fields })
+const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'] }
 
 beforeEach(() => {
   requests = []
   refuse = null
-  google = saveAccount({ kind: 'google', name: '', email: 'me@gmail.com', username: 'me@gmail.com', imap: { host: 'imap.example', port: 993 }, smtp: { host: 'smtp.example', port: 465 } })
+  google = add('google', 'me@gmail.com')
+  outlook = add('microsoft', 'me@northwind.test')
   oauth.hasScope.mockResolvedValue(true)
   pictures.savedRecords.mockResolvedValue([
-    record('people/c1', { name: 'Anna Weber', addresses: ['anna@acme.example'], details: { ...noDetails(), phones: [{ kind: 'mobile', value: '+49 170 2345678' }] } }),
-    record('people/c2', { name: 'Anna', addresses: ['anna@acme.example', 'anna@home.example'], details: { ...noDetails(), notes: 'Tea' } }),
-    record('people/c3', { name: 'Ben Fischer', addresses: ['ben@acme.example'] }),
+    record({ account: google.id, contact: 'people/c1' }, { ...anna, details: { ...noDetails(), phones: [{ kind: 'mobile', value: '+49 170 2345678' }] } }),
+    record({ account: google.id, contact: 'people/c2' }, { name: 'Anna', addresses: ['anna@acme.example', 'anna@home.example'], details: { ...noDetails(), notes: 'Tea' } }),
+    record({ account: outlook.id, contact: 'AAMk1' }, anna),
+    record({ book: 'icloud', contact: 'https://dav.example/anna.vcf' }, { ...anna, photo: true }),
+    record({ account: google.id, contact: 'people/c3' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] }),
   ])
   vi.stubGlobal('fetch', fetch)
   told = 0
@@ -46,53 +64,79 @@ afterEach(async () => {
   reset()
   resetData()
   vi.unstubAllGlobals()
+  vi.clearAllMocks()
 })
 
-describe('duplicate contacts', () => {
-  it('lists those that are one person, the fullest first, with where each is kept', async () => {
+const ids = { c1: () => `${google.id} people/c1`, c2: () => `${google.id} people/c2`, outlook: () => `${outlook.id} AAMk1`, card: () => 'icloud https://dav.example/anna.vcf' }
+const mergeAll = (hold?: number) => mergeContacts(ids.c1(), [ids.c2(), ids.outlook(), ids.card()], hold)
+const done = async () => (await vi.waitFor(() => expect(waitingOf('edit')).toEqual([])), await settled())
+
+describe('duplicate contacts in Google, Outlook and an iCloud address book', () => {
+  it('lists them as one person, with where each is kept', async () => {
     const [group, ...more] = await duplicates()
     expect(more).toEqual([])
-    expect(group.records.map((r) => [r.place.contact, r.where])).toEqual([
-      ['people/c2', 'me@gmail.com'],
-      ['people/c1', 'me@gmail.com'],
+    expect(group.records.map((r) => r.where).sort()).toEqual(['iCloud', 'me@gmail.com', 'me@gmail.com', 'me@northwind.test'])
+  })
+
+  it('merges Google’s two into one, handing it the label and the picture, and keeps Outlook’s and iCloud’s, in sync', async () => {
+    await mergeAll(0)
+    await done()
+    // Google: the one kept is written everything and given iCloud's picture; the other hands it its label, then goes.
+    expect(sent('people.googleapis.com')).toEqual([
+      'GET /v1/people/c1',
+      'PATCH /v1/people/c1:updateContact',
+      'PATCH /v1/people/c1:updateContactPhoto',
+      'GET /v1/people/c2',
+      'POST /v1/contactGroups/family/members:modify',
+      'DELETE /v1/people/c2:deleteContact',
     ])
+    const google = requests.filter((r) => r.host === 'people.googleapis.com')
+    expect(google[1].body).toMatchObject({ emailAddresses: [{ value: 'anna@acme.example' }, { value: 'anna@home.example' }], phoneNumbers: [{ value: '+49 170 2345678' }], biographies: [{ value: 'Tea' }] })
+    expect(google[2].body).toEqual({ photoBytes: 'AAEC' })
+    expect(google[4].body).toEqual({ resourceNamesToAdd: ['people/c1'] })
+    // Outlook's is changed and given the picture, never deleted.
+    expect(sent('graph.microsoft.com')).toEqual(['GET /v1.0/me/contacts/AAMk1', 'PATCH /v1.0/me/contacts/AAMk1', 'PUT /v1.0/me/contacts/AAMk1/photo/$value'])
+    expect(requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example' }, { address: 'anna@home.example' }], mobilePhone: '+49 170 2345678' })
+    // iCloud's card is changed where it is, keeping its own picture.
+    expect(books.editContact).toHaveBeenCalledWith('icloud', 'anna@acme.example', expect.objectContaining({ addresses: ['anna@acme.example', 'anna@home.example'] }), 'https://dav.example/anna.vcf')
+    expect(books.setCardPicture).not.toHaveBeenCalled()
+    expect(books.deleteContact).not.toHaveBeenCalled()
+    expect(notices).toEqual([])
   })
 
-  it('waits for Undo, shows the merge meanwhile, then writes everything to the one kept and deletes the other', async () => {
-    const { id } = await mergeContacts(`${google.id} people/c1`, [`${google.id} people/c2`], 50)
+  it('waits for Undo, showing the merge meanwhile, and Undo calls it off in every account', async () => {
+    const { id } = await mergeAll()
     expect(told).toBe(1)
-    expect(requests).toEqual([])
+    expect(waitingOf('edit')).toHaveLength(3)
     expect(await duplicates()).toEqual([])
-    expect(waitingOf('edit')).toMatchObject([{ id, name: 'Anna Weber', addresses: ['anna@acme.example', 'anna@home.example'], remove: [{ account: google.id, contact: 'people/c2' }] }])
-    await vi.waitFor(() => expect(waitingOf('edit')).toEqual([]))
-    await settled()
-    expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual(['GET /v1/people/c1', 'PATCH /v1/people/c1:updateContact', 'DELETE /v1/people/c2:deleteContact'])
-    expect(requests[1].body).toMatchObject({ emailAddresses: [{ value: 'anna@acme.example' }, { value: 'anna@home.example' }], biographies: [{ value: 'Tea' }] })
-  })
-
-  it('is called off by Undo before it begins, and not after', async () => {
-    const { id } = await mergeContacts(`${google.id} people/c1`, [`${google.id} people/c2`])
     undoMerge(id)
     expect(told).toBe(2)
     expect(waitingOf('edit')).toEqual([])
-    expect((await duplicates())[0].records).toHaveLength(2)
+    expect((await duplicates())[0].records).toHaveLength(4)
     expect(() => undoMerge(id)).toThrow('That merge is done already.')
     expect(requests).toEqual([])
   })
 
-  it('deletes nothing where the one kept could not be written', async () => {
-    refuse = ':updateContact'
-    await mergeContacts(`${google.id} people/c1`, [`${google.id} people/c2`], 0)
-    await vi.waitFor(() => expect(waitingOf('edit')).toEqual([]))
-    await settled()
+  it('deletes nothing in an account where the one kept could not be written', async () => {
+    refuse = 'c1:updateContact'
+    await mergeAll(0)
+    await done()
     expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
     expect(notices).toEqual(['Could not merge Anna Weber in me@gmail.com: Contact changed meanwhile.'])
   })
 
-  it('refuses contacts that aren’t duplicates of each other, and asks for the permission to write them', async () => {
-    await expect(mergeContacts(`${google.id} people/c1`, [`${google.id} people/c3`])).rejects.toThrow('These contacts have changed since')
+  it('doesn’t list copies in different accounts that hold the same, nor people said to be different', async () => {
+    const same = record({ account: outlook.id, contact: 'AAMk2' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] })
+    pictures.savedRecords.mockResolvedValue([...(await pictures.savedRecords()), same])
+    expect((await duplicates()).map((g) => g.records.length)).toEqual([4])
+    differentPeople((await duplicates())[0].id)
+    expect(await duplicates()).toEqual([])
+  })
+
+  it('refuses contacts that aren’t duplicates, and says which account must allow changing its contacts', async () => {
+    await expect(mergeContacts(ids.c1(), [`${google.id} people/c3`])).rejects.toThrow('These contacts have changed since')
     oauth.hasScope.mockResolvedValue(false)
-    await expect(mergeContacts(`${google.id} people/c1`, [`${google.id} people/c2`])).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
+    await expect(mergeAll()).rejects.toMatchObject({ access: 'google', permission: 'save-contacts', accountId: google.id })
     expect(waitingOf('edit')).toEqual([])
   })
 })

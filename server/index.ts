@@ -617,12 +617,12 @@ export async function startServer({
     // The path alone: the query has what was searched for.
     log.warn(`${req.method} ${req.path} failed`, { error })
     // `access`: the provider has not allowed `permission` (see oauth.js), as for an account added before Dispatch asked for
-    // it, or one whose owner or admin left it out; signing in again may allow it.
+    // it, or one whose owner or admin left it out; signing in again may allow it. `accountId`, which, where several may ask.
     // A connection refused on every address a host has comes without a message of its own.
     const message = error.message || (reach.unreachable(error) ? t('The server can’t be reached.') : t('Something went wrong.'))
     // An error that carries its own `status` (a refusal thrown with one, or the body parser's) answers with it.
     const status = error.access ? 403 : Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500
-    res.status(status).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
+    res.status(status).json({ error: message, ...(error.access && { access: error.access, permission: error.permission, accountId: error.accountId }) })
   })
 
   const listener = app.listen(port ?? 0, host)

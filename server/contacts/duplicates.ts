@@ -2,8 +2,10 @@ import { fold } from '../fold.ts'
 import { placeLines } from './details.ts'
 import type { ContactDetails, Phone, Place as Postal } from './details.ts'
 
-// Which saved contacts are one person, and what one contact is that holds all of theirs. The server finds them
-// (merge.ts) and merges them; the window shows what a merge would keep, with the same `mergedOf`.
+// Which saved contacts are one person, what one contact is that holds all of theirs, and what a merge does in each
+// account or address book: copies in one are merged into one, and the one left in each is given everything, so they stay
+// in sync without a contact being deleted from another account. The server finds them (merge.ts) and merges them; the
+// window shows what a merge would do, with the same `mergedOf` and `planOf`.
 
 /** Where a saved contact is kept: an account's contacts, by the provider's name for it, or a CardDAV book, by the card's address. */
 export type Where = { account: string; contact?: string; book?: undefined } | { book: string; contact?: string; account?: undefined }
@@ -27,8 +29,6 @@ export type Merged = {
   title: string
   addresses: string[]
   details: ContactDetails
-  /** Whether the contact kept has the picture: 'lost' where only one that goes had one. */
-  picture: 'kept' | 'lost' | null
 }
 
 export const recordId = (place: Where) => `${place.account ?? place.book} ${place.contact ?? ''}`
@@ -99,6 +99,16 @@ export function duplicateGroups(records: ContactRecord[], ignored: (address: str
     .toSorted((a, b) => (a[0].name || a[0].addresses[0] || '').localeCompare(b[0].name || b[0].addresses[0] || ''))
 }
 
+/**
+ * The fullest name where the others' words are among its own, an initial standing for a word ("Anna M. Schmidt" for
+ * "Anna Schmidt", "Anna Weber" for "Anna W."); else the first.
+ */
+function fullestName(names: string[]): string {
+  const given = names.map((n) => n.trim()).filter(Boolean)
+  const letters = (n: string) => words(n).join('').length
+  return given.reduce((kept, n) => (within(words(kept), words(n)) && letters(n) > letters(kept) ? n : kept), given[0] ?? '')
+}
+
 /** The longest of the values where one holds the others; else the first, as the contact kept comes first. */
 function fullest(values: (string | null)[]): string {
   const given = values.map((v) => (v ?? '').trim()).filter(Boolean)
@@ -139,7 +149,7 @@ function notesOf(notes: string[]): string {
 export function mergedOf(records: ContactRecord[]): Merged {
   const all = (pick: (r: ContactRecord) => string | null) => fullest(records.map(pick))
   return {
-    name: all((r) => r.name),
+    name: fullestName(records.map((r) => r.name)),
     organization: all((r) => r.organization),
     title: all((r) => r.title),
     addresses: [...new Set(records.flatMap((r) => r.addresses))],
@@ -150,11 +160,34 @@ export function mergedOf(records: ContactRecord[]): Merged {
       websites: union<string>(records.map((r) => r.details.websites), siteKey),
       notes: notesOf(records.map((r) => r.details.notes)),
     },
-    picture: records[0].photo ? 'kept' : records.some((r) => r.photo) ? 'lost' : null,
   }
 }
 
-/** What a merge adds to the contact kept: the addresses, numbers, postal addresses and websites it didn't have. */
+/** Where a contact is kept, as a merge goes by: the account or the address book. */
+const placeOf = (r: ContactRecord) => r.place.account ?? r.place.book
+
+/**
+ * What a merge of `records`, the one kept first, does in each account or address book: the one that `stays` there (the
+ * one kept in its own, else the first there), and those `gone` into it. Nothing is deleted from one for another.
+ */
+export function planOf(records: ContactRecord[]): { stays: ContactRecord; gone: ContactRecord[] }[] {
+  const places = new Map<string, ContactRecord[]>()
+  for (const r of records) places.set(placeOf(r), [...(places.get(placeOf(r)) ?? []), r])
+  return [...places.values()].map(([stays, ...gone]) => ({ stays, gone }))
+}
+
+/** Contacts in different places that hold the same already, as after a merge kept them in sync: no longer duplicates. */
+export function inSync(records: ContactRecord[]): boolean {
+  if (planOf(records).some((p) => p.gone.length)) return false
+  const merged = mergedOf(records)
+  return records.every((r) => {
+    const g = gains(r, merged)
+    const same = (a: string | null, b: string) => fold(a).trim() === fold(b).trim()
+    return same(r.name, merged.name) && same(r.organization, merged.organization) && same(r.title, merged.title) && !g.addresses.length && !g.phones.length && !g.places.length && !g.websites.length && !g.birthday && !g.notes && (r.photo || !records.some((o) => o.photo))
+  })
+}
+
+/** What a merge adds to a contact: the addresses, numbers, postal addresses and websites it didn't have, a birthday, a note. */
 export function gains(kept: ContactRecord, merged: Merged) {
   const had = kept.details
   return {

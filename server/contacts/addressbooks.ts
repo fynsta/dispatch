@@ -6,7 +6,8 @@ import { removeSecret, setSecret } from '../secrets.ts'
 import * as carddav from './carddav.ts'
 import { hostOf } from '../dav.ts'
 import * as ldap from './ldap.ts'
-import { withContact, withName } from './vcard.ts'
+import { pictureFrom, withContact, withName, withPhoto } from './vcard.ts'
+import type { Picture } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
@@ -384,9 +385,34 @@ export const addContact = (id: string, person: Parameters<typeof carddav.add>[2]
     await carddav.add(book, (await writableIn(book)).remote, person)
   })
 
-/** Deletes the card at `href` from the book `id`; one already gone is deleted. */
-export const deleteContact = (id: string, href: string) =>
+/**
+ * Deletes the card at `href` from the book `id`, once the card at `into` is in the groups it was in; one already gone is
+ * deleted.
+ */
+export const deleteContact = (id: string, href: string, into: string) =>
+  writeTo(id, async (book) => {
+    const { contacts, groups } = await contactsOf(book)
+    const card = contacts.find((c) => c.href === href)
+    if (!card) return
+    const kept = contacts.find((c) => c.href === into)
+    if (card.uid && kept?.uid)
+      for (const group of groups.filter((g) => g.book === card.book && g.members.some((m) => 'uid' in m && m.uid === card.uid)))
+        await carddav.changeGroup(book, group, { add: `urn:uuid:${kept.uid}`, remove: [`urn:uuid:${card.uid}`] })
+    await carddav.remove(book, card)
+  })
+
+/** The picture on the card at `href` in the book `id`, or null for none. */
+export async function cardPicture(id: string, href: string): Promise<Picture | null> {
+  const book = cardBooks().find((b) => b.id === id)
+  const photo = book && (await contactsOf(book)).contacts.find((c) => c.href === href)?.photo
+  if (!photo) return null
+  return 'url' in photo ? pictureFrom(await fetch(photo.url)) : { type: photo.type, data: photo.data.toString('base64') }
+}
+
+/** Puts the picture on the card at `href` in the book `id`. */
+export const setCardPicture = (id: string, href: string, picture: Picture) =>
   writeTo(id, async (book) => {
     const card = (await contactsOf(book)).contacts.find((c) => c.href === href)
-    if (card) await carddav.remove(book, card)
+    if (!card) throw new Error(t('That contact is no longer in {book}.', { book: book.name }))
+    await carddav.rewrite(book, card, withPhoto(card.card, picture))
   })

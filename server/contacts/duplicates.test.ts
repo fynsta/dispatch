@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { noDetails } from './details.ts'
-import { duplicateGroups, gains, mergedOf, phoneKey } from './duplicates.ts'
+import { duplicateGroups, gains, inSync, mergedOf, phoneKey, planOf } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 
 const contact = (id: string, fields: Partial<ContactRecord> & { phones?: string[] } = {}): ContactRecord => {
@@ -92,13 +92,40 @@ describe('merging', () => {
 
   it('keeps every address, number, postal address and website once, the fuller name, the kept one’s organisation and a birthday with its year', () => {
     const merged = mergedOf([kept, other])
-    expect(merged).toMatchObject({ name: 'Anna Weber', organization: 'Studio Weber', title: 'Designer', addresses: ['anna@acme.example', 'anna@home.example'], picture: 'lost' })
+    expect(merged).toMatchObject({ name: 'Anna Weber', organization: 'Studio Weber', title: 'Designer', addresses: ['anna@acme.example', 'anna@home.example'] })
     expect(merged.details.phones.map((p) => p.value)).toEqual(['+49 170 2345678', '+49 30 1234567'])
     expect(merged.details.websites).toEqual(['https://studio-weber.example/'])
     expect(merged.details.places).toHaveLength(1)
     expect(merged.details.birthday).toBe('1990-11-04')
     expect(merged.details.notes).toBe('Prefers calls in the morning')
-    expect(mergedOf([other, kept]).picture).toBe('kept')
+  })
+
+  it('takes the name with more words where the other’s are among them, and keeps the kept one’s where they differ', () => {
+    expect(mergedOf([contact('1', { name: 'Anna Schmidt' }), contact('2', { name: 'Anna M. Schmidt' })]).name).toBe('Anna M. Schmidt')
+    expect(mergedOf([contact('1', { name: 'A. Schmidt' }), contact('2', { name: 'Anna Schmidt' })]).name).toBe('Anna Schmidt')
+    expect(mergedOf([contact('1', { name: 'Anna W.' }), contact('2', { name: 'Anna Weber' })]).name).toBe('Anna Weber')
+    expect(mergedOf([contact('1', { name: 'Anna Schmidt' }), contact('2', { name: 'Anna Weber-Schmidt' })]).name).toBe('Anna Weber-Schmidt')
+    expect(mergedOf([contact('1', { name: 'Anna Schmidt' }), contact('2', { name: 'Annie Becker' })]).name).toBe('Anna Schmidt')
+  })
+
+  it('merges copies in one account into one, and leaves one in every other account', () => {
+    const at = (id: string, account: string) => contact(id, { place: { account, contact: id } })
+    const plan = planOf([at('g1', 'google'), at('o1', 'outlook'), at('g2', 'google'), { ...at('b1', ''), place: { book: 'icloud', contact: 'b1.vcf' } }])
+    expect(plan.map((p) => [p.stays.id, p.gone.map((r) => r.id)])).toEqual([
+      ['g1', ['g2']],
+      ['o1', []],
+      ['b1', []],
+    ])
+  })
+
+  it('holds copies in different accounts that hold the same to be in sync, and no longer duplicates', () => {
+    const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'], phones: ['+49 170 2345678'] }
+    const google = contact('g', { ...anna, place: { account: 'google', contact: 'g' } })
+    const outlook = contact('o', { ...anna, place: { account: 'outlook', contact: 'o' } })
+    expect(inSync([google, outlook])).toBe(true)
+    expect(inSync([google, { ...outlook, title: 'Designer' }])).toBe(false)
+    expect(inSync([google, { ...outlook, photo: true }])).toBe(false)
+    expect(inSync([google, { ...outlook, place: { account: 'google', contact: 'o' } }])).toBe(false)
   })
 
   it('puts notes that differ one after the other', () => {

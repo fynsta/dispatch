@@ -26,6 +26,14 @@ export function readCards(text: string) {
 export type Line = import('../calendar/ical.ts').Line
 export type Component = import('../calendar/ical.ts').Component
 export type Photo = { type: string; data: Buffer } | { url: string }
+/** A contact's picture as a queued merge keeps it: its bytes in base64. */
+export type Picture = { type: string; data: string }
+
+/** A picture as an answer gives it, or null where there is none. */
+export async function pictureFrom(response: Response): Promise<Picture | null> {
+  if (!response.ok) return null
+  return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()).toString('base64') }
+}
 export type Card = { uid: string | null; name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails }
 
 const isGroup = (lines: Line[]) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group')
@@ -224,6 +232,12 @@ function detailLines(lines: string[], { phones, places, birthday, websites, note
     ...websites.map((w) => same('URL', w, (l) => unescape(l.value)) ?? `URL:${w}`),
     ...(notes ? [`NOTE:${escapeText(notes)}`] : []),
   ]
+}
+
+/** A card's vCard `text` with `picture` for its PHOTO: a data: URI in vCard 4, base64 with its TYPE in vCard 3. */
+export function withPhoto(text: string, { type, data }: Picture) {
+  const four = /^VERSION:4/im.test(text)
+  return withLines(text, ['PHOTO'], [four ? `PHOTO:data:${type};base64,${data}` : `PHOTO;ENCODING=b;TYPE=${type.replace(/^image\//, '').toUpperCase()}:${data}`])
 }
 
 /**

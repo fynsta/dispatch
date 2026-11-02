@@ -12,7 +12,8 @@ import type { Place } from './pictures.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
 import { GOOGLE_DETAILS, googleFields, outlookFields } from './contactfields.ts'
-import { nameParts } from './vcard.ts'
+import { nameParts, pictureFrom } from './vcard.ts'
+import type { Picture } from './vcard.ts'
 import { phrase, t } from '../words.ts'
 
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
@@ -35,9 +36,9 @@ const NO_MICROSOFT = phrase('Microsoft hasn’t allowed Dispatch to add to this 
 type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
 type SaveAction = { place: Place; address: string; name: string; organization: string }
-// `remove` are the contacts a merge deletes once this one has what they held, and `after` when the queue may begin on it
-// (merge.ts holds it back for Undo).
-type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; after?: number }
+// A merge's (merge.ts): `remove`, the contacts it deletes once this one has what they held, which hand it their groups;
+// `picture`, one this contact is given; `after`, when the queue may begin on it, as it is held back for Undo; `merge`, its ID.
+type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string }
 
 /** The line of writing.ts's queue a place's changes wait on. */
 export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
@@ -135,23 +136,26 @@ export async function editContact(address: string, fields: { name?: string; orga
 export async function mayChange(place: Place, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
   if (!place.account) return
   const account = getAccount(place.account)
-  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  // Which account asks, for the window to ask it to sign in again.
+  const whose = (error: Error) => Object.assign(error, { accountId: account.id })
+  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw whose(needsAccess('google', NO_GOOGLE, 'save-contacts'))
   if (account.kind === 'microsoft') {
     if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
     const refusal = details && outlookRefusal(details)
     if (refusal) throw new Error(refusal)
-    await outlookToken(account)
+    await outlookToken(account).catch((error) => Promise.reject(error.access ? whose(error) : error))
   }
 }
 
 doer<EditAction>('edit', {
   where: (action) => nameOf(action.place),
-  async run({ place, address, remove = [], after, ...fields }) {
+  async run({ place, address, remove = [], picture, after, merge, ...fields }) {
     await change(place, address, fields)
-    for (const gone of remove) await deleteContact(gone)
+    if (picture) await setPicture(place, picture)
+    for (const gone of remove) await deleteContact(gone, place)
   },
   refused: (action, error) =>
-    say(t(action.remove?.length ? 'Could not merge {name} in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+    say(t(action.merge ? 'Could not merge {name} in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
 /** Writes `fields` to the contact kept at `place`, found by its address where the contacts were read before it was saved. */
@@ -165,18 +169,52 @@ async function change(place: Place, address: string, fields: Pick<EditAction, 'n
   log.info('contacts: changed someone', { account: account.id })
 }
 
-/** Deletes the contact kept at `place`; one that is gone already is deleted. */
-async function deleteContact(place: Place) {
-  if (place.book) return addressBooks.deleteContact(place.book, place.contact!)
+/**
+ * Deletes the contact kept at `place`, once the contact at `into`, in the same account or address book, is in the groups
+ * it was in; one that is gone already is deleted.
+ */
+async function deleteContact(place: Place, into: Place) {
+  if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
   const account = getAccount(place.account!)
   const contact = place.contact!
   const gone = (error: { status?: number }) => {
     if (error.status !== 404) throw error
   }
-  if (account.kind === 'google') await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' }).catch(gone)
-  else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' }).catch(gone)
+  if (account.kind === 'google') {
+    const person = await googleWrite(account, `${contact}?personFields=memberships`).catch((error) => (gone(error), {}))
+    const labels: string[] = (person.memberships ?? []).map((m: { contactGroupMembership?: { contactGroupResourceName?: string } }) => m.contactGroupMembership?.contactGroupResourceName).filter((g: string | undefined) => g && g !== 'contactGroups/myContacts')
+    for (const label of labels) await googleWrite(account, `${label}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToAdd: [into.contact] }) })
+    await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' }).catch(gone)
+  } else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' }).catch(gone)
   forget(account.id)
   log.info('contacts: deleted a duplicate', { account: account.id })
+}
+
+/** The picture of the contact kept at `place`, or null for none. */
+export async function contactPicture(place: Place): Promise<Picture | null> {
+  if (place.book) return addressBooks.cardPicture(place.book, place.contact!)
+  const account = getAccount(place.account!)
+  if (account.kind === 'google') {
+    const url = (await googleWrite(account, `${place.contact}?personFields=photos`)).photos?.find((p: { default?: boolean }) => !p.default)?.url
+    return url ? pictureFrom(await fetch(url)) : null
+  }
+  return pictureFrom(await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(place.contact!)}/photo/$value`, { headers: { authorization: `Bearer ${await outlookToken(account)}` } }))
+}
+
+/** Gives the contact kept at `place` the picture. */
+async function setPicture(place: Place, picture: Picture) {
+  if (place.book) return addressBooks.setCardPicture(place.book, place.contact!, picture)
+  const account = getAccount(place.account!)
+  if (account.kind === 'google') await googleWrite(account, `${place.contact}:updateContactPhoto`, { method: 'PATCH', body: JSON.stringify({ photoBytes: picture.data }) })
+  else {
+    const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(place.contact!)}/photo/$value`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${await outlookToken(account)}`, 'content-type': picture.type },
+      body: Buffer.from(picture.data, 'base64'),
+    })
+    if (!response.ok) throw Object.assign(new Error(t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
+  }
+  forget(account.id)
 }
 
 /**

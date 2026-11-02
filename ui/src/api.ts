@@ -123,12 +123,14 @@ async function request(route: keyof All, url: string, { json, bytes, signal }: {
   })
   if (response.ok) return response
   const data = await response.json().catch(() => ({}))
-  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for `permission` may. `servers`: a
+  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for `permission` may, to the account
+  // `accountId` where several may be asked. `servers`: a
   // server being added isn't there or doesn't answer, so its settings are what to check. `privacy`: macOS refused what
   // was asked, which only System Settings → Privacy & Security allows now. `needs`: what must happen before dictation.
   throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
     access: data.access as Account['kind'] | undefined,
     permission: data.permission as string | undefined,
+    accountId: data.accountId as string | undefined,
     servers: data.servers as boolean | undefined,
     privacy: data.privacy as boolean | undefined,
     needs: data.needs as string | undefined,

@@ -9,7 +9,7 @@ import { mark } from '../contacts/no-answer.ts'
 import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.ts'
 import * as pictures from '../contacts/pictures.ts'
 import { editContact, saveContact } from '../contacts/save-contact.ts'
-import { duplicates, mergeContacts, undoMerge } from '../contacts/merge.ts'
+import { differentPeople, duplicates, mergeContacts, undoMerge } from '../contacts/merge.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 
@@ -100,9 +100,10 @@ export function peopleRoutes(app: import('../api/people.js').App, { broadcast }:
     res.json({ changed: true })
   })
 
-  // Merge duplicate contacts: the saved contacts that are probably one person, merged into one and the others deleted, which Undo
-  // calls off for a few seconds; see merge.ts.
+  // Merge duplicate contacts: the saved contacts that are probably one person, merged into one in each account or address
+  // book and kept in sync between them, which Undo calls off for a few seconds; or said to be different people. See merge.ts.
   app.get('/api/contacts/duplicates', async (req, res) => res.json(await duplicates()))
+  app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(String(req.body.id ?? '')), res.json({})))
   app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(String(req.body.keep ?? ''), [req.body.merge].flat().map(String))))
   app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(String(req.body.id ?? '')), res.json({ undone: true })))
 

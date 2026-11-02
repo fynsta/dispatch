@@ -1,74 +1,104 @@
+import { randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { DuplicateGroup } from '../api/people.js'
-import { duplicateGroups, mergedOf, recordId } from './duplicates.ts'
+import { settings, updateSettings } from '../settings.ts'
+import { duplicateGroups, inSync, mergedOf, planOf, recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import { savedRecords } from './pictures.ts'
-import { lineOf, mayChange, nameOf } from './save-contact.ts'
+import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { NO_REPLY } from './together.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../words.ts'
 
-// Merge duplicate contacts: the same person saved twice, in one account or address book or in several. One of them is kept
-// and written everything the others held (duplicates.ts), and the others are deleted once it is. Like the other changes to
-// contacts (see COPY-FIRST.md) it shows at once, laid over what the books have, and is done behind, but it waits a while
-// first, as sending does, so that Undo only calls it off. Contacts that can't be written (LDAP, birthdays, subscribed
-// ones, a CardDAV book without an address book to write to) are never listed.
+// Merge duplicate contacts: the same person saved twice, in one account or address book or in several. Copies in one
+// account or book are merged into one there and the others deleted, handing it their groups; the one left in each is
+// given everything all of them held (duplicates.ts) and a picture where it has none, so they stay in sync and no account
+// loses a contact for another. Like the other changes to contacts (see COPY-FIRST.md) it shows at once, laid over what
+// the books have, and is done behind, but it waits a while first, as sending does, so that Undo only calls it off.
+// Contacts that can't be written (LDAP, birthdays, subscribed ones, a CardDAV book without an address book to write to)
+// are never listed, nor people the user said are different.
 
 /** How long a merge waits, in milliseconds, for Undo. */
 export const HOLD = 10_000
 
-/** What waiting merges have done to the contacts as they were read: those they delete are gone, the one they keep has it all. */
+/** What waiting merges have done to the contacts as they were read: those they delete are gone, those they change have it all. */
 function laidOver(records: ContactRecord[]): ContactRecord[] {
-  const merging = waitingOf('edit').filter((a) => a.remove?.length)
-  const gone = new Set(merging.flatMap((a) => a.remove.map(recordId)))
+  const merging = waitingOf('edit').filter((a) => a.merge)
+  const gone = new Set(merging.flatMap((a) => (a.remove ?? []).map(recordId)))
   return records
     .filter((r) => !gone.has(r.id))
     .map((r) => {
       const merge = merging.find((a) => recordId(a.place) === r.id)
-      return merge ? { ...r, name: merge.name, organization: merge.organization || null, title: merge.title || null, addresses: merge.addresses, details: merge.details ?? r.details } : r
+      return merge ? { ...r, name: merge.name, organization: merge.organization || null, title: merge.title || null, addresses: merge.addresses, details: merge.details ?? r.details, photo: r.photo || Boolean(merge.picture) } : r
     })
 }
 
-/** The saved contacts that are probably one person, as /api/contacts/duplicates lists them, each with where it is kept. */
+const groupId = (records: ContactRecord[]) => records.map((r) => r.id).toSorted().join('\n')
+
+/**
+ * The saved contacts that are probably one person, as /api/contacts/duplicates lists them, each with where it is kept;
+ * not those in sync already, nor those the user said are different people.
+ */
 export async function duplicates(): Promise<DuplicateGroup[]> {
   const own = new Set(listAccounts().map((a: Account) => a.email))
-  const groups = duplicateGroups(laidOver(await savedRecords()), (a) => own.has(a) || NO_REPLY.test(a))
-  return groups.map((records) => ({ id: records.map((r) => r.id).toSorted().join('\n'), records: records.map((r) => ({ ...r, where: nameOf(r.place) })) }))
+  const apart = new Set(settings().notDuplicates ?? [])
+  return duplicateGroups(laidOver(await savedRecords()), (a) => own.has(a) || NO_REPLY.test(a))
+    .filter((records) => !inSync(records) && !apart.has(groupId(records)))
+    .map((records) => ({ id: groupId(records), records: records.map((r) => ({ ...r, where: nameOf(r.place) })) }))
 }
 
 /**
- * Keeps the contact `keep` and merges the contacts `others` into it, all of them of one group `duplicates` lists. Returns
- * the ID of the merge, which `undoMerge` takes back until it is done, `hold` milliseconds on.
+ * Merges the contacts `others` with `keep`, all of one group `duplicates` lists, `keep` coming first where they differ.
+ * Returns the merge's ID, which `undoMerge` takes back until it begins, `hold` milliseconds on.
  */
 export async function mergeContacts(keep: string, others: string[], hold = HOLD) {
   const ids = [keep, ...others]
   if (!others.length || new Set(ids).size !== ids.length) throw new Error(t('Pick the contacts to merge.'))
   const group = (await duplicates()).find((g) => ids.every((id) => g.records.some((r) => r.id === id)))
   if (!group) throw new Error(t('These contacts have changed since; look at the duplicates again.'))
-  const [kept, ...going] = ids.map((id) => group.records.find((r) => r.id === id) as ContactRecord)
-  const merged = mergedOf([kept, ...going])
-  await mayChange(kept.place, { addresses: merged.addresses, details: merged.details })
-  for (const other of going) await mayChange(other.place)
-  const id = wait({
-    kind: 'edit',
-    line: lineOf(kept.place),
-    place: kept.place,
-    address: kept.addresses[0] ?? merged.addresses[0] ?? '',
-    name: merged.name,
-    organization: merged.organization,
-    title: merged.title,
-    addresses: merged.addresses,
-    details: merged.details,
-    remove: going.map((r) => r.place),
-    after: Date.now() + hold,
-  })
+  const chosen = ids.map((id) => group.records.find((r) => r.id === id) as ContactRecord)
+  const merged = mergedOf(chosen)
+  const plan = planOf(chosen)
+  for (const { stays, gone } of plan) {
+    await mayChange(stays.place, { addresses: merged.addresses, details: merged.details })
+    for (const other of gone) await mayChange(other.place)
+  }
+  // Read now, as the contact it is on may be deleted before another account is given it.
+  const lacking = plan.some((p) => !p.stays.photo)
+  const from = chosen.find((r) => r.photo)
+  const picture = lacking && from ? await contactPicture(from.place) : null
+  const merge = randomUUID()
+  const after = Date.now() + hold
+  for (const { stays, gone } of plan) {
+    wait({
+      kind: 'edit',
+      merge,
+      line: lineOf(stays.place),
+      place: stays.place,
+      address: stays.addresses[0] ?? merged.addresses[0] ?? '',
+      name: merged.name,
+      organization: merged.organization,
+      title: merged.title,
+      addresses: merged.addresses,
+      details: merged.details,
+      remove: gone.map((r) => r.place),
+      ...(picture && !stays.photo && { picture }),
+      after,
+    })
+  }
   told()
-  return { id }
+  return { id: merge }
 }
 
 /** Calls a merge off that hasn't begun; it is too late once it has. */
 export function undoMerge(id: string) {
-  if (!callOff((a) => a.id === id).length) throw new Error(t('That merge is done already.'))
+  if (!callOff((a) => a.merge === id).length) throw new Error(t('That merge is done already.'))
+  told()
+}
+
+/** Remembers that the contacts of a group are different people, so it is no longer listed while they stay as they are. */
+export function differentPeople(id: string) {
+  updateSettings({ notDuplicates: [...new Set([...(settings().notDuplicates ?? []), id])] })
   told()
 }

@@ -1,13 +1,14 @@
 import { Client } from 'ldapts'
 import { randomUUID } from 'node:crypto'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CARDDAV, LDAP, PASSWORD, serversReady, testAccount } from '../../test/mail-servers.ts'
 import { addressBooks, saveAddressBooks } from './addressbooks.ts'
 import * as books from './addressbooks.ts'
 import { pictureOf, profileOf, savedContacts } from './pictures.ts'
 import { changeGroup, contactGroups, newGroup } from './groups.ts'
 import { saveContact } from './save-contact.ts'
-import { current, onWrite, settled } from './writing.ts'
+import { current, onWrite, settled, waitingOf } from './writing.ts'
+import { duplicates, mergeContacts } from './merge.ts'
 
 beforeAll(() => serversReady())
 
@@ -161,6 +162,42 @@ describe('CardDAV', () => {
     const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()
     expect(listing.match(/\.vcf/g)).toHaveLength(1)
     await expect(saveContact({ book: book.id }, { address: 'new@example.com', name: 'Nora Neu' })).rejects.toThrow('among your contacts already')
+  })
+
+  it('merges copies in one book into one, handing it their groups and picture, and keeps another account’s copy in sync', async () => {
+    const own = user
+    const path = await makeBook('Contacts')
+    await put(path, 'a1', card('a1', 'Anna Weber', 'anna@acme.de'))
+    await put(path, 'a2', card('a2', 'Anna Weber', 'anna@home.example', ['TEL;TYPE=CELL:+49 170 2345678', 'PHOTO;ENCODING=b;TYPE=JPEG:AAEC']))
+    await put(path, 'g', crlf(['BEGIN:VCARD', 'VERSION:3.0', 'UID:g', 'FN:Family', 'N:Family;;;;', 'X-ADDRESSBOOKSERVER-KIND:group', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a2', 'END:VCARD']))
+    const mine = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
+    user = `c-${randomUUID().slice(0, 8)}@test.local`
+    const theirs = await makeBook('Contacts')
+    await put(theirs, 'b', card('b', 'Anna Weber', 'anna@acme.de', ['NOTE:Met at the fair']))
+    const other = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
+
+    const [group] = await duplicates()
+    expect(group.records.map((r) => r.where).sort()).toEqual([own, own, user].sort())
+    const id = (book, uid) => group.records.find((r) => r.place.book === book && r.place.contact.endsWith(`/${uid}.vcf`)).id
+    await mergeContacts(id(mine.id, 'a1'), [id(mine.id, 'a2'), id(other.id, 'b')], 0)
+    await vi.waitFor(() => expect(waitingOf('edit')).toEqual([]), { timeout: 10_000 })
+    await settled()
+
+    // In the first book, as any other app reads it: one card with everything, in the group, and the other gone.
+    user = own
+    const kept = await (await dav(`${path}a1.vcf`, 'GET')).text()
+    expect(kept).toMatch(/EMAIL;TYPE=INTERNET:anna@home\.example/)
+    expect(kept).toMatch(/TEL;TYPE=CELL:\+49 170 2345678/)
+    expect(kept).toMatch(/NOTE:Met at the fair/)
+    expect(kept).toMatch(/PHOTO;ENCODING=b;TYPE=JPEG:AAEC/)
+    expect((await dav(`${path}a2.vcf`, 'GET')).status).toBe(404)
+    expect(await (await dav(`${path}g.vcf`, 'GET')).text()).toMatch(/X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a1\r\n(?!.*urn:uuid:a2)/s)
+    // The other account's is still there, with everything too, and they are no longer duplicates.
+    user = other.name
+    const synced = await (await dav(`${theirs}b.vcf`, 'GET')).text()
+    expect(synced).toMatch(/anna@home\.example/)
+    expect(synced).toMatch(/PHOTO;ENCODING=b;TYPE=JPEG:AAEC/)
+    expect(await duplicates()).toEqual([])
   })
 
   it('reads a book again, and says what went wrong when it can’t', async () => {
