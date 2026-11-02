@@ -202,6 +202,10 @@ export async function startServer({
     if (res) write(res, event)
   }
   const broadcast: import('./events.js').Broadcast = (event) => listeners.forEach((res) => write(res, event))
+  const sayAll = (text: string, alert?: boolean) => {
+    broadcast({ type: 'notice', text, ...(alert && { alert }) })
+    if (alert) onAlert?.(text)
+  }
   // `tell` sends to one main window: `to`, else the one open longest, holding the event until a still-loading or
   // not-yet-open window listens. Without main windows (a browser), every page hears it.
   const held: ServerEvent[] = []
@@ -236,14 +240,7 @@ export async function startServer({
   const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
   fetchCalendars()
   // Event changes update the copy at once and queue for their server (writing.ts), which then has the guests mailed.
-  calendars.onWrite({
-    changed: broadcast,
-    notice: (text: string, alert?: boolean) => {
-      broadcast({ type: 'notice', text, ...(alert && { alert }) })
-      if (alert) onAlert?.(text)
-    },
-    mailGuests,
-  })
+  calendars.onWrite({ changed: broadcast, notice: sayAll, mailGuests })
   // Blocking, Save to contacts and contact groups apply to the copy at once and queue for their accounts and address
   // books (contacts/writing.js); changes still queued when Dispatch quit resume now. A changed birthday refreshes the
   // calendar immediately.
@@ -256,10 +253,7 @@ export async function startServer({
           .then((changed) => changed && broadcast({ type: 'calendar' }))
           .catch((error) => log.warn('calendars: could not read the birthdays', { error }))
     },
-    notice: (text: string, alert?: boolean) => {
-      broadcast({ type: 'notice', text, ...(alert && { alert }) })
-      if (alert) onAlert?.(text)
-    },
+    notice: sayAll,
   })
   peopleWriting.resume()
   // Keeps one person's merged contacts in several accounts in sync (contacts/links.ts).
@@ -282,10 +276,7 @@ export async function startServer({
   const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
   const remindersShown = () => settings().reminders === true && appleReminders.available()
   // Task changes made while a list's server is unreachable are queued and reported, like mail changes in the outbox.
-  tasks.onNotice((text: string, alert?: boolean) => {
-    broadcast({ type: 'notice', text, ...(alert && { alert }) })
-    if (alert) onAlert?.(text)
-  })
+  tasks.onWrite({ notice: sayAll })
   const fetchTasks = () => {
     // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
     if (tasksOn()) tasks.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))

@@ -3,8 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
 import * as caldav from '../calendar/caldav.ts'
 import { calendarOf, readTodo } from '../calendar/ical.ts'
-import * as log from '../log.ts'
-import { LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor } from './db.ts'
+import { applyChanges, fetched, fetchInto, keepRows, listEach } from '../syncing.ts'
+import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor } from './db.ts'
 import { SOURCES, accountOf, kindOf, remindersAccount } from './sources.ts'
 
 export type ListRow = import('./db.ts').ListRow
@@ -20,20 +20,16 @@ export const taskIdFor = (list: string, uid: string) => `t${hash(`${list}\n${uid
 
 /** Upserts a row per list the account has and drops the rest; returns whether any list was added or removed. */
 function ensureRows(source: string, found: import('./sources.ts').FoundList[]) {
-  const before = new Set((data().prepare('SELECT id FROM lists WHERE source = ?').all(source) as Pick<ListRow, 'id'>[]).map((l) => l.id))
-  const ids = new Set(found.map((l) => listIdFor(source, l.remote)))
-  inTransaction(() => {
-    for (const list of found) {
-      data().prepare(
-        `INSERT INTO lists (id, source, remote, name, color, writable) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET remote = excluded.remote, name = excluded.name, color = coalesce(excluded.color, color), writable = excluded.writable`,
-      ).run(listIdFor(source, list.remote), source, list.remote, list.name, list.color ?? null, list.writable ? 1 : 0)
-    }
-  })
-  const gone = [...before].filter((id) => !ids.has(id))
+  const { gone, came } = inTransaction((db) => keepRows(db, LISTS, source, found, (list) => listIdFor(source, list.remote)))
   gone.forEach(dropList)
-  return gone.length > 0 || [...ids].some((id) => !before.has(id))
+  return gone.length > 0 || came
 }
+
+type Account = ReturnType<typeof listAccounts>[number] | ReturnType<typeof remindersAccount>
+
+/** Returns how to list an account's task lists, or null when it shows no tasks. */
+const listsOf = (account: Account) =>
+  account.kind === 'password' ? (caldav.of(account) ? () => caldav.taskLists(account) : null) : SOURCES[account.kind]?.of(account) ? () => SOURCES[account.kind].lists(account) : null
 
 /**
  * Asks each account that shows tasks (or only `source`) for its task lists; returns whether any were added or removed.
@@ -41,37 +37,31 @@ function ensureRows(source: string, found: import('./sources.ts').FoundList[]) {
  */
 export async function discover(source?: string) {
   let changed = false
-  for (const account of [...listAccounts(), remindersAccount()].filter((a) => !source || a.id === source)) {
-    const from = account.kind === 'password' ? (caldav.of(account) ? () => caldav.taskLists(account) : null) : SOURCES[account.kind]?.of(account) ? () => SOURCES[account.kind].lists(account) : null
-    if (!from) {
-      if (data().prepare('SELECT 1 FROM lists WHERE source = ?').get(account.id)) (forget(account.id), (changed = true))
-      continue
-    }
-    try {
-      changed = ensureRows(account.id, await from()) || changed
-    } catch (error) {
-      log.failing(`tasks ${account.id}`, 'tasks: could not list an account’s task lists', { account: account.id, error })
-    }
-  }
-  return changed
+  const accounts = [...listAccounts(), remindersAccount()].filter((a) => !source || a.id === source)
+  for (const account of accounts.filter((a) => !listsOf(a)))
+    if (data().prepare('SELECT 1 FROM lists WHERE source = ?').get(account.id)) (forget(account.id), (changed = true))
+  return (await listEach(LISTS, accounts, listsOf, ensureRows)) || changed
+}
+
+/** Removes a list's resource at `href` from the local copy, with its tasks. */
+export function unstore(list: Pick<ListRow, 'id'>, href: string) {
+  data().prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
+  data().prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
+  data().prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
 }
 
 /** Applies a CalDAV sync result to a list: resources, their tasks and the new sync cursor. */
-function apply(list: ListRow, { cursor, all, changed = [], removed = [] }: import('../calendar/caldav.ts').Changes) {
-  inTransaction(() => {
-    if (all) {
-      const hrefs = new Set(all.map((r) => r.href))
-      for (const { href } of (data().prepare('SELECT href FROM resources WHERE list = ?').all(list.id) as Pick<ResourceRow, 'href'>[])) if (!hrefs.has(href)) removed.push(href)
-    }
-    for (const href of removed) {
-      data().prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
-      data().prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
-      data().prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
-    }
-    for (const resource of [...(all ?? []), ...changed]) store(list, resource)
-    data().prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
+function apply(list: ListRow, { cursor, ...changes }: import('../calendar/caldav.ts').Changes) {
+  return inTransaction((db) => {
+    const changed = applyChanges(changes, {
+      had: (db.prepare('SELECT href FROM resources WHERE list = ?').all(list.id) as Pick<ResourceRow, 'href'>[]).map((r) => r.href),
+      keys: (resource) => [resource.href],
+      drop: (href) => unstore(list, href),
+      keep: (resource) => store(list, resource),
+    })
+    fetched(db, LISTS, list.id, { set: { cursor: cursor ?? null } })
+    return changed
   })
-  return Boolean(all || changed.length || removed.length)
 }
 
 /** Stores a CalDAV resource and replaces the tasks it held before with the ones it holds now. */
@@ -127,18 +117,12 @@ export function setFiles(task: string, found: import('./sources.ts').FoundFile[]
 }
 
 /** Applies a Google or Microsoft sync result to a list, replacing each task and, where given, its steps. */
-function applyTasks(list: ListRow, { cursor, all, changed = [], removed = [] }: import('./sources.ts').Changes) {
+function applyTasks(list: ListRow, { cursor, all, changed, removed = [] }: import('./sources.ts').Changes) {
   const idOf = (remote: string) => taskIdFor(list.id, remote)
-  inTransaction(() => {
+  return inTransaction((db) => {
     const drop = (id: string) => {
       for (const table of ['links', 'tasks']) data().prepare(`DELETE FROM ${table} WHERE ${table === 'links' ? 'task' : 'id'} IN (SELECT id FROM tasks WHERE id = ? OR parent = ?)`).run(id, id)
     }
-    const given = [...(all ?? []), ...changed]
-    if (all) {
-      const kept = new Set(given.flatMap((t) => [t.remote, ...(t.steps ?? []).map((s) => s.remote)]).map(idOf))
-      for (const { id } of (data().prepare('SELECT id FROM tasks WHERE list = ?').all(list.id) as Pick<TaskRow, 'id'>[])) if (!kept.has(id)) drop(id)
-    }
-    for (const remote of removed) drop(idOf(remote))
     const put = (found: FoundTask) => {
       const id = idOf(found.remote)
       // Tasks never moved by hand are ordered by first-seen time because Google reports only the last-changed time.
@@ -165,10 +149,15 @@ function applyTasks(list: ListRow, { cursor, all, changed = [], removed = [] }: 
       for (const { id: step } of (data().prepare('SELECT id FROM tasks WHERE parent = ?').all(id) as Pick<TaskRow, 'id'>[])) if (!steps.has(step)) drop(step)
       found.steps.forEach(put)
     }
-    given.forEach(put)
-    data().prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
+    const changes = applyChanges({ all, changed, removed: removed.map(idOf) }, {
+      had: (db.prepare('SELECT id FROM tasks WHERE list = ?').all(list.id) as Pick<TaskRow, 'id'>[]).map((t) => t.id),
+      keys: (t) => [t.remote, ...(t.steps ?? []).map((s) => s.remote)].map(idOf),
+      drop,
+      keep: put,
+    })
+    fetched(db, LISTS, list.id, { set: { cursor: cursor ?? null } })
+    return changes
   })
-  return Boolean(all || changed.length || removed.length)
 }
 
 /** Fetches what changed in one of an account's lists; returns whether anything did. */
@@ -178,21 +167,14 @@ export async function refresh(id: string) {
   const account = kind && kind !== LOCAL && accountOf(list.source)
   // Skips lists with queued changes, which the server's current state would overwrite.
   if (!list || !account || waitsFor(list.source)) return false
-  const key = `tasks ${id}`
-  try {
-    const etags = Object.fromEntries((data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]))
-    const changes = kind === 'caldav' ? await caldav.changes((account as import('./sources.ts').Account), ({ ...list, etags } as import('../calendar/caldav.ts').Synced)) : await SOURCES[kind].changes(account, list)
+  const etags = () => Object.fromEntries((data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]))
+  return fetchInto(data, LISTS, id, {
+    changes: (): Promise<import('../calendar/caldav.ts').Changes | import('./sources.ts').Changes> =>
+      kind === 'caldav' ? caldav.changes((account as import('./sources.ts').Account), ({ ...list, etags: etags() } as import('../calendar/caldav.ts').Synced)) : SOURCES[kind].changes(account, list),
     // A change was queued during the fetch; skip applying and fetch again after it is sent.
-    if (waitsFor(list.source)) return false
-    const changed = kind === 'caldav' ? apply(list, (changes as import('../calendar/caldav.ts').Changes)) : applyTasks(list, (changes as import('./sources.ts').Changes))
-    if (log.recovered(key)) log.info('tasks: working again', { list: id })
-    return changed
-  } catch (error) {
-    const { status, message } = (error as Error & { status?: number })
+    held: () => waitsFor(list.source),
+    apply: (changes) => (kind === 'caldav' ? apply(list, (changes as import('../calendar/caldav.ts').Changes)) : applyTasks(list, (changes as import('./sources.ts').Changes))),
     // On 404/410 the list may have been deleted remotely: rediscover, and drop it if it is gone. Otherwise record the error on the list.
-    if ((status === 404 || status === 410) &&(await discover(list.source)) && !listRow(id)) return true
-    data().prepare('UPDATE lists SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), message, id)
-    log.failing(key, 'tasks: could not fetch', { list: id, error })
-    return false
-  }
+    gone: async () => (await discover(list.source)) && !listRow(id),
+  })
 }

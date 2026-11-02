@@ -19,7 +19,7 @@ export { LARGEST, attach, detach, file } from './files.ts'
 export { all, firstList, lists, mailWithTasks, task } from './reading.ts'
 export { REMINDERS } from './sources.ts'
 export { refreshNow, showReminders, start, stop } from './syncing.ts'
-export { onNotice } from './waiting.ts'
+export { onWrite } from './waiting.ts'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.ts'
 
 /*

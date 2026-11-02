@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { variants } from '../fold.ts'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
-import { during } from '../stalls.ts'
-import { openStore } from '../store.ts'
+import { lazyStore, openStore } from '../store.ts'
+import { dueAgain, failed, fetched, rounds, workingAgain, type Kind } from '../syncing.ts'
 import { ago, clauses, day } from '../mail/query.ts'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.ts'
-import * as scheduler from '../scheduler.ts'
+import type { Loop } from '../scheduler.ts'
 import { t } from '../words.ts'
 import { get, getImage, hostOf } from './fetch.ts'
 
@@ -22,6 +22,7 @@ import { get, getImage, hostOf } from './fetch.ts'
  */
 
 export const ID = 'feeds'
+const FEEDS: Kind = { area: 'feeds', table: 'feeds', one: 'feed', many: 'feeds' }
 const VERSION = 13
 // Full-text index and the triggers that keep it in sync with `items`. Indexed text is folded (see fold.ts), like the
 // search terms, so ß finds ss and ue finds ü, which the tokenizer's accent folding doesn't.
@@ -176,35 +177,13 @@ const ARTICLE_WAIT = 1000
 // A fetched article at most this much longer than the feed's text adds nothing; the feed sent the whole article.
 const LONGER = 1.2
 
-let db: Database | null = null
-
-/** Opens feeds.db in `dir` (default: the app data folder), creating or migrating it as needed. */
-export function open(dir = dataDir()): Database {
-  if (db) return db
+const store = lazyStore((dir: string = dataDir()) => {
   const migrations = Object.fromEntries(MIGRATIONS.map((change, i) => [i + 2, change]))
-  db = (openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, fold: true, newer: t('The feeds were saved by a newer Dispatch.') }) as Database)
-  return db
-}
-
-export function close() {
-  db?.close()
-  db = null
-}
-
-const data = () => db ?? open()
-
-function inTransaction<T>(work: () => T) {
-  const db = data()
-  db.exec('BEGIN')
-  try {
-    const result = work()
-    db.exec('COMMIT')
-    return result
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
-}
+  return openStore(join(dir, 'feeds.db'), { version: VERSION, schema: SCHEMA, migrations, fold: true, newer: t('The feeds were saved by a newer Dispatch.') })
+})
+const { data, inTransaction } = store
+/** Opens feeds.db in `dir` (default: the app data folder), creating or migrating it as needed. */
+export const { open, close } = store
 
 // --- The feeds followed
 
@@ -504,26 +483,21 @@ export function refresh(id: string) {
 async function fetchFeed(id: string) {
   const feed = feedOf(id)
   if (!feed) return 0
-  const key = `feeds ${id}`
   try {
-    const fetched = await get(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
-    const read = fetched.unchanged ? null : readFeed(fetched.body, fetched.url)
-    if (!fetched.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
+    const got = await get(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
+    const read = got.unchanged ? null : readFeed(got.body, got.url)
+    if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
     const shown = read ? inTransaction(() => save(id, read.items)) : 0
     const ttl = read ? (read.ttl ?? null) : feed.ttl
-    const wait = Math.min(Math.max(fetched.keep, ttl ?? 0), KEPT)
-    const now = Date.now()
-    data()
-      .prepare(
-        'UPDATE feeds SET etag = ?, last_modified = ?, checked = ?, failures = 0, error = NULL, gone = 0, due = ?, ttl = ?, site_url = coalesce(?, site_url) WHERE id = ?',
-      )
-      .run(fetched.etag ?? null, fetched.lastModified ?? null, new Date(now).toISOString(), wait > EVERY ? new Date(now + wait).toISOString() : null, ttl, read?.siteUrl ?? null, id)
+    const wait = Math.min(Math.max(got.keep, ttl ?? 0), KEPT)
+    const dueAt = wait > EVERY ? new Date(Date.now() + wait).toISOString() : null
+    fetched(data(), FEEDS, id, { set: { etag: got.etag ?? null, last_modified: got.lastModified ?? null, gone: 0, due: dueAt, ttl }, orKept: { site_url: read?.siteUrl ?? null } })
     // A permanently moved feed is followed at its new address, unless that address is already followed.
-    if (fetched.moved && !data().prepare('SELECT 1 FROM feeds WHERE url = ?').get(fetched.moved)) {
-      data().prepare('UPDATE feeds SET url = ? WHERE id = ?').run(fetched.moved, id)
+    if (got.moved && !data().prepare('SELECT 1 FROM feeds WHERE url = ?').get(got.moved)) {
+      data().prepare('UPDATE feeds SET url = ? WHERE id = ?').run(got.moved, id)
       log.info('feeds: moved', { feed: id })
     }
-    if (log.recovered(key)) log.info('feeds: working again', { feed: id })
+    workingAgain(FEEDS, id)
     if (shown) log.info('feeds: new items', { feed: id, count: shown })
     if (!feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()) await findIcon(id, read?.icon)
     return shown
@@ -531,11 +505,8 @@ async function fetchFeed(id: string) {
     const error = (caught as import('./fetch.ts').Failure)
     const gone = error.status === 410
     const message = gone ? t('{host} says the feed is gone. Fetch it by hand to try again.', { host: hostOf(feed.url) }) : error.message
-    const due = error.wait ? new Date(Date.now() + Math.min(error.wait, LONGEST)).toISOString() : null
-    data()
-      .prepare('UPDATE feeds SET checked = ?, failures = failures + 1, error = ?, gone = ?, due = ? WHERE id = ?')
-      .run(new Date().toISOString(), message, gone ? 1 : 0, due, id)
-    log.failing(key, 'feeds: could not fetch', { feed: id, error })
+    const dueAt = error.wait ? new Date(Date.now() + Math.min(error.wait, LONGEST)).toISOString() : null
+    failed(data(), FEEDS, id, { message, error, set: { gone: gone ? 1 : 0, due: dueAt } })
     return 0
   }
 }
@@ -543,34 +514,20 @@ async function fetchFeed(id: string) {
 /** Whether the site asked for the feed to be left alone: it is gone, or its `due` time is still ahead. */
 const waiting = (feed: Pick<FeedRow, 'gone' | 'due'>, now = Date.now()) => Boolean(feed.gone) || Boolean(feed.due && Date.parse(feed.due) > now)
 
-let timer: ReturnType<typeof scheduler.every> | null = null
+let timer: Loop | null = null
 let notify: () => void = (): void => {}
 
 /** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought new items. */
 export function start(onNew: () => void) {
   if (timer?.running) return
   notify = onNew
-  let busy = false
-  const round = async () => {
-    if (busy) return
-    busy = true
-    try {
-      forgetOld()
-      let shown = 0
-      for (const feed of (data().prepare('SELECT id, checked, failures, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'failures' | 'due' | 'gone'>[])) {
-        const wait = Math.min(EVERY * 2 ** feed.failures, LONGEST)
-        if (!waiting(feed) && (!feed.checked || Date.parse(feed.checked) + wait <= Date.now())) shown += await refresh(feed.id)
-      }
-      if (shown) onNew()
-    } catch (error) {
-      log.warn('feeds: could not check', { error })
-    } finally {
-      busy = false
-    }
-  }
-  const timedRound = () => during('feeds', round)
-  timer = scheduler.every(60_000, timedRound)
-  setTimeout(timedRound, 5_000).unref?.()
+  timer = rounds('feeds', async () => {
+    forgetOld()
+    let shown = 0
+    for (const feed of (data().prepare('SELECT id, checked, failures, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'failures' | 'due' | 'gone'>[]))
+      if (!waiting(feed) && dueAgain(feed, EVERY, LONGEST)) shown += await refresh(feed.id)
+    if (shown) onNew()
+  }, { firstAfter: 5_000 })
 }
 
 export function stop() {
@@ -585,10 +542,10 @@ export function stop() {
  * shows the stored items meanwhile. Resolves to how many new items show.
  */
 export async function soon(path: string, now = Date.now()) {
-  const due = (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now) && !waiting(f, now))
+  const toFetch = (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now) && !waiting(f, now))
   let shown = 0
   const work = async () => {
-    for (let next = due.shift(); next; next = due.shift()) shown += await refresh(next.id)
+    for (let next = toFetch.shift(); next; next = toFetch.shift()) shown += await refresh(next.id)
   }
   await Promise.all(Array.from({ length: 4 }, work))
   if (shown) notify()

@@ -15,6 +15,38 @@ import { watch } from './stalls.ts'
 
 export type Migration = string | ((db: DatabaseSync) => void)
 
+/** Runs `work(db)` in one transaction, rolled back if it throws. */
+export function transaction<T>(db: DatabaseSync, work: (db: DatabaseSync) => T): T {
+  db.exec('BEGIN')
+  try {
+    const result = work(db)
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+/**
+ * A store opened by `opener` on first use: `open(...args)` opens it with `opener`'s arguments, `data()` with its
+ * defaults; `close()` closes it until next use; `inTransaction(work)` runs `work(db)` in one transaction.
+ */
+export function lazyStore<A extends unknown[]>(opener: (...args: A) => DatabaseSync) {
+  let db: DatabaseSync | null = null
+  const open = (...args: A) => (db ??= opener(...args))
+  const data = () => db ?? open(...([] as unknown[] as A))
+  return {
+    open,
+    data,
+    close() {
+      db?.close()
+      db = null
+    },
+    inTransaction: <T>(work: (db: DatabaseSync) => T) => transaction(data(), work),
+  }
+}
+
 /**
  * Opens `file` (created with mode 0600 in a 0700 folder, statements timed via stalls.ts) and migrates it to `version`.
  * A new file gets `schema`. An older one runs each of `migrations` (keyed by the version it produces; SQL or a function

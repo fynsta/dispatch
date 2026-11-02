@@ -104,13 +104,14 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   avatars, and the switches and choices settings are made of (`Controls.tsx`).
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
-every SQLite file and brings it to its version, and `server/files.ts`, which reads and writes the app data's JSON files
+every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`), and `server/files.ts`, which reads and writes the app data's JSON files
 (`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
 passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
 keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`. `server/queue.ts` is the one queue every area's copy-first changes wait
-in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy. `server/scheduler.ts` starts every
-loop that runs while the server does (`every`, and `retrying` for one that waits longer each time), so closing it is one
-`stopAll`; use it in place of `setInterval` or a chain of `setTimeout`s.
+in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy, in a `waitingTable`. `server/scheduler.ts` starts every
+loop that runs while the server does (`every`, `after` for once, and `retrying` for one that waits longer each time), so closing it is one
+`stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in
+being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing, and the `rounds` that fetch each when it is due.
 `server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
 The rest of the top of `server/`, by what it is for:
 

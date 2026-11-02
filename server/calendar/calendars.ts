@@ -7,15 +7,15 @@ import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget } from '../forget.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
-import { during } from '../stalls.ts'
+import { dueAgain, fetchInto, keepRows, listEach, occasionally, rounds } from '../syncing.ts'
 import { t } from '../words.ts'
 import { addressOf, fromFile, get, hostOf, subscriptionCalendars } from './subscriptions.ts'
-import { apply, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED } from './copy.ts'
+import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
 import { event } from './reading.ts'
 import { onChange as onReach } from '../reach.ts'
-import * as scheduler from '../scheduler.ts'
+import type { Loop } from '../scheduler.ts'
 import { languagesOf, patternsFor } from '../mail/languages.ts'
 import { sameName } from '../bookings/bookings.ts'
 import { matchesStay } from '../bookings/hotels.ts'
@@ -132,21 +132,12 @@ const idFor = (source: string, remote: string) => `${source}:${createHash('sha1'
 /** Upserts the calendars a source reports and, with `prune`, deletes those it no longer has; returns whether any were added or removed. */
 function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id = (c) => idFor(source, c.remote), prune = false }: { id?: (calendar: C) => string; prune?: boolean } = {}) {
   return inTransaction((db) => {
-    const ids: Set<string> = new Set()
-    const before = new Set(idsOf(source).map((c) => c.id))
-    for (const calendar of found) {
-      const calendarId = id(calendar)
-      ids.add(calendarId)
-      db.prepare(
-        `INSERT INTO calendars (id, source, remote, name, color, writable) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET remote = excluded.remote, name = excluded.name, color = coalesce(excluded.color, color), writable = excluded.writable`,
-      ).run(calendarId, source, calendar.remote, calendar.name, calendar.color ?? null, calendar.writable ? 1 : 0)
-    }
-    const gone = prune ? [...before].filter((old) => !ids.has(old)) : []
-    for (const old of gone)
+    const { gone, came } = keepRows(db, CALENDARS, source, found, id)
+    const pruned = prune ? gone : []
+    for (const old of pruned)
       for (const table of ['occurrences', 'resources', 'calendars'])
         db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
-    return gone.length > 0 || [...ids].some((i) => !before.has(i))
+    return pruned.length > 0 || came
   })
 }
 
@@ -213,38 +204,24 @@ export async function refresh(id: string, { queue = false } = {}) {
   const kind = kindOf(calendar.source)
   const owner = ownerOf(calendar.source, id)
   if (!kind || !owner) return false
-  const key = `calendars ${id}`
   forgetOwners(calendar.source)
-  try {
-    const etags = again
-      ? {}
-      : Object.fromEntries(
-          (data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]),
-        )
-    const stored = (href: string) =>
-      (data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href) as Pick<ResourceRow, 'ics'> | undefined)?.ics
-    const changes = await sourceOf(kind).changes(owner, { ...calendar, etags, stored })
+  return fetchInto(data, CALENDARS, id, {
+    changes() {
+      const etags = again
+        ? {}
+        : Object.fromEntries(
+            (data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]),
+          )
+      const stored = (href: string) =>
+        (data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href) as Pick<ResourceRow, 'ics'> | undefined)?.ics
+      return sourceOf(kind).changes(owner, { ...calendar, etags, stored })
+    },
     // If a change was queued during the fetch, discard the fetched result; the queue fetches again once that change is done.
-    if (queue ? waitsIn(id) : held(id)) return false
-    const changed = apply(calendar, changes, queue ? standsIn : undefined)
-    if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
-    return changed
-  } catch (caught) {
-    const error = (caught as Error & { status?: number })
+    held: () => (queue ? waitsIn(id) : held(id)),
+    apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),
     // A calendar deleted at the host returns 404/410: re-list the account's calendars.
-    if (
-      [404, 410].includes((error.status as number)) &&
-      calendar.source !== SUBSCRIPTION &&
-      (await discover(calendar.source)) &&
-      !calendarRow(id)
-    )
-      return true
-    data()
-      .prepare('UPDATE calendars SET checked = ?, failures = failures + 1, error = ? WHERE id = ?')
-      .run(new Date().toISOString(), error.message, id)
-    log.failing(key, 'calendars: could not fetch', { calendar: id, error })
-    return false
-  }
+    ...(calendar.source !== SUBSCRIPTION && { gone: async () => (await discover(calendar.source)) && !calendarRow(id) }),
+  })
 }
 
 fetchesWith(refresh)
@@ -266,22 +243,15 @@ async function discover(source?: string) {
   // The Birthdays calendar exists only while someone's birthday is known.
   if (!source || source === birthdays.BIRTHDAYS)
     changed = ensureRows(birthdays.BIRTHDAYS, await birthdays.calendars().catch((error) => (log.warn('calendars: could not read the birthdays', { error }), [])), { prune: true }) || changed
-  for (const account of (listAccounts() as Account[]).filter((a) => !source || a.id === source)) {
+  const accounts = (listAccounts() as Account[]).filter((a) => !source || a.id === source)
+  const calendarsOf = (account: Account) => {
     const kind = kindOfAccount(account)
-    if (!kind) continue
-    try {
-      changed = ensureRows(account.id, await sourceOf(kind).calendars(account), { prune: true }) || changed
-    } catch (error) {
-      log.failing(`calendars ${account.id}`, 'calendars: could not list an account’s calendars', {
-        account: account.id,
-        error,
-      })
-    }
+    return kind ? () => sourceOf(kind).calendars(account) : null
   }
-  return changed
+  return (await listEach(CALENDARS, accounts, calendarsOf, (id, found) => ensureRows(id, found, { prune: true }))) || changed
 }
 
-let timer: ReturnType<typeof scheduler.every> | null = null
+let timer: Loop | null = null
 // Per account, until when (ms) its calendars are fetched every round (see hurry).
 const hurried: Map<string, number> = new Map()
 // Unsubscribes from servers-back-online notifications (see start).
@@ -290,31 +260,16 @@ let unheard = () => {}
 /** Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange: () => void) {
   if (timer?.running) return
-  let busy = false
-  let listed = 0
-  const round = async () => {
-    if (busy) return
-    busy = true
-    try {
-      let changed = false
-      if (Date.now() - listed > LONGEST / 4) ((changed = await discover()), (listed = Date.now()))
-      const calendars = (data().prepare('SELECT id, source, checked, failures FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures'>[])
-      for (const calendar of calendars) {
-        const every = (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
-        const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
-        if (waitsIn(calendar.id) || !calendar.checked || Date.parse(calendar.checked) + wait <= Date.now())
-          changed = (await refresh(calendar.id)) || changed
-      }
-      if (changed) onChange()
-    } catch (error) {
-      log.warn('calendars: could not check', { error })
-    } finally {
-      busy = false
+  const listAgain = occasionally(LONGEST / 4, () => discover())
+  timer = rounds('calendars', async () => {
+    let changed = await listAgain()
+    const calendars = (data().prepare('SELECT id, source, checked, failures FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures'>[])
+    for (const calendar of calendars) {
+      const every = (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
+      if (waitsIn(calendar.id) || dueAgain(calendar, every, LONGEST)) changed = (await refresh(calendar.id)) || changed
     }
-  }
-  const marked = () => during('calendars', round)
-  marked()
-  timer = scheduler.every(60_000, marked)
+    if (changed) onChange()
+  })
   // When an account's mail server is reachable again, its calendar server likely is too: retry queued changes at once.
   unheard = onReach((accountId: string, up: boolean) => {
     if (!up) return

@@ -2,7 +2,9 @@
 import { join } from 'node:path'
 import { onForget } from '../forget.ts'
 import { dataDir } from '../platform.ts'
-import { openStore } from '../store.ts'
+import { lazyStore, openStore } from '../store.ts'
+import { waitingTable } from '../queue.ts'
+import type { Kind } from '../syncing.ts'
 import { t } from '../words.ts'
 
 const VERSION = 3
@@ -78,6 +80,7 @@ const MIGRATIONS: Record<number, string | ((db: Database) => void)> = {
   3: 'ALTER TABLE links ADD COLUMN address TEXT',
 }
 export const LOCAL = 'local'
+export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: 'task lists' }
 
 export type Database = import('node:sqlite').DatabaseSync
 export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number }
@@ -89,42 +92,18 @@ export type WaitingRow = { seq: number; source: string; list: string; action: st
 export type PositionRow = { task: string; position: number }
 export type TypedRow = { task: string; due: string | null; remind: string | null }
 
-let db: Database | null = null
-
 /** Opens tasks.db in `dir` (default: the app data folder) and ensures the local list exists. */
-export function open(dir = dataDir()) {
-  if (db) return db
+export const { open, close, data, inTransaction } = lazyStore((dir: string = dataDir()) => {
   // Holds local tasks and queued server changes, so the store is never recreated.
   const opened: Database = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
-  db = opened
   opened.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   opened.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
   // Creates the first local list only when none exists, so a deleted one stays deleted.
   opened.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'On this Mac', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
   return opened
-}
-
-export function close() {
-  db?.close()
-  db = null
-}
-
-export const data = () => db ?? open()
+})
 
 export const listRow = (id: string) => (data().prepare('SELECT * FROM lists WHERE id = ?').get(id) as ListRow | undefined)
-
-export function inTransaction<T>(work: () => T) {
-  const db = data()
-  db.exec('BEGIN')
-  try {
-    const result = work()
-    db.exec('COMMIT')
-    return result
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
-}
 
 export const row = (id: string) => {
   const found = (data().prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow | undefined)
@@ -153,5 +132,8 @@ export function forget(accountId: string) {
 }
 onForget(forget)
 
-/** Whether changes to the account's lists are queued for its server (see waiting.ts). */
-export const waitsFor = (source: string) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE source = ?').get(source))
+/** Changes queued for each account's server (see WAITING and waiting.ts), by account. */
+export const waiting = waitingTable<import('./waiting.ts').Action, WaitingRow>(data, 'source')
+
+/** Whether changes to the account's lists are queued for its server. */
+export const waitsFor = waiting.has

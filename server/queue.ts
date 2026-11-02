@@ -8,9 +8,10 @@
  * them: mail/outbox.js, calendar/writing.js, tasks/waiting.js and contacts/writing.js.
  */
 import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import * as log from './log.ts'
 import { passing, unreachable } from './reach.ts'
-import { t } from './words.ts'
+import { phrase, t } from './words.ts'
 
 /** Attempts in total before an action the server keeps failing "just now" counts as refused. */
 export const TRIES = 10
@@ -210,6 +211,40 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       downs.clear()
       stopped.clear()
     },
+  }
+}
+
+/** What a notice calls what waited, by its kind, of the thing `{title}` names. */
+export const SAID = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”') }
+/** What a notice says of what a server refused. */
+export const REFUSED = phrase('{account} would not do this: {refused}.')
+
+/**
+ * What an area says to the rest of Dispatch as its queue goes, `defaults` until index.js gives them: `hooks`, changed in
+ * place, and `onWrite(given)`, which sets those given.
+ */
+export function hookable<H extends object>(defaults: H) {
+  const said = { ...defaults }
+  return { hooks: said, onWrite: (given: Partial<H>) => void Object.assign(said, given) }
+}
+
+/**
+ * The table of what waits in an area's store, `waiting`, by `seq`, the column of the `line` it waits on, and its `action`
+ * as JSON: `of(line)`, what waits on a line in order, and its `first`; `has(line)`; `lines()`, those something waits on,
+ * by what waited longest; `set(seq, action)` and `drop(seq)`.
+ */
+export function waitingTable<A, Row extends { seq: number; action: string }>(data: () => DatabaseSync, line: string) {
+  const parsed = (row: Row) => ({ ...row, action: JSON.parse(row.action) as A })
+  return {
+    of: (value: string) => (data().prepare(`SELECT * FROM waiting WHERE ${line} = ? ORDER BY seq`).all(value) as Row[]).map(parsed),
+    first(value: string) {
+      const row = data().prepare(`SELECT * FROM waiting WHERE ${line} = ? ORDER BY seq LIMIT 1`).get(value) as Row | undefined
+      return row && parsed(row)
+    },
+    has: (value: string) => Boolean(data().prepare(`SELECT 1 FROM waiting WHERE ${line} = ?`).get(value)),
+    lines: () => (data().prepare(`SELECT ${line} AS line FROM waiting GROUP BY ${line} ORDER BY min(seq)`).all() as { line: string }[]).map((w) => w.line),
+    set: (seq: number, action: A) => data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(action), seq),
+    drop: (seq: number) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq),
   }
 }
 

@@ -172,7 +172,7 @@ describe('Google Tasks', () => {
 
   it('keeps what is changed while Google can’t be reached, shows it at once, and does it in order once Google answers', async () => {
     const heard = []
-    tasks.onNotice((text) => heard.push(text))
+    tasks.onWrite({ notice: (text) => heard.push(text) })
     const google = () => fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).filter((t) => !t.deleted)
     down = true
     const room = await tasks.create(listId, { title: 'Book the room', due: '2026-10-26' })
@@ -203,7 +203,7 @@ describe('Google Tasks', () => {
 
   it('never sends a task made and deleted while offline, and tells of a change the server refuses, which the copy then drops', async () => {
     const heard = []
-    tasks.onNotice((text, alert) => heard.push([text, Boolean(alert)]))
+    tasks.onWrite({ notice: (text, alert) => heard.push([text, Boolean(alert)]) })
     down = true
     const made = await tasks.create(listId, { title: 'Water the plants' })
     await settled()

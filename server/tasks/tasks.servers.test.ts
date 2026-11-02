@@ -128,7 +128,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     listId = ownList()
     const named = (title) => tasks.all().find((t) => t.title === title)
     const heard = []
-    tasks.onNotice((text) => heard.push(text))
+    tasks.onWrite({ notice: (text) => heard.push(text) })
     vi.stubGlobal('fetch', async () => {
       throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
     })

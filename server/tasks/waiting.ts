@@ -1,10 +1,10 @@
 // Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
 import * as caldav from '../calendar/caldav.ts'
 import * as log from '../log.ts'
-import { queue, standIns } from '../queue.ts'
+import { hookable, queue, REFUSED, SAID, standIns } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { data, deleteRow, inTransaction, listRow, waitsFor } from './db.ts'
-import { refresh, setFiles, store, taskIdFor } from './fetching.ts'
+import { data, deleteRow, inTransaction, listRow, waiting, waitsFor } from './db.ts'
+import { refresh, setFiles, store, taskIdFor, unstore } from './fetching.ts'
 import { REMINDERS, SOURCES, accountOf, kindOf } from './sources.ts'
 import { changeTodo } from './todos.ts'
 
@@ -21,20 +21,19 @@ export type Action = ({ kind: 'put'; href: string; ics: string; etag: string|nul
 { kind: 'detach'; task: string; file: string; remote: string|null; name: string} )&{ title: string; href?: string; etag?: string|null; create?: boolean; name?: string; ics?: string; remote?: string|null} 
 export type Waiting = { seq: number; action: Action }
 
-let notify: ((renamed?: Record<string, string>) => void) | null = null
-let tell: (text: string, alert?: boolean) => void = (): void => {}
+const written = hookable<{ changed: (renamed?: Record<string, string>) => void; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
+const hooks = written.hooks
+/**
+ * Sets the callbacks: `changed(renamed)` tells the windows (see start in syncing.ts), `notice(text, alert)` reports
+ * queued changes: that they are waiting, and what happened once the server answered.
+ */
+export const onWrite = written.onWrite
 /** Tells the windows the local copy changed; `renamed` maps placeholder task IDs to their real IDs once created. */
-export const told = (renamed?: Record<string, string>) => notify?.(renamed)
-/** Registers the listener `told` calls (see start in syncing.ts). */
-export const onTold = (listener: (renamed?: Record<string, string>) => void) => (notify = listener)
-/** Registers the listener for notices about queued changes: that they are waiting, and what happened once the server answered. */
-export function onNotice(listener: (text: string, alert?: boolean) => void) {
-  tell = listener
-}
+export const told = (renamed?: Record<string, string>) => hooks.changed(renamed)
 
 // --- Queued changes
 
-export const sourcesWaiting = () => (data().prepare('SELECT source FROM waiting GROUP BY source ORDER BY min(seq)').all() as Pick<WaitingRow, 'source'>[]).map((w) => w.source)
+export const sourcesWaiting = waiting.lines
 
 /** Queued changes in a list, excluding the one being sent now, which can no longer be edited or cancelled. */
 export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
@@ -42,9 +41,9 @@ export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
     .filter((w) => w.seq !== lines.doing(list.source))
     .map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
 
-export const setWaiting = (seq: number, action: Action) => data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(action), seq)
+export const setWaiting = waiting.set
 
-export const unwait = (seq: number) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq)
+export const unwait = waiting.drop
 
 /** Cancels a task's queued changes, except the one being sent now. */
 export function unwaitTask(id: string) {
@@ -99,11 +98,7 @@ export function putLater(list: ListRow, href: string, ics: string, { etag = null
 
 /** Queues a CalDAV resource delete; a resource whose create is still queued was never on the server, so both are dropped. */
 export function deleteLater(list: ListRow, href: string, etag: string | null, title: string) {
-  inTransaction(() => {
-    data().prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
-    data().prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
-    data().prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
-  })
+  inTransaction(() => unstore(list, href))
   const waiting = waitingIn(list).find((w) => w.action.href === href)
   if (waiting?.action.create) unwait(waiting.seq)
   else if (waiting) setWaiting(waiting.seq, { kind: 'delete', href, etag: (waiting.action.etag as string | null), title })
@@ -129,8 +124,8 @@ export type Run = { account: import('./sources.ts').TaskAccount | null; renamed:
 const lines = queue({
   name: 'tasks',
   next(source: string) {
-    const next = (data().prepare('SELECT * FROM waiting WHERE source = ? ORDER BY seq LIMIT 1').get(source) as WaitingRow | undefined)
-    return next && { id: next.seq, list: next.list, action: JSON.parse(next.action) }
+    const next = waiting.first(source)
+    return next && { id: next.seq, list: next.list, action: next.action }
   },
   lines: sourcesWaiting,
   drop: unwait,
@@ -155,11 +150,11 @@ const lines = queue({
   },
   owner: ownerOf,
   describe: (action: Action) => what(action),
-  notice: (text: string, alert: boolean) => tell(text, alert),
+  notice: (text: string, alert: boolean) => hooks.notice(text, alert),
   words: {
     down: phrase('{owner} can’t be reached. Dispatch makes your changes to its tasks once it can.'),
     back: phrase('{owner} is back. What you changed in its tasks meanwhile is done.'),
-    refused: phrase('{account} would not do this: {refused}.'),
+    refused: REFUSED,
   },
 })
 
@@ -260,6 +255,6 @@ export function renamed(made: string, listId: string, remote: string) {
 /** A queued change described for a notice. */
 export const what = (action: Action) => {
   const kind = action.kind === 'put' ? (action.create ? 'create' : 'update') : action.kind
-  const template = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”'), attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
-  return t(template, { title: action.title, file: action.name })
+  const said = { ...SAID, delete: SAID.remove, attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
+  return t(said, { title: action.title, file: action.name })
 }

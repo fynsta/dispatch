@@ -6,7 +6,8 @@ import { NO_ALARM } from './events.ts'
 import { calendarOf, DAY, duration, first, text } from './ical.ts'
 import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
-import { openStore } from '../store.ts'
+import { lazyStore, openStore } from '../store.ts'
+import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION } from './sources.ts'
@@ -81,44 +82,21 @@ export const MONTH = 30 * DAY
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
 
-let db: DatabaseSync | null = null
+export const CALENDARS: Kind = { area: 'calendars', table: 'calendars', one: 'calendar', many: 'calendars' }
 
 /** Opens calendars.db in `dir` (default: the cache folder); a file of another version is rebuilt, keeping only `waiting`. */
-export function open(dir = join(dataDir(), 'cache')): DatabaseSync {
-  if (db) return db
-  db = openStore(join(dir, 'calendars.db'), {
+export const { open, close, data, inTransaction } = lazyStore((dir: string = join(dataDir(), 'cache')) =>
+  openStore(join(dir, 'calendars.db'), {
     version: VERSION,
     schema: `${SCHEMA}${WAITING};`,
     migrations: { 9: WAITING },
     rebuildable: true,
     keep: ['waiting'],
-  })
-  return (db as DatabaseSync)
-}
-
-export function close() {
-  db?.close()
-  db = null
-}
-
-export const data = () => db ?? open()
+  }),
+)
 
 /** A resource's `ics` in SQL as one line per property, to find what a line longer than 75 bytes says. */
 export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10, 9), '')"
-
-/** Runs `work(db)` in one transaction, rolled back if it throws. */
-export function inTransaction<T>(work: (db: DatabaseSync) => T) {
-  const db = data()
-  db.exec('BEGIN')
-  try {
-    const result = work(db)
-    db.exec('COMMIT')
-    return result
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
-}
 
 // --- The calendars
 
@@ -369,19 +347,17 @@ export function putInCopy(calendarId: string, { set = [], dropped = [] }: { set?
  * Applies a source's changes to a calendar: stores its resources and their occurrences and saves the cursor for the next
  * sync. Resources whose href satisfies `dropped` (writing.ts stand-ins) are removed too.
  */
-export function apply(calendar: { id: string }, { cursor, name, color, all, changed = [], removed = [] }: { cursor?: string | null; name?: string | null; color?: string | null; all?: Resource[]; changed?: Resource[]; removed?: string[] }, dropped: (href: string) => boolean = () => false) {
+export function apply(calendar: { id: string }, { cursor, name, color, ...changes }: { cursor?: string | null; name?: string | null; color?: string | null } & Changes<Resource>, dropped: (href: string) => boolean = () => false) {
   const span = kept()
-  inTransaction((db) => {
-    const hrefs = new Set(all?.map((r) => r.href))
-    const existing = (db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id) as Pick<ResourceRow, 'href'>[])
-    for (const { href } of existing)
-      if ((all && !hrefs.has(href)) || dropped(href)) removed.push(href)
-    for (const href of removed) unkeep(calendar.id, href)
-    for (const resource of [...(all ?? []), ...changed])
-      keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span)
-    db.prepare(
-      'UPDATE calendars SET cursor = ?, name = coalesce(?, name), color = coalesce(?, color), checked = ?, failures = 0, error = NULL WHERE id = ?',
-    ).run(cursor ?? null, name || null, color ?? null, new Date().toISOString(), calendar.id)
+  return inTransaction((db) => {
+    const changed = applyChanges(changes, {
+      had: (db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id) as Pick<ResourceRow, 'href'>[]).map((r) => r.href),
+      keys: (resource) => [resource.href],
+      drop: (href) => unkeep(calendar.id, href),
+      keep: (resource) => keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span),
+      dropped,
+    })
+    fetched(db, CALENDARS, calendar.id, { set: { cursor: cursor ?? null }, orKept: { name: name || null, color: color ?? null } })
+    return changed
   })
-  return Boolean(all || changed.length || removed.length)
 }

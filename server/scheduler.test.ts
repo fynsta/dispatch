@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { every, retrying, stopAll } from './scheduler.ts'
+import { after, every, retrying, stopAll } from './scheduler.ts'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
@@ -52,6 +52,23 @@ describe('scheduler', () => {
     again(10)
     vi.advanceTimersByTime(10_000)
     expect(fn).toHaveBeenCalledTimes(2)
+  })
+
+  it('calls a one-shot once, after its wait, unless stopped first', () => {
+    const fn = vi.fn()
+    const once = after(1000, fn)
+    vi.advanceTimersByTime(999)
+    expect(fn).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(once.running).toBe(false)
+    vi.advanceTimersByTime(5000)
+    expect(fn).toHaveBeenCalledTimes(1)
+    const stopped = vi.fn()
+    after(1000, stopped)
+    stopAll()
+    vi.advanceTimersByTime(5000)
+    expect(stopped).not.toHaveBeenCalled()
   })
 
   it('starts again after stopAll', () => {

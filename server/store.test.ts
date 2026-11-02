@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openStore } from './store.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { lazyStore, openStore } from './store.ts'
 
 let dir
 let file
@@ -87,5 +87,34 @@ describe('openStore', () => {
   it('gives SQL fold() when asked', () => {
     db = openStore(file, { version: 1, schema: '', fold: true })
     expect(db.prepare("SELECT fold('Straße') AS f").get().f).toBe('strasse')
+  })
+})
+
+describe('lazyStore', () => {
+  it('opens once, when first asked, and again after it is closed', () => {
+    const opener = vi.fn((name = 'some.db') => openStore(join(dir, name), { version: 1, schema: 'CREATE TABLE things (name TEXT)' }))
+    const store = lazyStore(opener)
+    expect(opener).not.toHaveBeenCalled()
+    db = store.data()
+    expect(store.data()).toBe(db)
+    expect(opener).toHaveBeenCalledTimes(1)
+    store.close()
+    db = store.open('other.db')
+    expect(opener).toHaveBeenLastCalledWith('other.db')
+    store.close()
+    db = null
+  })
+
+  it('undoes a transaction whole when its work throws', () => {
+    const store = lazyStore(() => openStore(file, { version: 1, schema: 'CREATE TABLE things (name TEXT)' }))
+    store.inTransaction((d) => d.prepare("INSERT INTO things VALUES ('kept')").run())
+    expect(() =>
+      store.inTransaction((d) => {
+        d.prepare("INSERT INTO things VALUES ('undone')").run()
+        throw new Error('no')
+      }),
+    ).toThrow('no')
+    db = store.data()
+    expect(rows('things')).toEqual([{ name: 'kept' }])
   })
 })

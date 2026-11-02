@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
+import * as scheduler from '../scheduler.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { applied, contentOf, editsOf, fingerprint, recordId, unchanged } from './duplicates.ts'
 import type { Content, ContactRecord, Edits, Where } from './duplicates.ts'
@@ -138,6 +139,6 @@ async function readAgain(places: Where[]) {
 /** Compares linked copies once now and then every minute. */
 export function start() {
   const tick = () => void syncLinks().catch((error) => log.warn('contacts: could not keep linked copies in sync', { error }))
-  setInterval(tick, EVERY).unref()
+  scheduler.every(EVERY, tick)
   tick()
 }

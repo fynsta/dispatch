@@ -24,6 +24,26 @@ export function every(ms: number, fn: () => void): Loop {
   return loop
 }
 
+/** Calls `fn` once after `ms`, unless stopped first; after that call the loop is no longer running. */
+export function after(ms: number, fn: () => void): Loop {
+  const timer = setTimeout(() => {
+    running.delete(loop)
+    fn()
+  }, ms)
+  timer.unref?.()
+  const loop: Loop = {
+    stop() {
+      clearTimeout(timer)
+      running.delete(loop)
+    },
+    get running() {
+      return running.has(loop)
+    },
+  }
+  running.add(loop)
+  return loop
+}
+
 /**
  * A loop where `fn` chooses the delay, e.g. reconnecting with growing waits: `fn(again, signal)` runs now, and
  * `again(ms)` schedules another run `ms` later. `stop` ends the loop and aborts `signal`, cancelling in-flight work such

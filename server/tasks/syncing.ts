@@ -1,13 +1,12 @@
 // Syncs task lists with account servers and Reminders: queued changes are sent first, then lists are fetched
 // (fetching.ts), on schedule or on demand.
 import * as log from '../log.ts'
-import * as scheduler from '../scheduler.ts'
-import { during } from '../stalls.ts'
+import { dueAgain, occasionally, rounds } from '../syncing.ts'
 import { LOCAL, data } from './db.ts'
 import { discover, refresh } from './fetching.ts'
 import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
-import { flush, onTold, sourcesWaiting, told } from './waiting.ts'
+import { flush, onWrite, sourcesWaiting, told } from './waiting.ts'
 
 // Lists are fetched every five minutes; the interval doubles after each failure, up to a day.
 const EVERY = 5 * 60_000
@@ -51,31 +50,17 @@ function watchReminders() {
 
 /** Every minute, sends queued changes then fetches each due list, one at a time; calls `onChange` when any list changed. */
 export function start(onChange: (renamed?: Record<string, string>) => void) {
-  onTold(onChange)
+  onWrite({ changed: onChange })
   if (timer?.running) return
-  let busy = false
-  let listed = 0
-  const round = async () => {
-    if (busy) return
-    busy = true
-    try {
-      let changed = false
-      for (const source of sourcesWaiting()) changed = (await flush(source)) || changed
-      if (Date.now() - listed > LONGEST / 4) (changed = await discover()), (listed = Date.now())
-      for (const list of (data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL) as Pick<ListRow, 'id' | 'checked' | 'failures'>[])) {
-        const wait = Math.min(EVERY * 2 ** list.failures, LONGEST)
-        if (!list.checked || Date.parse(list.checked) + wait <= Date.now()) changed = (await refresh(list.id)) || changed
-      }
-      if (changed) onChange()
-    } catch (error) {
-      log.warn('tasks: could not check', { error })
-    } finally {
-      busy = false
-    }
-  }
-  const marked = () => during('tasks', round)
-  marked()
-  timer = scheduler.every(60_000, marked)
+  const listAgain = occasionally(LONGEST / 4, () => discover())
+  timer = rounds('tasks', async () => {
+    let changed = false
+    for (const source of sourcesWaiting()) changed = (await flush(source)) || changed
+    changed = (await listAgain()) || changed
+    for (const list of (data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL) as Pick<ListRow, 'id' | 'checked' | 'failures'>[]))
+      if (dueAgain(list, EVERY, LONGEST)) changed = (await refresh(list.id)) || changed
+    if (changed) onChange()
+  })
   watchReminders()
 }
 

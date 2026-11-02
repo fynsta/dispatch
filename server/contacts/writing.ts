@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { settings, updateSettings } from '../settings.ts'
 import { isDown } from '../reach.ts'
 import { queue, standIn, standIns, standsIn } from '../queue.ts'
+import * as scheduler from '../scheduler.ts'
 import { phrase } from '../words.ts'
 
 // Window notifications and notices, supplied by the server's index (see onWrite).
@@ -58,7 +59,7 @@ export function wait(action: NewAction) {
 
 /** Starts the line once an action held back by `after` (a timestamp) is due; actions behind it keep waiting. */
 function startOnceDue({ after, line }: NewAction) {
-  if (after > Date.now()) setTimeout(() => lines.soon(line), after - Date.now() + 20).unref()
+  if (after > Date.now()) scheduler.after(after - Date.now() + 20, () => lines.soon(line))
 }
 
 /** Cancels waiting actions matching `which`, except one already running. Returns the cancelled ones. */

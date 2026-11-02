@@ -1,7 +1,8 @@
 // The queue every copy-first area does its changes through (queue.js), with what waits kept in memory and a server
 // that answers as each test has it.
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TRIES, queue, standIn, standIns, standsIn } from './queue.ts'
+import { TRIES, hookable, queue, standIn, standIns, standsIn, waitingTable } from './queue.ts'
 
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
 const busy = () => Object.assign(new Error('Too many simultaneous connections'), { serverResponseCode: 'UNAVAILABLE' })

@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto'
 import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import { queue, standIn, standsIn } from '../queue.ts'
+import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable } from '../queue.ts'
 import { phrase, t } from '../words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { meOf } from './davWriting.ts'
@@ -30,15 +30,15 @@ export type { Mail }
 export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal })
 export type Done = { uid: string | null; mail: Mail[] }
 
-// Callbacks for window updates, notices and guest mail, supplied by the server's startup (see onWrite).
-let hooks: { changed: import('../events.js').Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> } = { changed: () => {}, notice: () => {}, mailGuests: async () => {} }
+const written = hookable<{ changed: import('../events.js').Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
+const hooks = written.hooks
 
 /**
  * Sets the callbacks: `changed(event)` broadcasts a { type: 'calendar' } event (with `renamed`, { [stand-in occurrence
  * ID]: real ID }, once a stand-in's event exists), `notice(text, alert)` shows a notice and `mailGuests(account, mail)`
  * sends the guests' mail.
  */
-export const onWrite = (given: Partial<typeof hooks>) => (hooks = { ...hooks, ...given })
+export const onWrite = written.onWrite
 
 let refresh: (id: string, options: { queue: boolean }) => Promise<boolean> = async (): Promise<boolean> => false
 
@@ -222,9 +222,9 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
 
 // --- The queue
 
-const waitingFor = (id: string) => (data().prepare('SELECT * FROM waiting WHERE calendar = ? ORDER BY seq').all(id) as WaitingRow[])
+const waiting = waitingTable<Action, WaitingRow>(data, 'calendar')
 
-export const waitsIn = (id: string) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE calendar = ?').get(id))
+export const waitsIn = waiting.has
 
 // Promise callbacks for each queued action, by its seq.
 const promised: Map<number, { resolve: (done: Done) => void; reject: (error: unknown) => void }> = new Map()
@@ -244,11 +244,11 @@ const calendars = queue({
   name: 'calendars',
   // Read fresh when its turn comes, because earlier actions may have changed it.
   next(id: string): Entry | undefined {
-    const next = waitingFor(id)[0]
-    return next && { id: next.seq, calendar: id, action: JSON.parse(next.action) }
+    const next = waiting.first(id)
+    return next && { id: next.seq, calendar: id, action: next.action }
   },
-  lines: () => (data().prepare('SELECT calendar FROM waiting ORDER BY seq').all() as Pick<WaitingRow, 'calendar'>[]).map((w) => w.calendar),
-  drop: (seq: number) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq),
+  lines: waiting.lines,
+  drop: waiting.drop,
   apply: ({ calendar, action }: Entry) => replay(calendar, action),
   refuse({ id: seq, calendar, action }: Entry, error: Error) {
     promised.get(seq)?.reject(error)
@@ -256,7 +256,7 @@ const calendars = queue({
     fetchWhole(calendar)
     // Queued changes to an event this action would have created fail with it.
     const made = action.kind === 'create' ? action.href : action.made
-    if (made) for (const w of waitingFor(calendar).filter((w) => JSON.parse(w.action).resource?.href === made)) unwait(w.seq, error)
+    if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
   },
   async end(id: string, { done, refused, stopped }: import('../queue.ts').Ran<Entry>) {
     if (!done.length && !refused.length) return
@@ -296,7 +296,7 @@ const calendars = queue({
   words: {
     down: phrase('{owner} can’t be reached. Dispatch makes your changes to its calendar once it can.'),
     back: phrase('{owner} is back. What you changed in its calendar meanwhile is done.'),
-    refused: phrase('{account} would not do this: {refused}.'),
+    refused: REFUSED,
   },
 })
 
@@ -325,7 +325,7 @@ export const retry = (id: string) => (calendars.running(id) ? false : flush(id))
 
 /** Removes a queued action and rejects its promise with `error`. */
 function unwait(seq: number, error: unknown) {
-  data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq)
+  waiting.drop(seq)
   promised.get(seq)?.reject(error)
   promised.delete(seq)
 }
@@ -346,13 +346,12 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   // Later queued actions that reference a stand-in now reference the event that was made; those on the same resource get its new ETag.
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }
-  for (const w of waitingFor(id).slice(1)) {
-    const next: Action = JSON.parse(w.action)
+  for (const { seq, action: next } of waiting.of(id).slice(1)) {
     if (!next.resource) continue
     if (made && next.resource.href === made.from && made.to?.href) next.resource = { ...next.resource, href: made.to.href, ...(made.to.uid && { uid: made.to.uid }), etag: made.to.etag ?? null }
     else if (resource && next.resource.href === resource.href) next.resource = { ...next.resource, etag: result?.etag ?? null }
     else continue
-    data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(next), w.seq)
+    waiting.set(seq, next)
   }
   // The change stands even if the mail fails; the user gets a notice.
   try {
@@ -375,7 +374,4 @@ function madeIn(calendarId: string, made: Written | null | undefined): Pick<Occu
   return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }
 
-const describeAction = (action: Action) => {
-  const label = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), respond: phrase('Answer “{title}”') }[action.kind]
-  return t(label, { title: action.title || t('Untitled event') })
-}
+const describeAction = (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”') }[action.kind], { title: action.title || t('Untitled event') })
