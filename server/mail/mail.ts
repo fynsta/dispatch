@@ -4,7 +4,7 @@ import * as reach from '../reach.ts'
 import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
-import { about, clients, connection, disconnect, imap, inMailbox, opened, pack } from './imap.ts'
+import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened, pack, withConnection } from './imap.ts'
 import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
 import { isRobot } from './addresses.ts'
 export type MailAccount = import('./imap.ts').MailAccount
@@ -281,11 +281,10 @@ export function arrivedSince(account: MailAccount, uidvalidity: string | null | 
  * `folder` and, as `shown`, the folder inside it that received the most mail.
  */
 export async function importInto(account: MailAccount, path: string, messages: AsyncIterable<import('./mailfiles.ts').FileMessage>, { onProgress, name }: { onProgress?: (imported: number) => void; name?: string } = {}) {
-  const client = await connection(account)
   const counts = { imported: 0, skipped: 0, failed: 0 }
   const into: Map<string, number> = new Map() // folder → number of messages imported
   let archive: string | undefined
-  try {
+  await withConnection(account, async (client) => {
     const list = await client.list()
     const there = new Set(list.map((f) => f.path))
     const delimiter = list.find((f) => f.path === path)?.delimiter ?? list.find((f) => f.delimiter)?.delimiter ?? '/'
@@ -349,9 +348,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
         log.warn('import: a message was refused', { ...about(account), error })
       }
     }
-  } finally {
-    await client.logout().catch(() => {})
-  }
+  })
   // The created folders appear once the folder list is fetched again.
   if (archive) await folders(account).catch((error) => log.warn('import: could not list the folders again', { ...about(account), error }))
   log.info('import: done', { ...about(account), ...counts, archive: Boolean(archive) })
@@ -754,7 +751,7 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
       // this connection re-enters IDLE immediately, after opening the inbox and after fetching new messages.
       const live = await connection(account, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
       client = live
-      if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
+      if (watchers.get(account.id) !== watcher) return logOut(client)
       watcher.client = client
       client.on('close', () => retry())
       client.on('expunge', () => onChange?.(account))
@@ -799,7 +796,7 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
     } catch (error) {
       // A connection that couldn't open the inbox is closed rather than left for the server to count against the account.
       client?.removeAllListeners('close')
-      client?.logout().catch(() => {})
+      logOut(client)
       retry(error)
     }
   }
@@ -811,7 +808,7 @@ export async function closeAll() {
   const shared = [...clients.values()]
   clients.clear()
   for (const id of [...watchers.keys()]) unwatch(id)
-  await Promise.all(shared.map((pending) => pending.then((client) => client.logout()).catch(() => {})))
+  await Promise.all(shared.map((pending) => pending.then(logOut, () => {})))
 }
 
 /**
@@ -838,5 +835,5 @@ function unwatch(id: string) {
   if (!watcher) return
   watchers.delete(id)
   clearTimeout(watcher.timer)
-  watcher.client?.logout().catch(() => {})
+  logOut(watcher.client)
 }

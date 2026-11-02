@@ -13,7 +13,7 @@ import { previewOf } from './preview.ts'
 import * as reach from '../reach.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../words.ts'
-import { connection, inMailbox, pack } from './imap.ts'
+import { connection, inMailbox, logOut, pack } from './imap.ts'
 
 export type MailAccount = import('./imap.ts').MailAccount
 
@@ -460,6 +460,6 @@ export async function* sources(account: MailAccount, path: string, uids?: number
       lock.release()
     }
   } finally {
-    await client.logout().catch(() => {})
+    await logOut(client)
   }
 }

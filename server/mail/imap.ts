@@ -96,11 +96,26 @@ export async function disconnect(id: string) {
   const client = await clients.get(id)?.catch(() => null)
   clients.delete(id)
   crowded.delete(id)
-  await client?.logout().catch(() => {})
+  await logOut(client)
 }
 
 /** The mailbox currently selected on `client`. */
 export const opened = (client: ImapFlow) => (client.mailbox as import('imapflow').MailboxObject)
+
+/** Logs a connection out, as one already gone needs nothing more. */
+export const logOut = (client: ImapFlow | null | undefined) => client?.logout().catch(() => {})
+
+/**
+ * Does `work` over a connection of its own (see connection), logged out once it is done.
+ */
+export async function withConnection<T>(account: MailAccount, work: (client: ImapFlow) => Promise<T>) {
+  const client = await connection(account)
+  try {
+    return await work(client)
+  } finally {
+    await logOut(client)
+  }
+}
 
 export async function inMailbox<T>(account: MailAccount, path: string, work: (client: ImapFlow) => Promise<T>) {
   const client = await imap(account)

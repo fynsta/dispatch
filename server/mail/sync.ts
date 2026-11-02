@@ -1,6 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
+import { logOut } from './imap.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
@@ -106,7 +107,7 @@ export async function stop(id: string) {
   // A sync in progress fails at its next step; once this resolves it has released the account's mail.
   await syncer?.queue.catch(() => {})
   const client = await syncer?.client?.catch(() => null)
-  await client?.logout().catch(() => {})
+  await logOut(client)
 }
 
 /** Syncs every cached folder of an account, starting with the ones the list opens first. */
@@ -150,7 +151,7 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
       // The next sync reconnects; this connection is closed rather than abandoned, since the server counts it until it times out.
       const was = syncer.client
       syncer.client = null
-      was?.then((client) => client.logout()).catch(() => {})
+      was?.then(logOut, () => {})
       return 0
     } finally {
       syncer.touched?.stop()
@@ -173,7 +174,7 @@ function letGo(syncer: Syncer) {
   if (syncer.waiting.size) return
   const was = syncer.client
   syncer.client = null
-  was?.then((client) => client.logout()).catch(() => {})
+  was?.then(logOut, () => {})
 }
 
 /** The cutoff from which text, HTML and inline images are stored: Settings → Advanced's days (0 for all), else KEPT_DAYS. */

@@ -4,6 +4,7 @@ import * as cache from './cache.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders } from './folders.ts'
+import { logOut } from './imap.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
@@ -682,7 +683,7 @@ function validities(account: Account) {
       }
     },
     async close() {
-      if (client) await (await client.catch(() => null))?.logout().catch(() => {})
+      if (client) await logOut(await client.catch(() => null))
     },
   }
 }
