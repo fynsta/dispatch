@@ -4,12 +4,17 @@ import { inert, misfit } from './shared.ts'
 
 /** Routes for feeds: following, folders, OPML, icons and fetching. */
 export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: import('./shared.ts').Context) {
+  // What the windows read again: the sidebar's feeds and folders, or the lists and counts of items. A feed in another folder or a folder's new name changes both, the counts by folder.
+  const tellFolders = () => broadcast({ type: 'folders', accountId: FEEDS })
+  const tellItems = () => broadcast({ type: 'mail', accountId: FEEDS })
+  const tellBoth = () => (tellFolders(), tellItems())
+
   // The followed feeds (feeds.ts), and following a new one by the feed's address or a page that links to it.
   app.get('/api/feeds', (req, res) => res.json(feeds.list()))
 
   app.post('/api/feeds', async (req, res) => {
     const feed = await feeds.subscribe(req.body.url)
-    broadcast({ type: 'mail', accountId: FEEDS })
+    tellBoth()
     res.json(feed)
   })
 
@@ -18,22 +23,38 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
     if (req.body.title !== undefined) feeds.rename(req.params.id, req.body.title)
     if (req.body.folder !== undefined) feeds.moveToFolder(req.params.id, req.body.folder)
     if ('articles' in req.body) feeds.setArticles(req.params.id, Boolean(req.body.articles))
+    if (req.body.folder !== undefined) tellBoth()
+    else tellFolders()
     res.json(feeds.list().find((feed) => feed.id === req.params.id) ?? {})
   })
 
   // Feed folders, created, renamed and deleted by name from the sidebar; deleting one leaves its feeds in no folder.
-  app.post('/api/feeds/folders', (req, res) => res.json({ name: feeds.addFolder(req.body.name) }))
-  app.post('/api/feeds/folders/rename', (req, res) => res.json({ name: feeds.renameFolder(String(req.body.from ?? ''), req.body.name) }))
+  app.post('/api/feeds/folders', (req, res) => {
+    const name = feeds.addFolder(req.body.name)
+    tellFolders()
+    res.json({ name })
+  })
+  app.post('/api/feeds/folders/rename', (req, res) => {
+    const name = feeds.renameFolder(String(req.body.from ?? ''), req.body.name)
+    tellBoth()
+    res.json({ name })
+  })
   app.post('/api/feeds/folders/delete', (req, res) => {
     feeds.deleteFolder(String(req.body.name ?? ''))
+    tellBoth()
     res.json({ ok: true })
   })
 
   // Marks everything a feed folder shows as read; returns the items so it can be undone.
-  app.post('/api/feeds/read', (req, res) => res.json({ uids: feeds.markRead(String(req.body.path ?? 'INBOX')) }))
+  app.post('/api/feeds/read', (req, res) => {
+    const uids = feeds.markRead(String(req.body.path ?? 'INBOX'))
+    tellItems()
+    res.json({ uids })
+  })
 
   app.delete('/api/feeds/:id', (req, res) => {
     feeds.unsubscribe(req.params.id)
+    tellBoth()
     res.json({})
   })
 
@@ -44,7 +65,7 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
 
   app.post('/api/feeds/opml', async (req, res) => {
     const result = await feeds.importOpml(String(req.body.text ?? ''))
-    if (result.added) broadcast({ type: 'mail', accountId: FEEDS })
+    if (result.added) tellBoth()
     res.json(result)
   })
 
@@ -65,6 +86,7 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
     const ids = req.body.id ? [req.body.id] : feeds.list().map((feed) => feed.id)
     let shown = 0
     for (const id of ids) shown += await feeds.refresh(id)
+    if (shown) tellItems()
     res.json({ new: shown })
   })
 }

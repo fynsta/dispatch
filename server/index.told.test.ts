@@ -9,7 +9,7 @@ import * as calendars from './calendar/calendars.ts'
 import { doer, settled as peopleSettled } from './contacts/writing.ts'
 import * as kept from './mail/kept.ts'
 
-const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts']
+const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts', 'routes/feeds.ts', 'routes/accounts.ts']
 
 // No account or address book is asked to block, save or keep a group: what they do there is tested with their modules.
 for (const kind of ['block', 'unblock', 'save', 'edit', 'group', 'members', 'label']) doer(kind, { where: () => '', run: async () => 'made', refused: () => {} })
@@ -54,6 +54,10 @@ const QUIET = {
   'POST /api/tasks/reminders/privacy': 'opens System Settings',
   'POST /api/maps': 'opens a map',
   'POST /api/accounts/:id/tasks': 'tells `tasks` once the account’s lists are found (showTasks in index.js)',
+  'POST /api/feeds/refresh': 'tells `mail` when the fetch brought new items, as each round of fetches does',
+  'POST /api/discover': 'only reads',
+  'POST /api/accounts/:id/shared': 'tells `accounts` once the shared mailbox is added (onAccountsChanged in shared.ts)',
+  'POST /api/oauth': 'opens the browser to sign in; the account tells `accounts` once it is signed in',
   'POST /api/tasks/refresh': 'tells `tasks` when the fetch brought a change, as each round of fetches does',
 }
 
@@ -62,7 +66,8 @@ const HOUR = 3600_000
 const soon = new Date(Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR)
 const stamp = (at) => at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(new Date(+soon + HOUR))}`, 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
-const feed = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/calendar' }).end(lunch))
+const rss = '<rss version="2.0"><channel><title>News</title><item><title>One</title><guid>1</guid><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>'
+const feed = createServer((req, res) => (req.url === '/rss.xml' ? res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(rss) : res.writeHead(200, { 'content-type': 'text/calendar' }).end(lunch)))
 beforeAll(() => new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve)))
 afterAll(() => feed.close())
 const walk = lunch.replace('UID:lunch', 'UID:walk').replace(/\r\nORGANIZER.*\r\nATTENDEE.*/, '')
@@ -166,8 +171,22 @@ const TELLS = {
   'PATCH /api/tasks/lists/:id': () => [{ hidden: true }, 'tasks', 'tasks/lists/local'],
   'POST /api/tasks/lists': () => [{ name: 'Errands' }, 'tasks'],
   'DELETE /api/tasks/lists/:id': async () => [undefined, 'tasks', `tasks/lists/${(await api('tasks/lists', { name: 'Errands' })).body.id}`],
+  'POST /api/feeds': () => [{ url: `http://127.0.0.1:${feed.address().port}/rss.xml` }, 'folders'],
+  'PATCH /api/feeds/:id': async () => [{ folder: 'News' }, 'folders', `feeds/${await followed()}`],
+  'DELETE /api/feeds/:id': async () => [undefined, 'folders', `feeds/${await followed()}`],
+  'POST /api/feeds/folders': () => [{ name: 'News' }, 'folders'],
+  'POST /api/feeds/folders/rename': async () => (await api('feeds/folders', { name: 'News' }), [{ from: 'News', name: 'Reading' }, 'folders']),
+  'POST /api/feeds/folders/delete': async () => (await api('feeds/folders', { name: 'News' }), [{ name: 'News' }, 'folders']),
+  'POST /api/feeds/read': () => [{ path: 'INBOX' }, 'mail'],
+  'POST /api/feeds/opml': () => [{ text: `<opml version="2.0"><body><outline type="rss" text="Notes" xmlUrl="http://127.0.0.1:${feed.address().port}/rss.xml"/></body></opml>` }, 'folders'],
+  'POST /api/accounts': () => [{ email: 'new@example.com', password: 'secret', imap: { host: 'imap.example.com', port: 993, secure: true }, smtp: { host: 'smtp.example.com', port: 465, secure: true } }, 'accounts'],
+  'PATCH /api/accounts/:id': () => [{ label: 'Work' }, 'accounts', `accounts/${one.id}`],
+  'DELETE /api/accounts/:id': () => [undefined, 'accounts', `accounts/${one.id}`],
   'POST /api/tasks/order': async () => [{ ids: [await localTask()] }, 'tasks'],
 }
+
+/** A feed followed, by its ID. */
+const followed = async () => (await api('feeds', { url: `http://127.0.0.1:${feed.address().port}/rss.xml` })).body.id
 
 /** A task on this Mac, by its ID. */
 const localTask = async () => (await api('tasks', { list: 'local', title: 'Book the room' })).body.id

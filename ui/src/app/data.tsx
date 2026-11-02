@@ -175,15 +175,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
         notify(t('Sent on behalf of {mailbox}; its copy is in your own Sent.', { mailbox: a.email }), false, 9000)
   }, [accounts])
 
-  const refreshAccounts = useCallback(async () => {
-    try {
-      setAccounts(await call('GET /api/accounts'))
-      await refreshFolders()
-    } catch (e) {
-      // Nothing else will show, so hide the splash to reveal the error.
-      hideSplash()
-      notify((e as Error).message)
-    }
+  // A request while one is under way shares it: the event for a change and the window's own refresh after it come together.
+  const refreshingAccounts = useRef<Promise<void> | null>(null)
+  const refreshAccounts = useCallback(() => {
+    refreshingAccounts.current ??= (async () => {
+      try {
+        setAccounts(await call('GET /api/accounts'))
+        await refreshFolders()
+      } catch (e) {
+        // Nothing else will show, so hide the splash to reveal the error.
+        hideSplash()
+        notify((e as Error).message)
+      }
+    })().finally(() => (refreshingAccounts.current = null))
+    return refreshingAccounts.current
   }, [notify, refreshFolders])
 
   // Send-from addresses per account. For Gmail they come from the server along with Gmail's signatures, which

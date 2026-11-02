@@ -14,6 +14,8 @@ export type MailAccount = import('../mail/imap.ts').MailAccount
 
 /** Routes for accounts: adding, changing and removing them, server discovery, and signing in to Google and Microsoft. */
 export function accountsRoutes(app: import('../api/accounts.js').App, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }: import('./shared.ts').Context) {
+  const accountsChanged = () => broadcast({ type: 'accounts' })
+
   // The UI re-requests the accounts after every change; this is when a newly added account starts being watched.
   app.get('/api/accounts', (req, res) => {
     watchAll()
@@ -54,6 +56,7 @@ export function accountsRoutes(app: import('../api/accounts.js').App, { broadcas
     mailbox.forget(saved.id)
     synced.delete(saved.id)
     log.info('accounts: added', servers(saved))
+    accountsChanged()
     res.json(shown(saved))
   })
 
@@ -61,11 +64,12 @@ export function accountsRoutes(app: import('../api/accounts.js').App, { broadcas
   app.patch('/api/accounts/:id', (req, res) => {
     const account = updateAccount(req.params.id, req.body)
     log.info('accounts: changed', { account: account.id })
+    accountsChanged()
     res.json(shown(account))
   })
 
   // A shared mailbox's account changes on its own when sending from it is refused or works again; the UI re-requests it.
-  onAccountsChanged(() => broadcast({ type: 'accounts' }))
+  onAccountsChanged(accountsChanged)
 
   // Adds a Microsoft shared mailbox, opened through this account, as an account of its own (shared.ts).
   app.post('/api/accounts/:id/shared', async (req, res) => {
@@ -84,7 +88,7 @@ export function accountsRoutes(app: import('../api/accounts.js').App, { broadcas
   app.delete('/api/accounts/:id', (req, res) => {
     getAccount(req.params.id)
     forgetAccount(req.params.id).catch((error) => log.warn('accounts: could not drop all of an account removed', { account: req.params.id, error }))
-    broadcast({ type: 'accounts' })
+    accountsChanged()
     res.json({})
   })
 
