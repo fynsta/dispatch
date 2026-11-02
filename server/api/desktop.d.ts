@@ -55,8 +55,12 @@ export type Unread = {
   replies: Record<string, DraftReply[]>
   feeds: Record<string, number>
 }
-/** A message as Shortcuts' actions give it: `link` the dispatch: link that opens its conversation, `account` its account's address. */
+/**
+ * A message as Shortcuts' actions give it: `link` the dispatch: link that opens its conversation, `account` its account's
+ * address, `id` what /api/message is asked for it by (the command line's `show`).
+ */
 export type ShortcutsMessage = {
+  id: string
   link: string
   subject: string
   from: string

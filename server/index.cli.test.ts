@@ -1,0 +1,150 @@
+// The `dispatch` command line (cli.ts) against the backend over HTTP, as it asks it: what it prints, and what it changes.
+import { mail, smtp, api, base, token, account, summary } from '../test/backend.ts'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'node:http'
+import { simpleParser } from 'mailparser'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { dueOf, parse, run } from './cli.ts'
+import * as calendars from './calendar/calendars.ts'
+
+const folder = mkdtempSync(join(tmpdir(), 'dispatch-cli-'))
+afterAll(() => rmSync(folder, { recursive: true, force: true }))
+
+/** Runs the command as the terminal would, with the app's own cli.json or the environment, and gives what it printed. */
+async function dispatch(args: string[], { stdin = '', env = { DISPATCH_URL: base, DISPATCH_TOKEN: token } as Record<string, string | undefined> } = {}) {
+  let out = ''
+  let err = ''
+  const code = await run(args, { out: (t) => (out += t), err: (t) => (err += t), stdin: async () => stdin, env, now: () => new Date('2026-10-22T09:00:00') })
+  return { code, out, err }
+}
+
+const found = (uid: number, date: string, fields = {}) => ({
+  ...summary('me@example.com', uid, date),
+  messageId: `<m${uid}@example.com>`,
+  from: { name: 'Anna', address: 'anna@example.com' },
+  to: [{ name: '', address: 'me@example.com' }],
+  subject: `Message ${uid}`,
+  snippet: 'Hello',
+  seen: false,
+  starred: false,
+  ...fields,
+})
+
+describe('reading', () => {
+  it('counts what is unread and lists the newest', async () => {
+    account('me@example.com')
+    mail.search.mockResolvedValue([found(1, '2026-10-21T10:00:00.000Z')])
+    const { code, out } = await dispatch(['unread'])
+    expect(code).toBe(0)
+    expect(out.split('\n')[0]).toMatch(/^\d+ unread$/)
+    expect(out).toContain('Message 1')
+    expect(out).toContain('me@example.com:INBOX:1')
+    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread', [], undefined)
+  })
+
+  it('searches, for people and for scripts', async () => {
+    account('me@example.com')
+    mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { seen: true })])
+    const plain = await dispatch(['search', 'from:anna', 'budget'])
+    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'from:anna budget', [], undefined)
+    expect(plain.out).toMatch(/^ {2}10:00 {3}Anna +Message 2 +me@example.com:INBOX:2\n$/)
+    const json = JSON.parse((await dispatch(['search', 'anna', '--json'])).out)
+    expect(json).toEqual([expect.objectContaining({ id: 'me@example.com:INBOX:2', subject: 'Message 2', unread: false })])
+  })
+
+  it('shows a message as plain text without marking it read', async () => {
+    const one = account('me@example.com')
+    mail.message.mockResolvedValue(await simpleParser(['From: Anna <anna@example.com>', 'To: me@example.com', 'Subject: Plan', 'Date: Thu, 22 Oct 2026 08:00:00 +0000', 'Message-ID: <p@x>', '', 'See you at ten.', ''].join('\r\n')))
+    const { code, out } = await dispatch(['show', `${one.id}:INBOX:7`])
+    expect(code).toBe(0)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', expect.objectContaining({ peek: true }))
+    expect(out).toContain('From: Anna <anna@example.com>')
+    expect(out).toContain('Subject: Plan')
+    expect(out).toMatch(/\n\nSee you at ten\.\n$/)
+  })
+
+  describe('the agenda', () => {
+    // A site with a calendar of a meeting at ten on the 22nd, and an all-day event on the 23rd.
+    const site = createServer((req, res) =>
+      res.writeHead(200, { 'content-type': 'text/calendar' }).end(
+        ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', 'DTSTART:20261022T080000Z', 'DTEND:20261022T090000Z', 'SUMMARY:Planning', 'LOCATION:Room 4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:offsite', 'DTSTART;VALUE=DATE:20261023', 'DTEND;VALUE=DATE:20261024', 'SUMMARY:Offsite', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+      ),
+    )
+    beforeAll(() => new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve)))
+    afterAll(() => void site.close())
+    beforeEach(() => calendars.close())
+
+    it('lists the events of the days asked for', async () => {
+      await api('calendars', { url: `http://127.0.0.1:${(site.address() as { port: number }).port}/team.ics` })
+      expect((await dispatch(['agenda'])).out).toBe('  10:00–11:00  Planning  · Room 4\n')
+      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n\nSat 24 Oct\n')
+      expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite'])
+    })
+  })
+})
+
+describe('changing', () => {
+  it('adds a task', async () => {
+    const { code, out } = await dispatch(['task', 'add', 'Call', 'Anna', '--due', 'tomorrow'])
+    expect(code).toBe(0)
+    expect(out).toBe('Added: Call Anna (due 2026-10-23)\n')
+  })
+
+  it('sends at once with --now, from the account named, with its files', async () => {
+    const one = account('one@example.com', { label: 'Work' })
+    account('two@example.com')
+    const file = join(folder, 'notes.txt')
+    writeFileSync(file, 'hello')
+    smtp.send.mockResolvedValue({ messageId: '<sent@example.com>' })
+    const { code, out } = await dispatch(['send', '--to', 'a@example.com,b@example.com', '--subject', 'Hi', '--account', 'work', '--attach', file, '--now'], { stdin: 'From the terminal' })
+    expect(code).toBe(0)
+    expect(out).toBe('Sent.\n')
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.objectContaining({ to: 'a@example.com, b@example.com', subject: 'Hi', text: 'From the terminal', attachments: [expect.objectContaining({ filename: 'notes.txt', contentType: 'text/plain', size: 5 })] }))
+  })
+
+  it('asks for what a message lacks', async () => {
+    account('me@example.com')
+    const { code, err } = await dispatch(['send', '--subject', 'Hi', '--body', 'x'])
+    expect(code).toBe(2)
+    expect(err).toBe('dispatch: A message needs --to and --subject.\n')
+    expect((await dispatch(['send', '--to', 'a@example.com', '--subject', 'Hi'])).err).toContain('--body, or on stdin')
+  })
+})
+
+describe('reaching Dispatch', () => {
+  it('reads the app’s cli.json, and says when nobody answers or the token is wrong', async () => {
+    writeFileSync(join(folder, 'cli.json'), JSON.stringify({ url: base, token: 'wrong' }))
+    const env = { DISPATCH_DATA: folder }
+    expect(await dispatch(['agenda'], { env })).toMatchObject({ code: 3, err: expect.stringContaining('did not take the token') })
+    writeFileSync(join(folder, 'cli.json'), JSON.stringify({ url: 'http://127.0.0.1:9', token }))
+    expect(await dispatch(['agenda'], { env })).toMatchObject({ code: 3, err: expect.stringContaining("didn't answer") })
+    rmSync(join(folder, 'cli.json'))
+    expect(await dispatch(['agenda'], { env })).toMatchObject({ code: 3, err: expect.stringContaining("isn't running") })
+  })
+
+  it('exits 1 for what the server refuses, 2 for misuse', async () => {
+    account('me@example.com')
+    expect(await dispatch(['show', 'nonsense'])).toMatchObject({ code: 2 })
+    expect(await dispatch(['frobnicate'])).toMatchObject({ code: 2 })
+    expect(await dispatch(['unread', '--account', 'nobody'])).toMatchObject({ code: 1, err: 'dispatch: Dispatch has no account named nobody.\n' })
+  })
+})
+
+describe('arguments', () => {
+  it('splits options, which repeat, from the words', () => {
+    const { flags, rest } = parse(['send', '--to=a@b.c', '--attach', 'x', '--attach', 'y', '--now', 'word'])
+    expect(rest).toEqual(['send', 'word'])
+    expect(flags.get('attach')).toEqual(['x', 'y'])
+    expect(flags.get('now')).toEqual(['true'])
+  })
+
+  it('reads a due day or time', () => {
+    const now = new Date('2026-10-22T09:00:00')
+    expect(dueOf('today', now)).toBe('2026-10-22')
+    expect(dueOf('2026-12-24', now)).toBe('2026-12-24')
+    expect(dueOf('2026-12-24T09:30', now)).toBe(new Date('2026-12-24T09:30').toISOString())
+    expect(() => dueOf('soon', now)).toThrow('--due is a day')
+  })
+})

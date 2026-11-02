@@ -29,6 +29,7 @@ export function messageOf(summary: Summary, account: Account) {
   if (!summary.messageId) return null
   const from: Partial<Summary['from']> = summary.from ?? {}
   return {
+    id: summary.id,
     link: linkOf(summary.messageId, account.email),
     subject: summary.subject ?? '',
     from: from.name || from.address || '',

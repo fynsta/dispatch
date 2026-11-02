@@ -67,6 +67,7 @@ describe('Shortcuts', () => {
     expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna', [], undefined)
     expect(body.messages.map((m) => m.subject)).toEqual(['Message 2', 'Message 1'])
     expect(body.messages[0]).toEqual({
+      id: 'me@example.com:INBOX:2',
       link: 'dispatch://message?id=%3Cm2%40example.com%3E&account=me%40example.com',
       subject: 'Message 2',
       from: 'Anna',
