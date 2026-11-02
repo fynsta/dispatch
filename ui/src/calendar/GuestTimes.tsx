@@ -11,7 +11,8 @@ const HALF_HOUR = HOUR / 2
 const FIRST = 8
 const LAST = 19
 
-type Row = { key: string; name: string; spans: (Span & { allDay?: boolean })[] | null }
+// `spans` null where their calendar can't be seen, undefined for a guest just added, until the answer for them comes.
+type Row = { key: string; name: string; spans: (Span & { allDay?: boolean })[] | null | undefined }
 
 const overlaps = (spans: Span[], from: number, to: number) => spans.some((s) => msOf(s.start) < to && msOf(s.end) > from)
 
@@ -80,10 +81,10 @@ export function GuestTimes({
 
   const rows: Row[] = [
     { key: 'you', name: t('You'), spans: found.you },
-    ...guests.map((g) => ({ key: g.address, name: displayName(g), spans: found.guests[g.address] ?? null })),
+    ...guests.map((g) => ({ key: g.address, name: displayName(g), spans: found.guests[g.address] })),
   ]
   const busy = rows.filter((r) => r.spans && overlaps(r.spans, from, to))
-  const unknown = rows.filter((r) => !r.spans)
+  const unknown = rows.filter((r) => r.spans === null)
   const next = found.free.find((f) => msOf(f.start) > from)
   const hour = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   const hours = Array.from({ length: Math.floor((last - first) / 2) + 1 }, (_, i) => first + i * 2).filter((h) => h < last)
@@ -112,7 +113,12 @@ export function GuestTimes({
             <span key={`${row.key}-name`} className="guest-times-name" title={row.key === 'you' ? undefined : row.key}>
               {row.name}
             </span>,
-            <div key={row.key} className={row.spans ? 'guest-times-track' : 'guest-times-track guest-times-unknown'} onClick={moveTo}>
+            <div
+              key={row.key}
+              className={row.spans === null ? 'guest-times-track guest-times-unknown' : row.spans ? 'guest-times-track' : 'guest-times-track guest-times-loading'}
+              aria-busy={row.spans === undefined || undefined}
+              onClick={moveTo}
+            >
               {row.spans?.map((s) => (
                 <span
                   key={`${s.start} ${s.end}`}
@@ -120,7 +126,7 @@ export function GuestTimes({
                   style={{ left: at(msOf(s.start)), width: width(msOf(s.start), msOf(s.end)) }}
                 />
               ))}
-              {!row.spans && <span className="guest-times-unseen">{t('Calendar not shared')}</span>}
+              {row.spans === null && <span className="guest-times-unseen">{t('Calendar not shared')}</span>}
               <span className={clash ? 'guest-times-event guest-times-clash' : 'guest-times-event'} style={{ left: at(from), width: width(from, to) }} />
             </div>,
           ]

@@ -41,6 +41,21 @@ describe('GuestTimes', () => {
     expect(onMove).toHaveBeenCalledWith(at(14))
   })
 
+  it('shows a guest just added as loading, not unshared, while it asks for their calendar', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    server.on('POST free-busy', ({ body }) => ({ ...week, you: [], guests: Object.fromEntries(body.guests.map((g: string) => [g, []])), free: [] }))
+    const props = { calendar: 'g1:mine', account: me, start: at(10), end: at(11), onMove: vi.fn() }
+    const { rerender } = render(<GuestTimes {...props} guests={[anna]} />)
+    expect(await screen.findByRole('status')).toHaveTextContent('Everyone is free then.')
+    rerender(<GuestTimes {...props} guests={[anna, ben]} />)
+    expect(screen.queryByText('Calendar not shared')).toBeNull()
+    expect(document.querySelectorAll('.guest-times-track[aria-busy="true"]')).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent('Everyone is free then.')
+    await waitFor(() => expect(document.querySelectorAll('.guest-times-track[aria-busy]')).toHaveLength(0))
+    expect(server.requests('POST free-busy')).toHaveLength(2)
+    expect(screen.queryByText('Calendar not shared')).toBeNull()
+  })
+
   it('shows nothing when no guest’s calendar can be seen', async () => {
     const { server } = show({ ...week, you: [{ ...span(at(9), at(10)), allDay: false }], guests: { [anna.address]: null, [ben.address]: null }, free: [span(at(14), at(15))] })
     await waitFor(() => expect(server.requests('POST free-busy')).toHaveLength(1))
