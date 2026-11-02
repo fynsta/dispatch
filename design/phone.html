@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
-  A static mockup of Dispatch on the phone, five screens side by side at an iPhone's 390×844 points.
-  Thumb-first rather than key-first: the splits as tabs, a swipe right for Done, actions along the bottom,
-  ⌘K as the bar at the bottom, snooze as a sheet, dictation as a strip above the keyboard's place.
+  A static mockup of Dispatch on the phone, its screens side by side at an Android phone's 412×915 dp (a Pixel's), and
+  under them a table giving every part of the reference its place. The Mac's shape, thumb-first: the rail as the bar at
+  the bottom, the section's sidebar as ☰, ⌘K as the search bar at the top, a right-click as a long press or ⋮. Android's
+  own: the back arrow (and the back gesture), sheets without Cancel, a floating button for what's new, the gesture bar.
   The plan, with what it would take, is in PLANS.md under "Dispatch on the phone".
   Open it from the repository after `npm install`; nothing in it loads from the web.
   It doesn't use styles.css, which is made for the Mac's window; the colors are its tokens, copied.
@@ -27,9 +28,26 @@
         --faint: #616c74;
         --accent: #245acb;
         --accent-ring: rgba(36, 90, 203, 0.18);
+        --accent-fg: #ffffff;
         --done: #1f7a4d;
         --font: 'DM Sans Variable', -apple-system, sans-serif;
         --font-display: 'Manrope Variable', 'DM Sans Variable', sans-serif;
+      }
+
+      .phone.dark {
+        --bg: #12171b;
+        --sidebar: #192025;
+        --chip: #232b32;
+        --selected: #1d2c45;
+        --line: #283038;
+        --scrim: rgba(5, 8, 10, 0.55);
+        --fg: #e6ebee;
+        --muted: #a3aeb5;
+        --faint: #8e99a0;
+        --accent: #8cadf8;
+        --accent-ring: rgba(140, 173, 248, 0.28);
+        --accent-fg: #0d1520;
+        color: var(--fg);
       }
 
       * { box-sizing: border-box; }
@@ -49,25 +67,30 @@
 
       .screens { display: flex; flex-wrap: wrap; gap: 48px; }
       figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
-      figcaption { font-weight: 600; color: var(--muted); text-align: center; }
+      figcaption { max-width: 412px; font-weight: 600; color: var(--muted); text-align: center; }
 
       .phone {
         position: relative;
-        width: 390px;
-        height: 844px;
+        width: 412px;
+        height: 915px;
         overflow: hidden;
-        border-radius: 44px;
+        border-radius: 36px;
         background: var(--bg);
-        box-shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 0 0 10px #192127;
+        box-shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 0 0 9px #192127;
         display: flex;
         flex-direction: column;
       }
+
+      /* The camera's hole and the gesture bar, over every screen. */
+      .phone::before, .phone::after { content: ''; position: absolute; left: 50%; z-index: 2; transform: translateX(-50%); border-radius: 999px; }
+      .phone::before { top: 14px; width: 14px; height: 14px; background: #0b0f12; }
+      .phone::after { bottom: 8px; width: 108px; height: 4px; background: var(--fg); opacity: 0.35; }
+      .phone.lock::after { background: #fff; }
 
       /* ——— What screens share. ——— */
 
       .top { padding: 54px 12px 6px; display: flex; align-items: center; justify-content: space-between; }
       .icon { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-      .back { height: 44px; display: flex; align-items: center; color: var(--accent); font-size: 16px; }
       .title { margin: 0; font: 800 34px/1.1 var(--font-display); letter-spacing: -0.035em; }
       .subject { margin: 0; font: 700 24px/1.2 var(--font-display); letter-spacing: -0.03em; }
       .avatar {
@@ -92,7 +115,7 @@
       }
       .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
       .pill-button {
-        height: 44px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: #fff;
+        height: 44px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: var(--accent-fg);
         display: inline-flex; align-items: center; gap: 6px; font-weight: 600;
       }
       .bottom {
@@ -104,15 +127,6 @@
 
       .inbox-head { padding: 62px 20px 8px; display: flex; flex-direction: column; gap: 14px; }
       .inbox-head .bar { display: flex; align-items: center; justify-content: space-between; }
-      .accounts { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-      .accounts::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
-      .splits { display: flex; gap: 6px; overflow: hidden; }
-      .splits button {
-        height: 32px; padding: 0 14px; border-radius: 999px; background: var(--chip); color: var(--muted);
-        display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px;
-      }
-      .splits button[aria-selected='true'] { background: var(--fg); color: #fff; font-weight: 500; }
-      .splits small { font-size: 12px; opacity: 0.75; }
       .row { display: flex; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
       .row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
       .row .from { display: flex; align-items: baseline; gap: 8px; }
@@ -124,7 +138,7 @@
         position: absolute; inset: 0; background: var(--done); color: #fff;
         display: flex; align-items: center; gap: 8px; padding-left: 24px; font-weight: 600; font-size: 14px;
       }
-      .swiped .row { position: absolute; inset: 0 auto 0 112px; width: 390px; border: 0; box-shadow: -8px 0 24px rgba(25, 33, 39, 0.12); }
+      .swiped .row { position: absolute; inset: 0 auto 0 112px; width: 412px; border: 0; box-shadow: -8px 0 24px rgba(25, 33, 39, 0.12); }
       .ask-bar { display: flex; align-items: center; gap: 10px; }
       .ask-bar .field {
         flex: 1; height: 44px; border-radius: 999px; background: var(--chip); color: var(--muted);
@@ -139,12 +153,6 @@
       .folded { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
       .message { display: flex; flex-direction: column; gap: 14px; line-height: 1.55; }
       .message p { margin: 0 0 12px; }
-      .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 10px 12px 34px; }
-      .actions button {
-        height: 52px; border-radius: 14px; display: flex; flex-direction: column; align-items: center;
-        justify-content: center; gap: 3px; font-size: 12px;
-      }
-      .actions .reply { background: var(--accent); color: #fff; font-weight: 600; }
 
       /* ——— Snooze: a sheet over the conversation. ——— */
 
@@ -210,29 +218,235 @@
       }
       .search-bar input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 16px; }
       .keyboard { height: 260px; background: #d1d5db; }
+
+      /* ——— Link: the code from the Mac's Settings → Dispatch server, and the server it found. ——— */
+
+      .link { flex: 1; padding: 96px 24px 34px; display: flex; flex-direction: column; gap: 18px; }
+      .link p { margin: 0; color: var(--muted); line-height: 1.5; }
+      .viewfinder {
+        position: relative; height: 342px; border-radius: 28px; overflow: hidden;
+        background: radial-gradient(circle at 30% 20%, #3a4650, #192127 70%);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .viewfinder .frame { position: absolute; inset: 64px; border: 3px solid #8cadf8; border-radius: 22px; }
+      .viewfinder svg { transform: rotate(-4deg); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
+      .found-server { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 18px; background: var(--sidebar); border: 1px solid var(--line); }
+      .found-server .text { flex: 1; min-width: 0; }
+      .found-server .text div:first-child { font-weight: 600; }
+
+      /* ——— Inbox: the split as the title, the others beside it. ——— */
+
+      .switcher { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+      .split-tabs { display: flex; align-items: baseline; gap: 18px; white-space: nowrap; overflow: hidden; margin-right: -20px; }
+      .split-tabs button { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.035em; color: #c3cbd1; }
+      .split-tabs button[aria-selected='true'] { color: var(--fg); }
+      .split-tabs sup { font: 600 13px var(--font); letter-spacing: 0; color: var(--accent); margin-left: 3px; vertical-align: 14px; }
+      .split-tabs button:not([aria-selected='true']) sup { color: #aab4bb; }
+      .row { position: relative; }
+      .row.unread::before { content: ''; position: absolute; left: 7px; top: 32px; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+      .count { font-size: 12px; font-weight: 600; color: var(--faint); padding: 0 6px; border-radius: 999px; background: var(--chip); }
+      .woke { font-size: 12px; font-weight: 600; color: var(--accent); }
+      .clip { flex: none; color: var(--faint); }
+      .preview-line { display: flex; align-items: center; gap: 6px; }
+
+      /* ——— Long press: the row picked out in the list, a sheet of the rest under the thumb. ——— */
+
+      .held { background: var(--selected); }
+      .pressed { gap: 4px; padding-bottom: 28px; }
+      .lifted { margin: 0 -20px; padding: 0 4px 8px; border-bottom: 1px solid var(--line); }
+      .lifted .row { border: 0; background: none; }
+      .menu { display: flex; flex-direction: column; }
+      .menu button { height: 52px; padding: 0 4px; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 18px; font-size: 16px; text-align: left; }
+      .menu .gap { height: 1px; margin: 4px 0; background: var(--line); }
+      .menu .danger { color: #b42318; }
+      .menu svg { color: var(--muted); }
+
+      /* ——— Conversation: Done and Snooze round, Reply a field to tap or speak into. ——— */
+
+      .summary .label { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+      .thread-bar { display: flex; align-items: center; gap: 8px; }
+      .round { flex: none; width: 48px; height: 48px; border-radius: 999px; background: var(--chip); display: flex; align-items: center; justify-content: center; }
+      .reply-pill {
+        flex: 1; min-width: 0; height: 48px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
+        display: flex; align-items: center; gap: 8px; padding: 0 6px 0 18px; color: var(--muted); font-size: 15px;
+      }
+      .reply-pill .mic { margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); display: flex; align-items: center; justify-content: center; }
+
+      /* ——— Snooze, dark: six times as snoozeChoices gives them, the field under them. ——— */
+
+      .phone.dark .grabber { background: #3a444c; }
+      .phone.dark .sheet { background: var(--sidebar); }
+      .phone.dark .times button { background: var(--chip); }
+      .times .wide { grid-column: span 2; }
+
+      /* ——— The notification shade: Dispatch's notification opened, its actions and a reply under it. ——— */
+
+      .lock { background: #0e1215; color: #e6ebee; padding: 0 12px; }
+      .clock { padding: 44px 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+      .clock b { font: 400 44px/1 var(--font-display); letter-spacing: -0.02em; }
+      .clock span { font-size: 14px; color: #a3aeb5; }
+      .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+      .tiles span { height: 60px; border-radius: 999px; background: #232b32; display: flex; align-items: center; padding: 0 18px; font-size: 14px; font-weight: 500; }
+      .tiles span.on { background: #8cadf8; color: #0d1520; }
+      .notice { padding: 16px; border-radius: 26px; background: #1d252b; display: flex; flex-direction: column; gap: 10px; }
+      .notice .head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a3aeb5; }
+      .notice .app { flex: none; width: 26px; height: 26px; border-radius: 999px; background: #8cadf8; display: flex; align-items: center; justify-content: center; }
+      .notice .body-text { display: flex; gap: 12px; font-size: 15px; line-height: 1.4; }
+      .notice .body-text b { font-weight: 600; }
+      .notice .body-text .faint { color: #a3aeb5; }
+      .notice-actions { display: flex; gap: 8px; }
+      .notice-actions button { height: 36px; padding: 0 14px; border-radius: 999px; background: #283038; font-size: 14px; font-weight: 600; color: #e6ebee; }
+      .notice-reply { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 16px; border-radius: 999px; background: #283038; color: #a3aeb5; }
+      .notice-reply .mic { margin-left: auto; width: 36px; height: 36px; border-radius: 999px; background: #8cadf8; color: #0d1520; display: flex; align-items: center; justify-content: center; }
+      .shade-gone { margin-top: 18px; border-radius: 26px; background: #1d252b; height: 72px; opacity: 0.6; }
+
+      /* ——— Where things are: the rail as the bar at the bottom, the sidebar as the drawer, ⌘K at the top. ——— */
+
+      .search-top { padding: 44px 12px 10px; }
+      .search-top .pill {
+        width: 100%; height: 52px; border-radius: 999px; background: var(--chip); color: var(--muted);
+        display: flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; text-align: left; font-size: 16px;
+      }
+      .search-top .pill .grow { flex: 1; }
+      .section-title { padding: 6px 20px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+      .split-tabs.under-search { padding: 6px 20px 10px; }
+      .nav {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 92px; padding: 10px 4px 26px;
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--sidebar); border-top: 1px solid var(--line);
+      }
+      .nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+      .nav .ind { position: relative; width: 56px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+      .nav [aria-current] { color: var(--fg); font-weight: 600; }
+      .nav [aria-current] .ind { background: var(--selected); color: var(--accent); }
+      .nav .badge {
+        position: absolute; top: -3px; left: 32px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+        background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      }
+      .fab {
+        position: absolute; right: 16px; bottom: 108px; height: 56px; padding: 0 20px; border-radius: 18px;
+        background: var(--accent); color: var(--accent-fg); display: flex; align-items: center; gap: 10px; font-weight: 600;
+        box-shadow: 0 8px 24px rgba(36, 90, 203, 0.3);
+      }
+
+      .drawer {
+        position: absolute; top: 0; bottom: 0; left: 0; width: 326px; padding: 52px 12px 24px; border-radius: 0 24px 24px 0;
+        background: var(--bg); box-shadow: 12px 0 40px rgba(25, 33, 39, 0.18); display: flex; flex-direction: column; gap: 1px;
+      }
+      .drawer .who { display: flex; align-items: center; gap: 12px; padding: 0 12px 14px; }
+      .drawer .who div { flex: 1; min-width: 0; }
+      .drawer .label { margin: 12px 16px 4px; }
+      .drawer a { height: 42px; border-radius: 999px; padding: 0 16px; display: flex; align-items: center; gap: 14px; color: var(--fg); text-decoration: none; font-size: 15px; }
+      .drawer a.on { background: var(--selected); color: var(--accent); font-weight: 600; }
+      .drawer a small { margin-left: auto; font-size: 13px; color: var(--faint); }
+      .drawer a svg { flex: none; color: var(--muted); }
+      .drawer a.on svg { color: var(--accent); }
+      .drawer .swatch { flex: none; width: 12px; height: 12px; border-radius: 4px; margin: 0 4px; }
+      .drawer .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; }
+
+      .select-bar { padding: 44px 8px 8px; display: flex; align-items: center; gap: 4px; background: var(--selected); }
+      .select-bar b { flex: 1; font-size: 20px; font-weight: 600; }
+      .ticked { flex: none; width: 40px; height: 40px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); display: flex; align-items: center; justify-content: center; }
+      .nav.acts { background: var(--bg); }
+      .nav.acts button { color: var(--fg); }
+
+      .tools { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--line); background: var(--sidebar); }
+      .tools .icon { color: var(--fg); }
+      .tools .ai { color: var(--accent); }
+      .tools span { margin-left: auto; font-size: 12px; color: var(--faint); padding-right: 8px; }
+
+      .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 12px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+      .week button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--faint); }
+      .week b { width: 36px; height: 36px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: var(--fg); }
+      .week .today b { background: var(--accent); color: var(--accent-fg); }
+      .week i { width: 4px; height: 4px; border-radius: 999px; background: var(--accent); }
+      .agenda { padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+      .slot { display: flex; gap: 12px; }
+      .slot time { width: 44px; flex: none; font-size: 13px; color: var(--faint); padding-top: 10px; }
+      .event { flex: 1; border-radius: 12px; padding: 9px 12px; border-left: 4px solid; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+      .event b { font-weight: 600; }
+      .free { flex: 1; border: 1.5px dashed var(--line); border-radius: 12px; padding: 9px 12px; font-size: 13px; color: var(--faint); }
+
+      .task { display: flex; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+      .task .box { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 999px; border: 2px solid var(--faint); }
+      .task.done .box { background: var(--done); border-color: var(--done); }
+      .task.done .what { text-decoration: line-through; color: var(--faint); }
+      .task .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .task .from-mail { font-size: 13px; color: var(--accent); display: flex; align-items: center; gap: 5px; }
+      .task .due { font-size: 13px; color: var(--faint); }
+      .task .due.late { color: #b42318; font-weight: 600; }
+
+      .settings { flex: 1; padding: 4px 12px; display: flex; flex-direction: column; gap: 14px; }
+      .group { border-radius: 20px; background: var(--sidebar); overflow: hidden; }
+      .group div { min-height: 52px; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
+      .group div:last-child { border-bottom: 0; }
+      .group small { font-size: 13px; color: var(--faint); text-align: right; }
+      .on-mac { padding: 0 8px; font-size: 13px; color: var(--faint); line-height: 1.5; }
+
+      /* ——— The map under the screens: every feature and its place. ——— */
+
+      .map { max-width: 1240px; margin-top: 64px; display: flex; flex-direction: column; gap: 14px; }
+      .map h2 { margin: 0; font: 800 28px var(--font-display); letter-spacing: -0.03em; }
+      .map > p { margin: 0; color: var(--muted); max-width: 760px; }
+      .map table { border-collapse: collapse; background: var(--bg); border-radius: 16px; overflow: hidden; font-size: 14px; }
+      .map th, .map td { text-align: left; vertical-align: top; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+      .map th { background: var(--sidebar); font-weight: 600; color: var(--muted); }
+      .map td:first-child { font-weight: 600; white-space: nowrap; }
+      .map tr.area td { background: var(--chip); font: 700 13px var(--font); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+      .map .later { color: var(--faint); }
     </style>
   </head>
   <body>
     <div class="screens">
+      <!-- Link -->
+      <figure>
+        <div class="phone">
+          <div class="link">
+            <h1 class="title">Link to your Mac</h1>
+            <p>On the Mac, open Settings → Dispatch server and choose Link a phone.</p>
+            <div class="viewfinder" aria-hidden="true">
+              <svg width="168" height="168" viewBox="0 0 21 21" shape-rendering="crispEdges">
+                <rect width="21" height="21" fill="#fff" />
+                <g fill="#192127">
+                  <path d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1z" />
+                </g>
+                <g fill="#fff"><path d="M2 2h5v5H2zM14 2h5v5h-5zM2 14h5v5H2z" /></g>
+                <g fill="#192127">
+                  <path d="M3 3h3v3H3zM15 3h3v3h-3zM3 15h3v3H3z" />
+                  <path d="M9 1h1v2H9zM11 2h1v3h-1zM9 5h2v2H9zM10 8h2v1h-2zM9 10h1v3H9zM11 10h3v1h-3zM15 9h2v2h-2zM18 10h2v1h-2zM1 9h3v1H1zM5 10h2v2H5zM12 12h2v2h-2zM16 12h1v3h-1zM18 13h2v2h-2zM10 14h1v2h-1zM12 15h3v1h-3zM9 17h2v3H9zM13 17h1v3h-1zM15 18h3v1h-3zM19 16h1v4h-1zM2 11h2v1H2zM6 8h1v1H6z" />
+                </g>
+              </svg>
+              <span class="frame"></span>
+            </div>
+            <div class="found-server">
+              <div class="text">
+                <div class="one-line">mail.fynnstarke.com</div>
+                <div class="when">3 accounts · Fynn's MacBook Pro</div>
+              </div>
+              <button class="pill-button">Link</button>
+            </div>
+          </div>
+        </div>
+        <figcaption>Link: the code from the Mac, then the server it found</figcaption>
+      </figure>
+
       <!-- Inbox -->
       <figure>
         <div class="phone">
-          <header class="inbox-head">
-            <div class="bar">
-              <button class="icon" aria-label="Accounts and folders" style="margin-left: -10px; color: var(--fg)">
+          <header class="search-top">
+            <button class="pill">
+              <span class="icon" aria-label="Accounts, folders and saved searches" style="color: var(--fg)">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
-              </button>
-              <span class="accounts">All accounts</span>
-              <span class="avatar small" style="background: hsl(215, 55%, 88%)">FS</span>
-            </div>
-            <h1 class="title">Inbox</h1>
-            <div class="splits" role="tablist">
-              <button role="tab" aria-selected="true">Inbox <small>6</small></button>
-              <button role="tab">Team <small>3</small></button>
-              <button role="tab">Newsletters <small>12</small></button>
-              <button role="tab">Receipts</button>
-            </div>
+              </span>
+              <span class="grow">Search or do something</span>
+              <span class="avatar small" aria-label="Settings" style="background: hsl(215, 55%, 88%)">FS</span>
+            </button>
           </header>
+          <div class="split-tabs under-search" role="tablist">
+            <button role="tab" aria-selected="true">Inbox<sup>6</sup></button>
+            <button role="tab">Team<sup>3</sup></button>
+            <button role="tab">Newsletters<sup>12</sup></button>
+            <button role="tab">Receipts</button>
+          </div>
           <div class="swiped">
             <div class="under">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>Done
@@ -249,9 +463,12 @@
           <div class="row unread">
             <span class="avatar" style="background: hsl(215, 55%, 88%)">JB</span>
             <div class="text">
-              <div class="from"><span class="one-line">Jonas Becker, Lea</span><span class="when">9:41</span></div>
+              <div class="from"><span class="one-line">Jonas Becker, Lea</span><span class="count">3</span><span class="when">9:41</span></div>
               <div class="what one-line">Pitch deck: last round of notes</div>
-              <div class="preview faint one-line">Slide 7 still says Q3, the rest reads well</div>
+              <div class="preview-line">
+                <svg class="clip" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Attachment"><path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.7 17.2a1.7 1.7 0 01-2.4-2.4L15 7" /></svg>
+                <span class="preview faint one-line">Slide 7 still says Q3, the rest reads well</span>
+              </div>
             </div>
           </div>
           <div class="row">
@@ -265,7 +482,7 @@
           <div class="row unread">
             <span class="avatar" style="background: hsl(160, 45%, 86%)">AN</span>
             <div class="text">
-              <div class="from"><span>Anna Novak</span><span class="when">8:30</span></div>
+              <div class="from"><span>Anna Novak</span><span class="woke">Back from snooze</span><span class="when">8:00</span></div>
               <div class="what one-line">Flat viewing Saturday?</div>
               <div class="preview faint one-line">They moved it to 11, does that still work</div>
             </div>
@@ -286,39 +503,107 @@
               <div class="preview faint one-line">Tuesday works, I will book the place</div>
             </div>
           </div>
-          <div class="bottom ask-bar">
-            <button class="field">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
-              Search or do something
-            </button>
-            <button class="compose" aria-label="New message">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
-            </button>
-          </div>
+          <button class="fab">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>Compose
+          </button>
+          <nav class="nav" aria-label="Sections">
+            <button aria-current="page"><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" /></svg><span class="badge">6</span></span>Mail</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>Calendar</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg><span class="badge">2</span></span>Tasks</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" /></svg></span>People</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 019 9M4 4a16 16 0 0116 16" /><circle cx="5" cy="19" r="1" /></svg><span class="badge">9</span></span>Feeds</button>
+          </nav>
         </div>
-        <figcaption>Inbox: splits as tabs, swipe right for Done</figcaption>
+        <figcaption>Inbox: the Mac's rail as the bar, swipe right for Done</figcaption>
+      </figure>
+
+      <!-- Drawer -->
+      <figure>
+        <div class="phone">
+          <div aria-hidden="true">
+            <header class="search-top"><div class="pill"><span class="icon"></span><span class="grow">Search or do something</span></div></header>
+            <div class="split-tabs under-search"><button aria-selected="true">Inbox<sup>6</sup></button><button>Team<sup>3</sup></button><button>Newsletters</button></div>
+            <div class="row"><span class="avatar" style="background: hsl(28, 55%, 88%)">MK</span><div class="text"><div class="from"><span>Mara Klein</span><span class="when">9:50</span></div><div class="what one-line">Room booked for Thursday</div><div class="preview faint one-line">See you at 10 in the big one</div></div></div>
+            <div class="row"><span class="avatar" style="background: hsl(215, 55%, 88%)">JB</span><div class="text"><div class="from"><span>Jonas Becker, Lea</span><span class="when">9:41</span></div><div class="what one-line">Pitch deck: last round of notes</div><div class="preview faint one-line">Slide 7 still says Q3</div></div></div>
+            <div class="row"><span class="avatar" style="background: hsl(265, 55%, 90%)">GH</span><div class="text"><div class="from"><span>GitHub</span><span class="when">9:12</span></div><div class="what one-line">CI passed on main</div><div class="preview faint one-line">All checks have passed</div></div></div>
+            <div class="row"><span class="avatar" style="background: hsl(160, 45%, 86%)">AN</span><div class="text"><div class="from"><span>Anna Novak</span><span class="when">8:00</span></div><div class="what one-line">Flat viewing Saturday?</div><div class="preview faint one-line">They moved it to 11</div></div></div>
+            <div class="row"><span class="avatar" style="background: hsl(350, 55%, 90%)">DB</span><div class="text"><div class="from"><span>Deutsche Bahn</span><span class="when">Yesterday</span></div><div class="what one-line">Your ticket to Zürich</div><div class="preview faint one-line">ICE 75 · Frankfurt (Main) Hbf 08:13</div></div></div>
+          </div>
+          <div class="scrim"></div>
+          <nav class="drawer" aria-label="Mail">
+            <div class="who">
+              <span class="avatar" style="background: hsl(215, 55%, 88%)">FS</span>
+              <div><div style="font-weight: 600">All accounts</div><div class="when">3 accounts</div></div>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </div>
+            <a class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" /></svg>Inbox<small>6</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 2M9 3h6" /></svg>Snoozed<small>4</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z" /></svg>Scheduled<small>2</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>Drafts<small>1</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>Sent</a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 11h6" /></svg>Archive</a>
+            <h3 class="label">Saved searches</h3>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>Team<small>3</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>Newsletters<small>12</small></a>
+            <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>Receipts</a>
+            <h3 class="label">Folders and labels</h3>
+            <a><span class="swatch" style="background: #3b82f6"></span>Clients</a>
+            <a><span class="swatch" style="background: #16a34a"></span>Travel</a>
+            <a><span class="swatch" style="background: #a855f7"></span>Office<small>Mara's</small></a>
+            <div class="foot">
+              <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>Spam and Trash</a>
+            </div>
+          </nav>
+        </div>
+        <figcaption>☰: the section's sidebar, as on the Mac</figcaption>
+      </figure>
+
+      <!-- Selected -->
+      <figure>
+        <div class="phone">
+          <header class="select-bar">
+            <button class="icon" aria-label="Clear selection" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            <b>2 selected</b>
+            <button class="icon" aria-label="Select all" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12l3 3 5-6" /></svg></button>
+          </header>
+          <div class="split-tabs under-search" style="padding-top: 14px"><button aria-selected="true">Inbox<sup>6</sup></button><button>Team<sup>3</sup></button><button>Newsletters</button></div>
+          <div class="row"><span class="avatar" style="background: hsl(28, 55%, 88%)">MK</span><div class="text"><div class="from"><span>Mara Klein</span><span class="when">9:50</span></div><div class="what one-line">Room booked for Thursday</div><div class="preview faint one-line">See you at 10 in the big one</div></div></div>
+          <div class="row held"><span class="ticked"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></span><div class="text"><div class="from"><span>GitHub</span><span class="when">9:12</span></div><div class="what one-line">CI passed on main</div><div class="preview faint one-line">All checks have passed for 1092637</div></div></div>
+          <div class="row"><span class="avatar" style="background: hsl(160, 45%, 86%)">AN</span><div class="text"><div class="from"><span>Anna Novak</span><span class="when">8:00</span></div><div class="what one-line">Flat viewing Saturday?</div><div class="preview faint one-line">They moved it to 11, does that still work</div></div></div>
+          <div class="row held"><span class="ticked"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></span><div class="text"><div class="from"><span>GitHub</span><span class="when">Yesterday</span></div><div class="what one-line">CI failed on fix-gcal-until-test</div><div class="preview faint one-line">1 failing check</div></div></div>
+          <div class="row"><span class="avatar" style="background: hsl(350, 55%, 90%)">DB</span><div class="text"><div class="from"><span>Deutsche Bahn</span><span class="when">Yesterday</span></div><div class="what one-line">Your ticket to Zürich</div><div class="preview faint one-line">ICE 75 · Frankfurt (Main) Hbf 08:13</div></div></div>
+          <div class="row"><span class="avatar" style="background: hsl(45, 60%, 86%)">PR</span><div class="text"><div class="from"><span>Paul Richter</span><span class="when">Yesterday</span></div><div class="what one-line">Re: Dinner next week</div><div class="preview faint one-line">Tuesday works, I will book the place</div></div></div>
+          <nav class="nav acts" aria-label="For the selected">
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></span>Done</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 2M9 3h6" /></svg></span>Snooze</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 11h6" /></svg></span>Move</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8 6 8-6M4 6h16v12H4z" /></svg></span>Read</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg></span>More</button>
+          </nav>
+        </div>
+        <figcaption>Long press selects, a tap adds more: one or many at once</figcaption>
       </figure>
 
       <!-- Conversation -->
       <figure>
         <div class="phone">
           <header class="top">
-            <button class="back">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Inbox
+            <button class="icon" aria-label="Back to Inbox" style="color: var(--fg)">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
             </button>
             <div style="display: flex">
               <button class="icon" aria-label="Star">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4L12 16.2 7.2 18.8l1-5.4-4-3.7 5.4-.7z" /></svg>
               </button>
               <button class="icon" aria-label="More">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg>
               </button>
             </div>
           </header>
           <div class="thread">
             <h1 class="subject">Pitch deck: last round of notes</h1>
             <div class="summary">
-              <span class="label">Summary</span>
+              <span class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z" /></svg>Summary</span>
               Jonas wants slide 7 fixed (it still says Q3). Lea asks you to send the final version by Friday noon.
             </div>
             <div class="folded">
@@ -348,17 +633,19 @@
               </div>
             </article>
           </div>
-          <div class="bottom actions">
-            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>Done</button>
-            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 2M9 3h6" /></svg>Snooze</button>
-            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 11h6" /></svg>Move</button>
-            <button class="reply"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8L5 12l5 4" /><path d="M5 12h9a5 5 0 015 5v1" /></svg>Reply</button>
+          <div class="bottom thread-bar">
+            <button class="round" aria-label="Done"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg></button>
+            <button class="round" aria-label="Snooze"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 2M9 3h6" /></svg></button>
+            <button class="reply-pill">
+              <span class="one-line">Reply to Jonas and Lea</span>
+              <span class="mic" aria-label="Reply by voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg></span>
+            </button>
           </div>
         </div>
-        <figcaption>Conversation: summary on top, actions at the thumb</figcaption>
+        <figcaption>Conversation: Done, Snooze, and Reply to tap or speak</figcaption>
       </figure>
 
-      <!-- Snooze -->
+      <!-- More -->
       <figure>
         <div class="phone">
           <div class="behind" aria-hidden="true">
@@ -367,36 +654,70 @@
             <div style="line-height: 1.55">Hi Fynn, went through it once more. Slide 7 still says Q3, the rest reads well.</div>
           </div>
           <div class="scrim"></div>
+          <div class="sheet pressed">
+            <span class="grabber"></span>
+            <div class="lifted" style="padding: 4px 24px 12px">
+              <div style="font-weight: 600">Pitch deck: last round of notes</div>
+              <div class="when">Jonas Becker, Lea Wagner · 3 messages</div>
+            </div>
+            <div class="menu" role="menu">
+              <button role="menuitem">Reply all<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8l-5 4 5 4M12 8l-5 4 5 4" /><path d="M7 12h7a5 5 0 015 5v1" /></svg></button>
+              <button role="menuitem">Forward<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8l5 4-5 4" /><path d="M19 12h-9a5 5 0 00-5 5v1" /></svg></button>
+              <button role="menuitem">Translate<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 4-3 7-6 8M13 21l4-9 4 9M14.5 18h5" /></svg></button>
+              <button role="menuitem">Add to Tasks<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg></button>
+              <button role="menuitem">Move to…<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 11h6" /></svg></button>
+              <button role="menuitem">Mute<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4M3 3l18 18" /></svg></button>
+              <div class="gap"></div>
+              <button role="menuitem">Print or save as PDF<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z" /></svg></button>
+              <button role="menuitem">Filter mail like this<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg></button>
+              <button role="menuitem">Show original<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6" /></svg></button>
+              <button role="menuitem" class="danger">Block sender<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M6.5 6.5l11 11" /></svg></button>
+            </div>
+          </div>
+        </div>
+        <figcaption>⋮ in a conversation: the rest of what the Mac does with it</figcaption>
+      </figure>
+
+      <!-- Snooze -->
+      <figure>
+        <div class="phone dark">
+          <div class="behind" aria-hidden="true">
+            <div class="subject">Pitch deck: last round of notes</div>
+            <div class="summary" style="height: 70px"></div>
+            <div style="line-height: 1.55">Hi Fynn, went through it once more. Slide 7 still says Q3, the rest reads well.</div>
+          </div>
+          <div class="scrim"></div>
           <section class="sheet" aria-label="Snooze until">
             <span class="grabber"></span>
-            <div style="display: flex; align-items: baseline; justify-content: space-between">
-              <h2>Snooze until</h2>
-              <button style="color: var(--accent)">Cancel</button>
-            </div>
+            <h2>Snooze until</h2>
             <div class="times">
-              <button><b>Later today</b><span>18:00</span></button>
-              <button><b>Tomorrow</b><span>Thu 8:00</span></button>
-              <button><b>This weekend</b><span>Sat 9:00</span></button>
-              <button><b>Next week</b><span>Mon 8:00</span></button>
-              <button><b>When I'm home</b><span>Arriving home</span></button>
-              <button><b>If no reply</b><span>Back in 3 days</span></button>
+              <button><b>Later today</b><span>12:00</span></button>
+              <button><b>This evening</b><span>18:00</span></button>
+              <button><b>Tomorrow</b><span>Tue 8:00</span></button>
+              <button><b>This weekend</b><span>Sat 8:00</span></button>
+              <button><b>Next week</b><span>Mon 9 Nov, 8:00</span></button>
+              <button><b>Next month</b><span>Wed 2 Dec, 8:00</span></button>
             </div>
             <label class="say-when">Or say when<input class="focused" value="fri 9" /></label>
             <div style="display: flex; align-items: center; justify-content: space-between; font-size: 14px">
-              <span style="color: var(--muted)">Friday, 25 October, 9:00</span>
+              <span style="color: var(--muted)">Friday, 6 November, 9:00</span>
               <button class="pill-button">Snooze</button>
             </div>
           </section>
         </div>
-        <figcaption>Snooze: a sheet, and "fri 9" read as on the Mac</figcaption>
+        <figcaption>Snooze, dark: the Mac's times, and "fri 9" read as there</figcaption>
       </figure>
 
       <!-- Reply, dictated -->
       <figure>
         <div class="phone">
           <header class="top" style="padding-left: 16px; padding-right: 16px">
-            <button style="height: 44px; color: var(--accent); font-size: 16px">Cancel</button>
-            <b style="font-weight: 600">Reply</b>
+            <div style="display: flex; align-items: center; gap: 8px">
+              <button class="icon" aria-label="Close" style="margin-left: -10px; color: var(--fg)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+              <b style="font-weight: 600; font-size: 18px">Reply</b>
+            </div>
             <button class="pill-button" style="height: 36px; padding: 0 16px">
               Send
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -430,10 +751,55 @@
         <figcaption>Reply by voice: the dictation strip, Undo all, Tidy up</figcaption>
       </figure>
 
+      <!-- Compose -->
+      <figure>
+        <div class="phone">
+          <header class="top" style="padding: 44px 12px 6px">
+            <div style="display: flex; align-items: center; gap: 4px">
+              <button class="icon" aria-label="Close" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+              <b style="font-weight: 600; font-size: 18px">New message</b>
+            </div>
+            <div style="display: flex; align-items: center">
+              <button class="icon" aria-label="More"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg></button>
+              <button class="pill-button" style="height: 40px; padding: 0 16px">Send<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+            </div>
+          </header>
+          <div class="fields">
+            <div><span class="faint">From</span><span style="flex: 1">mila@example.com</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></div>
+            <div><span class="faint">To</span><span class="chip">Anna Novak</span></div>
+            <div><span class="faint" style="width: auto">Subject</span><span>Saturday at 11</span></div>
+          </div>
+          <div class="body">
+            <p>Hi Anna,</p>
+            <p>11 works. I'll be there <b>ten minutes early</b> to have a look at the street<span class="caret"></span></p>
+            <p class="faint">Fynn</p>
+          </div>
+          <div class="tools">
+            <button class="icon" aria-label="Attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.7 17.2a1.7 1.7 0 01-2.4-2.4L15 7" /></svg></button>
+            <button class="icon" aria-label="Format"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l5-14 5 14M6 14h6M15 19l3-8 3 8M16 17h4" /></svg></button>
+            <button class="icon" aria-label="Snippets and templates"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 00-2 2v4l-2 2 2 2v4a2 2 0 002 2h2M16 4h2a2 2 0 012 2v4l2 2-2 2v4a2 2 0 01-2 2h-2" /></svg></button>
+            <button class="icon ai" aria-label="Write with AI"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z" /></svg></button>
+            <button class="icon" aria-label="Dictate"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg></button>
+            <span>Hold Send to send later</span>
+          </div>
+          <div class="keyboard" aria-hidden="true" style="height: 290px"></div>
+        </div>
+        <figcaption>Compose: the composer's tools above the keyboard, the rest in ⋮</figcaption>
+      </figure>
+
       <!-- Search or do something -->
       <figure>
         <div class="phone">
-          <div class="results">
+          <div class="search-bar" style="padding-top: 44px; border-top: 0; border-bottom: 1px solid var(--line)">
+            <button class="icon" aria-label="Back" style="margin-left: -6px; color: var(--fg)">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+            </button>
+            <label>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+              <input aria-label="Search or do something" value="deck" />
+            </label>
+          </div>
+          <div class="results" style="padding-top: 14px">
             <section aria-label="Commands">
               <h2 class="label">Do</h2>
               <button class="command first">
@@ -462,17 +828,217 @@
             </section>
             <div class="operators"><span>has:attachment</span><span>from:jonas</span><span>Ask all mail</span></div>
           </div>
-          <div class="search-bar">
-            <label>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
-              <input aria-label="Search or do something" value="deck" />
-            </label>
-            <button style="color: var(--accent); font-size: 16px">Cancel</button>
-          </div>
           <div class="keyboard" aria-hidden="true"></div>
         </div>
-        <figcaption>Search or do something: ⌘K for the thumb</figcaption>
+        <figcaption>Search or do something: ⌘K, in every section</figcaption>
+      </figure>
+
+      <!-- Calendar -->
+      <figure>
+        <div class="phone">
+          <header class="search-top">
+            <button class="pill">
+              <span class="icon" aria-label="Calendars" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg></span>
+              <span class="grow">Search or do something</span>
+              <span class="avatar small" aria-label="Settings" style="background: hsl(215, 55%, 88%)">FS</span>
+            </button>
+          </header>
+          <div class="section-title"><h1 class="title" style="font-size: 30px">November</h1><button style="color: var(--accent); font-weight: 600">Day · Week</button></div>
+          <div class="week">
+            <button class="today">Mon<b>2</b><i></i></button>
+            <button>Tue<b>3</b><i></i></button>
+            <button>Wed<b>4</b></button>
+            <button>Thu<b>5</b><i></i></button>
+            <button>Fri<b>6</b><i></i></button>
+            <button>Sat<b>7</b><i></i></button>
+            <button>Sun<b>8</b></button>
+          </div>
+          <div class="agenda">
+            <div class="slot"><time>9:00</time><div class="event" style="border-color: #3b82f6; background: #eaf1fe"><b>Standup</b><span class="when">9:00–9:15 · Team</span></div></div>
+            <div class="slot"><time>10:00</time><div class="event" style="border-color: #a855f7; background: #f4ecfe"><b>Pitch rehearsal</b><span class="when">10:00–11:30 · Jonas, Lea · Room 2</span></div></div>
+            <div class="slot"><time>11:30</time><div class="free">Free until 14:00</div></div>
+            <div class="slot"><time>14:00</time><div class="event" style="border-color: #16a34a; background: #e8f6ee"><b>Call with Paul</b><span class="when">14:00–14:30</span></div></div>
+            <div class="slot"><time>17:00</time><div class="event" style="border-color: #3b82f6; background: #eaf1fe"><b>Office hours</b><span class="when">17:00–18:00 · Booked through your page</span></div></div>
+          </div>
+          <button class="fab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New event</button>
+          <nav class="nav" aria-label="Sections">
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" /></svg><span class="badge">6</span></span>Mail</button>
+            <button aria-current="page"><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>Calendar</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg><span class="badge">2</span></span>Tasks</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" /></svg></span>People</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 019 9M4 4a16 16 0 0116 16" /><circle cx="5" cy="19" r="1" /></svg><span class="badge">9</span></span>Feeds</button>
+          </nav>
+        </div>
+        <figcaption>Calendar: the same search bar, ☰ for the calendars</figcaption>
+      </figure>
+
+      <!-- Tasks -->
+      <figure>
+        <div class="phone">
+          <header class="search-top">
+            <button class="pill">
+              <span class="icon" aria-label="Lists" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg></span>
+              <span class="grow">Search or do something</span>
+              <span class="avatar small" aria-label="Settings" style="background: hsl(215, 55%, 88%)">FS</span>
+            </button>
+          </header>
+          <div class="section-title"><h1 class="title" style="font-size: 30px">Today</h1><span class="when">3 left</span></div>
+          <div class="task"><span class="box"></span><div class="text"><div class="what">Renew passport</div><span class="due late">Yesterday</span></div></div>
+          <div class="task"><span class="box"></span><div class="text"><div class="what">Send Lea the final deck</div><span class="from-mail"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>Pitch deck: last round of notes</span><span class="due">Today, 18:00</span></div></div>
+          <div class="task"><span class="box"></span><div class="text"><div class="what">Book the table for Tuesday</div><span class="due">Today · Personal</span></div></div>
+          <div class="task done"><span class="box"></span><div class="text"><div class="what">Answer Anna about Saturday</div></div></div>
+          <h2 class="label" style="margin: 18px 20px 4px">Upcoming</h2>
+          <div class="task"><span class="box"></span><div class="text"><div class="what">Water the plants</div><span class="due">Thu · every week</span></div></div>
+          <div class="task"><span class="box"></span><div class="text"><div class="what">Pay the rent</div><span class="due">1 Dec · every month</span></div></div>
+          <button class="fab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New task</button>
+          <nav class="nav" aria-label="Sections">
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z" /></svg><span class="badge">6</span></span>Mail</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>Calendar</button>
+            <button aria-current="page"><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg><span class="badge">2</span></span>Tasks</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" /></svg></span>People</button>
+            <button><span class="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 019 9M4 4a16 16 0 0116 16" /><circle cx="5" cy="19" r="1" /></svg><span class="badge">9</span></span>Feeds</button>
+          </nav>
+        </div>
+        <figcaption>Tasks: ☰ for the lists, a task from mail links back to it</figcaption>
+      </figure>
+
+      <!-- Settings -->
+      <figure>
+        <div class="phone">
+          <header class="top" style="padding: 44px 12px 6px; justify-content: flex-start; gap: 4px">
+            <button class="icon" aria-label="Back" style="color: var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+            <h1 class="subject">Settings</h1>
+          </header>
+          <div class="settings">
+            <div class="group">
+              <div>Accounts<small>3</small></div>
+              <div>Dispatch server<small>mail.fynnstarke.com</small></div>
+            </div>
+            <div class="group">
+              <div>Splits and saved searches<small>4</small></div>
+              <div>Swipes<small>Done · Snooze</small></div>
+              <div>Signatures, snippets and templates</div>
+              <div>Auto-reply<small>Off</small></div>
+              <div>Filters<small>12</small></div>
+            </div>
+            <div class="group">
+              <div>Notifications<small>Inbox, Team</small></div>
+              <div>AI<small>Summaries</small></div>
+              <div>Dictation<small>English, German</small></div>
+              <div>Appearance<small>System</small></div>
+            </div>
+            <p class="on-mac">Keys for PGP and S/MIME, import and shortcuts are set on the Mac.</p>
+          </div>
+        </div>
+        <figcaption>Settings: from your picture, what a phone needs</figcaption>
+      </figure>
+
+      <!-- Notification -->
+      <figure>
+        <div class="phone lock">
+          <div class="clock"><b>9:41</b><span>Mon, 2 November</span></div>
+          <div class="tiles" aria-hidden="true"><span class="on">Wi-Fi</span><span>Do not disturb</span></div>
+          <div class="notice">
+            <div class="head">
+              <span class="app" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0d1520" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg></span>
+              Dispatch · Inbox · now
+            </div>
+            <div class="body-text">
+              <span class="avatar small" style="background: hsl(215, 40%, 28%); color: #e6ebee">JB</span>
+              <div>
+                <b>Jonas Becker</b>
+                <div>Pitch deck: last round of notes</div>
+                <div class="faint">Slide 7 still says Q3, the rest reads well. If you send it tonight I can print it.</div>
+              </div>
+            </div>
+            <div class="notice-actions"><button>Done</button><button>Snooze until tomorrow</button></div>
+            <div class="notice-reply">
+              Reply
+              <span class="mic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+            </div>
+          </div>
+          <div class="shade-gone" aria-hidden="true"></div>
+        </div>
+        <figcaption>Notification: Done, Snooze or a reply without opening Dispatch</figcaption>
       </figure>
     </div>
+
+    <section class="map">
+      <h2>Where everything goes</h2>
+      <p>
+        The phone keeps the Mac's shape: the rail is the bar at the bottom, each section's sidebar is its ☰ drawer, ⌘K is
+        the search bar at the top of every section, and a right-click or a key on something is a long press or ⋮. Every
+        part of the reference has a place below, or says it waits.
+      </p>
+      <table>
+        <thead><tr><th>Feature</th><th>On the phone</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr class="area"><td colspan="3">Getting about</td></tr>
+          <tr><td>Sections</td><td>Mail, Calendar, Tasks, People, Feeds, with their badges</td><td>The bar at the bottom</td></tr>
+          <tr><td>Sidebar</td><td>The open section's: accounts, folders, calendars, lists, address books, feed folders</td><td>☰, in the search bar</td></tr>
+          <tr><td>Command palette</td><td>Commands for what is open first, then what was found</td><td>The search bar</td></tr>
+          <tr><td>Settings</td><td>What a phone needs (screen)</td><td>Your picture, in the search bar</td></tr>
+          <tr><td>Undo</td><td>Every action</td><td>The note that shows after it, at the bottom</td></tr>
+          <tr><td>Accounts</td><td>All, or one</td><td>The top of ☰</td></tr>
+
+          <tr class="area"><td colspan="3">Triage</td></tr>
+          <tr><td>Done, Snooze</td><td>One conversation</td><td>Swipe right, swipe left; the conversation's bar; the notification</td></tr>
+          <tr><td>Many at once</td><td>Done, Snooze, Move, Read, and More for the rest</td><td>Long press, then tap more</td></tr>
+          <tr><td>Move, Star, Mute, Block</td><td></td><td>Selection's More; ⋮ in a conversation</td></tr>
+          <tr><td>Split inbox</td><td>The splits</td><td>The title row, swiped sideways</td></tr>
+          <tr><td>Saved searches, Snoozed, Scheduled, Drafts</td><td></td><td>☰</td></tr>
+          <tr><td>Folders, labels, shared folders</td><td></td><td>☰, and Move to…</td></tr>
+          <tr><td>Filters</td><td>Make one from a conversation; list and turn off</td><td>⋮ → Filter mail like this; Settings → Filters</td></tr>
+          <tr><td>Auto-reply</td><td>On, off, its text and days</td><td>Settings → Auto-reply</td></tr>
+
+          <tr class="area"><td colspan="3">Reading</td></tr>
+          <tr><td>Summaries, questions</td><td>The summary on top; a question about it</td><td>The conversation; the search bar while it is open</td></tr>
+          <tr><td>Translate</td><td></td><td>⋮ in a conversation</td></tr>
+          <tr><td>Flights, hotels, codes, invitations</td><td>Cards above the message, as on the Mac</td><td>The conversation</td></tr>
+          <tr><td>Phishing hints</td><td>As on the Mac</td><td>Above the message</td></tr>
+          <tr><td>Attachments</td><td>Open, share, save</td><td>Tap the file; long press for Save</td></tr>
+          <tr><td>The page a message points to</td><td>In the browser in the app</td><td>Tap the link</td></tr>
+          <tr><td>Printing and PDFs</td><td>Android's printing</td><td>⋮ → Print or save as PDF</td></tr>
+          <tr><td>Show original</td><td></td><td>⋮ in a conversation</td></tr>
+          <tr><td>Signed and encrypted, PGP</td><td class="later">Shows who signed; encrypted mail says to open it on the Mac, where the keys are</td><td>Above the message</td></tr>
+          <tr><td>Import and export</td><td class="later">On the Mac</td><td></td></tr>
+
+          <tr class="area"><td colspan="3">Writing</td></tr>
+          <tr><td>Reply, Reply all, Forward</td><td></td><td>The conversation's Reply; ⋮ for the others</td></tr>
+          <tr><td>Formatting</td><td>Bold, italic, lists, links, quotes</td><td>Aa, above the keyboard</td></tr>
+          <tr><td>Signatures</td><td>The From address's own</td><td>Put in by itself</td></tr>
+          <tr><td>Snippets, templates</td><td></td><td>{ }, above the keyboard</td></tr>
+          <tr><td>Write with AI</td><td></td><td>✦, above the keyboard</td></tr>
+          <tr><td>Dictation</td><td>The strip: Undo all, Tidy up, spoken commands</td><td>The mic, above the keyboard and in Reply</td></tr>
+          <tr><td>Send-as addresses</td><td></td><td>From, at the top of the composer</td></tr>
+          <tr><td>Groups</td><td>Typed in To, as on the Mac</td><td>To</td></tr>
+          <tr><td>Send later</td><td>The Mac's times and "fri 9"</td><td>Hold Send</td></tr>
+          <tr><td>Remind me, read receipts</td><td></td><td>⋮ in the composer</td></tr>
+          <tr><td>Attachments too large</td><td>As on the Mac</td><td>Asked when sending</td></tr>
+          <tr><td>Find and replace</td><td class="later">Not on the phone</td><td></td></tr>
+
+          <tr class="area"><td colspan="3">Search</td></tr>
+          <tr><td>Search, operators</td><td>Operators as chips under the results</td><td>The search bar</td></tr>
+          <tr><td>Ask your mail, search as you'd say it</td><td></td><td>The search bar → Ask all mail</td></tr>
+
+          <tr class="area"><td colspan="3">Calendar, Tasks, People, Feeds</td></tr>
+          <tr><td>Calendar</td><td>Day, week, agenda; new event; answer invitations</td><td>The bar → Calendar; New event</td></tr>
+          <tr><td>The day beside the mail</td><td>The invitation's card shows what it clashes with</td><td>The conversation</td></tr>
+          <tr><td>Booking time</td><td>Share your page's link</td><td>☰ in Calendar → Booking</td></tr>
+          <tr><td>Tasks</td><td>Lists, days, reminders, repeating</td><td>The bar → Tasks; ☰ for the lists</td></tr>
+          <tr><td>A task from mail</td><td>Linked back to the conversation</td><td>⋮ → Add to Tasks</td></tr>
+          <tr><td>People, the person panel</td><td>Someone's mail, events and details</td><td>The bar → People; tap a name or picture anywhere</td></tr>
+          <tr><td>Address books</td><td></td><td>☰ in People</td></tr>
+          <tr><td>Feeds</td><td>Read, star, mark read; follow a feed</td><td>The bar → Feeds; ☰ for the folders</td></tr>
+
+          <tr class="area"><td colspan="3">The Mac's own</td></tr>
+          <tr><td>Notifications</td><td>Per split and account</td><td>The notification; Settings → Notifications</td></tr>
+          <tr><td>mailto: links, sharing a file</td><td>Dispatch as the default mail app; Share → Dispatch</td><td>Android's own</td></tr>
+          <tr><td>Offline</td><td>Recent mail to read, actions kept until online</td><td>Everywhere</td></tr>
+          <tr><td>Windows, keys, Raycast, Spotlight, Shortcuts</td><td class="later">Not on the phone</td><td></td></tr>
+          <tr><td>Text size</td><td>Android's font size</td><td>Android's settings</td></tr>
+        </tbody>
+      </table>
+    </section>
   </body>
 </html>

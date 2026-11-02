@@ -103,35 +103,59 @@ Mail, calendars, people, tasks and accounts are all done, in October 2026.
 **Why:** mail comes along everywhere already, through the accounts' own servers, but Dispatch doesn't: splits, snooze,
 Done, the summaries and dictation stay at the desk, and the phone's own mail app shows the inbox none of them have touched.
 
-**What it would be:** an iPhone app that holds the mail itself, as the Mac does, made thumb-first rather than key-first:
+**What it would be:** an Android app first, the iPhone later from the same code, made thumb-first rather than
+key-first. It keeps the Mac's shape, and the mockups' table gives every part of the reference its place:
 
-- *The inbox* with the splits as tabs above it, a swipe right for Done and left for Snooze, a long press for the rest.
-- *A conversation* with its summary on top and Done, Snooze, Move and Reply along the bottom.
-- *Snooze* as a sheet of times, and a field that reads "fri 9" as `times.ts` does today.
-- *Replying by voice* with the dictation strip: Undo all, Tidy up, spoken commands, heard by Apple's recognition.
-- *⌘K* becomes the bar at the bottom, *Search or do something*: commands for what is open first, then mail, then
-  search operators and *Ask all mail*.
+- *The rail* as the bar at the bottom: Mail, Calendar, Tasks, People and Feeds, with their badges.
+- *Each section's sidebar* as its ☰: accounts, folders, labels and saved searches in Mail; calendars, lists, address
+  books and feed folders in the others.
+- *⌘K* as the search bar at the top of every section, *Search or do something*: commands for what is open first, then
+  what was found, search operators and *Ask all mail*. ☰ is at its left, your picture (Settings) at its right.
+- *The inbox* with the splits as its title, swiped sideways; a swipe right for Done and left for Snooze; a long press
+  selects, and a tap adds more, for one or many at once.
+- *A conversation* with its summary on top, and Done, Snooze and a Reply field with a mic at the bottom; the rest of
+  what the Mac does with it under ⋮.
+- *Snooze* as a sheet of `snoozeChoices`' times, and a field that reads "fri 9" as `times.ts` does.
+- *The composer's tools* above the keyboard: attach, formatting, snippets and templates, Write with AI, dictation with
+  its strip (Undo all, Tidy up, spoken commands). Hold Send to send later.
+- *The notification* with Done, Snooze and a reply, without opening Dispatch.
+- *Android's own*: the back gesture, Dispatch as the mail app for `mailto:` links, and Share → Dispatch.
 
 **How it would be built:**
 
-- *Capacitor*, keeping React and the web view: HTML mail renders there anyway, and what doesn't touch the screen or
-  Node moves as it is, with its tests (`threads.ts`, `quotes.ts`, `markdown.ts`, `searches.ts`, `times.ts`, `dark.ts`,
-  `i18n.ts` and the German, `query.ts`, `format.ts`, `phishing.ts`). `App.tsx` and `styles.css`, made for keys and
-  wide windows, don't: the phone gets a shell of its own.
-- *The server can't come along*: it needs Node, `node:sqlite`, Express and sockets held open, and iOS stops an app in
-  the background. On the phone: IMAP and SMTP over a native socket plugin, the cache and its search on a SQLite plugin,
-  sync and the outbox as `cache.ts`, `sync.ts` and `outbox.ts` do them, secrets in the Keychain, Google and Microsoft
-  signed in through the system browser.
-- *A Dispatch service in the cloud* for what has to run while the phone sleeps (below).
+- *A client of the Dispatch server*, which runs on its own now (`server/standalone.ts`): the phone holds no account
+  itself. It calls the routes the window calls (`server/api/*.d.ts`, through `call()`), hears the server's events,
+  and keeps recent mail, and what was done offline, on the phone. It is linked by a code the Mac shows in
+  Settings → Dispatch server, with a token per phone, so a lost one can be cut off. A phone needs a Dispatch server:
+  your own, or the hosted one (below).
+- *Capacitor 8*, keeping React, Vite and the web view. Android's web view is Chromium, as Electron's is, so HTML mail,
+  `dark.ts` and the styles' tokens behave as on the Mac. Android 12 at least, for speech on the phone. What doesn't
+  touch the screen moves as it is, with its tests (`threads.ts`, `quotes.ts`, `markdown.ts`, `searches.ts`, `times.ts`,
+  `dark.ts`, `i18n.ts` and the German, `query.ts`, `format.ts`, `phishing.ts`). `App.tsx` and `styles.css`, made for
+  keys and wide windows, don't: the phone gets a shell of its own in `ui/src/phone/`, with its own swipe and sheet and
+  no gesture library.
+- *Plugins:* `@capacitor-community/sqlite` for the copy kept offline, `@capacitor/push-notifications`,
+  `@capacitor-mlkit/barcode-scanning` for the code (Google's scanner, which needs no camera permission), and
+  Capacitor's haptics, keyboard, status bar, share and app.
+- *Kotlin of our own, small:* the token in the Android Keystore; the notification built on the phone, so Done, Snooze
+  and the reply reach the server without opening the app; dictation with Android's recognizer on the phone, its
+  spoken commands from `server/voice/phrases.ts`.
+- *On the server:* `server/push.ts` sends through FCM's HTTP v1 API with `node:crypto` and `fetch`, no dependency, and
+  a route registers each phone's push token.
+- *Testing:* vitest for the shell; demos filmed at 412×915 with `WIDTH` and `HEIGHT`; the Android emulator headless on
+  this Mac (`emulator -no-window`), nothing on the screen; a phone of one's own with debug builds over adb on Wi-Fi.
+- *Shipping:* CI builds a signed APK as it builds the installers. Google Play later: a new personal developer account
+  first runs a closed test with 12 testers for 14 days.
+- *The iPhone later:* the same app, with Apple's push, SpeechAnalyzer (iOS 26) and the Keychain in place of the Kotlin.
 
-**What only this Mac knows today,** and the phone would need from somewhere:
+**What only this Mac knows today,** and the server would need to hold for the phone:
 
 | Kept on this Mac | What it holds |
 | --- | --- |
 | `schedule.json` | When snoozed mail comes back, mail to send later, *Remind if no reply* |
 | `muted.json`, `rules.json` | Muted conversations, and Dispatch's own filters for hosts without any (blocked senders are filters where the host keeps them, so they travel) |
 | `settings.json` | Saved searches and splits, signatures, snippets, shortcuts, the look; `templates.json` |
-| `tasks.db` | The task list *On this Mac* (the accounts' lists, CalDAV's and Apple's Reminders already reach the phone through iCloud and the providers) |
+| `tasks.db` | The task list *On this Mac* (the accounts' lists and CalDAV's are on their servers already; Apple's Reminders reach an Android phone only through the Mac, so the server can't hold them) |
 | `feeds.db` | Feeds followed, their folders and what's been read |
 | `kept/` | Drafts while they're written, until Drafts on the server takes them |
 | `pgp.json`, `smime.json`, `keys.json` | Your keys, and people's certificates and keys |
@@ -142,12 +166,12 @@ servers already.
 
 **The service in the cloud** would do what neither device can be trusted to be awake for:
 
-- Hold IMAP IDLE for each account and push new mail through Apple's push service, at once rather than whenever iOS
-  grants a background refresh.
+- Hold IMAP IDLE for each account and push new mail to the phone through FCM (Apple's push for the iPhone), at once
+  rather than whenever the phone lets an app wake.
 - Run `schedule.json`'s jobs (snooze, send later, follow-ups) and the mute sweep and Dispatch's own filters, so they
   happen with the Mac asleep, which today they don't.
-- Keep the table above in step between the Mac and the phone, end-to-end encrypted with a key only the devices hold,
-  except what it has to read to run the jobs.
+- Hold the table above for the Mac and the phone alike, and serve the phone what it shows. The keys for PGP and S/MIME
+  stay on the Mac.
 
 It holds the accounts' passwords and tokens to do that. Two consequences:
 
@@ -171,11 +195,10 @@ isn't a fit for serverless: IDLE needs a connection that stays open, though send
   from the database, and the service sees mail to run filters. So it is opt-in per account, and the Mac alone keeps
   working as today.
 - *Paid:* hosting costs per account, and for Gmail the yearly CASA assessment, so the service is the natural thing to
-  charge for, and the app stays free. Free: Dispatch on the Mac, and on the phone, with snooze, send later, mute and
-  filters running when a device is awake, as now. Paid: the service on top, with push at once, and snooze, send later,
-  mute and filters running with every device asleep, and the settings kept in step between devices. Self-hosting the
-  same service from a Docker image stays possible for people who want it for nothing and run it themselves; it keeps
-  the paid plan honest, and answers anyone who won't hand over their passwords.
+  charge for, and the apps stay free. Free: Dispatch on the Mac, as now, and on the phone with a server of one's own,
+  from the Docker image; it keeps the paid plan honest, and answers anyone who won't hand over their passwords. Paid:
+  the hosted service, for the phone without a server of one's own, with push at once, and snooze, send later, mute and
+  filters running with every device asleep.
 - *Done, self-hosted:* the image (`Dockerfile`, `compose.yaml`, `server/standalone.ts`, 57 MB) runs the whole server,
   and a Mac links to it in Settings → Dispatch server (`server/link.ts`): it hands over the accounts with their
   secrets, Google's and Microsoft's included, the filters, muted conversations and jobs, which the server then runs; the
@@ -189,27 +212,25 @@ isn't a fit for serverless: IDLE needs a connection that stays open, though send
 
 | Piece | Weeks |
 | --- | --- |
-| Mail on the phone: sockets, SQLite cache and search, sync, the outbox | 5–7 |
-| Accounts and sign-in | 2 |
-| The phone's screens | 6–8 |
-| Dictation with Apple's recognition | 1 |
-| The service: IDLE, push, the scheduled jobs, keeping settings in step | 5–8 |
-| TestFlight, App Store review, privacy labels | 1–2 |
+| Linking, a token per phone, the copy kept offline, actions kept until online | 2–3 |
+| Settings and the rest of the table above held by the server | 2–3 |
+| The phone's shell and Mail: the bar, ☰, the search bar, the inbox, conversations, the composer | 6–8 |
+| Notifications: FCM, `server/push.ts`, the actions on them | 1–2 |
+| Dictation with Android's recognizer | 1 |
+| Google Play: the closed test, review, the data safety form | 1–2, and the test's 14 days |
 
-About 5–7 months in all. Android from the same Capacitor app: about a quarter more. Calendar, tasks, feeds, PGP and
-S/MIME, filters and import afterwards, one at a time: another 4–6 months for all of them.
-
-A cheaper first step, 6–9 weeks: the phone as a remote for the Dispatch on this Mac, through the service, with no mail
-of its own. It's dead whenever the Mac sleeps.
+About 3–4 months for Mail on Android with a server of one's own, the APK from CI in hand well before Play. Calendar,
+Tasks, People and Feeds after, one at a time: another 2–3 months, as they are screens over routes the server has. The
+hosted service (accounts shared out between machines, payment): 4–6 weeks more. The iPhone from the same app: about a
+quarter more.
 
 **Before starting:**
 
-- Check which socket and SQLite plugins hold up (TLS with STARTTLS, FTS5), and whether ImapFlow runs over a socket
-  shim or the IMAP layer needs writing against the plugin.
-- Decide whether Gmail goes through the service (CASA) or keeps to its own push.
-- Decide where the service runs, whether it is a paid feature (and what stays free), and whether a self-hosted image
-  ships beside it.
+- Check what the routes send for a list or a conversation, and whether that is light enough over mobile data.
+- Decide whether Gmail goes through the hosted service (CASA) or keeps to its own push.
+- Decide where the hosted service runs, and what it costs.
 - Measure how many accounts one machine holds before pricing anything.
-- Demos: `scripts/demo/` films the Mac's window; the phone needs a driver of its own on the iOS Simulator.
+- Demos: `scripts/demo/run.sh` films the phone's shell in Chromium at 412×915; the Kotlin needs the emulator.
+- A Google Play developer account and a Firebase project for FCM.
 
-**Not planned:** an iPad layout (the phone's, wider, at first), Apple Watch, widgets.
+**Not planned:** a tablet layout (the phone's, wider, at first), watches, widgets.
