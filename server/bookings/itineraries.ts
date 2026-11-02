@@ -1,5 +1,5 @@
-import { parseHTML } from 'linkedom'
 import * as flightData from './data/flight-data.js'
+import { documentOf } from '../mail/format.ts'
 import { BEFORE, nextDay, sentOf } from './bookings.ts'
 import { languagesOf, wordsFor } from '../mail/languages.ts'
 import { monthKey, monthsFor } from '../mail/dates.ts'
@@ -568,7 +568,7 @@ function splitLines(html: Mail['html'], text: Mail['text']) {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean)
-  const { document } = parseHTML(`<html><body>${html}</body></html>`)
+  const document = documentOf(html)
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
   // Struck-through text no longer applies; a changed itinerary shows the old time beside the new.
   for (const element of document.querySelectorAll('del, s, strike, [style*="line-through"]')) element.remove()

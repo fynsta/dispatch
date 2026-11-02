@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as cache from '../mail/cache.ts'
-import { htmlToText } from '../mail/format.ts'
+import { documentOf, htmlToText } from '../mail/format.ts'
 import { isDay } from '../calendar/ical.ts'
-import { parseHTML } from 'linkedom'
 import { forwardSubject, quotedStart, trimQuoteDocument } from '../mail/quoting.ts'
 
 /*
@@ -32,7 +31,7 @@ export async function textOf(source: { message: (path: string, uid: number, opti
 
 /** Like `own` for HTML: removes the quote while the markup still shows its structure, then converts to text. */
 export function ownHtml(html: string, subject = '', limit = MESSAGE_LIMIT) {
-  const { document } = parseHTML(`<html><body>${html}</body></html>`)
+  const document = documentOf(html)
   trimQuoteDocument(document, subject)
   const text = htmlToText(document.body.innerHTML)
   return forwardSubject(subject) ? bounded(text.trim(), limit) : own(text, limit)

@@ -2,8 +2,8 @@ import { readFileSync, statSync, mkdirSync, writeFileSync, renameSync } from 'no
 import { join, dirname } from 'node:path'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
-import { parseHTML } from 'linkedom'
 import type { ParsedMail } from 'mailparser'
+import { linksIn } from '../mail/format.ts'
 import type { LinkSafety } from '../api/trust.js'
 import type { Message } from '../api/mail.js'
 import { settings } from '../settings.ts'
@@ -152,8 +152,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
     if (!enabled || !usable()) return []
     const hrefs = new Set<string>()
     if (parsed.html) {
-      const { document } = parseHTML(`<html><body>${parsed.html}</body></html>`)
-      for (const a of document.querySelectorAll('a[href]')) hrefs.add(a.getAttribute('href')!.trim())
+      for (const { href } of linksIn(parsed.html)) hrefs.add(href)
     } else for (const [href] of (parsed.text ?? '').matchAll(/https?:\/\/[^\s<>"']+/gi)) hrefs.add(href)
     return matchUrls(hrefs)
   }

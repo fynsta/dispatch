@@ -1,11 +1,11 @@
 import { domainToASCII, domainToUnicode } from 'node:url'
 import libmime from 'libmime'
-import { parseHTML } from 'linkedom'
 import type { ParsedMail } from 'mailparser'
 import addressparser from 'nodemailer/lib/addressparser'
 import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import { domainOf } from '../mail/addresses.ts'
+import { linksIn } from '../mail/format.ts'
 import { headerIn, headOf } from '../mail/mime.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
@@ -141,10 +141,8 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 export function deceptiveLinks(parsed: ParsedMail) {
   if (!parsed.html) return []
   const sender = home([parsed.from?.value ?? []].flat()[0]?.address?.split('@').pop())
-  const { document } = parseHTML(`<!doctype html><html><body>${parsed.html}</body></html>`)
   const found: { href: string; says: string; goes: string }[] = []
-  for (const anchor of document.querySelectorAll('a[href]')) {
-    const href = anchor.getAttribute('href')!.trim()
+  for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
     // Use the text as displayed: no hidden content, no invisible characters (zero-width spaces, soft hyphen), no trailing dot.
     // Keep spaces so that words before a site ("Datenschutzerklärung von Trip.com") don't merge into one.

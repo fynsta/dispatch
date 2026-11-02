@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
+import { documentOf } from '../mail/format.ts'
 import { escapeHtml as escape } from '../mail/markdown.ts'
 import { t } from '../words.ts'
 
@@ -363,7 +364,7 @@ export function readArticle(page: string, url: string) {
   const { document } = parseHTML(page)
   const article = new Readability(document).parse()
   if (!article?.content) return null
-  const { document: content } = parseHTML(`<!doctype html><html><body>${article.content}</body></html>`)
+  const content = documentOf(article.content)
   const absolute = (value: string) => {
     try {
       return new URL(value, url).href
@@ -387,7 +388,7 @@ export function readArticle(page: string, url: string) {
 }
 
 /** Whether a page or HTML fragment has enough text to contain an article, per Readability's isProbablyReaderable. */
-export const readable = (html: string) => isProbablyReaderable(parseHTML(/<body\b/i.test(html) ? html : `<html><body>${html}</body></html>`).document)
+export const readable = (html: string) => isProbablyReaderable(/<body\b/i.test(html) ? parseHTML(html).document : documentOf(html))
 
 /**
  * Whether an article extracted from a page is the item's own: at least half of the words the feed sent are in the

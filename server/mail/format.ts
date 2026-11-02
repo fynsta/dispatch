@@ -10,6 +10,12 @@ import { quoteIn, TO_THE_END, isAttribution, outlookHeader } from './quoting.ts'
 
 export { inline, markdownToHtml } from './markdown.ts'
 
+/** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
+export const documentOf = (html: string) => parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
+
+/** The links of HTML, each its `href` (trimmed) and the element. */
+export const linksIn = (html: string) => [...documentOf(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
+
 /**
  * Whether the Markdown formats anything and so needs an HTML part. A `>` quote, a bare URL and a backslash that
  * escapes a mark read the same as plain text (see `plainOf`); an HTML `quote` does not.
@@ -50,7 +56,7 @@ export function quoteOf(html: string | false | null | undefined) {
  */
 export function draftOfHtml(html: string | false | null | undefined) {
   if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
-  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
+  const document = documentOf(html)
   const quote = quoteIn(document)
   let start: ChildNode | null = quote
   // The attribution ("On Monday, Anna <anna@example.com> wrote:") belongs to the quote; for Outlook it is the rule drawn above its header.
