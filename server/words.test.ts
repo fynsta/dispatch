@@ -29,7 +29,9 @@ describe('words', () => {
   // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts are named by the window alone.
   const SOURCES = [
     ['main.ts', readFileSync(new URL('../main.ts', import.meta.url), 'utf8')],
-    ...readdirSync(new URL('../desktop', import.meta.url)).map((file) => [`desktop/${file}`, readFileSync(new URL(`../desktop/${file}`, import.meta.url), 'utf8')]),
+    ...readdirSync(new URL('../desktop', import.meta.url))
+      .filter((file) => !file.endsWith('.test.ts'))
+      .map((file) => [`desktop/${file}`, readFileSync(new URL(`../desktop/${file}`, import.meta.url), 'utf8')]),
     // With / between folders on Windows too, where readdirSync gives \.
     ...readdirSync(new URL('.', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))

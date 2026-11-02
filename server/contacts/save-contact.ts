@@ -155,7 +155,7 @@ doer<EditAction>('edit', {
     for (const gone of remove) await deleteContact(gone, place)
   },
   refused: (action, error) =>
-    say(t(action.merge ? 'Could not merge {name} in {place}: {error}' : action.link ? 'Could not keep {name} in sync in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+    say(t(action.merge ? phrase('Could not merge {name} in {place}: {error}') : action.link ? phrase('Could not keep {name} in sync in {place}: {error}') : phrase('Could not change {name} in {place}: {error}'), { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
 type Fields = Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>
