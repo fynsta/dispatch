@@ -1,0 +1,11 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" }],
+  "messages": [
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nplease find the draft below.\n\nTom", "minutesAgo": 1500, "seen": true, "thread": "1001" },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240, "thread": "1003" },
+    { "account": "mila@northwind.test", "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday.\n\nAnna", "minutesAgo": 90 },
+    { "account": "mila@northwind.test", "from": "Jonas Weber <jonas@northwind.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60 }
+  ]
+}

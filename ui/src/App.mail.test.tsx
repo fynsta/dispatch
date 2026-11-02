@@ -1172,6 +1172,27 @@ describe('folders', () => {
     expect([asked.get('role'), asked.get('account')]).toEqual(['starred', null])
   })
 
+  it('shows Gmail’s Done in All accounts with G E, though Gmail has no Done folder', async () => {
+    const gmail = (id: string, email: string) => ({ ...account(id, email), kind: 'google' as const })
+    const server = new FakeServer({ accounts: [gmail('g1', 'me@gmail.com'), gmail('g2', 'two@gmail.com')] })
+    for (const id of ['g1', 'g2'])
+      server.folders[id] = [
+        { path: 'INBOX', name: 'Inbox', role: 'inbox' },
+        { path: '[Gmail]/All Mail', name: 'All Mail', role: 'all' },
+      ]
+    server.mail.push(
+      mail({ accountId: 'g1', folder: '[Gmail]/All Mail', subject: 'Done at home', from: ben, seen: true, date: day(9) }),
+      mail({ accountId: 'g2', folder: '[Gmail]/All Mail', subject: 'Done at work', from: anna, seen: true, date: day(8) }),
+    )
+    await start(server)
+    expect(sidebarRow(/^Done/)).toBeInTheDocument()
+    go('e')
+    await waitFor(() => expect(subjects()).toEqual(['Done at home', 'Done at work']))
+    expect(title()).toBe('Done')
+    const asked = server.requests('GET messages').at(-1)!.params
+    expect([asked.get('role'), asked.get('account')]).toEqual(['archive', null])
+  })
+
   it('shows an empty Snoozed with G H before anything was snoozed', async () => {
     const server = inbox()
     server.folders.a1 = FOLDERS.filter((f) => f.role !== 'snoozed')

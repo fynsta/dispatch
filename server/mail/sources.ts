@@ -27,6 +27,7 @@ import { listOf } from './lists.ts'
 import { fileName } from './mailfiles.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
+import { roleSearch } from './foldernames.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { isLocked } from '../trust/protect.ts'
@@ -93,6 +94,19 @@ export const all = () => [...listAccounts().map(mailSource), ...(feedsOn() && fe
 
 /** The source with this ID; an account that no longer exists throws. */
 export const sourceOf = (id: string) => (id === FEEDS ? feedSource : mailSource(getAccount(id)))
+
+/**
+ * Where an account's folder with `role` is listed: a folder, or a search where it has none (Gmail's Done, roleSearch), and
+ * Starred elsewhere is the starred mail wherever it is; null where it has neither.
+ */
+export async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
+  const query = roleSearch(account.kind, role)
+  if (query) return { query }
+  const path = await mail.folderFor(account, role).catch(() => undefined)
+  if (path) return { path }
+  if (role === 'starred') return { query: 'is:starred' }
+  return null
+}
 
 const PAGE = 50
 // What reads each kind of booking from a message, besides flights and stays, by the name the message gives them.

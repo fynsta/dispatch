@@ -585,6 +585,23 @@ describe('folders and messages', () => {
     expect(starred.body.messages.map((m) => m.id)).toContain(`${other.id}:INBOX:4`)
   })
 
+  it('shows Gmail’s archived mail in All accounts’ Done beside the others’ Done, without its inbox', async () => {
+    const gmail = account('me@gmail.com', { kind: 'google' })
+    const other = account('two@example.com')
+    mail.folderFor.mockImplementation(async (a, role) => (a.id === other.id && role === 'archive' ? 'Archive' : null))
+    mail.search.mockResolvedValue([summary(gmail.id, 4, '2026-10-01T00:00:00.000Z')])
+    mail.page.mockResolvedValue({ messages: [summary(other.id, 5, '2026-10-02T00:00:00.000Z')], next: null })
+    const done = await api('messages?role=archive')
+    expect(done.body.messages.map((m) => m.accountId)).toEqual([other.id, gmail.id])
+    expect(mail.search.mock.calls.map(([a, path, q]) => [a.id, path, q])).toEqual([[gmail.id, 'INBOX', 'in:done']])
+    expect(mail.page.mock.calls.map(([a, path]) => [a.id, path])).toEqual([[other.id, 'Archive']])
+    const gmails = () => mail.search.mock.calls.filter(([a]) => a.id === gmail.id).map(([, path, q]) => [path, q])
+    await api('messages?role=archive&q=lunch')
+    expect(gmails().at(-1)).toEqual(['INBOX', 'lunch in:done'])
+    await api('every?role=archive')
+    expect(gmails().at(-1)).toEqual(['INBOX', 'in:done'])
+  })
+
   it('loads the next page only for the accounts the cursor names', async () => {
     account('one@example.com')
     const two = account('two@example.com')

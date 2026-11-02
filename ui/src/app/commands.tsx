@@ -5,7 +5,7 @@ import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
 import { t, tn } from '../i18n'
 import { copyCode } from '../mail/Code'
-import { folderName, roleName } from '../mail/folders'
+import { folderName, hasRole, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
 import { SECTIONS } from './sections'
@@ -381,7 +381,7 @@ function goToCommands(scope: AppScope): Command[] {
   return [
     { id: 'inbox', label: t('Inbox'), group: t('All accounts'), keys: k('inbox'), run: () => setView({}) },
     ...(together
-      ? TOGETHER.filter((role) => role !== 'inbox' && accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) => ({
+      ? TOGETHER.filter((role) => role !== 'inbox' && accounts.some((a) => hasRole(a, folders[a.id], role))).map((role) => ({
           id: `all:${role}`,
           label: roleName(role),
           group: t('All accounts'),

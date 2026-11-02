@@ -10,7 +10,7 @@ import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import * as smtp from '../mail/send.ts'
-import { all as allSources, BOOKED, FEEDS, ownAddresses, restOf, sourceOf } from '../mail/sources.ts'
+import { all as allSources, BOOKED, FEEDS, ownAddresses, restOf, roleView, sourceOf } from '../mail/sources.ts'
 import { askedBy, receiptFor } from '../mail/receipts.ts'
 import { inboxOf } from '../mail/splits.ts'
 import * as sync from '../mail/sync.ts'
@@ -109,8 +109,8 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   // text kept, which `deep` asks it for.
   // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
   // account without one is left out. With an account and `role`, that account's folder with the role. Starred, where an
-  // account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it; Snoozed, before the
-  // first snooze makes it, is empty.
+  // account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it; Gmail's Done is its
+  // mail out of the inbox, found as `in:done` finds it; Snoozed, before the first snooze makes it, is empty.
   app.get('/api/messages', async (req, res) => {
     const { q, deep } = req.query
     // Oldest first, the list starts at a folder's oldest and pages forward in time.
@@ -179,15 +179,13 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
     const searches = inbox ? await withSplitMail(settings().searches) : []
     const splitOf = (source: Source) => (inbox ? inboxOf(searches, source.id, split, 'account' in source ? identities.addressesOf(source.account) : []) : null)
-    // With an account and `role`, that account's folder with the role.
+    // With `role`, each account's folder with the role, or the search that stands for it (roleView).
     const byRole = role && !folder && account !== FEEDS
     const accounts = !account ? listAccounts() : byRole ? [getAccount(account)] : []
-    const paths = byRole ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
-    const all = account && !byRole ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i] || role === 'starred')
-    const found = (source: Source) => (byRole ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined)
-    const pathOf = (source: Source) => folder ?? found(source) ?? 'INBOX'
-    // Starred, where an account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it.
-    const queryOf = (source: Source) => (byRole && !found(source) ? [q, 'is:starred'].filter(Boolean).join(' ') : q)
+    const views = new Map(byRole ? await Promise.all(accounts.map(async (a) => [a.id, await roleView(a, role)] as const)) : [])
+    const all = account && !byRole ? [sourceOf(account)] : accounts.filter((a) => !byRole || views.get(a.id)).map((a) => sourceOf(a.id))
+    const pathOf = (source: Source) => folder ?? views.get(source.id)?.path ?? 'INBOX'
+    const queryOf = (source: Source) => [q, views.get(source.id)?.query].filter(Boolean).join(' ') || undefined
     return { all, pathOf, splitOf, queryOf }
   }
 

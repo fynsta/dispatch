@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import { call, CONTACTS, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
+import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf, type Occurrence } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
 import { sectionOf, showsFeeds, showsPeople, type Section } from './sections'
@@ -52,7 +53,10 @@ export function appNavigation(scope: AppNavigationScope) {
     if (role === 'contacts') return showsPeople(settings) && show({ account: CONTACTS })
     if (role === 'feeds') return showsFeeds(settings) && show({ account: FEEDS })
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
-    const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
+    // Gmail's Done is no folder but its mail out of the inbox, listed by its role.
+    const found = candidates.flatMap((id): View[] =>
+      roleSearch(accounts?.find((a) => a.id === id)?.kind, role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
+    )
     // Starred of several accounts, where some have no folder for it, is all their starred mail together: Gmail's folder
     // and the others' starred mail wherever it is.
     if (role === 'starred' && !inFeeds && candidates.length > 1 && found.length < candidates.length) show({ role })

@@ -320,9 +320,12 @@ export class FakeServer {
     // Starred, where an account has no folder for it, is its starred mail but in Spam and Trash, as is:starred finds it.
     const flagged = (m: Summary) =>
       m.starred && !this.foldersOf(m.accountId).some((f) => f.role === 'starred' || (['spam', 'trash'].includes(f.role ?? '') && f.path === m.folder))
+    // Gmail's Done is its mail out of the inbox: here, what is in its All Mail.
+    const gmailDone = (m: Summary) =>
+      role === 'archive' && this.accounts.find((a) => a.id === m.accountId)?.kind === 'google' && this.foldersOf(m.accountId).some((f) => f.role === 'all' && f.path === m.folder)
     const inView = (m: Summary) =>
       role
-        ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m))
+        ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder) || (role === 'starred' && flagged(m)) || gmailDone(m)
         : account === FEEDS
           ? this.inFeedView(folder, m)
           : m.folder === folder

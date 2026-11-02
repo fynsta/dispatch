@@ -4,7 +4,7 @@ import { hueOf } from '../../../server/colors.ts'
 import { accountName, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderName, GMAIL_OWN, mayIn, moved, roleName, sidebarFolders } from './folders'
+import { folderName, GMAIL_OWN, hasRole, mayIn, moved, roleName, sidebarFolders } from './folders'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { shown, useKey } from '../keys'
@@ -297,7 +297,7 @@ export function Sidebar({
             onToggle={() => onCollapse(ALL_ACCOUNTS)}
             count={total}
           >
-            {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
+            {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => hasRole(a, folders[a.id], role))).map((role) =>
               role === 'inbox'
                 ? inbox({}, total)
                 : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0),

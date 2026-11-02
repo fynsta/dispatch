@@ -1,5 +1,6 @@
-import type { Folder } from '../api'
+import type { Account, Folder } from '../api'
 import { phrase, t } from '../i18n'
+import { roleSearch } from '../../../server/mail/foldernames.ts'
 
 // In English; `roleName` gives them in the language shown.
 export const ROLE_NAMES: Record<string, string> = {
@@ -40,6 +41,10 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
 export { deletesForGood, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+
+/** Whether an account lists `role`: in its folder with the role, or by the search that stands for it, as Gmail's Done. */
+export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
+  roleSearch(account?.kind, role) !== null || Boolean(list?.some((f) => f.role === role))
 
 /**
  * A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, another user's

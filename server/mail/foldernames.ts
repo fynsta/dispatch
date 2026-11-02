@@ -11,6 +11,12 @@ const phrase = (text: string) => text
  */
 export const deletesForGood = (role: string | null | undefined): boolean => role === 'trash' || role === 'spam'
 
+/**
+ * The search that lists an account's folder with `role` where the account (of `kind`) has none: Gmail's Done, which is
+ * its mail out of the inbox. The server lists it so (sources.roleView); the window shows Done for it.
+ */
+export const roleSearch = (kind: string | undefined, role: string): string | null => (kind === 'google' && role === 'archive' ? 'in:done' : null)
+
 /** Gmail's longest label, in characters, with the labels it is in. */
 export const GMAIL_LONGEST = 225
 
