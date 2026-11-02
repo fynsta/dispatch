@@ -6,6 +6,7 @@ import { readData, writeData } from '../files.ts'
 import { fold } from '../fold.ts'
 import * as log from '../log.ts'
 import { domainOf, isAddress } from '../mail/addresses.ts'
+import { refusal } from '../refusal.ts'
 import { language, t } from '../words.ts'
 
 /*
@@ -124,10 +125,10 @@ export const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
 export function makeLink({ length, days, to, calendar }: import('../api/link.js').BookingLinkFields, now = Date.now()): import('../api/link.js').BookingLink {
   const data = load(now)
   // Without a public address the link would point nowhere.
-  if (!data.settings || !data.address) throw Object.assign(new Error(t('Booking isn’t set up on the server yet.')), { status: 409 })
+  if (!data.settings || !data.address) throw refusal(409, t('Booking isn’t set up on the server yet.'))
   const config = settingsOf(data)
   length = Number(length)
-  if (!config.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw Object.assign(new Error(t('That isn’t a length a meeting can have.')), { status: 400 })
+  if (!config.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw refusal(400, t('That isn’t a length a meeting can have.'))
   const link: Link & { booked: null } = {
     id: `o-${randomLetters(6)}`,
     made: new Date(now).toISOString(),

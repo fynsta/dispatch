@@ -15,37 +15,21 @@ import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/sources.ts'
 import * as sync from '../mail/sync.ts'
 import { t } from '../words.ts'
-import { misfit, servers } from './shared.ts'
+import { failsWith, misfit, servers } from './shared.ts'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
 export function linkRoutes(app: import('../api/link.js').App, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }: import('./shared.ts').Context) {
   // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
   // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))
-  app.post('/api/server', async (req, res) => {
-    try {
-      res.json(await link.link(req.body.url, req.body.token))
-    } catch (error) {
-      res.status(400).json({ error: (error as Error).message })
-    }
-  })
+  app.post('/api/server', async (req, res) => res.json(await failsWith(400, () => link.link(req.body.url, req.body.token))))
   app.delete('/api/server', async (req, res) => {
-    try {
-      await link.unlink({ anyway: req.body.anyway === true })
-      res.json(link.status())
-    } catch (error) {
-      res.status(502).json({ error: (error as Error).message })
-    }
+    await failsWith(502, () => link.unlink({ anyway: req.body.anyway === true }))
+    res.json(link.status())
   })
 
   // The address outsiders use to reach the server, for booking; '' removes it, and every booking link with it.
-  app.put('/api/server/public', async (req, res) => {
-    try {
-      res.json(await link.setPublic(req.body.address))
-    } catch (error) {
-      res.status(400).json({ error: (error as Error).message })
-    }
-  })
+  app.put('/api/server/public', async (req, res) => res.json(await failsWith(400, () => link.setPublic(req.body.address))))
 
   // Settings → Booking, the user's own link, and the links for a single message, made and kept on the server (booking.ts).
   // `available` is false without a server with a public address, or with calendars off, and then nothing of it shows.

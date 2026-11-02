@@ -8,6 +8,7 @@ import { reputation } from '../trust/reputation.ts'
 import * as pgp from '../trust/pgp.ts'
 import * as keychain from '../trust/keychain.ts'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from '../trust/smime.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 
 /** Routes for S/MIME and PGP (an account's certificate and key, Keychain identities, others' keys) and link safety. */
@@ -77,8 +78,8 @@ export function trustRoutes(app: import('../api/trust.js').App) {
 async function keychainIdentity(id: string) {
   const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
   const leaf = found.find((der: Buffer) => createHash('sha256').update(der).digest('hex') === id)
-  if (!leaf) throw Object.assign(new Error(t('That certificate isn’t in the Keychain any more.')), { status: 404 })
+  if (!leaf) throw refusal(404, t('That certificate isn’t in the Keychain any more.'))
   const problem = keychainProblem(leaf)
-  if (problem) throw Object.assign(new Error(t('That certificate {problem}.', { problem })), { status: 400 })
+  if (problem) throw refusal(400, t('That certificate {problem}.', { problem }))
   return { certificates: [leaf, ...chainFrom(leaf, others)], key: null, ...describeCertificate(leaf) }
 }

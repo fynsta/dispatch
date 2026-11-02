@@ -66,6 +66,7 @@ import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { voiceRoutes } from './routes/voice.ts'
 import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
+import { refusal } from './refusal.ts'
 import type { Context } from './routes/shared.ts'
 
 type Account = import('./accounts/accounts.ts').Account
@@ -318,10 +319,10 @@ export async function startServer({
   // Shows a Google or Microsoft account's tasks once allowed; an IMAP account's come with its calendars. With `quietly`,
   // does nothing if the setting was changed while it asked.
   async function showTasks(account: MailAccount, { quietly = false } = {}) {
-    if (account.via) throw Object.assign(new Error(t('A shared mailbox has no tasks of its own in Dispatch.')), { status: 400 })
+    if (account.via) throw refusal(400, t('A shared mailbox has no tasks of its own in Dispatch.'))
     if (account.kind === 'google') await gtasks.checkAccess(account)
     else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
-    else throw Object.assign(new Error(t('An IMAP account’s tasks show with its calendars.')), { status: 400 })
+    else throw refusal(400, t('An IMAP account’s tasks show with its calendars.'))
     const current = getAccount(account.id)
     if (quietly && current.tasks !== undefined) return current
     const saved = saveAccount({ ...current, tasks: true })

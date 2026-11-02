@@ -1,5 +1,6 @@
 // Fetches feeds, pages and icons over HTTP: decodes the declared charset, reports cache headers, caps the size.
 import { fetchPublic } from '../public-only.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 
 const TIMEOUT = 20_000
@@ -54,7 +55,7 @@ export async function get(url: string, { etag, lastModified, accept = ACCEPT, ow
   if (res.status === 304) return { unchanged: true, url: address, moved, keep, etag, lastModified }
   if (!res.ok) {
     const message = t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })
-    throw Object.assign(new Error(message), { status: res.status, wait: retryAfter(res) })
+    throw refusal(res.status, message, { wait: retryAfter(res) })
   }
   const bytes = await capped(res)
   return { body: decode(bytes, res.headers.get('content-type')), url: address, moved, keep, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }

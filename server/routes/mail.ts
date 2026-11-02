@@ -17,6 +17,7 @@ import * as sync from '../mail/sync.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
+import { refusal } from '../refusal.ts'
 import { byFolder, misfit, withRest, writtenTo } from './shared.ts'
 
 export type Source = ReturnType<typeof sourceOf>
@@ -78,7 +79,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   app.post('/api/folders/empty', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const trash = await mail.folderFor(account, 'trash')
-    if (!trash || trash !== req.body.path) throw Object.assign(new Error(t('Only Trash can be cleared.')), { status: 400 })
+    if (!trash || trash !== req.body.path) throw refusal(400, t('Only Trash can be cleared.'))
     // Like every action it runs at the server after the pending ones, so a message moved out of Trash, or restored by
     // undoing its delete, has already left it.
     res.json({ deleted: outbox.empty(account, trash) })

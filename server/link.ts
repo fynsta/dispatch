@@ -9,6 +9,7 @@ import { listAccounts } from './accounts/accounts.ts'
 import { localRules } from './mail/rules.ts'
 import { muted } from './mail/mute.ts'
 import { oauthClients } from './accounts/oauth.ts'
+import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
 import { settings, updateSettings } from './settings.ts'
 import * as log from './log.ts'
@@ -192,7 +193,7 @@ function bookingHanded(): import('./api/link.js').BookingHanded {
 
 /** A booking request to the server; throws a readable error, including when not linked. */
 export async function booking(method: string, path: string, body?: unknown) {
-  if (!bookable()) throw Object.assign(new Error(t('Booking needs a Dispatch server with a public address.')), { status: 409 })
+  if (!bookable()) throw refusal(409, t('Booking needs a Dispatch server with a public address.'))
   await tick()
   return call(method, `/api/link/booking${path}`, body)
 }
@@ -212,11 +213,11 @@ async function call(method: string, path: string, body?: unknown, { url = base()
   })
   if (res.status >= 300 && res.status < 400) {
     const place = res.headers.get('location') ?? ''
-    throw Object.assign(new Error(t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place })), { status: res.status })
+    throw refusal(res.status, t('The server sent the request on to {host}, which Dispatch did not follow. Link to that address instead.', { host: URL.canParse(place, url) ? new URL(place, url).host : place }))
   }
   const answer = await res.json().catch(() => ({}))
-  if (res.status === 401) throw Object.assign(new Error(t('The server didn’t take the token.')), { status: 401 })
-  if (!res.ok) throw Object.assign(new Error(answer.error ?? t('The server answered {status}.', { status: res.status })), { status: res.status })
+  if (res.status === 401) throw refusal(401, t('The server didn’t take the token.'))
+  if (!res.ok) throw refusal(res.status, answer.error ?? t('The server answered {status}.', { status: res.status }))
   return answer
 }
 

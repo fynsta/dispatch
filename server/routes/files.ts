@@ -9,9 +9,9 @@ import * as cache from '../mail/cache.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
-import { attachmentName, listedFiles } from '../mail/sources.ts'
+import { listedFiles } from '../mail/sources.ts'
 import { language, t } from '../words.ts'
-import { inert, linesOf, misfit } from './shared.ts'
+import { attachmentAt, inert, linesOf, misfit, needsApp } from './shared.ts'
 
 type MessageAt = import('../api/files.js').MessageAt
 
@@ -115,7 +115,7 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
   // A backup of the requested accounts' (default: all) mail, contacts and calendars, as selected, into a new folder inside
   // the one the user picks. Mailboxes are streamed as read, so any size fits; the response streams progress.
   app.post('/api/export', async (req, res) => {
-    if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Exporting is only in the app.') })
+    const desk = needsApp(desktop, 'chooseFolder', t('Exporting is only in the app.'))
     const { format } = req.body
     const include = { mail: req.body.mail === true, contacts: req.body.contacts === true, calendars: req.body.calendars === true }
     if ((format !== 'eml' && format !== 'mbox') || !Object.values(include).some(Boolean)) throw misfit()
@@ -125,7 +125,7 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     // If the request is dropped while the folder is being asked for, don't start once one is picked.
     const stop = new AbortController()
     res.on('close', () => stop.abort())
-    const into = await desktop.chooseFolder(t('Export Mail'))
+    const into = await desk.chooseFolder(t('Export Mail'))
     if (stop.signal.aborted) return
     if (!into) return (say({ declined: true }), res.end())
     try {
@@ -148,31 +148,28 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
   })
 
   app.get('/api/attachment', async (req, res) => {
-    const { account, folder, uid, index } = req.query
-    const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
-    if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
-    inert(res).attachment(attachmentName(attachment, Number(index))).type(attachment.contentType).send(attachment.content)
+    const { attachment, name } = await attachmentAt(req.query)
+    inert(res).attachment(name).type(attachment.contentType).send(attachment.content)
   })
 
   // Save all: writes every attachment of a message into the folder the app asks the user for, numbering clashing names
   // instead of overwriting. If cancelled, nothing is saved and `files` is empty.
   app.post('/api/attachments/save', async (req, res) => {
-    if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Saving all attachments at once is only in the app.') })
+    const desk = needsApp(desktop, 'chooseFolder', t('Saving all attachments at once is only in the app.'))
     const { account, folder, uid } = req.body
     // The files the reader lists, not inline HTML images or an invitation's or report's own parts.
     const attachments = await listedFiles(getAccount(account), await mail.message(getAccount(account), folder, uid))
     if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
-    const into = await desktop.chooseFolder(t('Save All Attachments'))
+    const into = await desk.chooseFolder(t('Save All Attachments'))
     if (!into) return res.json({ files: [] })
     res.json({ folder: basename(into), files: await saveFiles(into, attachments) })
   })
   app.post('/api/print', async (req, res) => {
-    if (!desktop?.print) return res.status(404).json({ error: t('Printing is only in the app.') })
-    await desktop.print(...page(req.body), String(req.body.title ?? 'Message'))
+    await needsApp(desktop, 'print', t('Printing is only in the app.')).print(...page(req.body), String(req.body.title ?? 'Message'))
     res.json({})
   })
   app.post('/api/pdf', async (req, res) => {
-    if (!desktop?.pdf) return res.status(404).json({ error: t('Saving as PDF is only in the app.') })
-    res.type('application/pdf').send(await desktop.pdf(...page(req.body)))
+    const pdf = await needsApp(desktop, 'pdf', t('Saving as PDF is only in the app.')).pdf(...page(req.body))
+    res.type('application/pdf').send(pdf)
   })
 }

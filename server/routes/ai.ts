@@ -25,7 +25,7 @@ import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summ
 import { TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
 import { writing } from '../ai/write.ts'
 import { t } from '../words.ts'
-import { linesOf } from './shared.ts'
+import { failsWith, linesOf } from './shared.ts'
 
 export type MailAccount = import('../mail/imap.ts').MailAccount
 export type Summary = import('../api/mail.js').Summary
@@ -37,13 +37,7 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, tried, w
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
   // The models the key may use (which shows it works), with their names and the model families.
-  app.post('/api/ai/check', async (req, res) => {
-    try {
-      res.json({ models: await ai.models(), ...ai.catalog() })
-    } catch (error) {
-      res.status(400).json({ error: (error as Error).message })
-    }
-  })
+  app.post('/api/ai/check', async (req, res) => res.json({ models: await failsWith(400, ai.models), ...ai.catalog() }))
 
   /**
    * Streams the response as JSON lines: { text } as the model writes, anything else `work` passes to `say` (such as the

@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
-import * as mail from '../mail/mail.ts'
+import { listAccounts } from '../accounts/accounts.ts'
 import { latestUnread } from '../mail/menubar.ts'
 import { quietAccounts } from '../mail/unread.ts'
 import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../shortcuts.ts'
-import { attachmentName, sourceOf } from '../mail/sources.ts'
+import { sourceOf } from '../mail/sources.ts'
 import * as spotlight from '../spotlight.ts'
 import { activityOf, webpageOf } from '../handoff.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../report.ts'
+import { refusal } from '../refusal.ts'
+import { attachmentAt, needsApp } from './shared.ts'
 
 /** Routes for the desktop app around the server: windows, system integration (Handoff, Spotlight, login item) and the Shortcuts actions. */
 export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: import('./shared.ts').Context) {
@@ -17,17 +18,17 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
   // sends it through its own composer, including the undo delay.
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
-    if (!desktop?.windows) return res.status(404).json({ error: t('Drafts open in windows of their own only in the app.') })
+    const desk = needsApp(desktop, 'windows', t('Drafts open in windows of their own only in the app.'))
     const id = randomUUID()
     // `kept` identifies the local copy of the draft, so closing the window can finish it here.
     windows.set(id, { draft: { ...req.body.draft, kept: req.body.draft?.kept ?? randomUUID() }, error: req.body.error })
-    desktop.windows.open(id)
+    desk.windows.open(id)
     res.json({ id })
   })
   // Opens another main window that goes to the dispatch: link `link` (a conversation, folder, calendar, Tasks or People)
   // and shows only that. Without a link, it shows the whole app.
   app.post('/api/windows/main', (req, res) => {
-    if (!desktop?.windows?.view) return res.status(404).json({ error: t('New windows open only in the app.') })
+    if (!desktop?.windows?.view) throw refusal(404, t('New windows open only in the app.'))
     const id = randomUUID()
     const link = req.body.link ? String(req.body.link) : ''
     if (link) tell({ type: 'link', url: link }, id)
@@ -36,7 +37,7 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
   })
   app.get('/api/windows/:id', (req, res) => {
     const opened = windows.get(req.params.id)
-    if (!opened) return res.status(404).json({ error: t('This draft is no longer open here.') })
+    if (!opened) throw refusal(404, t('This draft is no longer open here.'))
     res.json(opened)
   })
   // The window closed: the draft was saved to Drafts (no `draft`), or is to be sent now or at `at`.
@@ -79,7 +80,7 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
   const shortcutsAccount = (name: string | undefined) => {
     if (!name) return null
     const account = accountNamed(listAccounts(), String(name))
-    if (!account) throw Object.assign(new Error(t('Dispatch has no account named {name}.', { name })), { status: 404 })
+    if (!account) throw refusal(404, t('Dispatch has no account named {name}.', { name }))
     return account
   }
   app.get('/api/shortcuts/accounts', (req, res) => res.json({ accounts: shortcutsAccountsOf(listAccounts()) }))
@@ -140,39 +141,36 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
   })
 
   app.post('/api/desktop/mail-app', async (req, res) => {
-    if (!desktop?.mailApp) return res.status(404).json({ error: t('Only the app can open mail links.') })
-    await desktop.mailApp.makeDefault()
+    await needsApp(desktop, 'mailApp', t('Only the app can open mail links.')).mailApp.makeDefault()
     res.json({ mailApp: await mailApp() })
   })
 
   app.post('/api/desktop/login', async (req, res) => {
-    if (!desktop?.login) return res.status(404).json({ error: t('Only the app can open at login.') })
-    await desktop.login.set(req.body.on === true)
-    res.json({ login: await desktop.login.on() })
+    const { login } = needsApp(desktop, 'login', t('Only the app can open at login.'))
+    await login.set(req.body.on === true)
+    res.json({ login: await login.on() })
   })
 
   // Settings → General and ⌘K: check for an update now ('check'), or restart into the downloaded one ('install').
   app.post('/api/desktop/updates', async (req, res) => {
-    if (!desktop?.updates) return res.status(404).json({ error: t('Only the app updates itself.') })
-    if (req.body.action === 'install') return res.json({ installing: await desktop.updates.install(), updates: await desktop.updates.state() })
-    res.json({ updates: await desktop.updates.check({ manual: true }) })
+    const { updates } = needsApp(desktop, 'updates', t('Only the app updates itself.'))
+    if (req.body.action === 'install') return res.json({ installing: await updates.install(), updates: await updates.state() })
+    res.json({ updates: await updates.check({ manual: true }) })
   })
 
   // Opens a web page in the browser; with `behind`, without bringing the browser forward (used for feed items).
   app.post('/api/open', (req, res) => {
-    if (!desktop?.open) return res.status(404).json({ error: t('Only the app opens pages behind it.') })
+    const desk = needsApp(desktop, 'open', t('Only the app opens pages behind it.'))
     const url = String(req.body.url ?? '')
-    if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: t('Only web pages open in the browser.') })
-    desktop.open(url, { behind: req.body.behind === true })
+    if (!/^https?:\/\//i.test(url)) throw refusal(400, t('Only web pages open in the browser.'))
+    desk.open(url, { behind: req.body.behind === true })
     res.json({})
   })
 
   app.post('/api/quicklook', async (req, res) => {
-    if (!desktop?.quickLook) return res.status(404).json({ error: t('Quick Look is only in the app on a Mac.') })
-    const { account, folder, uid, index } = req.body
-    const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
-    if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
-    await desktop.quickLook(attachmentName(attachment, Number(index)), attachment.content)
+    const desk = needsApp(desktop, 'quickLook', t('Quick Look is only in the app on a Mac.'))
+    const { attachment, name } = await attachmentAt(req.body)
+    await desk.quickLook(name, attachment.content)
     res.json({})
   })
 }

@@ -4,6 +4,7 @@ import { listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { computer } from '../system.ts'
+import { refusal } from '../refusal.ts'
 import { phrase, t } from '../words.ts'
 
 /*
@@ -142,10 +143,10 @@ export function change({ key, ...changes }: import('../api/ai.js').AiChanges) {
 /** Throws an error with a message for the user unless AI may be used for mail from `accountId`. */
 export function allow(accountId?: string) {
   const why = readiness()
-  if (why) throw Object.assign(new Error(why), { status: 409 })
+  if (why) throw refusal(409, why)
   if (accountId && config().left?.includes(accountId)) {
     const email = listAccounts().find((a) => a.id === accountId)?.email ?? t('This account')
-    throw Object.assign(new Error(t('{account} is left out of AI in Settings → AI.', { account: email })), { status: 409 })
+    throw refusal(409, t('{account} is left out of AI in Settings → AI.', { account: email }))
   }
 }
 

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { phrases, RATE, wav } from './phrases.ts'
+import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
 import { t } from '../words.ts'
@@ -296,11 +297,11 @@ const sessions: Map<string, Session> = new Map()
  */
 export function listen({ language, names = [] }: import('../api/voice.js').ListenRequest, say: Say) {
   const c = config()
-  if (c.on === false) throw Object.assign(new Error(t('Dictation is off. Settings → Writing turns it on.')), { status: 409 })
+  if (c.on === false) throw refusal(409, t('Dictation is off. Settings → Writing turns it on.'))
   const missing = needs(c)
   if (missing) {
     const why = { choice: t('Pick how Dispatch hears you first.'), download: t('The speech model isn’t downloaded yet.'), helper: t('Whisper doesn’t come with this copy of Dispatch.'), provider: speech.readiness(providerOf(c)) }[missing]
-    throw Object.assign(new Error(why as string), { status: 409, needs: missing })
+    throw refusal(409, why as string, { needs: missing })
   }
   const engine = (engineOf(c) as import('../api/voice.js').VoiceEngine)
   const spoken = language && LOCALES[language] ? language : languagesOf(c)[0]
@@ -312,7 +313,7 @@ export function listen({ language, names = [] }: import('../api/voice.js').Liste
       unsupported: t('macOS can’t hear {language} on this Mac.', { language: name }),
       settings: t('{language} needs a download in System Settings → Keyboard → Dictation.', { language: name }),
     } as Record<string, string>)[model] ?? t('{language} needs a download, once, before this Mac can hear it.', { language: name })
-    throw Object.assign(new Error(why), { status: 409, needs: model === 'downloadable' || model === 'downloading' ? 'language' : model })
+    throw refusal(409, why, { needs: model === 'downloadable' || model === 'downloading' ? 'language' : model })
   }
   const prompt = [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ')
   const id = randomUUID()

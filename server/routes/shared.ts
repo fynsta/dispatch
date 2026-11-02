@@ -7,8 +7,9 @@ import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as smtp from '../mail/send.ts'
-import { restOf, sourceOf } from '../mail/sources.ts'
+import { attachmentName, restOf, sourceOf } from '../mail/sources.ts'
 import * as sync from '../mail/sync.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 
 export type Draft = import('../api/compose.js').Draft
@@ -78,7 +79,31 @@ export const writtenChanged = () => {
 }
 
 /** The refusal for a request whose body isn't what the app sends: a 400 instead of a TypeError's 500. */
-export const misfit = () => Object.assign(new Error(t('That isn’t something Dispatch can use.')), { status: 400 })
+export const misfit = () => refusal(400, t('That isn’t something Dispatch can use.'))
+
+/** What `work` answers; anything it throws is refused with `status`, keeping its message. */
+export async function failsWith<T>(status: number, work: () => Promise<T>) {
+  try {
+    return await work()
+  } catch (error) {
+    throw refusal(status, (error as Error).message)
+  }
+}
+
+type Abilities = import('../api/desktop.js').Abilities
+
+/** The desktop app, when it has `ability`; otherwise refuses with a 404 saying `message` (e.g. in the server of its own). */
+export function needsApp<K extends keyof Abilities>(desktop: Abilities | undefined, ability: K, message: string) {
+  if (!desktop?.[ability]) throw refusal(404, message)
+  return desktop as Abilities & { [P in K]-?: NonNullable<Abilities[P]> }
+}
+
+/** A message's attachment by its index, with the file name it saves under; refuses with a 404 when there is none. */
+export async function attachmentAt({ account, folder, uid, index }: { account: string; folder: string; uid: number | string; index: number | string }) {
+  const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
+  if (!attachment) throw refusal(404, t('No such attachment.'))
+  return { attachment, name: attachmentName(attachment, Number(index)) }
+}
 
 /** Whether `at` is a time Date can parse; an unparseable job time would never come due. */
 export const isTime = (at: unknown) => typeof at === 'string' && !Number.isNaN(Date.parse(at))

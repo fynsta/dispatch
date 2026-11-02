@@ -1,6 +1,7 @@
 import { Client } from 'ldapts'
 import { getSecret, hasSecret } from '../secrets.ts'
 import { hostOf } from '../dav.ts'
+import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 
 /*
@@ -54,7 +55,7 @@ export type LdapError = Error & { code?: number | string }
 /** Turns an LDAP error into a user-facing one. */
 function explain(error: LdapError, url: string) {
   const host = hostOf(url.replace(/^ldaps?/i, 'http'))
-  if (error.code === 49 || error.name === 'InvalidCredentialsError') return Object.assign(new Error(t('{host} did not accept that sign-in.', { host })), { status: 401 })
+  if (error.code === 49 || error.name === 'InvalidCredentialsError') return refusal(401, t('{host} did not accept that sign-in.', { host }))
   if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/.test(String(error.code ?? error.message))) return new Error(t('Could not reach {host}.', { host }))
   if (/timeout/i.test(error.message) || error.name === 'TimeoutError') return new Error(t('{host} took too long to answer.', { host }))
   if (/certificate|self.signed|SSL|TLS/i.test(error.message)) return new Error(t('{host}’s certificate isn’t trusted: {error}', { host, error: error.message }))

@@ -10,6 +10,7 @@ import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { refusal } from '../refusal.ts'
 import { phrase, t } from '../words.ts'
 
 const FOLDER = 'Dispatch'
@@ -32,7 +33,7 @@ export type Refused = Error & { status?: number; body?: any }
 async function answered(response: Response, what: string): Promise<any> {
   const body = await response.json().catch(() => ({}))
   if (response.ok) return body
-  throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: what, status: response.status })), { status: response.status, body })
+  throw refusal(response.status, body.error?.message ?? t('{name} answered {status}.', { name: what, status: response.status }), { body })
 }
 
 const scopeShort = (error: Refused) =>

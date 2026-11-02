@@ -131,7 +131,7 @@ The rest of the top of `server/`, by what it is for:
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
 - What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `colors.ts` (the colors
   of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for
-  CalDAV and CardDAV, and their sync-collection), `reach.ts` (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
+  CalDAV and CardDAV, and their sync-collection), `reach.ts` (which accounts' servers can't be reached now), `refusal.ts` (an error a route answers with its status), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.
 
 ## Tests

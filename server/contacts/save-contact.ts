@@ -7,6 +7,7 @@ import { doer, say, told, wait } from './writing.ts'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../mail/addresses.ts'
+import { refusal } from '../refusal.ts'
 import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
@@ -220,7 +221,7 @@ async function setPicture(place: Place, picture: Picture) {
       headers: { authorization: `Bearer ${await outlookToken(account)}`, 'content-type': picture.type },
       body: Buffer.from(picture.data, 'base64'),
     })
-    if (!response.ok) throw Object.assign(new Error(t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
+    if (!response.ok) throw refusal(response.status, t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
   }
   forget(account.id)
 }

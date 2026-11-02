@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import * as voice from '../voice/voice.ts'
 import * as whisper from '../voice/whisper.ts'
 import { t } from '../words.ts'
-import { linesOf } from './shared.ts'
+import { failsWith, linesOf } from './shared.ts'
 
 /** Routes for dictation: settings, engines and models, and listening sessions. */
 export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: import('./shared.ts').Context) {
@@ -16,13 +16,7 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
   app.put('/api/voice', (req, res) => res.json(voice.change(req.body)))
 
   // The speech provider's models; a successful listing shows the key works.
-  app.post('/api/voice/check', async (req, res) => {
-    try {
-      res.json({ models: await voice.providerModels() })
-    } catch (error) {
-      res.status(400).json({ error: (error as Error).message })
-    }
-  })
+  app.post('/api/voice/check', async (req, res) => res.json({ models: await failsWith(400, voice.providerModels) }))
 
   // Requests microphone access (the system prompts the first time where it prompts), then, for Apple's recognition before
   // macOS 26 (SFSpeechRecognizer), speech-recognition access, which macOS also asks once; SpeechAnalyzer needs neither.

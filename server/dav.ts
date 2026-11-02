@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser'
 import { getDomain } from 'tldts'
 import { t } from './words.ts'
 import { notReached } from './reach.ts'
+import { refusal } from './refusal.ts'
 import { escapeHtml as escape } from './mail/markdown.ts'
 
 /*
@@ -82,14 +83,14 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
         : what === 'contacts'
           ? t('{host} did not accept the password for its contacts.', { host })
           : t('{host} did not accept the password.', { host })
-    throw Object.assign(new Error(message), { status: 401 })
+    throw refusal(401, message)
   }
   // Precondition failed: the resource changed elsewhere, so its ETag is stale.
   if (res.status === 412) {
     const message = thing === 'The event' ? t('The event was changed elsewhere meanwhile. Try again once it has been fetched.') : t('It was changed elsewhere meanwhile. Try again once it has been fetched.')
-    throw Object.assign(new Error(message), { status: 412 })
+    throw refusal(412, message)
   }
-  if (!res.ok) throw Object.assign(new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })), { status: res.status })
+  if (!res.ok) throw refusal(res.status, t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
   return { url: res.url || url, text: await res.text(), headers: res.headers }
 }
 
