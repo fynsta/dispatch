@@ -1,4 +1,4 @@
-import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
 import { Translation } from '../ai/Translation'
@@ -23,6 +23,7 @@ import { imagesOff, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
 import { hostOf, senderDomain, linkCommands, type Images } from './reading'
 import { size } from '../compose/largest'
+import { Strip } from '../components/Strip'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -310,7 +311,11 @@ export function MessageBody({
         <DismissAsk sender={senderTrusted || unsafeLinks.length ? '' : from} listed={unsafeLinks.length > 0} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
       )}
       {message.security && <SecurityNote security={message.security} />}
-      {message.mark && <p className="images-off" role="note">{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</p>}
+      {message.mark && (
+        <Strip className="brand-mark" icon={<BadgeCheck size={15} />}>
+          <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
+        </Strip>
+      )}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onFindMail} />}
@@ -320,31 +325,35 @@ export function MessageBody({
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
       {html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) ? (
-        <div className="images-off">
-          <ImageOff size={15} />
+        <Strip
+          className="images-off"
+          icon={<ImageOff size={15} />}
+          actions={
+            <>
+              <button className="link" onClick={() => images.show(summary.id)}>
+                {t('Show')}
+              </button>
+              {sender && (
+                <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => images.allow(sender)}>
+                  {t('Allow sender')}
+                </button>
+              )}
+              {domain && (
+                <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => images.allow(`@${domain}`)}>
+                  {t('Allow domain')}
+                </button>
+              )}
+            </>
+          }
+        >
           <span>{t('Images are off to prevent tracking.')}</span>
           {trackers.length > 0 && <Trackers trackers={trackers} />}
-          <span className="spacer" />
-          <button className="link" onClick={() => images.show(summary.id)}>
-            {t('Show')}
-          </button>
-          {sender && (
-            <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => images.allow(sender)}>
-              {t('Allow sender')}
-            </button>
-          )}
-          {domain && (
-            <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => images.allow(`@${domain}`)}>
-              {t('Allow domain')}
-            </button>
-          )}
-        </div>
+        </Strip>
       ) : (
         trackers.length > 0 && (
-          <div className="images-off">
-            <ShieldCheck size={15} />
+          <Strip className="images-off" icon={<ShieldCheck size={15} />}>
             <Trackers trackers={trackers} />
-          </div>
+          </Strip>
         )
       )}
       {translated ? (

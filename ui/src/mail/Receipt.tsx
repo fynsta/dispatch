@@ -4,6 +4,7 @@ import { call, type Message, type Receipt, type Summary } from '../api'
 import { t } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
+import { Strip } from '../components/Strip'
 
 /** Read-receipt requests answered during this run, by message ID (cached message bodies still say they ask until refetched). */
 const answered = new Map<string, 'sent' | 'refused'>()
@@ -45,31 +46,29 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
   if (how === 'refused') return null
   const who = asks.name || asks.address
   return (
-    <div className="images-off receipt-ask" role="note">
-      <MailCheck size={15} />
-      {how === 'sent' ? (
-        <span>{t('Read receipt sent to {address}.', { address: asks.address })}</span>
-      ) : (
-        <>
-          <span title={asks.address}>{error || t('{name} asks to know you opened this.', { name: who })}</span>
-          <span className="spacer" />
-          {sending ? (
-            <span className="spinner" />
-          ) : (
-            (!asks.auto || error) && (
-              <>
-                <button className="link" onClick={() => answer(true)}>
-                  {t('Send receipt')}
-                </button>
-                <button className="link" onClick={() => answer(false)}>
-                  {t('Don’t send')}
-                </button>
-              </>
-            )
-          )}
-        </>
-      )}
-    </div>
+    <Strip
+      className="receipt-ask"
+      icon={<MailCheck size={15} />}
+      actions={
+        how !== 'sent' &&
+        (sending ? (
+          <span className="spinner" />
+        ) : (
+          (!asks.auto || error) && (
+            <>
+              <button className="link" onClick={() => answer(true)}>
+                {t('Send receipt')}
+              </button>
+              <button className="link" onClick={() => answer(false)}>
+                {t('Don’t send')}
+              </button>
+            </>
+          )
+        ))
+      }
+    >
+      {how === 'sent' ? <span>{t('Read receipt sent to {address}.', { address: asks.address })}</span> : <span title={asks.address}>{error || t('{name} asks to know you opened this.', { name: who })}</span>}
+    </Strip>
   )
 }
 

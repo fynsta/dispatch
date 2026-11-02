@@ -476,29 +476,6 @@
   vertical-align: -2px;
 }
 
-/* A message translated: in what language, and the way back to it as it came, over its text. */
-.translation-note {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin-top: var(--s4);
-  padding: var(--s2) var(--s3);
-  border-radius: var(--radius);
-  background: var(--hover);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.translation-note .link {
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.translation-note .link:hover {
-  text-decoration: underline;
-}
-
 /* Ask your mail: the palette, with the answer above the messages it names. */
 .ask-mail .palette-list {
   max-height: min(70vh, 640px);

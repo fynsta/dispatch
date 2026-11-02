@@ -102,7 +102,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `voice/`: dictation.
 - `settings/` (UI): Settings and its sections, the welcome, About.
 - `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips, date and time pickers,
-  avatars, and the switches and choices settings are made of (`Controls.tsx`).
+  avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a message, and the switches and choices
+  settings are made of (`Controls.tsx`).
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
 every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`), and `server/files.ts`, which reads and writes the app data's JSON files

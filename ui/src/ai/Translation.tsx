@@ -2,6 +2,7 @@ import { Languages } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { apiStream, type Summary } from '../api'
 import { languageName, readingLanguage, t } from '../i18n'
+import { Strip } from '../components/Strip'
 
 // In-memory cache keyed by message and language, so showing a translation again makes no request.
 const translations = new Map<string, string>()
@@ -29,14 +30,18 @@ export function Translation({ summary, onOriginal, children }: { summary: Summar
 
   return (
     <>
-      <div className="translation-note" role="note" aria-busy={running || undefined}>
-        <Languages size={15} />
+      <Strip
+        className="translation-note"
+        icon={<Languages size={15} />}
+        busy={running}
+        actions={
+          <button className="link" onClick={onOriginal}>
+            {t('Show original')}
+          </button>
+        }
+      >
         <span>{running ? t('Translating into {language}…', { language: languageName(language) }) : t('Translated into {language}', { language: languageName(language) })}</span>
-        <span className="spacer" />
-        <button className="link" onClick={onOriginal}>
-          {t('Show original')}
-        </button>
-      </div>
+      </Strip>
       {error ? <div className="error">{error}</div> : text && <div className="plain translation">{children(text)}</div>}
     </>
   )

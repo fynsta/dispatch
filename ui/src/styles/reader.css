@@ -200,35 +200,13 @@
   top: 0;
 }
 
-.images-off {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin-top: var(--s4);
-  padding: var(--s2) var(--s3);
-  border-radius: var(--radius);
-  background: var(--hover);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.images-off .link {
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.images-off .link:hover {
-  text-decoration: underline;
-}
-
 /* How many trackers were blocked, which ones when pointed at. */
-.images-off .trackers {
+.strip .trackers {
   cursor: default;
   white-space: nowrap;
 }
 
-.images-off > span + .trackers::before {
+.strip > span + .trackers::before {
   content: '·';
   margin-right: var(--s2);
 }
