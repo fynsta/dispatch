@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { fold, variants } from '../../../server/fold.ts'
 import { call, formatPerson, type Contact, type ContactGroup, type GroupAddress } from '../api'
 import { addressIn } from '../../../server/mail/addresses.ts'
@@ -112,12 +112,15 @@ export function AddressInput({
   autoFocus,
   label,
   placeholder,
+  aside,
 }: {
   value: string
   onChange: (value: string) => void
   autoFocus?: boolean
   label?: string
   placeholder?: string
+  /** What a chip shows after the name, by its address, such as a guest's time. */
+  aside?: (address: string) => ReactNode
 }) {
   const [people, setPeople] = useState<Contact[]>([])
   const [groupList, setGroupList] = useState<ContactGroup[]>([])
@@ -239,6 +242,7 @@ export function AddressInput({
         return (
           <span key={`${i} ${entry}`} className="recipient" title={chip.address} aria-invalid={!isRecipient(entry) || undefined} onDoubleClick={() => edit(i)}>
             <span className="recipient-name">{chip.name}</span>
+            {aside && isRecipient(entry) && aside(chip.address)}
             {/* Not a <button>: the first one in the field's <label> would be what clicking the label presses. */}
             <span role="button" className="recipient-remove" aria-label={t('Remove {address}', { address: chip.address })} onMouseDown={(e) => e.preventDefault()} onClick={(e) => (e.preventDefault(), remove(i))}>
               ×

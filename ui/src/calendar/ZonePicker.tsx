@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { computer } from '../platform'
 import { hereZone, zoneName } from './calendar'
@@ -12,12 +13,12 @@ export const zoneChoices = (also?: string): [string, string][] =>
     return [z, z === hereZone() ? computer(t('{zone} (this Mac)', { zone: named })) : named]
   })
 
-/** A zone to pick from all there are, shown by its city. */
-export function ZonePicker({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
+/** A zone to pick from all there are, shown by its city, or as `children` show it, such as a guest's time there. */
+export function ZonePicker({ label, value, onChange, className, title, children }: { label: string; value: string; onChange: (zone: string) => void; className?: string; title?: string; children?: ReactNode }) {
   return (
-    <label className={value === hereZone() ? 'event-zone event-zone-here' : 'event-zone'} title={`${label}: ${value.replace(/_/g, ' ')}`}>
+    <label className={className ?? (value === hereZone() ? 'event-zone event-zone-here' : 'event-zone')} title={title ?? `${label}: ${value.replace(/_/g, ' ')}`}>
       <span className="event-zone-name" aria-hidden>
-        {zoneName(value)}
+        {children ?? zoneName(value)}
       </span>
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         {zoneChoices(value).map(([z, named]) => (

@@ -243,11 +243,10 @@ export function clockIn(at: Date, zone: string, from = hereZone()) {
   const wall = wallOf(at, zone)
   const minutes = Number(wall.time.slice(0, 2)) * 60 + Number(wall.time.slice(3))
   const days = Math.round((Date.parse(wall.date) - Date.parse(wallOf(at, from).date)) / DAY)
-  const text = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(at)
-  return { text, up: minutes >= UP[0] && minutes <= UP[1], days }
+  return { text: hourIn(at, zone), up: minutes >= UP[0] && minutes <= UP[1], days }
 }
 
-/** The hour the clock in `zone` shows at an instant, with its minutes where they aren't :00, as in India's. */
+/** The hour the clock in `zone` shows at an instant, with its minutes where they aren't :00, as at 9:30 or in India. */
 export function hourIn(at: Date, zone: string) {
   const whole = wallOf(at, zone).time.endsWith(':00')
   return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)

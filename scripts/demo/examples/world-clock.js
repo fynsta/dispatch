@@ -1,6 +1,6 @@
 // Guests in other time zones: the event editor shows each guest's local time for the event's start, muted where people
 // aren't up, and Settings → Calendars gives the week's hours a second zone.
-async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
+async ({ sleep, $, say, press, keydown, click, typeIn, button, pointAt }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const waitFor = async (test, timeout = 10000) => {
@@ -12,9 +12,9 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
     select.dispatchEvent(new Event('change', { bubbles: true }))
   }
   const clocks = () =>
-    [...document.querySelectorAll('.guest-clocks-row')].map((r) => {
-      const time = r.querySelector('.guest-clocks-time')
-      return `${r.querySelector('.guest-clocks-name').textContent} ${time.textContent}${time.classList.contains('guest-clocks-late') ? ' (muted)' : ''} ${r.querySelector('.event-zone-name').textContent}`
+    [...document.querySelectorAll('.event-editor .recipient')].flatMap((r) => {
+      const clock = r.querySelector('.guest-clock:not(.guest-clock-none)')
+      return clock ? [`${r.querySelector('.recipient-name').textContent} ${clock.querySelector('.event-zone-name').textContent}${clock.classList.contains('guest-clock-late') ? ' (muted)' : ''} (${clock.title})`] : []
     })
 
   await press('G C', () => (key('g'), key('c')))
@@ -40,15 +40,17 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
 
   await waitFor(() => clocks().length > 0)
   seen.push(`clocks found: ${clocks().join(' · ')}`)
-  await say('Anna organizes meetings in Tokyo, so her time there shows by itself', 3000)
+  await say('Anna organizes meetings in Tokyo, so her time there shows on her by itself', 3000)
 
-  await say('Guests’ time zones sets where anyone else is, and Dispatch remembers it', 2400)
-  await click($('.guest-clocks-more'))
-  await sleep(800)
+  await say('The globe on Tom picks where he is, and Dispatch remembers it', 2400)
+  const globe = $('select[aria-label="Time zone of Tom Becker"]').closest('.guest-clock')
+  await pointAt(globe)
+  await sleep(1000)
   choose($('select[aria-label="Time zone of Tom Becker"]'), 'America/New_York')
+  await pointAt(null)
   await sleep(1400)
   seen.push(`clocks at 10:00: ${clocks().join(' · ')}`)
-  await say('Each guest’s time when it starts shows under them, muted outside 8:00–20:00', 3200)
+  await say('Each guest’s time when it starts, muted outside 8:00–20:00', 3200)
 
   await say('Moving the start moves their times with it')
   const start = $('.event-editor .time-picker-value[aria-label="Start time"]')

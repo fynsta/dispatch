@@ -1,53 +1,64 @@
 /*
- * What time it is for guests in other zones, under the guests in the editor and in a proposed new time: a row each, its
- * name as wide as the free/busy rows' below it, so the two line up.
+ * A guest's time where they are, after their name on their chip in the event editor, and after a proposed new time for
+ * the organizer; or a globe, on the chip as it is pointed at, for one in the event's zone. Each picks their zone.
  */
-.guest-clocks {
-  margin-top: var(--s3);
-  font-size: var(--text-sm);
-}
-
-.guest-clocks-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 88px) auto auto;
-  justify-content: start;
+.guest-clock {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 2px var(--s3);
-}
-
-.guest-clocks-row {
-  display: contents;
-}
-
-.guest-clocks-time {
-  color: var(--fg);
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.guest-clock:hover,
+.guest-clock:has(select:focus-visible) {
+  background: var(--line);
+  color: var(--fg);
+}
+
+.guest-clock:has(select:focus-visible) {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.guest-clock select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Outside the hours people are up. */
-.guest-clocks-late {
+.guest-clock-late {
   color: var(--faint);
 }
 
-.guest-clocks-time sup {
-  margin-left: 2px;
+.guest-clock sup {
+  margin-left: 1px;
   font-size: var(--text-xs);
 }
 
-.guest-clocks-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.guest-clock-none {
+  margin-left: 2px;
+  padding: 2px;
+  opacity: 0;
 }
 
-.guest-clocks-grid + .guest-clocks-more {
-  margin-top: var(--s1);
+.recipient:hover .guest-clock-none,
+.guest-clock-none:has(select:focus-visible) {
+  opacity: 1;
 }
 
-.guest-clocks-name {
-  overflow: hidden;
+.new-time-theirs {
   color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.new-time-theirs .guest-clock {
+  margin-left: 0;
 }

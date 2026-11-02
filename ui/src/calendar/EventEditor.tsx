@@ -12,7 +12,7 @@ import { colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, peopleIn, rezoned, type Fields } from './editorFields'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
-import { GuestClocks } from './GuestClocks'
+import { useGuestClocks } from './GuestClocks'
 import { GuestTimes } from './GuestTimes'
 import { PlaceInput } from './PlaceInput'
 import { ZonePicker } from './ZonePicker'
@@ -82,6 +82,7 @@ export function EventEditor({
   const account = accounts.find((a) => a.id === calendar?.source)
   const kind = account?.kind
   const guests = useMemo(() => peopleIn(fields.guests), [fields.guests])
+  const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
   const maker = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
   // A link Google or Microsoft made, which is theirs to keep: neither given in the notes nor in the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
@@ -240,8 +241,7 @@ export function EventEditor({
         row(
           <Users size={16} />,
           <>
-            <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />
-            {!fields.allDay && guests.length > 0 && <GuestClocks guests={guests} at={instantIn(fields.startDate, fields.startTime, fields.zone)} zone={fields.zone} />}
+            <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} aside={fields.allDay ? undefined : clock} />
             {account && (kind === 'google' || kind === 'microsoft') && !fields.allDay && guests.length > 0 && (
               <GuestTimes
                 calendar={fields.calendar}

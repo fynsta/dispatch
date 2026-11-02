@@ -1,10 +1,21 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
-import type { Settings } from '../api'
+import type { Person, Settings } from '../api'
 import { Hours } from './CalendarView'
-import { GuestClocks } from './GuestClocks'
+import { useGuestClocks } from './GuestClocks'
 import { ZonesProvider } from './zones'
+
+// The guests' chips, as the editor's field shows them.
+function Chips({ guests, at, zone }: { guests: (Person & { address: string })[]; at: Date; zone: string }) {
+  const { clock } = useGuestClocks(guests, at, zone)
+  return guests.map((g) => (
+    <span key={g.address} className="recipient">
+      <span className="recipient-name">{g.name}</span>
+      {clock(g.address)}
+    </span>
+  ))
+}
 
 const anna = { name: 'Anna', address: 'anna@example.com' }
 const ben = { name: 'Ben', address: 'ben@example.com' }
@@ -16,50 +27,45 @@ function show(settings: Settings, onSave = vi.fn(), found: Record<string, string
   server.on('GET guest-zones', () => found)
   render(
     <ZonesProvider settings={settings} onSave={onSave}>
-      <GuestClocks guests={[anna, ben]} at={at} zone="Europe/Berlin" />
+      <Chips guests={[anna, ben]} at={at} zone="Europe/Berlin" />
       <Hours />
     </ZonesProvider>,
   )
   return onSave
 }
 
-// Each guest's row as it reads: name, time (muted, in brackets) and zone.
-const rows = () =>
-  [...document.querySelectorAll('.guest-clocks-row')].map((r) => {
-    const time = r.querySelector('.guest-clocks-time')!
-    const shown = time.classList.contains('guest-clocks-late') ? `(${time.textContent})` : time.textContent
-    return `${r.querySelector('.guest-clocks-name')!.textContent} ${shown} ${r.querySelector('.event-zone-name')!.textContent}`
+// What each chip shows after the name: a time (muted, in brackets) with its zone in its title, or a globe.
+const chips = () =>
+  [...document.querySelectorAll('.recipient')].map((r) => {
+    const clock = r.querySelector('.guest-clock')!
+    if (clock.classList.contains('guest-clock-none')) return `${r.querySelector('.recipient-name')!.textContent} 🌐`
+    const time = clock.querySelector('.event-zone-name')!.textContent
+    return `${r.querySelector('.recipient-name')!.textContent} ${clock.classList.contains('guest-clock-late') ? `(${time})` : time}: ${clock.getAttribute('title')}`
   })
 
-describe('GuestClocks', () => {
-  it('gives each guest in another zone a row with their time there, muted when it is outside the hours people are up', () => {
+describe('guests’ clocks', () => {
+  it('give each guest in another zone their time there on their chip, muted when it is outside the hours people are up', () => {
     show({ guestZones: { [anna.address]: 'Asia/Tokyo', [ben.address]: 'America/New_York' } })
-    expect(rows()).toEqual(['Anna (11:30 PM) Tokyo', 'Ben 9:30 AM New York'])
+    expect(chips()).toEqual(['Anna (11:30 PM): 11:30 PM in Tokyo', 'Ben 9:30 AM: 9:30 AM in New York'])
   })
 
-  it('leaves out guests in the event’s own zone and those with none, until Guests’ time zones gives them a row', () => {
+  it('give a guest in the event’s own zone, or with none, a globe to pick theirs', () => {
     show({ guestZones: { [anna.address]: 'Europe/Paris' } })
-    expect(rows()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
-    expect(rows()).toEqual(['Anna 3:30 PM Paris', 'Ben 3:30 PM Berlin'])
-    expect(screen.queryByRole('button', { name: 'Guests’ time zones' })).toBeNull()
+    expect(chips()).toEqual(['Anna 🌐', 'Ben 🌐'])
   })
 
-  it('takes the zone of the events a guest organizes until one is chosen for them', async () => {
+  it('take the zone of the events a guest organizes until one is chosen for them', async () => {
     const onSave = show({}, vi.fn(), { [anna.address]: 'Asia/Tokyo' })
-    await waitFor(() => expect(rows()).toEqual(['Anna (11:30 PM) Tokyo']))
-    fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
+    await waitFor(() => expect(chips()).toEqual(['Anna (11:30 PM): 11:30 PM in Tokyo', 'Ben 🌐']))
     // Berlin, the event's zone, is chosen for her: kept, as it isn't the one found.
     fireEvent.change(screen.getByLabelText('Time zone of Anna'), { target: { value: 'Europe/Berlin' } })
     expect(onSave).toHaveBeenLastCalledWith({ guestZones: { [anna.address]: 'Europe/Berlin' } })
   })
 
-  it('keeps a zone chosen for a guest by address, and drops it when the event’s zone is chosen again', () => {
+  it('keep a zone chosen for a guest by address, and drop it when the event’s zone is chosen again', () => {
     const onSave = show({ guestZones: { [ben.address]: 'Asia/Tokyo' } })
-    // Ben has a row already, where his zone picks another.
     fireEvent.change(screen.getByLabelText('Time zone of Ben'), { target: { value: 'America/New_York' } })
     expect(onSave).toHaveBeenLastCalledWith({ guestZones: { [ben.address]: 'America/New_York' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
     fireEvent.change(screen.getByLabelText('Time zone of Anna'), { target: { value: 'America/Chicago' } })
     expect(onSave).toHaveBeenLastCalledWith({ guestZones: { [ben.address]: 'Asia/Tokyo', [anna.address]: 'America/Chicago' } })
     fireEvent.change(screen.getByLabelText('Time zone of Ben'), { target: { value: 'Europe/Berlin' } })
