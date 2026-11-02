@@ -370,6 +370,16 @@ export async function unaddressed(): Promise<Unaddressed[]> {
   ]
 }
 
+/**
+ * The saved contact at `place` as its account or address book has it now, read again first: an account's whole, as Google
+ * says a change can take minutes to show by its sync token. Undefined where it is gone.
+ */
+export async function recordAt(place: Place): Promise<ContactRecord | undefined> {
+  if (place.account) forget(place.account)
+  else await addressBooks.refresh(place.book!).catch(() => {})
+  return (await savedRecords()).find((r) => r.id === recordId(place))
+}
+
 /** Every saved contact, whole, in Google and Outlook accounts and in the CardDAV books Dispatch may write to. */
 export async function savedRecords(): Promise<ContactRecord[]> {
   const accounts = accountList()

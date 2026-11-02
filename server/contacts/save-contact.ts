@@ -7,7 +7,9 @@ import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../mail/addresses.ts'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
-import { forget, labelDeleted, savedContacts } from './pictures.ts'
+import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
+import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
+import type { Content } from './duplicates.ts'
 import type { Place } from './pictures.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
@@ -38,8 +40,9 @@ const inBook = (target: Target): target is { book: string } => Boolean((target a
 type SaveAction = { place: Place; address: string; name: string; organization: string }
 // A merge's (merge.ts): `remove`, the contacts it deletes once this one has what they held, which hand it their groups;
 // `picture`, one this contact is given; `after`, when the queue may begin on it, as it is held back for Undo; `merge`, its ID.
-// `link`, the link (links.ts) a merge or a change to a linked copy keeps in sync.
-type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string }
+// `link`, the link (links.ts) a merge or a change to a linked copy keeps in sync. `was`, what the contact held when the
+// change was worked out, at `at`, an ISO time, to keep what is changed in it meanwhile (`onTopOf`).
+type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
 
 /** The line of writing.ts's queue a place's changes wait on. */
 export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
@@ -150,8 +153,8 @@ export async function mayChange(place: Place, { addresses = [], details }: { add
 
 doer<EditAction>('edit', {
   where: (action) => nameOf(action.place),
-  async run({ place, address, remove = [], picture, after, merge, link, ...fields }) {
-    await change(place, address, fields)
+  async run({ place, address, remove = [], picture, after, merge, link, was, at, ...fields }) {
+    await change(place, address, was ? await onTopOf(place, was, fields, at ?? null) : fields)
     if (picture) await setPicture(place, picture)
     for (const gone of remove) await deleteContact(gone, place)
   },
@@ -159,8 +162,24 @@ doer<EditAction>('edit', {
     say(t(action.merge ? 'Could not merge {name} in {place}: {error}' : action.link ? 'Could not keep {name} in sync in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
+type Fields = Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>
+
+/**
+ * `fields` to write to the contact at `place`, worked out at `at` while it held `was`: as they are, where it holds the same
+ * still; else made to it as it is now, field by field, so a change made to it meanwhile, on a phone, stays, and wins
+ * where both gave one field anew, unless its provider says it was made before.
+ */
+async function onTopOf(place: Place, was: Content, fields: Fields, at: string | null): Promise<Fields> {
+  const now = await recordAt(place)
+  if (!now || fingerprint({ ...now, photo: was.photo }) === fingerprint(was)) return fields
+  const wanted = { ...was, name: fields.name, organization: fields.organization || null, title: fields.title || null, addresses: fields.addresses, details: fields.details ?? was.details }
+  const made = applied(contentOf(now), [editsOf(was, wanted, at), editsOf(was, contentOf(now), now.updated ?? new Date().toISOString())])
+  log.info('contacts: kept a change made meanwhile to a contact a change waited for')
+  return { name: made.name, organization: made.organization ?? '', title: made.title ?? '', addresses: made.addresses, details: made.details }
+}
+
 /** Writes `fields` to the contact kept at `place`, found by its address where the contacts were read before it was saved. */
-async function change(place: Place, address: string, fields: Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>) {
+async function change(place: Place, address: string, fields: Fields) {
   if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
   const account = getAccount(place.account!)
   const contact = place.contact ?? (account.kind === 'google' ? (await contactsWith(account, address))[0] : await outlookContactWith(account, address))

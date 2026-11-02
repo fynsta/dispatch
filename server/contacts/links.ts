@@ -108,7 +108,7 @@ async function compare(given?: ContactRecord[]) {
           continue
         }
         const { name, organization, title, addresses, details } = next
-        wait({ kind: 'edit', link: l.id, line: lineOf(r.place), place: r.place, address: r.addresses[0] ?? addresses[0] ?? '', name, organization: organization ?? '', title: title ?? '', addresses, details, ...(next.photo && !r.photo && picture && { picture }) })
+        wait({ kind: 'edit', link: l.id, line: lineOf(r.place), place: r.place, address: r.addresses[0] ?? addresses[0] ?? '', name, organization: organization ?? '', title: title ?? '', addresses, details, ...(next.photo && !r.photo && picture && { picture }), was: contentOf(r), at: new Date().toISOString() })
         written.add(r.id)
         wrote = true
       }

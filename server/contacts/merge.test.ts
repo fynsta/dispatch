@@ -8,7 +8,8 @@ import { linksNow } from './links.ts'
 
 const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(async () => 'token'), hasScope: vi.fn() }))
 vi.mock('../accounts/oauth.ts', () => oauth)
-const pictures = vi.hoisted(() => ({ savedRecords: vi.fn(), savedContacts: vi.fn(async () => new Map()), forget: vi.fn(), labelDeleted: vi.fn() }))
+// A contact read again before a change is made to it is as `recordAt` says: as the records have it, unless a test changes it.
+const pictures = vi.hoisted(() => ({ savedRecords: vi.fn(), savedContacts: vi.fn(async () => new Map()), forget: vi.fn(), labelDeleted: vi.fn(), recordAt: vi.fn() }))
 vi.mock('./pictures.ts', () => pictures)
 // An iCloud address book, whose cards are changed through addressbooks.ts.
 const books = vi.hoisted(() => ({
@@ -54,6 +55,7 @@ beforeEach(() => {
     record({ book: 'icloud', contact: 'https://dav.example/anna.vcf' }, { ...anna, photo: true }),
     record({ account: google.id, contact: 'people/c3' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] }),
   ])
+  pictures.recordAt.mockImplementation(async (place: { account?: string; book?: string; contact: string }) => (await pictures.savedRecords()).find((r: { id: string }) => r.id === `${place.account ?? place.book} ${place.contact}`))
   vi.stubGlobal('fetch', fetch)
   told = 0
   notices = []
@@ -127,6 +129,19 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect((await duplicates())[0].records).toHaveLength(4)
     expect(() => undoMerge(id)).toThrow('That merge is done already.')
     expect(requests).toEqual([])
+  })
+
+  it('keeps a change made on the phone while the merge waits for Undo, and makes the merge to the contact as it is then', async () => {
+    await mergeAll(30)
+    // Outlook's Anna gets a work number and a title on the phone, after Merge was pressed.
+    const later = new Date(Date.now() + 1000).toISOString()
+    const changed = record({ account: outlook.id, contact: 'AAMk1' }, { ...anna, title: 'Art Director', details: { ...noDetails(), phones: [{ kind: 'work', value: '+49 151 9998887' }] }, updated: later })
+    pictures.recordAt.mockImplementation(async (place: { account?: string; contact: string }) => (place.contact === 'AAMk1' ? changed : (await pictures.savedRecords()).find((r: { id: string }) => r.id.endsWith(` ${place.contact}`))))
+    await done()
+    const outlookPatch = requests.find((r) => r.method === 'PATCH' && r.host === 'graph.microsoft.com')?.body
+    // The merge's addresses and number, and the phone's: the merge's number with Google's, the phone's beside them.
+    expect(outlookPatch).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example' }, { address: 'anna@home.example' }], jobTitle: 'Art Director' })
+    expect([outlookPatch.mobilePhone, ...outlookPatch.homePhones, ...outlookPatch.businessPhones].filter(Boolean).sort()).toEqual(['+49 151 9998887', '+49 170 2345678'].sort())
   })
 
   it('deletes nothing in an account where the one kept could not be written', async () => {

@@ -3,7 +3,7 @@ import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { DuplicateGroup } from '../api/people.js'
 import { settings, updateSettings } from '../settings.ts'
-import { duplicateGroups, inSync, mergedOf, planOf, recordId } from './duplicates.ts'
+import { contentOf, duplicateGroups, inSync, mergedOf, planOf, recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import { savedRecords } from './pictures.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
@@ -93,6 +93,9 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
       details: merged.details,
       remove: gone.map((r) => r.place),
       ...(picture && !stays.photo && { picture }),
+      // What it held as you merged, for a change made to it while the merge waits for Undo to stay.
+      was: contentOf(stays),
+      at: new Date().toISOString(),
       after,
     })
   }
