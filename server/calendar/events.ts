@@ -605,34 +605,15 @@ export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key:
   return calendar.children.some((c) => c.name === 'VEVENT') ? write(calendar) : null
 }
 
-const partstatOf = (event: Component, addresses: Set<string>) =>
-  event.lines.find((l) => l.name === 'ATTENDEE' && addresses.has(addressOf(l)))?.params.PARTSTAT?.toUpperCase() ?? 'NEEDS-ACTION'
-
-/** Whether an occurrence changed apart is answered with its `event`: it says what the event did, or nothing. */
-const follows = (occurrence: Component, event: Component | null, addresses: Set<string>) => !event || ['NEEDS-ACTION', partstatOf(event, addresses)].includes(partstatOf(occurrence, addresses))
-
-/** The occurrences of the event `uid` changed apart in a resource that answering all of it answers too (see answerIn), by key. */
-export function answeredWith(ics: string, uid: string, addresses: Set<string>): string[] {
+export function changedApart(ics: string, uid: string): string[] {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
-  if (!calendar) return []
-  const { master, changes } = partsOf(calendar, uid)
-  return [...changes].flatMap(([key, change]) => (key && follows(change, master, addresses) ? [key] : []))
-}
-
-/**
- * Whether answering all of a series answers an occurrence of it changed apart that is a resource of its own, as Exchange
- * keeps each (see answerIn): `occurrence` and `series`, another of the series' that wasn't, are their iCalendar.
- */
-export function answeredWithSeries(occurrence: string, series: string | undefined, addresses: Set<string>) {
-  const eventIn = (ics: string | undefined) => (ics ? (calendarOf(ics)?.events[0] ?? null) : null)
-  const changed = eventIn(occurrence)
-  return Boolean(changed && follows(changed, eventIn(series), addresses))
+  return calendar ? [...partsOf(calendar, uid).changes.keys()].filter((key): key is string => Boolean(key)) : []
 }
 
 /**
  * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT. With `which`
  * 'one', in the occurrence `key` alone, changed apart from the event if it isn't yet (it `was` then); with 'all', in the event
- * and each occurrence changed apart that says what the event did or nothing, while one answered apart keeps its answer.
+ * and every occurrence changed apart.
  * Not to `tell` the organizer, its ORGANIZER says that the server is not to (RFC 6638's SCHEDULE-AGENT=CLIENT). Null when
  * they are not invited to it.
  */
@@ -644,7 +625,7 @@ export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: st
   const answered =
     which === 'one' && repeats && master && key && was
       ? [changes.get(key) ?? apartFrom(calendar, master, key, was)]
-      : [master, ...[...changes.values()].filter((c) => follows(c, master, addresses))]
+      : [master, ...changes.values()]
   const events = answered.filter((e): e is Component => Boolean(e?.lines.some(mine)))
   if (!events.length) return null
   const written = (l: Line, params: Record<string, string>) => line(`${l.name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${l.value}`)

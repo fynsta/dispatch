@@ -324,12 +324,11 @@ describe('answering', () => {
     expect(answers(answerIn(weekly, second, anna, 'declined', { which: 'one' }))).toEqual(['tentative', 'declined', 'tentative', 'tentative'])
   })
 
-  it('answers all of an event and the occurrences changed apart that say what it did, but not those answered apart', () => {
+  it('answers all of an event, with every occurrence changed apart, moved or answered alone', () => {
     const fourth = { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }
     const moved = changeEvent(weekly, fourth, { start: '2026-11-13T09:00:00.000Z', end: '2026-11-13T09:30:00.000Z', allDay: false }, { which: 'one' }).ics
     const apart = answerIn(moved, second, anna, 'declined', { which: 'one' })
-    expect(answers(apart)).toEqual(['tentative', 'declined', 'tentative', 'tentative'])
-    expect(answers(answerIn(apart, standup, anna, 'accepted', { which: 'all' }))).toEqual(['accepted', 'declined', 'accepted', 'accepted'])
+    expect(answers(answerIn(apart, standup, anna, 'accepted', { which: 'all' }))).toEqual(['accepted', 'accepted', 'accepted', 'accepted'])
   })
 
   it('knows who organizes an event', () => {

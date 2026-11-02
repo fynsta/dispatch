@@ -12,7 +12,7 @@ import { queue, standIn, standsIn } from '../queue.ts'
 import { phrase, t } from '../words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename } from './copy.ts'
 import { meOf } from './davWriting.ts'
-import { answeredWith, answeredWithSeries, answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
+import { answerIn, changedApart, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
@@ -115,19 +115,12 @@ function siblings(calendarId: string, resource: Target) {
       .all(calendarId, resource.href, `${mscal.SERIES}:${series}`) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
-/** The other occurrences of a Microsoft series that answering all of it answers in the copy (see answeredWithSeries). */
-function seriesAnsweredWith(calendarId: string, resource: Target, mine: Set<string>) {
-  const kin = siblings(calendarId, resource)
-  const series = [resource, ...kin].find((r) => !mscal.apart(r.ics))?.ics
-  return kin.filter((s) => !mscal.apart(s.ics) || answeredWithSeries(s.ics, series, mine))
-}
-
 /**
- * The occurrences changed apart that answering all of an event answers, which Google and Exchange don't answer with the
- * event: each is answered alone.
+ * The occurrences of an event changed apart, which Exchange doesn't answer with the event, and Google may not: answering
+ * all of it answers each alone.
  */
-function answeredApart(kind: string | undefined, calendarId: string, resource: Target, together: ReturnType<typeof seriesAnsweredWith>, mine: Set<string>) {
-  const occurrences = kind === 'google' ? answeredWith(resource.ics, resource.uid, mine).map((key) => ({ ...resource, key })) : together.filter((s) => mscal.apart(s.ics))
+function apartAtServer(kind: string | undefined, calendarId: string, resource: Target, others: ReturnType<typeof siblings>) {
+  const occurrences = kind === 'google' ? changedApart(resource.ics, resource.uid).map((key) => ({ ...resource, key })) : others.filter((s) => mscal.apart(s.ics))
   return occurrences.map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
 }
 
@@ -210,7 +203,7 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 
 /**
  * Answers an invitation in a calendar: accepted, tentative or declined, telling the organizer unless not to `tell`; of a
- * repeating event's, `which` 'one' answers this occurrence alone, 'all' every one but those answered apart (see answerIn).
+ * repeating event's, `which` 'one' answers this occurrence alone, 'all' every one.
  * Resolves to { done }, as `create` has it; an occurrence's answer is not given again, unless with a `proposal` of another
  * time ({ start, end, comment }), which only a Microsoft calendar's writer takes. `given()` resolves once the server took it,
  * or can't be reached and it waits; it fails as the server refuses.
@@ -223,10 +216,10 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   if (!proposal && answersOneOccurrence && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
   const { calendar, account, kind } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
-  const together = which === 'one' ? [] : seriesAnsweredWith(calendar.id, resource, mine)
-  const apart = which === 'one' ? [] : answeredApart(kind, calendar.id, resource, together, mine)
+  const others = which === 'one' ? [] : siblings(calendar.id, resource)
+  const apart = which === 'one' ? [] : apartAtServer(kind, calendar.id, resource, others)
   guess(calendar.id, () => ({
-    set: [resource, ...together].map((r) => ({ href: r.href, ics: answerIn(r.ics, r, mine, answer, { tell, which }) })).filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
+    set: [resource, ...others].map((r) => ({ href: r.href, ics: answerIn(r.ics, r, mine, answer, { tell, which }) })).filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
   }))
   const title = event(id)?.summary ?? ''
   const done = wait(calendar, { kind: 'respond', resource, answer, tell, which, ...(proposal && { proposal }), title })

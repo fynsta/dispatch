@@ -1,5 +1,5 @@
 // Answering a repeating invitation in the calendar: Y asks whether for this occurrence or all of them. T says yes to one;
-// then N with A says no to all, and the one answered apart keeps its yes. Mailpit holds the answers Lena was sent.
+// then N with A says no to all of them, that one too. Mailpit holds the answers Lena was sent.
 async ({ sleep, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k) => keydown(document.body, k)
@@ -38,13 +38,10 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await open(0)
   await press('N', () => key('n'))
   await pick('a', 'A')
-  await waitFor(() => standups().length === 1)
+  await waitFor(() => standups().length === 0)
   await sleep(800)
-  seen.push(`left after A: ${standups().map((e) => e.closest('.week-day, [data-day]')?.getAttribute('data-day') ?? e.textContent.trim()).join(', ')}`)
-  await say('A says no to all of them, which leave the week…', 2400)
-  await open(0)
-  seen.push(`left one: ${going()}`)
-  await say('…but the one answered on its own keeps its yes', 2800)
+  seen.push(`left after A: ${standups().length}`)
+  await say('A says no to all of them, the one answered yes too, and they leave the week', 3200)
   await sleep(6500)
   await say('')
   return seen

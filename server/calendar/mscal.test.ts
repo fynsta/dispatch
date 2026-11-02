@@ -425,8 +425,8 @@ describe('writing to Microsoft calendars', () => {
     ])
   })
 
-  // Exchange answers an occurrence moved out of its series apart from it: answering the series alone leaves it unanswered.
-  it('answers one occurrence alone, and all of a series with those moved out of it that it answered, as Outlook does', async () => {
+  // Exchange keeps an occurrence moved out of its series apart: answering the series leaves it unanswered.
+  it('answers one occurrence alone, and all of a series with every occurrence moved out of it', async () => {
     const moved = { seriesMasterId: 'standup-series', type: 'exception', subject: 'Standup, later', start: graphTime(soon + 7 * 24 * HOUR + 2 * HOUR), end: graphTime(soon + 7 * 24 * HOUR + 2.25 * HOUR) }
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series' }), weekly(1, moved), weekly(2, { seriesMasterId: 'standup-series' }), lunch, trip]
     stored['standup-1'] = weekly(1, moved)
@@ -446,8 +446,11 @@ describe('writing to Microsoft calendars', () => {
     written = []
     await (await calendars.respond(standup.id, 'tentative')).given()
     await calendars.settled()
-    expect(written).toEqual([{ method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } }])
-    expect(answers()).toEqual(['tentative', 'declined'])
+    expect(written).toEqual([
+      { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
+      { method: 'POST', path: '/me/events/standup-1/tentativelyAccept', body: { sendResponse: true } },
+    ])
+    expect(answers()).toEqual(['tentative', 'tentative'])
   })
 
   it('answers the series of an occurrence kept with its long series line folded, as Exchange’s IDs are', async () => {
