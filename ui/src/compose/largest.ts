@@ -1,33 +1,30 @@
-/**
- * How large a message's files may be: what they come to, and how much the account's server takes, so the composer can say
- * before sending that they are too many, rather than the server once the Undo is gone.
- */
+/** Attachment size limits, so the composer can warn before sending rather than the server after Undo has expired. */
 import { call, type Attachment } from '../api'
 import { locale, t } from '../i18n'
 
 const MB = 1_000_000
 
-/** How much larger a file is in a message: base64, and a line break after every 76 characters. */
+/** Size factor of an encoded attachment: base64 plus a line break every 76 characters. */
 export const ENCODED = (4 / 3) * (78 / 76)
 
-/** What most mail servers take in files, where the account's doesn't say. */
+/** Attachment limit assumed when the account's server doesn't report one. */
 export const USUAL = 25 * MB
 
-/** What the files sent with a message come to: those attached, and images in the text still there. */
+/** Total size of the files a message sends: attachments plus inline images still referenced in the text. */
 export const filesSize = (attachments: Attachment[], text: string) =>
   attachments.filter((a) => !a.cid || text.includes(`cid:${a.cid}`)).reduce((sum, a) => sum + (a.size || Math.ceil((a.content.length * 3) / 4)), 0)
 
-/** How much in files fits in the largest message a server takes, in whole MB; USUAL where it says nothing. */
+/** Bytes of files that fit in the server's largest message, in whole MB; USUAL when the server reports none. */
 export const filesLimit = (largest: number | null | undefined) => (largest ? Math.floor(largest / ENCODED / MB) * MB : USUAL)
 
-/** A size as people read it: 840 KB, 3.4 MB, 31 MB. */
+/** Formats a size for display: 840 KB, 3.4 MB, 31 MB. */
 export function size(bytes: number) {
   const n = (value: number, digits: number) => value.toLocaleString(locale(), { maximumFractionDigits: digits })
   if (bytes < MB) return t('{n} KB', { n: n(Math.max(1, Math.round(bytes / 1000)), 0) })
   return t('{n} MB', { n: n(bytes / MB, bytes < 10 * MB ? 1 : 0) })
 }
 
-/** The largest message, in bytes as it goes, the account's server takes; null where it doesn't say or can't be asked. */
+/** The largest message in bytes the account's server accepts; null when unknown or the server can't be asked. */
 export const largestOf = (accountId: string) =>
   call('GET /api/accounts/:id/largest', { id: accountId }).then(
     (r) => r.largest,

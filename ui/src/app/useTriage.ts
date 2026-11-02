@@ -26,38 +26,37 @@ import { useView } from './view'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
 import { hostOf } from '../mail/reading'
 
-/** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
+/** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
-const isFeed = (t: Thread) => t.accountId === FEEDS
+const isFeed = (thread: Thread) => thread.accountId === FEEDS
 
 /**
- * What is done with conversations in the list and the reader, by the keys, the toolbar, the right-click menu and dragging:
- * done, deleted, moved, labelled, starred, read, muted, snoozed and unsubscribed from, each shown at once and then sent to
- * the server, with Z to undo it. They act on the list App keeps: `threads`, the one at `index`, those `checked`, and the
- * open one with its whole `openConversation`.
+ * Actions on conversations (keys, toolbar, context menu, drag): done, delete, move, label, star, read, mute, snooze and
+ * unsubscribe. Each applies to the UI at once, is then sent to the server, and can be undone with Z. They act on the
+ * list App keeps: `threads`, the one at `index`, the `checked` ones, and the open one with its whole `openConversation`.
  */
 export function useTriage({
   open,
   taskFrom,
   unfollow,
 }: {
-  /** Opens the conversation at a place in the list. */
+  /** Opens the conversation at an index in the list. */
   open: (i: number) => void
-  /** T: a task from a conversation, where Tasks are on. */
+  /** T: makes a task from a conversation, when Tasks are on. */
   taskFrom?: (thread: Thread) => void
   unfollow: (ids: string[]) => void
 }) {
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { view, viewRole, viewKey, latestView } = useView()
-  // `bulk`: every conversation of the view or search, picked with ⌘A, which an action on it asks about first.
+  // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
   const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading, openThread, openConversation } = useList()
-  /** Whether the Mac app opens pages, behind Dispatch where asked, and saves mail dragged out to the Finder by this key. */
+  /** Desktop capabilities: opening pages (behind Dispatch where asked) and saving mail dragged out to the Finder. */
   const canOpen = desktop
-  // The list an action was just confirmed for, which it then acts on without asking again.
+  // The list an action was just confirmed for; it then runs without asking again.
   const asked = useRef<Thread[] | null>(null)
-  /** Whether `list` is everything ⌘A picked, which is asked about first: `run` does it once confirmed. */
+  /** Whether `list` is the ⌘A selection of everything, which needs confirmation first; `run` executes once confirmed. */
   function asksFirst(list: Thread[], title: string, confirm: string, run: () => void) {
     if (!bulk || list !== bulk) return false
     if (asked.current === list) {
@@ -67,9 +66,9 @@ export function useTriage({
     setOverlay({ name: 'confirm-bulk', title, confirm, run: () => ((asked.current = list), run()) })
     return true
   }
-  /** How many conversations, as the question says it. */
+  /** The number of conversations, formatted for the question. */
   const many = (list: Thread[]) => list.length.toLocaleString(locale())
-  /** What is asked, and the button that answers it, before moving everything ⌘A picked to `to`. */
+  /** Confirmation title and button label for moving everything ⌘A selected to `to`. */
   function moveQuestion(list: Thread[], to: Destination): [string, string] {
     const n = many(list)
     const count = list.length
@@ -84,10 +83,10 @@ export function useTriage({
     if (to === 'inbox') return [tn(count, 'Move {n} conversation to Inbox?', 'Move {n} conversations to Inbox?', { n }), t('Move')]
     return [tn(count, 'Mark {n} conversation done?', 'Mark {n} conversations done?', { n }), t('Mark done')]
   }
-  // The list as it is now, for an action that waited on the server while the user moved on.
+  // The current list, for actions that waited on the server while the user moved on.
   const listNow = useRef({ threads, index })
   listNow.current = { threads, index }
-  /** The conversation that takes the place of those leaving the list, in the list and in the reader: the next below, or else above. */
+  /** The conversation that takes the place of those leaving, in the list and the reader: the next one below, else the one above. */
   function nextAfter(leaving: Set<Thread>) {
     const { threads, index: at } = listNow.current
     const ids = new Set([...leaving].map((t) => t.id))
@@ -96,10 +95,7 @@ export function useTriage({
     return !here || stays(here) ? here : (threads.slice(at + 1).find(stays) ?? threads.slice(0, at).findLast(stays))
   }
 
-  /**
-   * Deletes conversations: to Trash, from where Undo brings them back. What is in Trash or Spam goes for good, which
-   * can't be undone, so that is asked first.
-   */
+  /** Deletes conversations to Trash (Undo restores them). Mail already in Trash or Spam is deleted for good, which can't be undone, so that asks first. */
   function remove(list: Thread[], done: string) {
     if (!list.length) return
     if (list.every(isDrafts)) return asksFirst(list, ...moveQuestion(list, 'trash'), () => remove(list, done)) || discardDrafts(list.flatMap((t) => t.messages))
@@ -109,13 +105,10 @@ export function useTriage({
     setOverlay({ name: 'delete-for-good', threads: list, messages: doomed.reduce((n, t) => n + t.messages.length, 0), from })
   }
 
-  /** Whether Delete takes a conversation away for good, as it is in Trash or Spam. */
-  const goesForGood = (t: Thread) => deletesForGood(roleOf(t.accountId, t.folder))
+  /** Whether Delete removes the conversation permanently because it is in Trash or Spam. */
+  const goesForGood = (thread: Thread) => deletesForGood(roleOf(thread.accountId, thread.folder))
 
-  /**
-   * Deletes drafts, from Drafts or a conversation: for good, as Gmail discards them, not to Trash. Undo saves them to
-   * Drafts again, as they were.
-   */
+  /** Deletes drafts permanently (like Gmail's discard) rather than to Trash. Undo saves them to Drafts again. */
   async function discardDrafts(gone: Summary[]) {
     const ids = new Set(gone.map((m) => m.id))
     const next = nextAfter(new Set(threads.filter((t) => t.messages.every((m) => ids.has(m.id)))))
@@ -146,7 +139,7 @@ export function useTriage({
     refreshUnread()
   }
 
-  /** Takes drafts deleted from Drafts out of its count and off the conversations they answer at once, until the server's count comes. */
+  /** Immediately drops deleted drafts from the Drafts count and from the conversations they reply to, until the server's count arrives. */
   function uncountDrafts(gone: Summary[]) {
     const answers = (d: DraftReply, m: Summary) => d.threadId === m.threadId && d.ids.join() === m.parents.join()
     setDraftCounts((counts) => gone.reduce((c, m) => ({ ...c, [m.accountId]: Math.max(0, (c[m.accountId] ?? 0) - 1) }), counts))
@@ -159,17 +152,17 @@ export function useTriage({
     )
   }
 
-  /** The folder a conversation or message is in, as its account lists it. */
+  /** The folder a conversation or message is in. */
   const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.find((f) => f.path === m.folder)
-  /** Whether mail in each may leave its folder: not where another user shares it to be read only. */
+  /** Whether all of them may leave their folder; false in folders another user shares read-only. */
   const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
-  /** Whether stars, or what was read, may change on each: not where another user shares it without letting the user. */
+  /** Whether read state or stars may change on all of them; false in shared folders without those rights. */
   const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
-  /** Whether any of them is in a folder another user shares, whose mail is muted for no one: muting is the user's own. */
+  /** Whether any is in a folder another user shares. Muting is per user, so it doesn't apply there. */
   const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
-  /** Whether others read each of them too, in a shared mailbox or a folder another user shares: snoozing it is for the user alone. */
+  /** Whether others also see each one (shared mailbox or shared folder); snoozing then only affects the user's own view. */
   const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
-  /** Says that mail in a folder another user shares can't leave it. */
+  /** Tells the user that mail in a shared folder can't be moved or deleted. */
   const readOnly = (list: Thread[]) => {
     const folder = list.map(folderOf).find((f) => !mayIn(f, 'move'))
     notify(t('You may read mail in {folder}, but not move or delete it.', { folder: folder ? folderName(folder) : '' }))
@@ -177,16 +170,16 @@ export function useTriage({
 
 
   /**
-   * Moves conversations out of the list, which Z puts back; with `undoneBy`, what puts them back is handed to it rather
-   * than to Z, and nothing is said, as when they go with a message sent.
+   * Moves conversations out of the list; Z puts them back. With `undoneBy`, the undo is handed to that callback
+   * instead of Z and no toast is shown (used when they leave with a sent message).
    */
   async function move(list: Thread[], to: Destination, done: string, undoneBy?: (undo: Undo) => void) {
     if (!list.length) return
-    // Snoozed for the user alone, mail in a folder shared to be read moves nowhere.
+    // Snoozing only affects the user's own view; other moves are refused for mail in read-only shared folders.
     if (!mayMove(list) && !(typeof to === 'object' && 'until' in to && snoozesHere(list))) return readOnly(list)
     if (asksFirst(list, ...moveQuestion(list, to), () => move(list, to, done, undoneBy))) return
     const gone = list.flatMap((t) => t.messages)
-    // Done on Gmail in a label, Starred or Important takes the conversation out of the inbox only: it stays in that list.
+    // On Gmail, Done in a label, Starred or Important only removes the conversation from the inbox; it stays in that list.
     const staying = to === 'archive' ? list.filter(leavesInboxOnly) : []
     const ids = new Set(gone.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
     const next = nextAfter(new Set(list))
@@ -196,7 +189,7 @@ export function useTriage({
     const movedFrom = viewKey
     const snoozing = typeof to === 'object' && 'until' in to
     const muting = typeof to === 'object' && 'mute' in to
-    // A muted mailing list takes the rest of its mail in the inbox with it, which the list then leaves out.
+    // Muting a mailing list also mutes the rest of its mail in the inbox, so the list is reloaded without it.
     const mailingList = muting && to.list ? { accountId: list[0].accountId, id: to.list.id, name: to.list.name } : undefined
     const request = snoozing
       ? call('POST /api/snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
@@ -205,9 +198,9 @@ export function useTriage({
             .then((r) => (mailingList && latestLoad.current('merge'), r))
             .finally(refreshMuted)
         : call('POST /api/move', { items: gone.map(itemOf), conversations: list.map(conversationOf), to })
-    // Mail announced meanwhile loads the list again, from a server that has not moved them yet.
+    // Hold the moved messages out of the list: a mail announcement meanwhile would reload it from a server that hasn't moved them yet.
     hold(ids, null, request)
-    // What was in Trash or Spam and is deleted goes for good: there is nothing to undo.
+    // Deleting from Trash or Spam is permanent: nothing to undo.
     const final = to === 'trash' && list.every(goesForGood)
     const undo: Undo = {
       run: async () => {
@@ -219,7 +212,7 @@ export function useTriage({
           const m = gone.find((g) => g.accountId === r.accountId && g.folder === r.folder && g.uid === r.was)
           return m && r.uid ? [{ ...m, uid: r.uid, id: `${m.accountId}:${m.folder}:${r.uid}` }] : []
         })
-        // Back in the list it was moved from, and selected, if that list is still showing.
+        // Put them back into the list they came from, selected, if it is still shown.
         if (latestView.current === movedFrom) {
           setMessages((ms) => [...ms.filter((m) => !back.some((b) => b.id === m.id)), ...back].sort(newestFirst))
           if (back[0]) setSelectedId(back[0].id)
@@ -235,7 +228,7 @@ export function useTriage({
     else (remember(undo), notify(done, true))
     try {
       await request
-      // The first snooze makes the account's Snoozed folder, which G H and the palette then go to.
+      // The first snooze creates the account's Snoozed folder, which G H and the palette then offer.
       if (snoozing && list.some((t) => !folders[t.accountId]?.some((f) => f.role === 'snoozed'))) refreshFolders().catch(() => {})
     } catch (e) {
       notify((e as Error).message)
@@ -244,9 +237,9 @@ export function useTriage({
     refreshUnread()
   }
 
-  /** Sets a flag on messages, in the list at once and then on the server, and lets Z set each back as it was. */
+  /** Sets a flag on messages in the list at once, then on the server; Z restores each previous value. */
   async function flag(list: Summary[], name: 'seen' | 'starred', value: boolean, done?: string) {
-    // In a folder another user shares, as far as they let the user: said when asked for, and left alone when only read.
+    // In shared folders only what the owner allows: explain when the user asked for it (`done` set), else silently skip.
     const allowed = list.filter((m) => mayIn(folderOf(m), name === 'seen' ? 'seen' : 'flag'))
     if (done && allowed.length < list.length) {
       const folder = list.map(folderOf).find((f) => !mayIn(f, name === 'seen' ? 'seen' : 'flag'))
@@ -278,7 +271,7 @@ export function useTriage({
       remember(undo)
       notify(done, true)
     }
-    // What the server refused is shown as it was again, with nothing to undo.
+    // If the server refused, the list reverts and there is nothing to undo.
     if (!(await apply(list, value)) && undo) forget(undo)
   }
 
@@ -287,7 +280,7 @@ export function useTriage({
     const on = list.some((t) => !t.starred)
     const n = many(list)
     if (asksFirst(list, on ? tn(list.length, 'Star {n} conversation?', 'Star {n} conversations?', { n }) : tn(list.length, 'Unstar {n} conversation?', 'Unstar {n} conversations?', { n }), on ? t('Star') : t('Unstar'), () => star(list))) return
-    // Starring stars each conversation's newest message; unstarring clears every star in them.
+    // Starring stars each conversation's newest message; unstarring clears every starred message in them.
     const affected = on ? list.filter((t) => !t.starred).map((t) => t.latest) : list.flatMap((t) => t.messages.filter((m) => m.starred))
     flag(affected, 'starred', on, on ? tn(list.length, 'Starred', '{n} starred') : tn(list.length, 'Unstarred', '{n} unstarred'))
   }
@@ -297,22 +290,19 @@ export function useTriage({
     const on = list.some((t) => !t.seen)
     const n = many(list)
     if (asksFirst(list, on ? tn(list.length, 'Mark {n} conversation read?', 'Mark {n} conversations read?', { n }) : tn(list.length, 'Mark {n} conversation unread?', 'Mark {n} conversations unread?', { n }), on ? t('Mark read') : t('Mark unread'), () => toggleRead(list))) return
-    // Marking unread marks a conversation's newest message, and leaves the reader, as reading it would mark it read again.
+    // Marking unread marks the newest message and closes the reader, which would otherwise mark it read again.
     const affected = on ? list.flatMap((t) => t.messages.filter((m) => !m.seen)) : list.map((t) => t.latest)
     if (!on) setReading(false)
     setChecked(new Set())
     flag(affected, 'seen', on, on ? tn(list.length, 'Marked read', '{n} marked read') : tn(list.length, 'Marked unread', '{n} marked unread'))
   }
 
-  /**
-   * E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed.
-   * `undoneBy` is as `move` has it.
-   */
+  /** E: marks conversations done. Feed items are only marked read and stay in their feed. `undoneBy` works as in `move`. */
   function markDone(list: Thread[], undoneBy?: (undo: Undo) => void) {
-    // A draft is sent or deleted; out of Drafts it would be lost from sight.
+    // Drafts are sent or deleted; moving one out of Drafts would hide it.
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
-    // Mail in Done is done already, sent mail is done as it goes, and mail in Spam or Trash is on its way out.
+    // Mail in Done is already done, sent mail is done as it goes, and Spam or Trash mail is on its way out.
     if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
     if (asksFirst(list, ...moveQuestion(list, 'archive'), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
@@ -326,27 +316,24 @@ export function useTriage({
     )
   }
 
-  /**
-   * A conversation that Done takes out of the inbox and leaves where it is shown: on Gmail, where a folder is a label, one in a
-   * label, Starred or Important. Snoozed mail is done by leaving Snoozed.
-   */
+  /** Whether Done only removes the conversation from the inbox, leaving it in the shown list: on Gmail, one in a label, Starred or Important. Snoozed mail is done by leaving Snoozed. */
   const leavesInboxOnly = (t: Thread) =>
     accounts?.find((a) => a.id === t.accountId)?.kind === 'google' && !['inbox', 'snoozed'].includes(roleOf(t.accountId, t.folder) ?? '') && t.folder !== 'INBOX'
 
-  /** A conversation in Drafts, whose messages are drafts. */
+  /** A conversation in the Drafts folder. */
   const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'
-  /** A draft, in Drafts or wherever it is found: sent or deleted, never marked done. */
+  /** A draft wherever it is found (Drafts or elsewhere): it is sent or deleted, never marked done. */
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
   /**
-   * A conversation never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is All Mail without the
-   * inbox, so there the view says it, not the folder.
+   * A conversation that is never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is
+   * All Mail without the inbox, so there the view (not the folder) decides.
    */
   const isDoneless = (t: Thread) =>
     isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
 
   /**
-   * Whether the conversation has a draft, which the list shows beside who is in it: one of its messages, as in Gmail's
-   * All Mail, or one of the account's drafts that answers it. One whose newest message is a draft says so in its names.
+   * Whether the conversation has a draft, which the list shows by the names: one of its own messages (as in Gmail's
+   * All Mail) or one of the account's drafts replying to it. If the newest message is the draft, the names say so instead.
    */
   const hasDraft = (t: Thread) =>
     !isDrafts(t) &&
@@ -356,7 +343,7 @@ export function useTriage({
         (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
       ))
 
-  /** Whether the user has answered, or forwarded, the newest message someone else sent in the conversation, which the list marks with an arrow. */
+  /** Whether the user replied to or forwarded the newest message from someone else in the conversation (the list shows an arrow). */
   const newestFromOthers = (t: Thread) => t.messages.findLast((m) => !m.draft && !isOwn(m.from))
   const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t)?.answered)
   const hasForward = (t: Thread) => Boolean(newestFromOthers(t)?.forwarded)
@@ -368,7 +355,7 @@ export function useTriage({
         ((e.threadId && e.threadId === t.latest.threadId) || t.messages.some((m) => [m.messageId, ...m.parents].some((id) => id && e.ids.includes(id)))),
     )
 
-  /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
+  /** ⇧M: mutes conversations (marks them done, and later replies go straight to Done), or unmutes muted ones. */
   function toggleMute(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
     if (isShared(list)) return notify(t('Mail others share with you can’t be muted.'))
@@ -381,7 +368,7 @@ export function useTriage({
       .finally(refreshMuted)
   }
 
-  /** The mailing list a conversation came through, from its messages read so far, the newest first. */
+  /** The mailing list a conversation came through, from the newest message whose body has been fetched. */
   const mailingListOf = (thread: Thread) =>
     [...thread.messages]
       .reverse()
@@ -389,10 +376,7 @@ export function useTriage({
       .find(Boolean)
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  /**
-   * Mutes the mailing list a conversation came through: the conversation and the list's other mail in the inbox are marked
-   * done, and what the list sends later goes to Done, read. Unmutes a muted one.
-   */
+  /** Mutes the mailing list a conversation came through: it and the list's other inbox mail are marked done, and later mail goes to Done, read. Unmutes a muted list. */
   function toggleMuteList(thread: Thread) {
     const list = mailingListOf(thread)
     if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
@@ -409,22 +393,21 @@ export function useTriage({
     return list && isListMuted(thread.accountId, list) ? named('Unmute {list}', { list: list.name }) : named('Mute the list {list}', { list: list?.name ?? '' })
   }
 
-  /** A web page in the browser: in the Mac app behind Dispatch, where Settings → Views has feeds' pages open so. */
+  /** Opens a page in the browser; in the desktop app it can open behind Dispatch (Settings → Views, for feed pages). */
   function openPage(url: string, behind = settings.feedsBehind === true) {
     if (!canOpen.open) return void window.open(url, '_blank', 'noopener,noreferrer')
     call('POST /api/open', { url, behind }).catch((e) => notify(e.message))
   }
 
-  /** ⇧O: the pages feed items are about, in the browser, behind Dispatch where it says what opened; and for mail, the page
-   * on its sender's site that its newest message points to, as Gmail's buttons do, from the list or read so far. */
+  /** ⇧O: opens the pages feed items are about, behind Dispatch when set. For mail, opens the sender's page that the newest message's action button points to (from the list or fetched bodies). */
   function openInBrowser(list: Thread[]) {
     const pages = (thread: Thread) => [...thread.messages].reverse().map((m) => m.action?.url ?? bodies.ready(m)?.action?.url).find(Boolean)
     const actions = list.filter((thread) => !isFeed(thread)).map(pages).filter((url): url is string => Boolean(url))
-    // A post about a page elsewhere opens that page, which is what it is about.
+    // A post about an external page opens that page.
     const links = list.map((t) => t.latest.external ?? t.latest.link).filter((link): link is string => Boolean(link))
     if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
     const openAction = async (url: string) => {
-      // A summary's action can outlive a feed update. Consult the local list before following it from the list.
+      // A summary's action can outlive a feed update, so check the local phishing list before following it from the list.
       if (settings.linkSafety && (await call('POST /api/link-safety/check', { url })).length) {
         notify(t('This link is listed as phishing. Open the message to review its warning.'))
         return
@@ -442,19 +425,19 @@ export function useTriage({
     else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
   }
 
-  /** Whether `list` has feed items, which cannot be done what `saying` says; it says so. */
+  /** Returns true, after notifying `saying`, when `list` contains feed items, which can't take the action. */
   function feedsCannot(list: Thread[], saying: string) {
     if (!list.some(isFeed)) return false
     notify(saying)
     return true
   }
 
-  /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
+  /** H: snoozes conversations until a picked or typed time; in Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
     if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
     const pick = (at: Date) => {
-      // Where others read it too, it stays where it is for them, and leaves only this Mac's list until then.
+      // If others read it too, it stays put for them and only leaves this user's list until then.
       const done = snoozesHere(list)
         ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeOf(at) })
         : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
@@ -470,21 +453,21 @@ export function useTriage({
 
   /** When a conversation in Snoozed comes back. */
   function wakeOf(t: Thread) {
-    const same = (m: { uid?: number | null; messageId: string | null }) => t.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
-    const job = scheduled.snoozed.find((j) => j.accountId === t.accountId && j.folder === t.folder && j.messages.some(same))
+    const inThread = (m: { uid?: number | null; messageId: string | null }) => t.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
+    const job = scheduled.snoozed.find((j) => j.accountId === t.accountId && j.folder === t.folder && j.messages.some(inThread))
     return job && describe(new Date(job.at))
   }
 
-  /** ⌘U: unsubscribes from the lists the conversations came through, the best way each sender offers, and marks them done. */
+  /** ⌘U: unsubscribes from the lists the conversations came through, using the best method each sender offers, and marks them done. */
   async function unsubscribe(list: Thread[]) {
     if (!list.length) return
-    // A feed's items unsubscribe from the feed, which asks first itself.
+    // Feed items unsubscribe from the feed, which asks for confirmation itself.
     if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
     if (asksFirst(list, tn(list.length, 'Unsubscribe from {n} conversation?', 'Unsubscribe from {n} conversations?', { n: many(list) }), t('Unsubscribe'), () => unsubscribe(list))) return
     notify(t('Unsubscribing…'), false, 15_000)
     const results = await Promise.all(
       list.map(async (thread): Promise<Unsubscribed> => {
-        // The newest that offers a way out, among those read so far: a person's answer in a list's conversation has none.
+        // The newest message (among fetched bodies) that offers a way out; a person's reply in a list conversation has none.
         const theirs = thread.messages.filter((m) => !m.draft && !isOwn(m.from))
         const m = theirs.findLast((m) => bodies.ready(m)?.unsubscribe) ?? theirs.at(-1) ?? thread.latest
         const sender = displayName(m.from)
@@ -495,7 +478,7 @@ export function useTriage({
         }
       }),
     )
-    // A sender that only offers a page gets it opened in the browser.
+    // A sender that only offers a web page: open it in the browser.
     for (const r of results) if (r.how === 'page' && r.url) window.open(r.url, '_blank', 'noopener')
     const done = results.filter((r) => r.how !== 'none' && r.how !== 'failed')
     const left = results.length - done.length
@@ -524,12 +507,12 @@ export function useTriage({
     )
   }
 
-  // ——— Conversations dragged from the list onto a folder in the sidebar, as V moves them. ———
+  // ——— Dragging conversations from the list onto a sidebar folder (like V). ———
   const draggedThreads = useRef<Thread[] | null>(null)
 
   /**
-   * A row dragged: those picked, if it is one of them, else it alone; feeds have no folders to go to. Dropped on a folder
-   * in the Finder, or the desktop, they are saved there: a conversation of one message as an .eml file, else as mbox.
+   * Starts dragging a row: all selected rows if it is one of them, else just it; feed items can't be dragged. Dropped
+   * on a Finder folder or the desktop, a single-message conversation is saved as .eml, otherwise as mbox.
    */
   function dragRows(i: number, e: DragEvent<HTMLElement>) {
     const row = threads[i]
@@ -540,7 +523,7 @@ export function useTriage({
     e.dataTransfer.setData('DownloadURL', downloadOf(list))
     e.dataTransfer.effectAllowed = 'copyMove'
     if (list.length < 2) return
-    // More than one shows as how many, rather than as the row the pointer took.
+    // Several rows are dragged as a count badge instead of the row under the pointer.
     const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: tn(list.length, '{n} conversation', '{n} conversations') })
     document.body.append(badge)
     e.dataTransfer.setDragImage(badge, 12, 12)
@@ -552,14 +535,14 @@ export function useTriage({
     const messages = list.flatMap((t) => t.messages)
     const eml = messages.length === 1
     const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
-    // Handed to the server as the drag starts, long before the Finder asks for them on the drop.
+    // Registered with the server when the drag starts, well before the Finder requests the file on drop.
     const { url, ready } = handOver(messages, name, { eml })
     ready.catch(() => {})
     return eml ? `message/rfc822:${fileName(messages[0].subject, 'eml')}:${url}` : `application/mbox:${fileName(name, 'mbox')}:${url}`
   }
 
   const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
-  /** Whether the conversations dragged go into this folder: one of their account's, where they aren't, and not Drafts, Starred or Snoozed. */
+  /** Whether the dragged conversations can be dropped into this folder: same account, not already there, and not Drafts, Starred or Snoozed. */
   function takesThreads(to: View) {
     const list = draggedThreads.current
     const folder = folderAt(to)
@@ -574,10 +557,10 @@ export function useTriage({
     if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }
 
-  /** The conversation dragged, where it is one alone, to make a task from. */
+  /** The dragged conversation when exactly one is dragged, for making a task from it. */
   const draggedOne = () => (draggedThreads.current?.length === 1 ? draggedThreads.current[0] : null)
 
-  /** V: the palette, listing the folders of the conversations' account to move them to. */
+  /** V: palette of the conversations' account's folders to move them to. */
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'))) return
     if (!mayMove(list)) return readOnly(list)
@@ -585,11 +568,11 @@ export function useTriage({
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
-    // Snoozed is H's: a conversation put there by hand would have no time to come back at.
+    // Snoozed is reserved for H: a conversation moved there by hand would have no wake time.
     const commands = (folders[accountId] ?? [])
       .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed' && mayIn(f, 'insert'))
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
-    // A name no folder has yet makes that folder, among the account's own, and moves them there.
+    // An unused name creates that folder among the account's own and moves the conversations there.
     const typed = (name: string) =>
       (folders[accountId] ?? []).some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))
         ? null
@@ -611,16 +594,16 @@ export function useTriage({
   }
 
   const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
-  /** A Gmail account's labels of the user's own: its folders without a role, which on Gmail are labels, but Gmail's own. */
+  /** The user's own Gmail labels: folders without a role (labels on Gmail), excluding Gmail's built-in ones. */
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
-  /** Labels as the list and the reader show them: by path, as Gmail names a label in another, in their colors. */
+  /** Labels as the list and reader display them: the label path as the name, with the label's color. */
   const shownLabels = (accountId: string, paths: string[]) =>
     paths.map((path) => ({ name: path, color: shownColor(folders[accountId]?.find((f) => f.path === path)?.color) }))
 
   /**
-   * L: the palette, listing the account's labels with a check by those the conversations have; picking one puts it on them,
-   * or takes it off if all have it, and the palette stays for the next. A name no label has yet makes that label.
-   * `known` is the folders as just listed, before they show.
+   * L: palette of the account's labels, ticked when the conversations have them. Picking one adds it, or removes it
+   * if all have it, and the palette stays open for the next. An unused name creates that label. `known` is the folder
+   * list just fetched, before it reaches `folders`.
    */
   function chooseLabels(list: Thread[], known = folders) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'))) return
@@ -640,7 +623,7 @@ export function useTriage({
         label: f.path,
         group: nameOf(accountId),
         checked: all ? true : on ? ('some' as const) : false,
-        // Taking off the label being looked at takes them out of the list, and the palette with them.
+        // Removing the label of the shown list removes the conversations from it, so the palette closes too.
         run: () => relabel(list, all ? { add: [], remove: [f.path] } : { add: [f.path], remove: [] }).then((now) => (all && view.folder === f.path) || chooseLabels(now, known)),
       }
     })
@@ -665,9 +648,9 @@ export function useTriage({
   }
 
   /**
-   * Puts Gmail labels on conversations and takes others off, in the list and the reader at once and then on the server, and
-   * lets Z put each conversation's labels back as they were. Taking off the label being looked at takes them out of its list.
-   * Resolves to the conversations as they are now.
+   * Adds and removes Gmail labels on conversations: applied to the list and reader at once, then sent to the server; Z
+   * restores each conversation's previous labels. Removing the label of the shown list removes the conversations from
+   * it. Resolves to the conversations with their new labels.
    */
   async function relabel(list: Thread[], change: { add: string[]; remove: string[] }, { undoable = true } = {}): Promise<Thread[]> {
     const labels = (change.add.length ? change.add : change.remove).join(', ')
@@ -710,7 +693,7 @@ export function useTriage({
       remember({
         run: async () => {
           await request
-          // Each conversation gets back what it had: what was added and not on it before goes, what went and was on it comes back.
+          // Restore each conversation's previous labels: remove added labels it didn't have, re-add removed labels it had.
           const groups = Map.groupBy(list, (t) => {
             const had = before.get(t)!
             return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
@@ -734,12 +717,12 @@ export function useTriage({
     return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
   }
 
-  // ——— A conversation's right-click menu in the list, as Mail has it: what the keys do, for the one under the pointer. ———
+  // ——— The list's context menu for a conversation: the key actions, on the one under the pointer. ———
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
 
   /**
-   * Right-clicking a conversation acts on it, or, if it is one of those picked, on all of those; any other is selected in
-   * place of the picked ones, as in the Finder.
+   * Right-click on a conversation: the menu acts on it, or on all checked ones if it is among them. Right-clicking an
+   * unchecked row clears the checks and selects it (like the Finder).
    */
   function openRowMenu(i: number, x: number, y: number) {
     const row = threads[i]
@@ -760,7 +743,7 @@ export function useTriage({
     const unstarred = list.some((t) => !t.starred)
     const pages = list.some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action))
     const doneLabel = mail ? t('Done') : t('Mark read')
-    // In a folder another user shares, only what they let the user do.
+    // In another user's shared folder, only offer what its rights allow.
     const movable = mayMove(list)
     return [
       ...(one ? [{ id: 'row-open', label: t('Open'), ...group('open'), keys: k('open'), run: () => open(i) }] : []),
@@ -788,7 +771,7 @@ export function useTriage({
   }
 
   return {
-    /** The next action on `list`, everything ⌘A picked, goes ahead without asking: it was asked about already. */
+    /** Marks `list` (the ⌘A selection) as confirmed, so its next action runs without asking again. */
     confirmed: (list: Thread[]) => void (asked.current = list),
     remove,
     discardDrafts,

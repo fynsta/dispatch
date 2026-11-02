@@ -4,9 +4,8 @@ import { call, type Summary, type TaskSuggestion } from '../api'
 import { locale, t, tx } from '../i18n'
 
 /**
- * ⌘J → Suggest tasks: what the conversation asks of the user, as the AI lists it, each a line to make into a task linked
- * to the conversation. ↑ and ↓ go through them, ↵ makes the one picked, Tab opens it in the line that makes a task first,
- * to change it; Esc closes.
+ * ⌘J → Suggest tasks: tasks the AI finds in the conversation. ↑/↓ move, ↵ creates the picked task linked to the
+ * conversation, Tab opens it in the new-task line for editing first, Esc closes.
  */
 export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: TaskSuggestion) => Promise<void>; onEdit: (s: TaskSuggestion) => void; onClose: () => void }) {
   const [suggestions, setSuggestions] = useState<TaskSuggestion[] | null>(null)

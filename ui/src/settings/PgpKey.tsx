@@ -4,18 +4,17 @@ import { call, type Account, type PgpKey } from '../api'
 import { language, locale, t } from '../i18n'
 import { Switch } from '../components/Controls'
 
-// In English as the British write it, 3 November 2026; otherwise as the language shown does.
+// English uses the en-GB format ("3 November 2026"); other languages use their own locale.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 const either = (addresses: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(addresses)
 
-/** A fingerprint as apps show it, in groups of four, so two can be compared by eye. */
+/** Splits a fingerprint into groups of four so two can be compared by eye. */
 export const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint
 
 /**
- * The account's PGP key, which signs its mail and opens mail encrypted to it: what it is, whether new mail is signed with
- * it, and its public key to give people; or making one for the account's address, or bringing one from another app with
- * its passphrase. Removing it asks first, as mail encrypted to a key made here opens with no other.
- * `onChanged` once there is one, or none, so the composer knows.
+ * Settings for the account's PGP key: shows it, whether new mail is signed and its public key, or creates one for the
+ * account's address or imports one with its passphrase. Removing asks first, because mail encrypted to a key made here
+ * opens with no other. `onChanged` runs after a key is added or removed, so the composer can update.
  */
 export function PgpSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [key, setKey] = useState<PgpKey | null | undefined>(undefined)

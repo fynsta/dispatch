@@ -19,80 +19,77 @@ import { useFind } from './useFind'
 import { useWriteWithAi, type Writing } from './useWriteWithAi'
 import { composerSnippets } from './snippets'
 
-/** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
+/** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
-/** What became of a draft closed: saved in Drafts, or kept on this Mac until Drafts can take it. */
+/** Where a closed draft ended up: saved in Drafts, or kept locally until Drafts can take it. */
 export type Stored = { saved?: Saved; kept?: boolean }
 
 type Props = {
   draft: Draft
   attaching?: Attaching
   accounts: Account[]
-  /** What each account can send from, by account ID; until they are known, each account's own address. */
+  /** Identities each account can send from, by account ID; until loaded, each account's own address. */
   identities?: Record<string, Identity[]>
   signatures: Record<string, string>
   snippets: Snippet[]
-  /** Whether Write with AI can be asked, on ⌘J: Settings → AI has it on and ready. */
+  /** Whether Write with AI (⌘J) is available: on and ready in Settings → AI. */
   ai?: boolean
-  /** Whether misspelled words in the subject and the body are underlined: Settings → Writing. */
+  /** Whether misspelled words are underlined (Settings → Writing). */
   spellcheck?: boolean
-  /** Whether a reply is asked about before it reaches many people or a list, a mistyped address or an outsider: Settings → Writing. */
+  /** Whether to ask before a reply reaches many people or a list, has a mistyped address or an outsider (Settings → Writing). */
   nudges?: boolean
-  /** Dictation, ⌘D, as Settings → Writing has it; without it, there is none. */
+  /** Dictation (⌘D) settings from Settings → Writing; without it there is no dictation. */
   voice?: VoiceState
-  /** Starts listening as it opens, as a reply by voice does. */
+  /** Starts listening on open, as for a reply by voice. */
   listen?: boolean
-  /** Dictation's settings as the server has them after a change made from the strip, such as a model downloaded. */
+  /** Receives updated dictation settings after a change from the dictation strip, such as a downloaded model. */
   onVoice?: (voice: VoiceState) => void
   /** Opens Settings → Writing, where dictation is set up. */
   onVoiceSettings?: () => void
-  /** Offered with the snippets for `;`; Save as template adds to them, with `onSaveTemplate`. */
+  /** Offered alongside snippets after `;`. `onSaveTemplate` adds to them via Save as template. */
   templates?: TemplateInfo[]
   onSaveTemplate?: (name: string, draft: Draft) => Promise<void>
   error?: string
   /**
-   * Sending is the app's: it waits a few seconds, in which it can be undone. The composer closes at once, without saving
-   * what was written since; `saved` is the copy in Drafts once a save already under way is done, for the app to remove.
+   * The app owns sending: it waits a few seconds so the send can be undone. The composer closes at once without saving
+   * later edits; `saved` resolves to the copy in Drafts (once any save in flight finishes) for the app to remove.
    */
   onSend: (draft: Draft, saved: Promise<Saved | undefined>) => void
-  /** Where the message answers or passes on a conversation that can be marked done: sending it and marking it done, ⌥⌘↵. */
+  /** For replies and forwards of a conversation that can be marked done: send and mark it done (⌥⌘↵). */
   onSendAndDone?: (draft: Draft, saved: Promise<Saved | undefined>) => void
-  /** Sending later is the app's too. */
+  /** The app owns sending later too. */
   onSendLater: (draft: Draft, at: Date, saved: Promise<Saved | undefined>) => void
   /**
-   * Closed at once, with `stored` what becomes of the draft as it is saved after: in Drafts where `saved` says, or `kept`
-   * on this Mac when Drafts could not take it as it was last written, until it can; none when it was discarded.
+   * Closes at once; `stored` resolves once the final save finishes: `saved` is the copy in Drafts, `kept` means it is
+   * kept locally because Drafts couldn't take the latest text. Undefined when the draft was discarded.
    */
   onClose: (stored?: Promise<Stored>) => void
-  /** Where drafts can have windows of their own: closed here, saved, to go on in one. */
+  /** Present when drafts can open in their own window: saves and closes here, to continue there. */
   onPopOut?: (draft: Draft) => void
-  /** In a window of its own, it is all the window shows, and the window's title is its subject. */
+  /** In its own window the composer fills the window and the window's title is the subject. */
   windowed?: boolean
-  /** Changes when the window it is in is asked to close: it closes as Esc would, keeping the draft. */
+  /** Changes when the window is asked to close; the composer then closes like Esc, keeping the draft. */
   closeRequest?: number
   /**
-   * The user's booking link, once Dispatch has a server people book through (see AVAILABILITY.md): {booking_link} in what
-   * is written becomes it, and Share availability shows.
+   * The user's booking link, available once Dispatch has a server people book through (see AVAILABILITY.md).
+   * {booking_link} in the text is replaced by it, and Share availability appears.
    */
   bookingLink?: string | null
-  /** Changes to open Share availability, as ⌘K asks. */
+  /** Changes to open Share availability (from ⌘K). */
   shareRequest?: number
-  /** Counts ⌘K → Move to Bcc, while `onExposed` says there are people to move. */
+  /** Changes to trigger ⌘K → Move to Bcc, when `onExposed` has reported people to move. */
   bccRequest?: number
-  /** Hears whether a contact group's people in To and Cc would see each other's addresses, for ⌘K's Move to Bcc. */
+  /** Reports whether a contact group's people in To and Cc would see each other's addresses (enables ⌘K's Move to Bcc). */
   onExposed?: (exposed: boolean) => void
 }
 
-/** What was asked for while a forward's files were on their way, to do once they are in. */
+/** The action requested while a forward's files were still loading, to run once they are in. */
 export type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'window' } | { then: 'later'; at: Date }
 
-/**
- * What to ask about before a message goes, and whether it was to go now or at a time still to be picked; `done` that its
- * conversation is to be marked done as it goes.
- */
+/** What to confirm before sending, and whether the send is now or at a time still to be picked; `done` also marks the conversation done. */
 export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }
 
-/** A `;` and the start of a snippet's or template's name, typed in the body from `start` to the caret at `end`. */
+/** A `;` plus the start of a snippet's or template's name typed in the body, from `start` to the caret at `end`. */
 export type Typing = { start: number; end: number; name: string }
 export type Offer = { snippet: Snippet } | { template: TemplateInfo }
 
@@ -102,29 +99,29 @@ export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, nudges = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0, bccRequest = 0, onExposed } = props
   const [draft, setDraft] = useState(initial)
-  // The right-click menu of an attached file, by its place in the draft's files.
+  // The right-click menu of an attached file; `at` is its index in the draft's attachments.
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
-  // Files on their way to the account's Drive or OneDrive, to go as links: sending waits for them as for those arriving.
+  // Files being uploaded to the account's Drive or OneDrive to be sent as links; sending waits for them like for arriving files.
   const [uploading, setUploading] = useState<Attachment[]>([])
   const [discarding, setDiscarding] = useState(false)
-  // Share availability, while it shows; the links for one message it put in, closed if the message is discarded.
+  // Whether Share availability is open; `shared` holds the booking links it inserted, which are closed if the message is discarded.
   const [sharing, setSharing] = useState(false)
   const shared = useRef<string[]>([])
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
-  // What is wrong with the recipients, as sending found; gone as they change.
+  // The recipient problem found when sending; cleared when the recipients change.
   const [addressError, setAddressError] = useState('')
   const [status, setStatus] = useState('')
-  // Which time is being picked: when to send, or when the message comes back if nobody answers.
+  // Which time is being picked: when to send, or when the message returns to the inbox if nobody answers.
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
-  // The name being typed for Save as template, while it is.
+  // The template name being typed in Save as template; null when that prompt is closed.
   const [naming, setNaming] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
-  // What was asked about and sent anyway is not asked again.
+  // Questions the user already answered with "send anyway".
   const waived = useRef(new Set<Asking['about']>())
   const subject = useRef<HTMLInputElement>(null)
   const body = useRef<RichText | null>(null)
@@ -132,24 +129,25 @@ export function Composer(props: Props) {
   const caret = useRef<[number, number] | null>(null)
   const [showQuote, setShowQuote] = useState(false)
   const dark = useDarkScheme()
-  // A new message's body starts above its signature, not below it, wherever focus comes from.
+  // Whether the caret was placed yet; a new message's body starts above the signature wherever focus comes from.
   const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
   const saved = useRef(initial.saved)
-  // What it opens with is in Drafts only if it was saved there: a message sent before its first save and taken back,
-  // one kept on this Mac or taken off the schedule, or a link's or a template's goes there, changed or not; so does one
-  // with text newer than its copy in Drafts. A forward nobody has touched stays out until it is.
+  // The content last saved to Drafts, to detect changes. The opening content counts as saved only if it is already in
+  // Drafts: a draft with `saved` (and not `newer`), or a forward with attachments. A message sent before its first
+  // save and then taken back, one kept locally or taken off the schedule, a link's or a template's is saved even if
+  // unchanged, as is one with text newer than its Drafts copy. An untouched forward isn't saved until edited.
   const lastSaved = useRef((initial.saved && !initial.newer) || attaching ? contentOf(initial) : '')
   const saving = useRef(Promise.resolve())
-  // Whether a save to Drafts is under way, whose copy Drafts may soon have.
+  // Whether a save to Drafts is in flight, whose copy Drafts may soon have.
   const savingNow = useRef(false)
   const done = useRef(false)
   const latest = useRef(draft)
   latest.current = draft
-  // And on this Mac, a moment after each change, so that what is typed outlives a quit and a Drafts folder out of reach.
+  // ID of the local copy, written a moment after each change so typed text survives a quit or an unreachable Drafts folder.
   const kept = initial.kept ?? ''
 
-  // A reply starts at the top of the body, above the quote, before it shows: a key typed as it does goes there.
+  // A reply puts the caret at the top of the body, above the quote, before it shows, so early keystrokes go there.
   useLayoutEffect(() => {
     if (!initial.to) return
     placed.current = true
@@ -162,12 +160,12 @@ export function Composer(props: Props) {
     attaching?.files.then((files) => {
       if (closed) return
       setArriving([])
-      // What was asked for meanwhile is dropped: nothing goes without its files unless asked for again.
+      // Drop the queued action: nothing is sent without its files unless the user asks again.
       if (files instanceof Error) {
         setQueued(null)
         return setError(t('The attachments could not be added: {error}', { error: files.message }))
       }
-      // A forward nobody has touched is still as it started once its files are in, with nothing new to save.
+      // An untouched forward is still unchanged once its files are in, so there is nothing new to save.
       const untouched = !saved.current && contentOf(latest.current) === lastSaved.current
       if (untouched) lastSaved.current = contentOf({ ...latest.current, attachments: [...files, ...latest.current.attachments] })
       setDraft((d) => ({ ...d, attachments: [...files, ...d.attachments] }))
@@ -194,8 +192,8 @@ export function Composer(props: Props) {
     if (shareRequest && bookingLink) setSharing(true)
   }, [shareRequest])
 
-  // More than ten people of a contact group in To and Cc, who would see each other's addresses: said once a draft, until
-  // moved to Bcc or left as they are. Group addresses never count, as their people's addresses stay on the server.
+  // Warns once per draft when more than ten members of a contact group are in To and Cc (they'd see each other's
+  // addresses), until they are moved to Bcc or left. Group addresses never count; their members' addresses stay on the server.
   const [contactGroups, setContactGroups] = useState<ContactGroup[]>([])
   useEffect(() => void loadGroups().then(setContactGroups), [])
   const [exposureSettled, setExposureSettled] = useState(false)
@@ -212,7 +210,7 @@ export function Composer(props: Props) {
   useEffect(() => onExposed?.(Boolean(exposed)), [Boolean(exposed)])
   useEffect(() => () => onExposed?.(false), [])
 
-  /** The contact group's people in To and Cc put in Bcc, where nobody sees whom else it went to. */
+  /** Moves the exposed contact group members from To and Cc to Bcc. */
   function moveToBcc() {
     if (!exposed) return
     const kept = (line = '') => recipients(line).filter((r) => !exposed.addresses.has(addressIn(r)))
@@ -226,19 +224,19 @@ export function Composer(props: Props) {
     if (bccRequest) moveToBcc()
   }, [bccRequest])
 
-  // Addresses nobody reads, as a reply to a shop's noreply@ has: asked about before sending.
+  // No-reply recipients (such as a shop's noreply@), confirmed before sending.
   const noReply = useMemo(
     () => [...new Set([draft.to, draft.cc ?? '', draft.bcc ?? ''].flatMap(recipients).filter(isRecipient).map(addressIn).filter(takesNoReplies))],
     [draft.to, draft.cc, draft.bcc],
   )
-  /** The no-reply addresses taken out, back to writing. */
+  /** Removes the no-reply addresses and returns to writing. */
   function removeNoReply() {
     setAsking(null)
     setDraft((d) => ({ ...d, to: without(d.to, noReply), cc: without(d.cc, noReply), bcc: without(d.bcc, noReply) }))
     body.current?.focus()
   }
 
-  // {booking_link}, as a signature, snippet or template puts it in, is the user's booking link.
+  // Replaces {booking_link} (from a signature, snippet or template) with the user's booking link.
   useEffect(() => {
     if (bookingLink && draft.text.includes('{booking_link}')) setDraft((d) => ({ ...d, text: d.text.replaceAll('{booking_link}', () => bookingLink) }))
   }, [draft.text, bookingLink])
@@ -247,7 +245,7 @@ export function Composer(props: Props) {
     if (windowed) document.title = draft.subject || t('New message')
   }, [windowed, draft.subject])
 
-  // After a snippet or formatting goes in, the caret goes where it says.
+  // Moves the caret to the position requested through `caret` after the text changed (snippet, formatting).
   useLayoutEffect(() => {
     if (caret.current === null) return
     body.current?.setSelectionRange(...caret.current)
@@ -256,15 +254,15 @@ export function Composer(props: Props) {
 
   const { writing, setWriting, running, writeError, setWriteError, unwrite, ownEnd, openWriting, write, closeWriting } = useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, names: peopleNamed })
 
-  // Dictation, ⌘D: what is heard goes in where the caret is, in the message or the subject, a phrase at a time, so ⌘Z
-  // takes back a phrase while it listens; once stopped, ⌘Z takes back all of it, as it does what AI wrote.
+  // Dictation (⌘D): heard text is inserted at the caret in the body or subject, one phrase at a time, so ⌘Z undoes a
+  // phrase while listening; after stopping, ⌘Z undoes all of it, like AI-written text.
   const into = useRef<'body' | 'subject'>('body')
-  // What each phrase put in, and where, which "delete that" takes back while it is still there.
+  // Each phrase's inserted text and position; "delete that" removes the latest while it is still there.
   const said = useRef<{ from: number; text: string }[]>([])
   const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
   const undictate = useRef<{ before: string; after: string } | null>(null)
   const [afterword, setAfterword] = useState<{ words: number; start: number; end: number } | null>(null)
-  const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])  /** Everyone in the message and the conversation it answers, and the user: the names dictation and Tidy up spell right. */
+  const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])  /** Names of everyone in the message, the quoted conversation and the user; dictation and Tidy up spell them correctly. */
   function peopleNamed() {
     const d = latest.current
     const me = senders.find((s) => s.account.id === d.accountId && (!d.from || s.email === d.from))
@@ -300,7 +298,7 @@ export function Composer(props: Props) {
     },
   })
 
-  // What dictation says once stopped stays a while, then goes.
+  // The post-dictation summary stays for 12 seconds, then disappears.
   useEffect(() => {
     if (!afterword) return
     const timer = setTimeout(() => setAfterword(null), 12_000)
@@ -336,7 +334,7 @@ export function Composer(props: Props) {
     if (dictated.current) dictated.current.end = at - remove + insert.length
   }
 
-  /** ⌘J right after dictating: what was just said goes to Write with AI, to come back without its ähms, in the user's way. */
+  /** ⌘J right after dictating: sends the dictated text to Write with AI to clean up (fillers like "ähm") in the user's style. */
   function tidy(done: { start: number; end: number } | null = undictate.current?.after === latest.current.text ? afterword : null) {
     if (!ai || !done || done.end <= done.start) return
     setAfterword(null)
@@ -346,16 +344,15 @@ export function Composer(props: Props) {
     write('', given, true)
   }
 
-  // A reply by voice starts listening as it opens, once the caret is in it.
+  // A reply by voice starts listening on open, once the caret is placed.
   useEffect(() => {
     if (listen) d.start()
   }, [])
 
   /**
-   * Nothing written yet: no recipients, subject or files, and no text but a signature and what it quotes or forwards,
-   * whichever account or address it goes from (picking another changes only that). A reply's or forward's recipients
-   * and subject, as it opened with them, were not written either, nor is the quote below it. Words below the signature
-   * were, and in a new message, a quote.
+   * Whether nothing has been written: no recipients, subject or files, and no text beyond the signature and the quoted
+   * or forwarded mail, whichever sender is chosen. A reply's or forward's prefilled recipients, subject and quote don't
+   * count as written; words below the signature do, and in a new message so does a quote.
    */
   const isEmpty = (d: Draft) => {
     const answering = Boolean(initial.inReplyTo || initial.forwarding || initial.forward)
@@ -365,12 +362,12 @@ export function Composer(props: Props) {
     return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signature.trim() || !(answering ? ownText(text) : text).trim())
   }
 
-  // A change to the message answers what was asked about it.
+  // Editing the message dismisses any pending question.
   useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
-  // Files sent anyway though too large are asked about again once there are others.
+  // A "send anyway" for oversized files is forgotten when the attachments change.
   useEffect(() => void waived.current.delete('size'), [draft.attachments])
 
-  // How much the account's server takes, asked once there are files; undefined until it answers.
+  // The account server's size limit, fetched once there are files; undefined until it answers.
   const hasFiles = draft.attachments.length > 0
   const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
   useEffect(() => {
@@ -389,7 +386,7 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
-  // Emptied again, what was kept goes, so that a quit leaves nothing to save to Drafts.
+  // If the draft is emptied again, the local copy is deleted so a quit leaves nothing to save to Drafts.
   const keptHere = useRef(Boolean(kept) && !isEmpty(initial))
   useEffect(() => {
     if (!kept) return
@@ -397,10 +394,10 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
-  /** Whether Drafts has older text of `d` than it is, or may have a save under way that does: told to whoever takes it up again. */
+  /** Marks `d` as newer than its Drafts copy when Drafts holds older text or a save is in flight; whoever reopens it is told. */
   const newerThanSaved = (d: Draft) => ((saved.current || savingNow.current) && contentOf(d) !== lastSaved.current) || undefined
 
-  // As in Drafts, its password isn't kept.
+  // As in Drafts, the password isn't kept.
   const keep = (d: Draft, open = true) => {
     keptHere.current = true
     return call('POST /api/kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current, newer: newerThanSaved(d) }, open }).catch(() => {})
@@ -411,13 +408,13 @@ export function Composer(props: Props) {
   }
 
   /**
-   * Deletes the copy in Drafts of a draft all that was written is taken out of again, rather than save it empty, whichever
-   * account it is from now; what is written after goes in a new one. One Drafts can't delete now goes the next time.
+   * Deletes the Drafts copy of a draft that has been emptied again, instead of saving it empty, whichever account it is
+   * from now; later text goes into a new copy. If Drafts can't delete it now, it is retried on the next save.
    */
   async function unsave() {
     if (!saved.current) return
     try {
-      // With the ID it is kept by, for the server to forget the copies it saved of it.
+      // Sends the kept ID so the server forgets the copies it saved.
       await call('POST /api/drafts/discard', { ...saved.current, ...(kept && { kept }) })
       saved.current = undefined
       lastSaved.current = ''
@@ -425,7 +422,7 @@ export function Composer(props: Props) {
     } catch {}
   }
 
-  /** Saves to Drafts, once what is being saved has been; `last` as the composer closes, after which nothing else is. */
+  /** Queues a save to Drafts after any save in flight; `last` marks the final save on close, after which no more run. */
   function save(d: Draft, last = false) {
     saving.current = saving.current.then(async () => {
       if (done.current && !last) return
@@ -434,13 +431,13 @@ export function Composer(props: Props) {
       if (content === lastSaved.current) return
       savingNow.current = true
       try {
-        // Encrypted only where the account has a certificate for the address it is from, as sending would be.
-        // Its password is never saved: a draft is kept as it was written.
+        // Encrypted only when the account has a certificate for the from address, as when sending.
+        // The password is never saved.
         saved.current = await call('POST /api/drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
         setStatus('')
       } catch (e) {
-        // One kept on this Mac goes to Drafts from there once it can, so nothing is said.
+        // A locally kept draft is moved to Drafts later, so no error is shown.
         if (!kept) setStatus(t('Not saved: {error}', { error: (e as Error).message }))
       } finally {
         savingNow.current = false
@@ -452,10 +449,10 @@ export function Composer(props: Props) {
   const set = (field: keyof Draft) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setDraft((d) => ({ ...d, [field]: e.target.value }))
   const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => (setDraft((d) => ({ ...d, [field]: value })), setAddressError(''))
-  // The From line lists every account's identities; picking one sets the account and the address it goes from.
+  // The From select lists every account's identities; picking one sets both the account and the from address.
   const senders = accounts.flatMap((a) => (identities[a.id]?.length ? identities[a.id] : [{ name: a.name, email: a.email }]).map((i) => ({ account: a, ...i })))
   const senderKey = (accountId: string, email?: string) => (email && email !== accounts.find((a) => a.id === accountId)?.email ? `${accountId} ${email}` : accountId)
-  // The mail a forward passes on, shown as the reader shows it, as a card (forwards.tsx); the user's own addresses are Me.
+  // The forwarded mail rendered as a card (see forwards.tsx); the user's own addresses show as "Me".
   const forwarded = useMemo(() => {
     const mine = (p: Person) => senders.some((s) => s.email.toLowerCase() === p.address?.toLowerCase())
     return draft.forward && draft.quote ? (markForwards(draft.quote, draft.subject, mine) ?? draft.quote) : null
@@ -471,8 +468,8 @@ export function Composer(props: Props) {
     }))
   }
 
-  // Mail from an address the account's certificate or PGP key is for goes signed, unless the account's settings or the user
-  // say not (the certificate's, where it has both), and encrypted where the user says so.
+  // Mail from an address covered by the account's certificate or PGP key is signed unless the account settings or the
+  // user opt out (the certificate's setting wins when both exist), and encrypted when the user asks.
   const own = accounts.find((a) => a.id === draft.accountId)
   const canSign = certified(draft)
   const signing = canSign && (draft.sign ?? (own?.smime ?? own?.pgp)!.sign)
@@ -480,18 +477,16 @@ export function Composer(props: Props) {
   const encrypting = canSign && Boolean(draft.encrypt)
   const toggleEncrypt = () => canSign && setDraft(({ protect, ...d }) => ({ ...d, encrypt: !encrypting }))
 
-  // The account's PGP key as a file, .asc, for people whose apps don't read the Autocrypt header it comes with: attached
-  // for them to keep, or taken off again.
   const fromAddress = (draft.from ?? own?.email ?? '').toLowerCase()
 
-  // Files too large to send go to the account's Drive or OneDrive, each with a link in the text in its place, as long as
-  // the account allows it (the `uploads` permission). `inside`: a link only the organisation's people may open.
+  // Files too large to send are uploaded to the account's Drive or OneDrive and replaced in the text by a link, if the
+  // account allows it (the `uploads` permission). `inside`: the link opens only for the organisation's people.
   const canShare = own?.kind === 'google' || own?.kind === 'microsoft'
   const cloud = own?.kind === 'microsoft' ? 'OneDrive' : 'Drive'
   const [unshared, setUnshared] = useState<{ error: string; access: boolean; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)
 
-  /** The largest files first, until those left fit what the server takes. */
+  /** The largest files, taken in order until the remaining total fits the server's limit. */
   function overLimit() {
     const going: Attachment[] = []
     let left = total
@@ -503,7 +498,7 @@ export function Composer(props: Props) {
     return going
   }
 
-  /** Puts `files` in the account's Drive or OneDrive, one at a time, each link going in above the signature as it comes. */
+  /** Uploads `files` to the account's Drive or OneDrive one at a time, inserting each link above the signature as it completes. */
   async function shareAsLinks(files = overLimit()) {
     setAsking(null)
     setUnshared(null)
@@ -528,6 +523,7 @@ export function Composer(props: Props) {
       }
     }
   }
+  // The account's PGP public key can be attached as a .asc file for recipients whose apps don't read the Autocrypt header.
   const keyHere = Boolean(own?.pgp?.addresses.includes(fromAddress))
   const attachedKey = draft.attachments.find((a) => a.contentType === 'application/pgp-keys')
   async function toggleKey() {
@@ -536,16 +532,16 @@ export function Composer(props: Props) {
     if (key) setDraft((d) => ({ ...d, attachments: [...d.attachments, { filename: `${fromAddress}.asc`, contentType: 'application/pgp-keys', size: key.length, content: btoa(key) }] }))
   }
 
-  // For people encryption can't reach, it can go password-protected instead, with a password made for it.
+  // For recipients encryption can't reach, the message can be password-protected instead, with a generated password.
   const protecting = Boolean(draft.protect) && !encrypting
   const toggleProtect = () => setDraft(({ protect, ...d }) => (protecting ? d : { ...d, encrypt: false, protect: { password: newPassword() } }))
-  // A read receipt asked for, to the address it goes from, which their mail app may send or not.
+  // Requests a read receipt to the from address; the recipient's mail app may or may not send it.
   const toggleReceipt = () => setDraft(({ receipt, ...d }) => (receipt ? d : { ...d, receipt: true }))
   const [copied, setCopied] = useState(false)
   const copyPassword = () => draft.protect && navigator.clipboard.writeText(draft.protect.password).then(() => setCopied(true))
 
-  // While it is to be encrypted, why it can't be for some of its recipients, as the server says once they stop changing;
-  // with a PGP key, it can look for theirs.
+  // While encrypting, asks the server (once the recipients stop changing) why some recipients can't be encrypted for;
+  // with a PGP key, the composer can look up their keys.
   const [unencryptable, setUnencryptable] = useState<{ problem: string; missing: string[] } | null>(null)
   const [looked, setLooked] = useState<'looking' | number>(0)
   const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',') : ''
@@ -553,28 +549,28 @@ export function Composer(props: Props) {
     setUnencryptable(null)
     if (!lockedTo || looked === 'looking') return
     let stale = false
-    const asking = setTimeout(() => {
+    const timer = setTimeout(() => {
       call('GET /api/encryption', { account: draft.accountId, addresses: lockedTo })
         .then(({ problem, missing }) => !stale && setUnencryptable(problem ? { problem, missing } : null))
         .catch(() => {})
     }, 300)
-    return () => ((stale = true), clearTimeout(asking))
+    return () => ((stale = true), clearTimeout(timer))
   }, [lockedTo, draft.accountId, looked])
 
-  // Shared documents linked to in what was written that some recipients may not open, as the server says once the links
-  // and recipients stop changing (the `files` permission).
+  // Shared documents linked in the user's text that some recipients can't open; the server is asked once the links and
+  // recipients stop changing (the `files` permission).
   const [closed, setClosed] = useState<ClosedLink[]>([])
   const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
   const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',')
   useEffect(() => {
     if (!linked || !everyone) return setClosed([])
     let stale = false
-    const asking = setTimeout(() => {
+    const timer = setTimeout(() => {
       call('POST /api/links/access', { account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') })
         .then((r) => !stale && setClosed(r.closed))
         .catch(() => {})
     }, 800)
-    return () => ((stale = true), clearTimeout(asking))
+    return () => ((stale = true), clearTimeout(timer))
   }, [linked, everyone, draft.accountId])
   const closedText = (c: (typeof closed)[number]) => {
     const people = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(c.people)
@@ -589,7 +585,7 @@ export function Composer(props: Props) {
     setLooked(Date.now())
   }
 
-  /** Whether the account has a certificate or PGP key for the address the draft is from, which signs and encrypts it. */
+  /** Whether the account has a certificate or PGP key for the draft's from address, which lets it sign and encrypt. */
   function certified(d: Draft) {
     const account = accounts.find((a) => a.id === d.accountId)
     const from = (d.from ?? account?.email ?? '').toLowerCase()
@@ -608,13 +604,13 @@ export function Composer(props: Props) {
     return false
   }
 
-  // A shared mailbox Exchange last refused to send from, sending from its own address: it may refuse again.
+  // Exchange refused the last send from this shared mailbox and the draft is from its own address; it may refuse again.
   const fromAccount = accounts.find((a) => a.id === draft.accountId)
   const refused = fromAccount?.sendRefused && (!draft.from || draft.from.toLowerCase() === fromAccount.email) ? fromAccount : undefined
 
   /**
-   * A shared mailbox that refused the last message, an address nobody reads, files more than the server takes, a file the
-   * text speaks of with none attached, then a missing subject: what to ask about before sending, if anything.
+   * The first thing to confirm before sending, if any. Checked in order: a refused shared mailbox, no-reply recipients,
+   * nudges, oversized files, a mentioned but missing attachment, inaccessible linked documents, a missing subject.
    */
   function concern(): Pick<Asking, 'about' | 'nudge'> | undefined {
     if (!waived.current.has('refused') && refused) return { about: 'refused' }
@@ -628,11 +624,11 @@ export function Composer(props: Props) {
     if (!waived.current.has('subject') && !draft.subject.trim()) return { about: 'subject' }
   }
 
-  // The people to know a mistyped address by, asked for once.
+  // Contacts used to detect mistyped addresses, loaded once.
   const [contacts, setContacts] = useState<Contact[]>([])
   useEffect(() => void (nudges && loadContacts().then(setContacts)), [nudges])
 
-  // What the nudge asked about offers, back to writing; none where it has nothing to offer.
+  // Applies the current nudge's fix and returns to writing; undefined when the nudge has no fix.
   const nudgeFixed = asking?.nudge && fixed(draft, asking.nudge)
   const fixNudge = nudgeFixed
     ? () => {
@@ -642,7 +638,7 @@ export function Composer(props: Props) {
       }
     : undefined
 
-  /** Checked like sending, then the time to send at is picked. */
+  /** Runs the same checks as sending, then opens the time picker. */
   function later() {
     if (!addressed()) return
     const about = concern()
@@ -650,7 +646,7 @@ export function Composer(props: Props) {
     setPicking('later')
   }
 
-  /** Goes on as if what was asked about were fine, asking about the next thing if there is one. */
+  /** Dismisses the current question and continues sending; the next question, if any, is asked. */
   function anyway() {
     if (!asking) return
     waived.current.add(asking.about)
@@ -659,7 +655,7 @@ export function Composer(props: Props) {
     else later()
   }
 
-  /** The largest file attached, which goes first when they are too large. */
+  /** Removes the largest attachment. */
   function removeLargest() {
     setAsking(null)
     const files = draft.attachments.filter((a) => !a.cid)
@@ -668,16 +664,16 @@ export function Composer(props: Props) {
     body.current?.focus()
   }
 
-  /** Back to writing, where what was asked about can be put right. */
+  /** Dismisses the question and focuses the field where the problem can be fixed (or opens the file picker). */
   function backTo(where: 'body' | 'subject' | 'files') {
     setAsking(null)
-    // Keys go on working in the composer once the file picker closes.
+    // Focus the body so keys keep working in the composer after the file picker closes.
     const field = where === 'subject' ? subject : body
     field.current?.focus()
     if (where === 'files') files.current?.click()
   }
 
-  /** Sends, and with `done` marks the conversation it answers done as it goes. */
+  /** Sends; with `done`, also marks the conversation being answered as done. */
   function send(done = false) {
     if (!addressed()) return
     const about = concern()
@@ -694,8 +690,8 @@ export function Composer(props: Props) {
   }
 
   /**
-   * The draft as it goes, at once: nothing more is saved to Drafts, which sending empties, while this Mac keeps it until
-   * it has gone; and the copy in Drafts a save already under way makes, once it is made.
+   * The draft to send now, plus a promise of its Drafts copy (after any save in flight) for the app to delete. Stops further
+   * saves to Drafts, since sending empties it; the local copy is kept until the message has gone.
    */
   function going(): [Draft, Promise<Saved | undefined>] {
     done.current = true
@@ -704,13 +700,13 @@ export function Composer(props: Props) {
     return [d, saving.current.then(() => saved.current)]
   }
 
-  /** Saved, and on in a window of its own. */
+  /** Saves the draft and continues it in its own window. */
   async function popOut() {
     if (!onPopOut) return
     if (arriving.length) return setQueued({ then: 'window' })
     await save(draft)
     done.current = true
-    // With what was typed while it saved, which the window saves to Drafts in turn.
+    // Includes text typed while saving; the window saves that to Drafts in turn.
     const d = latest.current
     if (kept) await keep(d)
     onPopOut({ ...d, saved: saved.current, newer: newerThanSaved(d) })
@@ -725,9 +721,9 @@ export function Composer(props: Props) {
     draft, body, running,
   })
 
-  /** Keys in the text, before the editor's own (which format it: Editor.tsx). */
+  /** Key handler for the text, run before the editor's own formatting keys (Editor.tsx). */
   function onBodyKey(e: globalThis.KeyboardEvent, area: RichText) {
-    // ⌘Z once dictation has stopped takes back all it wrote, while the text is still as it left it.
+    // ⌘Z after dictation has stopped undoes everything it wrote, while the text is still as dictation left it.
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && d.phase === 'idle' && undictate.current?.after === draft.text) {
       e.preventDefault()
       e.stopPropagation()
@@ -736,7 +732,7 @@ export function Composer(props: Props) {
       setAfterword(null)
       return setDraft((d) => ({ ...d, text: before }))
     }
-    // ⌘Z right after AI wrote puts back what was there.
+    // ⌘Z right after AI wrote restores the previous text.
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && unwrite.current?.after === draft.text) {
       e.preventDefault()
       e.stopPropagation()
@@ -744,7 +740,7 @@ export function Composer(props: Props) {
       unwrite.current = null
       return setDraft((d) => ({ ...d, text: before }))
     }
-    // What is typed as the key comes, which a quick hand can have typed before the offers show it.
+    // Re-read the typed `;name` now: fast typing can outrun the rendered offers.
     const now = typedIn(area)
     const offers = offersFor(now)
     if (!offers.length || e.metaKey || e.ctrlKey) return
@@ -757,23 +753,20 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  /**
-   * Closing keeps the draft in Drafts. One Drafts cannot take now, as offline, is kept on this Mac, and goes to Drafts
-   * once it can.
-   */
+  /** Closes and keeps the draft in Drafts; if Drafts can't take it now (offline), it is kept locally and moved there later. */
   async function close() {
     if (arriving.length) return setQueued({ then: 'close' })
     const d = latest.current
     done.current = true
-    // A window of its own closes as soon as it has handed the draft to be kept on this Mac, which saves it to Drafts.
-    // Emptied, it is no draft: the server lets its copy in Drafts go, one a save under way makes too.
+    // A separate window closes as soon as it has handed the draft to the local store, which saves it to Drafts.
+    // An emptied draft is discarded: the server removes its Drafts copy, including one from a save in flight.
     if (windowed && kept) {
       if (isEmpty(d)) await Promise.all([unkeep(), call('POST /api/drafts/discard', { ...saved.current, kept }).catch(() => {})])
       else await (contentOf(d) === lastSaved.current ? unkeep() : keep(d, false))
       return onClose()
     }
     const stored = save(d, true).then(async (): Promise<Stored> => {
-      // An empty one is no draft, and nothing of it is kept on this Mac.
+      // An empty draft is not kept locally.
       const inDrafts = contentOf(d) === lastSaved.current || isEmpty(d)
       if (inDrafts) unkeep()
       else if (kept) await keep(d, false)
@@ -782,7 +775,7 @@ export function Composer(props: Props) {
     onClose(stored)
   }
 
-  /** Puts what Share availability made where the caret is, on a line of its own. */
+  /** Inserts Share availability's text at the caret on its own line. */
   function shareIn(text: string, id: string) {
     shared.current.push(id)
     setSharing(false)
@@ -799,12 +792,12 @@ export function Composer(props: Props) {
     setDiscarding(true)
   }
 
-  /** Closes at once; the server lets the copy in Drafts go, once a save of it under way has made the newest. */
+  /** Closes at once; the server deletes the Drafts copy, including the newest one from a save in flight. */
   async function discarded() {
     done.current = true
     const copy = kept ? call('POST /api/drafts/discard', { ...saved.current, kept }) : saving.current.then(() => saved.current && call('POST /api/drafts/discard', saved.current))
     const links = shared.current.map((id) => call('DELETE /api/booking/links/:id', { id }))
-    // In a window of its own, which closes with it, once the server has them.
+    // A separate window waits for the server before closing.
     const asked = Promise.all([copy, ...links, unkeep()]).catch(() => {})
     if (windowed) await asked
     onClose()
@@ -815,13 +808,13 @@ export function Composer(props: Props) {
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
   }
 
-  /** A shared document's name, for its address pasted alone, as the account it is from may see it; null for any other. */
+  /** The title of a shared document for a URL pasted alone, as visible to the sending account; null for other URLs. */
   const documentName = (url: string) =>
     call('GET /api/links/name', { account: draft.accountId, url })
       .then(({ name }) => name)
       .catch(() => null)
 
-  // Images put in the text, which show before the draft has them.
+  // Data URLs of images just inserted into the text, so they display before the draft state has the attachments.
   const pictures = useRef(new Map<string, string>())
   const imageSrc = (src: string) => {
     if (pictures.current.has(src)) return pictures.current.get(src)
@@ -829,7 +822,7 @@ export function Composer(props: Props) {
     return file?.content ? `data:${file.contentType};base64,${file.content}` : undefined
   }
 
-  /** Images pasted or dropped into the text go where the caret is, where they show; other files are attached. */
+  /** Inserts pasted or dropped images inline at the caret; other files are attached. */
   async function putIn(list: FileList | File[], area: RichText) {
     const all = [...list]
     const images = all.filter((f) => f.type.startsWith('image/'))
@@ -845,12 +838,12 @@ export function Composer(props: Props) {
 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
-    // ⌘D dictates, and while it listens, Esc stops it rather than closing the message.
+    // ⌘D dictates; while listening, Esc stops dictation instead of closing the message.
     if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
     if (d.phase !== 'idle' && e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), d.stop()
-    // ⌘J just after dictating tidies up what was said.
+    // ⌘J right after dictating tidies up the dictated text.
     if (ai && afterword && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) return e.preventDefault(), e.stopPropagation(), tidy()
-    // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
+    // While a question is shown: ↵ presses the focused button, ⌘↵ sends anyway, Esc returns to writing.
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
     else if (asking?.nudge && fixNudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
@@ -874,7 +867,7 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  // Files dragged anywhere over it light it up, and dropped, are attached; images dropped into the text go in it instead.
+  // Files dragged anywhere over the composer highlight it and are attached when dropped; images dropped on the text go inline instead.
   const [filesOver, setFilesOver] = useState(false)
   const dropping = {
     onDragOver: (e: DragEvent) => {
@@ -913,22 +906,22 @@ export function Composer(props: Props) {
 
 const UNMISTAKABLE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
-/** A password to read out or type in: 16 letters and digits that can't be mistaken for each other, in groups of four. */
+/** A password that is easy to read out or type: 16 unambiguous letters and digits in groups of four. */
 export function newPassword() {
-  const chosen = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => UNMISTAKABLE[b % UNMISTAKABLE.length]).join('')
-  return chosen.match(/.{4}/g)!.join('-')
+  const characters = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => UNMISTAKABLE[b % UNMISTAKABLE.length]).join('')
+  return characters.match(/.{4}/g)!.join('-')
 }
 
-// How many people of a contact group in To and Cc may see each other's addresses before the composer says so.
+// Number of members of one contact group allowed in To and Cc before the composer warns.
 const EXPOSED = 10
 
-/** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
+/** The draft with any pending {first_name} (as a template leaves it) filled in from the first recipient. */
 const named = (d: Draft) => {
   const first = d.to || d.cc || d.bcc
   return first && d.text.includes('{first_name}') ? { ...d, text: withFirstName(d.text, first) } : d
 }
 
-/** Whether what is dragged is files, from Finder or the like, rather than text or something of Dispatch's own. */
+/** Whether the drag carries files (from Finder, say) rather than text or an in-app item. */
 export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
 
 export function read(file: File): Promise<Attachment> {

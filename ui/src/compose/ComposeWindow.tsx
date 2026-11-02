@@ -7,9 +7,8 @@ import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
 
 /**
- * A draft in a window of its own, from the Mac app: only the composer, beside the main window and other drafts. What it
- * sends, now or later, it hands to the main window, which sends it as its own composer does, with the time to undo it;
- * closed, the draft stays in Drafts. The Mac app asks it to close, when its window is, through the server's events.
+ * A draft in its own window (Mac app): just the composer. Sending hands the draft to the main window, which sends it
+ * with the usual undo delay. Closing leaves the draft in Drafts. The app asks it to close through the server's events.
  */
 export function ComposeWindow({ id }: { id: string }) {
   const [opened, setOpened] = useState<{ draft: Draft; error?: string } | null>(null)
@@ -25,7 +24,7 @@ export function ComposeWindow({ id }: { id: string }) {
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)
-        // Kept on this Mac as it is written, by the ID it had, or else the window's.
+        // The draft is kept under its own ID, or the window's if it has none.
         setOpened({ ...opened, draft: { ...opened.draft, kept: opened.draft.kept ?? id } })
       })
       .catch((e) => setFailed((e as Error).message))
@@ -76,12 +75,11 @@ export function ComposeWindow({ id }: { id: string }) {
         nudges={settings.nudges !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}
-        // The window closes as it hands the draft to the main window to send; the server lets the copy in Drafts go, the
-        // newest, which a save under way here may still make, by the ID the draft is kept by.
+        // The window closes as it hands the draft over; the server discards the Drafts copy, including a save still
+        // in flight, by the ID the draft is kept under.
         onSend={(draft) => done({ draft })}
         onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
-        // The composer has handed over what was left to do, as it does with a draft kept by an ID, which the server gives
-        // every window's; one without waits for its save, which closing would cut short.
+        // `stored` is set when the composer has a pending save; wait for it, as closing would cut it short.
         onClose={(stored) => (stored ? stored.then(() => done({})) : done({}))}
       />
       <Tooltip />

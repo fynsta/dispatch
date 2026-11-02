@@ -6,22 +6,19 @@ import { length, useBooked } from './Flights'
 
 type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }
 
-/** How long between two times by the same clock, as "3 h 16"; '' where either has no time. */
+/** Duration between two times on the same clock, e.g. "3 h 16"; '' if either has no time of day. */
 function between(from: string, to?: string) {
   if (!to || from.length <= 10 || to.length <= 10) return ''
   const minutes = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000)
   return minutes > 0 ? length(minutes) : ''
 }
 
-/** Details in a line, " · " between them, those not given left out. */
+/** Details joined with " · ", skipping empty ones. */
 const line = (...details: (ReactNode | false | undefined | '')[]) => details.filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))
 
 const booking = (reference?: string) => reference && tx('Booking {codes}', { codes: <b key="codes">{reference}</b> })
 
-/**
- * An event of something booked at a time, as Gmail titles them, which is how it is found again: from its start by this
- * Mac's clock for `hours`, or to its end.
- */
+/** A calendar event for a timed booking, titled like Gmail's (which is how an existing event is found again). It runs from the start to `end`, or for `hours` if there is no end time; the start uses the local clock. */
 const timed = (summary: string, start: string, end: string | undefined, hours: number, rest: Partial<EventDraft>): Partial<EventDraft> => {
   const from = new Date(start)
   return {
@@ -37,7 +34,7 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
 
 const platformOf = (p?: string) => (p ? t('Platform {platform}', { platform: p }) : '')
 
-/** What an event of a train says: the train, its stations, times and platforms, where one sits and the booking. */
+/** The calendar event description for a train: train, stations, times, platforms, coach and seat, booking reference. */
 export const trainText = (train: Train) =>
   said(
     [[train.operator, train.train].filter(Boolean).join(' '), `${train.from.name} → ${train.to.name}`],
@@ -50,19 +47,19 @@ export const trainText = (train: Train) =>
     ],
   )
 
-/** What an event of a table says: the restaurant, when, for how many, and the booking. */
+/** The calendar event description for a table: restaurant, time, party size, booking reference. */
 export const tableText = (table: Restaurant) =>
   said([table.name, table.address, table.phone], [whenIn(table.start), table.party && t('{n} people', { n: table.party }), table.reference && t('Booking {codes}', { codes: table.reference })])
 
-/** What an event of a ticket says: what and where, when, where one sits, and the booking. */
+/** The calendar event description for a ticket: event and venue, time, seat, booking reference. */
 export const ticketText = (ticket: Ticket) =>
   said([ticket.name, ticket.venue, ticket.address], [whenIn(ticket.start), seated(ticket), ticket.reference && t('Booking {codes}', { codes: ticket.reference })])
 
-/** What an event of an appointment says: with whom and where, when, and the booking. */
+/** The calendar event description for an appointment: who and where, time, booking reference. */
 export const appointmentText = (appointment: Appointment) =>
   said([appointment.name, appointment.address, appointment.phone], [whenIn(appointment.start), appointment.reference && t('Booking {codes}', { codes: appointment.reference })])
 
-/** One train: where it leaves and arrives, at what times and platforms, how long between, and the train and where one sits. */
+/** One train card: origin and destination with times and platforms, the duration between, the train, coach and seat. */
 function Leg({ train, ...props }: { train: Train; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   return (
     <BookedCard
@@ -84,13 +81,13 @@ function Leg({ train, ...props }: { train: Train; gmailAdds?: string } & Omit<Pr
   )
 }
 
-/** How long a train waits for the next where it arrives; null where that isn't one station or isn't known. */
+/** Layover between a train's arrival and the next train's departure; null if they aren't at the same station or the time is unknown. */
 function change(train: Train, next: Train) {
   if (train.to.name !== next.from.name || !train.arrives) return null
   return between(train.arrives, next.departs) || null
 }
 
-/** The trains a message books, a card each, with where one waits for the next between them. */
+/** A card for each train a message books, with the layover shown between connecting trains. */
 export function TrainsCard({ message, summary, version, ...props }: Props) {
   const trains = useBooked('trains', message, summary, version)
   if (!trains.length) return null
@@ -107,10 +104,7 @@ export function TrainsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/**
- * A table, a ticket or an appointment: what or whom it is with and where, its day and time under a word for it, how many
- * it is for at the right, and its details.
- */
+/** A table, ticket or appointment card: name and place, day and time under a type label, party size at the right, and details. */
 function Visit({ type, label, kind, booked, party, details, draft, ...props }: { type: 'restaurants' | 'tickets' | 'appointments'; label: string; kind: string; booked: Restaurant | Ticket | Appointment; party?: string; details: ReactNode[]; draft: () => Partial<EventDraft>; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
   const venue = 'venue' in booked ? booked.venue : undefined
   return (
@@ -122,7 +116,7 @@ function Visit({ type, label, kind, booked, party, details, draft, ...props }: {
   )
 }
 
-/** The tables a message books at restaurants. */
+/** Restaurant table bookings. */
 export function RestaurantsCard({ message, summary, version, ...props }: Props) {
   const tables = useBooked('restaurants', message, summary, version)
   if (!tables.length) return null
@@ -146,11 +140,11 @@ export function RestaurantsCard({ message, summary, version, ...props }: Props) 
   )
 }
 
-/** Where a ticket sits, as "Section 112 · Row 10 · Seats 5, 6". */
+/** A ticket's seating: "Section 112 · Row 10 · Seats 5, 6". */
 const seated = (ticket: Ticket) =>
   line(ticket.section && t('Section {section}', { section: ticket.section }), ticket.row && t('Row {row}', { row: ticket.row }), ticket.seats && (/[,–-]/.test(ticket.seats) ? t('Seats {seats}', { seats: ticket.seats }) : t('Seat {seat}', { seat: ticket.seats }))).join('')
 
-/** The tickets a message books, to games, concerts and the like; their events are titled by their own names. */
+/** Tickets for games, concerts and the like; their calendar events are titled by the ticket's own name. */
 export function TicketsCard({ message, summary, version, ...props }: Props) {
   const tickets = useBooked('tickets', message, summary, version)
   if (!tickets.length) return null
@@ -173,7 +167,7 @@ export function TicketsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/** The appointments a message books. */
+/** Appointment bookings. */
 export function AppointmentsCard({ message, summary, version, ...props }: Props) {
   const appointments = useBooked('appointments', message, summary, version)
   if (!appointments.length) return null
@@ -196,7 +190,7 @@ export function AppointmentsCard({ message, summary, version, ...props }: Props)
   )
 }
 
-/** What a message books besides flights and stays: its trains, tables, tickets and appointments, a card for each kind. */
+/** Bookings other than flights and hotel stays: a card per kind for trains, tables, tickets and appointments. */
 export function BookingsCard(props: Props) {
   const has = (kind: keyof Booked) => Boolean(props.message[kind]?.length)
   return (

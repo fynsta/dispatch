@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
 /*
- * What Settings → Calendars, Tasks and Address books are made of: a group for each account and for what isn't an
- * account's, its name above a card of its lines, as Accounts lists accounts.
+ * Building blocks of Settings → Calendars, Tasks and Address books: one group per account (plus one for items that
+ * belong to no account), a title above a card of lines.
  */
 
-/** A group: its name and, at the right, what it does as a whole (stop showing), above a card of `children`. */
+/** A group: title with an optional action at its right (such as stop showing), above a card of `children`. */
 export function Connection({ title, action, busy, children }: { title: ReactNode; action?: ReactNode; busy?: boolean; children: ReactNode }) {
   return (
     <section className="calendar-group" aria-busy={busy || undefined}>
@@ -18,7 +18,7 @@ export function Connection({ title, action, busy, children }: { title: ReactNode
   )
 }
 
-/** A line of a card that offers what isn't there yet: what it says, and the button that asks for it. */
+/** A card line offering something not set up yet: explanatory text plus the button (`children`) that sets it up. */
 export const Offer = ({ text, children }: { text: ReactNode; children: ReactNode }) => (
   <div className="connection-offer">
     <span className="muted small">{text}</span>
@@ -26,7 +26,7 @@ export const Offer = ({ text, children }: { text: ReactNode; children: ReactNode
   </div>
 )
 
-/** Whether one line shows, at its right, as Settings' switches look. */
+/** A switch at the right of a card line. */
 export const LineSwitch = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
   <span className="switch">
     <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />

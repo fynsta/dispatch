@@ -8,13 +8,13 @@ import { notReached } from '../reach.ts'
 import { phrase, t } from '../words.ts'
 
 /*
- * The calendars of Google accounts, through the Google Calendar API with the token the account signed in with: the
- * calendars in its list, and their events, kept up to date by sync tokens, which say what changed since the last time.
+ * Calendars of Google accounts via the Google Calendar API, using the token the account signed in with: the calendars
+ * in its list and their events, kept current with sync tokens.
  *
- * Google gives events as JSON. calendars.js keeps iCalendar, so each repeating event is written as one resource with the
- * occurrences it changes, which Google lists apart: the event's own `recurrence` lines are iCalendar already, and an
- * occurrence that is moved or cancelled becomes a VEVENT with its RECURRENCE-ID. One that is not repeated is a resource
- * of its own. A resource is named by the ID of its event in Google.
+ * Google returns events as JSON but calendars.ts stores iCalendar. A repeating event becomes one resource holding the
+ * series plus its changed occurrences, which Google lists separately: the event's `recurrence` lines are already
+ * iCalendar, and a moved or cancelled occurrence becomes a VEVENT with a RECURRENCE-ID. A non-repeating event is its
+ * own resource. A resource's href is the event's Google ID.
  */
 
 let API = 'https://www.googleapis.com/calendar/v3'
@@ -22,9 +22,7 @@ const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it.')
 const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign in again to allow it.')
 
-/**
- * Google Calendar's JSON, as its API gives and takes it.
- */
+/** Google Calendar API JSON, untyped. */
 export type Json = any
 
 export type CalendarAccount = import('./caldav.ts').CalendarAccount
@@ -43,15 +41,13 @@ export type Calendar = Pick<import('./copy.ts').CalendarRow, 'remote'>
 
 export type Draft = Partial<import('../api/calendar.js').EventDraft>
 
-/** Where the API is asked, for the tests' stand-in. */
+/** Points the API base URL at a stand-in server (tests and demos). */
 export const useApi = (url: string) => (API = url)
 
-/** Whether an account's calendars come from here: a Google account whose calendars are shown. */
+/** Whether the account's calendars come from here: a Google account with calendars enabled. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'google' && Boolean(account.calendar?.url)
 
-/**
- * Throws, for the UI to offer to sign in again, unless the account has allowed Dispatch its calendars.
- */
+/** Throws unless the account has granted the calendar scopes, so the UI can offer to sign in again. */
 export async function checkAccess(account: CalendarAccount) {
   for (const scope of GOOGLE_CALENDAR_SCOPES) if (!(await hasScope(account, scope))) throw needsAccess('google', NO_ACCESS, 'calendars')
   return API
@@ -68,17 +64,15 @@ async function google(account: CalendarAccount, path: string, params: Record<str
   }).catch(notReached('Google Calendar'))
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
-  // An event deleted twice is gone, as asked.
+  // 410 on DELETE means it is already deleted.
   if (method === 'DELETE' && response.status === 410) return {}
   const reasons = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d: Json) => d.reason)
   if (reasons.some((r) => r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'calendars')
   throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Calendar', status: response.status })), { status: response.status })
 }
 
-/**
- * Every page of a listing, and the sync token its last page gives.
- */
-async function all(account: CalendarAccount, path: string, params: Record<string, unknown>) {
+/** All pages of a listing, with the sync token its last page returns. */
+async function fetchAll(account: CalendarAccount, path: string, params: Record<string, unknown>) {
   const items: Json[] = []
   let pageToken: string | undefined
   let syncToken: string | null = null
@@ -91,11 +85,9 @@ async function all(account: CalendarAccount, path: string, params: Record<string
   return { items, syncToken }
 }
 
-/**
- * The calendars in the account's list: [{ remote, name, color, writable }].
- */
+/** The calendars in the account's list as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
-  const { items } = await all(account, 'users/me/calendarList', { maxResults: 250 })
+  const { items } = await fetchAll(account, 'users/me/calendarList', { maxResults: 250 })
   return items
     .filter((c) => !c.deleted)
     .map((c) => ({
@@ -107,8 +99,8 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
 }
 
 /**
- * When each of `addresses` is busy from `from` to `to` (ISO instants): { [address]: [{ start, end }] }, or null for
- * someone whose calendar Google won't show the account, as anyone's outside its organisation but those who share theirs.
+ * Busy times of each of `addresses` from `from` to `to` (ISO instants) as { [address]: [{ start, end }] }. The value is
+ * null for anyone whose calendar Google won't show the account, i.e. people outside its organization who don't share theirs.
  */
 export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, import('../api/calendar.js').Span[] | null>> {
   if (!(await hasScope(account, GOOGLE_FREE_BUSY_SCOPE))) throw needsAccess('google', NO_FREE_BUSY, 'free-busy')
@@ -117,8 +109,8 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
 }
 
 /**
- * What changed in a calendar since its cursor, a sync token: all of it the first time, or when Google has forgotten the
- * token (410). `calendar.stored(href)` gives a resource as it is kept, which a changed occurrence is written into.
+ * What changed in a calendar since its cursor (a sync token); everything on the first sync or when Google has expired
+ * the token (410). `calendar.stored(href)` returns a stored resource, into which a changed occurrence is merged.
  */
 export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
   try {
@@ -131,9 +123,9 @@ export async function changes(account: CalendarAccount, calendar: Synced): Promi
 
 async function sync(account: CalendarAccount, calendar: Synced, token: string | null): Promise<Changes> {
   const path = `calendars/${encodeURIComponent(calendar.remote)}/events`
-  // Without a token, what is cancelled is left out, but for the occurrences of repeating events that are.
-  const { items, syncToken } = await all(account, path, { maxResults: 2500, singleEvents: false, ...(token ? { syncToken: token } : { showDeleted: false }) })
-  // Birthdays Google makes of the contacts' are the Birthdays calendar's (birthdays.ts).
+  // Without a token, cancelled events are omitted, except cancelled occurrences of repeating events.
+  const { items, syncToken } = await fetchAll(account, path, { maxResults: 2500, singleEvents: false, ...(token ? { syncToken: token } : { showDeleted: false }) })
+  // Google's contact birthdays are skipped; the Birthdays calendar (birthdays.ts) covers them.
   const series = Map.groupBy(
     items.filter((e) => e.eventType !== 'birthday'),
     (e) => e.recurringEventId ?? e.id,
@@ -149,15 +141,12 @@ async function sync(account: CalendarAccount, calendar: Synced, token: string | 
   return { cursor: syncToken, changed, removed }
 }
 
-/**
- * A resource of the event `href` and the occurrences of it that change: those kept before, with what Google says now in
- * their place. Null when nothing is left of it.
- */
+/** The resource for event `href`: the stored occurrences overlaid with what Google now returns. Null when nothing is left. */
 function resourceOf(href: string, events: Json[], stored?: string): Resource | null {
   const vevents: Map<string, string[]> = new Map()
   const kept = stored ? (components(stored)[0]?.children ?? []).filter((c) => c.name === 'VEVENT') : []
   for (const old of kept) vevents.set(first(old, 'RECURRENCE-ID')?.value ?? '', block(old))
-  // A cancelled occurrence may come without its event's UID, which it needs to be one of its occurrences.
+  // A cancelled occurrence may arrive without its event's UID, which it needs to belong to the series.
   const uid = events.find((e) => e.iCalUID)?.iCalUID ?? (kept[0] && first(kept[0], 'UID')?.value) ?? href
   for (const event of events) {
     const lines = veventOf({ iCalUID: uid, ...event })
@@ -168,14 +157,12 @@ function resourceOf(href: string, events: Json[], stored?: string): Resource | n
   return { href, etag: events.at(-1)?.etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
 }
 
-// A link to a message in Gmail by its Message-ID, which an event keeps as the mail it came from.
+// URL prefix of a Gmail search by Message-ID; an event's `source` uses it to link to the mail it came from.
 const GMAIL_SOURCE = 'https://mail.google.com/mail/#search/rfc822msgid:'
 
 const PARTSTAT: Record<string, string> = { needsAction: 'NEEDS-ACTION', accepted: 'ACCEPTED', declined: 'DECLINED', tentative: 'TENTATIVE' }
 
-/**
- * A start or end as an iCalendar line: a day, or a wall time in the zone Google gives, so the editor shows that zone.
- */
+/** A start or end as an iCalendar line: a date, or a wall time in Google's zone so the editor shows that zone. */
 function timeLine(field: string, time: Json, repeats: boolean) {
   if (time.date) return `${field};VALUE=DATE:${time.date.replace(/-/g, '')}`
   if (!repeats) return zonedLine(field, time.dateTime, { zone: time.timeZone })
@@ -183,16 +170,12 @@ function timeLine(field: string, time: Json, repeats: boolean) {
   return wall ? `${field};TZID=${time.timeZone}:${wall}` : `${field}:${stamp(new Date(time.dateTime))}`
 }
 
-/**
- * The RECURRENCE-ID of an occurrence Google lists apart: when its event's rule has it start, in UTC or as a day.
- */
+/** The RECURRENCE-ID of a separately listed occurrence: its original start, in UTC or as a date. */
 function recurrenceOf({ originalStartTime: time }: Json): string {
   return time.date ? `RECURRENCE-ID;VALUE=DATE:${time.date.replace(/-/g, '')}` : `RECURRENCE-ID:${stamp(new Date(time.dateTime))}`
 }
 
-/**
- * A Google event as the lines of a VEVENT.
- */
+/** A Google event as the lines of a VEVENT. */
 function veventOf(event: Json): string[] {
   const repeats = Boolean(event.recurrence?.length)
   const start = event.start ?? event.originalStartTime
@@ -204,7 +187,7 @@ function veventOf(event: Json): string[] {
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`)
   if (event.summary) lines.push(`SUMMARY:${escapeText(event.summary)}`)
   if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`)
-  // What an event Gmail made says, Google shows other apps only as a note to open Google Calendar.
+  // For events created by Gmail, Google gives other apps only a placeholder note pointing to Google Calendar.
   if (event.description && event.eventType !== 'fromGmail') lines.push(`DESCRIPTION:${escapeText(event.description)}`)
   if (event.eventType === 'fromGmail') lines.push(`${FROM_GMAIL}:TRUE`)
   const source = event.source?.url?.startsWith(GMAIL_SOURCE) && decodeURIComponent(event.source.url.slice(GMAIL_SOURCE.length))
@@ -215,7 +198,7 @@ function veventOf(event: Json): string[] {
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p: Json) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
   for (const a of event.attachments ?? []) if (a.fileUrl) lines.push(attachLine({ name: a.title, url: a.fileUrl, type: a.mimeType }))
-  // The calendar's own reminders are Dispatch's own; those the event sets are its own, and none is none.
+  // With useDefault, the calendar's default reminders are left to Dispatch; explicit overrides are the event's own, and an empty list means none.
   const reminders: Json[] | null = event.reminders?.useDefault === false ? (event.reminders.overrides ?? []).filter((r: Json) => r.method === 'popup') : null
   if (reminders && !reminders.length) lines.push(`${NO_ALARM}:TRUE`)
   for (const r of reminders ?? []) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${r.minutes}M`, 'END:VALARM')
@@ -227,14 +210,10 @@ function veventOf(event: Json): string[] {
 
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-/**
- * A draft's time as Google has one: a day, or an instant with the zone it was given in.
- */
+/** A draft's time in Google's form: a date, or an instant with its zone. */
 const timeOf = (at: string, allDay: boolean | undefined, zone: string | null | undefined) => (allDay ? { date: at.slice(0, 10), dateTime: null } : { dateTime: new Date(at).toISOString(), timeZone: zone || undefined, date: null })
 
-/**
- * A draft (see events.js) as the fields of a Google event, those it gives.
- */
+/** The Google event fields for the parts a draft (see events.ts) specifies. */
 function bodyOf(draft: Draft, account: CalendarAccount) {
   const body: Json = {}
   if (typeof draft.summary === 'string') body.summary = draft.summary.trim()
@@ -248,15 +227,15 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (Array.isArray(draft.guests)) {
     body.attendees = draft.guests.filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase()).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))
   }
-  // Google reminds only before an event starts.
+  // Google supports only reminders before the start.
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
-  // Google takes Drive's files alone.
+  // Google accepts only Drive files as attachments.
   if (Array.isArray(draft.files)) body.attachments = draft.files.filter((f) => DRIVE.test(f.url)).map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
-  // The mail it came from, as Google Calendar links to it too.
+  // Link to the originating mail, like Google Calendar's own source links.
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
-  // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.
+  // A repeating event's times need a zone so each occurrence keeps its wall time: this machine's, unless given.
   if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
   return body
 }
@@ -264,15 +243,13 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
 const DRIVE = /^https:\/\/(drive|docs)\.google\.com\//i
 
 const eventsOf = (calendar: Calendar) => `calendars/${encodeURIComponent(calendar.remote)}/events`
-// Guests hear of what changes, a Meet link is made when asked for, and an event's files are kept.
+// Request params: notify guests of changes, allow creating a Meet link, and keep attachments.
 const TELL = { sendUpdates: 'all', conferenceDataVersion: 1, supportsAttachments: true }
 
-/** An occurrence of a repeating event by Google's ID for it: the event's, and when its rule has it start. */
+/** Google's ID for an occurrence of a repeating event: the event's ID plus the occurrence's original start. */
 const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
 
-/**
- * Makes an event in a calendar from a draft; returns its ID, which names its resource.
- */
+/** Creates an event from a draft; returns its ID, which is the resource's href. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<{ href: string }> {
   const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body: bodyOf(draft, account) })
   return { href: made.id }
@@ -280,20 +257,21 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
 
 const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
 
-/** An instant's wall time, read as UTC, in ms, in a zone the system knows (see knownZone). */
+/** An instant's wall time in `zone` (a zone from knownZone), read as UTC, in ms. */
 const wallAt = (at: number, zone: string) => wallMs((wallIn(at, zone) as string))
 
 /**
- * An EXDATE of Google's recurrence for a series moved as `move` says: each day it skips `days` later, each time as far on
- * its own clock (`wallShift`, ms) as the series' start, an instant in UTC as far in the series' zone; a day alone once the
- * series is all day, and a time of day, the series' new one, once it is no longer.
+ * An EXDATE line of Google's `recurrence` rewritten for a series whose start moved: a skipped day moves `days` later,
+ * a skipped time moves by `wallShift` ms on its own clock (the series' start moved the same), and a UTC instant moves by
+ * the same wall shift in the series' zone. If the series became all-day, the dates are written as dates only; if it
+ * stopped being all-day, they take the series' new time of day.
  */
 function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, wasAllDay }: { allDay: boolean; zone: string | null; begins: number; by: number; wallShift: number; days: number; wasAllDay: boolean }) {
   const [, params = '', list] = line.match(/^EXDATE((?:;[^:]*)?):(.*)$/i) ?? []
   if (list == null) return line
   const values = list.split(',').map((v) => v.trim()).filter(Boolean)
   if (allDay !== wasAllDay) {
-    // Each day skipped, as many days on, at the time the series now starts at.
+    // Each skipped day moves `days` later, at the series' new time of day.
     const dayOfValue = (v: string) => {
       const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
       if (!m) return null
@@ -312,15 +290,16 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
     const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
     if (!m[4]) return wallText(at + days * DAY).slice(0, 8)
     if (!m[7]) return wallText(at + wallShift)
-    // A time in UTC moves as far on the series' clock, which may cross a change of summer time.
+    // A UTC time moves by the same amount on the series' clock, which may cross a daylight saving change.
     return `${wallText(zone ? instantOf(wallAt(at, zone) + wallShift, zone) : at + by)}Z`
   })
   return `EXDATE${params}:${moved.join(',')}`
 }
 
 /**
- * Changes the occurrence `key` of the event `href` (see calendars.js); or with `which` 'all' the event and every occurrence,
- * moved by as much as this one is from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
+ * Changes the occurrence `key` of event `href` (see calendars.ts). With `which` 'all', changes the whole event and moves
+ * every occurrence by the same shift as this one from `was` ({ start, end }); with 'following', this and later
+ * occurrences (see `following`).
  */
 export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<{ made: { href: string } } | undefined> {
   const { href, key, was, repeats } = resource
@@ -329,36 +308,35 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     if (made) return { made }
   }
   const one = repeats && which === 'one'
-  // How it repeats is the event's, not an occurrence's.
+  // The repeat rule belongs to the event, not to one occurrence.
   const { repeat: _, ...alone } = draft
   const body = bodyOf(one ? alone : draft, account)
   const master = repeats && !one && ((draft.start && was) || 'repeat' in draft) ? await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`) : null
-  // A new rule keeps the dates the event leaves out; an event made to repeat has its times given in a zone.
+  // A new rule keeps the event's excluded dates; an event made to repeat gets its times in a zone.
   if (master && draft.repeat) body.recurrence.push(...(master.recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l)))
   if (!repeats && draft.repeat && !draft.start && was) {
     const allDay = was.start.length === 10
     Object.assign(body, { start: timeOf(was.start, allDay, here()), end: timeOf(was.end, allDay, here()) })
   }
   if (repeats && !one && draft.start && was) {
-    // The event's own start moves by as much, in its own zone.
+    // The series' start moves by the same shift, in its own zone.
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const from = master.start?.dateTime ?? master.start?.date
     const zone = master.start?.timeZone ?? draft.timeZone
-    // A time moves by as much on the clock of its zone, not by as many hours as lie between, which a change of summer time
-    // in between would make one more or less.
+    // Shift by wall-clock difference in the zone, not by elapsed hours, which differ by one across a daylight saving change.
     const clock = !draft.allDay && knownZone(zone)
     const wall = clock ? wallAt(Date.parse(draft.start), zone) - wallAt(Date.parse(was.start), zone) : by
     const begins = new Date(clock ? instantOf(wallAt(Date.parse(from), zone) + wall, zone) : Date.parse(from) + by)
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
     body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
-    // The days its rule picks move by as many days as its start, on the start's own clock.
+    // The days the rule picks move by as many days as the start does, measured on the start's own clock.
     const dayOf = (instant: number) => {
       const wall = !draft.allDay && knownZone(zone) && wallIn(instant, zone)
       return Math.floor((wall ? wallMs(wall) : instant) / DAY) * DAY
     }
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
-    // The occurrences it skips (EXDATE) move as far as each occurrence does, or one skipped would come back.
+    // EXDATEs move with the occurrences, or a skipped occurrence would reappear.
     const timed = { allDay: Boolean(draft.allDay), zone: !draft.allDay && knownZone(zone) ? zone : null, begins: begins.getTime() }
     const wallShift = timed.zone ? wallAt(begins.getTime(), zone) - wallAt(Date.parse(from), zone) : by
     const exdates = (master.recurrence ?? []).some((r: string) => /^EXDATE[;:]/i.test(r))
@@ -366,7 +344,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
       const moved: string[] = master.recurrence.map((r: string) =>
         /^RRULE:/i.test(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule: string) =>`RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
       )
-      // A rule given with the move is the one it repeats by, keeping the dates it leaves out where they moved to.
+      // A rule given with the move replaces the old one; the moved excluded dates are kept.
       body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...moved.filter((l) => !/^RRULE:/i.test(l))] : []
     }
   }
@@ -374,9 +352,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
 }
 
-/**
- * What a new event takes of a Google event it carries on from: all it says, but what Google gives it of its own.
- */
+/** The fields of a Google event that a continuing event inherits: its content, but not Google-assigned ones like id. */
 function carried(event: Json): Json {
   const kept = ['summary', 'description', 'location', 'source', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'attachments', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
   const body = Object.fromEntries(kept.filter((k) => event[k] !== undefined).map((k) => [k, event[k]]))
@@ -385,9 +361,9 @@ function carried(event: Json): Json {
 }
 
 /**
- * Changes the occurrence `key` of a repeating event and those after it, as Google itself does: the event's rule ends before
- * it, and a new event repeats from it on as the rest did, changed as `draft` says. Returns the new event ({ href }), or
- * false when it is the event's first, where changing all of them is the same.
+ * Changes occurrence `key` of a repeating event and all later ones the way Google does: the event's rule ends before it
+ * and a new event with the same rule continues from it, modified by `draft`. Returns the new event ({ href }), or false
+ * for the first occurrence, where changing all occurrences is equivalent.
  */
 async function following(account: CalendarAccount, calendar: Calendar, { href, key, was, ics }: Target, draft: Draft) {
   const read = calendarOf(ics)
@@ -403,7 +379,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
   body.start = timeOf(draft.start ?? was.start, allDay, zone)
   body.end = timeOf(draft.end ?? was.end, allDay, zone)
   body.recurrence = draft.repeat === null ? [] : [`RRULE:${draft.repeat ?? split.after}`, ...others]
-  // The new event is made before the old one's rule ends, and goes again if it can't, so that a failure loses no occurrence.
+  // Create the new event before ending the old rule, and delete it if that fails, so a failure never loses an occurrence.
   const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
   try {
     await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })
@@ -415,12 +391,13 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
 }
 
 /**
- * Deletes the occurrence `key` of the event `href`, or the event, telling its guests but those `untold`. Google mails every
- * guest an event has, so they are taken off it first without a word, and nobody is told when no one else is left.
+ * Deletes occurrence `key` of event `href`, or the whole event, notifying its guests except those in `untold`. Google
+ * mails every guest, so `untold` guests are first removed from the event silently, and nobody is notified when no one
+ * else is left.
  */
 export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics }: Target, { which = 'all', untold = [] }: { which?: import('../api/calendar.js').Which; untold?: string[] } = {}): Promise<void> {
   if (repeats && which === 'following') {
-    // From an occurrence on, the event's rule ends before it.
+    // "This and following": end the event's rule before the occurrence.
     const read = calendarOf(ics)
     const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
     const split = read && master && splitRule(master, read.zones, key)
@@ -443,17 +420,17 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
 }
 
 /**
- * Answers an invitation in the calendar as the account: accepted, tentative or declined, with `which` 'one' this occurrence
- * alone; Google tells the organizer if `tell`.
+ * Answers an invitation as the account (accepted, tentative or declined), for this occurrence only when `which` is
+ * 'one'; Google notifies the organizer if `tell`.
  */
 export async function respond(account: CalendarAccount, calendar: Calendar, { href, key, repeats }: Pick<Target, 'href' | 'key' | 'repeats'>, answer: import('../api/calendar.js').Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
   const path = `${eventsOf(calendar)}/${encodeURIComponent(repeats && which === 'one' ? instanceId(href, key) : href)}`
   const event = await google(account, path)
-  // Invited at another of the account's addresses, Google may not know it for the account's own.
-  const mine = addressesOf(account)
-  const me = (a: Json) => a.self || mine.includes(a.email?.toLowerCase())
+  // When invited at another of the account's addresses, Google may not flag the attendee as `self`.
+  const ownAddresses = addressesOf(account)
+  const isOwn = (a: Json) => a.self || ownAddresses.includes(a.email?.toLowerCase())
   const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
-  const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (me(a) ? { ...a, responseStatus: status } : a))
-  if (!attendees.some((a) => a.responseStatus === status && me(a))) throw new Error(t('You are not invited to that event.'))
+  const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (isOwn(a) ? { ...a, responseStatus: status } : a))
+  if (!attendees.some((a) => a.responseStatus === status && isOwn(a))) throw new Error(t('You are not invited to that event.'))
   await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'PATCH', body: { attendees } })
 }

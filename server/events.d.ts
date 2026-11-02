@@ -1,62 +1,57 @@
 /**
- * What the server tells the windows, on /api/events: the one list of its events, which the server's senders are checked
- * against (`npm run typecheck`) and the window reads (ui/src/app/useServerEvents.ts).
- * `Draft` is what a draft's own window hands over to send, as the window has it.
+ * Every event the server sends to the windows on /api/events. Senders are checked against it (`npm run typecheck`);
+ * the window reads it in ui/src/app/useServerEvents.ts. `Draft` is the draft a draft window hands over to send.
  */
 export type ServerEvent<Draft = Record<string, unknown>> =
   | { type: 'link-safety' }
   | { type: 'mail'; accountId: string }
-  // A notification clicked: its message, and the split of the inbox it went to, if any.
+  // A notification was clicked: its message and the inbox split it belongs to, if any.
   | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
   | { type: 'scheduled' }
   | { type: 'outbox' }
-  // An account's folders changed: made, renamed, deleted or colored, here or in another window.
+  // An account's folders were created, renamed, deleted or recolored, here or in another window.
   | { type: 'folders'; accountId: string }
-  // An account changed by itself, as a shared mailbox when sending from it was refused.
+  // An account changed on its own, e.g. a shared mailbox after sending from it was refused.
   | { type: 'accounts' }
-  // `alert`: heard with the window in the background too; `booking`: from a booking, made or cancelled on the Dispatch server.
+  // `alert`: also sounds with the window in the background; `booking`: a booking was made or cancelled on the Dispatch server.
   | { type: 'notice'; text: string; alert?: boolean; booking?: boolean }
-  // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
+  // The Dispatch server's state changed (it answered or failed); bookings may have come or gone.
   | { type: 'server' }
   | { type: 'update'; update: Updates }
-  // `renamed`: the IDs events made had while their server made them, and those they have now.
+  // `renamed`: maps the temporary IDs of events created locally to the IDs their server assigned.
   | { type: 'calendar'; renamed?: Record<string, string> }
   | { type: 'address-books' }
-  // Someone blocked or unblocked, saved to contacts or put in a group, or the server refused one of these.
+  // A person was blocked, unblocked, saved to contacts or grouped, or the server refused one of these.
   | { type: 'people' }
-  // `renamed`: the IDs tasks made had while their server made them, and those they have now.
+  // `renamed`: maps the temporary IDs of tasks created locally to the IDs their server assigned.
   | { type: 'tasks'; renamed?: Record<string, string> }
-  // A task's notification clicked: that task in Tasks, or without one, Today.
+  // A task notification was clicked: opens that task in Tasks, or Today without an id.
   | { type: 'task'; id?: string }
   | { type: 'event'; id: string; start: string }
-  // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
+  // From a draft window: the draft to send now or at `at`, and that it closed with the draft saved in Drafts.
   | { type: 'send'; draft: Draft; at?: string }
   | { type: 'drafts' }
-  // Drafts kept on this Mac changed: one went to Drafts, or could not.
+  // Locally kept drafts changed: one was moved to Drafts, or failed to.
   | { type: 'kept' }
-  // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
+  // From the desktop app: a mailto: or dispatch: link opened, a reply typed into a notification, a menu bar command.
   | { type: 'mailto'; url: string }
   | { type: 'link'; url: string }
   | { type: 'reply'; item: Item; text: string }
   | { type: 'command'; id: string }
-  // In a demo, a window opened or closed in the page filmed, which no window may show (scripts/demo/helpers.js).
+  // Demo only: a window opened or closed in the filmed page (scripts/demo/helpers.js).
   | { type: 'demo-window'; id: string; open: boolean; main?: boolean; link?: string }
 
-/** What a draft's window of its own hears apart: that it is asked to close. */
+/** Events sent to a draft window. */
 export type WindowEvent = { type: 'close' }
 
-/** A message, as a notification names it. */
+/** A message referenced by a notification. */
 export type Item = { accountId: string; folder: string; uid: number; messageId: string | null }
 
-/**
- * Where Dispatch is in updating itself (server/updates.js), as /api/desktop and the 'update' event carry it: `version` is
- * the one running, `next` the one found.
- */
+/** Update state (server/updates.js), carried by /api/desktop and the 'update' event: `version` is running, `next` is the one found. */
 export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
 
-/** Tells every window. */
 export type Broadcast = (event: ServerEvent) => void
-/** Tells one main window, the one `to` names or else the one open longest, and waits for it if it isn't listening yet. */
+/** Sends to one main window: `to` if given, else the one open longest. Waits if it isn't listening yet. */
 export type Tell = (event: ServerEvent, to?: string) => void
-/** How the app tells the windows, from what startServer gives it. */
+/** The senders startServer is given. */
 export type Senders = { broadcast: Broadcast; tell: Tell; toWindow: (id: string, event: WindowEvent) => void }

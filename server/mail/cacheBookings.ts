@@ -1,7 +1,6 @@
-// What each message says of flights and of stays, kept with the copy of mail: those it books and those it cancels, and for
-// flights the booking codes it gives and the flights it names, as flights.ts and hotels.ts read them, so that a message's
-// card can say what became of them (flightChanges.ts, stayChanges.ts). cache.ts holds the database; a message the copy no
-// longer has says nothing.
+// Flight and stay bookings each message contains (booked and cancelled; for flights also booking codes and named
+// flights), as parsed by flights.ts and hotels.ts and stored alongside the cache. Lets a message's card show what became
+// of them (flightChanges.ts, stayChanges.ts). cache.ts owns the database; a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
 
@@ -9,29 +8,24 @@ type Flight = import('../api/mail.js').Flight
 type Hotel = import('../api/mail.js').Hotel
 type TaskMail = import('../api/tasks.js').TaskMail
 
-/**
- * What a message says of flights: those it books, those it cancels (by number, and the day where it gives one), the
- * booking codes it gives and the flights it names by number alone.
- */
+/** Flight data in a message: flights booked, flights cancelled (number, plus departure day if given), booking codes, and flights mentioned by number only. */
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
 
-/** What a message says of stays: those it books and those it cancels. */
+/** Stay data in a message: stays booked and cancelled. */
 export type SaidOfStays = { booked: Hotel[]; cancelled: Hotel[] }
 
-/**
- * What another message says, as a card that opens it shows it (`mail`), with the address it is from and when it was sent.
- */
+/** Another message's data plus a link to it (`mail`), its sender address and its send time. */
 export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: string }
 
-// What each table keeps of a message, besides when it was sent, each as JSON.
+// Columns of each table besides the send time; each holds JSON.
 const KEPT = { flights: ['booked', 'cancelled', 'codes', 'named'], stays: ['booked', 'cancelled'] } as const
 type Table = keyof typeof KEPT
 
-/** Keeps what the message `messageId`, sent at `sent`, says of flights: `booked`, `cancelled`, `codes` and `named`. */
+/** Stores the flight data (`booked`, `cancelled`, `codes`, `named`) of the message `messageId`, sent at `sent`. */
 export const keepFlights = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: Said) =>
   keep('flights', accountId, messageId, sent, said)
 
-/** Keeps what the message `messageId`, sent at `sent`, says of stays: `booked` and `cancelled`. */
+/** Stores the stay data (`booked`, `cancelled`) of the message `messageId`, sent at `sent`. */
 export const keepStays = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: SaidOfStays) =>
   keep('stays', accountId, messageId, sent, said)
 
@@ -47,13 +41,10 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
   )
 }
 
-/**
- * What the other messages say of flights, oldest first: each as a card that opens it shows it (`mail`, a TaskMail), the
- * address it is from, when it was sent, and what it books, cancels, gives as codes and names.
- */
+/** Flight data of the other stored messages, oldest first: link (`mail`, a TaskMail), sender address, send time, and what each books, cancels, codes and names. */
 export const flightsBesides = (accountId: string, messageId: string) => besides('flights', accountId, messageId) as Besides[]
 
-/** What the other messages say of stays, oldest first, as flightsBesides gives flights: what each books and cancels. */
+/** Stay data of the other stored messages, oldest first, in the shape of flightsBesides. */
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
 function besides(table: Table, accountId: string, messageId: string) {
@@ -79,8 +70,8 @@ function besides(table: Table, accountId: string, messageId: string) {
 }
 
 /**
- * Up to `most` messages that name one of the flights `numbers` ("QR124"), as "QR124" or "QR 124", whose flights aren't kept
- * yet and whose text or HTML the copy has, newest first: { messageId, date, subject, html, text }.
+ * Up to `most` cached messages, newest first, that mention one of the flight `numbers` ("QR124", written "QR124" or
+ * "QR 124"), have no stored flight data yet and have text or HTML cached: { messageId, date, subject, html, text }.
  */
 export function unreadAbout(accountId: string, numbers: string[], most = 30) {
   const phrases = numbers.flatMap((n) => {
@@ -90,7 +81,7 @@ export function unreadAbout(accountId: string, numbers: string[], most = 30) {
   return unread('flights', accountId, phrases, most)
 }
 
-/** Up to `most` messages that give one of the booking numbers `references`, whose stays aren't kept yet, as unreadAbout. */
+/** Like unreadAbout, for messages mentioning one of the booking numbers `references` that have no stored stay data yet. */
 export const unreadStays = (accountId: string, references: string[], most = 30) => unread('stays', accountId, references, most)
 
 function unread(table: Table, accountId: string, phrases: string[], most: number) {

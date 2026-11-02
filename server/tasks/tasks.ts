@@ -22,38 +22,36 @@ export { onNotice } from './waiting.ts'
 export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.ts'
 
 /*
- * Tasks (see TASKS.md), in tasks.db (db.js) beside the settings: the list on this Mac, which is Dispatch's own and held nowhere
- * else, so the file is kept, backed up and never made again; and a copy of the task lists of accounts, which comes back
- * from where it came from, kept in step as calendars are: those an IMAP account's host keeps on its CalDAV server (see
- * caldav.js), as iCalendar, and those of Google Tasks (gtasks.js) and Microsoft To Do (mstodo.js), as each task's
- * fields; and on a Mac, Apple's Reminders (reminders.ts), once shown, whose lists are an account's of their own, 'reminders'.
+ * Tasks (see TASKS.md), stored in tasks.db (db.ts) beside the settings. Two kinds of list live there:
+ * - Local lists exist only in Dispatch, so the file is backed up and never recreated.
+ * - Account lists are a local copy of data that can be fetched again: CalDAV lists on an IMAP account's server (iCalendar,
+ *   see caldav.ts), Google Tasks (gtasks.ts) and Microsoft To Do (mstodo.ts) as per-task fields, and on a Mac Apple's
+ *   Reminders (reminders.ts), once shown, as an account of kind 'reminders'.
  *
- * Google's, Microsoft's and Reminders' are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
- * removed }, each task { remote, parent, title, notes, due, important, done, created, messageId, subject, steps? }, and
- * create, update and remove, with KEEPS, what their lists keep beside a title, notes and a tick.
+ * Google, Microsoft and Reminders are sources with one shape: lists(account), changes(account, list) → { cursor,
+ * all | changed, removed } with tasks { remote, parent, title, notes, due, important, done, created, messageId, subject,
+ * steps? }, plus create, update, remove and KEEPS (the features a list supports beyond title, notes and done).
  *
- * What is changed in an account's lists is changed in the copy at once and waits in `waiting`, in order, to be done at its
- * server behind the answer, or once it answers again (see `flush`, and COPY-FIRST.md); meanwhile its lists are not
- * fetched, which would take the changes back. A task made in Google's or Microsoft's, and a file added in To Do, has an
- * ID of its own until then. Reminders answer on this Mac, and are changed there first.
+ * A change to an account's list is applied to the local copy at once and queued in `waiting`, in order, to be sent to
+ * the server (see `flush` and COPY-FIRST.md). The list isn't fetched while changes are queued, since the fetch would
+ * overwrite them. Until then a task created in Google or Microsoft, and a file added in To Do, has a local placeholder ID.
+ * Reminders is local to the Mac and changed there directly.
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
- * (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the task it is a step of;
- * `mail` the conversation it was made from, { messageId, accountId, subject, from, address, date }, or null.
+ * (YYYY-MM-DD), an ISO instant or null; `done` is when it was done or null; `parent` is the ID of the task it is a step
+ * of; `mail` is the conversation it was made from, { messageId, accountId, subject, from, address, date }, or null.
  */
 
 type Task = import('../api/tasks.js').Task
 type TaskFields = import('../api/tasks.js').TaskFields
 type ListFields = import('../api/tasks.js').ListFields
 type TaskRow = import('./db.ts').TaskRow
-/** What a task is given, read and checked (see fieldsOf). */
+/** Validated task fields from a request (see fieldsOf). */
 export type Fields = Omit<TaskFields, 'list'>
 
 // --- Lists
 
-/**
- * Makes another list on this Mac; returns it.
- */
+/** Creates a local list; returns it. */
 export function makeList(given: ListFields = {}) {
   const name = nameOf(given.name)
   const id = `local:${randomUUID()}`
@@ -62,9 +60,7 @@ export function makeList(given: ListFields = {}) {
   return lists().find((l) => l.id === id) as ReturnType<typeof lists>[number]
 }
 
-/**
- * Shows or hides a list in the views, in Dispatch alone; and one on this Mac takes another name or color.
- */
+/** Shows or hides a list in the views (locally only); local lists can also be renamed or recolored. */
 export function changeList(id: string, given: ListFields) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
@@ -75,9 +71,7 @@ export function changeList(id: string, given: ListFields) {
   return lists().find((l) => l.id === id) ?? null
 }
 
-/**
- * Deletes a list on this Mac and the tasks in it, but the last; returns how many tasks went with it.
- */
+/** Deletes a local list and its tasks, except the last local list; returns how many tasks went with it. */
 export function deleteList(id: string) {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
@@ -95,9 +89,7 @@ function nameOf(name: unknown) {
   return named.slice(0, 200)
 }
 
-/**
- * A list's color as #rrggbb, or null for its account's or the accent.
- */
+/** A list color as lowercase #rrggbb, or null for the account's or accent color. */
 function colorOf(color: unknown) {
   if (color == null || color === '') return null
   if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase()
@@ -105,8 +97,8 @@ function colorOf(color: unknown) {
 }
 
 /**
- * Puts tasks in the order `ids` gives, among themselves: they take the places they had, in that order, so that the rest
- * keep theirs. Every task gets a place first, those never moved after the others as they were made, which is how they show.
+ * Reorders the tasks in `ids` among themselves: they swap into the positions they already held, in the given order, so
+ * other tasks keep theirs. Tasks never moved first get positions after the rest, in creation order, matching how they display.
  */
 export function order(ids: string[]) {
   if (!Array.isArray(ids) || !ids.length) throw new Error(t('There is nothing to put in order.'))
@@ -124,9 +116,7 @@ export function order(ids: string[]) {
 
 // --- Writing
 
-/**
- * A day (YYYY-MM-DD), an instant, or null; what is neither is refused.
- */
+/** A day (YYYY-MM-DD), an ISO instant or null; throws for anything else. */
 function dueOf(due: unknown) {
   if (due == null || due === '') return null
   const dated = typeof due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(due)
@@ -136,26 +126,19 @@ function dueOf(due: unknown) {
   throw new Error(t('That is not a day or a time.'))
 }
 
-/**
- * An instant, or a refusal for what is not one.
- */
 function instantOf(at: unknown) {
   if (typeof at === 'string' && /T/.test(at) && !Number.isNaN(Date.parse(at))) return new Date(at).toISOString()
   throw new Error(t('That is not a time to remind at.'))
 }
 
-/**
- * A repeat as Dispatch keeps it, an RRULE (see repeatOf), or a refusal for what is not one.
- */
+/** Normalizes a repeat to an RRULE (see repeatOf); throws if it isn't one. */
 function ruleOf(rule: unknown) {
   const kept = repeatOf(String(rule))
   if (!kept) throw new Error(t('That is not a way to repeat.'))
   return kept
 }
 
-/**
- * What a request may give a task, read and checked: only the fields it gives.
- */
+/** Validates the task fields a request gives; fields it omits stay absent. */
 function fieldsOf(given: TaskFields) {
   const fields: Fields = {}
   if (typeof given.title === 'string') fields.title = given.title.trim()
@@ -169,10 +152,7 @@ function fieldsOf(given: TaskFields) {
   return fields
 }
 
-/**
- * Makes a task in a list from `given` (see fieldsOf, and `mail`, the conversation it is made from); returns it. A step
- * goes in the list of the task it is a step of.
- */
+/** Creates a task from `given` (see fieldsOf), optionally linked to the `mail` it came from; returns it. A step goes in its parent's list. */
 export async function create(listId: string, given: TaskFields, { mail }: { mail?: Partial<import('../api/tasks.js').TaskMail> } = {}): Promise<Task | { id: string }> {
   const fields = ({ done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) } as Required<Fields>)
   if (!fields.title) throw new Error(t('Give the task a name.'))
@@ -211,9 +191,7 @@ export async function create(listId: string, given: TaskFields, { mail }: { mail
   return task(id) ?? { id }
 }
 
-/**
- * A task kept here, as it is made: on this Mac, or in an account's list until it is there too.
- */
+/** Inserts a task row locally: a local task, or an account's task until the server has it. */
 function insertRow(id: string, list: string, parent: string | null, fields: Required<Fields>) {
   const now = new Date().toISOString()
   data()
@@ -221,26 +199,21 @@ function insertRow(id: string, list: string, parent: string | null, fields: Requ
     .run(id, list, parent, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind, fields.repeat)
 }
 
-/**
- * Keeps the conversation a task came from, with what the task shows of it.
- */
+/** Stores the conversation a task came from, with the details the task displays. */
 function link(id: string, { messageId, accountId, subject, from, address, date }: Partial<import('../api/tasks.js').TaskMail>) {
   data()
     .prepare('INSERT OR REPLACE INTO links (task, message_id, account, subject, sender, date, address) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(id, String(messageId), accountId ?? null, subject ?? null, from ?? null, date ?? null, address ?? null)
 }
 
-/**
- * Changes a task: its fields (see fieldsOf), and with `list` moves it, and its steps, to another list, where it has
- * another ID. Returns it as it is now.
- */
+/** Updates a task's fields (see fieldsOf); a `list` moves it and its steps to that list under a new ID. Returns the updated task. */
 export async function change(id: string, given: TaskFields) {
   id = current(id)
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
-  // A repeating task ticked off makes the next one, but in To Do, which makes it itself, and none once its rule has run
-  // out, by its UNTIL or COUNT; the one done repeats no more.
+  // Ticking off a repeating task creates the next one here, except in To Do (which does it itself) and once the rule has
+  // run out (UNTIL or COUNT). The completed task then stops repeating.
   const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf((listRow(before.list) as import('./db.ts').ListRow)) !== 'microsoft'
   const following = repeats && nextOf((task(id) as Task), before.repeat as string)
   if (following) fields.repeat = null
@@ -264,12 +237,12 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
   }
   const { list, account, source } = writerFor(before.list)
   if (source) {
-    // A source that can't put a task under another makes it again there.
+    // A source that can't reparent a task recreates it under the new parent.
     if ('parent' in fields && fields.parent !== before.parent && source.reparents === false) return remake(before, fields)
     const patch = { ...fields }
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).remote : null
     if (fields.done && before.done) delete patch.done
-    // To Do repeats from the day a task is due, which goes with the rule.
+    // To Do repeats from the due day, so the rule is sent together with it.
     if (patch.repeat && !('due' in patch)) patch.due = before.due
     await reaching(
       list,
@@ -289,7 +262,7 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
   } else {
     const patch = { ...fields }
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).uid : null
-    // Done again keeps when it was first done.
+    // Ticking an already done task keeps its original completion time.
     if (fields.done && before.done) delete patch.done
     writeTodo(list, before, patch)
   }
@@ -297,14 +270,10 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
   return task(id)
 }
 
-/**
- * Fields as a source's list will keep them, for the copy: the day alone of a time it keeps none of, as Google's.
- */
+/** Fields as the source will keep them, for the local copy: a due time is cut to its day when the source keeps no times (Google). */
 const asKept = <F extends Fields>(source: import('./sources.ts').Source, fields: F): F => (!source.KEEPS.time && fields.due && fields.due.length > 10 ? { ...fields, due: dayKey(new Date(fields.due)) } : fields)
 
-/**
- * Changes the fields of a task kept here (see fieldsOf), as they are given.
- */
+/** Writes the given fields to the local task row. */
 function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {
   const set = []
   const values: (string | number | null)[] = []
@@ -314,9 +283,7 @@ function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {
   if (set.length) data().prepare(`UPDATE tasks SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
 }
 
-/**
- * A task made again with `fields` in its own list, as a step of another or one no longer, and deleted where it was.
- */
+/** Recreates a task in its own list with `fields` (for a changed parent), then deletes the original. */
 async function remake(before: TaskRow, fields: Fields) {
   const was = (task(before.id) as Task)
   const made = await create(before.list, { title: was.title, notes: was.notes, due: was.due, remind: was.remind, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
@@ -324,19 +291,17 @@ async function remake(before: TaskRow, fields: Fields) {
   return made
 }
 
-/**
- * Moves a task and its steps to another list: made there, then deleted here.
- */
+/** Moves a task and its steps to another list by creating them there and deleting them here. */
 async function move(before: TaskRow, to: string) {
   if (before.parent) throw new Error(t('A step moves with its task.'))
-  // Made again elsewhere, it would be deleted where it was assigned.
+  // Recreating it elsewhere would delete it where it was assigned.
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat stays in its list.'))
   const { list: target, source: into } = writerFor(to)
   const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<import('./db.ts').FileRow, 'id'>[])
   if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id) as TaskRow[])
   const mailOf = (id: string) => task(id)?.mail ?? undefined
-  const fieldsFrom = (t: TaskRow) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
+  const fieldsFrom = (item: TaskRow) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, important: Boolean(item.important), done: Boolean(item.done) })
   const made = await create(to, { ...fieldsFrom(before), repeat: before.repeat ?? null }, { mail: mailOf(before.id) })
   for (const { id } of files) await attachCopy(made.id, (await file(id) as import('./files.ts').Opened))
   placeAt(made.id, task(before.id)?.position)
@@ -347,24 +312,23 @@ async function move(before: TaskRow, to: string) {
 }
 
 /**
- * Deletes a task and its steps; returns what they were, as `restore` takes them back: [{ ...task }], the task first. A
- * step deleted alone is that step.
+ * Deletes a task and its steps; returns them (the task first) in the form `restore` takes. Deleting a step alone returns just that step.
  */
 export async function remove(id: string) {
   id = current(id)
   const before = row(id)
-  // Google would delete it where it was assigned as well, which Undo can't give back.
+  // Google also deletes it where it was assigned, which Undo can't restore.
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id) as TaskRow[])
-  // Its files go with it in what is returned, for `restore` to give back; one that can't be fetched is lost.
+  // Files are returned too, for `restore`; a file that can't be fetched is lost.
   const gone: import('../api/tasks.js').GoneTask[] = []
-  for (const r of [before, ...steps]) {
+  for (const item of [before, ...steps]) {
     const files: import('../api/tasks.js').TaskUpload[] = []
-    for (const { id: fileId } of (data().prepare('SELECT id FROM files WHERE task = ?').all(r.id) as Pick<import('./db.ts').FileRow, 'id'>[])) {
-      const f = await file(fileId).catch(() => null)
-      if (f) files.push({ filename: f.name, contentType: f.type, content: f.content.toString('base64') })
+    for (const { id: fileId } of (data().prepare('SELECT id FROM files WHERE task = ?').all(item.id) as Pick<import('./db.ts').FileRow, 'id'>[])) {
+      const opened = await file(fileId).catch(() => null)
+      if (opened) files.push({ filename: opened.name, contentType: opened.type, content: opened.content.toString('base64') })
     }
-    gone.push({ ...(task(r.id) as Task), ...(files.length && { files }) })
+    gone.push({ ...(task(item.id) as Task), ...(files.length && { files }) })
   }
   await removeRows([...steps, before])
   log.info('tasks: deleted', { list: before.list })
@@ -372,53 +336,49 @@ export async function remove(id: string) {
 }
 
 async function removeRows(rows: TaskRow[]) {
-  for (const r of rows) {
-    const { list, account, source } = writerFor(r.list)
+  for (const item of rows) {
+    const { list, account, source } = writerFor(item.list)
     if (source) {
-      const parent = r.parent ? remoteOf(r.parent) : null
-      // One not made at its server yet was never there: what waits to make and change it goes with it. One being made
-      // just now is deleted once it is.
-      if (!r.remote) {
-        unwaitTask(r.id)
-        deleteRow(r.id)
-        if (making(list.source, r.id)) await reaching(list, null, () => wait(list, { kind: 'remove', task: r.id, remote: null, parent, title: r.title }))
+      const parent = item.parent ? remoteOf(item.parent) : null
+      // A task the server never had needs no remote delete: its queued create and update are dropped. One whose create is
+      // in flight is deleted once the create finishes.
+      if (!item.remote) {
+        unwaitTask(item.id)
+        deleteRow(item.id)
+        if (making(list.source, item.id)) await reaching(list, null, () => wait(list, { kind: 'remove', task: item.id, remote: null, parent, title: item.title }))
         continue
       }
       await reaching(
         list,
-        () => source.remove(account, list, { remote: (r.remote as string), parent }),
-        () => (unwaitTask(r.id), deleteRow(r.id), wait(list, { kind: 'remove', task: r.id, remote: r.remote, parent, title: r.title })),
+        () => source.remove(account, list, { remote: (item.remote as string), parent }),
+        () => (unwaitTask(item.id), deleteRow(item.id), wait(list, { kind: 'remove', task: item.id, remote: item.remote, parent, title: item.title })),
       )
       continue
     }
     if (!account) {
-      deleteRow(r.id)
+      deleteRow(item.id)
       continue
     }
-    const href = (r.href as string)
+    const href = (item.href as string)
     const resource = (data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<import('./db.ts').ResourceRow, 'etag'> | undefined)
-    deleteLater(list, href, resource?.etag ?? null, r.title)
+    deleteLater(list, href, resource?.etag ?? null, item.title)
     soon(list.source)
   }
-  for (const listId of new Set(rows.map((r) => r.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
+  for (const listId of new Set(rows.map((item) => item.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
 }
 
-/**
- * Gives a task made again the place the one it replaces had in the order the user gave, if it had one.
- */
+/** Gives a recreated task the manual position of the one it replaces, if that had one. */
 function placeAt(id: string, position: number | null | undefined) {
   if (position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(id, position)
 }
 
-/**
- * Makes again what `remove` deleted, the task and then its steps; returns the task.
- */
+/** Recreates what `remove` deleted, the task and then its steps; returns the task. */
 export async function restore(gone: import('../api/tasks.js').GoneTask[]) {
   const [first, ...steps] = gone
-  const fieldsFrom = (t: Task) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, repeat: t.repeat ?? null, important: t.important, done: Boolean(t.done) })
+  const fieldsFrom = (item: Task) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, repeat: item.repeat ?? null, important: item.important, done: Boolean(item.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
   placeAt(made.id, first.position)
   for (const step of steps) placeAt((await create(first.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })).id, step.position)
-  for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
+  for (const upload of first.files ?? []) await attach(made.id, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }

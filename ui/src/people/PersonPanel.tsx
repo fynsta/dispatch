@@ -19,14 +19,14 @@ import { size } from '../mail/reading'
 import { Action } from '../mail/Toolbar'
 import { HeadActions } from '../components/SectionHead'
 
-/** A line of the panel the keys go up and down while they are in it: a conversation, or a file. */
+/** A keyboard-navigable row of the panel: a conversation or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
 
-// The conversations shown, and the others in the conversation shown as pictures above the name.
+// Max conversations listed, and max other participants shown as avatars above the name.
 const CONVERSATIONS = 5
 const PEOPLE = 6
 
-/** The conversations and files the panel lists, without the conversation that is open, which the reader shows already. */
+/** The conversations and files the panel lists, excluding the open conversation (the reader shows it). */
 export function rowsOf(info: PersonInfo | null, open: { threadId: string | null; ids: string[] }): PersonRow[] {
   if (!info || info.bulk) return []
   const isOpen = (c: PersonInfo['conversations'][number]) => (c.threadId && c.threadId === open.threadId) || c.ids.some((id) => open.ids.includes(id))
@@ -41,45 +41,45 @@ export function rowsOf(info: PersonInfo | null, open: { threadId: string | null;
 }
 
 type Props = {
-  /** Whose panel it is, as the open message names them, until /api/person says more. */
+  /** The person as named in the open message, until /api/person answers. */
   person: Person
-  /** Everyone else in the conversation, the one shown among them. */
+  /** All participants in the conversation, including the person shown. */
   people: Person[]
   info: PersonInfo | null
   rows: PersonRow[]
   accounts: Account[]
   isOwn: (p: Person) => boolean
-  /** The row the keys are on while they are in the panel; null while they are in the conversation. */
+  /** Keyboard-selected row while focus is in the panel; null while it is in the conversation. */
   selected: number | null
-  /** Shown over the conversation, in a window too narrow for both. */
+  /** Drawn over the conversation, when the window is too narrow for both. */
   over: boolean
-  /** Shown whatever the window's width, beside Contacts. */
+  /** Shown at any window width, beside Contacts. */
   always?: boolean
   onPerson: (p: Person) => void
   onWrite: () => void
   onSearch: (query: string) => void
   onOpen: (row: PersonRow) => void
   onCopy: (address: string) => void
-  /** An account allowed what shows more of them, as who is in a group: what the panel shows is asked again. */
+  /** An account granted extra access (such as a group's members); reloads the panel's data. */
   onAllowed?: () => void
   onQuickLook?: (file: PersonFile) => void
-  /** A click on their picture or name, a right-click on them, or …: what can be done with them, at `at`. */
+  /** Click on the picture or name, right-click, or …: opens the person menu at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
   /** Hides the panel beside the mail. */
   onClose?: () => void
-  /** A message to one of their addresses but the one shown. */
+  /** Writes to one of their other addresses (not the one shown). */
   onWriteTo?: (address: string) => void
-  /** Done, for their message that waits for your answer. */
+  /** Marks their message that awaits your answer as done. */
   onDone?: (message: Summary) => void
-  /** Edit contact, for a saved one; and the form, in place of what the panel shows, while it is edited. */
+  /** Edit contact, for saved contacts; `editor` replaces the panel's content while editing. */
   onEdit?: () => void
   editor?: ReactNode
-  /** What People shows of them besides: above their conversations, their meetings; `after` their files, their groups and where they are saved. */
+  /** Extra People content: `children` above the conversations (meetings), `after` below the files (groups, where saved). */
   children?: ReactNode
   after?: ReactNode
 }
 
-/** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
+/** Panel beside the reader about the other person in the conversation and your history with them; see PERSON.md. */
 export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children, after }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
@@ -87,9 +87,8 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const firstName = name.split(/\s+/)[0]
   const group = info?.group ?? null
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
-  // A group address works nowhere and lives in no time zone.
+  // A group address has no workplace and no time zone, and neither does bulk mail.
   const place = group ? '' : work || info?.domain
-  // Nor does mail from a list or a machine.
   const { picked } = useZones()
   const where = info && !info.bulk && !group ? placed(picked, info.address, info.whereabouts) : null
   const conversations = rows.filter((r) => r.kind === 'conversation')
@@ -97,7 +96,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const shown = people.slice(0, PEOPLE)
   const allMail = withAll({ address, addresses: info?.addresses })
   const marks = (row: PersonRow) => ({ 'data-selected': (selected !== null && rows[selected] === row) || undefined })
-  // A click opens the menu under what was clicked, a right-click at the pointer.
+  // A click opens the menu below the clicked element, a right-click at the pointer.
   const menu = (e: MouseEvent<HTMLElement>) => {
     if (!onMenu) return
     e.preventDefault()
@@ -143,7 +142,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           </button>
         )}
       </div>
-      {/* In People, what is done to the one picked stands in the window's head, as it does for a task or an event. */}
+      {/* In People, the selected person's actions go in the window head, as for a task or an event. */}
       {always && (
         <HeadActions label={name}>
           {!info?.bulk && <Action icon={<SquarePen size={18} />} label={t('Write to {name}', { name: firstName })} onClick={onWrite} />}
@@ -226,7 +225,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dt aria-label={t('Their addresses')}>
                 <AtSign size={15} />
               </dt>
-              {/* Each of their addresses, the one last used first; a click writes to it. */}
+              {/* Their addresses, last used first; a click writes to it. */}
               <dd className="person-lines">
                 {info.used.map((u) => (
                   <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
@@ -358,10 +357,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   )
 }
 
-/**
- * The time where they are, while it isn't yours: where Dispatch guesses they are (`info.whereabouts`), or picked; it moves
- * on with the clock, says in its tooltip what says they are there, and picks their zone.
- */
+/** The person's local time when it differs from yours, in their picked zone or Dispatch's guess (`info.whereabouts`). Ticks with the clock; the tooltip gives the reason, and clicking picks their zone. */
 function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
   const { pick } = useZones()
   const [now, setNow] = useState(() => new Date())
@@ -392,9 +388,7 @@ function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
   )
 }
 
-/**
- * What the clock says in `zone` when it is `now` here: "16:40", "02:10 tomorrow"; null where it says what yours does.
- */
+/** The time in `zone` at `now`: "16:40", "02:10 tomorrow"; null when it matches the local time. */
 export function theirTime(zone: string, now: Date) {
   const there = wallOf(now, zone)
   const mine = wallOf(now)
@@ -404,17 +398,17 @@ export function theirTime(zone: string, now: Date) {
   return days > 0 ? t('{time} tomorrow', { time }) : days < 0 ? t('{time} yesterday', { time }) : time
 }
 
-/** How much mail there is with someone, and since when: all of it, or what has synced so far. */
+/** Message count with someone and since when; says "so far" while syncing. */
 function counted(count: number, from: string, syncing: boolean) {
   const parts = { n: <strong key="n">{count}</strong>, since: from }
   if (syncing) return count === 1 ? tx('{n} message since {since} so far', parts) : tx('{n} messages since {since} so far', parts)
   return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
 }
 
-/** A date kept on one line: "Oct 19" never split after "Oct". */
+/** Joins a date with non-breaking spaces so "Oct 19" doesn't wrap. */
 const together = (date: string) => date.replace(/ /g, '\u00a0')
 
-/** When mail with someone started: the month, and the year where it isn't this one. */
+/** Month (and year if not this year) when mail with someone started. */
 function since(iso: string) {
   const date = new Date(iso)
   return date.toLocaleDateString(locale(), date.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })

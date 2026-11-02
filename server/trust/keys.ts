@@ -9,18 +9,17 @@ import { addressesOf, unusable } from './smime.ts'
 import { t } from '../words.ts'
 
 /**
- * Other people's certificates and PGP keys, which mail to them is encrypted with.
+ * Other people's certificates and PGP keys, used to encrypt mail to them.
  *
- * Certificates come from signed mail whose signature held, and from the macOS Keychain, where Mail keeps those it has
- * seen. A PGP key comes from the Autocrypt header of mail from its address, or is looked up when the user asks: in the
- * Web Key Directory of the address's domain, then at keys.openpgp.org, which gives keys only for addresses that confirmed
- * them. The first key an address brings is kept: another in later mail is taken only once that one no longer works, as
- * mail can say it is from anyone; looking one up replaces it. The same goes for a key mail carries as a file, `.asc`.
- * A key the sender of mail encrypted to several says another of them has, in an Autocrypt-Gossip header, is kept only
- * where nothing better is known, and a key from that person's own mail replaces it.
+ * Certificates come from signed mail whose signature verified, and from the macOS Keychain (where Apple Mail keeps the
+ * ones it has seen). A PGP key comes from the Autocrypt header of mail from its address, or is looked up on request in
+ * the Web Key Directory of the address's domain and then at keys.openpgp.org, which only serves keys whose address was
+ * confirmed. The first key seen for an address is kept, since mail can claim any sender: a later one replaces it only
+ * once the kept one no longer works, while an explicit lookup always replaces it. The same applies to a key attached as
+ * `.asc`. A key that a sender of mail encrypted to several people reports for another recipient (Autocrypt-Gossip header)
+ * is kept only where nothing better is known, and a key from that person's own mail replaces it.
  *
- * Kept as { smime: { [address]: [base64 DER, the newest last] }, pgp: { [address]: { key: armoured, from: 'mail' |
- * 'attachment' | 'gossip' | 'directory' | 'keys.openpgp.org', at } } }.
+ * Stored as { smime: { [address]: [base64 DER, newest last] }, pgp: { [address]: { key: armored, from: KeyFrom, at } } }.
  */
 
 export type KeyFrom = 'mail' | 'attachment' | 'gossip' | 'directory' | 'keys.openpgp.org'
@@ -32,9 +31,7 @@ const savePeopleKeys = (keys: PeopleKeys) => writeData('keys.json', keys)
 
 const KEPT = 3
 
-/**
- * Keeps the certificate `der` (DER) of a signature that held, for each address it is for.
- */
+/** Stores the DER certificate of a verified signature for each address it covers (the newest KEPT per address). */
 export function learn(der: Buffer) {
   const keys = peopleKeys()
   const encoded = der.toString('base64')
@@ -49,19 +46,14 @@ export function learn(der: Buffer) {
   if (changed) savePeopleKeys({ ...keys, smime })
 }
 
-/**
- * Keeps the PGP key (armoured) mail from `address` carried, in an Autocrypt header or as a file (`from` 'attachment'),
- * unless one that works is kept already, but for one that came as gossip, which it replaces.
- */
+/** Stores the armored PGP key that mail from `address` carried (Autocrypt header, or an attached file with `from` 'attachment'). Keeps an existing working key, except one that came as gossip. */
 export async function learnKey(address: string, key: string, from: KeyFrom = 'mail') {
   const known = peopleKeys().pgp[address]
   if (known && known.from !== 'gossip' && (known.key === key || !(await unusableKey(known.key)))) return
   savePgp(address, key, from)
 }
 
-/**
- * Keeps the PGP key (armoured) that mail encrypted to several said `address` has, if there is none that works already.
- */
+/** Stores the armored PGP key reported for `address` in an Autocrypt-Gossip header, unless a working key is already kept. */
 export async function learnGossip(address: string, key: string) {
   const known = peopleKeys().pgp[address]
   if ((known && !(await unusableKey(known.key))) || (await unusableKey(key))) return
@@ -71,9 +63,7 @@ export async function learnGossip(address: string, key: string) {
 const KEY_FILE = /\.(asc|gpg|pgp)$/i
 const KEY_FILE_MAX = 256 * 1024
 
-/**
- * Keeps the PGP key that mail from `address` carries as a file, a .asc one, when it is for that address.
- */
+/** Stores a PGP key attached to mail from `address` (.asc/.gpg/.pgp) when the key is for that address. */
 export async function learnKeyFiles(address: string | undefined, attachments: import('mailparser').Attachment[] | undefined) {
   if (!address) return
   for (const file of attachments ?? []) {
@@ -89,41 +79,35 @@ function savePgp(address: string, key: string, from: KeyFrom) {
   savePeopleKeys({ ...keys, pgp: { ...keys.pgp, [address]: { key, from, at: new Date().toISOString() } } })
 }
 
-/** The PGP keys (armoured) kept for `address`, to check what it signs with. */
+/** The armored PGP keys kept for `address`, for verifying its signatures. */
 export const keysOf = (address: string) => ([peopleKeys().pgp[address]?.key].filter(Boolean) as string[])
 
 const pems = (text: string) => [...text.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/g)].map((m) => Buffer.from(m[1].replace(/\s/g, ''), 'base64'))
 
-// The Keychain's answers for a minute, as the composer asks again while recipients are typed.
-const fromKeychain: Map<string, { at: number; certificates: Buffer[] }> = new Map()
+// Keychain answers are cached for a minute because the composer asks repeatedly while recipients are typed.
+const keychainCache: Map<string, { at: number; certificates: Buffer[] }> = new Map()
 
-/**
- * The Keychain's certificates for `address`, which reading needs no permission for.
- */
+/** The Keychain's certificates for `address`. Reading certificates needs no permission prompt. */
 async function keychain(address: string): Promise<Buffer[]> {
   if (process.platform !== 'darwin') return []
-  const asked = fromKeychain.get(address)
-  if (asked && Date.now() - asked.at < 60_000) return asked.certificates
+  const cached = keychainCache.get(address)
+  if (cached && Date.now() - cached.at < 60_000) return cached.certificates
   const certificates = await promisify(execFile)('/usr/bin/security', ['find-certificate', '-a', '-p', '-e', address]).then(
     ({ stdout }) => pems(stdout),
-    // It exits with 44 when there are none.
+    // `security` exits with 44 when nothing matches.
     () => [],
   )
-  fromKeychain.set(address, { at: Date.now(), certificates })
+  keychainCache.set(address, { at: Date.now(), certificates })
   return certificates
 }
 
-/**
- * What to encrypt to an address with, a certificate (DER) or a key (armoured); else why there is none, null where none is known.
- */
+/** What to encrypt to an address with: a certificate (DER) or an armored key; else `problem` says why there is none (null when nothing is known about the address). */
 type Reach = { problem?: string | null; certificate?: Buffer; key?: string }
 type Found = Reach & { address: string }
 type Way = { method: 'smime' | 'pgp'; noun: string; find: (address: string) => Promise<Reach>; pick: (f: Found) => Buffer | string | undefined }
 type Tried = Way & { found: Found[]; missing: Found[] }
 
-/**
- * The certificate to encrypt to `address` with, the one valid longest of those known; else why there is none.
- */
+/** The usable certificate for `address` that expires last; else why there is none. */
 export async function certificateFor(address: string): Promise<Reach> {
   const known = (peopleKeys().smime[address] ?? []).map((c) => Buffer.from(c, 'base64'))
   const all = [...known, ...(await keychain(address))].filter((der) => addressesOf(der).includes(address))
@@ -133,9 +117,7 @@ export async function certificateFor(address: string): Promise<Reach> {
   return { certificate: usable.sort((a, b) => Date.parse(new X509Certificate(a).validTo) - Date.parse(new X509Certificate(b).validTo)).at(-1) }
 }
 
-/**
- * The PGP key to encrypt to `address` with; else why there is none.
- */
+/** The kept PGP key for `address`; else why there is none. */
 async function keyFor(address: string): Promise<Reach> {
   const known = peopleKeys().pgp[address]
   if (!known) return { problem: null }
@@ -146,11 +128,11 @@ async function keyFor(address: string): Promise<Reach> {
 const listed = (items: string[]) => (items.length < 2 ? items.join('') : t('{list} and {last}', { list: items.slice(0, -1).join(', '), last: items.at(-1) }))
 
 /**
- * How mail to `addresses` can be encrypted, with S/MIME, PGP or either, as the account has a certificate, a key or both:
- * { method, keys (DER certificates or armoured keys), found: [{ address, key }] the same by address, missing: addresses
- * it can't be for, problem: why, in a sentence }.
- * The way that reaches them all is taken, S/MIME first; where none does, the one that reaches most, and `problem` says
- * who it misses.
+ * How mail to `addresses` can be encrypted, with S/MIME and/or PGP depending on what the account has.
+ * Returns { method, keys (DER certificates or armored keys), found: [{ address, key }], missing: addresses without a
+ * key, problem: a sentence saying why }.
+ * Picks the method that reaches everyone, preferring S/MIME; if none does, the one that reaches most, and `problem`
+ * names who it misses.
  */
 export async function encryptionTo(addresses: string[], { smime = true, pgp = false } = {}) {
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))]
@@ -163,18 +145,16 @@ export async function encryptionTo(addresses: string[], { smime = true, pgp = fa
       return { ...way, found: found.filter(way.pick), missing: found.filter((f) => !way.pick(f)) }
     }),
   )
-  const best = tried.find((t) => !t.missing.length) ?? [...tried].sort((a, b) => a.missing.length - b.missing.length)[0]
+  const best = tried.find((way) => !way.missing.length) ?? [...tried].sort((a, b) => a.missing.length - b.missing.length)[0]
   if (!best) return { method: null, keys: [], found: [], missing: unique, problem: t('There is no certificate or PGP key to encrypt with.') }
   if (best.missing.length) log.info('keys: cannot encrypt', { method: best.method, recipients: unique.length, missing: best.missing.length })
   return { method: best.method, keys: best.found.map(best.pick), found: best.found.map((f) => ({ address: f.address, key: best.pick(f) })), missing: best.missing.map((m) => m.address), problem: problemOf(best, tried) }
 }
 
-/**
- * Why mail can't be encrypted the way `best` would, to those it misses, in sentences; null when it misses nobody.
- */
+/** Sentences saying why `best` can't encrypt to the addresses it misses; null when it misses nobody. */
 function problemOf(best: Tried, tried: Tried[]) {
   if (!best.missing.length) return null
-  const reachedOtherwise = (address: string) => tried.some((t) => t !== best && t.found.some((f) => f.address === address))
+  const reachedOtherwise = (address: string) => tried.some((way) => way !== best && way.found.some((f) => f.address === address))
   const unknown = best.missing.filter((m) => !m.problem && !reachedOtherwise(m.address)).map((m) => m.address)
   const people = listed(unknown)
   const none =
@@ -210,18 +190,14 @@ function problemOf(best: Tried, tried: Tried[]) {
 
 const ZBASE32 = 'ybndrfg8ejkmcpqxot1uwisza345h769'
 
-/**
- * The z-base-32 of `bytes`, as Web Key Directories name keys by.
- */
+/** z-base-32 encoding of `bytes`, the form Web Key Directory uses for key file names. */
 function zbase32(bytes: Buffer) {
   let bits = ''
   for (const byte of bytes) bits += byte.toString(2).padStart(8, '0')
   return (bits.match(/.{1,5}/g) ?? []).map((chunk) => ZBASE32[parseInt(chunk.padEnd(5, '0'), 2)]).join('')
 }
 
-/**
- * The places a Web Key Directory may serve the key for `address` from: the advanced way, then the direct.
- */
+/** Web Key Directory URLs that may serve the key for `address`: the advanced method, then the direct one. */
 export function directoryUrls(address: string) {
   const [local, domain] = [address.slice(0, address.lastIndexOf('@')), address.slice(address.lastIndexOf('@') + 1).toLowerCase()]
   const hash = zbase32(createHash('sha1').update(local.toLowerCase()).digest())
@@ -229,9 +205,7 @@ export function directoryUrls(address: string) {
   return [`https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}/hu/${hash}${query}`, `https://${domain}/.well-known/openpgpkey/hu/${hash}${query}`]
 }
 
-/**
- * The place comes from an address in mail, so it may only be on the internet, and so may each place it sends on to.
- */
+/** Fetches `url`, following up to 5 redirects. The URL derives from an address in mail, so it and each redirect target must be public (`fetchPublic`). Returns the body, or null on failure. */
 async function fetched(url: string) {
   for (let hops = 0; hops < 5; hops++) {
     const response = await fetchPublic(url, { signal: AbortSignal.timeout(8000) }).catch(() => null)
@@ -245,9 +219,7 @@ async function fetched(url: string) {
   return null
 }
 
-/**
- * Looks for the PGP key of `address`, keeps it, and says whether there was one.
- */
+/** Looks up and stores the PGP key of `address`; returns whether one was found. */
 async function lookUp(address: string) {
   for (const url of directoryUrls(address)) {
     const bytes = await fetched(url)
@@ -260,9 +232,7 @@ async function lookUp(address: string) {
   return false
 }
 
-/**
- * Looks for the PGP keys of `addresses`, as the user asked, and says whose it found.
- */
+/** Looks up the PGP keys of `addresses` on the user's request; returns the addresses it found one for. */
 export async function lookUpKeys(addresses: string[]) {
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))].slice(0, 20)
   const found = await Promise.all(unique.map((a) => lookUp(a).catch(() => false)))

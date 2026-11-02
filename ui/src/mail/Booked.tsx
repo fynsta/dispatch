@@ -7,26 +7,26 @@ import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
 import { clock } from '../times'
 
-/** A day by the clock of the place it is at, an airport or a hotel, '2026-12-09', in local time so its weekday and date are that day's. */
+/** The date part of a booking time ('2026-12-09', the date at the airport or hotel) as local noon, so weekday and date are that day's. */
 export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)
 
-/** A time of a booking's, as the clock where it happens says it; '' for a day without one. */
+/** The clock time of a booking time, as shown where it happens; '' when it has only a day. */
 export const at = (time?: string) => (time && time.length > 10 ? clock(new Date(time)) : '')
 
-/** A booking's day, as "Fri, 13 Nov". */
+/** A booking's day, e.g. "Fri, 13 Nov". */
 export const dayIn = (time: string) => dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
 
-/** A booking's day in full, with its time where it has one, for what its event says: "Wed, 18 Nov 2026 15:00". */
+/** A booking's full day plus its time if any, for event descriptions: "Wed, 18 Nov 2026 15:00". */
 export const whenIn = (time: string) => [dayOf(time).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), at(time)].filter(Boolean).join(' ')
 
-/** What a booking's event says, as Google writes it in the events Gmail makes: a paragraph of lines each, those given. */
+/** A booking event's description, formatted like the events Gmail creates: paragraphs of lines, skipping empty ones. */
 export const said = (...paragraphs: (string | number | false | null | undefined)[][]) =>
   paragraphs
     .map((lines) => lines.filter((l) => l || l === 0).join('\n'))
     .filter(Boolean)
     .join('\n\n')
 
-/** One end of what a booking spans, or the one time it has: a small label over the day or time, and a line under them. */
+/** One end of a booking's span (or its single time): a small label over the day or time, with a line beneath. */
 export function End({ label, main, sub, out }: { label?: string; main: string; sub?: string; out?: boolean }) {
   return (
     <span className={out ? 'booked-end booked-out' : 'booked-end'}>
@@ -38,22 +38,21 @@ export function End({ label, main, sub, out }: { label?: string; main: string; s
 }
 
 type Actions = {
-  /** Where it is, for Directions. */
+  /** The place, for Directions. */
   address?: string
-  /** Its event in the user's calendars, for Show in calendar; else the event Add to calendar makes of it. */
+  /** Its existing calendar event, for Show in calendar; without one, Add to calendar creates it from `draft`. */
   event?: BookedEvent
   draft?: () => Partial<EventDraft>
-  /** Until when Gmail may still put it in the calendar itself (Message's gmailAdds). */
+  /** Until when Gmail may still add it to the calendar itself (Message's gmailAdds). */
   gmailAdds?: string
   onShowEvent?: (start: string, id: string) => void
   onAddEvent?: (draft: Partial<EventDraft>) => void
 }
 
 /**
- * A booking, as a card shows each: what it is and where at the top (`title`, `sub`), `children` in a row under them (its
- * days or times, with what is between them), the mail that says what became of it (`told`), and at the foot its details,
- * as its booking's number, with Directions, and Show in calendar where Gmail put it there or else Add to calendar. One
- * called off says so (`cancelled`, in words) and offers no Add to calendar.
+ * A booking card: `title` and `sub` at the top, `children` in a row below (its days or times and what lies between),
+ * `told` for the mail that changed it, and a foot with `details` (such as the booking number), Directions, and Show in
+ * calendar (if the event exists) or Add to calendar. A cancelled booking shows the `cancelled` text and no Add to calendar.
  */
 export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
   const shown = event && onShowEvent ? event : null
@@ -92,7 +91,7 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
   )
 }
 
-/** The mail that says what became of a booking, under what it says of it (`label`, "Cancelled since"), which opens it. */
+/** A link to the mail that changed a booking (`label`, e.g. "Cancelled since"); clicking opens that mail. */
 export const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
   <div className="booked-mail">
     <span>{label}</span>
@@ -100,13 +99,10 @@ export const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskM
   </div>
 )
 
-/** What is between a booking's ends, on a line from one to the other: "1 night", "3 h 16". */
+/** The text on the line between a booking's two ends: "1 night", "3 h 16". */
 export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
 
-/**
- * Add to calendar, which asks first while Gmail may still put it in the calendar itself (`gmailAdds`), as adding it then
- * may add it twice.
- */
+/** Add to calendar; asks for confirmation while Gmail may still add the event itself (`gmailAdds`), since it could be duplicated. */
 export function AddToCalendar({ label = t('Add to calendar'), gmailAdds, onAdd }: { label?: string; gmailAdds?: string; onAdd: () => void }) {
   const [asking, setAsking] = useState(false)
   return (

@@ -8,10 +8,9 @@ import { hereZone, instantIn, wallOf } from './calendar'
 import { useGuestClocks } from './GuestClocks'
 
 /**
- * Proposing another time for an invitation, on its card: the day and the times picked as the event editor picks them, at
- * the first free time to begin with, and the other free times to take; the organizer's time then, after it, where they are
- * in another zone; a note to the organizer; Cancel and Propose. ↵ in
- * the note proposes, Esc closes.
+ * Form on an invitation card to propose another time: day and time pickers like the editor's, starting at the first free
+ * time with the other free times offered; the organizer's local time when they are in another zone; a note to the
+ * organizer; Cancel and Propose. ↵ in the note proposes, Esc closes.
  */
 export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onPropose: (time: Span, comment: string) => Promise<unknown>; onClose: () => void }) {
   const [time, setTime] = useState<Span>({ start: invite.start, end: invite.end! })
@@ -39,7 +38,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
     }
   }, [invite.uid, invite.start, invite.end])
 
-  // Moving the start moves the end with it, as in the editor; the end is the same day's.
+  // Moving the start keeps the length (as in the editor); the end stays on the start's day.
   function setStart(date: string, at: string) {
     const from = instantIn(date, at)
     setTime({ start: from.toISOString(), end: new Date(from.getTime() + Date.parse(time.end) - Date.parse(time.start)).toISOString() })

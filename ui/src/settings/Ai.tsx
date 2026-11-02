@@ -5,7 +5,7 @@ import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { Hint, Switch } from '../components/Controls'
 
-/** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
+/** Each provider's display name, the page where API keys are created (`keys`), and the key prefix (`looks`) shown as placeholder. */
 const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {
   anthropic: { name: 'Anthropic', keys: 'https://console.anthropic.com/settings/keys', looks: 'sk-ant-…' },
   openai: { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' },
@@ -28,10 +28,10 @@ export const OFF: AiState = {
 }
 
 /**
- * Settings → AI: on or off, at the top for all to see; the provider, as tabs over its own settings: the address of another
- * server, the key, which only ever shows by its last four characters, and the models; how the user writes, which accounts'
- * mail may be sent, and what the month's use has come to. Each change is saved as it is made, through PUT /api/ai, and
- * `onChange` hears the state the server then has. `onTour` takes the tour of what AI does, offered until it is taken once.
+ * Settings → AI: the on/off switch, then provider tabs, each with its own settings (server address for `other`, the
+ * key, shown only as its last four characters, and the models), plus the user's writing style, which accounts' mail
+ * may be sent, and this month's usage. Each change is saved immediately with PUT /api/ai and `onChange` receives the
+ * server's resulting state. `onTour` starts the AI tour, which is offered until it has been taken once.
  */
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [key, setKey] = useState('')
@@ -61,15 +61,15 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     setReplacing(false)
   }
 
-  // Another provider has other models, and its own key to check.
+  // A different provider has different models and its own key to check.
   useEffect(() => {
     setCatalog(null)
     setChecked(null)
     setReplacing(false)
   }, [state.provider])
 
-  // The models to pick from, listed as soon as the provider can be asked, which shows that the key works or says why
-  // not, and picks the first if none is; asking for the list sends no mail.
+  // Lists the provider's models as soon as it can be queried, which also verifies the key (or shows why it fails),
+  // and selects the first model if none is set. Listing models sends no mail.
   useEffect(() => {
     if (!reachable) return
     let current = true
@@ -89,17 +89,17 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
   }, [reachable, state.provider, state.key, state.url])
 
   const onKeyField = (e: KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), saveKey())
-  // What a family stands for, as the server last said, which each change brings; else as the list says.
+  // The model a family name currently stands for: the server's answer after each change, else looked up in the catalog.
   const resolvedOf = (value: string | null, which: 'model' | 'quick') =>
     state.resolved[which] ?? catalog?.families.find((f) => f.name.toLowerCase() === value?.trim().toLowerCase())?.id ?? null
   const order = Object.keys(PROVIDERS) as AiProvider[]
 
-  // ← and → go from tab to tab, as tabs do.
+  // ← and → move between tabs.
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    const at = state.provider ? order.indexOf(state.provider) : -1
-    const next = order[(at + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]
+    const currentIndex = state.provider ? order.indexOf(state.provider) : -1
+    const next = order[(currentIndex + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length]
     save({ provider: next })
     document.getElementById(`${tabs}-${next}`)?.focus()
   }
@@ -255,7 +255,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
 
 type ModelOption = { value: string; note?: string }
 
-/** What may be picked for what is typed: the families first, each with what it stands for now, then the models. */
+/** Suggestions matching the typed text: model families first (with the model each stands for), then individual models. */
 function optionsFor(catalog: AiCatalog | null, typed: string): ModelOption[] {
   if (!catalog) return []
   const words = typed.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
@@ -267,9 +267,9 @@ function optionsFor(catalog: AiCatalog | null, typed: string): ModelOption[] {
 }
 
 /**
- * A model's field, which takes a family as people say it, "Opus", standing for the newest there is, or a model's ID. What
- * is typed is completed from what the provider lists, below the field, and ▾ lists all of it; ↑ and ↓ pick, ↵ or a click
- * takes one. It is saved as it is taken, or as the field is left.
+ * A model field that accepts a family name ("Opus", meaning the newest of it) or a model ID. Typing shows matching
+ * suggestions from the provider's list below the field; ▾ lists all of them; ↑/↓ move, ↵ or a click picks. Saved
+ * when a suggestion is picked or the field loses focus.
  */
 function ModelField({
   label,
@@ -285,7 +285,7 @@ function ModelField({
   value: string
   placeholder: string
   catalog: AiCatalog | null
-  /** The model a family stands for now. */
+  /** The model the typed family currently stands for. */
   resolved: string | null
   onSave: (value: string) => void
   after?: ReactNode
@@ -293,7 +293,7 @@ function ModelField({
 }) {
   const [text, setText] = useState(value)
   const [open, setOpen] = useState<'typed' | 'all' | null>(null)
-  const [at, setAt] = useState(-1)
+  const [active, setActive] = useState(-1)
   const field = useRef<HTMLInputElement>(null)
   const saved = useRef(value)
   const id = useId()
@@ -303,11 +303,11 @@ function ModelField({
   }, [value])
 
   const options = open ? optionsFor(catalog, open === 'all' ? '' : text) : []
-  const picked = options[at]
+  const picked = options[active]
 
   function take(next: string) {
     setOpen(null)
-    setAt(-1)
+    setActive(-1)
     setText(next)
     if (next.trim() === saved.current) return
     saved.current = next.trim()
@@ -317,9 +317,9 @@ function ModelField({
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (!open) return void (setOpen(text.trim() ? 'typed' : 'all'), setAt(0))
+      if (!open) return void (setOpen(text.trim() ? 'typed' : 'all'), setActive(0))
       const by = e.key === 'ArrowDown' ? 1 : -1
-      setAt((i) => (i + by + options.length) % Math.max(options.length, 1))
+      setActive((i) => (i + by + options.length) % Math.max(options.length, 1))
     } else if (e.key === 'Enter') {
       e.preventDefault()
       take(picked ? picked.value : text)
@@ -327,7 +327,7 @@ function ModelField({
       // Closes the list, not Settings.
       e.stopPropagation()
       setOpen(null)
-      setAt(-1)
+      setActive(-1)
     }
   }
 
@@ -343,12 +343,12 @@ function ModelField({
             aria-expanded={options.length > 0}
             aria-controls={`${id}-list`}
             aria-autocomplete="list"
-            aria-activedescendant={picked ? `${id}-${at}` : undefined}
+            aria-activedescendant={picked ? `${id}-${active}` : undefined}
             value={text}
             placeholder={placeholder}
             spellCheck={false}
             autoComplete="off"
-            onChange={(e) => (setText(e.target.value), setOpen('typed'), setAt(-1))}
+            onChange={(e) => (setText(e.target.value), setOpen('typed'), setActive(-1))}
             onKeyDown={onKeyDown}
             onBlur={() => take(text)}
           />
@@ -359,9 +359,9 @@ function ModelField({
             aria-label={t('All models')}
             title={t('All models')}
             disabled={!catalog}
-            // Keeps the focus in the field, which a click would take.
+            // Keeps focus in the field instead of moving it to the button.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => (setOpen((o) => (o === 'all' ? null : 'all')), setAt(-1), field.current?.focus())}
+            onClick={() => (setOpen((o) => (o === 'all' ? null : 'all')), setActive(-1), field.current?.focus())}
           >
             <ChevronDown size={14} />
           </button>
@@ -372,11 +372,11 @@ function ModelField({
                   key={o.value}
                   id={`${id}-${i}`}
                   role="option"
-                  aria-selected={i === at}
+                  aria-selected={i === active}
                   className="suggestion"
-                  data-selected={i === at || undefined}
+                  data-selected={i === active || undefined}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setAt(i)}
+                  onMouseEnter={() => setActive(i)}
                   onClick={() => take(o.value)}
                 >
                   <span>{o.value}</span>
@@ -394,11 +394,11 @@ function ModelField({
   )
 }
 
-/** Dollars as the language writes them; an amount below a cent to two figures, as a few requests come to. */
+/** Formats dollars for the locale; amounts below one cent get two significant digits. */
 const dollars = (amount: number) =>
   new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', ...(amount > 0 && amount < 0.01 && { maximumSignificantDigits: 2 }) }).format(amount)
 
-/** The month's use: what it comes to at list prices, the tokens, and the same for each model. */
+/** This month's usage: cost at list prices and token counts, in total and per model. */
 function Usage({ usage }: { usage: AiState['usage'] }) {
   if (!usage.input && !usage.output) return <p className="setting-status">{t('Nothing asked yet.')}</p>
   const tokens = (n: number) => n.toLocaleString(locale())

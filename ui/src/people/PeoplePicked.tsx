@@ -4,10 +4,10 @@ import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
 import { shown as keyShown, useKey } from '../keys'
 
-// The people listed by name; the rest are counted.
+// People listed by name; any more are only counted.
 const LISTED = 12
 
-/** People's panel while several people are picked: who they are, and what can be done with all of them at once. */
+/** People panel while several people are selected: lists them and offers actions for all at once. */
 export function PeoplePicked({ people, onWrite, onAddToGroup, onNewGroup, onSearch, onClear }: {
   people: Person[]
   onWrite: () => void

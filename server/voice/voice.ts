@@ -11,44 +11,36 @@ import * as whisper from './whisper.ts'
 import { t } from '../words.ts'
 
 /*
- * Dictation: what the page hears from the microphone, as 16 kHz mono PCM, turned into text by one of three engines, behind
- * one interface:
- *   apple     Apple's recognition on the Mac, through native/speech's helper: SpeechAnalyzer from macOS 26, before it
- *             SFSpeechRecognizer on the Mac alone. Words come as they are heard, `volatile`, then `final`.
- *   whisper   whisper.cpp's server on this computer (whisper.js), phrase by phrase, with the phrase so far heard again
- *             while it goes on, as `volatile`.
- *   provider  a speech provider with the user's key (speech.js), phrase by phrase; the voice goes there, and only while
- *             dictating.
- * Settings → Writing keeps { on, languages: [two of 'en', 'de'], engine, model (Whisper's), provider, providerModel, url,
- * tidy: 'ask' | 'always', commands, usage: { 'YYYY-MM': seconds sent to a provider } } as `voice`. Audio is never
- * written to disk, and the log names the engine, the language and how long it heard, never what was said. VOICE.md has the
- * design.
+ * Dictation: turns microphone audio from the page (16 kHz mono PCM) into text with one of three engines behind one
+ * interface:
+ *   apple     Apple's recognition on the Mac through native/speech's helper: SpeechAnalyzer from macOS 26, otherwise
+ *             SFSpeechRecognizer (Mac only). Words arrive as heard (`volatile`), then `final`.
+ *   whisper   whisper.cpp's server on this computer (whisper.ts), phrase by phrase, re-transcribing the phrase so far
+ *             while it continues, as `volatile`.
+ *   provider  a speech provider with the user's key (speech.ts), phrase by phrase; audio goes there only while dictating.
+ * Settings → Writing stores { on, languages: [two of 'en', 'de'], engine, model (Whisper's), provider, providerModel, url,
+ * tidy: 'ask' | 'always', commands, usage: { 'YYYY-MM': seconds sent to a provider } } as `voice`. Audio is never written
+ * to disk; the log records the engine, language and duration, never what was said. VOICE.md has the design.
  */
 
 export type VoiceLanguage = import('../api/voice.js').VoiceLanguage
 export type VoiceState = import('../api/voice.js').VoiceState
-/**
- * Dictation as Settings keeps it.
- */
+/** Dictation settings as stored. */
 export type VoiceConfig = Partial<Pick<VoiceState, 'on' | 'languages' | 'engine' | 'model' | 'provider' | 'providerModel' | 'tidy' | 'commands'>> & { url?: string; usage?: Record<string, number> }
-/**
- * What the helper says, a line of JSON: what it hears as `Heard` has it, or its status, or how far a download has come.
- */
+/** One JSON line from the helper: what it heard (like `Heard`), its status, or download progress. */
 export type HelperLine = import('../api/voice.js').Heard & { authorized?: string; locales?: Record<string, import('../api/voice.js').ModelStatus>; engine?: 'analyzer' | 'recognizer'; progress?: number }
-/**
- * What the helper says of Apple's recognition: whether it may be used, each language's model, and which recognizer.
- */
+/** The helper's report on Apple's recognition: whether it may be used, each language's model status, and which recognizer. */
 export type AppleStatus = { authorized: string; locales?: Record<string, import('../api/voice.js').ModelStatus>; engine: 'analyzer' | 'recognizer' }
 export type Say = (line: import('../api/voice.js').Heard) => void
 
-// Null-prototyped: a language comes from a request, and "constructor" is none.
+// Null-prototype object: the language comes from a request, and "constructor" must not match.
 const LOCALES: Record<string, string> = Object.assign(Object.create(null), { en: 'en-US', de: 'de-DE' })
 const month = () => new Date().toISOString().slice(0, 7)
 const config = (): VoiceConfig => settings().voice ?? {}
 
 /**
- * Where the helper for Apple's recognition is: DISPATCH_SPEECH_HELPER names it ('none' for none, as tests have); else
- * the one packaged with Dispatch, or native/speech/build/ in the repository. Only on a Mac; null without one.
+ * Locates the helper for Apple's recognition: DISPATCH_SPEECH_HELPER gives its path ('none' for none, as tests do);
+ * otherwise the one packaged with Dispatch, or native/speech/build/ in the repository. Mac only; null if not found.
  */
 export function helper() {
   const given = process.env.DISPATCH_SPEECH_HELPER
@@ -59,9 +51,7 @@ export function helper() {
   return [packaged, repository].find((path) => path && existsSync(path)) ?? null
 }
 
-/**
- * Runs the helper with `args`, giving each line of JSON it says to `onLine`, and what it ends with.
- */
+/** Runs the helper with `args`, passing each JSON line it prints to `onLine`; `done` resolves to its last line. */
 function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { input, signal }: { input?: boolean; signal?: AbortSignal } = {}) {
   const child = spawn((helper() as string), args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
   signal?.addEventListener('abort', () => child.kill())
@@ -72,30 +62,30 @@ function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { in
     buffer += chunk
     const lines = buffer.split('\n')
     buffer = lines.pop() ?? ''
-    for (const line of lines.filter((l) => l.trim())) {
+    for (const line of lines.filter((text) => text.trim())) {
       try {
         const parsed = (JSON.parse(line) as HelperLine)
         last = parsed
         onLine(parsed)
       } catch {
-        // Not a line of the helper's own.
+        // Not one of the helper's JSON lines.
       }
     }
   })
-  let said = ''
-  stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)))
+  let stderrTail = ''
+  stderr.on('data', (chunk) => (stderrTail = (stderrTail + chunk).slice(-2000)))
   const done: Promise<HelperLine | null> = new Promise((resolve, reject) => {
     child.once('error', (error) => reject(new Error(t('Speech recognition couldn’t start: {error}', { error: error.message }))))
-    child.once('exit', (code) => (code && !signal?.aborted && !last?.error ? (log.warn('voice: the helper stopped', { code, said }), reject(new Error(t('Dictation stopped.')))) : resolve(last)))
+    child.once('exit', (code) => (code && !signal?.aborted && !last?.error ? (log.warn('voice: the helper stopped', { code, said: stderrTail }), reject(new Error(t('Dictation stopped.')))) : resolve(last)))
   })
   done.catch(() => {})
   return { child, done }
 }
 
-// What the helper last said of Apple's recognition: whether it may be used, and each language's model.
+// The helper's last report on Apple's recognition: whether it may be used and each language's model.
 let apple: AppleStatus | null = null
 
-/** Asks the helper whether Apple's recognition may be used, and which languages' models are on this Mac. */
+/** Asks the helper whether Apple's recognition may be used and which languages' models are on this Mac. */
 export async function appleStatus() {
   if (!helper()) return (apple = null)
   try {
@@ -107,28 +97,26 @@ export async function appleStatus() {
   return apple
 }
 
-/** The engine used: the one picked, or Apple's on a Mac that has its helper; null where the user must pick one. */
-function engineOf(c = config()) {
-  if (c.engine === 'apple' && helper()) return 'apple'
-  if (c.engine === 'whisper' || c.engine === 'provider') return c.engine
+/** The engine in use: the one picked, or Apple's on a Mac with its helper; null when the user must pick one. */
+function engineOf(voice = config()) {
+  if (voice.engine === 'apple' && helper()) return 'apple'
+  if (voice.engine === 'whisper' || voice.engine === 'provider') return voice.engine
   return helper() ? 'apple' : null
 }
 
-const languagesOf = (c: VoiceConfig): VoiceLanguage[] => (Array.isArray(c.languages) && c.languages.length ? c.languages.filter((l) => LOCALES[l]).slice(0, 2) : ['en', 'de'])
-const providerOf = (c: VoiceConfig) => ({ provider: c.provider, url: c.url, model: c.providerModel || speech.known(c.provider)?.model })
+const languagesOf = (voice: VoiceConfig): VoiceLanguage[] => (Array.isArray(voice.languages) && voice.languages.length ? voice.languages.filter((language) => LOCALES[language]).slice(0, 2) : ['en', 'de'])
+const providerOf = (voice: VoiceConfig) => ({ provider: voice.provider, url: voice.url, model: voice.providerModel || speech.known(voice.provider)?.model })
 
 /** What stands between the user and dictating, or null: 'choice' (no engine yet), 'download', 'provider', 'helper'. */
-function needs(c = config()) {
-  const engine = engineOf(c)
+function needs(voice = config()) {
+  const engine = engineOf(voice)
   if (!engine) return 'choice'
-  if (engine === 'whisper') return !whisper.program() ? 'helper' : whisper.has(c.model === 'small' ? 'small' : 'turbo') ? null : 'download'
-  if (engine === 'provider') return speech.readiness(providerOf(c)) ? 'provider' : null
+  if (engine === 'whisper') return !whisper.program() ? 'helper' : whisper.has(voice.model === 'small' ? 'small' : 'turbo') ? null : 'download'
+  if (engine === 'provider') return speech.readiness(providerOf(voice)) ? 'provider' : null
   return null
 }
 
-/**
- * What Settings → Writing shows of dictation, and what the composer needs to know: never the key, only its end.
- */
+/** Dictation state for Settings → Writing and the composer. The key is never included, only its last four characters. */
 export function state(): import('../api/voice.js').VoiceState {
   const c = config()
   const key = c.provider ? speech.keyOf(c.provider) : null
@@ -156,16 +144,14 @@ export function state(): import('../api/voice.js').VoiceState {
   }
 }
 
-/**
- * Changes Settings → Writing → Dictation. `key` is kept for the provider picked, or, empty, removed.
- */
+/** Applies changes to Settings → Writing → Dictation. `key` is stored for the chosen provider, or removed when empty. */
 export function change({ key, ...changes }: import('../api/voice.js').VoiceChanges) {
   const next = { ...config() }
   for (const field of (['on', 'commands'] as const)) if (typeof changes[field] === 'boolean') next[field] = changes[field]
   if (changes.engine === 'apple' || changes.engine === 'whisper' || changes.engine === 'provider') next.engine = changes.engine
   if (changes.model === 'turbo' || changes.model === 'small') next.model = changes.model
   if (changes.tidy === 'ask' || changes.tidy === 'always') next.tidy = changes.tidy
-  if (Array.isArray(changes.languages)) next.languages = [...new Set(changes.languages.filter((l) => LOCALES[l]))].slice(0, 2)
+  if (Array.isArray(changes.languages)) next.languages = [...new Set(changes.languages.filter((language) => LOCALES[language]))].slice(0, 2)
   if (changes.provider !== undefined && changes.provider !== next.provider) {
     if (!changes.provider || !speech.known(changes.provider)) throw new Error(t('Dispatch doesn’t know that speech provider.'))
     next.provider = changes.provider
@@ -181,12 +167,10 @@ export function change({ key, ...changes }: import('../api/voice.js').VoiceChang
   return state()
 }
 
-/** The models the speech provider's key may use, which shows that it works. */
+/** The models the speech provider's key can use (which shows it works). */
 export const providerModels = () => speech.models(providerOf(config()))
 
-/**
- * Downloads Whisper's model, or Apple's for a language, telling `onProgress(fraction)`.
- */
+/** Downloads Whisper's model, or Apple's for a language, reporting `onProgress(fraction)`. */
 export async function download({ model, language }: { model?: 'turbo' | 'small'; language?: import('../api/voice.js').VoiceLanguage }, onProgress: (fraction: number) => void, signal?: AbortSignal) {
   if (model) return whisper.download(model, (done, total) => onProgress(done / total), signal)
   if (!helper() || !language || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
@@ -195,7 +179,7 @@ export async function download({ model, language }: { model?: 'turbo' | 'small';
   await appleStatus()
 }
 
-/** Asks macOS once whether Dispatch may recognise speech, which shows its question the first time. */
+/** Asks macOS whether Dispatch may recognise speech; macOS shows its prompt only the first time. */
 export async function authorize() {
   if (!helper()) return null
   const last = await run(['authorize']).done
@@ -203,9 +187,9 @@ export async function authorize() {
   return last?.authorized ?? null
 }
 
-// The engines, each opened with { language, prompt, say } and giving { write(pcm), end(), abort() }; `say` takes the lines
-// the page is sent: { volatile }, { final }, { notice }, { error }. One that can stop by itself, as the helper does when it
-// can't go on, gives `closed`, which ends the session then.
+// The engines: each is opened with { language, prompt, say } and returns { write(pcm), end(), abort() }; `say` takes the
+// lines sent to the page: { volatile }, { final }, { notice }, { error }. An engine that can stop on its own (the helper
+// when it can't continue) also returns `closed`, which ends the session when it settles.
 
 export type Engine = { write: (pcm: Uint8Array) => unknown; end: () => Promise<unknown>; abort: () => void; closed?: Promise<unknown> }
 export type Opening = { language: VoiceLanguage; prompt: string; say: Say; c: VoiceConfig; counted: (audio: Buffer) => void }
@@ -234,15 +218,15 @@ const ENGINES: Record<import('../api/voice.js').VoiceEngine, (opening: Opening) 
   },
 
   provider({ language, prompt, say, c, counted }) {
-    const p = providerOf(c)
-    return phrased({ say, partials: false, hear: (audio, signal) => (counted(audio), speech.transcribe(p, audio, { language, prompt, signal })) })
+    const chosen = providerOf(c)
+    return phrased({ say, partials: false, hear: (audio, signal) => (counted(audio), speech.transcribe(chosen, audio, { language, prompt, signal })) })
   },
 }
 
 /**
- * An engine that hears phrases: each, as it ends, goes to `hear(wav)`, and what it says comes out `final`, in the order
- * said, however the answers come back. With `partials`, the phrase so far is heard again while it goes on, and shown
- * `volatile`, one at a time. An engine that falls far behind says so once, `notice: 'slow'`.
+ * An engine built on phrases: each phrase, when it ends, goes to `hear(wav)` and the text is emitted as `final` in
+ * spoken order however the answers arrive. With `partials`, the phrase so far is re-transcribed while it continues
+ * (one request at a time) and shown as `volatile`. An engine that falls far behind says so once with `notice: 'slow'`.
  */
 function phrased({ say, hear, partials }: { say: Say; hear: (audio: Buffer, signal: AbortSignal, partial?: boolean) => Promise<string>; partials: boolean }): Engine {
   const stop = new AbortController()
@@ -265,7 +249,7 @@ function phrased({ say, hear, partials }: { say: Say; hear: (audio: Buffer, sign
         else if (partials) say({ volatile: '' })
       } catch (error) {
         if (stop.signal.aborted || failed) return
-        // Words already final stay; the first error says why, and the rest wait for the next phrase.
+        // Words already final stay; report the first error and suppress further ones for three seconds.
         failed = true
         say({ error: (error as Error).message })
         setTimeout(() => (failed = false), 3000)
@@ -305,10 +289,10 @@ export type Session = { ended: Promise<Stopped>; write: (pcm: Uint8Array) => unk
 const sessions: Map<string, Session> = new Map()
 
 /**
- * Starts dictating, in `language` (one of the two set), with `names` from the conversation as words to expect, telling
- * `say` each line for the page: the session's ID, its engine and language, and the session, to
- * `write(pcm)` to, `end()` (what was said is still heard) or `abort()`; `ended` says why it ended. Throws, in words, where
- * something must happen first, with what in `needs`.
+ * Starts dictating in `language` (one of the two configured), with `names` from the conversation as words to expect,
+ * sending each line for the page to `say`. Returns the session's id, engine, language and the session itself: call
+ * `write(pcm)` to feed audio, `end()` to stop (what was said is still transcribed) or `abort()`; `ended` resolves with
+ * the reason. Throws a readable error, with `needs` set, when something must happen first.
  */
 export function listen({ language, names = [] }: import('../api/voice.js').ListenRequest, say: Say) {
   const c = config()
@@ -320,7 +304,7 @@ export function listen({ language, names = [] }: import('../api/voice.js').Liste
   }
   const engine = (engineOf(c) as import('../api/voice.js').VoiceEngine)
   const spoken = language && LOCALES[language] ? language : languagesOf(c)[0]
-  // Apple's recognition hears a language only once its model is on this Mac for Dispatch: asked for as the microphone is.
+  // Apple's recognition can hear a language only once its model is installed on this Mac; that is requested like the microphone permission.
   const model = engine === 'apple' ? apple?.locales?.[LOCALES[spoken]] : undefined
   if (model && model !== 'installed') {
     const name = { en: t('English'), de: t('German') }[spoken]
@@ -367,12 +351,10 @@ export function listen({ language, names = [] }: import('../api/voice.js').Liste
     ended(reason)
   }
   sessions.set(id, session)
-  // An engine that stops by itself, having said why, ends the session, so the page doesn't go on listening to nothing.
+  // An engine that stops by itself (after reporting why) ends the session, so the page doesn't keep listening to nothing.
   opened.closed?.then(() => session.end('engine'))
   return { id, engine, language: spoken, session }
 }
 
-/**
- * The session `id`, while it listens.
- */
+/** The session `id` while it is listening. */
 export const sessionOf = (id: string) => sessions.get(id)

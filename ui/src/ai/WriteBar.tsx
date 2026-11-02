@@ -5,7 +5,7 @@ import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { phrase, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
 
-/** What Write with AI does, by what is in the draft: write it, write a reply, rewrite all of it, or rewrite what is selected. */
+/** What Write with AI does, chosen from the draft's state: write new text, write a reply, rewrite everything, or rewrite the selection. */
 export type WriteMode = 'new' | 'reply' | 'rewrite' | 'selection'
 
 const PROMPTS: Record<WriteMode, string> = {
@@ -15,31 +15,31 @@ const PROMPTS: Record<WriteMode, string> = {
   selection: phrase('How should the selection change? ↵ alone fixes spelling.'),
 }
 
-/** Quick instructions for a rewrite, on ⌘1 to ⌘4: sent to the model in English, shown in the language of the app. */
+/** Quick rewrite instructions on ⌘1 to ⌘4: sent to the model in English, shown in the app's language. */
 export const QUICK = [phrase('Shorter'), phrase('Longer'), phrase('Friendlier'), phrase('More formal')]
 
 /**
- * The line above the composer's text that takes what Write with AI should do: ↵ asks, ⌘1–⌘4 ask one of the quick
- * instructions for a rewrite, and Esc stops it while it writes, keeping what came, or else closes the line.
+ * The line above the composer text for Write with AI: ↵ submits the instruction, ⌘1–⌘4 submit a quick rewrite
+ * instruction, Esc stops a running request (keeping the text so far) or else closes the bar.
  */
 export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying = false }: { mode: WriteMode; running: boolean; error: string | null; onAsk: (instruction: string) => void; onClose: () => void; voice?: VoiceState; tidying?: boolean }) {
   const [instruction, setInstruction] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const rewriting = mode === 'rewrite' || mode === 'selection'
-  // ⌘D says the instruction; held, letting go asks.
-  const d = useSpokenLine({ voice, value: instruction, setValue: setInstruction, onAsk: (said) => !running && onAsk(said) })
+  // ⌘D dictates the instruction; releasing it after holding submits.
+  const dictation = useSpokenLine({ voice, value: instruction, setValue: setInstruction, onAsk: (said) => !running && onAsk(said) })
 
   useEffect(() => field.current?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
     const quick = rewriting && (e.metaKey || e.ctrlKey) ? QUICK[Number(e.key) - 1] : undefined
-    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
     else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)
     else if (quick && !running) onAsk(quick)
     else if (e.key === 'Escape') onClose()
-    // ⌘↵ and the composer's other keys still work from here.
+    // Other keys, such as ⌘↵, fall through to the composer.
     else return
     e.preventDefault()
     e.stopPropagation()
@@ -66,7 +66,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying 
         )
       )}
       {error && <span className="error small">{error}</span>}
-      <DictationStrip d={d} voice={voice} onVoice={() => {}} />
+      <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
     </div>
   )
 }

@@ -13,18 +13,19 @@ import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../words.ts'
 
-// Merge duplicate contacts: the same person saved twice, in one account or address book or in several. Copies in one
-// account or book are merged into one there and the others deleted, handing it their groups; the one left in each is
-// given everything all of them held (duplicates.ts) and a picture where it has none, and they are linked, to be kept in
-// sync from then on (links.ts), so no account loses a contact for another. Like the other changes to contacts (see COPY-FIRST.md) it shows at once, laid over what
-// the books have, and is done behind, but it waits a while first, as sending does, so that Undo only calls it off.
-// Contacts that can't be written (LDAP, birthdays, subscribed ones, a CardDAV book without an address book to write to)
-// are never listed, nor people the user said are different.
+// Merges duplicate contacts: the same person saved twice, in one account or address book or in several. Copies within
+// one account or book are merged into one and the others deleted, with their groups handed over. The survivor in each
+// place receives everything all copies held (duplicates.ts) plus a picture if it has none, and the survivors are linked
+// so links.ts keeps them in sync; no account loses a contact for another. Like other contact changes (see
+// COPY-FIRST.md) a merge shows immediately, laid over the books' data, and is written later; it waits first, like
+// sending, so Undo only has to call it off.
+// Contacts that can't be written (LDAP, birthdays, subscribed ones, a CardDAV book without a writable address book) are
+// never listed, nor are people the user marked as different.
 
-/** How long a merge waits, in milliseconds, for Undo. */
+/** How long a merge waits for Undo, in milliseconds. */
 export const HOLD = 10_000
 
-/** What waiting merges have done to the contacts as they were read: those they delete are gone, those they change have it all. */
+/** The contacts as they will be once waiting merges run: merged-away contacts are gone, survivors hold the merged data. */
 function laidOver(records: ContactRecord[]): ContactRecord[] {
   const merging = waitingOf('edit').filter((a) => a.merge)
   const gone = new Set(merging.flatMap((a) => (a.remove ?? []).map(recordId)))
@@ -39,10 +40,7 @@ function laidOver(records: ContactRecord[]): ContactRecord[] {
 const idOf = (ids: string[]) => ids.toSorted().join('\n')
 const groupId = (records: ContactRecord[]) => idOf(records.map((r) => r.id))
 
-/**
- * The saved contacts that are probably one person, as /api/contacts/duplicates lists them, each with where it is kept;
- * not those in sync already, nor those the user said are different people.
- */
+/** The groups of saved contacts that are probably one person (/api/contacts/duplicates), excluding those already in sync and those the user marked as different people. */
 export async function duplicates(): Promise<DuplicateGroup[]> {
   const own = new Set(listAccounts().map((a: Account) => a.email))
   const apart = new Set(settings().notDuplicates ?? [])
@@ -54,8 +52,8 @@ export async function duplicates(): Promise<DuplicateGroup[]> {
 }
 
 /**
- * Merges the contacts `others` with `keep`, all of one group `duplicates` lists, `keep` coming first where they differ.
- * Returns the merge's ID, which `undoMerge` takes back until it begins, `hold` milliseconds on.
+ * Merges the contacts `others` into `keep`, all from one group `duplicates` lists; `keep` wins where they differ.
+ * Returns the merge id, which `undoMerge` can cancel until the merge starts, `hold` milliseconds later.
  */
 export async function mergeContacts(keep: string, others: string[], hold = HOLD) {
   const ids = [keep, ...others]
@@ -69,13 +67,13 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
     await mayChange(stays.place, { addresses: merged.addresses, details: merged.details })
     for (const other of gone) await mayChange(other.place)
   }
-  // Read now, as the contact it is on may be deleted before another account is given it.
+  // Fetched now, because the contact holding the picture may be deleted before another account receives it.
   const lacking = plan.some((p) => !p.stays.photo)
   const from = chosen.find((r) => r.photo)
   const picture = lacking && from ? await contactPicture(from.place) : null
   const merge = randomUUID()
   const after = Date.now() + hold
-  // The copies left in several accounts are kept in sync from now on, unless Undo takes the merge back.
+  // Survivors in several accounts are linked, unless Undo cancels the merge.
   undone.set(merge, linksNow())
   const linkId = plan.length > 1 ? link(plan.map((p) => p.stays.place)) : undefined
   for (const { stays, gone } of plan) {
@@ -93,7 +91,7 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
       details: merged.details,
       remove: gone.map((r) => r.place),
       ...(picture && !stays.photo && { picture }),
-      // What it held as you merged, for a change made to it while the merge waits for Undo to stay.
+      // The survivor's content at merge time, so a change made to it while the merge waits isn't lost.
       was: contentOf(stays),
       at: new Date().toISOString(),
       after,
@@ -103,21 +101,18 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
   return { id: merge }
 }
 
-/** Calls a merge off that hasn't begun; it is too late once it has. */
+/** Cancels a merge that hasn't started; throws once it has. */
 export function undoMerge(id: string) {
   if (!callOff((a) => a.merge === id).length) throw new Error(t('That merge is done already.'))
-  const was = undone.get(id)
-  if (was) putBack(was)
+  const before = undone.get(id)
+  if (before) putBack(before)
   told()
 }
 
-// The links as they were before each merge, by its ID, for Undo to put back.
+// The links as they were before each merge, by merge id, for Undo to restore.
 const undone = new Map<string, Link[]>()
 
-/**
- * Stops keeping the saved contact with `address` in sync with its copies in other accounts: each stays as it is, and they
- * aren't offered as duplicates again while they stay so.
- */
+/** Stops syncing the saved contact with `address` with its copies in other accounts; they stay as they are and aren't offered as duplicates again. */
 export async function stopSyncing(address: string) {
   address = address.trim().toLowerCase()
   const linkedOnes = (await savedRecords()).filter((r) => r.addresses.includes(address) && linkedWith(r.id).length)
@@ -128,7 +123,7 @@ export async function stopSyncing(address: string) {
   told()
 }
 
-/** Remembers that the contacts of a group are different people, so it is no longer listed while they stay as they are. */
+/** Marks a duplicate group as different people, so it isn't listed again unless the contacts change. */
 export function differentPeople(id: string) {
   updateSettings({ notDuplicates: [...new Set([...(settings().notDuplicates ?? []), id])] })
   told()

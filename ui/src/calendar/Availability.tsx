@@ -8,12 +8,12 @@ import { Switch } from '../components/Controls'
 const DAYS = 14
 
 /**
- * Share availability, over the composer (see AVAILABILITY.md): the next two weeks, a day to a row, with what is busy drawn
- * in and the free times within the user's hours light; a length and the calendar to book into to pick, that of the account
- * the message goes from to begin with, else Settings → Booking's, and days to leave out by a click. ↵ makes a link for
- * this message on the server, for the people it goes to, and puts it in with `onInsert`; with *Also as text*, the next
- * free times beneath it. With `copying`, from the calendar, the link is for anyone and goes to the clipboard instead, and
- * `ownLink`, the user's booking link, can be copied in its place with `onCopyOwn`.
+ * Share-availability panel over the composer (see AVAILABILITY.md). Shows the next two weeks, one row per day, with busy
+ * times drawn and free times within the user's hours highlighted. The user picks a meeting length, the calendar to book
+ * into (defaults to the sending account's, else Settings → Booking's) and can click days out. ↵ creates a booking link
+ * on the server for this message's recipients and inserts it via `onInsert`; "Also as text" appends the next free times.
+ * With `copying` (from the calendar) the link is open to anyone and goes to the clipboard instead; `ownLink`, the user's
+ * booking link, can then be copied with `onCopyOwn`.
  */
 export function Availability({
   to,
@@ -71,7 +71,7 @@ export function Availability({
     })
   }, [])
 
-  // The hours the rows span: from the earliest any day opens to the latest any closes, or nine to five.
+  // Row hour range: earliest opening to latest closing across all days, else 9:00 to 17:00.
   const [from, until] = useMemo(() => {
     const ranges = Object.values(times?.hours ?? {}).flat()
     const minutes = (wall: string) => Number(wall.slice(0, 2)) * 60 + Number(wall.slice(3, 5))
@@ -97,12 +97,12 @@ export function Availability({
     setError(null)
     try {
       const link = await call('POST /api/booking/links', { length, days: offered.map((d) => d.key), to, calendar })
-      // Copied alone, the link is what goes wherever it is pasted; with the times, a line to go with them.
+      // A link copied on its own stays bare; with times it gets an intro line.
       const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
       if (asText) {
-        // The first free time of each of the first three days offered.
+        // First free slot of each of the first three offered days.
         const next = offered.slice(0, 3).map((d) => freeOn(d.key)[0])
-        lines.push('', ...next.map((x) => `- ${timeRange(x.start, x.end)}`))
+        lines.push('', ...next.map((slot) => `- ${timeRange(slot.start, slot.end)}`))
       }
       onInsert(lines.join('\n'), link)
     } catch (e) {
@@ -202,7 +202,7 @@ export function Availability({
   )
 }
 
-/** A meeting's time as the message says it: Tue 28 Oct, 10:00–11:00. */
+/** Formats a slot for the message text: "Tue 28 Oct, 10:00–11:00". */
 function timeRange(start: string, end: string) {
   const day = new Date(start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })

@@ -10,7 +10,7 @@ import { Hint, Switch } from '../components/Controls'
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
-/** A snippet's name is one word, typed after `;`. */
+/** Normalises snippets: a name is one word (typed after `;`), and empty snippets are dropped. */
 const cleaned = ({ signatures, snippets }: Writing): Writing => ({
   signatures,
   snippets: snippets
@@ -23,18 +23,18 @@ type Props = {
   settings: Settings
   templates: TemplateInfo[]
   onSave: (changes: Writing) => void
-  /** Spelling is turned on or off at once, not as the section closes. */
+  /** Applied immediately, not when the section closes. */
   onSpellcheck: (on: boolean) => void
   onNudges: (on: boolean) => void
-  /** The templates as they are after one is renamed or removed, which happens at once. */
+  /** Receives the updated templates after one is renamed or removed (applied immediately). */
   onTemplates: (templates: TemplateInfo[]) => void
-  /** Dictation's settings as the server has them after a change, which is saved at once. */
+  /** Receives the server's dictation settings after a change (saved immediately). */
   onVoice?: (voice: VoiceState) => void
 }
 
 /**
- * Whether the composer checks spelling, and dictation's settings, saved at once. Each account's signature and the snippets to type with `;`, in
- * Settings; saved as the section closes, however it closes. And the templates saved from the composer, to rename or remove.
+ * Settings → Writing: spellcheck and dictation (saved immediately), signatures and `;` snippets (saved when the section
+ * closes), and the templates saved from the composer, which can be renamed or removed.
  */
 export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onNudges, onTemplates, onVoice }: Props) {
   const [signatures, setSignatures] = useState(settings.signatures ?? {})
@@ -118,14 +118,14 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
   )
 }
 
-/** A template, renamed as its name field is left, and removed at once. */
+/** A template row: renamed when its name field loses focus, removed immediately. */
 function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemplates: (templates: TemplateInfo[]) => void }) {
   const [name, setName] = useState(template.name)
   const [error, setError] = useState('')
   useEffect(() => setName(template.name), [template.name])
   const files = template.attachments.filter((a) => !a.cid)
-  const change = (asked: Promise<TemplateInfo[]>) =>
-    asked
+  const change = (request: Promise<TemplateInfo[]>) =>
+    request
       .then((list) => (setError(''), onTemplates(list)))
       .catch((e) => setError((e as Error).message))
 

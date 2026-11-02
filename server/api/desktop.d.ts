@@ -1,16 +1,16 @@
-// The app around the server's routes (server/routes/desktop.js): its windows, what the system knows of Dispatch, Shortcuts' actions.
+// Desktop routes (server/routes/desktop.ts): windows, system integration and Shortcuts actions.
 import type { Updates } from '../events.js'
 import type { Draft } from './compose.js'
 import type { DraftReply } from './mail.js'
 import type { App as AppOf } from './routes.js'
 import type { Appearance } from './settings.js'
 
-/** A function's answer, which comes as a promise where the app runs the server in a process of its own (desktop/server.js). */
+/** A function's result; a promise when the app runs the server in its own process (desktop/server.ts). */
 type Answer<T> = T | Promise<T>
 
 /**
- * What only the app can do, as main.js hands it to startServer (see its comment there); each is missing where the app
- * can't, headless or on another system, and all of them in a browser or on a server of its own.
+ * What only the app can do, as main.ts hands it to startServer (see startServer's comment). Each ability is missing
+ * where the app can't do it (headless, another OS), and all are missing in a browser or on a standalone server.
  */
 export type Abilities = {
   quickLook?: (filename: string, content: Buffer) => unknown
@@ -20,12 +20,12 @@ export type Abilities = {
   theme?: (theme: Appearance['theme']) => unknown
   updates?: { state(): Answer<Updates>; check(options?: { manual?: boolean }): Promise<Updates>; install(): Answer<boolean>; start(): void; stop(): void } | null
   keys?: (changed: Record<string, string[]> | undefined) => unknown
-  // Whether the unread count shows in the menu bar (the tray, off the Mac), with its popover.
+  // Whether the unread count shows in the menu bar (the tray off the Mac), with its popover.
   menuBar?: (on: boolean) => unknown
   language?: (chosen: string | undefined) => unknown
   print?: (html: string, allowed: string[], title: string) => unknown
   pdf?: (html: string, allowed: string[]) => Promise<Buffer>
-  // A folder the user picks, or none, the dialog titled `title`; headless, at once, the demo's.
+  // Asks the user for a folder (dialog titled `title`); resolves to none if cancelled. Headless it returns at once, as the demo does.
   chooseFolder?: (title: string) => string | undefined | Promise<string | undefined>
   open?: (url: string, options: { behind: boolean }) => unknown
   browser?: () => Promise<string | null>
@@ -33,40 +33,39 @@ export type Abilities = {
   // 'granted', 'denied', 'restricted' or 'not-determined'.
   microphone?: () => Promise<string>
   microphoneSettings?: (what: 'microphone' | 'recognition') => unknown
-  // What the window in front reads, for Handoff, or null for nothing.
+  // The message the front window is reading, for Handoff, or null for none.
   reading?: (activity: { messageId: string; account: string; webpage: string | null } | null) => unknown
 }
 
 /**
- * What the app offers beyond the browser: Quick Look; whether it opens mail links ('default'), could ('other') or can't
- * (null); whether it opens at login (null where it can't); its updates, where it updates itself; printing, PDFs, drafts in
- * windows of their own, pages opened behind it, a folder to save into; whether a keyring keeps the key secrets are
- * encrypted with, which only Linux can be without; Spotlight; Handoff; and the default browser's name, where it is known.
+ * What the app offers beyond a browser: Quick Look; whether it handles mail links ('default' if it does, 'other' if it
+ * could, null if it can't); whether it opens at login (null if it can't); updates, if it updates itself; printing, PDFs,
+ * draft windows, opening pages behind it, a folder to save into; whether a keyring protects the secrets' encryption key
+ * (only Linux can lack one); Spotlight; Handoff; and the default browser's name, if known.
  */
 export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 /**
- * What is unread: in the inboxes, all told as the Dock counts them and by account ID; in each split of an account's inbox,
- * by its ID, '' the inbox's own list; and in the feeds, by path. With what each account has in Drafts and the conversations
- * a draft answers.
+ * Unread counts: `total` as the Dock counts it and per inbox by account ID; per inbox split by account ID and split ID
+ * ('' is the inbox's own list); and feeds by path. Also each account's Drafts count and the conversations drafts answer.
  */
 export type Unread = {
   total: number
   accounts: Record<string, number>
   splits: Record<string, Record<string, number>>
-  /** Unread mail in each folder another user shares with an account, by account and folder path; folders with none are left out. */
+  /** Unread mail in each folder another user shares with an account, by account and folder path; folders with none are omitted. */
   shared: Record<string, Record<string, number>>
   drafts: Record<string, number>
   replies: Record<string, DraftReply[]>
   feeds: Record<string, number>
 }
 /**
- * An unread conversation as the menu bar's popover lists it, by its newest message, with the Message-IDs it answers and
- * the host's thread ID, by which Done finds the rest; `account` where it came to when there are several.
+ * An unread conversation in the menu bar popover, identified by its newest message, with the Message-IDs it answers
+ * (`parents`) and the host's thread ID, which Done uses to find the rest; `account` names the account when there are several.
  */
 export type MenuBarMail = { id: string; accountId: string; folder: string; uid: number; messageId: string | null; parents: string[]; threadId: string | null; from: string; subject: string; preview: string; date: string; account?: string }
 /**
- * A message as Shortcuts' actions give it: `link` the dispatch: link that opens its conversation, `account` its account's
- * address, `id` what /api/message is asked for it by (the command line's `show`).
+ * A message as Shortcuts' actions receive it: `link` is the dispatch: link that opens its conversation, `account` its
+ * account's address, `id` the identifier /api/message takes (the command line's `show`).
  */
 export type ShortcutsMessage = {
   id: string
@@ -84,33 +83,33 @@ export type ShortcutsMessage = {
 }
 
 export type Routes = {
-  // A draft in a window of its own, with the error it was kept aside with; `id`, the window's. Refused outside the app.
+  // Opens a draft in its own window, with the error it was set aside with; `id` is the window's. Refused outside the app.
   'POST /api/windows': { body: { draft: Draft; error?: string }; answer: { id: string } }
-  // Another main window, at what the dispatch: link `link` says, or the whole app.
+  // Opens another main window at the dispatch: link `link`, or the whole app without one.
   'POST /api/windows/main': { body: { link?: string }; answer: { id: string } }
   'GET /api/windows/:id': { answer: { draft: Draft; error?: string } }
-  // Closed, with the draft to send, at `at` if given, or with none, kept in Drafts.
+  // The window closed: with a draft to send (at `at` if given), or without one, the draft was kept in Drafts.
   'POST /api/windows/:id/close': { body: { draft?: Draft; at?: string }; answer: {} }
   'GET /api/unread': { answer: Unread }
-  // The menu bar's popover: how many are unread as the Dock counts them, and the newest `limit` (5 unless given) conversations.
+  // The menu bar popover: the unread total as the Dock counts it, and the newest `limit` conversations (default 5).
   'GET /api/menubar': { query: { limit?: string }; answer: { unread: number; mail: MenuBarMail[] } }
-  // What the popover does to one, besides Done (POST /api/move): shows it in the window, or answers it as a notification's reply does.
+  // What the popover does to a conversation besides Done (POST /api/move): open it in the window, or answer it like a notification's reply.
   'POST /api/menubar': { body: { action: 'open' | 'reply'; mail: MenuBarMail; text?: string }; answer: {} }
-  // Shortcuts' actions; an account is named by its address, name or label. `id` is an account's address.
+  // Shortcuts actions; an account is named by address, name or label. `id` is an account's address.
   'GET /api/shortcuts/accounts': { answer: { accounts: { id: string; name: string }[] } }
   'GET /api/shortcuts/unread': { query: { account?: string }; answer: { unread: number } }
-  // The newest `limit` (10 unless given) messages `q` finds.
+  // The newest `limit` (default 10) messages matching `q`.
   'GET /api/shortcuts/find': { query: { account?: string; q?: string; limit?: string }; answer: { messages: ShortcutsMessage[] } }
   'GET /api/desktop': { answer: Desktop }
-  // A message about a bug: its address and subject, `about` the build and system it ran on, and the newest of the log.
+  // A bug-report draft: recipient and subject, `about` (build and system), and the newest part of the log.
   'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }
-  // What the window in front reads, for Handoff; nothing, without them.
+  // The message the front window is reading, for Handoff; without a message, nothing is offered.
   'POST /api/reading': { body: { accountId?: string; messageId?: string | null }; answer: {} }
   'POST /api/desktop/mail-app': { answer: { mailApp: Desktop['mailApp'] } }
   'POST /api/desktop/login': { body: { on: boolean }; answer: { login: boolean } }
-  // `installing`: false where nothing was downloaded to install.
+  // `installing` is false when nothing was downloaded to install.
   'POST /api/desktop/updates': { body: { action: 'check' | 'install' }; answer: { updates: Updates; installing?: boolean } }
-  // A web page, `behind` Dispatch, without bringing the browser forward.
+  // Opens a web page in the browser; with `behind`, without bringing the browser forward.
   'POST /api/open': { body: { url: string; behind?: boolean }; answer: {} }
   // A message's attachment, by its index.
   'POST /api/quicklook': { body: { account: string; folder: string; uid: number; index: number }; answer: {} }

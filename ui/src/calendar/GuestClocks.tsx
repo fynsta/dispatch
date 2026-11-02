@@ -7,11 +7,10 @@ import { placed, useZones, whyThere } from './zones'
 import { ZonePicker } from './ZonePicker'
 
 /**
- * What time it is for guests when an event starts at `at` in `zone`, for their chips: `clock(address)` is a guest's time
- * where they are in another zone, muted where it is outside the hours people are up and with the days on or before where
- * it is another day, or a globe where they aren't; either picks their zone. A guest's zone is the one picked, else where
- * Dispatch guesses they are (server/contacts/zones.js), which their time's tooltip says what of. `away` says whether a
- * guest is in another zone.
+ * Guest chip clocks: the local time for each guest when an event starts at `at` in `zone`. `clock(address)` renders the
+ * guest's time when they are in another zone (muted outside waking hours, with a day offset when it is another day), or a
+ * globe icon otherwise; either lets the user pick their zone. A guest's zone is the picked one, else Dispatch's guess
+ * (server/contacts/zones.js), whose basis the tooltip states. `away` reports whether a guest is in another zone.
  */
 export function useGuestClocks(guests: (Person & { address: string })[], at: Date, zone: string) {
   const { picked, pick } = useZones()
@@ -38,7 +37,7 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
   function clock(address: string) {
     const guest = guests.find((g) => g.address.toLowerCase() === address.toLowerCase())
     const there = zoneOf(address)
-    // Picking where Dispatch guessed they are, or the event's zone with nothing guessed, picks nothing.
+    // Picking the guessed zone (or the event's zone when nothing is guessed) clears the pick.
     const choose = (z: string) => pick(address, z === (guessed(address)?.zone ?? zone) ? null : z)
     const label = t('Time zone of {name}', { name: guest ? displayName(guest) : address })
     if (!away(address))

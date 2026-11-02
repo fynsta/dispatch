@@ -4,16 +4,16 @@ import { call, type Account, type Permission } from '../api'
 import { t } from '../i18n'
 
 /*
- * What Google or Microsoft allows an account besides its mail (see server/accounts/oauth.ts), and signing in again for what it
- * doesn't: an account added before Dispatch asked for it, one whose owner unticked it, or one whose organisation's admin
- * approved mail and not the rest. What lacks a permission says so when it is used.
+ * The permissions Google or Microsoft granted an account beyond mail (see server/accounts/oauth.ts), and signing in
+ * again to get the missing ones. A permission can be missing because the account predates the request, the user
+ * unticked it, or an organisation admin approved only mail. A feature that lacks its permission says so when used.
  */
 
 const PROVIDER = { google: 'Google', microsoft: 'Microsoft', password: '' }
 
-/** Signs in again, in the browser, asking for the permissions `ask` names; `onDone` once that sign-in is done. */
+/** Starts a browser sign-in for the permissions passed to `ask`, polls until it ends, then calls `onDone` on success. */
 function useSignInAgain(account: Account, onDone: () => void) {
-  // `asking`: the permissions the sign-in that is `waiting` asks for.
+  // `asking` holds the permissions requested by the sign-in that is `waiting`.
   const [state, setState] = useState<{ waiting?: string; asking?: string[]; error?: string }>({})
 
   useEffect(() => {
@@ -42,7 +42,7 @@ function useSignInAgain(account: Account, onDone: () => void) {
   return { ...state, ask }
 }
 
-/** Offers to sign in again for `permission`, where what was asked for needs it. A work account's organisation may have to approve it first. */
+/** Offers to sign in again for `permission`. A work account's organisation may have to approve it first. */
 export function AllowAccess({ account, permission = 'settings', onAllowed }: { account: Account; permission?: string; onAllowed: () => void }) {
   const { waiting, error, ask } = useSignInAgain(account, onAllowed)
   const provider = PROVIDER[account.kind]
@@ -61,7 +61,7 @@ export function AllowAccess({ account, permission = 'settings', onAllowed }: { a
   )
 }
 
-/** What the account may do besides reading its mail, as its account's settings list it, and a way to ask for what it may not. */
+/** Lists what the account may do besides reading mail, with a way to request each missing permission. */
 export function Permissions({ account }: { account: Account }) {
   const [permissions, setPermissions] = useState<Permission[] | null>(null)
   const [failed, setFailed] = useState('')
@@ -72,7 +72,7 @@ export function Permissions({ account }: { account: Account }) {
   useEffect(() => void load(), [account.id])
   const { waiting, asking, error, ask } = useSignInAgain(account, load)
   const provider = PROVIDER[account.kind]
-  /** A button that asks for `ids`, which says so while that sign-in waits. */
+  /** A button requesting `ids`; it shows the waiting label while that sign-in is pending. */
   const askButton = (ids: string[], label: string, className: string, tip?: string) => (
     <button type="button" className={className} onClick={() => ask(ids)} disabled={Boolean(waiting)} title={tip}>
       {waiting && asking?.join() === ids.join() ? t('Waiting for {provider}…', { provider }) : label}
@@ -99,7 +99,7 @@ export function Permissions({ account }: { account: Account }) {
         {permissions.map((p) => (
           <li key={p.id} className={p.granted ? 'granted' : 'missing'}>
             {p.granted ? <Check size={14} aria-label={t('Allowed')} /> : <X size={14} aria-label={t('Not allowed')} />}
-            {/* Hovering names the scopes, as the provider's consent page and an admin's approval do. */}
+            {/* The tooltip lists the OAuth scopes, which an admin sees on the provider's approval page. */}
             <span title={p.scopes.join('\n')}>
               {p.what}
               {!p.granted && p.admin && <span className="muted small"> · {t('only your organisation’s admin can allow it')}</span>}

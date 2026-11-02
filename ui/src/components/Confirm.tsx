@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { Dialog } from './Dialog'
 
-/**
- * A question with two answers, asked in a dialog of its own: ↵ answers yes, Esc no. `careful`, for what can't be taken
- * back across several accounts, is a warning in red under the detail, the title red too. `waiting`, while what it is about
- * is still being counted, holds yes back. Yes takes no ↵ held down or pressed in its first moment, which was meant for
- * what opened it.
- */
-// How long after it opens yes takes no ↵.
+// ↵ is ignored for this long after the dialog opens, so the keypress that opened it doesn't answer it.
 const ARMING = 400
+
+/**
+ * Yes/no dialog: ↵ confirms, Esc cancels. `careful` adds a red warning under the detail (for what can't be undone
+ * across several accounts). `waiting` disables yes while what it is about is still being counted. ↵ is ignored when
+ * held down or pressed right after opening.
+ */
 
 export function Confirm({
   title,
@@ -33,7 +33,7 @@ export function Confirm({
 }) {
   const yes = useRef<HTMLButtonElement>(null)
   const opened = useRef(Date.now())
-  // Before it shows, so that ↵ pressed as it does answers it.
+  // Layout effect: focus lands before first paint, so ↵ pressed as the dialog appears reaches yes.
   useLayoutEffect(() => yes.current?.focus(), [waiting])
 
   function onKeyDown(e: KeyboardEvent) {

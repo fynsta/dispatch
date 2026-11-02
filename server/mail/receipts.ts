@@ -5,12 +5,12 @@ import { settings } from '../settings.ts'
 import { groups, valueOf } from './bounce.ts'
 
 /*
- * Read receipts, as RFC 8098 has them (Message Disposition Notifications). Mail that asks for one says where to send it in
- * a Disposition-Notification-To header; the receipt is a multipart/report with a line of text, a
- * message/disposition-notification part saying what became of the message (displayed, when it was opened), and the
- * headers of the message it is about. Settings → General says whether Dispatch asks before sending one, sends them, or
- * never does. Once one is sent or refused, the message gets the $MDNSent keyword (RFC 3503), so no mail app asks again,
- * and it is noted on this Mac too, for servers that keep no keywords: { [Message-ID]: 'sent' | 'refused' }.
+ * Read receipts (Message Disposition Notifications, RFC 8098). A message asks for one with a Disposition-Notification-To
+ * header. The receipt is a multipart/report with a line of text, a message/disposition-notification part (what happened
+ * to the message, e.g. displayed) and the headers of the original. Settings → General chooses whether Dispatch asks
+ * first, always sends, or never sends. After a receipt is sent or refused, the message gets the $MDNSent keyword
+ * (RFC 3503) so no mail app asks again; it is also stored locally for servers without keywords:
+ * { [Message-ID]: 'sent' | 'refused' }.
  */
 
 export type ParsedMail = import('mailparser').ParsedMail
@@ -25,20 +25,17 @@ const HEADERS = /^text\/(rfc822|global)-headers$/i
 const people = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((a) => a.value ?? [])
 const header = (parsed: ParsedMail, name: string) => (parsed.headers?.get(name) as AddressObject | undefined)
 
-/**
- * Where a parsed message asks for its receipt to go: { address, name }, or null when it doesn't ask.
- */
+/** Where the message asks for its receipt to be sent ({ address, name }), or null if it doesn't ask. */
 export function askedBy(parsed: ParsedMail) {
   const [asked] = people(header(parsed, 'disposition-notification-to'))
   return asked?.address ? { address: asked.address.toLowerCase(), name: asked.name ?? '' } : null
 }
 
 /**
- * Whether to offer a receipt for a parsed message: { address, name, auto }, where it asks for one, isn't the user's own,
- * and none has been sent or refused, here (`flags`, the server's) or by another mail app; null otherwise, and always
- * with receipts turned off. `auto` sends it without asking, with receipts set to Always, but only where RFC 8098 lets a
- * mail app: it goes back to where the mail came from (its Return-Path), and the mail was written to the user (To or Cc),
- * with nothing about it to be `careful` of. Otherwise it is asked, as for Ask.
+ * Whether to offer a receipt: { address, name, auto } when the message asks for one, isn't from the user, and no receipt
+ * was sent or refused (locally, or per the server's `flags` set by another app). Null otherwise, and always when receipts
+ * are off. `auto` (send without asking) needs the Always setting and the conditions RFC 8098 allows: the receipt address
+ * matches the Return-Path, the user is a direct To/Cc recipient, and nothing makes it `careful`. Otherwise the user is asked.
  */
 export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = false }: { flags?: Set<string>; own?: string[]; careful?: boolean } = {}) {
   const how = settings().receipts ?? 'ask'
@@ -55,9 +52,9 @@ export function receiptAsked(parsed: ParsedMail, { flags, own = [], careful = fa
 const quoted = (name: string, address: string) => (name ? `"${name.replace(/(["\\])/g, '\\$1')}" <${address}>` : address)
 
 /**
- * The receipt for a parsed message, as MIME, from `from` ({ name, address }), the user's address it was written to:
- * sent `automatically`, by the setting, or as the user chose. It says the message was displayed, and carries the headers
- * that tell which message it was, but none that say where it went on its way. Only for a message that asks for one.
+ * Builds the receipt MIME for a message that asks for one, from `from` (the user's address the message was sent to).
+ * `automatically` marks it as sent by the setting rather than by the user's choice. It reports the message as displayed
+ * and includes identifying headers of the original, but none that reveal its route.
  */
 export async function receiptFor(parsed: ParsedMail, from: { name: string; address: string }, { automatically = false } = {}) {
   const asked = (askedBy(parsed) as NonNullable<ReturnType<typeof askedBy>>)
@@ -68,7 +65,7 @@ export async function receiptFor(parsed: ParsedMail, from: { name: string; addre
     to: quoted(asked.name, asked.address),
     subject: `Read: ${subject}`,
     ...(parsed.messageId && { 'in-reply-to': parsed.messageId, references: [parsed.references, parsed.messageId].flat().filter(Boolean).join(' ') }),
-    // Mail sent without anyone writing it says so (RFC 3834), so it isn't answered by an auto-reply in turn.
+    // RFC 3834: marks machine-sent mail so it isn't answered by auto-replies.
     ...(automatically && { 'auto-submitted': 'auto-replied' }),
   })
   const date = parsed.date ? ` on ${parsed.date.toUTCString()}` : ''
@@ -94,9 +91,9 @@ export async function receiptFor(parsed: ParsedMail, from: { name: string; addre
 }
 
 /**
- * What a parsed message says, if it is a receipt: { by, disposition, original: { messageId, subject, date } | null },
- * `by` the address it is from, `disposition` 'displayed' (opened), 'deleted' (deleted unopened), 'dispatched' or
- * 'processed' (passed on, or handled, without being shown); null for other mail.
+ * The receipt a message reports, or null for other mail: { by, disposition, original: { messageId, subject, date } | null }.
+ * `by` is the responding address; `disposition` is 'displayed', 'deleted' (unopened), or 'dispatched' / 'processed'
+ * (forwarded or handled without being shown).
  */
 export async function receiptOf(parsed: ParsedMail) {
   const part = parsed.attachments?.find((a) => REPORT.test(a.contentType))
@@ -115,5 +112,5 @@ export async function receiptOf(parsed: ParsedMail) {
   return { by, disposition, original }
 }
 
-/** Whether an attachment is a receipt's own, which its card shows in place of files: the report and the headers. */
+/** Whether an attachment is part of the receipt itself (the report or the headers); its card shows these instead of files. */
 export const isReceiptPart = (attachment: { contentType: string }) => REPORT.test(attachment.contentType) || HEADERS.test(attachment.contentType)

@@ -3,15 +3,15 @@ import * as cache from './cache.ts'
 import * as mail from './mail.ts'
 
 /*
- * On Gmail a message is one message, in every folder at once: the folders are views of its labels. Inbox is \Inbox, a
- * label's folder its label, Starred its star, Trash and Spam have it alone, and All Mail has everything not in them.
- * What the outbox does to the copy of a Gmail account goes through here, as what it leaves of the message's labels and
- * flags, from which every folder the copy keeps gets the message or loses it, as Gmail was measured doing
- * (docs/COPY-FIRST.md, "Gmail, measured").
+ * On Gmail a message exists once and appears in every folder at the same time: folders are views of its labels. Inbox
+ * is \Inbox, a label's folder is that label, Starred is the star, Trash and Spam show a message exclusively, and All
+ * Mail shows everything not in them. Outbox actions on a Gmail account's cache go through here: each action changes the
+ * message's labels and flags, and every cached folder then gains or loses the message accordingly, mirroring measured
+ * Gmail behaviour (docs/COPY-FIRST.md, "Gmail, measured").
  *
- * A message, as worked out from its copies by Gmail's ID (`email_id`):
+ * A message state, reconstructed from its cached copies by Gmail ID (`email_id`):
  *   { emailId, inbox, trash, spam, draft, sent, gone, labels: [paths], flags: { seen, starred, answered, forwarded }, at: { [path]: uid } }
- * `at` says where the copy had it, so that a message put back takes its own UIDs again.
+ * `at` records the UID of each copy per folder, so a message that is put back gets its original UIDs again.
  */
 
 export type Account = import('../accounts/accounts.ts').Account
@@ -27,12 +27,10 @@ export type Taken = { roles: Roles; states: State[] }
 const FLAG_NAMES: Record<string, FlagName> = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Answered': 'answered', $Forwarded: 'forwarded' }
 const ROLES = ['inbox', 'all', 'trash', 'spam', 'drafts', 'sent', 'starred', 'snoozed']
 
-// Negative, so it never names a message the server has, as the outbox's stand-ins; the folder's next sync brings the real one.
+// Placeholder UID. Negative so it never collides with a server UID (like the outbox's stand-ins); the folder's next sync replaces it.
 const standIn = () => -randomInt(1, 2 ** 31)
 
-/**
- * The account's folders of Gmail's own, by role.
- */
+/** The account's special Gmail folders by role (inbox defaults to 'INBOX'). */
 export async function rolesOf(account: Account): Promise<Roles> {
   const paths: (string | null | undefined)[] = await Promise.all(ROLES.map((role) => mail.folderFor(account, role)))
   const roles = Object.fromEntries(ROLES.map((role, i) => [role, paths[i] ?? null]))
@@ -40,14 +38,10 @@ export async function rolesOf(account: Account): Promise<Roles> {
   return (roles as Roles)
 }
 
-/**
- * What a folder is to Gmail: one of its own, or a label (Dispatch's Snoozed among them).
- */
+/** The role of a folder, or null when it is a plain label (Dispatch's Snoozed counts as a label). */
 const roleIn: (roles: Roles, path: string) => string | null = (roles, path): string | null => Object.keys(roles).find((role) => role !== 'snoozed' && roles[role] === path) ?? null
 
-/**
- * The messages Gmail's IDs name, as their copies have them; one the copy has no copy of is left out.
- */
+/** The state of each message with these Gmail IDs, reconstructed from cached copies; messages with no cached copy are omitted. */
 export function statesOf(account: Account, roles: Roles, emailIds: string[]) {
   const states: Map<string, State> = new Map()
   for (const row of cache.gmailCopies(account.id, emailIds)) {
@@ -59,7 +53,7 @@ export function statesOf(account: Account, roles: Roles, emailIds: string[]) {
     if (role === 'spam') state.spam = true
     if (role === 'drafts' || row.draft) state.draft = true
     if (role === 'sent') state.sent = true
-    // A copy leaves its own folder's label out, as Gmail gives them.
+    // A copy's labels don't include its own folder (Gmail omits it).
     state.labels = [...new Set([...state.labels, ...row.labels, ...(role ? [] : [row.folder])])].sort()
     for (const name of Object.values(FLAG_NAMES)) state.flags[name] ??= row[name]
     states.set(row.emailId, state)
@@ -67,17 +61,13 @@ export function statesOf(account: Account, roles: Roles, emailIds: string[]) {
   return states
 }
 
-/**
- * A flag set or cleared, which is the message's in every folder.
- */
+/** Sets or clears a flag; flags apply to the message in every folder. */
 export function flagged(state: State, flag: string, value: boolean): State {
   const name = FLAG_NAMES[flag]
   return name ? { ...state, flags: { ...state.flags, [name]: value } } : state
 }
 
-/**
- * Labels added and taken off, by their folders' paths; the inbox's is \Inbox.
- */
+/** Adds and removes labels by folder path; the inbox's path stands for \Inbox. */
 export function labelled(state: State, roles: Roles, { add = [], remove = [] }: { add?: string[]; remove?: string[] }): State {
   const own = (list: string[]) => list.filter((path) => path !== roles.inbox)
   return {
@@ -88,9 +78,9 @@ export function labelled(state: State, roles: Roles, { add = [], remove = [] }: 
 }
 
 /**
- * Moved from the folder `from` to `to`, as Gmail does it: the label of the folder it leaves comes off (\Inbox, a label,
- * the star of Starred, Trash or Spam), and the one it goes to goes on; to Trash from Trash, it goes for good. Leaving All
- * Mail takes nothing off, and going to it puts nothing on, which is Done.
+ * A move from folder `from` to `to`, as Gmail does it: the label of the folder left comes off (\Inbox, a label, the
+ * star for Starred, Trash or Spam) and the destination's goes on; Trash to Trash deletes for good. Leaving All Mail
+ * removes nothing and entering it adds nothing, which is how Done works.
  */
 export function moved(state: State, roles: Roles, from: string, to: string): State {
   if (from === to) return roles.trash === to ? { ...state, gone: true } : state
@@ -110,14 +100,10 @@ export function moved(state: State, roles: Roles, from: string, to: string): Sta
   return next
 }
 
-/**
- * Gone for good, as a draft deleted is.
- */
+/** Marks the message as permanently gone (e.g. a deleted draft). */
 export const gone: (state: State) => State = (state): State => ({ ...state, gone: true })
 
-/**
- * The folders Gmail shows a message in.
- */
+/** The folder paths Gmail shows the message in. */
 function foldersOf(state: State, roles: Roles): string[] {
   if (state.gone) return []
   const shown = state.trash ? [roles.trash] : state.spam ? [roles.spam] : [roles.all, state.inbox && roles.inbox, state.draft && roles.drafts, state.sent && roles.sent, state.flags.starred && roles.starred, ...state.labels]
@@ -125,9 +111,9 @@ function foldersOf(state: State, roles: Roles): string[] {
 }
 
 /**
- * Brings every copy of a message in step with `state`: in each folder the copy keeps that Gmail shows it in, and in no
- * other; with its labels there, less the folder's own, and its flags. A copy put in takes the UID `state.at` had for it
- * there, or else a stand-in.
+ * Makes the cached copies of a message match `state`: a copy in each cached folder Gmail shows it in and in no other,
+ * with the labels (minus the folder's own) and flags. A new copy gets the UID from `state.at` for that folder, or a
+ * placeholder.
  */
 export function reconcile(account: Account, roles: Roles, state: State) {
   const copies = cache.gmailCopies(account.id, [state.emailId])
@@ -145,8 +131,8 @@ export function reconcile(account: Account, roles: Roles, state: State) {
 }
 
 /**
- * The messages Gmail's IDs name as they are, taken before an action changes the copy: { roles, states }, the states for
- * the action to keep, so that calling it off puts them back (`putBack`). Null on an account that isn't Gmail.
+ * Snapshots the messages with these Gmail IDs before an action changes the cache: { roles, states }. The action keeps
+ * the snapshot so cancelling it can restore the messages (`putBack`). Null for non-Gmail accounts.
  */
 export async function taken(account: Account, emailIds: string[]): Promise<Taken | null> {
   if (account.kind !== 'google' || !emailIds.length) return null
@@ -154,17 +140,13 @@ export async function taken(account: Account, emailIds: string[]): Promise<Taken
   return { roles, states: [...statesOf(account, roles, emailIds).values()] }
 }
 
-/**
- * Brings every copy of the messages `taken` before an action in step with what `change` makes of each.
- */
+/** Applies `change` to each snapshotted message state and reconciles the cached copies with the result. */
 export function changed(account: Account, taken: Taken | null | undefined, change: (state: State, roles: Roles) => State) {
   if (!taken) return
   for (const state of taken.states) reconcile(account, taken.roles, change(state, taken.roles))
 }
 
-/**
- * Puts messages back in the copy as they were `taken`, once an action that waited is called off.
- */
+/** Restores the snapshotted messages, after a queued action is cancelled. */
 export function putBack(account: Account, taken: Taken | null | undefined) {
   if (!taken) return
   for (const state of taken.states) reconcile(account, taken.roles, state)

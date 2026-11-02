@@ -5,16 +5,13 @@ import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
 import { locale, t, tn } from '../i18n'
 import { dueText, late, listColor, listName } from '../tasks/tasks'
 
-// How many of each show before the rest are asked for.
+// How many items of each group show before "Show more".
 const SHOWN = 3
 
-/** What else a search finds, over the mail it finds; each group left out where it finds none. */
+/** The non-mail results of a search; a group with no results isn't shown. */
 export type FoundElse = { events: Occurrence[]; tasks: Task[]; people: Correspondent[] }
 
-/**
- * The events, tasks and people a search finds, each in a group of its own over the mail it finds, as Mail, the
- * calendar, Tasks and People show them: a click opens one where it is.
- */
+/** Events, tasks and people matching a search, one group each above the mail results; clicking an item opens it in its own view. */
 export function Found({
   found,
   calendars,
@@ -95,7 +92,7 @@ export function Found({
   )
 }
 
-/** A group of what a search found, its first few and the way to the rest; nothing where it found none. */
+/** A group of search results: the first few plus a toggle for the rest; renders nothing when empty. */
 function FoundGroup<T>({ icon: Icon, label, count, items, row }: { icon: LucideIcon; label: string; count: (n: number) => string; items: T[]; row: (item: T) => ReactNode }) {
   const [all, setAll] = useState(false)
   if (!items.length) return null

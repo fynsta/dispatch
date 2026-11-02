@@ -8,8 +8,8 @@ import { composingKey } from '../keys'
 type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
 
 /**
- * ⌘J while reading: at the top of the conversation, what it is about, where it stands and what is asked of the user, then a
- * line for questions about it, each answer kept above the next. Esc in the line, or ⌘J, closes it.
+ * ⌘J while reading: a panel at the top of the conversation with its summary (topic, status, what is asked of the user)
+ * and a line for follow-up questions, each answer kept above the next. Esc in the line, or ⌘J, closes it.
  */
 export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { items: Summary[]; subject: string; onTasks?: () => void; onClose: () => void; voice?: VoiceState }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
@@ -17,10 +17,10 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
   const stopper = useRef<AbortController | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const running = exchanges.some((e) => e.running)
-  const d = useSpokenLine({ voice, value: question, setValue: setQuestion, onAsk: (said) => !running && (ask(said.trim()), setQuestion('')) })
+  const dictation = useSpokenLine({ voice, value: question, setValue: setQuestion, onAsk: (said) => !running && (ask(said.trim()), setQuestion('')) })
 
   async function ask(asked: string) {
-    // What was said already goes with a question, the summary as the answer to asking for one.
+    // Earlier exchanges go along as context; the initial summary counts as the answer to "Summarize the conversation."
     const before = exchanges.filter((e) => e.answer && !e.error).map(({ question, answer }) => ({ question: question || 'Summarize the conversation.', answer }))
     const at = exchanges.length
     const stop = (stopper.current = new AbortController())
@@ -36,7 +36,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
     }
   }
 
-  // Opening it asks for the summary, which comes at once where one is kept.
+  // Opening the panel requests the summary, which returns immediately when one is cached.
   useEffect(() => {
     ask('')
     field.current?.focus()
@@ -45,8 +45,8 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
-    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
     else if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
     else if (e.key === 'Escape') running ? (stopper.current?.abort(), setExchanges((l) => l.map((x) => ({ ...x, running: false })))) : onClose()
     else return
@@ -77,7 +77,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { i
         <span className="muted small">
           {running ? tx('{key} stops', { key: <kbd key="key">Esc</kbd> }) : tx('{key} closes', { key: <kbd key="key">Esc</kbd> })}
         </span>
-        <DictationStrip d={d} voice={voice} onVoice={() => {}} />
+        <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
       </div>
     </section>
   )

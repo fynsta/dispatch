@@ -17,41 +17,41 @@ import { trayItem, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
 
-// Without a window the backend serves the UI to a browser, for development.
+// Headless mode has no window: the backend serves the UI to a browser, for development.
 const headless = process.env.DISPATCH_HEADLESS === '1'
-// On Windows and Linux Dispatch has the system's frame and menu bar, an icon in the tray that keeps it running with
-// every window closed, and gets links as an argument; on a Mac, the Dock does that and links come as events.
+// Windows and Linux use the system's window frame and menu bar, a tray icon that keeps Dispatch running with every
+// window closed, and receive links as an argument; on a Mac the Dock does this and links arrive as events.
 const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
 const icon = (name: string) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
 
-// `Dispatch --cli …` is the `dispatch` command, where there is no Node to run it (desktop/cli.ts): it runs, and the app
-// goes, before anything of the app starts. Its module never finishes, so nothing below runs.
-const cli = process.argv.indexOf('--cli')
-if (cli >= 0) {
+// `Dispatch --cli …` runs the `dispatch` command where there is no Node (desktop/cli.ts). It runs and exits before any
+// of the app starts; the awaited promise never settles, so nothing below runs.
+const cliIndex = process.argv.indexOf('--cli')
+if (cliIndex >= 0) {
   app.dock?.hide()
   const { inTerminal } = await import('./server/cli.ts')
-  app.exit(await inTerminal(process.argv.slice(cli + 1)))
+  app.exit(await inTerminal(process.argv.slice(cliIndex + 1)))
   await new Promise(() => {})
 }
 
 app.setName('Dispatch')
-// Windows shows notifications only from an app with an ID, the one its installer gives the shortcut.
+// Windows shows notifications only for an app with an ID: the one its installer gives the shortcut.
 if (windows) app.setAppUserModelId('com.fynsta.dispatch')
 const store = !mac && !windows && passwordStore()
 if (store) app.commandLine.appendSwitch('password-store', store)
 export type Abilities = import('./server/api/desktop.js').Abilities
 let origin: string
 let server: import('./server/events.js').Senders & Record<string, any>
-// A link that launched Dispatch comes before the server is up, and is opened once it is.
+// A link that launched Dispatch arrives before the server is up; it is opened once the server is ready.
 let launchedBy: import('./server/events.js').ServerEvent | null = null
 const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
 const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand })
 
-// Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes, and on Windows and Linux
-// by what its installer registers (package.json's `build`); it becomes the default only when asked to, from ⌘K, since
-// the system has the user confirm that and it is theirs to choose. dispatch: links are its own, for Shortcuts and
-// scripts; the window reads them, and they only ever open something. Whether `url` was one of them.
+// Dispatch is offered for mail links through the CFBundleURLTypes that scripts/package.sh writes (and, on Windows and
+// Linux, what the installer registers; see package.json's `build`). It becomes the default only on request from ⌘K,
+// because the system makes the user confirm it. dispatch: links belong to Dispatch (for Shortcuts and scripts); the
+// window reads them and they only open things. Returns whether `url` was a mailto: or dispatch: link.
 function openLink(url: string) {
   const type = /^mailto:/i.test(url) ? 'mailto' : /^dispatch:/i.test(url) ? 'link' : null
   if (!type) return false
@@ -61,12 +61,12 @@ function openLink(url: string) {
 }
 app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
 
-// Handoff and Spotlight hand Dispatch an activity to carry on with: a conversation another Mac's Dispatch was reading
-// (HANDOFF, by its Message-ID and account), or a message found in Spotlight, whose item is the dispatch: link that opens
-// it (server/spotlight.ts). Both open as that link would. assets/Info.plist lists the two in NSUserActivityTypes.
+// Handoff and Spotlight pass Dispatch an activity to continue: a conversation another Mac's Dispatch was reading
+// (HANDOFF, identified by Message-ID and account), or a message found in Spotlight, whose item is the dispatch: link
+// that opens it (server/spotlight.ts). Both open like that link. assets/Info.plist lists the two in NSUserActivityTypes.
 const HANDOFF = 'com.fynsta.dispatch.conversation'
 const SPOTLIGHT = 'com.apple.corespotlightitem'
-/** `info` is as the system hands it. */
+/** Returns the dispatch: link for an activity; `info` is the system's userInfo, untyped. */
 function activityLink(type: string, info: any) {
   if (type === SPOTLIGHT) return typeof info?.kCSSearchableItemActivityIdentifier === 'string' ? info.kCSSearchableItemActivityIdentifier : null
   if (type !== HANDOFF || typeof info?.messageId !== 'string') return null
@@ -79,52 +79,52 @@ app.on('continue-activity', (event, type, info) => {
 })
 
 /**
- * Offers the conversation read in the window in front to the user's other devices, `{ messageId, account, webpage }`:
- * another Mac's Dispatch opens it, and a device without Dispatch the webmail's page, where server/handoff.ts found one.
- * With nothing read, nothing is offered.
+ * Offers the conversation open in the front window to the user's other devices as `{ messageId, account, webpage }`:
+ * another Mac's Dispatch opens it, a device without Dispatch opens the webmail page if server/handoff.ts found one.
+ * With nothing open, nothing is offered.
  */
 function reading(what: Parameters<NonNullable<Abilities['reading']>>[0]) {
   if (!what) return app.invalidateCurrentActivity()
   app.setUserActivity(HANDOFF, { messageId: what.messageId, account: what.account }, what.webpage ?? undefined)
 }
 
-// Windows and Linux start Dispatch again for a link, with the link among its arguments: the second hands them to the
-// first and quits. A headless backend runs beside others, for demos.
+// Windows and Linux start a second Dispatch for a link, with the link among its arguments: the second instance hands
+// them to the first and quits. A headless backend may run beside others, for demos.
 const linkIn = (argv: string[]) => argv.find((arg) => /^(mailto|dispatch):/i.test(arg))
-const second = !mac && !headless && !app.requestSingleInstanceLock()
-if (second) app.quit()
+const isSecondInstance = !mac && !headless && !app.requestSingleInstanceLock()
+if (isSecondInstance) app.quit()
 else if (!mac && !headless) {
   app.on('second-instance', (event, argv) => openLink(linkIn(argv) ?? '') || (server && show()))
   openLink(linkIn(process.argv) ?? '')
 }
 
-// Drafts in windows of their own, by the ID the server gave each; the main windows, by the ID each listens to the
-// server's events with, in the order they opened; and the main window last in front.
+// Draft windows by the ID the server gave each; main windows mapped to the ID they listen to server events with (in
+// opening order); and the main window that was last in front.
 const drafts: Map<string, BrowserWindow> = new Map()
 const mains: Map<BrowserWindow, string> = new Map()
 const mainWindows = () => BrowserWindow.getAllWindows().filter((w) => mains.has(w))
 let foremost: BrowserWindow | null = null
-// Those opened at one thing, which they show alone.
+// Main windows opened at one thing, which they show alone.
 const focused = new WeakSet()
 let quitting = false
 app.on('before-quit', () => ((quitting = true), tray.quit()))
 
 /**
- * Brings the main window last in front forward, opening one if none is, and hands its UI `event`, which waits for it to
- * have loaded. A command from the menu goes to whichever window that is; anything else, such as a link or a notification
- * clicked, to a whole one, not one showing a conversation or the calendar alone.
+ * Brings the main window that was last in front forward (opening one if there is none) and sends its UI `event`,
+ * which waits until the page has loaded. A menu command goes to whichever window that is; anything else, such as a
+ * clicked link or notification, goes to a whole window, not one showing only a conversation or the calendar.
  */
 function show(event?: import('./server/events.js').ServerEvent | null) {
   const whole = mainWindows().filter((w) => !focused.has(w))
-  const among = event?.type === 'command' ? mainWindows() : whole
-  const window = (foremost && among.includes(foremost) ? foremost : among[0]) ?? openWindow()
+  const candidates = event?.type === 'command' ? mainWindows() : whole
+  const window = (foremost && candidates.includes(foremost) ? foremost : candidates[0]) ?? openWindow()
   window.show()
   window.focus()
   if (event) server.tell(event, mains.get(window))
 }
 
-// How large the windows draw, ⌘+ and ⌘− in View, as Chromium's zoom level, by half a level: each ⌘+ about a tenth larger. Kept
-// in a file of its own, as Chromium keeps it by the server's address, whose port changes with each launch.
+// Window zoom (⌘+ and ⌘− in View) as a Chromium zoom level, changed by half a level per step (about 10% larger each ⌘+).
+// Stored in a file here because Chromium keys its own zoom by the server's address, whose port changes every launch.
 const zoomFile = () => join(app.getPath('userData'), 'zoom.json')
 let zoom = null
 function zoomed() {
@@ -136,43 +136,39 @@ function zoomed() {
   return zoom
 }
 
-/**
- * Draws every main window and draft `by` steps larger, or smaller where negative; with none, as large as it was made.
- */
+/** Zooms every main window and draft by `by` steps (negative zooms out); 0 resets to the default size. */
 function zoomBy(by: number) {
   zoom = by ? Math.min(Math.max(zoomed() + by / 2, -3), 5) : 0
   for (const window of [...mainWindows(), ...drafts.values()]) window.webContents.setZoomLevel(zoom)
   try {
     writeFileSync(zoomFile(), JSON.stringify({ level: zoom }))
   } catch {
-    // Not kept, it lasts until Dispatch quits.
+    // Not persisted; the zoom lasts until Dispatch quits.
   }
 }
 
-/**
- * A window's page draws as large as the others, each time it loads.
- */
+/** Applies the current zoom to a window's page every time it loads. */
 function sized(window: BrowserWindow) {
   window.webContents.on('did-finish-load', () => window.webContents.setZoomLevel(zoomed()))
 }
 
 /**
- * A main window, known to the server by `id`. Beside another, it opens a little lower and to the right of the one in
- * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
- * sidebar, as large as suits it: a conversation as a page to read, the calendar, Tasks and People wider. `told` when the
- * server has the link for it already.
+ * Opens a main window, known to the server by `id`. Next to another one it opens slightly lower and to the right of
+ * the front window, at the same size. With `link` (a dispatch: link) it navigates there after loading and shows only
+ * that, without the sidebar, sized to fit: narrower for a conversation, wider for the calendar, Tasks and People.
+ * `told` means the server already has the link for it.
  */
 function openWindow({ id = randomUUID(), link, told = false }: { id?: string; link?: string; told?: boolean } = {}) {
-  const before = foremost && mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
-  const [x, y] = before ? before.getPosition().map((n) => n + 28) : []
-  const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : before ? before.getSize() : [1200, 800]
+  const previous = foremost && mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
+  const [x, y] = previous ? previous.getPosition().map((n) => n + 28) : []
+  const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : previous ? previous.getSize() : [1200, 800]
   const window = new BrowserWindow({
     width,
     height,
-    ...(before && { x, y }),
+    ...(previous && { x, y }),
     minWidth: link ? 480 : 720,
     minHeight: link ? 360 : 480,
-    // Off the Mac, the system's frame, whose menu bar Alt shows.
+    // Off the Mac, the system's frame; Alt shows its menu bar.
     ...(mac ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
@@ -185,7 +181,7 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
   window.on('close', (event) => keepHidden(window, event))
-  // Windows logs off or shuts down without before-quit, and a window kept would hold that up.
+  // Windows logs off or shuts down without before-quit, and a window that refuses to close would hold that up.
   window.on('query-session-end', () => (quitting = true))
   window.on('closed', () => mains.delete(window))
   window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
@@ -195,9 +191,8 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
 }
 
 /**
- * Closing the last whole main window hides it where Dispatch keeps running without one (the Dock, the tray), so it comes
- * back at once and as it was, rather than loading afresh. Out of full screen first, which would otherwise leave its space
- * behind.
+ * Closing the last whole main window hides it where Dispatch keeps running without one (Dock or tray), so it comes back
+ * instantly in its previous state instead of reloading. It leaves full screen first, or its space would stay behind.
  */
 function keepHidden(window: BrowserWindow, event: Electron.Event) {
   if (quitting || (!mac && !tray.exists()) || focused.has(window) || mainWindows().some((w) => w !== window && !focused.has(w))) return
@@ -210,8 +205,8 @@ const visibleMain = () => mainWindows().some((w) => w.isVisible())
 
 /**
  * Links in mail open in the browser, never inside the app, and only web links do: a mailto: link starts a message in
- * Dispatch, and anything else (file:, smb:, vnc:, the settings of the system, a scheme another app registered) is
- * ignored, as one click on it in a message would open that app or file.
+ * Dispatch, and anything else (file:, smb:, vnc:, system settings, another app's scheme) is ignored, because one
+ * click in a message would otherwise open that app or file.
  */
 function openFromMail(url: string) {
   if (!URL.canParse(url)) return
@@ -233,8 +228,8 @@ function keepLinksOut(window: BrowserWindow) {
 }
 
 /**
- * A right-click on a misspelled word, underlined where Settings → Writing has spelling on, offers macOS's suggestions for
- * it and to learn it; anywhere else, the right-click is the page's.
+ * Right-clicking a misspelled word (underlined when Settings → Writing has spelling on) offers macOS's suggestions and
+ * Learn Spelling; right-clicks elsewhere are left to the page.
  */
 function offerSpelling(window: BrowserWindow) {
   window.webContents.on('context-menu', (event, { misspelledWord, dictionarySuggestions }) => {
@@ -250,19 +245,19 @@ function offerSpelling(window: BrowserWindow) {
 }
 
 /**
- * A draft in a window of its own, beside the main window and the other drafts, each a little lower and to the right of
- * the one before. Its title is the draft's subject. Closing it asks the draft to close as Esc does, which saves it to
- * Drafts first; a window that does not answer goes anyway.
+ * Opens a draft in its own window, each a little lower and to the right of the previous draft (or the focused window).
+ * The title is the draft's subject. Closing asks the draft to close like Esc does, which saves it to Drafts first; a
+ * window that doesn't answer within three seconds is destroyed anyway.
  */
 function openDraft(id: string) {
-  const before = [...drafts.values()].at(-1) ?? BrowserWindow.getFocusedWindow()
-  const [x, y] = before ? before.getPosition().map((n) => n + 28) : []
+  const previous = [...drafts.values()].at(-1) ?? BrowserWindow.getFocusedWindow()
+  const [x, y] = previous ? previous.getPosition().map((n) => n + 28) : []
   const window = new BrowserWindow({
     width: 680,
     height: 640,
     minWidth: 440,
     minHeight: 360,
-    ...(before && { x, y }),
+    ...(previous && { x, y }),
     title: t('New message'),
     ...(!mac && { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
@@ -290,15 +285,15 @@ function closeDraft(id: string) {
 }
 
 /**
- * Dispatch's icon in the tray, off the Mac, where it keeps Dispatch running with every window closed, for mail's
- * notifications and events' reminders, as the Dock does on a Mac; and on a Mac, in the menu bar where Settings → General
- * turns that on (desktop/menubar.ts).
+ * Dispatch's tray icon. Off the Mac it keeps Dispatch running with every window closed (for mail notifications and event
+ * reminders), as the Dock does on a Mac; on a Mac it is the menu bar icon, shown when Settings → General turns it on
+ * (desktop/menubar.ts).
  */
 const tray = trayItem({ icon, mac, windows, show, address: () => origin })
 
 /**
- * What the server says of unread mail, "3", "•" or "": on the Dock icon; on Windows a dot on the taskbar's, on Linux the
- * count on the launcher's where it has one, and in the tray, beside its icon on a Mac and in its tooltip elsewhere.
+ * Shows the server's unread badge ("3", "•" or ""): on the Dock icon; on Windows as a dot on the taskbar icon; on Linux
+ * as the launcher count where supported; and in the tray, beside the icon on a Mac and in the tooltip elsewhere.
  */
 let badged = ''
 function badge(text: string) {
@@ -309,7 +304,7 @@ function badge(text: string) {
   else app.setBadgeCount(Number(text) || 0)
 }
 
-/** A red dot for the taskbar's icon, 16 pixels across, its edge smoothed. */
+/** A 16-pixel red dot with an anti-aliased edge, used as the taskbar overlay icon. */
 function dot() {
   const size = 16
   const pixels = Buffer.alloc(size * size * 4)
@@ -322,27 +317,25 @@ function dot() {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size })
 }
 
-// Quick Look reads files, so an attachment is written to a folder of Dispatch's own, emptied when it quits.
+// Quick Look needs a file, so an attachment is written into a temporary folder that is removed when Dispatch quits.
 let previews: string | undefined
 function quickLook(filename: string, content: Buffer) {
   previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
-  // A folder per file keeps its name, which Quick Look shows and reads its kind from.
+  // One folder per file keeps the original file name, which Quick Look shows and uses to determine the file type.
   const folder = mkdtempSync(join(previews, 'file-'))
   const path = join(folder, safeName(basename(filename)))
   writeFileSync(path, content)
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
 }
 
-/**
- * Opens a page in the browser behind Dispatch: macOS is asked not to bring the browser forward.
- */
+/** Opens a page in the browser without bringing it forward (macOS is asked not to activate it). */
 function openBehind(url: string) {
   shell.openExternal(url, { activate: false })
 }
 
 /**
- * Asks where Save all saves a message's attachments, or an export its folder, as Apple Mail's Save All… does: a folder,
- * Downloads to begin with, where a new one can be made. Resolves to its path, or to nothing if the user cancels.
+ * Asks for a folder to save a message's attachments (Save all) or an export into: starts in Downloads and allows
+ * creating a new folder. Resolves to its path, or undefined if the user cancels.
  */
 async function chooseFolder(title: string) {
   const options: import('electron').OpenDialogOptions = {
@@ -363,18 +356,16 @@ function folderToSaveIn() {
   return folder
 }
 
-/**
- * For demos, where no window may show: a draft's window opens and closes in the page filmed, which the server tells.
- */
+/** For demos, where no window may show: draft windows open and close inside the filmed page, on the server's broadcast. */
 const windowsInPage: NonNullable<Abilities['windows']> = {
   open: (id) => server.broadcast({ type: 'demo-window', id, open: true }),
   close: (id) => server.broadcast({ type: 'demo-window', id, open: false }),
   view: (id, link) => server.broadcast({ type: 'demo-window', id, open: true, main: true, link }),
 }
 
-// Dispatch updates itself on Windows and as an AppImage on Linux (server/updates.ts); not yet on a Mac, which wants a
-// Developer ID signature, nor as a .deb, which the package manager owns. Its changes reach the windows as 'update' events.
-// electron-updater is loaded only where it is used: it reads the app's own files as it loads.
+// Self-update works on Windows and for the Linux AppImage (server/updates.ts); not yet on a Mac, which needs a Developer
+// ID signature, nor for a .deb, which the package manager owns. Changes reach the windows as 'update' events.
+// electron-updater is imported lazily because it reads the app's own files when it loads.
 let updates: ReturnType<typeof createUpdates> | null = null
 async function updating() {
   if (!app.isPackaged || headless || !(windows || process.env.APPIMAGE)) return null
@@ -387,10 +378,10 @@ async function updating() {
   })
 }
 
-// What runs beside the app finds the server by a file in the data folder (desktop/connections.ts): Dispatch's actions in
-// Shortcuts (native/shortcuts/) and Raycast by shortcuts.json, with the key that only reads under /api/shortcuts/, and
-// the `dispatch` command (server/cli.ts) by cli.json, with the window's token. A headless backend, beside the app and
-// sharing its data folder, writes neither unless DISPATCH_SHORTCUTS or DISPATCH_CLI says, as tests do.
+// Programs that run beside the app find the server through files in the data folder (desktop/connections.ts):
+// Shortcuts actions (native/shortcuts/) and Raycast use shortcuts.json with the key that can only read under
+// /api/shortcuts/, and the `dispatch` command (server/cli.ts) uses cli.json with the window's token. A headless
+// backend that shares the app's data folder writes neither unless DISPATCH_SHORTCUTS or DISPATCH_CLI is set (tests do).
 const connections = () => [
   ...(mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1') ? [['shortcuts.json', 'key', server.shortcutsKey]] : []),
   ...(!headless || process.env.DISPATCH_CLI === '1' ? [['cli.json', 'token', new URL(server.url).searchParams.get('token') as string]] : []),
@@ -406,9 +397,9 @@ function tellConnections() {
 }
 
 /**
- * Puts the `dispatch` command on the PATH, from Help, and says where it went. It runs server/cli.ts, which an asar
- * keeps unpacked beside it, and on a Mac or Linux without Node this app's own executable. An AppImage is mounted
- * afresh each time it starts, so only the AppImage itself is there to run again.
+ * Help → Install Command Line Tool: puts the `dispatch` command on the PATH and reports where. It runs server/cli.ts
+ * (unpacked beside the asar), or on a Mac or Linux without Node this app's own executable. An AppImage is mounted
+ * anew on each start, so only the AppImage file itself can be run again.
  */
 async function installCommand() {
   const appPath = app.getAppPath()
@@ -423,9 +414,10 @@ async function installCommand() {
   }
 }
 
-// Quick Look's files go; what was sent in Undo's seconds goes now, rather than when Dispatch opens again; and it logs out
-// of the mail servers before it goes, for at most three seconds, as they count a connection only cut off against the
-// account a while longer (Gmail allows 15, for every app). Sending has fifteen: one cut off is in Drafts at the next start.
+// On quit: delete the Quick Look files, send what was waiting out its Undo seconds now rather than at the next start, and
+// log out of the mail servers for at most three seconds, because servers keep counting a connection that was cut off
+// against the account's limit for a while (Gmail allows 15 per account across all apps). Sending gets fifteen
+// seconds; a send cut off ends up in Drafts at the next start.
 let loggedOut = false
 app.on('will-quit', (event) => {
   if (previews) rmSync(previews, { recursive: true, force: true })
@@ -442,31 +434,31 @@ app.on('will-quit', (event) => {
 })
 
 app.whenReady().then(async () => {
-  if (second) return
+  if (isSecondInstance) return
   if (headless) app.dock?.hide()
   updates = await updating()
-  // Without a keyring, Electron seals nothing unless told to use the key every copy shares, which Settings warns of (keyring).
+  // Without a keyring Electron seals nothing, unless told to use the key every install shares; Settings warns of this (keyring).
   const keyring = !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')
   if (!keyring) safeStorage.setUsePlainTextEncryption(true)
   server = await startServerProcess({
     platform: { dataDir: app.getPath('userData'), version: app.getVersion(), packaged: app.isPackaged },
-    // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
+    // DISPATCH_PORT lets a second backend run beside another (scripts/demo does this).
     port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
     token: process.env.DISPATCH_TOKEN || undefined,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url: string) => shell.openExternal(url),
     onBadge: badge,
-    // Without a window there is nothing for a notification to bring forward.
+    // Headless has no window for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
     onRead: headless ? undefined : withdraw,
     onReminder: headless ? undefined : remind,
     onTaskReminder: headless ? undefined : remindTask,
     onTasksDue: headless ? undefined : tasksDue,
     onAlert: headless ? undefined : alert,
-    // Making the default mail app and opening at login need the app's own bundle: run from the repository it would be Electron's.
-    // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.
-    // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so, as Save
-    // all saves attachments there; a draft's window opens in the page filmed where DISPATCH_WINDOWS says so.
+    // Making the default mail app and opening at login need the app's own bundle; run from the repository, that would be Electron's.
+    // `theme` is the theme set in Dispatch, which the window frame, mail and macOS's menus follow; `keys` are the keys the menu shows.
+    // Headless can still make PDFs; printing writes one to DISPATCH_PRINT_TO when a demo sets it (as Save all does for
+    // attachments), and DISPATCH_WINDOWS=page opens draft windows inside the filmed page.
     desktop: headless
       ? {
           pdf,
@@ -483,14 +475,14 @@ app.whenReady().then(async () => {
           updates,
           keys: menu.keys,
           menuBar: tray.enable,
-          // The language Settings → General picks, or the system's, which the menu and notifications speak.
+          // The language picked in Settings → General (or the system's), used by the menu and notifications.
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), tray.menu()),
           print,
           pdf,
           chooseFolder,
-          // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
+          // With `behind`, the page opens in the browser without bringing it forward, so Dispatch keeps keyboard focus.
           open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
-          // The default browser's name: Chrome comes forward despite being asked not to, which Settings → Feeds says.
+          // The default browser's name: Chrome comes forward even when asked not to, which Settings → Feeds mentions.
           browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
           windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
@@ -503,7 +495,7 @@ app.whenReady().then(async () => {
     keepLog: true,
     keepCache: true,
   }, (code) => {
-    // Without its server the window can do nothing; quitting lets the next start begin afresh.
+    // The window is useless without its server; quitting lets the next start begin cleanly.
     console.error(`Dispatch's server stopped (${code}).`)
     loggedOut = true
     app.quit()
@@ -513,7 +505,7 @@ app.whenReady().then(async () => {
   showPictures()
   tellConnections()
   if (headless) {
-    // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
+    // Prints the address without its token; whoever starts the backend supplies the token in DISPATCH_TOKEN.
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
     return
   }
@@ -525,9 +517,9 @@ app.whenReady().then(async () => {
   app.on('activate', () => visibleMain() || show())
 })
 
-// Dictation's microphone, the first time ⌘D is pressed: macOS asks once, with the Info.plist's words, and then says what
-// the user answered; Windows lets desktop apps have it or not, all of them, in its Privacy settings; Linux doesn't ask.
-// 'granted', 'denied', 'restricted' or 'not-determined'.
+// Microphone access for dictation, checked when ⌘D is first pressed. macOS asks once (with the Info.plist's text) and then
+// reports the answer; Windows allows or blocks all desktop apps together in its Privacy settings; Linux doesn't ask.
+// Returns 'granted', 'denied', 'restricted' or 'not-determined'.
 async function microphone() {
   if (process.platform === 'linux') return 'granted'
   const status = systemPreferences.getMediaAccessStatus('microphone')
@@ -540,8 +532,8 @@ const MICROPHONE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
 }
 const RECOGNITION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition'
 
-// Dispatch's own page may have the microphone, for dictation, without the camera or the screen, and write to the
-// clipboard; no page anything else, such as opening another app for a link in mail.
+// Only Dispatch's own page may use the microphone (for dictation, never the camera or screen) and write to the
+// clipboard; every other permission request is denied, such as opening another app for a link in mail.
 function hearOnlyHere() {
   const ours = (url: string) => URL.canParse(url) && new URL(url).origin === new URL(origin).origin
   const granted = new Set(['media', 'clipboard-sanitized-write'])
@@ -551,9 +543,9 @@ function hearOnlyHere() {
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
 }
 
-// A site may keep its pictures from other sites (Cross-Origin-Resource-Policy, as claude.ai sends on its mail's logo),
-// which leaves a box where a mail's or a feed's picture belongs. A picture loads only once images are on, in a frame
-// without scripts, so the window shows it wherever it came from, as Gmail's proxy does.
+// A site can refuse to share its images with other sites (Cross-Origin-Resource-Policy, which claude.ai sends for its
+// logo in mail), leaving an empty box where a mail's or feed's picture belongs. Images only load once the user allows
+// them, in a frame without scripts, so the policy header is stripped and the picture shows wherever it came from.
 function showPictures() {
   const policy = ([name]: [ string, string[] ]) => name.toLowerCase() === 'cross-origin-resource-policy'
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -563,8 +555,8 @@ function showPictures() {
   })
 }
 
-// Opening at login, as Settings → General asks; macOS and Windows keep it, and list it in their Login Items and Startup
-// apps too. On Linux it is a file in the desktop's autostart folder, which runs the AppImage where it is one.
+// Open at login (Settings → General). macOS and Windows store the setting and also list it in Login Items and Startup
+// apps. On Linux it is a .desktop file in the autostart folder, which runs the AppImage when there is one.
 const autostart = () => join(app.getPath('appData'), 'autostart', 'dispatch.desktop')
 const login: NonNullable<Abilities['login']> =
   mac || windows
@@ -579,7 +571,7 @@ const login: NonNullable<Abilities['login']> =
         },
       }
 
-// Windows has the user pick the mail app in its Settings, which open at Default apps once Dispatch is listed there.
+// Windows makes the user pick the default mail app in its Settings; makeDefault opens Default apps once Dispatch is listed there.
 const mailApp = {
   isDefault: () => app.isDefaultProtocolClient('mailto'),
   makeDefault: () => {
@@ -588,7 +580,7 @@ const mailApp = {
   },
 }
 
-// On a Mac the Dock keeps Dispatch running with every window closed, elsewhere the tray does; without one, it quits.
+// On a Mac the Dock keeps Dispatch running with every window closed, elsewhere the tray does; without a tray it quits.
 app.on('window-all-closed', () => {
   if (!mac && !tray.exists()) app.quit()
 })

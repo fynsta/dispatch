@@ -9,7 +9,7 @@ import { Hint, Switch } from '../components/Controls'
 import type { View } from './Sidebar'
 import { threadsOf, type Thread } from './threads'
 
-// Whether a split's new mail counts where each system shows Dispatch's unread mail (as Settings → Notifications names it).
+// Hints for whether a split's new mail counts in each system's unread indicator (named as in Settings → Notifications).
 const COUNTED = {
   mac: phrase('As in the inbox, and it counts in the Dock’s badge.'),
   windows: phrase('As in the inbox, and it shows on the taskbar.'),
@@ -22,17 +22,14 @@ const UNCOUNTED = {
 }
 
 type SheetProps = {
-  /** The inbox to split, and what is searched for to begin with. */
+  /** The inbox to split and the initial search text. */
   inbox: View
   query: string
   onSplit: (split: { name: string; query: string; notify: boolean }) => void
   onClose: () => void
 }
 
-/**
- * Split off a search: its name and words, and what of the inbox it would take before it does, the newest few of it;
- * whether its mail tells of itself as it comes and counts in the Dock, as the inbox's does, which it doesn't unless asked.
- */
+/** Dialog to split off a search: name and query, a preview of the inbox mail it would take, and whether its new mail notifies and counts in the Dock (off unless asked). */
 export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps) {
   const [name, setName] = useState('')
   const [words, setWords] = useState(start)
@@ -40,7 +37,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   const [found, setFound] = useState<Thread[] | null>(null)
   const typed = words.trim()
 
-  // What it would take, asked for once typing pauses.
+  // Previews the matching inbox mail once typing pauses.
   useEffect(() => {
     setFound(null)
     if (!typed) return
@@ -105,20 +102,17 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
 
 type TabsProps = {
   splits: SavedSearch[]
-  /** The split shown, or undefined for the inbox's own list. */
+  /** The selected split's ID, or undefined for the inbox's own list. */
   current?: string
-  /** What is unread in a split, '' the inbox's own list; undefined while not counted. */
+  /** Unread count of a split ('' is the inbox's own list); undefined until counted. */
   unread: (split: string) => number | undefined
-  /** The keys of the nth tab, from the first, the inbox's own. */
+  /** The shortcut of the nth tab, counting from 1 (the inbox's own list). */
   keyOf: (n: number) => string | undefined
   onPick: (split?: string) => void
   onAdd: () => void
 }
 
-/**
- * The splits of an inbox above its list (server/mail/splits.ts): Inbox, what none of them finds, then each saved search that
- * splits it, in order, with what is unread in it; and + to split off another search.
- */
+/** Tabs above an inbox's list (see server/mail/splits.ts): Inbox (what no split finds), then each splitting saved search in order with its unread count, and + to add another. */
 export function SplitTabs({ splits, current, unread, keyOf, onPick, onAdd }: TabsProps) {
   const tab = (split: SavedSearch | undefined, n: number) => {
     const count = unread(split?.id ?? '')
@@ -147,7 +141,7 @@ export function SplitTabs({ splits, current, unread, keyOf, onPick, onAdd }: Tab
   )
 }
 
-/** Over a split's list: what it searches for, Done with all that it has, and Edit, in Settings → Searches. */
+/** Banner above a split's list: its query, Done with all, and Edit (opens Settings → Searches). */
 export function SplitBanner({ split, onDone, onEdit }: { split: SavedSearch; onDone: () => void; onEdit: () => void }) {
   return (
     <div className="list-banner split-banner">

@@ -6,14 +6,14 @@ import { shown } from '../keys'
 import { mac } from '../platform'
 import { Switch } from '../components/Controls'
 
-// In English as the British write it, 3 November 2026; otherwise as the language shown does.
+// English uses the en-GB format ("3 November 2026"); other languages use their own locale.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
 const either = (addresses: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(addresses)
 
 /**
- * The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: what it is and whether new mail
- * is signed with it; or adding one: on a Mac one from the Keychain, where its key stays, or one from a .p12 file, as an
- * authority or Keychain Access gives it, with its password. `onChanged` once there is one, or none, so the composer knows.
+ * Settings for the account's S/MIME certificate: shows it and whether new mail is signed, or adds one (on a Mac from
+ * the Keychain, where the key stays; otherwise from a .p12 file with its password). `onChanged` runs after a
+ * certificate is added or removed, so the composer can update.
  */
 export function CertificateSettings({ account, onChanged }: { account: Account; onChanged?: () => void }) {
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
@@ -24,14 +24,14 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const file = useRef<HTMLInputElement>(null)
 
-  // The Keychain's own, for a Mac, while there is no certificate: those for this address first.
-  const without = certificate === null
+  // While there is no certificate, a Mac lists the Keychain's identities, those matching this address first.
+  const hasNone = certificate === null
   useEffect(() => {
-    if (!mac || !without) return
+    if (!mac || !hasNone) return
     call('GET /api/keychain/identities')
       .then((found) => setIdentities([...(found?.identities ?? [])].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))))
       .catch(() => setIdentities([]))
-  }, [account.email, without])
+  }, [account.email, hasNone])
 
   useEffect(() => {
     call('GET /api/accounts/:id/smime', { id: account.id })

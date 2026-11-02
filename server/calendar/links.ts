@@ -8,44 +8,40 @@ type Occurrence = import('../api/calendar.js').Occurrence
 type EventKind = import('../api/calendar.js').EventKind
 
 /*
- * Which message booked which event, kept once a mail's card has found its event (sources.js), so that the event finds
- * its mail again without looking through mail (booked.js), whatever it is called by then. Kept with the copy of the
- * calendars, which a new version makes again; then the next reading of a mail finds them again.
+ * Records which message booked which event, once a mail's card has matched its event. This lets an event find its
+ * mail again without searching mail, even after a rename. Stored in the local calendar copy; when the copy is rebuilt
+ * for a new schema version, the next read of each mail restores the links.
  */
 
 /**
- * Keeps that the events of `bookings` (one kind's, as a message gives them) are those of the message `messageId`; and of
- * a stay, the times one may check in and must check out, where the mail gives them, for the views to show.
+ * Records that the events of `bookings` (all of one `kind`, as parsed from a message) were booked by `messageId`.
+ * For a hotel stay it also keeps the check-in and check-out times when the mail gives them.
  */
 export function keepLinks(accountId: string, messageId: string | null | undefined, kind: string, bookings: { event?: { id: string } | null; checkIn?: string; checkOut?: string }[]) {
   if (!messageId) return
   const keep = data().prepare('INSERT OR REPLACE INTO booked (uid, account, message_id, kind, times) VALUES (?, ?, ?, ?, ?)')
-  for (const b of bookings) {
-    const uid = b.event && fromId(b.event.id)?.uid
-    if (uid) keep.run(uid, accountId, messageId, kind, kind === 'hotels' ? timesOf(b) : null)
+  for (const booking of bookings) {
+    const uid = booking.event && fromId(booking.event.id)?.uid
+    if (uid) keep.run(uid, accountId, messageId, kind, kind === 'hotels' ? timesOf(booking) : null)
   }
 }
 
-/**
- * A stay's times, { checkIn, checkOut }, those of the two the mail gives a time of, as JSON; null for neither.
- */
+/** JSON of { checkIn, checkOut } for those the mail gives a time (not just a date) for; null when neither. */
 function timesOf(stay: { checkIn?: string; checkOut?: string }) {
   const times = Object.fromEntries((['checkIn', 'checkOut'] as const).filter((k) => (stay[k]?.length ?? 0) > 10).map((k) => [k, stay[k]]))
   return Object.keys(times).length ? JSON.stringify(times) : null
 }
 
-/**
- * The message that booked the event `uid`, { account, messageId, kind }; null where none is known.
- */
+/** The message that booked event `uid` as { account, messageId, kind }, or null when unknown. */
 export function linkOf(uid: string) {
   const row = (data().prepare('SELECT account, message_id, kind FROM booked WHERE uid = ?').get(uid) as Omit<BookedRow, 'uid'> | undefined)
   return row ? { account: row.account, messageId: row.message_id, kind: row.kind } : null
 }
 
 /**
- * `occurrences` each with the kind of booking it is ('flights', 'hotels', …) as its `kind`, for the views to show it: the
- * kind of the mail that booked it, where that is known, else what its title says as Gmail titles them, a stay all day only;
- * and a stay of all day with the times its mail gives to check in and out, and the hotel its title names (`stay`).
+ * Sets each occurrence's `kind` ('flights', 'hotels', …): the kind of the mail that booked it when known, else guessed
+ * from Gmail's title patterns (a hotel stay only when all-day). An all-day stay also gets `stay` with the mail's check-in
+ * and check-out times and the hotel named in its title.
  */
 export function withBookings(occurrences: Occurrence[]): Occurrence[] {
   const rows = new Map((data().prepare('SELECT uid, kind, times FROM booked').all() as Pick<BookedRow, 'uid' | 'kind' | 'times'>[]).map((r) => [r.uid, r]))

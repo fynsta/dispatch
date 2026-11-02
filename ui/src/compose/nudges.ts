@@ -2,23 +2,23 @@ import { addressIn } from '../../../server/mail/addresses.ts'
 import type { Contact, Draft } from '../api'
 import { recipients } from './drafts'
 
-/** How many recipients a reply to all has before it is asked about. */
+/** Recipient count from which a reply to all triggers a nudge. */
 export const MANY_RECIPIENTS = 8
 
-/** What someone has been written to or heard from in, as the suggestions weigh it (three for each message sent), to count as often. */
+/** Contact weight (suggestions count three per message sent) from which someone counts as a frequent correspondent. */
 export const OFTEN = 9
 
-/** What a reply's draft knows of the message it answers, so sending can tell who a reply reaches that it needn't. */
+/** What a reply draft knows about the message it answers; used to find recipients the reply needn't reach. */
 export type Answering = NonNullable<Draft['answering']>
 
-/** What to say before sending, each with what puts it right where there is something to do. */
+/** A warning to show before sending. */
 export type Nudge =
   | { about: 'many'; count: number }
   | { about: 'list'; name: string }
   | { about: 'typo'; typed: string; suggestion: string }
   | { about: 'external'; addresses: string[] }
 
-/** Domains people mistype, and what they meant. */
+/** Commonly mistyped domains mapped to the intended one. */
 const DOMAIN_TYPOS: Record<string, string> = {
   'gmial.com': 'gmail.com',
   'gmai.com': 'gmail.com',
@@ -42,23 +42,20 @@ const DOMAIN_TYPOS: Record<string, string> = {
   'web.ed': 'web.de',
 }
 
-/** Domains a company's mail is not on: everyone has an address there, so one more is nothing new. */
+/** Public mail providers, which are never a company's own domain. */
 const OPEN_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'yahoo.com', 'icloud.com', 'me.com', 'gmx.de', 'gmx.net', 'web.de', 'proton.me', 'protonmail.com', 't-online.de'])
 
 const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1)
 const localOf = (address: string) => address.slice(0, address.lastIndexOf('@'))
 
-/**
- * The domain an organisation has its addresses under, so eu.firma.de and firma.de are one: its last two labels, or three
- * where the second-to-last is a country's own, as in firma.co.uk.
- */
+/** The organisation's base domain, so eu.firma.de and firma.de match: the last two labels, or three for firma.co.uk. */
 export function organisationOf(domain: string) {
   const labels = domain.split('.')
   const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
   return labels.slice(country ? -3 : -2).join('.')
 }
 
-/** Whether `a` and `b` are one letter apart: one inserted, left out, changed, or two next to each other swapped. */
+/** Whether `a` and `b` differ by one insertion, deletion, substitution or adjacent swap. */
 export function oneEditApart(a: string, b: string) {
   if (a === b || Math.abs(a.length - b.length) > 1) return false
   let i = 0
@@ -68,21 +65,21 @@ export function oneEditApart(a: string, b: string) {
   return long.slice(i + 1) === short.slice(i)
 }
 
-/** The address someone probably meant to type, if `address` looks like a slip: a known domain misspelled, or an address of often-written-to people one letter off. */
+/** The address probably meant if `address` looks mistyped: a misspelled known domain, or one letter off a frequent contact. */
 export function typoOf(address: string, contacts: Contact[]): string | undefined {
   if (contacts.some((c) => c.address.toLowerCase() === address)) return undefined
   const fixed = DOMAIN_TYPOS[domainOf(address)]
   if (fixed) return `${localOf(address)}@${fixed}`
   const domain = domainOf(address)
-  // Short names differ by a letter often enough, as with ann and anna.
+  // Short local parts differ by one letter legitimately (ann, anna).
   if (localOf(address).length < 4) return undefined
   return contacts.find((c) => c.weight >= OFTEN && domainOf(c.address.toLowerCase()) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
 }
 
 /**
- * What a message about to go should be asked about first, if anything: a reply to all that reaches many, a reply that
- * reaches a mailing list, an address that looks mistyped, and a new outsider in a thread of the company's own.
- * `own` is what the message goes from and the account's other addresses; `waived` what was asked about already.
+ * The first nudge to show before sending, if any: a reply to all reaching many people, a reply reaching a mailing
+ * list, a mistyped address, or a new outsider in an internal thread.
+ * `own` is the sending address plus the account's others; `waived` holds the nudge kinds already dismissed.
  */
 export function nudgeFor(
   draft: Pick<Draft, 'to' | 'cc' | 'bcc' | 'inReplyTo' | 'answering'>,
@@ -115,19 +112,18 @@ export function nudgeFor(
   }
 }
 
-/** The recipients of `line` as it stands once those `leave` are out. */
+/** The recipients of `line` without the addresses in `leave`. */
 export const without = (line = '', leave: string[]) => recipients(line).filter((r) => !leave.includes(addressIn(r))).join(', ')
 
-/** `line` with the address `typed` replaced by `suggestion`, keeping the name it was written with, even one that is the address. */
+/** `line` with the address `typed` replaced by `suggestion`, keeping any display name. */
 export const corrected = (line = '', typed: string, suggestion: string) =>
   recipients(line).map((r) => (addressIn(r) !== typed ? r : /<[^>]*>\s*$/.test(r) ? r.replace(/<[^>]*>\s*$/, `<${suggestion}>`) : suggestion)).join(', ')
 
 type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
 
 /**
- * The recipients once what `nudge` offers is done: the sender alone, the list taken out (the sender in its place if
- * nobody is left), the address meant, or the outsiders out. Undefined where there is nothing to offer, as for a list
- * that sends its mail as itself.
+ * The recipients after applying the nudge's fix: the sender alone, the list removed (the sender instead if nobody is
+ * left), the corrected address, or the outsiders removed. Undefined when there is no fix, e.g. a list that sends as itself.
  */
 export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Lines | undefined {
   const sender = draft.answering?.sender

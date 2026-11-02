@@ -9,7 +9,7 @@ import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import { KIND_NAMES, type Shared, type Trash } from './shared'
 
-/** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
+/** What happens to a deleted folder's messages: on Gmail the folder is a label, so they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
     ? t('It holds no messages.')
@@ -18,8 +18,8 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 
 /**
- * Folders of the user's own: made, renamed, moved into another, colored and deleted, from ⌘K and the sidebar's menu;
- * Clear Trash; and the step after a command that acts on accounts, which picks them.
+ * The user's own folders (create, rename, move, color, delete) from ⌘K and the sidebar menu, Clear Trash, and the
+ * account picker for commands that act on accounts.
  */
 export function folderActions({
   accounts,
@@ -42,7 +42,7 @@ export function folderActions({
   refreshFolders: () => Promise<Record<string, Folder[]>>
   view: View
   setView: (view: View) => void
-  /** A view picked, which ends a search. */
+  /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
   load: () => void
   feedMenu: (path?: string) => Command[]
@@ -50,7 +50,7 @@ export function folderActions({
   importInput: RefObject<HTMLInputElement | null>
   download: (url: string) => void
 }) {
-  /** ⌘K → Folder color: the palette, listing the folders of every account, then the colors one can have. */
+  /** ⌘K → Folder color: palette of every account's own folders, then of the available colors. */
   function chooseFolderColor() {
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? [])
@@ -76,7 +76,7 @@ export function folderActions({
     })
   }
 
-  /** The step after a folder command: which folder of the user's own, in any account. */
+  /** Picks one of the user's own folders (any account) for a folder command. */
   function chooseOwnFolder(placeholder: string, onPick: (account: Account, folder: Folder) => void) {
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? []).filter((f) => !f.role).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
@@ -85,10 +85,7 @@ export function folderActions({
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
-  /**
-   * Asks for a folder's name in the palette: what is typed is the name, ↵ takes it; one `refused` says why not (folderRefuses)
-   * takes nothing.
-   */
+  /** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
   function askFolderName(
     placeholder: string,
     initial: string,
@@ -100,9 +97,9 @@ export function folderActions({
   }
 
   /**
-   * Why the server would refuse a folder named `name` in `parent` (a path, or null for the top), said while it is typed, by
-   * the server's own rules (server/mail/foldernames.ts); null if it wouldn't. The delimiter is the one the folders show,
-   * Gmail's `/`, or else not known, and left to the server.
+   * Why the server would refuse a folder called `name` in `parent` (a path, null for top level), using the server's own
+   * rules (server/mail/foldernames.ts); null when it would accept. The delimiter comes from existing nested folders,
+   * is '/' for Gmail, and otherwise unknown (the server decides).
    */
   function folderRefuses(account: Account, name: string, parent: string | null, itself?: string) {
     const list = folders[account.id] ?? []
@@ -112,10 +109,7 @@ export function folderActions({
     return refused && t(refused.text, refused.values)
   }
 
-  /**
-   * ⌘K → New folder: in which account, then its name; it goes among the account's own folders. From the sidebar the account
-   * is known, and the folder it goes in.
-   */
+  /** ⌘K → New folder: asks for the account, then the name. From the sidebar the account and parent folder are already known. */
   function newFolder(account?: Account, parent: Folder | null = null) {
     if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
     const place = parent ? folderName(parent) : accountName(account)
@@ -131,13 +125,13 @@ export function folderActions({
     }, (name) => folderRefuses(account, name, parent?.path ?? null))
   }
 
-  /** Renames a folder, or with `parent` moves it there (null: out of any); the view follows it, and the sidebar keeps its place. */
+  /** Renames a folder, or with `parent` moves it there (null: out of any parent). The view follows it and the sidebar order is kept. */
   async function changeFolder(account: Account, folder: Folder, change: { name?: string; parent?: string | null }, done: string) {
     try {
       const { moved } = await call('POST /api/folders/rename', { accountId: account.id, path: folder.path, ...change })
       await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
-      const shown = view.account === account.id && moved.find((m) => m.from === view.folder)
-      if (shown) setView({ account: account.id, folder: shown.to })
+      const movedView = view.account === account.id && moved.find((m) => m.from === view.folder)
+      if (movedView) setView({ account: account.id, folder: movedView.to })
       notify(done)
     } catch (e) {
       notify((e as Error).message)
@@ -157,13 +151,13 @@ export function folderActions({
   }
 
   /**
-   * ⌘K → Move folder: into the inbox (not on Gmail, whose labels can't be in it) or another folder of the same account, or
-   * out of the one it is in. Not into itself, nor into a folder in it.
+   * ⌘K → Move folder: into the inbox (not on Gmail, whose labels can't be inside it) or another folder of the same
+   * account, or out of its parent. Not into itself or its own subfolders.
    */
   function moveFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Move folder…'), (a, f) => moveFolder(a, f))
     const list = folders[account.id] ?? []
-    // A folder's path goes on from its parent's with the server's delimiter.
+    // A child's path is its parent's path plus the server's delimiter.
     const inIt = (f: Folder) => f.path === folder.path || (f.parent && f.path.startsWith(folder.path + f.path.charAt(f.parent.length)))
     const places = list.filter((f) => (!f.role || (f.role === 'inbox' && account.kind !== 'google')) && !inIt(f) && f.path !== folder.parent)
     const parent = list.find((f) => f.path === folder.parent)
@@ -185,7 +179,7 @@ export function folderActions({
     })
   }
 
-  /** ⌘K → Delete folder: asks first, in the palette, saying how many folders and messages go with it. */
+  /** ⌘K → Delete folder: opens a confirmation that shows how many folders and messages go with it, once counted. */
   function deleteFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Delete folder…'), (a, f) => deleteFolder(a, f))
     setOverlay({ name: 'delete-folder', account, folder })
@@ -205,7 +199,7 @@ export function folderActions({
     }
   }
 
-  /** Asks before a folder is deleted, saying how many folders and messages go with it, once they are counted. */
+  /** Confirmation dialog before deleting a folder; shows the counts once known. */
   function deleteFolderDialog({ account, folder, size }: { account: Account; folder: Folder; size?: FolderSize }, onClose: () => void) {
     return (
       <Confirm
@@ -223,16 +217,13 @@ export function folderActions({
     )
   }
 
-  /**
-   * Clear Trash, over an account's Trash or, in All accounts, every account's: asks first, saying how many messages go for
-   * good, from each.
-   */
+  /** Clear Trash for one account, or for every account's Trash under All accounts; asks first, with the number of messages per account. */
   function clearTrash(trashes: Trash[]) {
     setOverlay({ name: 'clear-trash', trashes })
     trashes.forEach(({ account, folder }) =>
       call('GET /api/folders/size', { account: account.id, path: folder.path })
         .then((size) =>
-          setOverlay((o) => (o?.name === 'clear-trash' ? { ...o, trashes: o.trashes.map((t) => (t.folder === folder && t.account === account ? { ...t, size } : t)) } : o)),
+          setOverlay((o) => (o?.name === 'clear-trash' ? { ...o, trashes: o.trashes.map((trash) => (trash.folder === folder && trash.account === account ? { ...trash, size } : trash)) } : o)),
         )
         .catch((e) => (setOverlay(null), notify(e.message))),
     )
@@ -242,7 +233,7 @@ export function folderActions({
     notify(t('Clearing Trash…'), false, 15_000)
     let deleted = 0
     const failed: string[] = []
-    // One account at a time, so one that fails leaves the others' done.
+    // One account at a time, so a failure doesn't undo the others.
     for (const { account, folder } of trashes) {
       try {
         deleted += (await call('POST /api/folders/empty', { accountId: account.id, path: folder.path })).deleted
@@ -255,14 +246,14 @@ export function folderActions({
     else notify(deleted ? tn(deleted, 'Deleted {n} message in Trash for good', 'Deleted {n} messages in Trash for good') : t('Trash was already empty'))
   }
 
-  /** A folder's right-click menu in the sidebar, or the account's: what can be done with it there. */
+  /** Sidebar context menu for a folder, or for the account when `path` is omitted. */
   function folderMenu(accountId: string, path?: string): Command[] {
     if (accountId === FEEDS) return feedMenu(path)
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
     const canHold = (!folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')) && mayIn(folder, 'create')
-    // A folder another user shares changes only as far as they let the user.
+    // A folder shared by another user can only be changed as far as their rights allow.
     const changes = folder && !folder.role && mayIn(folder, 'change')
     return [
       ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
@@ -273,7 +264,7 @@ export function folderActions({
     ]
   }
 
-  /** What a folder's menu offers besides making and changing folders: mail in and out of it, and Trash's Clear Trash. */
+  /** The menu's file commands: import into and export from the folder, and Clear Trash. */
   function folderFileCommands(account: Account, folder: Folder): Command[] {
     const group = 'file'
     const shownHere = importFolder()
@@ -286,10 +277,7 @@ export function folderActions({
     ]
   }
 
-  /**
-   * The step after a command that acts on accounts: which one, or with `all` all of them too. With one account to pick
-   * from there is no step.
-   */
+  /** Picks the accounts a command acts on (with `all`, also an "All accounts" choice); skipped when there is only one. */
   function chooseAccounts(placeholder: string, onPick: (list: Account[]) => void, { all = false, among = accounts ?? [] } = {}) {
     if (among.length === 1) return onPick(among)
     setOverlay({
@@ -302,7 +290,6 @@ export function folderActions({
     })
   }
 
-  /** ⌘K's folder commands. */
   const folderCommands = (): Command[] => [
     { id: 'folder-color', label: t('Folder color'), group: t('Settings'), run: chooseFolderColor },
     { id: 'new-folder', label: t('New folder'), group: t('Folders'), run: () => newFolder() },
@@ -314,10 +301,7 @@ export function folderActions({
   return { askFolderName, newFolder, deleteFolderDialog, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
 }
 
-/**
- * Asks before Clear Trash: of one account, how many messages go for good; of all of them, how many from each, with a
- * warning in red.
- */
+/** Confirmation before Clear Trash: for one account the message count; for several, the count per account plus a red warning. */
 export function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfirm: () => void; onClose: () => void }) {
   const counted = trashes.every((trash) => trash.size)
   const total = trashes.reduce((sum, trash) => sum + (trash.size?.messages ?? 0), 0)

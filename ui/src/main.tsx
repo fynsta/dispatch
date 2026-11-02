@@ -7,7 +7,7 @@ import { ComposeWindow } from './compose/ComposeWindow'
 import { MenuBar } from './menubar/MenuBar'
 import './styles.css'
 
-// A draft's window and the menu bar's popover show their content at once, without the main window's splash.
+// Draft windows and the menu bar popover have no splash.
 if (draftWindow || menubarWindow) document.getElementById('splash')?.remove()
 
 await openSession()

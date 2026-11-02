@@ -1,14 +1,15 @@
 /*
- * What mail would load from the web. Trackers, images there only to tell the sender the mail was opened, are found and
- * never loaded, even with images shown; the other images, while images are off, stay as boxes that show one at a time.
+ * Handles what mail would load from the web. Trackers (images that only tell the sender the mail was opened) are
+ * detected and never loaded, even when images are shown; other images, while images are off, stay as placeholder
+ * boxes that can be shown one at a time.
  */
 
 import { useMemo, useState } from 'react'
 
-/** An image that tells whoever sent the mail it was opened, and the company that counts it, or the site where it isn't known. */
+/** A tracking image: its URL and who counts the opens (the company, or the site when unknown). */
 export type Tracker = { url: string; by: string }
 
-// Those who count mail opened, by their hosts and, where the host serves other images too, by the path of their pixel.
+// Known open-tracking services by host and, where the host also serves other images, by the path of their pixel.
 const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
   [/(?:^|\.)list-manage\.com$/, 'Mailchimp', /\/track\/open/],
   [/(?:^|\.)mcusercontent\.com$/, 'Mailchimp', /\/track\/open/],
@@ -39,31 +40,32 @@ const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
   [/(?:^|\.)salesloft\.com$/, 'Salesloft', /\/t\//],
   [/(?:^|\.)outreach\.io$/, 'Outreach', /\/(?:api\/)?(?:t|o)\//],
 ]
-// The paths open-tracking pixels go by wherever they are served from.
+// Path patterns of open-tracking pixels, whichever host serves them.
 const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o\/|beacon|pixel(?:\.gif|\.png)?)(?:[/?.]|$)/i
-// An image this small shows nothing; one that is there must be there to be loaded.
+// Images at most this many px on a side show nothing, so they are only there to be loaded.
 const TINY = 2
 
-// A tag ends at the first > outside a quoted value, as `alt="a>b"` shows; each step is taken once (a lookahead held by \1), so an unclosed quote costs no more than the text.
+// Matches an <img> tag, which ends at the first > outside a quoted value (`alt="a>b"`). Each step is matched once (a
+// lookahead captured by \1), so an unclosed quote costs no more than linear time.
 const IMG = /<img\b(?:(?=("[^"]*"|'[^']*'|[^>"']|["']))\1)*>/gi
 const REMOTE = /^\s*(?:https?:)?\/\//i
-// Backgrounds from the web, which load as images do: a table's or a cell's `background`, and CSS's url(), in a style
-// attribute or a style sheet; the address in group 1 or 2.
+// Remote backgrounds, which load like images: the `background` attribute of a table or cell. The URL is in group 1, 2 or 3.
 const BACKGROUND = /\bbackground\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
-// Written so that nothing can be matched two ways, which keeps mail with an unclosed url( from taking time quadratic or
-// worse: an unquoted address runs to the next ) and may not hold a ( or a quote, and its trailing blanks are left to the reader (`unentity` trims).
+// CSS url(), in a style attribute or stylesheet. Written so nothing can match two ways, which keeps mail with an
+// unclosed url( from taking quadratic time: an unquoted URL runs to the next ) and can't contain ( or a quote; trailing
+// blanks are left to `unentity`, which trims.
 const URL_OF = /url\((?:\s*"([^"]*)"\s*|\s*'([^']*)'\s*|([^()'"]*))\)/gi
-// An address as HTML writes it in an attribute: & as &amp; or &#38;, and quoted, in a style, by &quot;.
+// Decodes a URL as written in an HTML attribute: & as &amp; or &#38;, and (in a style) quotes as &quot;.
 const unentity = (text: string) => text.replace(/&quot;|&#0*34;/gi, '').replace(/&amp;|&#0*38;|&#x0*26;/gi, '&').trim()
 
-/** An `<img>` tag's attributes, read by the browser's own parser into a template, which loads nothing. */
+/** Parses an `<img>` tag into a template element (which loads nothing) to read its attributes. */
 function imageOf(tag: string) {
   const template = document.createElement('template')
   template.innerHTML = tag
   return template.content.querySelector('img')
 }
 
-/** The trackers in HTML mail, each address once. */
+/** The trackers in HTML mail, each URL once. */
 export function trackersIn(html: string): Tracker[] {
   const found = new Map<string, Tracker>()
   for (const [tag] of html.matchAll(IMG)) {
@@ -73,15 +75,15 @@ export function trackersIn(html: string): Tracker[] {
     const by = trackerOf(src, img)
     if (by) found.set(src, { url: src, by })
   }
-  // A background shows no size to go by, so only its address tells it is a tracker.
+  // A background has no size to go by, so only its URL can identify a tracker.
   for (const match of [...html.matchAll(BACKGROUND), ...html.matchAll(URL_OF)]) {
     const src = unentity(match[1] ?? match[2] ?? match[3] ?? '')
     if (!REMOTE.test(src) || found.has(src)) continue
     const by = trackerOf(src)
     if (by) found.set(src, { url: src, by })
   }
-  // What the patterns above cannot read, as a browser's parser does: a > inside an attribute, a srcset, an image button, a
-  // poster, an SVG image, a source of a picture, image-set() and addresses written with entities.
+  // What the regexes above can't read but a real HTML parser can: a > inside an attribute, srcset, image buttons,
+  // posters, SVG images, picture sources, image-set() and URLs written with entities.
   if (html.includes('//')) {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     for (const { url, img } of loadsOf(doc)) {
@@ -99,12 +101,12 @@ export function trackersIn(html: string): Tracker[] {
   return [...found.values()]
 }
 
-// The attributes whose address a page asks the web for: `href` only on an SVG image.
+// Attributes whose URL makes the page load from the web (`href` only counts on an SVG image).
 const LOADING = ['src', 'poster', 'background', 'data']
 const IMAGE_SET = /image-set\(([^()]*)\)/gi
 const QUOTED = /"([^"]*)"|'([^']*)'/g
 
-/** The addresses in CSS that it asks the web for: url() and the strings of image-set(). */
+/** The remote URLs in CSS: url() and the strings in image-set(). */
 function cssUrls(css: string) {
   const urls: string[] = []
   for (const match of css.matchAll(URL_OF)) urls.push((match[1] ?? match[2] ?? match[3] ?? '').trim())
@@ -112,7 +114,7 @@ function cssUrls(css: string) {
   return urls.filter((url) => REMOTE.test(url))
 }
 
-/** Every address from the web a parsed page would load, with the image it is of, and how to take it out. */
+/** Every remote URL a parsed page would load, with its image element (if any) and a function that removes it. */
 function loadsOf(doc: Document) {
   const loads: { url: string; img?: HTMLImageElement; remove: () => void }[] = []
   for (const element of doc.querySelectorAll('*')) {
@@ -122,7 +124,7 @@ function loadsOf(doc: Document) {
       const url = element.getAttribute(attribute)?.trim() ?? ''
       if (REMOTE.test(url)) loads.push({ url, img, remove: remove(attribute) })
     }
-    // A srcset lists addresses with sizes; one of them a tracker takes the whole set.
+    // A srcset lists URLs with sizes; if one is a tracker the whole set is removed.
     for (const candidate of (element.getAttribute('srcset') ?? '').split(',')) {
       const url = candidate.trim().split(/\s+/)[0] ?? ''
       if (REMOTE.test(url)) loads.push({ url, img, remove: remove('srcset') })
@@ -131,7 +133,7 @@ function loadsOf(doc: Document) {
   return loads
 }
 
-/** Who counts an image as mail opened: a company known to, or the site of an image too small or hidden to be seen. */
+/** Who counts the image as an open: a known company, or the site of an image that is too small or hidden to be seen; null if it isn't a tracker. */
 function trackerOf(src: string, img?: HTMLImageElement) {
   let url: URL
   try {
@@ -145,7 +147,7 @@ function trackerOf(src: string, img?: HTMLImageElement) {
   return OPEN_PATH.test(url.pathname) || (img && unseen(img)) ? siteOf(host) : null
 }
 
-/** Whether an image would not be seen: hidden, or no more than a pixel or two on each side it says. */
+/** Whether an image is invisible: hidden, or at most TINY px on every side it specifies. */
 function unseen(img: HTMLImageElement) {
   const style = img.style
   if (img.hidden || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return true
@@ -153,16 +155,13 @@ function unseen(img: HTMLImageElement) {
   return sides.length > 0 && sides.every((side) => side <= TINY)
 }
 
-/** A host's site, its last two names: email.shop.example → shop.example; an address by number as it is. */
+/** A host's site, its last two labels: email.shop.example → shop.example; an IP address is kept as is. */
 const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.').slice(-2).join('.'))
 
-/** The companies behind trackers, each once, as "Mailchimp and GitHub" would list them. */
+/** The distinct companies behind the trackers. */
 export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
 
-/**
- * HTML mail as its frame shows it: its trackers, and the mail without them; and the images from the web shown one at a
- * time while the rest are off, for now.
- */
+/** State for a mail frame: the trackers found, the HTML without them, and the remote images the user has shown one at a time. */
 export function useFramePictures(html?: string | null) {
   const trackers = useMemo(() => (html ? trackersIn(html) : []), [html])
   const clean = useMemo(() => html && withoutTrackers(html, trackers), [html, trackers])
@@ -171,18 +170,18 @@ export function useFramePictures(html?: string | null) {
   return { trackers, html: clean, shown, showOne }
 }
 
-/** HTML mail without its trackers, which then nothing ever loads: their images go, and their backgrounds become none. */
+/** The HTML with trackers removed so nothing loads them: their images are deleted and their backgrounds become `none`. */
 export function withoutTrackers(html: string, trackers: Tracker[]) {
   if (!trackers.length) return html
   const urls = new Set(trackers.map((tracker) => tracker.url))
   const tracking = (...match: (string | undefined)[]) => urls.has(unentity(match[1] ?? match[2] ?? match[3] ?? ''))
-  const out = html
+  const stripped = html
     .replace(IMG, (tag) => (urls.has(imageOf(tag)?.getAttribute('src') ?? '') ? '' : tag))
     .replace(BACKGROUND, (whole, ...match) => (tracking(whole, ...match) ? '' : whole))
     .replace(URL_OF, (whole, ...match) => (tracking(whole, ...match) ? 'none' : whole))
-  // What is left of them, as the browser's parser reads the page: taken out of it, and the page written again only then.
-  if (!out.includes('//')) return out
-  const doc = new DOMParser().parseFromString(out, 'text/html')
+  // Remove the remaining trackers as a real HTML parser reads the page, and reserialize only if something changed.
+  if (!stripped.includes('//')) return stripped
+  const doc = new DOMParser().parseFromString(stripped, 'text/html')
   let changed = false
   for (const load of loadsOf(doc)) {
     if (!urls.has(load.url)) continue
@@ -200,35 +199,35 @@ export function withoutTrackers(html: string, trackers: Tracker[]) {
     if (element.localName === 'style') element.textContent = cleaned(element.textContent ?? '')
     else element.setAttribute('style', cleaned(element.getAttribute('style') ?? ''))
   }
-  return changed ? doc.documentElement.outerHTML : out
+  return changed ? doc.documentElement.outerHTML : stripped
 }
 
 /**
- * HTML mail with its images off: images from the web keep their place, as boxes, but lose their addresses, kept as
- * `data-blocked-src`, unless they are among `shown`. `allowed` are what the frame's policy then lets load: those images
- * alone, by their addresses without their queries, as a policy matches them.
+ * Turns remote images off: they keep their place as boxes but their URLs move to `data-blocked-src`, unless the URL is
+ * in `shown`. `allowed` lists the Content-Security-Policy sources for those shown images only (URL without query,
+ * as a policy matches them).
  */
 export function imagesOff(html: string, shown: string[] = []): { html: string; allowed: string[] } {
   const allowed = new Set<string>()
   const off = html.replace(IMG, (tag) => {
     const src = imageOf(tag)?.getAttribute('src') ?? ''
-    const one = shown.includes(src) && sourceOf(src)
-    if (one) one.forEach((source) => allowed.add(source))
-    // A shown image loads its one address, not the others of its srcset.
-    return tag.replace(one ? /\b(srcset)(\s*=)/gi : /\b(src|srcset)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
+    const sources = shown.includes(src) && sourceOf(src)
+    if (sources) sources.forEach((source) => allowed.add(source))
+    // A shown image loads only its src, not the other URLs of its srcset.
+    return tag.replace(sources ? /\b(srcset)(\s*=)/gi : /\b(src|srcset)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
   })
   return { html: off, allowed: [...allowed] }
 }
 
-/** An image's address as a Content-Security-Policy source: its scheme, host and path, with what would end a source escaped. */
+/** An image URL as Content-Security-Policy sources: scheme, host and path, with characters that would end a source percent-escaped. */
 function sourceOf(src: string): string[] | null {
   if (!REMOTE.test(src)) return null
   try {
     const url = new URL(src.trim(), 'https://example.invalid')
     const path = url.pathname.replace(/[;,']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-    const where = `//${url.host}${path}`
-    // Without a scheme of its own, it loads by the page's.
-    return /^\s*\/\//.test(src) ? [`http:${where}`, `https:${where}`] : [`${url.protocol}${where}`]
+    const hostAndPath = `//${url.host}${path}`
+    // A protocol-relative URL loads with the page's scheme, so allow both.
+    return /^\s*\/\//.test(src) ? [`http:${hostAndPath}`, `https:${hostAndPath}`] : [`${url.protocol}${hostAndPath}`]
   } catch {
     return null
   }

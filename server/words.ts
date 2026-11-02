@@ -1,12 +1,12 @@
 /*
- * The words the app shows outside its window, in the menu bar, notifications and the windows' titles, and what the server
- * says itself, such as why signing in failed and the notices the window shows, in the language Settings → General picks,
- * or the system's. As in the UI (ui/src/i18n.ts), text is written in English where it is used, `t('Reply')`, and that
- * English is the key the German table looks it up by; text left out of it shows in English. words.test.js finds what
- * main.ts and the server mark, and that every notice is said through `t`.
+ * Translations for text shown outside the window (menu bar, notifications, window titles) and for what the server says
+ * itself (sign-in failures, notices the window shows), in the language Settings → General picks, or the system's. As in
+ * the UI (ui/src/i18n.ts), text is written in English where it is used, `t('Reply')`, and that English is the key into
+ * the German table; text missing from it shows in English. words.test.js checks that every text marked in main.ts and
+ * the server has an entry and that every notice goes through `t`.
  */
 
-/** German, by the English. */
+/** German translations, keyed by the English text. */
 export const GERMAN = {
   // main.ts: notifications, alerts and windows.
   'New message': 'Neue E-Mail',
@@ -42,7 +42,7 @@ export const GERMAN = {
   '1 task due today': '1 Aufgabe heute fällig',
   '{n} tasks due today': '{n} Aufgaben heute fällig',
   ' and {n} more': ' und {n} weitere',
-  // colors.js and tones.js: the names of accounts' colors and of notifications' sounds, which the window says.
+  // colors.ts and tones.ts: names of account colors and notification sounds, which the window displays.
   Blue: 'Blau',
   Teal: 'Türkis',
   Green: 'Grün',
@@ -281,8 +281,8 @@ export const GERMAN = {
   'Cancelled: {event}, {when}': 'Abgesagt: {event}, {when}',
   '{name} ({address}) cancelled {span}. It is gone from your calendar.': '{name} ({address}) hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
   '{name} cancelled {span}. It is gone from your calendar.': '{name} hat {span} abgesagt. Der Termin ist aus deinem Kalender entfernt.',
-  // What the server answers when something can't be done, which the window shows as it comes.
-  // Any file: a host or provider that can't be reached, or answers otherwise than asked.
+  // Errors the server returns when something can't be done; the window shows them as they arrive.
+  // Any file: a host or provider that is unreachable or answers unexpectedly.
   '{host} took too long to answer.': '{host} hat zu lange nicht geantwortet.',
   'Could not reach {host}.': '{host} war nicht erreichbar.',
   '{host} answered {status}.': '{host} hat mit {status} geantwortet.',
@@ -768,9 +768,7 @@ export type Language = 'en' | 'de'
 const TABLES: Record<Language, Record<string, string>> = { en: {}, de: GERMAN }
 let current: Language = 'en'
 
-/**
- * The language of the first of `preferred` (BCP 47 tags, the system's first) that Dispatch has; English otherwise.
- */
+/** The first of `preferred` (BCP 47 tags, system's first) that Dispatch supports; English if none. */
 export function systemLanguage(preferred: string[] = []): Language {
   for (const tag of preferred) {
     const base = tag?.toLowerCase().split('-')[0]
@@ -779,9 +777,7 @@ export function systemLanguage(preferred: string[] = []): Language {
   return 'en'
 }
 
-/**
- * Speaks `language`, 'en' or 'de', or the system's, by `preferred`, for 'system' or nothing; returns the one it speaks.
- */
+/** Sets the language: 'en' or 'de', else the system's chosen from `preferred` (for 'system' or undefined). Returns it. */
 export function setLanguage(language: string | undefined, preferred: string[] = []) {
   current = language === 'en' || language === 'de' ? language : systemLanguage(preferred)
   return current
@@ -791,18 +787,14 @@ export const language = () => current
 
 export type Vars = Record<string, unknown>
 
-/**
- * `text` in the language spoken, with `{name}` filled from `vars`.
- */
+/** Translates `text` into the current language and fills `{name}` placeholders from `vars`. */
 export function t(text: string, vars?: Vars) {
-  const said = TABLES[current][text] ?? text
-  return vars ? said.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : said
+  const translated = TABLES[current][text] ?? text
+  return vars ? translated.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : translated
 }
 
-/** Marks a constant's English as text to say with `t` where it is used; it stays as it is. */
+/** Marks a constant's English text for translation; the caller passes it through `t` where it is used. Returns it unchanged. */
 export const phrase = (text: string) => text
 
-/**
- * `one` or `other` as `n` asks, in the language spoken, with `{n}` filled in.
- */
+/** Translates `one` or `other` depending on `n`, filling `{n}` and `vars`. */
 export const tn = (n: number, one: string, other: string, vars?: Vars) => t(n === 1 ? one : other, { n, ...vars })

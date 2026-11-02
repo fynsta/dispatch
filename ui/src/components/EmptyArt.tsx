@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
 
-/** What a list is empty of; each has a small drawing, in the welcome's style, over the line that says so. */
+/** What a list is empty of; each kind has a small drawing in the welcome screen's style. */
 export type EmptyKind = 'inbox' | 'drafts' | 'sent' | 'done' | 'spam' | 'trash' | 'snoozed' | 'starred' | 'folder' | 'search' | 'people'
 
-/** The drawing for an empty folder by its role; folders of your own, and any other, get the open folder. */
+/** Drawing kind for a folder role; custom and unknown folders get the open folder. */
 export const emptyKindOf = (role: string | null | undefined): EmptyKind => ({ inbox: 'inbox', sent: 'sent', drafts: 'drafts', archive: 'done', spam: 'spam', trash: 'trash', snoozed: 'snoozed', starred: 'starred' } as Record<string, EmptyKind>)[role ?? ''] ?? 'folder'
 
-/** A four-pointed sparkle, centred on x, y and r from it to each point. */
+/** Path of a four-pointed sparkle centred on x, y; r is the distance to each point. */
 const sparkle = (x: number, y: number, r: number) => `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`
 
-/** A five-pointed star, centred on x, y, from the outer radius R to the inner r. */
+/** Path of a five-pointed star centred on x, y with outer radius R and inner radius r. */
 function star(x: number, y: number, R: number, r: number) {
   const points = Array.from({ length: 10 }, (_, i) => {
     const angle = ((-90 + i * 36) * Math.PI) / 180
@@ -19,7 +19,7 @@ function star(x: number, y: number, R: number, r: number) {
   return `M${points.join('L')}Z`
 }
 
-/** Sparkles that twinkle one after another; each is [x, y, r]. */
+/** Sparkles that twinkle in turn; each entry is [x, y, r]. */
 const Sparks = ({ at }: { at: [number, number, number][] }) => (
   <>
     {at.map(([x, y, r], i) => (
@@ -31,7 +31,7 @@ const Sparks = ({ at }: { at: [number, number, number][] }) => (
 const Ground = ({ rx = 42 }: { rx?: number }) => <ellipse className="ground" cx="80" cy="106" rx={rx} ry="6" />
 
 const ART: Record<EmptyKind, ReactNode> = {
-  // An envelope with a stamp, as Dispatch's own, landing on its corner.
+  // An envelope with a Dispatch stamp on its corner.
   inbox: (
     <>
       <Ground />
@@ -189,7 +189,6 @@ const ART: Record<EmptyKind, ReactNode> = {
   ),
 }
 
-/** The small drawing for what a list is empty of. */
 export function EmptyArt({ kind }: { kind: EmptyKind }) {
   return (
     <svg className="empty-art" viewBox="0 0 160 120" aria-hidden="true" data-kind={kind}>
@@ -198,7 +197,7 @@ export function EmptyArt({ kind }: { kind: EmptyKind }) {
   )
 }
 
-/** An empty list: its drawing over a line that says what is, or is not, there. */
+/** An empty list: the drawing with a line of text under it. */
 export function Empty({ kind, children }: { kind: EmptyKind; children: ReactNode }) {
   return (
     <div className="empty">

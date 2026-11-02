@@ -34,7 +34,7 @@ function reaching(account: MailAccount) {
     host,
     port,
     secure: port === 465,
-    // Any other port must upgrade with STARTTLS, never fall back to plain text.
+    // Other ports must upgrade with STARTTLS and never fall back to plain text.
     requireTLS: port !== 465 && !isLocal(host),
     ignoreTLS: isLocal(host),
     ...log.smtpTrace(account),
@@ -43,15 +43,15 @@ function reaching(account: MailAccount) {
 
 const transport = (account: MailAccount, auth: { user: string; pass: string }) => nodemailer.createTransport({ ...reaching(account), auth })
 
-/** The largest message Gmail's API takes, and Exchange Online by default, encoded as it goes. */
+/** Largest message the Gmail API takes (also Exchange Online's default), measured as encoded for sending. */
 export const PROVIDER_LARGEST = 35 * 1024 * 1024
 const KEPT_LARGEST = 24 * 60 * 60_000
 const largestKnown: Map<string, { largest: number | null; at: number }> = new Map() // account id → { largest, at }
 
 /**
- * The largest message, in bytes as it goes, the account's server says it takes: Google's and Microsoft's as they say,
- * any other's as its SMTP server's EHLO says with SIZE (RFC 1870), asked once a day; null where it says nothing or can't
- * be reached.
+ * Largest message in bytes (as sent) the account's server accepts: the documented limit for Google and Microsoft, the
+ * EHLO SIZE value (RFC 1870) for other SMTP servers, asked at most once a day. Null if the server gives no size or is
+ * unreachable.
  */
 export async function largest(account: MailAccount): Promise<number | null> {
   if (account.kind === 'google' || account.kind === 'microsoft') return PROVIDER_LARGEST
@@ -60,12 +60,12 @@ export async function largest(account: MailAccount): Promise<number | null> {
   if (kept && kept.at > Date.now() - KEPT_LARGEST) return kept.largest
   const connection = new SMTPConnection({ ...reaching(account), connectionTimeout: 10_000, greetingTimeout: 10_000 })
   try {
-    // Connecting says EHLO, again after STARTTLS; no need to log in.
+    // Connecting sends EHLO (again after STARTTLS); no login needed.
     await new Promise((resolve, reject) => {
       connection.once('error', reject)
       connection.connect(resolve)
     })
-    // What EHLO's SIZE said, which nodemailer keeps to itself; 0 where it gave no number.
+    // The SIZE value from EHLO, which nodemailer doesn't expose; 0 if the server gave none.
     const said = (connection as any)._maxAllowedSize || null
     largestKnown.set(account.id, { largest: said, at: Date.now() })
     return said
@@ -77,13 +77,10 @@ export async function largest(account: MailAccount): Promise<number | null> {
   }
 }
 
-/** Logs in to the SMTP server with the given password without sending anything. */
+/** Checks the password by logging in to the SMTP server; sends nothing. */
 export const verify = (account: MailAccount, pass: string) => transport(account, { user: account.username || account.email, pass }).verify()
 
-/**
- * Images a quoted original carries as data: URIs, as mailparser gives them, go as parts of their own, which more mail apps
- * show.
- */
+/** Moves data: URI images of a quoted original (as mailparser returns them) into separate MIME parts, which more mail apps display. */
 function withImageParts(html: string) {
   const parts: { cid: string; contentType: string; content: Buffer; contentDisposition: 'inline'; filename: string }[] = []
   const replaced = html.replace(/(<img\b[^>]*?\bsrc\s*=\s*["']?)data:(image\/[\w.+-]+);base64,([^"'\s>]+)/gi, (_, start, contentType, data) => {
@@ -95,21 +92,21 @@ function withImageParts(html: string) {
 }
 
 /**
- * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
- * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
- * to carry on writing, and its Bcc line, which a sent message must not show. A message to be `sign`ed is signed with the
- * account's certificate, or else its PGP key, which must be for the address it is from; a draft never is. One to
- * `encrypt` is encrypted to the certificate or PGP key of everyone in To and Cc, or of `encryptTo`, and the account's
- * own, so its copy in Sent can be read, but not to those in Bcc, whom it would name (see `send`); a draft to the
- * account's alone, so it doesn't sit readable on the server. Mail from an address the account's PGP
- * key is for carries it in an Autocrypt header, so the apps of those who get it can encrypt their answers. One to
- * `protect` with a password goes, for people encryption can't reach, as a line saying where it is, with its text and
- * files in files that open with the password (see protect.js); a draft stays as it was written.
+ * Builds the message as MIME. Markdown text becomes HTML plus a plain-text alternative, with images in the text as
+ * parts the HTML references; text with no formatting goes as plain text only. A draft keeps its Markdown as the text so
+ * writing can continue, and keeps its Bcc line, which a sent message must not show.
+ * `sign`: signed with the account's certificate, else its PGP key, which must be for the From address; drafts are never
+ * signed. `encrypt`: encrypted to the certificate or PGP key of everyone in To and Cc (or of `encryptTo`) and the
+ * account's own, so the copy in Sent stays readable; not to Bcc recipients, whom it would name (see `send`). A draft is
+ * encrypted to the account alone so it isn't readable on the server. Mail from an address covered by the account's PGP
+ * key carries an Autocrypt header so recipients' apps can encrypt replies. `protect` (password): for people
+ * encryption can't reach, the message body is a note saying where to find it, and the text and files go into password
+ * protected files (see protect.ts); a draft stays as written.
  */
 export async function compose(account: MailAccount, draft: Outgoing, { keepBcc = false, forDrafts = false, encryptTo }: { keepBcc?: boolean; forDrafts?: boolean; encryptTo?: string[] } = {}): Promise<Buffer> {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
-  // An image deleted from the text goes from the message too.
+  // An image removed from the text is dropped from the message too.
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
   const password = !forDrafts && !draft.encrypt ? draft.protect?.password : null
   const sealed = password
@@ -132,15 +129,15 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    // A draft's text ends with a line break of its own, which reading it back takes off again (`/api/draft`): the break its
-    // last line has is then its own, never one Nodemailer added to a text without it.
+    // A draft's text gets a trailing line break that reading it back strips again (`/api/draft`), so the last line's
+    // break is always the user's own and never one Nodemailer added.
     text: sealed ? coverNote(sealed) : forDrafts ? `${draft.text ?? ''}\n` : formatted ? htmlToText(html) : plainOf(draft.text),
     html: sealed ? undefined : html,
-    // Only the mail the server writes to its owner sets it: a booking's news, answered to whoever booked.
+    // Set only on mail the server sends to its owner (e.g. booking news), so replies go to whoever booked.
     replyTo: draft.replyTo,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
-    // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.
+    // Chosen up front only for messages that need a reminder; otherwise Nodemailer generates the Message-ID.
     messageId: draft.messageId,
     attachments: sealed
       ? sealed.files
@@ -153,32 +150,32 @@ export async function compose(account: MailAccount, draft: Outgoing, { keepBcc =
           })),
           ...parts,
         ],
-    // The answer to an invitation goes as a calendar part beside the text, which calendars read.
+    // An invitation reply is attached as a calendar part beside the text, which calendar apps read.
     icalEvent: draft.icalEvent,
     headers: {
       ...(autocrypt && { Autocrypt: { prepared: true, value: autocrypt } }),
-      // Which message a forward passes on, as Apple Mail writes it, by which it is marked forwarded, also from Drafts.
+      // The message being forwarded (Apple Mail's header), used to mark it forwarded, also when sent from Drafts.
       ...(draft.forwarding && { 'X-Forwarded-Message-Id': draft.forwarding }),
-      // A read receipt asked for, to the address it is from (RFC 8098); see receipts.js.
+      // Requests a read receipt to the From address (RFC 8098); see receipts.ts.
       ...(draft.receipt && { 'Disposition-Notification-To': from.address }),
-      // What only the composer knows, kept in Drafts for it to open again as it was, and not in mail that goes out.
+      // Composer-only state, stored in Drafts so the composer can reopen it, and omitted from sent mail.
       ...(forDrafts && draft.remind && { 'X-Dispatch-Remind': draft.remind }),
       ...(forDrafts && typeof draft.sign === 'boolean' && { 'X-Dispatch-Sign': draft.sign ? 'yes' : 'no' }),
     },
-    // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
+    // A server may strip trailing spaces, which would break the signature; quoted-printable preserves them.
     ...((signer || lock) && { textEncoding: 'quoted-printable' }),
   }).compile()
   message.keepBcc = keepBcc || forDrafts
   const raw = await message.build()
-  // PGP signs inside what it encrypts.
+  // PGP signs the content inside the encryption.
   if (lock?.method === 'pgp') return pgp.encrypt(raw, lock.keys as string[], signer?.method === 'pgp' ? signer.identity.key : undefined, gossipTo(lock.found, from.address, [draft.to, draft.cc]))
   const signed = !signer ? raw : signer.method === 'smime' ? await smime.sign(raw, signer.identity) : await pgp.sign(raw, signer.identity.key)
   return lock ? smime.encrypt(signed, lock.keys as Buffer[]) : signed
 }
 
 /**
- * The keys to tell each of those a PGP message goes to about the others, as Autocrypt-Gossip does: those of all it goes to
- * in To and Cc but its sender, where that is more than one of them. Bcc is left out, so nobody learns of it.
+ * Keys for Autocrypt-Gossip, which tells each recipient of a PGP message the others' keys: all To and Cc recipients except
+ * the sender, when there is more than one. Bcc is excluded so nobody learns of it.
  */
 function gossipTo(found: { address: string; key?: string | Buffer }[], sender: string, lists: (string | undefined)[]) {
   const together = [...new Set(lists.flatMap(addresses).map((a) => a.toLowerCase()))].filter((a) => a !== sender.toLowerCase())
@@ -186,8 +183,8 @@ function gossipTo(found: { address: string; key?: string | Buffer }[], sender: s
 }
 
 /**
- * How to encrypt mail from the account to `recipients`: { method: 'smime' | 'pgp', keys }, the account's own certificate
- * or key first, with S/MIME where it reaches them all; an error says who it can't reach.
+ * How to encrypt mail from the account to `recipients`: { method: 'smime' | 'pgp', keys } with the account's own
+ * certificate or key first. S/MIME is used when it reaches everyone; the error names who can't be reached.
  */
 async function encryptingTo(account: MailAccount, recipients: string[]) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
@@ -200,8 +197,8 @@ async function encryptingTo(account: MailAccount, recipients: string[]) {
 type Signer = { method: 'smime'; identity: import('../trust/own-keys.ts').SmimeIdentity } | { method: 'pgp'; identity: import('../trust/own-keys.ts').PgpIdentity }
 
 /**
- * What signs mail from `address`: the account's certificate, or else its PGP key, either for that address, and the one
- * of the kind it is encrypted with, `method`, where it is; an error says why there is none.
+ * The signing key for mail from `address`: the account's certificate, else its PGP key, either of which must be for that
+ * address; when the mail is also encrypted, the key of the same kind as `method`. The error says why there is none.
  */
 function signingWith(account: MailAccount, address: string, method?: string | null) {
   const smimeId = smimeIdentity(account.id)
@@ -233,25 +230,25 @@ function signingWith(account: MailAccount, address: string, method?: string | nu
 }
 
 /**
- * Sends the message. Once it has gone, nothing makes this fail: if its copy could not be saved to Sent, it resolves to
- * that error, so the message is not taken for unsent and sent again; if the server refused some of the recipients, to
- * an error saying why, with them as `refused`.
+ * Sends the message. Once it has gone, this never throws: if the copy couldn't be saved to Sent it resolves to that
+ * error (so the message isn't mistaken for unsent and sent again); if the server refused some recipients it resolves to
+ * an error explaining why, with them as `refused`.
  */
 export async function send(account: MailAccount, draft: Outgoing): Promise<Refused | void> {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error(t('Add at least one recipient.'))
-  // Microsoft's Graph and Gmail's API read the recipients, Bcc included, from the message itself.
+  // The Graph and Gmail APIs read the recipients, Bcc included, from the message itself.
   const apis = account.kind === 'microsoft' || account.kind === 'google'
-  // Bounces go to the address it is from, as other mail clients do.
+  // Bounces go to the From address (the SMTP envelope sender).
   const { address } = await sender(account, draft.from)
   const hidden = draft.encrypt ? addresses(draft.bcc) : []
   if (!hidden.length) return deliver(account, await compose(account, draft, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo, bcc: draft.bcc })
-  // Encrypted, a message names the keys it is encrypted to to everyone who gets it, so those in Bcc each get a copy of
-  // their own, encrypted to them and the rest, under the same Message-ID, and the one to the rest, which goes to Sent,
-  // names none of them (RFC 9787 §9.4). Through the APIs, which send to whom a copy names, it names them alone.
+  // An encrypted message reveals its recipient keys to everyone who gets it, so each Bcc recipient gets a separate copy
+  // (same Message-ID) encrypted to them and the visible recipients; the copy for the visible recipients, which also goes
+  // to Sent, names no Bcc key (RFC 9787 §9.4). Through the APIs, which send to whoever a copy names, it names only them.
   const named = [draft.to, draft.cc].flatMap(addresses)
   const main = { ...draft, bcc: '', messageId: draft.messageId ?? `<${randomUUID()}@${address.split('@')[1]}>` }
-  // All are made before any goes, so that one that can't be encrypted keeps them all from going.
+  // All copies are built before any is sent, so one that can't be encrypted stops them all.
   const copies = [
     ...(named.length ? [{ raw: await compose(account, main), recipients: named }] : []),
     ...(await Promise.all(
@@ -260,7 +257,7 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
   ]
   const [first, ...rest] = copies
   const said = await deliver(account, first.raw, { from: address, recipients: first.recipients, inReplyTo: draft.inReplyTo })
-  // Once one has gone, a copy that can't go is told as refused, not as the message unsent, which would send it again.
+  // After one copy has gone, a copy that fails is reported as refused rather than as an unsent message, which would trigger a resend.
   const refused = said && said.refused ? [said] : []
   for (const copy of rest) {
     const went = await deliver(account, copy.raw, { from: address, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).catch((e) => Object.assign(e, { refused: copy.recipients }))
@@ -271,13 +268,13 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
 }
 
 /**
- * Sends a message already made, `raw`, from `from` to `recipients`: Microsoft's through Graph, Gmail's through its API,
- * which file the copy in Sent themselves, and the rest over SMTP, with the copy saved to Sent unless not `toSent`, where
- * it shows `bcc`, as the APIs' copies do. As `send`, it resolves to the error that kept the copy from Sent.
+ * Sends a ready-made message `raw` from `from` to `recipients`: Microsoft through Graph and Gmail through its API (both
+ * file the Sent copy themselves), others over SMTP, saving the copy to Sent unless `toSent` is false; the saved copy
+ * shows `bcc`, like the APIs' copies. Like `send`, resolves to the error that kept the copy from Sent.
  */
 export async function deliver(account: MailAccount, raw: Buffer,{ from, recipients, inReplyTo, toSent = true, bcc }: { from: string; recipients: string[]; inReplyTo?: string; toSent?: boolean; bcc?: string }): Promise<Refused | void> {
   if (account.kind === 'microsoft' && account.via) {
-    // A shared mailbox sends as itself, through the account it was added through, and keeps the copy in its own Sent Items.
+    // A shared mailbox sends as itself through the account it was added through, and keeps the copy in its own Sent Items.
     const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {
       throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared') : error
     })
@@ -288,9 +285,9 @@ export async function deliver(account: MailAccount, raw: Buffer,{ from, recipien
     } catch (error) {
       if ((error as { code?: string }).code !== 'ErrorSendAsDenied') throw error
     }
-    // Without Send As, on the mailbox's behalf, which Send on Behalf allows: from the member's own mailbox with the shared
-    // address as From, which Exchange sends with them as Sender, keeping the copy in their own Sent Items. Sending from
-    // another mailbox takes Mail.Send.Shared this way too, and the token for the shared mailbox is the member's.
+    // Without Send As permission, Send on Behalf is used: the message is sent from the member's own mailbox with the shared
+    // address as From, which Exchange sends with the member as Sender, keeping the copy in the member's Sent Items.
+    // Sending from another mailbox needs Mail.Send.Shared this way too, and the token for the shared mailbox is the member's.
     try {
       await sendMime(token, raw)
     } catch (caught) {
@@ -303,7 +300,7 @@ export async function deliver(account: MailAccount, raw: Buffer,{ from, recipien
   }
   if (account.kind === 'microsoft') {
     const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
-      // AADSTS65001 and the like: the organisation's admin approved reading mail, not sending it.
+      // AADSTS65001 and similar: the organization's admin approved reading mail but not sending it.
       throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send') : error
     })
     await sendMime(token, raw)
@@ -315,7 +312,7 @@ export async function deliver(account: MailAccount, raw: Buffer,{ from, recipien
   }
   const { rejected = [], rejectedErrors = [] } = await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp?.host, recipients: recipients.length, refused: rejected.length })
-  // Nodemailer sends once the server takes any of the recipients; those it refused did not get it, which is said.
+  // Nodemailer sends as soon as the server accepts any recipient; the ones it refused did not get the message, and that is reported.
   const refused = rejected.length ? Object.assign(new Error([...new Set(rejectedErrors.map((e) => e.response ?? e.message))].join('; ')), { refused: rejected }) : undefined
   if (!toSent) return refused
   try {
@@ -327,10 +324,7 @@ export async function deliver(account: MailAccount, raw: Buffer,{ from, recipien
   return refused
 }
 
-/**
- * The message `raw` with a Bcc line for `bcc` on top. A signature covers the content alone, not the headers outside it,
- * so it still holds.
- */
+/** The message `raw` with a Bcc header for `bcc` prepended. A signature covers only the content, not the outer headers, so it stays valid. */
 function withBcc(raw: Buffer, bcc?: string) {
   if (!addresses(bcc).length) return raw
   const node = new MimeNode()

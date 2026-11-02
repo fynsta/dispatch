@@ -28,7 +28,7 @@ const REMINDERS: [number, string][] = [
   [1440, phrase('1 day before')],
   [10080, phrase('1 week before')],
 ]
-// An all-day event's, by minutes before its day's midnight.
+// Reminder choices for all-day events, in minutes before the day's midnight.
 const DAY_REMINDERS: [number, string][] = [
   [-540, phrase('On the day at 9:00')],
   [900, phrase('The day before at 9:00')],
@@ -37,19 +37,13 @@ const DAY_REMINDERS: [number, string][] = [
 ]
 const MOST_REMINDERS = 5
 
-/**
- * Whether Google or Microsoft keeps every reminder given (as the server's `keptBy` says): Google five before it starts,
- * Microsoft one; Dispatch keeps the others, and only it reminds of them.
- */
+/** Whether the provider stores every reminder (the server's `keptBy`): Google keeps five before the start, Microsoft one; Dispatch stores and fires the rest. */
 const keepsAll = (kind: string | undefined, reminders: number[]) => {
   const before = reminders.filter((m) => m >= 0).length
   return kind === 'google' ? before === reminders.length : kind === 'microsoft' ? reminders.length <= 1 && before === reminders.length : true
 }
 
-/**
- * The whole editor, for a new event (`draft`) or one to change (`event`): what, when and in which zone, where, who comes,
- * when to remind, and a Meet or Teams link where the account's provider makes one. ⌘↵ saves.
- */
+/** Full event editor for a new event (`draft`) or an existing one (`event`): title, time and zone, place, guests, reminders, and a Meet or Teams link where the provider can create one. ⌘↵ saves. */
 export function EventEditor({
   event,
   draft,
@@ -61,7 +55,7 @@ export function EventEditor({
 }: {
   event: CalendarEvent | null
   draft: (Partial<EventDraft> & { calendar?: string }) | null
-  /** Whether saving makes the draft in place of an event Gmail made, which Google lets no other app change. */
+  /** Whether saving creates the draft as a new event replacing one Gmail made, which Google doesn't let other apps change. */
   replacing?: boolean
   calendars: CalendarInfo[]
   accounts: Account[]
@@ -73,7 +67,7 @@ export function EventEditor({
   const [fields, setFields] = useState<Fields>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // A timed event on one day shows its end date only once asked for.
+  // A one-day timed event shows its end date only after the user asks for it.
   const [otherDay, setOtherDay] = useState(false)
   const title = useRef<HTMLInputElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -84,7 +78,7 @@ export function EventEditor({
   const guests = useMemo(() => peopleIn(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
   const maker = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
-  // A link Google or Microsoft made, which is theirs to keep: neither given in the notes nor in the place.
+  // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
 
@@ -112,14 +106,14 @@ export function EventEditor({
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
-    // The guests' suggestions close on Esc first, before it reaches here.
+    // The guest suggestion list handles Esc before it gets here.
     else if (e.key === 'Escape') onClose()
     else return
     e.preventDefault()
     e.stopPropagation()
   }
 
-  // Moving the start moves the end with it, as long as it was.
+  // Moving the start keeps the event's length (the end follows).
   function setStart(date: string, time: string) {
     const length = instantIn(fields.endDate, fields.endTime, fields.endZone).getTime() - instantIn(fields.startDate, fields.startTime, fields.zone).getTime()
     const end = wallOf(new Date(instantIn(date, time, fields.zone).getTime() + Math.max(0, length)), fields.endZone)
@@ -136,7 +130,6 @@ export function EventEditor({
     }))
   }
 
-  // A row of the editor: an icon for what it is, and its field.
   const row = (icon: ReactNode, control: ReactNode, className = '') => (
     <div className={`event-row ${className}`.trim()}>
       <span className="event-row-icon" aria-hidden>
@@ -145,13 +138,13 @@ export function EventEditor({
       <div className="event-row-field">{control}</div>
     </div>
   )
-  // The reminders it can have, all day or not, and any other it has.
+  // Reminder options for the event's kind, plus any custom value it already has.
   const choices = fields.allDay ? DAY_REMINDERS : REMINDERS
   const reminderChoices = (minutes: number): [number, string][] =>
     choices.some(([m]) => m === minutes)
       ? choices
       : [...choices, [minutes, minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before')]]
-  // All day or not, the reminders it has unless it says become those of the other kind.
+  // Toggling all-day switches default reminders to those of the new kind.
   const allDay = (on: boolean) => {
     set('allDay', on)
     if (fields.reminders.join() === defaultReminders(!on).join()) set('reminders', defaultReminders(on))
@@ -334,11 +327,11 @@ export function EventEditor({
   )
 }
 
-/** The editor's row for how an event repeats: how often, from its start, and until when. */
+/** The editor's repeat row: frequency options derived from the start, and the end. */
 function RepeatField({ fields, onChange }: { fields: Fields; onChange: (changed: Partial<Fields>) => void }) {
   const start = new Date(`${fields.startDate}T00:00:00`)
   const choices = repeatChoices(start)
-  // A rule the choices say too shows as that choice, one they don't as itself.
+  // A rule equivalent to a choice shows as that choice; any other rule is listed as itself.
   const chosen = choices.find(([rule]) => fields.repeat && fields.repeat !== KEPT && sameRule(rule, fields.repeat, start))?.[0] ?? fields.repeat
   const own = chosen && chosen !== KEPT && !choices.some(([rule]) => rule === chosen) ? [[chosen, ruleText(chosen, start)] as [string, string]] : []
   return (

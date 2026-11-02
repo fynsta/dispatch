@@ -7,18 +7,17 @@ import { phrase, t } from '../words.ts'
 import { notReached } from '../reach.ts'
 
 /*
- * The tasks of Microsoft accounts, in Microsoft To Do, through Graph with a token for TASKS_SCOPE of their own, as
- * calendars have (see mscal.js): an account consents to it in a sign-in that asks for it, and at work or school its
- * organisation's admin may have to first. Its lists, but Flagged email, which is the account's flagged mail; their tasks,
- * fetched whole the first time and then by the list's delta link, which says what changed; and each task's checklist,
- * whose items are its steps, with a title and a tick and nothing more. To Do keeps a day without a time, whether a
- * task is important, a time to remind of it, and how it repeats, whose next it makes itself once one is done.
+ * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The
+ * account consents in a sign-in that asks for it; at work or school an organisation admin may have to approve first.
+ * Lists exclude Flagged email (the account's flagged mail). Tasks are fetched whole the first time, then by the list's
+ * delta link. Checklist items are the task's steps and carry only a title and a checked state. To Do stores a due day
+ * without a time, importance, a reminder time and a recurrence (it creates the next occurrence itself when one is done).
  *
- * A task made from mail keeps the mail as a linked resource of Dispatch's, its Message-ID the resource's external ID, so
- * another Mac finds it too.
+ * A task made from mail stores the mail as a linked resource named Dispatch, with the Message-ID as its external ID, so
+ * other devices find it too.
  *
- * A task as tasks.js takes it: { remote, parent, title, notes, due, important, done, created, messageId, subject, steps },
- * a step's `remote` its task's ID and its own, joined by a slash.
+ * Tasks are returned as { remote, parent, title, notes, due, important, done, created, messageId, subject, steps }.
+ * A step's `remote` is its task's ID and its own ID joined by a slash.
  */
 
 const GRAPH = 'https://graph.microsoft.com/v1.0'
@@ -33,36 +32,28 @@ export type SourceFields = import('./sources.ts').SourceFields
 export type SourceTask = import('./sources.ts').SourceTask
 export type FoundTask = import('./sources.ts').FoundTask
 
-/** What a To Do list keeps of a task beside its title, notes and whether it is done. */
+/** Which task features a To Do list supports beyond title, notes and done. */
 export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-/** The largest file sent as one request, which is what Graph takes of a task's file in one go; larger ones need an upload session. */
+/** Largest file Graph accepts in a single request; larger files need an upload session. */
 export const LARGEST = 3_000_000
 
-/**
- * Whether an account's tasks come from here: a Microsoft account whose tasks are shown.
- */
+/** Whether the account is a Microsoft account that shows tasks. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'microsoft' && account.tasks === true
 
-/**
- * A token for the tasks; Microsoft refuses it, with an AADSTS error, until the account or its admin has consented.
- */
+/** A token for the tasks scope; Microsoft fails with an AADSTS error until the account or its admin has consented. */
 async function token(account: Account) {
   return accessToken(account, TASKS_SCOPE).catch((error) => {
     throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_ACCESS, 'tasks') : error
   })
 }
 
-/**
- * Throws, for the UI to offer to sign in again, unless Microsoft gives the account a token for its tasks.
- */
+/** Throws unless Microsoft issues a tasks token; the UI then offers to sign in again. */
 export async function checkAccess(account: Account) {
   await token(account)
 }
 
-/**
- * Graph at `url`, a path or a link it gave, in UTC, so that times come as instants.
- */
+/** Calls Graph at `url` (a path or a link Graph returned), requesting UTC so times are instants. */
 async function graph(account: Account, url: string, { method = 'GET', body, params }: { method?: string; body?: any; params?: Record<string, string> } = {}): Promise<any> {
   const target = new URL(url.startsWith('http') ? url : `${GRAPH}/${url}`)
   for (const [key, value] of Object.entries(params ?? {})) target.searchParams.set(key, value)
@@ -79,9 +70,7 @@ async function graph(account: Account, url: string, { method = 'GET', body, para
   throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
 }
 
-/**
- * Every page of a listing, and the delta link its last page gives.
- */
+/** Collects the items of every page of a listing, plus the delta link the last page gives. */
 async function every(account: Account, url: string, params?: Record<string, string>) {
   const items: any[] = []
   let next: string | null = url
@@ -97,53 +86,43 @@ async function every(account: Account, url: string, params?: Record<string, stri
   return { items, delta }
 }
 
-/**
- * The account's lists but Flagged email: [{ remote, name, color, writable }].
- */
 export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
   const { items } = await every(account, 'me/todo/lists')
   return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
 }
 
-/**
- * A time Graph gives, as { dateTime, timeZone } in UTC, as an instant.
- */
+/** Converts Graph's { dateTime, timeZone } (requested in UTC) to an ISO instant. */
 const instant = (time: { dateTime?: string } | null | undefined) => (time?.dateTime ? new Date(`${time.dateTime.replace(/Z$/, '').slice(0, 23)}Z`).toISOString() : null)
-/**
- * Text from a body, plain or HTML.
- */
+/** Plain text of a Graph body, which is plain or HTML. */
 const textOf = (body: { content?: string; contentType?: string } | null | undefined) =>
   !body?.content ? '' : body.contentType === 'html' ? body.content.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : body.content.trim()
 
-/**
- * A task as tasks.js keeps it, with its checklist as its steps.
- */
-function taskOf(t: any) {
-  const mail = (t.linkedResources ?? []).find((r: { applicationName?: string; externalId?: string }) => r.applicationName === APP && r.externalId)
+/** Converts a Graph task to a FoundTask whose steps are its checklist items. */
+function taskOf(task: any) {
+  const mail = (task.linkedResources ?? []).find((r: { applicationName?: string; externalId?: string }) => r.applicationName === APP && r.externalId)
   return {
-    remote: t.id,
+    remote: task.id,
     parent: null,
-    title: t.title ?? '',
-    notes: textOf(t.body),
-    due: t.dueDateTime?.dateTime ? t.dueDateTime.dateTime.slice(0, 10) : null,
-    important: t.importance === 'high',
-    done: t.status === 'completed' ? (instant(t.completedDateTime) ?? t.lastModifiedDateTime ?? new Date().toISOString()) : null,
-    created: t.createdDateTime ?? new Date().toISOString(),
-    remind: t.isReminderOn ? instant(t.reminderDateTime) : null,
-    repeat: ruleOf(t.recurrence, t.dueDateTime?.dateTime?.slice(0, 10)),
+    title: task.title ?? '',
+    notes: textOf(task.body),
+    due: task.dueDateTime?.dateTime ? task.dueDateTime.dateTime.slice(0, 10) : null,
+    important: task.importance === 'high',
+    done: task.status === 'completed' ? (instant(task.completedDateTime) ?? task.lastModifiedDateTime ?? new Date().toISOString()) : null,
+    created: task.createdDateTime ?? new Date().toISOString(),
+    remind: task.isReminderOn ? instant(task.reminderDateTime) : null,
+    repeat: ruleOf(task.recurrence, task.dueDateTime?.dateTime?.slice(0, 10)),
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
-    hasFiles: t.hasAttachments === true,
-    /** @type {FoundTask[]} */
-    steps: (t.checklistItems ?? []).map((item: any) => ({
-      remote: `${t.id}/${item.id}`,
-      parent: t.id,
+    hasFiles: task.hasAttachments === true,
+    steps: (task.checklistItems ?? []).map((item: any) => ({
+      remote: `${task.id}/${item.id}`,
+      parent: task.id,
       title: item.displayName ?? '',
       notes: '',
       due: null,
       important: false,
       done: item.isChecked ? (item.checkedDateTime ?? new Date().toISOString()) : null,
-      created: item.createdDateTime ?? t.createdDateTime ?? new Date().toISOString(),
+      created: item.createdDateTime ?? task.createdDateTime ?? new Date().toISOString(),
     })),
   }
 }
@@ -151,8 +130,8 @@ function taskOf(t: any) {
 const tasksOf = (list: ListRow) => `me/todo/lists/${encodeURIComponent((list.remote as string))}/tasks`
 
 /**
- * What changed in a list since its cursor, a delta link: all of it the first time, or when Graph no longer knows the
- * link, with a delta link from walking the delta once; then each task the link says changed, fetched with its checklist.
+ * Fetches what changed in a list since its cursor (a delta link). Returns every task, with a fresh delta link, on the
+ * first fetch or when Graph no longer recognises the link; otherwise each task the delta lists, fetched with its checklist.
  */
 export async function changes(account: Account, list: ListRow): Promise<import('./sources.ts').Changes> {
   if (list.cursor) {
@@ -171,7 +150,7 @@ export async function changes(account: Account, list: ListRow): Promise<import('
       if (!(status === 400 || status === 404 || status === 410) && !/syncState|resync/i.test(code ?? '')) throw error
     }
   }
-  // The delta link first, so that what changes while the tasks are listed comes again from it, rather than not at all.
+  // Walks the delta first so changes made while the tasks are listed appear in the next delta instead of being lost.
   const { delta } = await every(account, `${tasksOf(list)}/delta`)
   const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
   const all = []
@@ -179,9 +158,7 @@ export async function changes(account: Account, list: ListRow): Promise<import('
   return { cursor: delta, all }
 }
 
-/**
- * A task with the files it has, listed without their bytes; fetched when one is opened.
- */
+/** Adds the task's file list, without bytes; those are fetched when a file is opened. */
 async function withFiles(account: Account, list: ListRow, task: ReturnType<typeof taskOf>): Promise<FoundTask> {
   const { hasFiles, ...rest } = task
   return { ...rest, attachments: hasFiles ? await files(account, list, task) : [] }
@@ -189,17 +166,12 @@ async function withFiles(account: Account, list: ListRow, task: ReturnType<typeo
 
 const filesOf = (list: ListRow, remote: string) => `${tasksOf(list)}/${encodeURIComponent(remote)}/attachments`
 
-/**
- * The files of a task: [{ remote, name, type, size }].
- */
 export async function files(account: Account, list: ListRow, task: SourceTask): Promise<import('./sources.ts').FoundFile[]> {
   const { value = [] } = await graph(account, filesOf(list, task.remote))
   return value.map((f: any) => ({ remote: f.id, name: f.name || 'file', type: f.contentType || 'application/octet-stream', size: f.size ?? 0 }))
 }
 
-/**
- * Adds a file to a task: { name, type, content } with its bytes in base64; returns its ID there.
- */
+/** Adds a file (`content` base64) to a task; returns its Graph ID. */
 export async function attach(account: Account, list: ListRow, task: SourceTask, file: { name: string; type: string; content: string }): Promise<string> {
   const added = await graph(account, filesOf(list, task.remote), {
     method: 'POST',
@@ -208,16 +180,11 @@ export async function attach(account: Account, list: ListRow, task: SourceTask, 
   return added.id
 }
 
-/**
- * Takes a file away from a task.
- */
 export async function detach(account: Account, list: ListRow, task: SourceTask, remote: string) {
   await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`, { method: 'DELETE' })
 }
 
-/**
- * A file's bytes, in base64.
- */
+/** A file's bytes as base64. */
 export async function download(account: Account, list: ListRow, task: SourceTask, remote: string): Promise<string> {
   const file = await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`)
   return file.contentBytes ?? ''
@@ -226,15 +193,15 @@ export async function download(account: Account, list: ListRow, task: SourceTask
 const PATTERNS: Record<string, string> = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'absoluteMonthly', YEARLY: 'absoluteYearly' }
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
-// iCalendar's weekdays in DAYS' order; and Graph's weekIndex as BYSETPOS counts.
+// iCalendar weekdays in DAYS' order; INDEX maps Graph's weekIndex to a BYSETPOS value.
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const INDEX: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, last: -1 }
 
 /**
- * To Do's recurrence (Graph's recurrencePattern and recurrenceRange) as an RRULE, as repeatOf keeps one: how often, the
- * weekdays of a weekly one, the day of the month, or the first to fourth or last of some weekdays (relativeMonthly, as
- * "BYDAY=1MO"), the month of a yearly one, and its end, a day (UNTIL) or a number of times (COUNT). Null for none.
- * The one day the task is due on anyway, as To Do keeps every pattern, is left to it: every week, not every Friday.
+ * Converts To Do's recurrence (Graph's recurrencePattern and recurrenceRange) to an RRULE as repeatOf expects, or null
+ * when there is none. Covers frequency, interval, weekdays, day of month, nth weekday (relativeMonthly as "BYDAY=1MO"),
+ * month, and the end (UNTIL or COUNT). To Do stores a day for every pattern, so a day that matches the due date is
+ * omitted: "every week", not "every Friday".
  */
 function ruleOf(recurrence: any, due: string | undefined) {
   const pattern = recurrence?.pattern
@@ -252,7 +219,7 @@ function ruleOf(recurrence: any, due: string | undefined) {
     const at = INDEX[pattern.index] ?? 1
     parts.push(...(days.length === 1 ? [`BYDAY=${at}${days[0]}`] : [`BYDAY=${days.join(',')}`, `BYSETPOS=${at}`]))
   }
-  // The first day of the week only tells which weeks count, as every other week does.
+  // WKST matters only for intervals above 1, where it decides which weeks count.
   const first = WEEKDAYS[DAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
   if (pattern.type === 'weekly' && pattern.interval > 1 && first) parts.push(`WKST=${first}`)
   const range = recurrence.range
@@ -262,9 +229,9 @@ function ruleOf(recurrence: any, due: string | undefined) {
 }
 
 /**
- * A rule as To Do's recurrence, its days and its end as the rule has them, or else from the day the task is due, or today:
- * the weekday, the month's day and the month it falls on. What To Do has no pattern for (every weekday, as a daily rule
- * gives it) is the weekly pattern that repeats as it, and the last day of a month the last of any day of the week.
+ * Converts an RRULE to To Do's recurrence. Days and end come from the rule, falling back to the due day (or today) for
+ * the weekday, day of month and month. Rules To Do has no pattern for map to an equivalent: a daily rule with BYDAY
+ * becomes weekly, and the last day of a month becomes "last" of any weekday.
  */
 function recurrenceOf(rule: string, due: string | null | undefined) {
   const parts = ruleParts(rule)
@@ -289,16 +256,13 @@ function recurrenceOf(rule: string, due: string | null | undefined) {
   const until = parts.UNTIL?.match(/^(\d{4})(\d{2})(\d{2})(T\d{6}Z?)?$/)
   if (parts.COUNT) Object.assign(range, { type: 'numbered', numberOfOccurrences: Number(parts.COUNT) })
   else if (until) {
-    // An UNTIL at a time in UTC ends on the day it is here.
+    // A UTC UNTIL time ends on the local day it falls on.
     const end = until[4]?.endsWith('Z') ? new Date(`${until[1]}-${until[2]}-${until[3]}T${until[4].slice(1, 3)}:${until[4].slice(3, 5)}:${until[4].slice(5, 7)}Z`).toLocaleDateString('sv') : `${until[1]}-${until[2]}-${until[3]}`
     Object.assign(range, { type: 'endDate', endDate: end })
   }
   return { pattern, range }
 }
 
-/**
- * Graph's fields for what a task is given.
- */
 function bodyOf(fields: SourceFields) {
   const body: Record<string, unknown> = {}
   if (typeof fields.title === 'string') body.title = fields.title
@@ -316,9 +280,7 @@ const stepPath = (list: ListRow, remote: string) => {
   return `${tasksOf(list)}/${encodeURIComponent(task)}/checklistItems${item ? `/${encodeURIComponent(item)}` : ''}`
 }
 
-/**
- * Makes a task, or with `fields.parent` (a task's ID in Graph) a checklist item of it; returns its ID as tasks.js keeps it.
- */
+/** Creates a task, or a checklist item when `fields.parent` (a Graph task ID) is given; returns its remote ID. */
 export async function create(account: Account, list: ListRow, fields: SourceFields): Promise<string> {
   if (fields.parent) {
     const item = await graph(account, stepPath(list, fields.parent), { method: 'POST', body: { displayName: fields.title ?? '', isChecked: Boolean(fields.done) } })
@@ -329,12 +291,10 @@ export async function create(account: Account, list: ListRow, fields: SourceFiel
   return (await graph(account, tasksOf(list), { method: 'POST', body })).id
 }
 
-/** To Do makes a task a checklist item of another only by making it again there: tasks.js does that. */
+/** To Do can't move a task under another; tasks.ts recreates it there instead. */
 export const reparents = false
 
-/**
- * Changes a task, or a step's title and tick.
- */
+/** Updates a task, or a step's title and checked state. */
 export async function update(account: Account, list: ListRow, task: SourceTask, patch: SourceFields) {
   if (task.parent) {
     const body: { displayName?: string; isChecked?: boolean } = {}

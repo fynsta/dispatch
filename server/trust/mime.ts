@@ -1,11 +1,9 @@
 /**
- * MIME as signing and encrypting take messages apart and put them together: what is signed or encrypted is a part's
- * content, its headers that say what it is and its body, exactly as it was; the message's other headers stay outside.
+ * MIME helpers for signing and encryption. What gets signed or encrypted is a part's content (its Content-* headers
+ * plus its body) byte for byte; the message's other headers stay outside.
  */
 
-/**
- * A message or MIME part split where its headers end: its header lines, each with its folded continuations, and its body.
- */
+/** Splits a message or MIME part at the end of its headers into header lines (folded continuations joined with CRLF) and body. */
 export function entity(raw: Buffer) {
   const at = raw.subarray(0, 2).toString() === '\r\n' ? -2 : raw.indexOf('\r\n\r\n')
   if (at === -1) return { headers: raw.toString('latin1').split('\r\n').filter(Boolean), body: Buffer.alloc(0) }
@@ -24,29 +22,23 @@ export const valueOf = (headers: string[], name: string) => {
 }
 export const isContent = (line: string) => nameOf(line).startsWith('content-')
 
-/**
- * A part's body as bytes, undoing its transfer encoding.
- */
+/** A part's body with its base64 transfer encoding undone. */
 export function decoded(headers: string[], body: Buffer) {
   const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
   return encoding === 'base64' ? Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64') : body
 }
 
-/** Some clients end the lines of what they encrypt or sign opaquely with LF alone; a message's lines end with CRLF. */
+/** Converts bare-LF line endings to CRLF; some clients encrypt or sign content with LF only. */
 export const crlf = (buffer: Buffer) => (buffer.includes('\r\n') ? buffer : Buffer.from(buffer.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))
 
-/**
- * The message with its content, the headers that say what it is and its body, swapped for `inner`'s.
- */
+/** Replaces the message's Content-* headers and body with those of `inner`, keeping its other headers. */
 export function withContent(headers: string[], inner: Buffer) {
   const { headers: innerHeaders, body } = entity(crlf(inner))
   const head = [...headers.filter((l) => !isContent(l)), ...innerHeaders.filter(isContent)]
   return Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`, 'latin1'), body])
 }
 
-/**
- * The first part of a multipart/signed body, exactly as it was signed, and the signature part after it.
- */
+/** The signed content (first part, byte for byte) and the signature part of a multipart/signed body; null if malformed. */
 export function signedParts(body: Buffer, boundary: string) {
   const delimiter = Buffer.from(`\r\n--${boundary}`)
   const first = Buffer.concat([Buffer.from('\r\n'), body]).indexOf(delimiter)
@@ -59,9 +51,7 @@ export function signedParts(body: Buffer, boundary: string) {
   return { content: body.subarray(start, end), signature: body.subarray(after, close === -1 ? body.length : close) }
 }
 
-/**
- * The parts of a multipart body, each exactly as it was, without the lines between them.
- */
+/** The parts of a multipart body, byte for byte, without the boundary lines. */
 export function partsOf(body: Buffer, boundary: string) {
   const delimiter = Buffer.from(`\r\n--${boundary}`)
   const text = Buffer.concat([Buffer.from('\r\n'), body])
@@ -77,9 +67,7 @@ export function partsOf(body: Buffer, boundary: string) {
   return parts
 }
 
-/**
- * The message `raw`, CRLF throughout, split into its other headers and its content: the headers that say what it is, and its body.
- */
+/** Normalizes `raw` to CRLF and splits it into `outer` (non-Content headers) and `content` (Content-* headers plus body). */
 export function contentOf(raw: Buffer | string) {
   const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
   return { outer: headers.filter((l) => !isContent(l)), content: Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body]) }

@@ -2,13 +2,10 @@ import { ArrowLeft } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { t } from '../i18n'
 
-/** Whether a choice says too much for a row of buttons beside its name, and is a menu instead. */
+/** Whether the options are too many or too long for a button row, so a select is used instead. */
 export const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
 
-/**
- * One of a few values, at the right of its name as a switch is: a row of buttons, or a menu where they would say too much
- * (`asMenu`), such as six times of day.
- */
+/** One of a few values beside its label: a button row, or a select when `asMenu` says the row would be too much. */
 export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   const id = useId()
   return (
@@ -35,10 +32,7 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   )
 }
 
-/**
- * One of a few values, each shown as a drawing of what it does with its name below, in a row under the setting's name;
- * picked as a choice's buttons are.
- */
+/** Like Choice, but each option is a picture with its name below, in a row under the label. */
 export function PictureChoice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string, ReactNode][]; onChange: (value: T) => void }) {
   const id = useId()
   return (
@@ -56,7 +50,7 @@ export function PictureChoice<T extends string>({ label, value, options, onChang
   )
 }
 
-/** On or off, at the right of its name; `note` says more just before it, such as whether a language is on this Mac. */
+/** On/off switch beside its label; `note` is extra text just before it (e.g. whether a language is installed). */
 export function Switch({ label, note, checked, disabled, onChange }: { label: string; note?: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className={disabled ? 'switch disabled' : 'switch'}>
@@ -69,7 +63,7 @@ export function Switch({ label, note, checked, disabled, onChange }: { label: st
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
-/** Back from a page of Settings to the section it opened from, as Accounts' pages and Export mail have. */
+/** Back button on a Settings sub-page (e.g. an account's page, Export mail). */
 export const Back = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
   <button type="button" className="back" disabled={disabled} onClick={onClick}>
     <ArrowLeft size={16} /> {t('Back')}

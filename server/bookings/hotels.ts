@@ -4,31 +4,29 @@ import { addressOf, first, itemsOf, wall } from './markup.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 
 /*
- * The hotel stays a message books, to show as Gmail does in a card: from the schema.org markup hotels and agencies hide
- * in their HTML (LodgingReservation, as JSON-LD or as microdata), else from its text, laid out as Booking.com lays out a
- * confirmation: "Check-in" and "Check-out" each with its day, the hotel's name in a line that says it expects you or in the
- * subject. A stay is only one whose hotel, day in and day out are all there, the day out after the day in, so that no
- * other mail ever shows one; its address, phone and the booking's number come with it where the mail gives them.
+ * Reads the hotel stays a message books, for display in a card like Gmail's. They come from the schema.org markup that
+ * hotels and agencies embed in HTML (LodgingReservation, as JSON-LD or microdata), else from the text laid out the way
+ * Booking.com lays out a confirmation: "Check-in" and "Check-out" each with a date, and the hotel's name in a line that
+ * says it expects you or in the subject. A stay counts only with a hotel, a check-in day and a later check-out day, so
+ * other mail never yields one; address, phone and booking number are added when the mail gives them.
  *
- * Times are the hotel's clock: '2026-12-03T16:00', from when one may check in and by when one must leave, or the day alone.
+ * Times are the hotel's local clock: '2026-12-03T16:00' (from when check-in opens, and by when to check out), or a date alone.
  */
 
-// The most nights a stay is taken to be, as a day misread could make one of a year.
+// Maximum nights a stay may last; a misread date could otherwise make a year-long stay.
 const NIGHTS = 90
 const DAY_MS = 86_400_000
 
 export type Hotel = import('../api/mail.js').Hotel
 export type Mail = import('./bookings.ts').Mail
-/** A stay as the markup or the text gives it, before it is checked.
- */
+/** A stay as read from markup or text, before validation. */
 export type Found = { name?: any; checkIn?: any; checkOut?: any; address?: any; phone?: any; reference?: any }
-/** A day the text gives, with the times on it.
- */
+/** A date found in the text with the times on it. */
 export type DayOn = { day: string; times: string[] }
 
 /**
- * What `html` and `text` say of stays, with `subject`, sent at `date`: those they book (`booked`) and those they call off
- * (`cancelled`), as a reservation's markup says, or where there is none, the subject (see callsOff).
+ * The stays a message books (`booked`) and cancels (`cancelled`). Cancellation comes from the reservation markup, or
+ * when there is none from the subject (see callsOff).
  */
 export function staysIn({ html, text, subject, date }: Mail): { booked: Hotel[]; cancelled: Hotel[] } {
   const items = html && /LodgingReservation/i.test(html) ? itemsOf(html, 'LodgingReservation') : []
@@ -37,22 +35,22 @@ export function staysIn({ html, text, subject, date }: Mail): { booked: Hotel[];
   const read = fromText(lines, languages, { html, subject, date: date ? new Date(date) : new Date() })
   const cancels = callsOff(items.map(calledOff), subject, languages)
   if (!items.length) return cancels ? { booked: [], cancelled: [read].map(clean).filter((s) => s !== null) } : { booked: [read].map(clean).filter((s) => s !== null), cancelled: [] }
-  // What the markup leaves out, the text of the same stay may give.
-  const of = (marked: typeof items) => marked.map(reservation).map((m) => (read && sameStay(m, read) ? fill(m, read) : m)).map(clean).filter((s) => s !== null)
-  return { booked: of(items.filter((item) => !calledOff(item))), cancelled: of(items.filter(calledOff)) }
+  // Fields the markup lacks may come from the text's version of the same stay.
+  const readItems = (marked: typeof items) => marked.map(reservation).map((m) => (read && sameStay(m, read) ? fill(m, read) : m)).map(clean).filter((s) => s !== null)
+  return { booked: readItems(items.filter((item) => !calledOff(item))), cancelled: readItems(items.filter(calledOff)) }
 }
 
-/** The stays a message books; [] for none. */
+/** The stays a message books; [] when none. */
 export const hotelsOf = (mail: Mail) => staysIn(mail).booked
 
-/** The stays a message calls off; [] for none. */
+/** The stays a message cancels; [] when none. */
 export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
 
 /**
- * The stays a message books, and those it calls off (`cancelled`), each with its event in the user's calendars where there
- * is one (`event`), as Gmail puts them there: `eventsFor(from, to, stays)` gives the stays' events that start between
- * `from` and `to` (see calendars.stayEvents). An event is a stay's that starts on its day in, at a hotel by its name, as
- * Gmail and the mail may name it more or less in full.
+ * The stays a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
+ * Gmail adds them there. `eventsFor(from, to, stays)` returns the stays' events starting between `from` and `to` (see
+ * calendars.stayEvents). An event matches a stay when it starts on the check-in day and its title names the hotel, in
+ * full or in part.
  */
 export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Hotel> = () => []) {
   const { booked, cancelled } = staysIn({ html, text, subject, date })
@@ -61,28 +59,29 @@ export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: import(
 }
 
 /**
- * A calendar event's dates and hotel identify this stay; an unclassified title must name the hotel exactly. Its event,
- * Gmail's or Add to calendar's, ends on the day out.
+ * Whether a calendar event's dates and title identify this stay: start and end dates equal check-in and check-out, and
+ * the hotel name matches (loosely, or exactly with `exactName` for titles of unknown format). The event, whether
+ * Gmail's or one from "Add to calendar", ends on the check-out day.
  */
 export function matchesStay(stay: Hotel, name: string, event: { start: string; end: string }, exactName = false) {
-  const a = plain(stay.name)
-  const b = plain(name)
+  const plainStay = plain(stay.name)
+  const plainName = plain(name)
   return (
-    Boolean(a && b) &&
+    Boolean(plainStay && plainName) &&
     event.start.slice(0, 10) === stay.checkIn.slice(0, 10) &&
     event.end.slice(0, 10) === stay.checkOut.slice(0, 10) &&
-    (exactName ? a === b : a.includes(b) || b.includes(a))
+    (exactName ? plainStay === plainName : plainStay.includes(plainName) || plainName.includes(plainStay))
   )
 }
 
-const sameStay = (a: Found, b: Found) => String(a.checkIn ?? '').slice(0, 10) === String(b.checkIn ?? '').slice(0, 10)
+const sameStay = (stay: Found, other: Found) => String(stay.checkIn ?? '').slice(0, 10) === String(other.checkIn ?? '').slice(0, 10)
 
 /**
- * The markup's stay, with what the text says that it doesn't, and the text's times on the same days: Booking.com's markup
- * gives the hour check-out begins, or midnight, where the text says by when.
+ * The markup's stay completed with what only the text says, including the text's times on the same days: Booking.com's
+ * markup gives the hour check-out begins (or midnight), where the text says by when.
  */
 function fill(marked: Found, read: Found): Found {
-  const timed = (a: unknown, b: unknown) => (String(b).length > 10 && String(b).slice(0, 10) === String(a ?? '').slice(0, 10) ? b : a)
+  const timed = (fromMarkup: unknown, fromText: unknown) => (String(fromText).length > 10 && String(fromText).slice(0, 10) === String(fromMarkup ?? '').slice(0, 10) ? fromText : fromMarkup)
   return {
     ...read,
     ...Object.fromEntries(Object.entries(marked).filter(([, v]) => v)),
@@ -91,9 +90,7 @@ function fill(marked: Found, read: Found): Found {
   }
 }
 
-/**
- * A stay as found, checked and in one shape, or null where its hotel or days aren't clear.
- */
+/** Validates and normalizes a found stay; null when the hotel or the days are unclear. */
 function clean(stay: Found | null): Hotel | null {
   if (!stay) return null
   const name = short(stay.name)
@@ -117,9 +114,7 @@ function clean(stay: Found | null): Hotel | null {
 
 // --- Markup
 
-/**
- * A LodgingReservation as a stay: Google's checkinDate and schema.org's checkinTime alike.
- */
+/** A LodgingReservation as a stay; accepts both Google's checkinDate and schema.org's checkinTime. */
 function reservation(item: import('./markup.ts').Item): Found {
   const hotel = first(item.reservationFor) ?? {}
   return {
@@ -132,7 +127,7 @@ function reservation(item: import('./markup.ts').Item): Found {
   }
 }
 
-/** A time as markup gives it, or its day alone where it gives midnight, as a date written as a time. */
+/** A markup time; midnight (a date written as a time) is reduced to the date alone. */
 const dayOrTime = (value: unknown) =>
   /^\d{4}-\d{2}-\d{2}T00:00(?::00)?(?:\.0+)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(String(value ?? ''))
     ? String(value).slice(0, 10)
@@ -141,8 +136,8 @@ const dayOrTime = (value: unknown) =>
 // --- Text
 
 /**
- * The stay a mail's text books, or null where it gives no day in or out. Its hotel is '' where the text doesn't name it,
- * for markup that does to take the rest from (see clean).
+ * The stay a mail's text books; null when it gives no check-in or check-out day. The hotel name is '' when the text
+ * doesn't name it, so markup that does can supply the rest (see clean).
  */
 function fromText(lines: readonly string[], languages: string[], { html, subject, date }: Pick<Mail, 'html' | 'subject'> & { date: Date }): Found | null {
   const incoming = wordsFor('checkIn', languages)
@@ -156,7 +151,7 @@ function fromText(lines: readonly string[], languages: string[], { html, subject
   if (!checkIn || !checkOut) return null
   const hotel = html && itemsOf(html, '(?:Hotel|LodgingBusiness)').find((item) => first(item.name))
   const name = hotel ? first(hotel.name) : named(lines, String(subject ?? ''), languages)
-  // The day in from when, the day out by when, where the hotel gives a span: "(16:00 - 00:00)", "(10:30 - 11:00)".
+  // With a time span the check-in time is its start and the check-out time its end: "(16:00 - 00:00)", "(10:30 - 11:00)".
   const inAt = checkIn.times[0]
   const outAt = checkOut.times.at(-1)
   return {
@@ -170,14 +165,14 @@ function fromText(lines: readonly string[], languages: string[], { html, subject
 }
 
 /**
- * The day after a label, as "Check-in Thursday, 3 December 2026 (16:00 - 00:00)", or on the line below it alone, as
- * "Check-in" over "Thursday, 3 December 2026", with the times on that day's line.
+ * The date after a label, either on the label's line ("Check-in Thursday, 3 December 2026 (16:00 - 00:00)") or alone on
+ * the next line ("Check-in" over "Thursday, 3 December 2026"), with the times on the date's line.
  */
 function labelled(lines: readonly string[], label: RegExp, sent: Date, languages: string[]) {
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(label)
-    if (!m) continue
-    const rest = lines[i].slice(m[0].length)
+    const labelMatch = lines[i].match(label)
+    if (!labelMatch) continue
+    const rest = lines[i].slice(labelMatch[0].length)
     const found = dayOn(rest ? [rest, lines[i + 1]] : [lines[i + 1], lines[i + 2]], sent, languages)
     if (found) return { i: rest ? i : i + 1, ...found }
   }
@@ -185,8 +180,8 @@ function labelled(lines: readonly string[], label: RegExp, sent: Date, languages
 }
 
 /**
- * The days in and out where both labels stand one above the other and the days follow in their order, as Booking.com laid
- * them out until 2023: "Check-in Date:", "Check-out Date:", "Wed 28 Sept 2022 -", "from 15:00 to 21:00", "Thu 29 Sept…".
+ * The check-in and check-out dates when both labels stand on consecutive lines and the dates follow in the same order,
+ * as Booking.com laid them out until 2023: "Check-in Date:", "Check-out Date:", "Wed 28 Sept 2022 -", "from 15:00 to 21:00", "Thu 29 Sept…".
  */
 function stacked(lines: readonly string[], sent: Date, languages: string[], incoming: RegExp, outgoing: RegExp) {
   const i = lines.findIndex(
@@ -205,9 +200,7 @@ function stacked(lines: readonly string[], sent: Date, languages: string[], inco
   return days.length === 2 ? days : null
 }
 
-/**
- * The day on a line, with the times after it there, or on the line below it alone, as "(until 11:00)" under the day.
- */
+/** The date on a line with the times after it on that line, or on the next line when it holds only a time span such as "(until 11:00)". */
 function dayOn([line = '', below = '']: (string | undefined)[], sent: Date, languages: string[]): DayOn | null {
   const day = datesIn(line, sent, languages)[0]
   if (!day) return null
@@ -215,7 +208,7 @@ function dayOn([line = '', below = '']: (string | undefined)[], sent: Date, lang
   return { day: day.iso, times: times.length || !timeSpan(below, languages) ? times : timesOn(below) }
 }
 
-// A short span under a day may contain times, punctuation and the language's connectors, but not another field's label.
+// Whether a line is a short time span: only times, punctuation and the language's connectors, no other field's label.
 function timeSpan(line: string, languages: string[]) {
   const times = timesOn(line)
   if (!times.length || times.length > 2 || line.length > 80) return false
@@ -226,8 +219,8 @@ function timeSpan(line: string, languages: string[]) {
 }
 
 function named(lines: readonly string[], subject: string, languages: string[]) {
-  // Without what is before it in brackets ("[Buchungsbestätigung]") and after a dash ("-NoReply").
-  const plain = subject
+  // Strip a leading bracketed tag ("[Buchungsbestätigung]") and a trailing "-NoReply".
+  const cleanSubject = subject
     .replace(/^[^\p{L}\p{N}]+/u, '')
     .replace(/^\[[^\]]*\]\s*/, '')
     .replace(/\s*-\s*NoReply$/i, '')
@@ -237,7 +230,7 @@ function named(lines: readonly string[], subject: string, languages: string[]) {
     ...patternsFor('confirmed', languages),
     ...patternsFor('hostel', languages),
   ]) {
-    const name = plain.match(pattern)?.[1]
+    const name = cleanSubject.match(pattern)?.[1]
     if (name) return name
   }
   for (const line of lines)

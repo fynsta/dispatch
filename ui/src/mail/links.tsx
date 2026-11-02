@@ -1,7 +1,7 @@
-// A web address in text, without the punctuation after it.
+// A URL in text, excluding trailing punctuation.
 const ADDRESS = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g
 
-/** Web addresses HTML mail writes as text, as the ESTA's mail does, as links, but none in a link, a field or a script. */
+/** Turns URLs written as plain text in HTML mail into links, except inside links, form fields, scripts and styles. */
 export function linkText(doc: Document) {
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
   const texts: Text[] = []
@@ -21,7 +21,7 @@ export function linkText(doc: Document) {
   }
 }
 
-/** Text with its web addresses as links, which open in the browser. */
+/** Splits text into strings and `<a>` elements for each URL; the links open in the browser. */
 export function linkify(text: string) {
   return text.split(ADDRESS).map((part, i) =>
     i % 2 ? (

@@ -3,22 +3,22 @@ import { FEEDS, formatPerson, type Message, type Person, type Summary } from '..
 import { language, locale, t, tn } from '../i18n'
 import { trackersIn, withoutTrackers } from './images'
 
-/** A message to print, and whether its images show in the reader, which is when they print too. */
+/** A message to print; `images` is whether its remote images show in the reader, in which case they print too. */
 export type Printed = { summary: Summary; message: Message; images: boolean }
 
 /**
- * The page ⌘P prints and Save as PDF saves: the subject, then each message with who it is from and to, its date, its
- * text as it was sent, in light colours, and the names of its files. The Mac app renders it in a window of its own,
- * without scripts, that loads from the web only `allowed`: the addresses in the mail whose images are shown.
+ * The HTML page that ⌘P prints and Save as PDF saves: the subject, then each message with sender, recipients, date,
+ * body in light colours, and attachment names. The Mac app renders it in a separate script-free window that loads
+ * from the web only the URLs in `allowed`: those in mail whose images are shown.
  */
 export function printDocument(subject: string, printed: Printed[]): { html: string; allowed: string[] } {
-  // Trackers print no more than they show.
+  // Trackers aren't printed, just as they aren't shown.
   printed = printed.map((p) => (p.message.html ? { ...p, message: { ...p.message, html: withoutTrackers(p.message.html, trackersIn(p.message.html)) } } : p))
-  const shown = printed.filter((p) => p.images && p.message.html)
-  const allowed = [...new Set(shown.flatMap((p) => remoteUrls(p.message.html!)))]
-  // Nothing remote at all unless a message's images are shown; scripts never.
-  const web = allowed.length ? ' http: https:' : ''
-  const policy = `default-src 'none'; img-src data: blob:${web}; style-src 'unsafe-inline'${web}; font-src data:${web}`
+  const withImages = printed.filter((p) => p.images && p.message.html)
+  const allowed = [...new Set(withImages.flatMap((p) => remoteUrls(p.message.html!)))]
+  // No remote loading unless some message's images are shown; never scripts.
+  const remoteSources = allowed.length ? ' http: https:' : ''
+  const policy = `default-src 'none'; img-src data: blob:${remoteSources}; style-src 'unsafe-inline'${remoteSources}; font-src data:${remoteSources}`
   const title = escape(subject || t('(no subject)'))
   const html = `<!doctype html>
 <html lang="${language()}">
@@ -37,7 +37,7 @@ ${printed.map(messageHtml).join('\n')}
   return { html, allowed }
 }
 
-/** A name for the PDF of a conversation, which the file system takes: its subject, without slashes or colons. */
+/** File name for a conversation's PDF: the subject without characters file systems reject. */
 export function pdfName(subject: string) {
   const name = subject.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
   return `${name || t('Message')}.pdf`
@@ -66,10 +66,9 @@ ${files}
 }
 
 /**
- * Mail's HTML as it goes into the page, in a shadow root of its own so its styles stay in it: no template tag of its
- * own can end that root early. Mail whose images are off loses its links to style sheets, and its images from the web
- * their addresses, so that they leave no broken picture on paper. The window that prints loads nothing but `allowed`
- * either way.
+ * Prepares mail HTML for a shadow root, which keeps its styles contained; `<template>` tags are renamed so none can
+ * end the root early. With images off, stylesheet links are removed and remote image URLs disabled so no broken
+ * pictures print. The printing window loads only `allowed` URLs either way.
  */
 function inert(html: string, images: boolean) {
   const own = html.replace(/<(\/?)template\b/gi, '<$1x-template')
@@ -77,12 +76,12 @@ function inert(html: string, images: boolean) {
   return own.replace(/<link\b[^>]*>/gi, '').replace(/\b(src|srcset|background|poster)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
 }
 
-/** The web addresses in mail, which the window that prints it may load: those of mail whose images are shown. */
+/** URLs in the mail's HTML; the print window may load them only when the mail's images are shown. */
 function remoteUrls(html: string) {
   return [...html.matchAll(/https?:\/\/[^\s"'<>()\\]+/gi)].map(([url]) => url.replace(/&amp;/g, '&').replace(/[,;]+$/, ''))
 }
 
-// Always light, whatever the app's scheme, in the colours of the reader's light one.
+// Always light regardless of the app's scheme, using the reader's light-theme colours.
 const PAGE_STYLE = `
 :root { color-scheme: light; }
 body { margin: 0; font: 11pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: break-word; }

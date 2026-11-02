@@ -1,13 +1,11 @@
-// The copy of mail read as the list shows it: pages of a folder or of a split of the inbox, a search's, a conversation's,
-// and someone's mail. cache.js holds the database and says these again, so callers ask it.
+// Cache reads shaped for the list: pages of a folder or inbox split, search results, conversations and a person's mail.
+// cache.ts owns the database and re-exports these, so callers go through it.
 import { fold as folded } from '../fold.ts'
 import { counted, database } from './cacheDb.ts'
 import { like, matching } from './cacheQuery.ts'
 import { woken } from './woken.ts'
 
-/**
- * A message as the copy keeps it, a row of `messages` (see cache.js's SCHEMA).
- */
+/** A row of the `messages` table (see SCHEMA in cache.ts). */
 export type MessageRow = {
 rowid?: number; account: string; folder: string; uid: number; message_id: string|null; thread_id: string|null
 parents: string; sender: string; recipients: string; from_text: string; to_text: string; cc_text: string; bcc_text: string
@@ -24,18 +22,18 @@ export type Split = import('./splits.ts').Split
 
 export type Condition = { sql: string; params: (string | number)[] }
 
-// The most a search answers with, per account.
+// Maximum search results per account.
 const FOUND = 200
 
 /**
- * The messages of an account from, to or copied to `address`, newest first, leaving out the folders `skip`; a message in
- * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known, and whether it is about a `meeting`.
+ * Messages from, to or cc `address`, newest first, skipping the folders in `skip`; a message in several folders (Gmail)
+ * appears once. Each is a list summary with `files` (attachments, where known) and whether it concerns a `meeting`.
  */
 export function withAddress(accountId: string, address: string, skip: string[] = []) {
   const db = database()
   const list = folded(address).match(/[\p{L}\p{N}]+/gu)
   if (!db || !list) return []
-  // The index finds the address's words in the people a message names; the address itself, in angle brackets, is then exact.
+  // The full-text index narrows by the address's words; the bracketed address then matches exactly.
   const exact = like(`<${address}>`)
   const rows = (db
       .prepare(
@@ -52,9 +50,7 @@ export function withAddress(accountId: string, address: string, skip: string[] =
   )
 }
 
-/**
- * How many messages of a folder's copy are unread; with `split`, of those in the splits of the inbox it names (see `homeIn`).
- */
+/** Unread count of a cached folder; with `split`, only messages in the inbox splits it names (see `homeIn`). */
 export function unseen(accountId: string, path: string, split?: Split | null): number {
   const db = database()
   if (!db) return 0
@@ -62,10 +58,7 @@ export function unseen(accountId: string, path: string, split?: Split | null): n
   return counted(db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND seen = 0 AND (${sql})`).get(accountId, path, ...params))
 }
 
-/**
- * The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them; with `split`, only
- * those in the splits of the inbox it names (see `homeIn`).
- */
+/** `limit` messages of a folder starting at the `offset`th newest, as list summaries; with `split`, only those in the named inbox splits (see `homeIn`). */
 export function page(accountId: string, path: string, offset: number, limit: number, split?: Split | null) {
   const db = database()
   if (!db) return []
@@ -75,11 +68,11 @@ export function page(accountId: string, path: string, offset: number, limit: num
 }
 
 /**
- * The messages of a folder newest first, or with `oldest` oldest first, `limit` of them after the message `after`
- * ({ date, uid }, or a message as the list shows it) or from the first, as the list shows them, and how many come after
- * them; with `split`, only those in the splits of the inbox it names (see `homeIn`). The list's pages go by the last
- * message rather than by how many came before, as mail moved out of the folder since would make a count skip as many.
- * A message back from snoozing goes by when it came back, as new mail would, so it is on the first page however old it is.
+ * Keyset page of a folder: `limit` messages after the message `after` ({ date, uid } or a list summary), or from the
+ * start, newest first (oldest first with `oldest`), plus how many come after the page. With `split`, only messages in
+ * the named inbox splits (see `homeIn`). Pages continue from the last message rather than an offset, since mail moved
+ * out of the folder in between would make an offset skip messages. A message back from snoozing sorts by its return
+ * time, like new mail, so it lands on the first page however old it is.
  */
 export function pageAfter(accountId: string, path: string, after: { date: string; uid: number; woke?: string | null } | null | undefined, limit: number, split?: Split | null, oldest = false): { messages: Summary[]; left: number } {
   const db = database()
@@ -98,9 +91,7 @@ export function pageAfter(accountId: string, path: string, after: { date: string
   return { messages, left }
 }
 
-/**
- * What a folder's list goes by, as SQL: when a message came back from snoozing (see `withWoke`), else its date.
- */
+/** SQL sort key for a folder's list: the time a message came back from snoozing (see `withWoke`), else its date. */
 function wokeOrDate(accountId: string, path: string): Condition {
   const list = woken().filter((w) => w.accountId === accountId && w.folder === path && w.messageId)
   if (!list.length) return { sql: 'date', params: [] }
@@ -113,9 +104,9 @@ function wokeOrDate(accountId: string, path: string): Condition {
 }
 
 /**
- * The messages of a split inbox (see splits.js) whose split is one of `homes`, as SQL: the inbox's splits find what
- * `queries` do, `me` in them one of `own`, in this order, and a message is in the first that finds it; a home is the index of a query, or -1 for
- * the inbox's own list, what none of them finds.
+ * SQL for the messages of a split inbox (see splits.ts) whose split is one of `homes`. `queries` define the splits in
+ * order (`me` stands for `own`) and a message belongs to the first that matches; a home is a query index, or -1 for the
+ * inbox's own list (what no query matches).
  */
 function homeIn({ queries, homes, own = [] }: Split, now = new Date()): Condition {
   const found = queries.map((q) => matching(q, now, own))
@@ -127,9 +118,9 @@ function homeIn({ queries, homes, own = [] }: Split, now = new Date()): Conditio
 }
 
 /**
- * The messages of a conversation in `folders`: those with the host's thread ID `threadId`, or else those that have or
- * answer one of the Message-IDs `ids`, and those that have or answer theirs, as far as replies to replies go. A message in
- * two of the folders shows once, from the first; oldest first.
+ * The messages of a conversation in `folders`, oldest first: those with the host's `threadId`, otherwise those that
+ * have or answer one of the Message-IDs `ids`, followed transitively through replies to replies. A message in several
+ * folders appears once, from the first.
  */
 export function conversation(accountId: string, folders: string[], { threadId, ids = [] }: { threadId?: string | null; ids?: string[] }) {
   const db = database()
@@ -162,9 +153,7 @@ export function conversation(accountId: string, folders: string[], { threadId, i
   return withWoke(accountId, once(rows.map(summary), folders)).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
-/**
- * Messages in several folders once each, from the folder that comes first in `folders`.
- */
+/** Deduplicates messages across folders, keeping the copy from the folder listed first in `folders`. */
 function once(messages: Summary[], folders: string[]) {
   const rank = (m: Summary) => folders.indexOf(m.folder)
   const seen = new Set()
@@ -178,36 +167,33 @@ export type Place = { path: string; outOf?: string | null }
 export type After = { date: string; uid: number; folder?: string; id?: string | null }
 
 /**
- * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
- * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
- * bcc: and with: (from, to or cc) in a name or address, `me` one of `own`, the account's addresses; subject: in the subject, label: among Gmail's labels,
- * filename: in an attachment's name, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:,
- * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first;
- * at most `most` of them.
+ * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) with a Gmail-style query (parsed by
+ * query.ts, ignoring `in:` terms). Supports: words and "phrases" in subject, people and plain text (a bare word also
+ * matches as a prefix); from:, to:, cc:, bcc: and with: (from, to or cc) by name or address, with `me` meaning one of
+ * `own`; subject:, label:, filename:, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:; any
+ * term negated with a leading -, and OR between terms. Newest first, a message in several folders appears once (from
+ * the first); at most `most` results.
  */
 export function search(accountId: string, places: Place[], text: string, now = new Date(), own: string[] = [], most = FOUND) {
   return searchPage(accountId, places, text, { now, own, most }).messages
 }
 
-/**
- * A page of what `search` finds, the first or that after the message `after` ({ date, uid, folder, id }, the last one shown), and
- * how many messages come after it; `most` to a page.
- */
+/** A page of `search` results: the first, or the one after the last-shown message `after` ({ date, uid, folder, id }), with `most` per page and how many remain after it. */
 export function searchPage(accountId: string, places: Place[], text: string, { after = null, own = [], now = new Date(), most = FOUND }: { after?: After | null; own?: string[]; now?: Date; most?: number } = {}): { messages: Summary[]; left: number } {
   const db = database()
   if (!db || !places.length) return { messages: [], left: 0 }
   const folders = places.map((p) => p.path)
-  // A folder's mail, or with `outOf` only what is not in that folder as well.
+  // A folder's mail; with `outOf`, only messages that are not also in that folder.
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
   const found = matching(text, now, own)
   const where = ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`]
   const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params]
-  // After the last one shown, whose copy in another of the folders may come next. A UID is a folder's own, so another
-  // folder's message may have the same time and UID; one without a Message-ID has no copies to leave out.
+  // Continue after the last message shown, whose copy in another folder may come next. UIDs are per folder, so another
+  // folder's message can share the same time and UID; a message without a Message-ID has no copies to exclude.
   const beyond: (at: After) => Condition = (at): Condition => ({ sql: "(date, uid, folder) < (?, ?, ?) AND (? = '' OR coalesce(message_id, '') != ?)", params: [at.date, at.uid, at.folder ?? '', at.id ?? '', at.id ?? ''] })
   const from = after ? beyond(after) : { sql: '1', params: [] }
   const select = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} AND ${from.sql} ORDER BY date DESC, uid DESC, folder DESC LIMIT ?`)
-  // Copies of a message in one folder, or in the folders, make fewer messages than rows: read on until there are a page of them.
+  // Duplicate copies yield fewer messages than rows, so keep reading until a full page of distinct messages is collected.
   let messages
   for (let limit = most * folders.length; ; limit *= 4) {
     const rows = (select.all(...params, ...from.params, limit) as MessageRow[])
@@ -225,9 +211,7 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   return { messages, left }
 }
 
-/**
- * A kept message as the list shows it, as mail.ts summarises one.
- */
+/** A cached message as a list summary, matching what mail.ts produces for live messages. */
 export function summary(row: MessageRow): Summary {
   return {
     id: `${row.account}:${row.folder}:${row.uid}`,
@@ -255,9 +239,7 @@ export function summary(row: MessageRow): Summary {
   }
 }
 
-/**
- * When messages came back from snoozing, which is kept apart from them, as for those fetched live.
- */
+/** Adds the time each message came back from snoozing (stored separately from the messages), as is done for live-fetched ones. */
 export function withWoke<M extends { folder: string; messageId?: string | null }>(accountId: string, messages: M[]): M[] {
   const list = woken().filter((w) => w.accountId === accountId)
   if (!list.length) return messages

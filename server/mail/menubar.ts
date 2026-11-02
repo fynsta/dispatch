@@ -4,9 +4,8 @@ type Summary = import('../api/mail.js').Summary
 const keyOf = (m: Summary) => `${m.accountId}/${m.threadId ?? m.messageId ?? m.uid}`
 
 /**
- * The newest unread conversations of the inboxes `results` came from ([{ account, messages }]), each by its newest message,
- * as the menu bar's popover lists them, with what Done needs to move the whole conversation, as the window's Done does.
- * Drafts are never unread, and `account` names where it came to only with several accounts.
+ * The newest unread conversations across the given inboxes, one entry per conversation (its newest message), for the menu
+ * bar popover. Carries the ids Done needs to move the whole conversation. `account` is set only with several accounts.
  */
 export function latestUnread(results: { account: Account; messages: Summary[] }[], limit: number, several: boolean) {
   const seen = new Set<string>()

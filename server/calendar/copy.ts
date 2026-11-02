@@ -12,21 +12,21 @@ import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION } from './sources.ts'
 
 /*
- * The copy of the calendars' events, in cache/calendars.db. Like the copy of mail, this comes back from where it came
- * from, so a new version of it starts again; which calendars the user follows, and how they name, color and hide them, is
- * kept apart in calendars.json (see accounts.ts).
+ * Local copy of the calendars' events in cache/calendars.db. Like the mail copy it can be rebuilt from the servers, so a
+ * new schema version starts it over. Which calendars the user follows and their names, colors and hidden state live
+ * separately in calendars.json (see choices.ts).
  *
- * Each calendar keeps its events as the server gives them, one iCalendar text per resource (a CalDAV server's file, or a
- * subscription's whole calendar), and the occurrences those make from half a year back to a year and a half ahead, which
- * the views read. Further away, occurrences are worked out from the resources when asked for.
+ * Each calendar stores its events as the server gives them, one iCalendar text per resource (a CalDAV file, or a
+ * subscription's whole calendar), plus the occurrences they produce from six months back to eighteen months ahead,
+ * which the views read. Occurrences further out are computed from the resources on demand.
  */
 
-// 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
-// the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
-// without summer time; 8 for every reminder an event has, where only the first was kept. 9 only adds `waiting`, which a
-// file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say; 11
-// adds `booked`; 12 leaves out the birthdays Google makes, which the Birthdays calendar has; 13 adds a stay's times to
-// `booked`.
+// Version history. 5: fetch every calendar again, for meetings cancelled in Outlook that Microsoft calendars used to
+// drop. 6: reminders of subscription events, kept only when the feed gives them. 7: times in Outlook zones defined
+// without daylight saving. 8: every reminder of an event, not just the first. 9: only adds `waiting`, which a version-8
+// file may already have. 10: Gmail-made events, without the placeholder note Google gives instead of their content.
+// 11: adds `booked`. 12: drops Google's own birthday events, which the Birthdays calendar covers. 13: adds a stay's
+// times to `booked`.
 const VERSION = 14
 const SCHEMA = `
   CREATE TABLE calendars (
@@ -57,13 +57,10 @@ const SCHEMA = `
   -- for a stay, when one may check in and must check out, as JSON, where the mail gives the times.
   CREATE TABLE booked (uid TEXT PRIMARY KEY, account TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL, times TEXT);
 `
-// What is to be done at a calendar's server, in order (see writing.ts): the user's, so kept when the copy is made again.
+// Actions queued for a calendar's server (see writing.ts). They are the user's changes, so they survive a rebuild of the copy.
 const WAITING =
   'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
 
-/**
- * The tables' rows.
- */
 export type CalendarRow = { id: string; source: string; remote: string; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null }
 
 export type ResourceRow = { calendar: string; href: string; etag: string | null; ics: string }
@@ -80,15 +77,13 @@ export type Occurrence = import('../api/calendar.js').Occurrence
 export type Component = import('./ical.ts').Component
 
 export const MONTH = 30 * DAY
-// Occurrences are kept from this long ago to this far ahead, and worked out again a month after.
+// Occurrences are stored from BEHIND ago to AHEAD from now, and recomputed once a month.
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
 
 let db: DatabaseSync | null = null
 
-/**
- * Opens calendars.db, in `dir` or the copy's folder, making it again but `waiting` when it was made by another version.
- */
+/** Opens calendars.db in `dir` (default: the cache folder); a file of another version is rebuilt, keeping only `waiting`. */
 export function open(dir = join(dataDir(), 'cache')): DatabaseSync {
   if (db) return db
   db = openStore(join(dir, 'calendars.db'), {
@@ -108,9 +103,7 @@ export function close() {
 
 export const data = () => db ?? open()
 
-/**
- * Does `work(db)` in one transaction, undone whole if it throws.
- */
+/** Runs `work(db)` in one transaction, rolled back if it throws. */
 export function inTransaction<T>(work: (db: DatabaseSync) => T) {
   const db = data()
   db.exec('BEGIN')
@@ -127,8 +120,8 @@ export function inTransaction<T>(work: (db: DatabaseSync) => T) {
 // --- The calendars
 
 /**
- * The calendars, by name: { id, source, name, color, writable, hidden, error, checked, url }; `color` is a CSS color, set in
- * Dispatch or by the server, else null; `url` is a subscription's address.
+ * The calendars sorted by name as { id, source, name, color, writable, hidden, error, checked, url }. `color` is a CSS
+ * color set in Dispatch or by the server, else null; `url` is only for subscriptions.
  */
 export function list(): CalendarInfo[] {
   const { names, colors, hidden, subscriptions } = calendarChoices()
@@ -152,21 +145,16 @@ export function list(): CalendarInfo[] {
 export const calendarRow = (id: string) =>
   (data().prepare('SELECT * FROM calendars WHERE id = ?').get(id) as CalendarRow | undefined)
 
-/**
- * Has a calendar fetched whole the next time it is fetched, and each time after until that works: what the copy changed
- * first may not be what its server says has changed since its cursor.
- */
+/** Forces a full fetch of the calendar next time, since the copy was changed ahead of the server and a delta from the cursor would miss that. */
 export const fetchWhole = (id: string) => data().prepare('UPDATE calendars SET cursor = NULL WHERE id = ?').run(id)
 
 // --- Occurrences
 
-/**
- * The span occurrences are kept for, as { from, to } in ms, moved on once a month has passed and worked out again.
- */
+/** The span { from, to } (ms) that occurrences are stored for; moved forward and recomputed once a month has passed. */
 export function kept(now = Date.now()): Window {
   const saved = (data().prepare("SELECT value FROM meta WHERE key = 'window'").get() as { value: string } | undefined)
-  const window = saved && JSON.parse(saved.value)
-  if (window && now - BEHIND - window.from < MONTH && now - BEHIND >= window.from) return window
+  const span = saved && JSON.parse(saved.value)
+  if (span && now - BEHIND - span.from < MONTH && now - BEHIND >= span.from) return span
   const fresh = { from: now - BEHIND, to: now + AHEAD }
   inTransaction((db) => {
     db.prepare(
@@ -179,29 +167,25 @@ export function kept(now = Date.now()): Window {
   return fresh
 }
 
-/**
- * Whose answers count in a calendar: the addresses of the account it belongs to, its own and the others it sends from.
- */
+/** The addresses whose RSVPs count in a calendar: the account's own and its send-as addresses. */
 export const ownersOf = (source: string | undefined) => {
   const account = listAccounts().find((a: import('../accounts/accounts.ts').Account) => a.id === source)
   return new Set(account ? addressesOf(account) : [])
 }
 const owners: Map<string | undefined, Set<string>> = new Map()
 
-/** Has the addresses an answer counts for read again, of one source or of all: one may have been added since. */
+/** Clears the cached owner addresses of one source, or of all, because an address may have been added. */
 export const forgetOwners = (source?: string | undefined) => (source === undefined ? owners.clear() : owners.delete(source))
 
-/**
- * Works out a resource's occurrences in `window` and keeps them.
- */
-function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, window: Window) {
+/** Computes a resource's occurrences within `span` and stores them. */
+function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 'ics'>, span: Window) {
   const insert = data().prepare(
     `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = (data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar) as Pick<CalendarRow, 'source'> | undefined)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
-  for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source), source === SUBSCRIPTION)) {
+  for (const o of occurrencesIn(ics, span.from, span.to, owners.get(source), source === SUBSCRIPTION)) {
     insert.run(
       calendar,
       href,
@@ -226,18 +210,19 @@ function store({ calendar, href, ics }: Pick<ResourceRow, 'calendar' | 'href' | 
 }
 
 /**
- * The occurrences an iCalendar text makes between two instants, with what the views show of each; `subscribed` for a subscription's.
+ * The occurrences of an iCalendar text between `from` and `to` (ms) with what the views show of each; pass `subscribed`
+ * for a subscription's text. `ownAddresses` are the calendar owner's addresses, used to find their RSVP.
  */
-export function occurrencesIn(ics: string, from: number, to: number, me: Set<string> = new Set(), subscribed = false) {
+export function occurrencesIn(ics: string, from: number, to: number, ownAddresses: Set<string> = new Set(), subscribed = false) {
   const read = calendarOf(ics)
   if (!read) return []
   return expand(read.events, read.zones, from, to).map((o) => {
     const status = text(o.event, 'STATUS').toUpperCase()
     const transparent = text(o.event, 'TRANSP').toUpperCase() === 'TRANSPARENT'
-    const mine = o.event.lines.find(
-      (l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
+    const ownAttendee = o.event.lines.find(
+      (l) => l.name === 'ATTENDEE' && ownAddresses.has(l.value.replace(/^mailto:/i, '').toLowerCase()),
     )
-    const answer = mine ? (mine.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
+    const answer = ownAttendee ? (ownAttendee.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null
     return {
       uid: o.uid,
       key: o.key,
@@ -253,24 +238,22 @@ export function occurrencesIn(ics: string, from: number, to: number, me: Set<str
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
       alarms: alarmsOf(o.event, subscribed),
-      mine: isMine(o.event, me),
+      mine: isMine(o.event, ownAddresses),
     }
   })
 }
 
-/**
- * Whether an event is its calendar owner's own: one they organize, or that nobody does; else an invitation.
- */
-export const isMine = (event: Component, me: Set<string>) => {
+/** Whether the calendar owner owns the event (organizes it, or it has no organizer) rather than being invited. */
+export const isMine = (event: Component, ownAddresses: Set<string>) => {
   const organizer = first(event, 'ORGANIZER')
-  return !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
+  return !organizer || ownAddresses.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
 }
 
 /**
- * How long before an event starts to remind of it, in ms, each time: as long before its start as each VALARM that shows
- * or sounds says (less than nothing for after it starts, as an all-day event's on the day); [] when it says it has none,
- * or for a subscription's event that says nothing (a feed of holidays or a timetable would remind of every one), and null
- * when it says nothing, for Dispatch's own (see calendars.js `due`).
+ * Reminder lead times in ms before the start, one per display or audio VALARM, longest first (negative for an alarm
+ * after the start, such as an all-day event's on the day). Returns [] when the event is marked no-alarm, or when a
+ * subscription's event has no alarms (a holiday or timetable feed would remind of every entry); null when an ordinary
+ * event has none, so Dispatch's own default applies (see calendars.ts `due`).
  */
 export function alarmsOf(event: Component, subscribed = false): number[] | null {
   if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return []
@@ -286,9 +269,9 @@ export function alarmsOf(event: Component, subscribed = false): number[] | null 
 }
 
 /**
- * What a provider keeps of an event's reminders, in minutes before it: Google five, before it starts; Microsoft one, the
- * nearest before it starts; CalDAV all. Dispatch keeps the others itself (`reminders` in calendars.json, by calendar and
- * UID) and reminds of them (calendars.js `due`).
+ * Splits reminders (minutes before the start) into those the provider stores (`theirs`: Google up to five before the
+ * start, Microsoft the nearest one, CalDAV all) and the rest, which Dispatch keeps itself (`ours`, stored as `reminders`
+ * in calendars.json by calendar and UID) and fires (calendars.ts `due`).
  */
 export function keptBy(kind: string | null | undefined, reminders: number[]) {
   const before = reminders.filter((m) => m >= 0).sort((a, b) => a - b)
@@ -296,9 +279,7 @@ export function keptBy(kind: string | null | undefined, reminders: number[]) {
   return { theirs, ours: reminders.filter((m) => !theirs.includes(m)) }
 }
 
-/**
- * The reminders Dispatch keeps of an event itself, in minutes, as `keptBy` leaves them.
- */
+/** The reminders (minutes) Dispatch keeps itself for an event: the `ours` part of `keptBy`. */
 export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
 
 export function keepReminders(calendar: string, uid: string, minutes: number[]) {
@@ -309,12 +290,12 @@ export function keepReminders(calendar: string, uid: string, minutes: number[]) 
   saveCalendarChoices({ reminders: { ...all, [calendar]: kept } })
 }
 
-/** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
+/** An occurrence's start or end in ms: an ISO instant, or local midnight for a date-only value. */
 export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
 export type OccurrenceKey = Pick<OccurrenceRow, 'calendar' | 'href' | 'uid' | 'key'>
 
-/** Names an occurrence for the UI, and reads that name back. */
+/** Encodes an occurrence's key as the ID the UI uses; `fromId` decodes it. */
 export const idOf = (o: OccurrenceKey) => Buffer.from(JSON.stringify([o.calendar, o.href, o.uid, o.key])).toString('base64url')
 export function fromId(id: unknown): OccurrenceKey | null {
   try {
@@ -325,16 +306,14 @@ export function fromId(id: unknown): OccurrenceKey | null {
   }
 }
 
-// The occurrence IDs stand-ins had, and those of the events made in their place (see writing.ts).
+// Maps the occurrence IDs of stand-ins to those of the events made in their place (see writing.ts).
 const ids = standIns()
-/** An occurrence's ID now: the made event's, for a stand-in's that has gone. */
+/** The occurrence's current ID: the made event's when the ID belonged to a stand-in that has been replaced. */
 export const current = ids.current
-/** Has a stand-in's occurrence ID name the made event's occurrence from now on. */
+/** Records that a stand-in's occurrence ID now means the made event's occurrence. */
 export const rename = ids.renamed
 
-/**
- * An occurrence as the views show it, from its row or as worked out from a resource.
- */
+/** An occurrence as the views show it, from a stored row or one computed from a resource. */
 export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | 'summary' | 'location' | 'status'> & { all_day?: number; allDay?: boolean; busy: number | boolean; answer?: string | null; repeats: number | boolean; mine?: number | boolean }): Occurrence => ({
   id: idOf(o),
   calendar: o.calendar,
@@ -354,9 +333,6 @@ export const shape = (o: OccurrenceKey & Pick<OccurrenceRow, 'start' | 'end' | '
 
 // --- Changing the copy
 
-/**
- * Takes a resource out of a calendar's copy, with its occurrences.
- */
 function unkeep(calendarId: string, href: string) {
   data().prepare('DELETE FROM resources WHERE calendar = ? AND href = ?').run(calendarId, href)
   data().prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
@@ -364,44 +340,42 @@ function unkeep(calendarId: string, href: string) {
 
 export type Resource = { href: string; etag?: string | null; ics: string }
 
-/**
- * Keeps a resource in a calendar's copy, and works out its occurrences again; `etag` undefined keeps the one it had.
- */
-function keep(calendarId: string, { href, etag, ics }: Resource, window: Window) {
+/** Stores a resource in the copy and recomputes its occurrences; an undefined `etag` keeps the stored one. */
+function keep(calendarId: string, { href, etag, ics }: Resource, span: Window) {
   data().prepare(
     'INSERT INTO resources (calendar, href, etag, ics) VALUES (?, ?, ?, ?) ON CONFLICT (calendar, href) DO UPDATE SET ics = excluded.ics' +
       (etag === undefined ? '' : ', etag = excluded.etag'),
   ).run(calendarId, href, etag ?? null, ics)
   data().prepare('DELETE FROM occurrences WHERE calendar = ? AND href = ?').run(calendarId, href)
-  store({ calendar: calendarId, href, ics }, window)
+  store({ calendar: calendarId, href, ics }, span)
 }
 
 /**
- * Changes a calendar's copy as a write will leave it at its server (see writing.ts): resources `set`, { href, ics }, and
- * those `dropped`, by href.
+ * Updates the copy to what a write is expected to leave at the server (see writing.ts): resources to `set`
+ * ({ href, ics }) and hrefs to drop.
  */
 export function putInCopy(calendarId: string, { set = [], dropped = [] }: { set?: Resource[]; dropped?: string[] }) {
-  const window = kept()
+  const span = kept()
   inTransaction(() => {
     for (const href of dropped) unkeep(calendarId, href)
-    for (const resource of set) keep(calendarId, { href: resource.href, ics: resource.ics }, window)
+    for (const resource of set) keep(calendarId, { href: resource.href, ics: resource.ics }, span)
   })
 }
 
 /**
- * Takes what a source says changed into a calendar: its resources, their occurrences, and its cursor for next time. Those
- * whose href `dropped` says (writing.ts's stand-ins) go too.
+ * Applies a source's changes to a calendar: stores its resources and their occurrences and saves the cursor for the next
+ * sync. Resources whose href satisfies `dropped` (writing.ts stand-ins) are removed too.
  */
 export function apply(calendar: { id: string }, { cursor, name, color, all, changed = [], removed = [] }: { cursor?: string | null; name?: string | null; color?: string | null; all?: Resource[]; changed?: Resource[]; removed?: string[] }, dropped: (href: string) => boolean = () => false) {
-  const window = kept()
+  const span = kept()
   inTransaction((db) => {
     const hrefs = new Set(all?.map((r) => r.href))
-    const kept = (db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id) as Pick<ResourceRow, 'href'>[])
-    for (const { href } of kept)
+    const existing = (db.prepare('SELECT href FROM resources WHERE calendar = ?').all(calendar.id) as Pick<ResourceRow, 'href'>[])
+    for (const { href } of existing)
       if ((all && !hrefs.has(href)) || dropped(href)) removed.push(href)
     for (const href of removed) unkeep(calendar.id, href)
     for (const resource of [...(all ?? []), ...changed])
-      keep(calendar.id, { ...resource, etag: resource.etag ?? null }, window)
+      keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span)
     db.prepare(
       'UPDATE calendars SET cursor = ?, name = coalesce(?, name), color = coalesce(?, color), checked = ?, failures = 0, error = NULL WHERE id = ?',
     ).run(cursor ?? null, name || null, color ?? null, new Date().toISOString(), calendar.id)

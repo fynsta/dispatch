@@ -6,7 +6,7 @@ import icloud from '../logos/icloud.svg'
 import webde from '../logos/webde.svg'
 import yahoo from '../logos/yahoo.svg'
 
-/** Who keeps an account's mail, as the next step after the address shows it: Google, Microsoft, a host Dispatch knows, or any other. */
+/** The provider hosting an account's mail: Google, Microsoft, a known IMAP host, or `other`. */
 export type Service = 'google' | 'microsoft' | 'icloud' | 'yahoo' | 'aol' | 'fastmail' | 'gmx' | 'webde' | 'other'
 
 export const SERVICE_NAMES: Record<Service, string> = {
@@ -21,8 +21,8 @@ export const SERVICE_NAMES: Record<Service, string> = {
   other: 'IMAP',
 }
 
-// The other hosts' marks, from Simple Icons and Wikimedia Commons (each file names its source), and how much of the
-// tile each fills: a wordmark nearly its width, a sign less.
+// Logos of the other hosts (from Simple Icons and Wikimedia Commons; each file names its source) and the fraction of the
+// tile each fills: wordmarks fill more of the width than symbols.
 const LOGOS: Partial<Record<Service, { src: string; fills: number }>> = {
   icloud: { src: icloud, fills: 0.62 },
   yahoo: { src: yahoo, fills: 0.8 },
@@ -32,7 +32,6 @@ const LOGOS: Partial<Record<Service, { src: string; fills: number }>> = {
   webde: { src: webde, fills: 0.62 },
 }
 
-/** The service's mark, on a tile `size` points square. */
 export function ServiceIcon({ service, size = 56 }: { service: Service; size?: number }) {
   const logo = LOGOS[service]
   return (

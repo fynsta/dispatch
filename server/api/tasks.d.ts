@@ -1,11 +1,11 @@
-// Tasks' routes (server/routes/tasks.js): the lists and their tasks, their files and reminders.
+// Tasks' routes (server/routes/tasks.ts): lists and tasks, their files and reminders.
 import type { Account } from './accounts.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 
 /**
- * A list of tasks (see TASKS.md): an account's, on its CalDAV server, in Google Tasks or in Microsoft To Do, whose `source`
- * is the account's ID; one of Apple's Reminders, on a Mac, whose `source` is 'reminders'; or the one on this Mac, whose
- * `source` is 'local'. `color` is the server's, or Reminders', if it gives one.
+ * A task list (TASKS.md): an account's (on its CalDAV server, in Google Tasks or in Microsoft To Do; `source` is the
+ * account's ID), Apple's Reminders on a Mac (`source` 'reminders'), or the list on this Mac (`source` 'local'). `color`
+ * is the server's or Reminders' color, if it gives one.
  */
 export type TaskList = {
   id: string
@@ -15,38 +15,41 @@ export type TaskList = {
   name: string
   color: string | null
   writable: boolean
-  /** Left out of the views, in Dispatch alone. */
+  /** Hidden from the views (in Dispatch only). */
   hidden: boolean
-  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, a reminder, repeats, and files. */
+  /** What it supports beyond title, notes and done: a time on a task's day, important, steps, a reminder, repeats, files. */
   keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean; repeat: boolean; files: boolean }
   error: string | null
-  /** Whether changes wait to go to it, as its server can't be reached. */
+  /** Whether changes are queued for it because its server is unreachable. */
   waiting?: boolean
 }
-/** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
-/** `from` is the sender's name as the task shows it, `address` theirs, where known. */
+/**
+ * The conversation a task was made from: its Message-ID and what is known of it (a list on another Mac may know less).
+ * `from` is the sender's name as the task shows it, `address` their address, where known.
+ */
 export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; address?: string | null; date: string | null }
-/** A file kept with a task; `taskFileUrl` opens or saves it. `adding` while its list's server doesn't have it yet. */
+/** A file attached to a task; `taskFileUrl` opens or saves it. `adding` while its list's server doesn't have it yet. */
 export type TaskFile = { id: string; name: string; type: string; size: number; adding?: boolean }
 /**
- * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `remind` an instant;
- * `repeat` an RRULE of FREQ and INTERVAL, whose next is made once it is done; `parent` the ID of the task it is a step of.
- * `position` is its place in the order the user gave, lower first; null for one never put in order, which comes after, as made.
+ * A task. `due`: a day (YYYY-MM-DD) or ISO instant, or null; `done`: when it was done, or null; `remind`: an instant;
+ * `repeat`: an RRULE of FREQ and INTERVAL whose next occurrence is created when it is done; `parent`: the ID of the task
+ * it is a step of. `position`: its place in the user's order, lower first; null if never ordered (it follows the ordered
+ * ones, in creation order).
  */
 export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; position?: number | null; attachments: TaskFile[]; mail: TaskMail | null }
-/** What a task can be given: its fields, and for a change `list`, to move it there. */
+/** The fields a task can be created or changed with; `list` on a change moves it there. */
 export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'repeat' | 'important' | 'parent'>> & { done?: boolean; list?: string }
-/** A file given to a task: its bytes in base64. */
+/** A file for a task, its bytes in base64. */
 export type TaskUpload = { filename: string; contentType: string; content: string }
-/** A task deleted, with its files, as restoring it takes it back; its steps come after it. */
+/** A deleted task with its files, which restoring takes back; its steps follow it. */
 export type GoneTask = Task & { files?: TaskUpload[] }
-/** What a list on this Mac can be given; one elsewhere only `hidden`. */
+/** The fields a list on this Mac can be changed with; a list elsewhere only takes `hidden`. */
 export type ListFields = { name?: string; color?: string | null; hidden?: boolean }
 
 export type Routes = {
-  // `reminders`: whether Apple's Reminders can be shown here, on a Mac, and whether they are.
+  // `reminders`: whether Apple's Reminders can be shown here (a Mac) and whether they are.
   'GET /api/tasks': { answer: { lists: TaskList[]; tasks: Task[]; reminders: { here: boolean; shown: boolean } } }
-  // Refused with `privacy` where macOS doesn't let Dispatch see them.
+  // Refused with `privacy` set when macOS doesn't let Dispatch see them.
   'POST /api/tasks/reminders': { answer: { lists: TaskList[] } }
   'DELETE /api/tasks/reminders': { answer: { lists: TaskList[] } }
   'POST /api/tasks/reminders/privacy': { answer: {} }
@@ -61,7 +64,7 @@ export type Routes = {
   'DELETE /api/accounts/:id/tasks': { answer: Account }
   'PATCH /api/tasks/lists/:id': { body: ListFields; answer: TaskList | null }
   'POST /api/tasks/lists': { body: ListFields; answer: TaskList }
-  // `deleted`: how many tasks went with it.
+  // `deleted`: how many tasks were deleted with it.
   'DELETE /api/tasks/lists/:id': { answer: { deleted: number } }
   'POST /api/tasks/order': { body: { ids: string[] }; answer: {} }
   'POST /api/tasks/refresh': { answer: { changed: boolean } }

@@ -4,15 +4,14 @@ import type { Thread } from '../mail/threads'
 import { idsOf, oldestFirst } from './shared'
 
 /**
- * Conversations in the list opened out to their messages, as Settings → Appearance → Conversations in the list has them
- * with their messages, as Outlook does: the one selected by itself, until ← folds it, and others → opens. Each opened out
- * is looked up whole, with its answers in Sent and the like, as the reader looks it up. Only those of more than one
- * message, as `many` says, open out.
+ * Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list). The
+ * selected one is expanded by default until ← folds it; → expands others. An expanded conversation is fetched whole,
+ * including replies in Sent and the like. Only conversations for which `many` is true expand.
  */
 export function useOpenedOut({ on, threads, selected, many }: { on: boolean; threads: Thread[]; selected: Thread | undefined; many: (thread: Thread) => boolean }) {
-  // What → and ← changed from the default, by conversation.
+  // Conversation ID -> open state set by → and ←, overriding the default.
   const [toggled, setToggled] = useState(new Map<string, boolean>())
-  // Each conversation's messages, by its ID and newest message, so one that has a new message is looked up again.
+  // Full messages keyed by conversation ID and newest message ID, so a conversation with a new message is fetched again.
   const [whole, setWhole] = useState(new Map<string, Summary[]>())
   const keyOf = (thread: Thread) => `${thread.id} ${thread.latest.id}`
 
@@ -35,9 +34,9 @@ export function useOpenedOut({ on, threads, selected, many }: { on: boolean; thr
 
   return {
     isOpen,
-    /** The messages of a conversation opened out, oldest first: all of them once looked up, until then those listed. */
+    /** Messages of an expanded conversation, oldest first: all once fetched, until then the ones in the list. */
     messagesOf: (thread: Thread) => whole.get(keyOf(thread)) ?? thread.messages,
-    /** → opens a conversation out, ← folds it. */
+    /** → expands a conversation, ← folds it. */
     toggle: (thread: Thread, open: boolean) => setToggled((was) => new Map(was).set(thread.id, open)),
   }
 }

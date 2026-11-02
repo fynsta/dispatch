@@ -1,10 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { useMailList } from './useMailList'
 
-/*
- * The list of mail shown and the conversation read in it, as `useMailList` keeps them. Every part of the screen that
- * acts on the list, or on the conversation open, reads it here (`useList`) instead of being handed it.
- */
+/* Context for the mail list and open conversation kept by `useMailList`; read through `useList`. */
 
 export type Listing = ReturnType<typeof useMailList>
 

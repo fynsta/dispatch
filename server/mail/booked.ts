@@ -9,15 +9,14 @@ const DAY_MS = 86_400_000
 export type Booked = import('../api/mail.js').Booked
 type Account = import('../accounts/accounts.ts').Account
 
-/**
- * A message of an account's, as the list has it, as a link to it.
- */
+/** A list summary as a TaskMail link to the message. */
 const mailOf: (m: import('../api/mail.js').Summary, accountId: string) => import('../api/tasks.js').TaskMail = (m, accountId): import('../api/tasks.js').TaskMail => ({ messageId: (m.messageId as string),accountId, subject: m.subject || null, from: m.from?.name || m.from?.address || null, address: m.from?.address ?? null, date: m.date })
 
 /**
- * What an event books, by how Gmail titles each kind, and the words to find its mail by: a flight's number as mail writes
- * it ("QR 124", "QR124", "QR096", "QR0096"), else the name its title gives. A ticket's event is titled by its game or
- * concert alone, so only one Gmail made is taken for one. Null for none.
+ * The kind of booking an event represents (judged from the title patterns Gmail uses) and the search words to find its
+ * mail: for flights the number in each way mail writes it ("QR 124", "QR124", "QR096", "QR0096"), otherwise the name from
+ * the title. A ticket's event is titled by the game or concert alone, so only events Gmail created count as tickets.
+ * Null if the event books nothing.
  */
 function bookedBy(event: import('../api/calendar.js').CalendarEvent): { kind: keyof Booked; words: string[] } | null {
   const flight = calendars.flightOf(event.summary)
@@ -34,25 +33,24 @@ function bookedBy(event: import('../api/calendar.js').CalendarEvent): { kind: ke
 }
 
 /**
- * The mail that booked an event as Gmail puts bookings in the calendar: the message whose bookings of the event's kind,
- * read as its cards read them (flights.js, hotels.js, trains.js, reservations.js), have this event. Looked for by
- * `bookedBy`'s words in mail from a little over a year before the event to just after it, as a mail's card looks for its
- * events, in the event's account first; or the mail the event links to, as a copy of Gmail's does, or that was found for
- * it before (links.js). `writtenTo` as
- * sources.js's message takes it. With the mail, what of it the event is where it was found by that; null where no mail has it.
+ * The mail that booked a calendar event: the message whose bookings of the event's kind (parsed as in the message
+ * cards: flights, hotels, trains, reservations) include this event. Resolution order: the mail a Gmail-synced event
+ * links to; the mail found earlier (calendar/links.ts); otherwise a search for `bookedBy`'s words in mail from about a
+ * year before the event to just after it, in the event's own account first. Returns the mail and, when found by
+ * search, the matching booking; null if no mail has it. `writtenTo` is passed on to sources' `message`.
  */
 export async function bookingOf(id: string, writtenTo: (() => Set<string>) | undefined): Promise<import('../api/calendar.js').Booking | null> {
   const event = calendars.event(id)
   if (!event) return null
-  // A copy of Gmail's keeps the mail it came from, whatever it is called now.
+  // An event synced from Gmail records the Message-ID of its mail, even if the title has since changed.
   const linked = event.mail && listAccounts().map((a: Account) => cache.withMessageId(a.id, event.mail)).find(Boolean)
   if (linked) return { mail: mailOf(linked, linked.accountId) }
-  // What of a message the event is, as its card reads it.
+  // The booking in the message that matches this event.
   const bookedIn: (accountId: string, m: { folder: string; uid: number }, kind: keyof Booked) => Promise<Booked[keyof Booked][number] | undefined> = async (accountId, m, kind): Promise<Booked[keyof Booked][number] | undefined> =>
     (((await sourceOf(accountId)
       .message(m.folder, m.uid, { peek: true, writtenTo })
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
-  // One found before, by a mail's card or the search below, while that mail is still here.
+  // A link recorded earlier (by a message card or the search below), if that mail still exists.
   const known = linkOf(event.uid)
   const kept = known && cache.withMessageId(known.account, known.messageId)
   if (kept) {
@@ -67,7 +65,7 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
   const query = `${by.words.join(' OR ')} after:${day(start - 401 * DAY_MS)} before:${day(start + 4 * DAY_MS)}`
   const owner = calendars.accountIdOf(event.calendar)
   const accounts = listAccounts().toSorted((a: Account, b: Account) => Number(b.id === owner) - Number(a.id === owner))
-  // Reading it keeps its links, so that this is not looked for again.
+  // Reading the message records the event link, so it isn't searched for again.
   const found = await firstFound(accounts, query, async (account, m) => m.messageId && bookedIn(account.id, m, by.kind))
   return found && ({ mail: mailOf(found.m, found.account.id), kind: by.kind, booked: found.found } as import('../api/calendar.js').Booking)
 }

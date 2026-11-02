@@ -1,4 +1,4 @@
-// ⌘K’s commands: every one the palette lists, by what is shown and what can be done to it, as App hands them its state.
+// ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
 import { accountName, FEEDS, mboxUrl, type ListOrder, type Summary } from '../api'
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
@@ -12,7 +12,7 @@ import { SECTIONS } from './sections'
 import { timeOf } from './shared'
 import type { AppScope } from './scope'
 
-/** The commands for what shows and what is picked, each with its group, keys and what it does; the section shown's first. */
+/** All palette commands; those of the shown section's group come first. */
 export function appCommands(scope: AppScope): Command[] {
   const all = [
     ...writingCommands(scope),
@@ -31,7 +31,7 @@ export function appCommands(scope: AppScope): Command[] {
   return withWords(own ? [...all.filter((c) => c.group === own), ...all.filter((c) => c.group !== own)] : all)
 }
 
-/** Composing, dictating, and the windows. */
+/** Compose, dictation, windows and templates. */
 function writingCommands(scope: AppScope): Command[] {
   const { compose, forwardAll, reply, composeInWindow, templates, startFrom } = scope.composer
   const { openThread } = scope.list
@@ -55,7 +55,7 @@ function writingCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** The calendar, Tasks, People and booking pages, and moving a recipient to Bcc. */
+/** Calendar, Tasks, People and booking commands, and Move to Bcc. */
 function planningCommands(scope: AppScope): Command[] {
   const { calendar, tasks, people, booking } = scope
   const { composing } = scope.composer
@@ -81,7 +81,7 @@ function planningCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** Searching, undoing, and what is done to the conversations picked: Done, star, reply, move, mute. */
+/** Search, undo, and actions on the selected conversations: Done, star, reply, move, mute and so on. */
 function conversationCommands(scope: AppScope): Command[] {
   const { reply } = scope.composer
   const { current, targets, pickAll } = scope.list
@@ -97,16 +97,16 @@ function conversationCommands(scope: AppScope): Command[] {
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
     { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => pickAll() },
-    // What E, S, ⇧U and # do to the conversations under the cursor or picked, as the row's menu has them.
+    // E, S, ⇧U and #: the same actions as the row menu, on the conversations under the cursor or selected.
     ...(current && (mailOnly || inFeeds)
       ? [
           ...(mailOnly && !targets().every(isDoneless) ? [{ id: 'done', label: t('Done'), group: t('Actions'), keys: k('done'), run: () => markDone(targets()) }] : []),
-          { id: 'star', label: targets().some((t) => !t.starred) ? t('Star') : t('Unstar'), group: t('Actions'), keys: k('star'), run: () => star(targets()) },
-          { id: 'read', label: targets().some((t) => !t.seen) ? t('Mark read') : t('Mark unread'), group: t('Actions'), keys: k('read'), run: () => toggleRead(targets()) },
+          { id: 'star', label: targets().some((thread) => !thread.starred) ? t('Star') : t('Unstar'), group: t('Actions'), keys: k('star'), run: () => star(targets()) },
+          { id: 'read', label: targets().some((thread) => !thread.seen) ? t('Mark read') : t('Mark unread'), group: t('Actions'), keys: k('read'), run: () => toggleRead(targets()) },
           { id: 'delete', label: t('Delete'), group: t('Actions'), keys: k('delete'), run: () => remove(targets(), tn(targets().length, 'Deleted', '{n} deleted')) },
         ]
       : []),
-    // Answering what is shown: the conversation read, or the one under the cursor.
+    // Reply and forward act on the open conversation, or the one under the cursor.
     ...(mailOnly && current
       ? [
           { id: 'reply', label: t('Reply'), group: t('Actions'), keys: k('reply'), run: () => reply('reply', false, answering()) },
@@ -132,17 +132,17 @@ function conversationCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** What is done with the conversation read: finding in it, printing, saving, exporting, and the list's order. */
+/** Commands for the open conversation: find, print, save, export, import, and the list order. */
 function readingCommands(scope: AppScope): Command[] {
   const { openThread, targets, oldestOnTop } = scope.list
   const { openInBrowser } = scope.triage
   const { print, saveEml, withFiles, saveAttachments, saveMbox, importFolder, importInput, download } = scope.files
   const { k, saveSettings, desktop, bodies, notify } = scope.data
   const { mailOnly, inContacts, inFeeds, openConversationLength, refresh, reader } = scope
-  // The one-time code of the message read, or else the newest in the conversation that brings one.
+  // The one-time code of the focused message, else of the newest message in the conversation that has one.
   const code = () => {
-    const of = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
-    return of(reader.current?.focused()) ?? reader.current?.printable().messages.map(of).findLast(Boolean)
+    const codeOf = (m?: Summary) => (m && m.accountId !== FEEDS ? bodies.ready(m)?.code : undefined)
+    return codeOf(reader.current?.focused()) ?? reader.current?.printable().messages.map(codeOf).findLast(Boolean)
   }
   return [
     ...(openThread ? [{ id: 'find-in', label: t('Find in the conversation'), group: t('Actions'), keys: k('find-in'), run: () => reader.current?.act('find') }] : []),
@@ -216,7 +216,7 @@ function readingCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** Feeds and AI, each giving way to the command that turns it on while it is off. */
+/** Feed and AI commands; while either is off, only the command that turns it on is listed. */
 function feedAndAiCommands(scope: AppScope): Command[] {
   const { openThread } = scope.list
   const { k, settings } = scope.data
@@ -224,7 +224,7 @@ function feedAndAiCommands(scope: AppScope): Command[] {
   const { feedOps } = scope
   const { isFeed, feedOfView, reader } = scope
   return [
-    // Off, the feeds' commands give way to the one that turns them on.
+    // With feeds off, only "Turn on feeds" is listed.
     ...(settings.feeds
       ? [
           { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
@@ -233,7 +233,7 @@ function feedAndAiCommands(scope: AppScope): Command[] {
           ...feedOps.commands(),
         ]
       : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),
-    // Off, AI's commands give way to the one that turns it on.
+    // With AI off, only "Turn on AI" is listed (below).
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
         ? [
@@ -252,7 +252,7 @@ function feedAndAiCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** The sidebar and the person panel. */
+/** Sidebar and person panel commands. */
 function viewCommands(scope: AppScope): Command[] {
   const { people } = scope
   const { k } = scope.data
@@ -265,7 +265,7 @@ function viewCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** Settings, accounts, filters, and the folders' own commands. */
+/** Settings, account and filter commands, plus folder commands. */
 function settingsCommands(scope: AppScope): Command[] {
   const { folderOps } = scope
   const { k, saveSettings, desktop, settings } = scope.data
@@ -329,7 +329,7 @@ function settingsCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** Shortcuts, About and the tours. */
+/** Shortcuts sheet, About, bug report and tours. */
 function helpCommands(scope: AppScope): Command[] {
   const { k } = scope.data
   const { setOverlay } = scope.screen
@@ -342,7 +342,7 @@ function helpCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** What waits: mail that could not be sent, drafts kept, sends scheduled, and replies waited for. */
+/** Pending items: unsent mail, kept drafts, scheduled sends and reply reminders. */
 function pendingCommands(scope: AppScope): Command[] {
   const { openKept, editScheduled } = scope.composer
   const { keptDrafts, scheduled, reminders } = scope.data
@@ -374,7 +374,7 @@ function pendingCommands(scope: AppScope): Command[] {
   ]
 }
 
-/** Going to a folder, and to each account's. */
+/** Go to commands: the combined inbox, sections, every account's folders, and feeds. */
 function goToCommands(scope: AppScope): Command[] {
   const { k, folders } = scope.data
   const { setView } = scope.looking
@@ -398,7 +398,7 @@ function goToCommands(scope: AppScope): Command[] {
         group: accountName(a),
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
       })),
-      // Starred, where the host has no folder for it: the account's starred mail, as G S shows it.
+      // When the host has no starred folder: the account's starred mail wherever it is (what G S shows).
       ...(folders[a.id] && !folders[a.id].some((f) => f.role === 'starred')
         ? [{ id: `${a.id}:role:starred`, label: roleName('starred'), group: accountName(a), run: () => show({ account: a.id, role: 'starred' }) }]
         : []),

@@ -1,14 +1,12 @@
 /*
- * Translate, ⌘K → Translate this message while reading: a message's own text, without what it quotes, in the language the
- * user reads, which the UI names by its tag (`de`, `pt-BR`): the one Settings → General picks, or the system's first.
+ * Translate (⌘K → Translate this message while reading): translates a message's own text, without quotes, into the user's
+ * language, passed as a tag (`de`, `pt-BR`): Settings → General's choice, or the system's first language.
  */
 
-// The most of a message's text that goes; a longer one is cut, as summaries cut it, but later.
+// Maximum characters of a message sent; longer text is cut, as in summaries but at a higher limit.
 export const TRANSLATE_LIMIT = 40_000
 
-/**
- * A language's English name, for the model, from its tag: `de` is German; an unknown tag is English.
- */
+/** A language's English name from its tag (`de` gives German); an unknown tag gives English. */
 export function languageName(tag: string | undefined) {
   try {
     return new Intl.DisplayNames(['en'], { type: 'language' }).of(String(tag || 'en')) ?? 'English'
@@ -17,9 +15,7 @@ export function languageName(tag: string | undefined) {
   }
 }
 
-/**
- * What to ask, as { system, prompt }, for `text`, a message's own text, in the language tagged `language`.
- */
+/** Prompt asking for `text` to be translated into the language tagged `language`. */
 export function translating({ text, subject = '', language = 'en' }: { text: string; subject?: string; language?: string }) {
   const into = languageName(language)
   const system = [

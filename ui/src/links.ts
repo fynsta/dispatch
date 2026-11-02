@@ -7,18 +7,18 @@ import { TOGETHER, type View } from './mail/Sidebar'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
 
 /**
- * What a dispatch: link asks for, as Shortcuts, Raycast or a script opens it:
- *   dispatch://compose?to=…&cc=…&bcc=…&subject=…&body=…&from=…   the composer, filled in as a mail link fills it
+ * The dispatch: links Dispatch handles (used by Shortcuts, Raycast and scripts):
+ *   dispatch://compose?to=…&cc=…&bcc=…&subject=…&body=…&from=…   the composer, prefilled like a mailto: link
  *   dispatch://search?q=…&account=…                              the list, searched
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
  *   dispatch://message?id=…&account=…                            the conversation of the message with that Message-ID
  *   dispatch://people                                            People
  *   dispatch://feeds                                             Feeds
- *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week, month or agenda
- *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
- *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime, lists, starred or done (today without one)
- *   dispatch://task?title=…&due=…&notes=…&list=…                 the line that makes a task, filled in
- * A link comes from anywhere, so it only ever opens: nothing is sent, moved, deleted or made for one.
+ *   dispatch://calendar?date=…&view=…                            the calendar at a day (default today): day, week, month or agenda
+ *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the event editor with a new event prefilled
+ *   dispatch://tasks?view=…                                      Tasks: today (default), upcoming, anytime, lists, starred or done
+ *   dispatch://task?title=…&due=…&notes=…&list=…                 the new-task line, prefilled
+ * Links can come from anywhere, so they only open things: nothing is sent, moved, deleted or created.
  */
 export type AppLink =
   | { action: 'compose'; mail: MailLink; from: string }
@@ -30,19 +30,19 @@ export type AppLink =
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
   | { action: 'tasks'; view: TaskMode | null }
-  // `due`: a day (YYYY-MM-DD) or an instant; `list`: a list's name, as Tasks shows it, or its own.
+  // `due` is a day (YYYY-MM-DD) or an instant; `list` is a list's name as shown in Tasks.
   | { action: 'task'; title: string; due: string | null; notes: string; list: string }
 
 /** Where a link takes the window, or why it cannot. */
 export type LinkTarget =
   | { compose: { accountId: string; from?: string; mail: MailLink } }
   | { view: View; search?: string }
-  // A conversation, by a message's Message-ID, in the account it is in if that is known.
+  // A conversation by Message-ID, in its account when that is known.
   | { message: { messageId: string; accountId?: string } }
-  // A folder several accounts have: the palette, filtered to it, picks one.
+  // A folder that several accounts have: the palette, filtered to it, lets the user pick one.
   | { pick: string }
   | { error: string }
-  // The calendar's, which the calendar opens, and Tasks', which Tasks does.
+  // Calendar and Tasks links are handled by the calendar and Tasks themselves.
   | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
   | { tasks: Extract<AppLink, { action: 'tasks' | 'task' }> }
 
@@ -54,12 +54,12 @@ const decode = (text: string) => {
   }
 }
 
-/** The link's action and what it names; null for a link that is not Dispatch's or asks for something it does not do. */
+/** Parses a dispatch: link; returns null if it isn't one or asks for something unsupported. */
 export function parseLink(url: string): AppLink | null {
   const match = /^dispatch:(?:\/\/)?\/?([a-z]+)\/?(?:\?(.*))?$/is.exec(url.trim())
   if (!match) return null
   const [, action, search = ''] = match
-  // compose's fields are a mail link's, which keeps a + a plus; the others read as a form does, where + is a space.
+  // compose reads its fields like a mailto: link, where + stays a plus; the others read them like a form, where + is a space.
   if (action.toLowerCase() === 'compose') {
     const params = search.split('&').filter((p) => !/^from=/i.test(p))
     const from = search.split('&').find((p) => /^from=/i.test(p))
@@ -94,21 +94,21 @@ export function parseLink(url: string): AppLink | null {
   }
   if (action.toLowerCase() === 'task') {
     const due = params.get('due') ?? ''
-    const at = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : due && !Number.isNaN(Date.parse(due)) ? new Date(due).toISOString() : null
-    return { action: 'task', title: params.get('title') ?? '', due: at, notes: params.get('notes') ?? '', list: params.get('list') ?? '' }
+    const dueValue = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : due && !Number.isNaN(Date.parse(due)) ? new Date(due).toISOString() : null
+    return { action: 'task', title: params.get('title') ?? '', due: dueValue, notes: params.get('notes') ?? '', list: params.get('list') ?? '' }
   }
   return null
 }
 
-/** A day as a link gives it, YYYY-MM-DD or an instant; null for none, or what is not one. */
+/** Parses a link's day (YYYY-MM-DD or an instant) to the start of that day; null if empty or invalid. */
 function dayOf(text: string) {
-  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00`) : text ? new Date(text) : null
-  return at && !Number.isNaN(at.getTime()) ? startOfDay(at) : null
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00`) : text ? new Date(text) : null
+  return date && !Number.isNaN(date.getTime()) ? startOfDay(date) : null
 }
 
 /**
- * A new event as a link fills it in: its start and end instants, or days (YYYY-MM-DD) for one all day, the last day as
- * the end; an hour, or the day, without an end.
+ * Builds a new event from a link's fields: start and end instants, or days (YYYY-MM-DD) for an all-day event whose
+ * last day is the end. Without an end, an instant start lasts an hour and a day start lasts that day.
  */
 function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   const draft: Partial<EventDraft> = { summary: params.get('title') ?? params.get('summary') ?? '', location: params.get('location') ?? '', description: params.get('notes') ?? params.get('description') ?? '' }
@@ -124,27 +124,27 @@ function eventDraft(params: Map<string, string>): Partial<EventDraft> {
   return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-/** An account by its address, the name it is shown by, or its label. */
+/** Finds an account by address, display name or label. */
 const accountNamed = (accounts: Account[], name: string) =>
-  accounts.find((a) => same(a.email, name)) ?? accounts.find((a) => same(a.label ?? '', name) || same(a.name, name))
+  accounts.find((a) => sameText(a.email, name)) ?? accounts.find((a) => sameText(a.label ?? '', name) || sameText(a.name, name))
 
-/** The role a name stands for: its own, the name Dispatch shows for it (Done for the archive), in English or the language shown. */
-const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => same(r, name) || same(ROLE_NAMES[r], name) || same(roleName(r), name))
+/** Finds the role a name stands for: the role itself or the name Dispatch shows for it (Done for archive), in English or the language shown. */
+const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => sameText(r, name) || sameText(ROLE_NAMES[r], name) || sameText(roleName(r), name))
 
-/** A folder by its role, by the name Dispatch shows for that role, or by its path or name. */
+/** Finds folders by role (or the name shown for it), else by path, else by name. */
 function foldersNamed(folders: Folder[], name: string) {
   const role = roleNamed(name)
   if (role) {
     const found = folders.filter((f) => f.role === role)
     if (found.length) return found
   }
-  const byPath = folders.filter((f) => same(f.path, name))
-  return byPath.length ? byPath : folders.filter((f) => same(f.name, name))
+  const byPath = folders.filter((f) => sameText(f.path, name))
+  return byPath.length ? byPath : folders.filter((f) => sameText(f.name, name))
 }
 
-/** Where `link` goes among these accounts, their folders and the addresses they send from. */
+/** Resolves `link` against these accounts, their folders and their send-as addresses. */
 export function resolveLink(
   link: AppLink,
   { accounts, folders, identities, current }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; current?: string },
@@ -158,7 +158,7 @@ export function resolveLink(
     }
     const account = accountNamed(accounts, link.from)
     if (account) return { compose: { accountId: account.id, mail: link.mail } }
-    const owner = accounts.find((a) => identities[a.id]?.some((i) => same(i.email, link.from)))
+    const owner = accounts.find((a) => identities[a.id]?.some((i) => sameText(i.email, link.from)))
     if (owner) return { compose: { accountId: owner.id, from: link.from.toLowerCase(), mail: link.mail } }
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
@@ -169,9 +169,9 @@ export function resolveLink(
   if (link.action === 'message') return { message: { messageId: link.id, ...(account && { accountId: account.id }) } }
   const inAccount: View = account ? { account: account.id } : {}
   if (link.action === 'search') return { view: inAccount, search: link.query }
-  // The inbox of no account in particular is all of them together, as G I shows it.
-  if (!link.folder || (!account && same(link.folder, 'inbox'))) return { view: inAccount }
-  // Without an account, a role All accounts has is its folders together, as the sidebar lists them.
+  // The inbox without an account means all inboxes together (what G I shows).
+  if (!link.folder || (!account && sameText(link.folder, 'inbox'))) return { view: inAccount }
+  // Without an account, a role that All accounts combines resolves to the combined view, as in the sidebar.
   const together = account ? undefined : roleNamed(link.folder)
   if (together && TOGETHER.includes(together)) return { view: { role: together } }
   const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))

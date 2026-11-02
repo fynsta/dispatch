@@ -27,11 +27,12 @@ export { change, create, onWrite, remove, respond, settled, writable } from './w
 export { answerOf, event, meetingLink, search } from './reading.ts'
 
 /*
- * The calendars Dispatch shows (sources.js says where from), fetched into their copy (copy.js), and what the rest of
- * Dispatch asks of them: what is on when, what a mail booked or was invited to, and what to remind of.
+ * The calendars Dispatch shows (sources.ts says where they come from), fetched into the local copy (copy.ts), and the
+ * queries the rest of Dispatch makes on them: what is on when, which event a mail booked or invited to, and what to
+ * remind of.
  */
 
-// A subscription is fetched every hour and an account's calendars every five minutes; after failing, twice as long each time, up to a day.
+// Fetch intervals: subscriptions hourly, account calendars every five minutes. After failures the interval doubles each time, up to a day.
 const EVERY = { subscription: 3600_000, account: 5 * 60_000 }
 const LONGEST = 24 * 3600_000
 
@@ -53,9 +54,7 @@ export type Occurrence = import('../api/calendar.js').Occurrence
 
 // --- The calendars
 
-/**
- * Names, colors or hides a calendar, in Dispatch alone: `name` '' gives back the server's name, `color` null its color.
- */
+/** Renames, recolors or hides a calendar, locally in Dispatch only: an empty `name` restores the server's name, a null `color` the server's color. */
 export function update(id: string, { name, color, hidden }: import('../api/calendar.js').Routes['PATCH /api/calendars/:id']['body']) {
   if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id))
     throw new Error(t('That calendar no longer exists.'))
@@ -74,12 +73,10 @@ export function update(id: string, { name, color, hidden }: import('../api/calen
   return shownCalendar(id)
 }
 
-/** A calendar as listed, one that is there: the callers have just checked or added it. */
+/** The listed calendar with this ID; callers have just verified or added it, so it must exist. */
 const shownCalendar = (id: string) => list().find((c) => c.id === id) as import('../api/calendar.js').CalendarInfo
 
-/**
- * Follows the calendar at `address` (https, http or webcal), fetched at once to see that it is one.
- */
+/** Subscribes to the calendar at `address` (https, http or webcal), fetching it immediately to check that it is a calendar. */
 export async function subscribe(address: string, { name } = ({} as { name?: string })) {
   const url = addressOf(address)
   const { subscriptions } = calendarChoices()
@@ -89,7 +86,7 @@ export async function subscribe(address: string, { name } = ({} as { name?: stri
     throw new Error(
       followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'),
     )
-  // Asked without an ETag, the calendar comes whole.
+  // Without an ETag the server returns the whole calendar.
   const fetched = (await get(url) as import('./subscriptions.ts').Fetched)
   const read = calendarOf(fetched.body)
   if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(url) }))
@@ -102,9 +99,7 @@ export async function subscribe(address: string, { name } = ({} as { name?: stri
   return shownCalendar(subscription.id)
 }
 
-/**
- * Stops following a subscription, and forgets its events.
- */
+/** Unsubscribes and deletes the subscription's events. */
 export function unsubscribe(id: string) {
   const choices = calendarChoices()
   saveCalendarChoices({ subscriptions: choices.subscriptions.filter((s) => s.id !== id) })
@@ -114,9 +109,7 @@ export function unsubscribe(id: string) {
 
 const idsOf = (source: string) => (data().prepare('SELECT id FROM calendars WHERE source = ?').all(source) as Pick<CalendarRow, 'id'>[])
 
-/**
- * Forgets the calendars of an account that is removed.
- */
+/** Deletes the calendars of a removed account. */
 export function forget(accountId: string) {
   for (const { id } of idsOf(accountId)) drop(id)
 }
@@ -136,9 +129,7 @@ function drop(id: string) {
 
 const idFor = (source: string, remote: string) => `${source}:${createHash('sha1').update(remote).digest('hex').slice(0, 12)}`
 
-/**
- * Keeps the calendars a source has, and with `prune` drops those it no longer has; returns whether any came or went.
- */
+/** Upserts the calendars a source reports and, with `prune`, deletes those it no longer has; returns whether any were added or removed. */
 function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id = (c) => idFor(source, c.remote), prune = false }: { id?: (calendar: C) => string; prune?: boolean } = {}) {
   return inTransaction((db) => {
     const ids: Set<string> = new Set()
@@ -169,14 +160,14 @@ const subscriptionRows = (subscriptions: Subscription[]) =>
 // --- Occurrences
 
 /**
- * The occurrences of the shown calendars that overlap `from` to `to` (instants, ms), by when they start; all-day ones first
- * on their day. Those outside the kept span are worked out from the resources.
+ * The occurrences of the visible calendars overlapping `from` to `to` (ms), ordered by start with all-day ones first on
+ * their day. Ranges outside the kept span are computed from the resources; `hidden` includes hidden calendars too.
  */
 export function between(from: number, to: number, { hidden = false } = {}): Occurrence[] {
-  const window = kept()
-  const skip = new Set(hidden ? [] : calendarChoices().hidden)
+  const keptSpan = kept()
+  const hiddenIds = new Set(hidden ? [] : calendarChoices().hidden)
   let found: Parameters<typeof shape>[0][]
-  if (from >= window.from && to <= window.to) {
+  if (from >= keptSpan.from && to <= keptSpan.to) {
     found = (data()
         .prepare(
           'SELECT * FROM occurrences WHERE start_ms < ? AND max(end_ms, start_ms + 1) > ? ORDER BY start_ms, all_day DESC, end_ms',
@@ -194,12 +185,10 @@ export function between(from: number, to: number, { hidden = false } = {}): Occu
       )
       .sort((a, b) => a.startMs - b.startMs || Number(b.allDay) - Number(a.allDay) || a.endMs - b.endMs)
   }
-  return found.filter((o) => !skip.has(o.calendar)).map(shape)
+  return found.filter((o) => !hiddenIds.has(o.calendar)).map(shape)
 }
 
-/**
- * What takes up the time from `start` to `end` (ISO instants), but the event `uid`: timed, busy occurrences only.
- */
+/** Timed, busy occurrences overlapping `start` to `end` (ISO instants), excluding the event `uid`. */
 export function clashes(start: string, end: string, { uid } = ({} as { uid?: string })) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
@@ -211,15 +200,15 @@ export function clashes(start: string, end: string, { uid } = ({} as { uid?: str
 // --- Syncing
 
 /**
- * Fetches what changed in one calendar; returns whether anything did. One with changes waiting for its server is left as the
- * copy has it, but by the queue itself (`queue`), which has it fetched once they are done, and its stand-ins dropped for
- * what the server made of them. One without a cursor (see fetchWhole) is fetched whole, its etags too.
+ * Fetches what changed in one calendar; returns whether anything did. A calendar with changes still queued for its
+ * server is left as the copy has it, except when called by the queue itself (`queue`) after finishing them, which
+ * replaces its stand-ins with what the server made. A calendar without a cursor (see fetchWhole) is fetched in full.
  */
 export async function refresh(id: string, { queue = false } = {}) {
   const calendar = calendarRow(id)
   if (!calendar) return false
   const again = !calendar.cursor
-  // What waits for its server is tried again instead, which has the calendar fetched after.
+  // Queued changes are retried instead, and the queue fetches the calendar afterwards.
   if (!queue && held(id)) return (await retry(id), false)
   const kind = kindOf(calendar.source)
   const owner = ownerOf(calendar.source, id)
@@ -235,14 +224,14 @@ export async function refresh(id: string, { queue = false } = {}) {
     const stored = (href: string) =>
       (data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href) as Pick<ResourceRow, 'ics'> | undefined)?.ics
     const changes = await sourceOf(kind).changes(owner, { ...calendar, etags, stored })
-    // Changed meanwhile, it waits for the fetch the queue has done once that change is.
+    // If a change was queued during the fetch, discard the fetched result; the queue fetches again once that change is done.
     if (queue ? waitsIn(id) : held(id)) return false
     const changed = apply(calendar, changes, queue ? standsIn : undefined)
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed
   } catch (caught) {
     const error = (caught as Error & { status?: number })
-    // A calendar deleted at the account's host is not found there any more: ask the account which ones it still has.
+    // A calendar deleted at the host returns 404/410: re-list the account's calendars.
     if (
       [404, 410].includes((error.status as number)) &&
       calendar.source !== SUBSCRIPTION &&
@@ -260,9 +249,7 @@ export async function refresh(id: string, { queue = false } = {}) {
 
 fetchesWith(refresh)
 
-/**
- * Fetches one calendar now, as the user asks; an account's asks the account first whether it still has it.
- */
+/** Fetches one calendar now at the user's request; for an account's calendar it first re-lists the account's calendars. */
 export async function fetchNow(id: string) {
   const source = calendarRow(id)?.source
   const listed = source && source !== SUBSCRIPTION ? await discover(source) : false
@@ -270,13 +257,13 @@ export async function fetchNow(id: string) {
 }
 
 /**
- * Asks each account that has calendars, or the one `source` names, which ones, so that new ones show and removed ones go;
- * returns whether any did.
+ * Re-lists the calendars of each account that has any, or only of `source`, adding new calendars and removing deleted
+ * ones; returns whether any changed.
  */
 async function discover(source?: string) {
   forgetOwners()
   let changed = source ? false : subscriptionRows(calendarChoices().subscriptions)
-  // Whether anyone's birthday is known, for the Birthdays calendar to be there or not.
+  // The Birthdays calendar exists only while someone's birthday is known.
   if (!source || source === birthdays.BIRTHDAYS)
     changed = ensureRows(birthdays.BIRTHDAYS, await birthdays.calendars().catch((error) => (log.warn('calendars: could not read the birthdays', { error }), [])), { prune: true }) || changed
   for (const account of (listAccounts() as Account[]).filter((a) => !source || a.id === source)) {
@@ -295,14 +282,12 @@ async function discover(source?: string) {
 }
 
 let timer: ReturnType<typeof scheduler.every> | null = null
-// Until when (ms) each account's calendars are fetched every round, by account (see hurry).
+// Per account, until when (ms) its calendars are fetched every round (see hurry).
 const hurried: Map<string, number> = new Map()
-// Stops hearing of accounts' servers coming back (see start).
+// Unsubscribes from servers-back-online notifications (see start).
 let unheard = () => {}
 
-/**
- * Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed.
- */
+/** Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange: () => void) {
   if (timer?.running) return
   let busy = false
@@ -330,25 +315,22 @@ export function start(onChange: () => void) {
   const marked = () => during('calendars', round)
   marked()
   timer = scheduler.every(60_000, marked)
-  // An account whose mail server answers again likely has its calendars' back too: what waits for them is tried at once.
+  // When an account's mail server is reachable again, its calendar server likely is too: retry queued changes at once.
   unheard = onReach((accountId: string, up: boolean) => {
     if (!up) return
     for (const { id } of idsOf(accountId)) if (waitsIn(id)) retry(id)
   })
 }
 
-/**
- * Fetches an account's calendars each minute rather than every five, until `until` (ms): while a booking waits for the event
- * Gmail makes of it, so that it shows as soon as Gmail has.
- */
+/** Fetches an account's calendars every minute instead of every five until `until` (ms), while a booking awaits the event Gmail creates for it. */
 export function hurry(source: string, until: number) {
   for (const [id, at] of hurried) if (at <= Date.now()) hurried.delete(id)
   hurried.set(source, Math.max(hurried.get(source) ?? 0, until))
 }
 
 /**
- * Fetches now what may have changed: one source's calendars, such as an account's when an invitation comes, or all of them.
- * With `list`, or for all of them, asks first which calendars there are.
+ * Fetches now what may have changed: one source's calendars (e.g. an account's when an invitation arrives) or all of
+ * them. With `list`, or for all sources, it re-lists the calendars first.
  */
 export async function refreshNow(source?: string, { list = !source } = {}) {
   let changed = list ? await discover(source) : false
@@ -368,9 +350,9 @@ export function stop() {
 // --- Events
 
 /**
- * The event whose invitation to `address` came back (bounce.ts): the one `uid` names, when the report carries it, else of
- * those that invite that address, the next from `at`, or the last before. Its first occurrence as `between` gives it, with
- * its description; null for none.
+ * The event whose invitation to `address` bounced (bounce.ts): the one with `uid` when the report carries it, else among
+ * the events inviting that address the next one from `at`, or the last before. Returns its first occurrence as
+ * `between` does, plus its description; null when none matches.
  */
 export function invitationTo(address: string, { uid, at = Date.now() } = ({} as { uid?: string | null, at?: number })) {
   const found = (data().prepare('SELECT calendar, ics FROM resources WHERE instr(lower(ics), ?) > 0').all(address.toLowerCase()) as Pick<ResourceRow, 'calendar' | 'ics'>[])
@@ -391,9 +373,7 @@ export function invitationTo(address: string, { uid, at = Date.now() } = ({} as 
   return best ? { ...best.occurrence, description: best.description } : null
 }
 
-/**
- * The first occurrence of the event `uid` in a calendar, as `between` gives it; null once it has gone.
- */
+/** The first occurrence of event `uid` in a calendar, shaped like `between`'s; null once it is gone. */
 export function occurrenceOf(calendarId: string, uid: string) {
   const row = (data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1').get(calendarId, uid) as OccurrenceRow | undefined)
   return row ? shape(row) : null
@@ -401,15 +381,14 @@ export function occurrenceOf(calendarId: string, uid: string) {
 
 export const accountIdOf = (id: string) => calendarRow(id)?.source
 
-/** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
+/** Whether the last fetch of the calendar succeeded; a failed fetch leaves its error stored. */
 export const fetched = (id: string) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
 
 /**
- * The occurrence a mail about a called-off event stands for, among those its calendar server has marked called off in
- * the account's own calendars, as `between` gives it: the event `uid`, at `start` when it has more than one; or, for an
- * Outlook mail that carries no invitation, the one titled one of `titles` whose organizer is `organizer`, and that starts
- * at `start` when Exchange gives when. Null unless
- * exactly one is found, so that a mail never stands for an event it is not about.
+ * The occurrence a cancellation mail refers to, among those the account's calendar server marked cancelled, shaped like
+ * `between`'s: the event `uid`, at `start` when several match; or, for an Outlook mail without an invitation, the one
+ * titled one of `titles` whose organizer is `organizer`, starting at `start` when Exchange gives it. Null unless exactly
+ * one matches, so a mail never points at an event it isn't about.
  */
 export function cancelledIn(accountId: string, { uid, start, titles = [], organizer } = ({} as { uid?: string, start?: string, titles?: string[], organizer?: string })) {
   const rows = (data()
@@ -434,8 +413,8 @@ export function cancelledIn(accountId: string, { uid, start, titles = [], organi
 }
 
 /**
- * The occurrence Exchange links to an Outlook invitation, in the account's calendar. When it links to a series master,
- * find the occurrence at the invitation's time by the series ID kept with it.
+ * The occurrence Exchange links to an Outlook invitation in the account's calendar. When the link is to a series
+ * master, the occurrence at the invitation's time is found through the series ID stored with it.
  */
 export function invitedIn(accountId: string, eventId: string | null | undefined, start?: string | null | undefined) {
   if (!eventId) return null
@@ -458,9 +437,9 @@ export function invitedIn(accountId: string, eventId: string | null | undefined,
 }
 
 /**
- * The events in all calendars for the flights `numbers` names ("QR124"), starting from `from` to `to` (ms), as Gmail puts
- * the flights of the mail it reads there, titled "Flight to Doha (QR 124)": each with the flight's number, by when it
- * starts. Those called off are left out.
+ * Events in all calendars for the flights in `numbers` ("QR124") that start from `from` to `to` (ms), as Gmail creates them
+ * from mail, titled like "Flight to Doha (QR 124)"; each is returned with its flight number. Cancelled events are
+ * excluded.
  */
 export function flightEvents(numbers: string[], from: number, to: number) {
   if (!numbers.length) return []
@@ -471,38 +450,36 @@ export function flightEvents(numbers: string[], from: number, to: number) {
   })
 }
 
-/**
- * The airline and number of the flight an event's title names as Gmail titles them, ['QR', '96']; null for none.
- */
+/** The airline and number in a Gmail-style flight title, e.g. ['QR', '96']; null when the title has none. */
 export function flightOf(summary: string | null | undefined) {
-  const m = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
-  return m ? [m[1], m[2]] : null
+  const match = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
+  return match ? [match[1], match[2]] : null
 }
 
 /**
- * The events in all calendars for hotel stays, starting from `from` to `to` (ms), as Gmail puts the stays of the mail it
- * reads there: all day from the day in to the day out, titled "Stay at Pinecrest Inn", each with the hotel's name. Those called
- * off are left out.
+ * Events in all calendars for hotel stays from `from` to `to` (ms), as Gmail creates them from mail: all-day from
+ * check-in to check-out, titled like "Stay at Pinecrest Inn"; each is returned with the hotel's name. Cancelled events
+ * are excluded.
  */
 export function stayEvents(from: number, to: number, stays: Parameters<typeof matchesStay>[0][] = []) {
   return titled('%', from, to).flatMap((row) => {
     const event = shape(row)
     if (!event.allDay) return []
-    // An exact hotel and date match needs no translated title prefix.
+    // An exact hotel and date match works without recognizing the (possibly translated) title prefix.
     if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event: bookingEvent(event) }]
     const name = stayOf(event.summary)
     return name ? [{ name, event: bookingEvent(event) }] : []
   })
 }
 
-// What a title names as Gmail titles the bookings of each kind, by the words for it (vocabulary.js).
+// Vocabulary feature that holds the title patterns Gmail uses for each booking kind (see mail/languages.ts).
 const TITLES: Record<string, string> = { trains: 'trainTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
 
 /**
- * The events in all calendars for the bookings of `kind` ('trains', 'restaurants', 'tickets', 'appointments'), starting
- * from `from` to `to` (ms), as Gmail puts those of the mail it reads there, each with what its title names (see trainOf,
- * tableOf and appointmentOf); for tickets, those titled by the name of one of `booked`, as Gmail titles a game or a concert
- * by its own. Those called off are left out.
+ * Events in all calendars for bookings of `kind` ('trains', 'restaurants', 'tickets', 'appointments') from `from` to `to`
+ * (ms), as Gmail creates them from mail, each with the name its title carries (see trainOf, tableOf, appointmentOf).
+ * For tickets, events titled with the name of one of `booked` (Gmail uses the game's or concert's own name). Cancelled
+ * events are excluded.
  */
 export function bookedEvents(kind: string, from: number, to: number, booked: object[] = []) {
   return titled('%', from, to).flatMap((row) => {
@@ -513,10 +490,10 @@ export function bookedEvents(kind: string, from: number, to: number, booked: obj
   })
 }
 
-/** A booking's event, with whether Gmail made it, which a card links before a copy the user added too (see bookings.js). */
+/** A booking's event plus whether Gmail created it; a card prefers a Gmail-made event over a copy the user added (see bookings.ts). */
 const bookingEvent = (found: Occurrence) => ({ ...found, fromGmail: Boolean(event(found.id)?.fromGmail) })
 
-/** Whether Gmail puts the bookings of `source`'s mail in its calendars: whether there is an event there it made. */
+/** Whether Gmail adds the bookings from `source`'s mail to its calendars, judged by whether any event it created exists. */
 export const gmailMakesEvents = (source: string) =>
   Boolean(
     data()
@@ -526,13 +503,13 @@ export const gmailMakesEvents = (source: string) =>
 
 export type Title = string | null | undefined
 
-/** The hotel an event's title names as Gmail titles stays, "Pinecrest Inn" of "Stay at Pinecrest Inn"; null for none. */
+/** The hotel in a Gmail stay title: "Pinecrest Inn" from "Stay at Pinecrest Inn"; null if it doesn't match. */
 export const stayOf = (summary: Title) => titledName('stay', summary)
-/** The station a train goes to, as Gmail titles its event: "München Hbf" of "Train to München Hbf"; null for none. */
+/** The destination in a Gmail train title: "München Hbf" from "Train to München Hbf"; null if it doesn't match. */
 export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)
-/** The restaurant of a table's event, "Bellavista" of "Reservation at Bellavista"; null for none. */
+/** The restaurant in a Gmail table title: "Bellavista" from "Reservation at Bellavista"; null if it doesn't match. */
 export const tableOf = (summary: Title) => titledName(TITLES.restaurants, summary)
-/** Whom an appointment is with, "Swapfiets" of "Appointment with Swapfiets"; null for none. */
+/** The other party in a Gmail appointment title: "Swapfiets" from "Appointment with Swapfiets"; null if it doesn't match. */
 export const appointmentOf = (summary: Title) => titledName(TITLES.appointments, summary)
 
 function titledName(feature: string, summary: Title) {
@@ -544,13 +521,12 @@ function titledName(feature: string, summary: Title) {
 }
 
 /**
- * The occurrences in the calendars whose title is `like` (SQL), starting from `from` to `to` (ms), but those called off:
- * those kept, or outside the kept span, as for mail from years ago, worked out from the resources whose text has such a
- * title.
+ * Non-cancelled occurrences starting from `from` to `to` (ms) whose title matches `like` (an SQL pattern): the stored
+ * ones, or for ranges outside the kept span (e.g. mail from years ago) computed from resources whose text has such a title.
  */
 function titled(like: string, from: number, to: number): Parameters<typeof shape>[0][] {
-  const window = kept()
-  if (from >= window.from && to <= window.to) {
+  const keptSpan = kept()
+  if (from >= keptSpan.from && to <= keptSpan.to) {
     return (data()
         .prepare(
           `SELECT * FROM occurrences WHERE status != 'cancelled' AND start_ms BETWEEN ? AND ? AND summary LIKE ? ORDER BY start_ms`,
@@ -571,8 +547,9 @@ function titled(like: string, from: number, to: number): Parameters<typeof shape
 }
 
 /**
- * The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it.
- * With `own`, of the account's own event, which it changes: the one `at` (an ISO time) of a repeating one, else the next.
+ * The ID of the first occurrence of event `uid` in an account's calendars where the account can answer for it; null when
+ * none has it. With `own`, only the account's own events, which it can change: for a repeating one, the occurrence at
+ * `at` (an ISO time), else the next.
  */
 export function inCalendar(accountId: string, uid: string, { own = false, at = null } = ({} as { own?: boolean, at?: string | null })) {
   const rows = (data()
@@ -587,21 +564,20 @@ export function inCalendar(accountId: string, uid: string, { own = false, at = n
 
 // --- Reminders
 
-// Without reminders of its own, a timed event reminds ten minutes before it, and an all-day one never.
+// Default reminder for a timed event with none of its own: ten minutes before. All-day events get none.
 const REMINDER = 10 * 60_000
 
-/**
- * An occurrence's reminders in ms before it: its own and those Dispatch keeps for it; null where it has neither.
- */
+/** An occurrence's reminders in ms before the start: its own plus those Dispatch keeps; null when it has neither. */
 function alarmsFor(o: OccurrenceRow): number[] | null {
-  const own = o.alarms ? JSON.parse(o.alarms) : null
-  const ours = ownReminders(o.calendar, o.uid).map((m) => m * 60_000)
-  return ours.length ? [...(own ?? []), ...ours] : own
+  const fromEvent = o.alarms ? JSON.parse(o.alarms) : null
+  const fromDispatch = ownReminders(o.calendar, o.uid).map((m) => m * 60_000)
+  return fromDispatch.length ? [...(fromEvent ?? []), ...fromDispatch] : fromEvent
 }
 
 /**
- * When a reminder `ms` before an occurrence comes: for an all-day one, on the clock from its day's midnight, so that the
- * day before at 9:00 is 9:00 also when the clocks change between; the SQL looking for them allows the hour that makes.
+ * The time a reminder `ms` before an occurrence fires. For an all-day occurrence it is measured on the wall clock from
+ * the day's midnight, so "9:00 the day before" stays 9:00 across a daylight saving change; the SQL query in `due` allows
+ * an extra hour for that.
  */
 function alarmAt(o: OccurrenceRow, ms: number) {
   if (!o.all_day) return o.start_ms - ms
@@ -611,33 +587,33 @@ function alarmAt(o: OccurrenceRow, ms: number) {
 }
 
 /**
- * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), by any of their reminders, in
- * the calendars shown, but those called off or declined, and those over by `until`, as after the Mac slept through them;
- * one begun and still on is told of, as it may still be joined: those Dispatch keeps too.
+ * The occurrences with a reminder that fell after `since` and up to `until` (ms), including those Dispatch keeps, in the
+ * visible calendars. Cancelled and declined events are skipped, as are those already over by `until` (e.g. when the Mac
+ * slept through them); one that has begun and is still running is included, since it can still be joined.
  */
 export function due(since: number, until: number) {
-  const skip = new Set(calendarChoices().hidden)
+  const hiddenIds = new Set(calendarChoices().hidden)
   const ask = data().prepare(
     `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN NULL ELSE ? END) <= ? + 3600000
      AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
   )
-  // Those Dispatch keeps reminders of, which may come further ahead than their own.
+  // Events with Dispatch-kept reminders, whose reminders may reach further ahead than the event's own.
   const askOurs = data().prepare(
     `SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND end_ms > ? AND start_ms <= ? AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined')`,
   )
-  const ours = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
+  const keptRows = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
     Object.entries(uids).flatMap(([uid, minutes]) =>
       (askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * 60_000 + 3_600_000) as OccurrenceRow[]),
     ),
   )
   const seen = new Set()
-  return [...(ask.all(until, REMINDER, until) as OccurrenceRow[]), ...ours]
-    .filter((o) => !skip.has(o.calendar))
+  return [...(ask.all(until, REMINDER, until) as OccurrenceRow[]), ...keptRows]
+    .filter((o) => !hiddenIds.has(o.calendar))
     .filter((o) => !seen.has(idOf(o)) && seen.add(idOf(o)))
     .sort((a, b) => a.start_ms - b.start_ms)
     .flatMap((o) => {
       const alarms = alarmsFor(o) ?? (o.all_day ? [] : [REMINDER])
-      // Two of its reminders due at once remind once.
+      // Several reminders falling due at once produce one notification.
       if (!alarms.some((ms) => alarmAt(o, ms) > since && alarmAt(o, ms) <= until)) return []
       return [{ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }]
     })

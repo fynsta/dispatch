@@ -2,10 +2,7 @@ import { EventKindIcon } from '../components/EventKindIcon'
 import { t } from '../i18n'
 import type { Occurrence } from './calendar'
 
-/**
- * An event's name as the views show it, in every view alike: its kind's icon before it, as a birthday's cake or a flight's
- * plane, and a dot while an invitation waits for your answer.
- */
+/** An event's title as every view shows it: the kind's icon (birthday cake, flight plane) and a dot while an invitation awaits an answer. */
 export function EventName({ o }: { o: Pick<Occurrence, 'summary' | 'kind'> & Partial<Pick<Occurrence, 'answer' | 'status'>> }) {
   return (
     <>

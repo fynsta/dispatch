@@ -1,13 +1,11 @@
 /*
- * A split inbox: saved searches marked `split` take the mail they find in the inbox into lists of their own, which the
- * UI shows as tabs above the list or under Inbox in the sidebar. A search saved in all accounts' inbox splits every
- * account's; one saved in an account's inbox splits that one. A message is in the first split, in the order the searches
- * are kept, that finds it; what none finds stays in the inbox's own list. A split with `notify` tells of new mail and
- * counts in the Dock's badge, as the inbox does; the others keep quiet.
+ * Split inbox: saved searches marked `split` pull matching inbox mail into their own lists, shown as tabs above the list
+ * or under Inbox in the sidebar. A search saved for all accounts splits every account's inbox; one saved for an account
+ * splits only that one. A message belongs to the first split (in saved order) that matches it; the rest stays in the
+ * inbox's own list. A split with `notify` notifies and counts in the Dock badge; the others are quiet.
  *
- * The lists and counts come from the copy of mail on this Mac (cache.js, `homeIn`), as { queries, homes, own }: the splits'
- * queries in order, which of them, by index, or -1 for the inbox's own list, are wanted, and the account's own
- * addresses, which `me` means.
+ * Lists and counts come from the local cache (cache.ts, `homeIn`) given a Split: `queries` in order, `homes` (indexes of
+ * the wanted queries, -1 for the inbox's own list) and `own`, the account's addresses that `me` stands for.
  */
 
 import { matches } from './query.ts'
@@ -16,16 +14,13 @@ export type SavedSearch = import('../api/settings.js').SavedSearch
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 
-/**
- * The saved searches that split an account's inbox, in order.
- */
+/** The saved searches that split an account's inbox, in order. */
 export const splitsOf: (searches: SavedSearch[] | undefined, accountId: string) => SavedSearch[] = (searches = [], accountId): SavedSearch[] =>
   searches.filter((s) => s.split && s.query?.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!s.account || s.account === accountId))
 
 /**
- * What of an account's inbox the split `id` has, or with none the inbox's own list: null when nothing splits it,
- * and no homes at all for a split that isn't this account's. `own` is the account's addresses, which `me` in a query
- * means, as in search.
+ * The part of an account's inbox that split `id` holds, or the inbox's own list when `id` is empty. Null when nothing
+ * splits the inbox; no homes for a split that belongs to another account. `own` is what `me` means in a query.
  */
 export function inboxOf(searches: SavedSearch[] | undefined, accountId: string, id: string | null | undefined, own: string[] = []): Split | null {
   const list = splitsOf(searches, accountId)
@@ -36,16 +31,12 @@ export function inboxOf(searches: SavedSearch[] | undefined, accountId: string, 
   return { queries, homes: at < 0 ? [] : [at], own }
 }
 
-/**
- * What of an account's inbox tells of new mail and counts in the Dock: all of it but the quiet splits'; null for all of it.
- */
+/** The part of the inbox that notifies and counts in the Dock (everything but quiet splits); null means all of it. */
 export function noisyOf(searches: SavedSearch[] | undefined, accountId: string, own: string[] = []): Split | null {
   const list = splitsOf(searches, accountId)
   if (!list.some((s) => !s.notify)) return null
   return { queries: list.map((s) => s.query), homes: [-1, ...list.flatMap((s, i) => (s.notify ? [i] : []))], own }
 }
 
-/**
- * The split a message arriving in an account's inbox goes to, or undefined for the inbox's own list; `own` the account's addresses.
- */
+/** The split an arriving inbox message belongs to, or undefined for the inbox's own list. */
 export const splitOf: (searches: SavedSearch[] | undefined, accountId: string, message: import('./query.ts').Matched, now?: Date, own?: string[]) => SavedSearch | undefined = (searches, accountId, message, now = new Date(), own = []): SavedSearch | undefined => splitsOf(searches, accountId).find((s) => matches(s.query, message, now, own))

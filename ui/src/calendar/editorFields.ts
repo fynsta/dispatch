@@ -2,7 +2,7 @@ import { isAddress } from '../../../server/mail/addresses.ts'
 import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type EventFile, type Person } from '../api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 
-/** The fields of the editor, as typed: dates and times on the clock in `zone`. */
+/** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
 export type Fields = {
   calendar: string
   summary: string
@@ -18,12 +18,12 @@ export type Fields = {
   guests: string
   reminders: number[]
   meeting: boolean
-  /** A meeting link given, kept as a "Join:" line atop the notes, which the event view's Join takes. */
+  /** Meeting link, stored as a "Join:" line at the top of the notes, which the event view's Join button reads. */
   link: string
-  /** How it repeats, without its end: '' for not at all, KEPT for a way the editor can't show, kept as it is. */
+  /** RRULE without its end: '' for none, KEPT for a rule the editor can't show (left unchanged). */
   repeat: string
   ends: 'never' | 'on' | 'after'
-  /** The last day it repeats on, and how many times, as `ends` says. */
+  /** Last repeat day, or repeat count, depending on `ends`. */
   until: string
   count: number
   files: EventFile[]
@@ -31,10 +31,10 @@ export type Fields = {
 
 export const KEPT = 'kept'
 
-/** The reminders an event has unless it says: a timed one ten minutes before it, an all-day one none. */
+/** Default reminders in minutes before start: 10 for timed events, none for all-day ones. */
 export const defaultReminders = (allDay: boolean): number[] => (allDay ? [] : [10])
 
-/** The people in a list typed into an address field: "Anna <anna@example.com>, ben@example.com". */
+/** Parses a typed address list such as "Anna <anna@example.com>, ben@example.com". */
 export function peopleIn(text: string): (Person & { address: string })[] {
   const parts = text.match(/("[^"]*"|[^,;])+/g) ?? []
   return parts
@@ -57,7 +57,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   const endZone = event?.endTimeZone ?? draft?.endTimeZone ?? zone
   const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
   const source = event ?? draft
-  // A link given before, in the notes, shows in its own field.
+  // A "Join:" link in the notes moves to the link field.
   const given = Boolean(event?.meeting && joinLine(event.meeting).test(source?.description ?? ''))
   const notes = given ? (source!.description ?? '').replace(joinLine(event!.meeting!), '').trim() : (source?.description ?? '')
   const allDay = Boolean(source?.allDay)
@@ -65,7 +65,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   const rule = event ? event.repeat : (draft?.repeat ?? null)
   const ending = rule ? endOf(rule, event?.timeZone ?? draft?.timeZone) : null
   const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
-  // An all-day event ends the day after its last, which the editor shows as its last day.
+  // An all-day end is the day after the last day; the editor shows the last day.
   const [from, to] = allDay
     ? [
         { date: dayKey(start), time: '09:00' },
@@ -99,7 +99,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   }
 }
 
-/** How the fields repeat, as a rule with its end; null for not at all, and undefined when it is kept as it was. */
+/** The RRULE including its end; null for no repeat, undefined to leave the existing rule unchanged. */
 function ruleFrom(fields: Fields) {
   if (fields.repeat === KEPT) return undefined
   if (!fields.repeat) return null
@@ -107,7 +107,7 @@ function ruleFrom(fields: Fields) {
   return `${fields.repeat}${end}`
 }
 
-/** The fields as a draft: the times as instants, or days all day. */
+/** Converts the fields to a draft: instants for timed events, days for all-day ones. */
 export function draftFrom(fields: Fields): EventDraft {
   const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
   const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
@@ -129,10 +129,10 @@ export function draftFrom(fields: Fields): EventDraft {
   }
 }
 
-/** The "Join:" line that gives a meeting link in an event's notes, with what follows it. */
+/** Matches the "Join:" line for a meeting link in event notes, with trailing whitespace and newlines. */
 const joinLine = (link: string) => new RegExp(`^Join: ${link.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*(\r?\n)*`, 'm')
 
-/** What changed between the event as it was and the editor's draft, so a change sends only that. */
+/** The fields that differ between two drafts, so an update sends only those. */
 export function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   const patch: Partial<EventDraft> = {}
   for (const field of ['summary', 'location', 'description'] as const) if (before[field] !== after[field]) patch[field] = after[field]

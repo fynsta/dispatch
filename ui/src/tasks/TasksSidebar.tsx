@@ -13,10 +13,10 @@ import type { TaskData } from './TasksView'
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
 
 /**
- * Tasks' sidebar: the ways they show, Today's due and overdue and those starred counted beside them, all lists, then the
- * lists under their accounts, each with its open tasks, to show it alone. A list hidden, from its menu, shows faint. A
- * double-click renames a list on this Mac, a right-click shows its menu, and tasks dropped on a list move there; at its
- * foot, a new list and the lists' settings.
+ * Tasks sidebar: the view modes (Today with its due and overdue count, starred with its count), all lists, then lists
+ * under their accounts with open-task counts; clicking one shows it alone. Hidden lists appear faint. Double-click
+ * renames a local list, right-click opens its menu, and dropping tasks on a list moves them there. The foot has New list
+ * and list settings.
  */
 export function TasksSidebar({
   data,
@@ -39,12 +39,12 @@ export function TasksSidebar({
   accounts: Account[]
   mode: TaskMode
   focus: string | null
-  /** The tasks being dragged in Tasks, which a list they aren't in takes. */
+  /** Tasks being dragged in Tasks; a list they aren't in accepts them as a drop. */
   dragged: Task[] | null
   collapsed: string[]
   onCollapse: (id: string) => void
   onMode: (mode: TaskMode) => void
-  /** Lists, with the list shown alone, or all of them with null. */
+  /** Shows one list alone by ID, or all lists with null. */
   onList: (id: string | null) => void
   onMoveTo: (tasks: Task[], list: TaskList) => void
   onRename: (list: TaskList, name: string) => void

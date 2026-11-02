@@ -1,6 +1,5 @@
-// Unread in the menu bar: how many are unread in the inboxes, as the Dock counts them, and the newest unread, each of
-// which opens its conversation in Dispatch. Raycast asks again every few minutes (package.json's interval), and never
-// opens Dispatch to ask: quit, it stays quit.
+// Menu bar item: the unread count (same as the Dock badge) and the newest unread messages, each opening its
+// conversation in Dispatch. Raycast refreshes on package.json's interval and never launches Dispatch to do so.
 
 import { Icon, MenuBarExtra, open } from "@raycast/api";
 import { usePromise } from "@raycast/utils";

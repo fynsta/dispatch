@@ -4,24 +4,24 @@ import { phrase, t } from '../words.ts'
 import { notReached } from '../reach.ts'
 
 /*
- * The tasks of Google accounts, through the Google Tasks API with the token the account signed in with, once it allows
- * GOOGLE_TASKS_SCOPE: its lists, and their tasks, kept up to date by asking for those changed since the last time (the
- * API has no sync token). A task of Google's is a step of another by its `parent`, one level deep. Google keeps a day
- * without a time, and nothing that says a task is important, so Dispatch writes only the day and leaves that out.
+ * Google accounts' tasks through the Google Tasks API, using the account's sign-in token once it grants
+ * GOOGLE_TASKS_SCOPE. Lists and tasks are synced by asking for tasks changed since the last fetch (the API has no sync
+ * token). A step is a task whose `parent` is another task, one level deep. Google stores only a due day, not a time,
+ * and has no importance flag, so Dispatch writes just the day and ignores importance.
  *
- * A task Gmail's Add to Tasks made links to its thread in Gmail; Dispatch asks the Gmail API, which the mail scope
- * covers, for the Message-ID of the thread's last message, so the task opens its conversation in Dispatch.
+ * A task created by Gmail's Add to Tasks links to its Gmail thread. The Gmail API (covered by the mail scope) gives the
+ * Message-ID of the thread's last message, so the task opens its conversation in Dispatch.
  *
- * A task assigned to the account in Google Docs or Chat is listed too, and `assigned`: deleting it deletes it where it
- * was assigned, and it can neither have steps nor be one, so tasks.js changes no more of it than its fields.
+ * A task assigned to the account in Google Docs or Chat is listed with `assigned` set. Deleting it deletes it where it
+ * was assigned, and it can neither have steps nor be one, so only its fields are changed.
  *
- * A task as tasks.js takes it: { remote, parent, title, notes, due, important, done, created, messageId, subject, assigned }.
+ * Tasks are returned as { remote, parent, title, notes, due, important, done, created, messageId, subject, assigned }.
  */
 
 const API = 'https://tasks.googleapis.com/tasks/v1'
 const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it.')
-// Changes are asked for since a little before the last time, so none made while it was asked are missed.
+// Changes are requested from slightly before the last fetch, so none made during it are missed.
 const OVERLAP = 2 * 60_000
 
 export type Account = import('./sources.ts').Account
@@ -29,17 +29,13 @@ export type ListRow = import('./db.ts').ListRow
 export type SourceFields = import('./sources.ts').SourceFields
 export type SourceTask = import('./sources.ts').SourceTask
 
-/** What a Google list keeps of a task beside its title, notes and whether it is done. */
+/** Which task features a Google list supports beyond title, notes and done. */
 export const KEEPS = { time: false, important: false, steps: true, reminder: false, repeat: false, files: false }
 
-/**
- * Whether an account's tasks come from here: a Google account whose tasks are shown.
- */
+/** Whether the account is a Google account that shows tasks. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'google' && account.tasks === true
 
-/**
- * Throws, for the UI to offer to sign in again, unless the account has allowed Dispatch its tasks.
- */
+/** Throws unless the account granted the tasks scope; the UI then offers to sign in again. */
 export async function checkAccess(account: Account) {
   if (!(await hasScope(account, GOOGLE_TASKS_SCOPE))) throw needsAccess('google', NO_ACCESS, 'tasks')
 }
@@ -55,16 +51,14 @@ async function google(account: Account, path: string, params: Record<string, unk
   }).catch(notReached('Google Tasks'))
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
-  // A task deleted twice, or with the task it was a step of, is gone, as asked.
+  // Deleting a task that is already gone (twice, or with its parent) counts as success.
   if (method === 'DELETE' && [404, 410].includes(response.status)) return {}
   const reasons: string[] = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d) => d.reason)
   if (response.status === 403 && reasons.some((r) => r ==='ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'tasks')
   throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Tasks', status: response.status })), { status: response.status })
 }
 
-/**
- * Every page of a listing.
- */
+/** Collects the items of every page of a listing. */
 async function every(account: Account, path: string, params: Record<string, unknown>) {
   const items: any[] = []
   let pageToken: string | undefined
@@ -76,18 +70,13 @@ async function every(account: Account, path: string, params: Record<string, unkn
   return items
 }
 
-/**
- * The account's lists: [{ remote, name, color, writable }].
- */
 export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
   return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true }))
 }
 
 const threads: Map<string, string | null> = new Map()
 
-/**
- * The Message-ID of the last message of a Gmail thread, by its ID, as a link of Gmail's names it; null if it can't be had.
- */
+/** The Message-ID of the last message in the Gmail thread a task link points to; null when it can't be fetched. */
 async function messageIdOf(account: Account, link: string) {
   const thread = String(link).match(/[#/]([0-9a-f]{12,})(?:[?#]|$)/i)?.[1]
   if (!thread) return null
@@ -100,34 +89,32 @@ async function messageIdOf(account: Account, link: string) {
   return threads.get(key) ?? null
 }
 
-/**
- * A task as tasks.js keeps it, from Google's.
- */
-async function taskOf(account: Account, t: any): Promise<import('./sources.ts').FoundTask> {
-  const mail = (t.links ?? []).find((l: { type: string }) => l.type === 'email')
+/** Converts a Google task to a FoundTask. */
+async function taskOf(account: Account, task: any): Promise<import('./sources.ts').FoundTask> {
+  const mail = (task.links ?? []).find((l: { type: string }) => l.type === 'email')
   return {
-    remote: t.id,
-    parent: t.parent ?? null,
-    title: t.title ?? '',
-    notes: t.notes ?? '',
-    due: t.due ? t.due.slice(0, 10) : null,
+    remote: task.id,
+    parent: task.parent ?? null,
+    title: task.title ?? '',
+    notes: task.notes ?? '',
+    due: task.due ? task.due.slice(0, 10) : null,
     important: false,
-    done: t.status === 'completed' ? (t.completed ?? t.updated ?? new Date().toISOString()) : null,
-    created: t.updated ?? new Date().toISOString(),
+    done: task.status === 'completed' ? (task.completed ?? task.updated ?? new Date().toISOString()) : null,
+    created: task.updated ?? new Date().toISOString(),
     messageId: mail ? await messageIdOf(account, mail.link) : null,
     subject: mail?.description ?? null,
-    assigned: Boolean(t.assignmentInfo),
+    assigned: Boolean(task.assignmentInfo),
   }
 }
 
 /**
- * What changed in a list since its cursor, the time it was last asked less a little: all of it the first time, done and
- * cleared ones too; then those changed since, deleted ones among them.
+ * Fetches what changed in a list since its cursor (the last fetch time minus OVERLAP). The first fetch returns every
+ * task, including completed and cleared ones; later fetches return changed tasks and the IDs of deleted ones.
  */
 export async function changes(account: Account, list: ListRow): Promise<import('./sources.ts').Changes> {
   const now = Date.now()
   const path = `lists/${encodeURIComponent(list.remote as string)}/tasks`
-  // Those assigned to the account in Docs or Chat are left out unless asked for.
+  // Tasks assigned in Docs or Chat are omitted unless showAssigned is set.
   const params = { maxResults: 100, showCompleted: true, showHidden: true, showAssigned: true }
   const cursor = new Date(now - OVERLAP).toISOString()
   if (!list.cursor) return { cursor, all: await Promise.all((await every(account, path, params)).filter((t) => !t.deleted).map((t) => taskOf(account, t))) }
@@ -139,18 +126,13 @@ export async function changes(account: Account, list: ListRow): Promise<import('
   }
 }
 
-/**
- * A due day as Google takes it: the day, at midnight UTC, whatever time it was given.
- */
+/** A due value as Google takes it: the day at midnight UTC, dropping any time. */
 function dueOf(due: string | null | undefined) {
   if (!due) return null
   const day = due.length === 10 ? due : new Date(due).toLocaleDateString('sv')
   return `${day}T00:00:00.000Z`
 }
 
-/**
- * Google's fields for what a task is given.
- */
 function bodyOf(fields: SourceFields) {
   const body: Record<string, unknown> = {}
   if (typeof fields.title === 'string') body.title = fields.title
@@ -160,17 +142,13 @@ function bodyOf(fields: SourceFields) {
   return body
 }
 
-/**
- * Makes a task, a step of `fields.parent` (its ID in Google) if given; returns its ID. Mail is linked on this Mac alone.
- */
+/** Creates a task, or a step of `fields.parent` (a Google task ID) when given; returns its ID. Mail links are not sent to Google. */
 export async function create(account: Account, list: ListRow, fields: SourceFields): Promise<string> {
   const made = await google(account, `lists/${encodeURIComponent((list.remote as string))}/tasks`, { parent: fields.parent ?? undefined }, { method: 'POST', body: bodyOf({ title: '', ...fields }) })
   return made.id
 }
 
-/**
- * Changes a task; a new `parent` (an ID in Google, or null) moves it under that task, or out from under its own.
- */
+/** Updates a task; a `parent` in the patch (a Google task ID, or null) moves it under that task or to the top level. */
 export async function update(account: Account, list: ListRow, task: SourceTask, patch: SourceFields) {
   const path = `lists/${encodeURIComponent((list.remote as string))}/tasks/${encodeURIComponent(task.remote)}`
   const body = bodyOf(patch)

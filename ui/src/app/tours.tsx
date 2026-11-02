@@ -4,21 +4,21 @@ import { shown } from '../keys'
 import { mac } from '../platform'
 import type { TourStep } from '../components/Tour'
 
-/** A shortcut's key, as a tour's text shows it. */
+/** Renders a shortcut's current key for tour text. */
 type Kb = (id: string) => ReactNode
-/** A key that is no shortcut's, such as the composer's, as a tour's text shows it. */
+/** Renders a key that isn't a configurable shortcut (e.g. in the composer). */
 const key = (keys: string) => <kbd key={keys}>{shown(keys)}</kbd>
-/** A text with keys in it, each piece keyed by its place, as a text may show the same key twice. */
+/** Wraps a text's pieces in keyed fragments, since the same key can appear twice. */
 const keyed = (pieces: ReactNode[]) => <>{pieces.map((piece, i) => <Fragment key={i}>{piece}</Fragment>)}</>
-/** A section of the rail, or Settings at its foot, found by its name in the language shown. */
+/** Selector for a rail section (or Settings), matched by its translated name. */
 const railItem = (name: string) => `.section-rail-item[title^="${name}"]`
 
 /**
- * The tour of the window, which the first account's inbox starts with: the list, a conversation, the toolbar and the
- * hints, with the keys as they are set; the last step offers to make Dispatch the mail app, where it isn't.
+ * The window tour, started with the first account's inbox: list, conversation, toolbar and hints, using the current
+ * keys. The last step offers to make Dispatch the default mail app where it isn't.
  */
 export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => void }): TourStep[] {
-  // Which row is selected, by its place in the list; -1 before the list has loaded and picked one.
+  // Index of the selected row; -1 until the list has loaded and selected one.
   const selectedAt = () => [...document.querySelectorAll('.list .list-row')].findIndex((row) => row.hasAttribute('data-selected'))
   return [
     {
@@ -50,7 +50,7 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
       watch: () => () => !document.querySelector('.reader'),
     },
     {
-      // The toolbar's buttons are found by their names, in the language shown.
+      // Toolbar buttons are matched by their translated aria-labels.
       target: `header button[aria-label="${t('Done')}"]`,
       title: t('Done with it'),
       text: keyed(tx('{done} moves a conversation to Done, and {undo} undoes it.', { done: kb('done'), undo: kb('undo') })),
@@ -73,9 +73,9 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
 }
 
 /**
- * The tour of AI: asking all the mail, a clicked mail's summary, writing and search, and where it is set up. With AI
- * ready, each step that asks for a key goes on once it is pressed; before, the steps say what AI would do, and the
- * summary's offers to set it up, once a mail is open.
+ * The AI tour: asking all mail a question, a mail's summary, writing and search, and where AI is set up. With AI ready,
+ * steps that ask for a key advance once it is pressed; otherwise the steps describe what AI would do, and the summary
+ * step offers to set it up once a mail is open.
  */
 export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp: () => void }): TourStep[] {
   const setUpAi = { label: t('Set up AI'), run: setUp }
@@ -93,7 +93,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
       optional: true,
       watch: () => () => Boolean(document.querySelector('.reader')),
     },
-    // The subject is pointed at, not the whole conversation, which is taller than the window.
+    // Points at the subject; the whole conversation can be taller than the window.
     aiReady
       ? {
           target: '.reader h1',
@@ -139,23 +139,23 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
   ]
 }
 
-/** What the tours ask about the app as each step is watched, read when asked rather than when the steps were made. */
+/** Accessors for app state that steps read while they are watched, so they see current values rather than those at creation. */
 export type Live = {
-  /** How many calendars events can be made in. */
+  /** Number of calendars events can be created in. */
   calendars: () => number
-  /** How many people People lists, or null before they have come. */
+  /** Number of people People lists; null until loaded. */
   contacts: () => number | null
-  /** What People is filtered by. */
+  /** People's current filter. */
   contactFilter: () => string
-  /** The search shown, '' for none. */
+  /** The current search; '' for none. */
   search: () => string
-  /** How many searches are saved. */
+  /** Number of saved searches. */
   searches: () => number
 }
 
 const rows = () => [...document.querySelectorAll('.list .list-row')]
 const checked = () => document.querySelectorAll('.list .list-row[data-checked]').length
-/** Done once `selector` has shown and gone again: a sheet opened and closed, whatever was picked in it. */
+/** Watch that is done once `selector` has appeared and disappeared again (a sheet opened and closed, whatever was picked). */
 const openedAndClosed = (selector: string) => () => {
   let opened = false
   return () => {
@@ -164,14 +164,14 @@ const openedAndClosed = (selector: string) => () => {
   }
 }
 
-/**
- * The tour of getting through the inbox, on its own mail: picking two conversations, marking them done and undoing it,
- * snoozing one, muting, and picking the whole list. Each step goes on once it is done.
- */
-// How many conversations the list had before the triage tour marked them done, which Undo brings back: kept apart from
-// the steps, which are made again as the window changes.
+// Conversation count before the triage tour marked some done (Undo brings them back). Kept outside the steps, which
+// are rebuilt as the window changes.
 let before = 0
 
+/**
+ * The inbox triage tour: select two conversations, mark them done and undo, snooze one, mute, and select the whole
+ * list. Each step advances once it is done.
+ */
 export function triageTour({ kb }: { kb: Kb }): TourStep[] {
   return [
     {
@@ -220,8 +220,8 @@ export function triageTour({ kb }: { kb: Kb }): TourStep[] {
 }
 
 /**
- * The tour of writing a message, from opening the composer: formatting, Send and what goes beside it, the signature, a
- * window of its own, and discarding the message written to try it. Its steps about the composer show above it.
+ * The writing tour, starting from opening the composer: formatting, Send and its neighbours, the signature, the
+ * separate window, and discarding the practice message. Its composer steps render above the composer.
  */
 export function writingTour({ kb }: { kb: Kb }): TourStep[] {
   const inComposer = (selector: string) => `.composer:not(.windowed) ${selector}`
@@ -301,9 +301,9 @@ export function writingTour({ kb }: { kb: Kb }): TourStep[] {
 }
 
 /**
- * The tour of the calendar and tasks: opening each, adding a calendar where there is none to make events in yet, making
- * an event and a task from one line, and the day beside the mail; on a Mac, Apple's Reminders. Each step that asks for
- * something goes on once it is done. What Settings → Views turned off is left out.
+ * The calendar and tasks tour: opening each, adding a calendar if none can hold events yet, creating an event and a
+ * task from one line, the day panel, and (on a Mac) Apple's Reminders. Steps that ask for something advance once it
+ * is done; sections turned off in Settings → Views are skipped.
  */
 export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders }: { kb: Kb; calendar: boolean; tasks: boolean; live: Live; addCalendar: () => void; reminders: () => void }): TourStep[] {
   const view = () => document.querySelector('header .segmented [aria-pressed="true"]')?.textContent
@@ -317,7 +317,7 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
             optional: true,
             watch: () => () => Boolean(document.querySelector('.calendar')),
           },
-          // Goes on at once where there is a calendar to make events in.
+          // Skipped immediately when a calendar for events already exists.
           {
             target: `nav[aria-label="${t('Calendar')}"] .sidebar-foot`,
             title: t('Add a calendar'),
@@ -399,8 +399,8 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
 }
 
 /**
- * The tour of search, typed in: Gmail's words with a person the field suggests, searching, saving the search, searching
- * as you'd say it, and splitting the inbox by a saved search. Each step that asks for something goes on once it is done.
+ * The search tour: typing Gmail-style search words with a person the field suggests, searching, saving the search,
+ * asking in plain words, and splitting the inbox by a saved search. Steps advance once what they ask is done.
  */
 export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; aiReady: boolean; live: Live; setUpAi: () => void; searches: () => void }): TourStep[] {
   const field = () => document.querySelector<HTMLInputElement>('header .search-field input')
@@ -426,7 +426,7 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
       optional: true,
       watch: () => () => live.search() !== '',
     },
-    // What it found shows here, or that it found nothing, which can be kept as well.
+    // Shows the results, or the empty result, which can be saved too.
     {
       target: '.panes',
       title: t('Keep a search'),
@@ -456,8 +456,8 @@ export function searchTour({ kb, aiReady, live, setUpAi, searches }: { kb: Kb; a
 }
 
 /**
- * The tour of people: the person panel beside a conversation, what to do with someone, People, adding an address book
- * where People has no one yet, and finding someone. Each step that asks for something goes on once it is done.
+ * The people tour: the person panel beside a conversation, actions on a person, People, adding an address book if
+ * People is empty, and finding someone. Steps advance once what they ask is done.
  */
 export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people: boolean; live: Live; addressBooks: () => void }): TourStep[] {
   return [
@@ -490,7 +490,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
             optional: true,
             watch: () => () => Boolean(document.querySelector('.contacts')),
           },
-          // Goes on at once where People has someone; it waits a moment for them to come.
+          // Skipped immediately when People has someone; `ready` waits briefly for the list to load.
           {
             target: 'header .section-head-title',
             title: t('No one here yet'),
@@ -500,7 +500,7 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
             watch: () => () => (live.contacts() ?? 0) > 0,
             action: { label: t('Address books'), run: addressBooks },
           },
-          // Left out while People has no one to find.
+          // Skipped while People is empty.
           {
             target: '.contacts .list',
             title: t('Search people'),
@@ -513,13 +513,13 @@ export function peopleTour({ kb, people, live, addressBooks }: { kb: Kb; people:
   ]
 }
 
-/**
- * The tour of making Dispatch yours: where mail opens, the panels' sizes, a folder's color, making a folder of your own
- * first where there is none, shortcuts and how it looks.
- */
-/** The colors of the folders of your own in the sidebar, as their icons show them. */
+/** Colors of the user's own folders in the sidebar, read from their icons. */
 const folderColors = () => [...document.querySelectorAll<SVGElement>('nav .item.own svg')].map((icon) => icon.style.color).join()
 
+/**
+ * The "make it yours" tour: where mail opens, panel sizes, a folder's color (creating a folder first if there is none),
+ * shortcuts and appearance.
+ */
 export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { kb: Kb; beside: boolean; toggleBeside: () => void; newFolder: () => void; settings: (section: 'shortcuts' | 'appearance') => void }): TourStep[] {
   const sash = () => document.querySelector('.sash')?.getBoundingClientRect().left
   return [
@@ -543,7 +543,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
         return () => sash() !== was
       },
     },
-    // Only folders of your own take a color, not Inbox, Sent or the others the server keeps; goes on at once with one.
+    // Only the user's own folders take a color, not Inbox, Sent and other server-defined ones; skipped when one exists.
     {
       target: 'nav section',
       title: t('A folder of your own'),
@@ -557,7 +557,7 @@ export function yoursTour({ kb, beside, toggleBeside, newFolder, settings }: { k
       title: t('Folder colors'),
       text: keyed(tx('Right-click your folder → Color…, or {key} → Folder color. Color it now.', { key: kb('palette') })),
       optional: true,
-      // Goes on once a folder has its color, not as its menu opens.
+      // Advances once a folder's color changes, not when its menu opens.
       watch: () => {
         const was = folderColors()
         return () => folderColors() !== was

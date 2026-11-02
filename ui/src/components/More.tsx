@@ -6,8 +6,8 @@ import { ContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
 /**
- * The ⋯ at the end of a row of icons short of room: `of` finds, from it, the buttons the row left out, which its menu
- * holds with their keys, one pressed ticked. A divider in the row is a line in the menu.
+ * The ⋯ button at the end of an icon row that ran out of room. `of` returns the buttons the row left out; the menu lists
+ * them with their keys and ticks pressed ones. A divider in the row becomes a separator.
  */
 export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLButtonElement[]; size: number; className: string }) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -27,7 +27,7 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
         run: () => button.click(),
       }
     })
-    // Below the ⋯ in the window's head, above it at the foot of a message.
+    // Opens downward from the window head, upward from the foot of a message.
     const below = at.bottom < window.innerHeight / 2
     setMenu({ x: at.left, y: below ? at.bottom + 4 : at.top - 4 - items.length * 32 - 8, items })
   }
@@ -42,8 +42,8 @@ export function More({ of, size, className }: { of: (more: HTMLElement) => HTMLB
 }
 
 /**
- * A row of icons' ref that keeps it to one line: those marked `spills` it has no room for go, the last first, into the
- * ⋯ (`spilled`), which shows only while it holds some.
+ * Ref callback that keeps an icon row on one line: while it overflows, `.spills` buttons are marked data-spilled, last
+ * first, for the ⋯ menu (`spilled`), which shows only while it holds some.
  */
 export function spilling(row: HTMLElement | null) {
   if (!row || typeof ResizeObserver === 'undefined') return
@@ -66,5 +66,5 @@ export function spilling(row: HTMLElement | null) {
   return () => (resized.disconnect(), changed.disconnect())
 }
 
-/** What `spilling` put in the ⋯ beside `more`. */
+/** The buttons `spilling` moved into the ⋯ next to `more`. */
 export const spilled = (more: HTMLElement) => [...(more.parentElement?.querySelectorAll<HTMLButtonElement>(':scope > [data-spilled]') ?? [])]

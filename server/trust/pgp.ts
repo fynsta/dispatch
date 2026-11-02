@@ -7,13 +7,13 @@ import { contentOf, crlf as crlfBytes, decoded, entity, nameOf, partsOf, signedP
 import { t } from '../words.ts'
 
 /**
- * OpenPGP: the user's own key, made here or brought from another app, which signs what they send and opens mail
- * encrypted to it; and other people's keys, which check what they sign and encrypt what goes to them. Mail is written as
- * PGP/MIME (RFC 3156), and read so or inline, the armoured blocks in a plain text body that some apps still send.
+ * OpenPGP support. The user's own key (generated here or imported from another app) signs outgoing mail and decrypts
+ * incoming mail; other people's keys verify their signatures and encrypt mail to them. Outgoing mail is PGP/MIME
+ * (RFC 3156); incoming mail may also be inline PGP, armored blocks in a plain text body.
  *
- * A key is kept armoured; the user's own unlocked, as Dispatch seals it with the passwords. Whose a key is comes from
- * where it came from, as Autocrypt has it: the key mail from an address carries, or one looked up for it, is that
- * address's (see keys.ts). Nobody's key is signed or certified here.
+ * Keys are stored armored, the user's own unlocked and sealed like passwords. Key ownership follows Autocrypt: a key that
+ * arrived in mail from an address, or was looked up for it, belongs to that address (see keys.ts). Keys are never
+ * signed or certified here.
  */
 
 export type Signatures = Awaited<ReturnType<typeof openpgp.verify>>['signatures']
@@ -26,9 +26,7 @@ const addressesIn = (key: openpgp.Key) => ([...new Set(key.users.map((u) => u.us
 const nameIn = (key: openpgp.Key) => key.users.map((u) => u.userID?.name).find(Boolean) ?? null
 const crlf = (text: string) => text.replace(/\r?\n/g, '\r\n')
 
-/**
- * What a key says: its fingerprint, the addresses and name in it, when it was made and when it expires (null: never).
- */
+/** A key's fingerprint, addresses, name and creation and expiry times (`expires` is null when it never expires). */
 async function describe(key: openpgp.Key) {
   const expires = await key.getExpirationTime().catch(() => null)
   return {
@@ -40,17 +38,13 @@ async function describe(key: openpgp.Key) {
   }
 }
 
-/**
- * A new key for `address`, with `name` in it: Ed25519 to sign, Curve25519 to encrypt to, as every current app reads.
- */
+/** A new key for `address` and `name`: Ed25519 for signing, Curve25519 for encryption, which all current apps read. */
 export async function generate({ name, address }: { name?: string | null; address: string }) {
   const { privateKey } = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: name || undefined, email: address }], format: 'object' })
   return identityOf(privateKey)
 }
 
-/**
- * The user's own key in `armored`, as another app exports it, unlocked with `passphrase` where it is locked.
- */
+/** Reads the user's own secret key exported from another app, unlocking it with `passphrase` if it is locked. */
 export async function readIdentity(armored: string, passphrase?: string) {
   let key
   try {
@@ -73,9 +67,7 @@ async function identityOf(key: openpgp.PrivateKey) {
   return { ...(await describe(key)), key: key.armor(), publicKey: key.toPublic().armor() }
 }
 
-/**
- * Another person's key, armoured or as bytes, with what it says; null if it isn't one, or is a secret key.
- */
+/** Reads another person's public key (armored or binary) with its details; null if it isn't a key or is a secret key. */
 export async function readPublicKey(data: string | Buffer) {
   try {
     const key = Buffer.isBuffer(data) ? await openpgp.readKey({ binaryKey: data }) : await openpgp.readKey({ armoredKey: data })
@@ -86,9 +78,7 @@ export async function readPublicKey(data: string | Buffer) {
   }
 }
 
-/**
- * Every key in `bytes`, as a Web Key Directory serves them, each as `readPublicKey` gives it.
- */
+/** Every public key in a binary Web Key Directory response, shaped like `readPublicKey`'s result. */
 export async function readPublicKeys(bytes: Buffer) {
   try {
     const keys = await openpgp.readKeys({ binaryKeys: bytes })
@@ -98,9 +88,7 @@ export async function readPublicKeys(bytes: Buffer) {
   }
 }
 
-/**
- * Why mail can't be encrypted to the key `armored` now, as what follows "The PGP key", or null when it can.
- */
+/** Why mail can't be encrypted to the key `armored`, phrased to follow "The PGP key"; null when it can. */
 export async function unusable(armored: string) {
   try {
     const key = await openpgp.readKey({ armoredKey: armored })
@@ -112,47 +100,39 @@ export async function unusable(armored: string) {
   }
 }
 
-/**
- * The key an Autocrypt header carries, for the address it names: { address, key } (armoured), or null.
- */
+/** Parses an Autocrypt header into { address, key (armored) }; null if invalid or the key isn't for that address. */
 export async function autocryptOf(value: string): Promise<Carried | null> {
   const fields = Object.fromEntries(
     value.split(';').map((f) => f.trim()).filter(Boolean).map((f) => [f.slice(0, f.indexOf('=')).trim().toLowerCase(), f.slice(f.indexOf('=') + 1).trim()]),
   )
-  // Attributes it doesn't know that don't start with _ mean the header isn't for this version of Autocrypt.
+  // Per the Autocrypt spec, an unknown attribute not starting with _ means the header isn't meant for this version.
   if (!fields.addr || !fields.keydata || Object.keys(fields).some((k) => !['addr', 'keydata', 'prefer-encrypt'].includes(k) && !k.startsWith('_'))) return null
   const read = await readPublicKey(Buffer.from(fields.keydata.replace(/\s/g, ''), 'base64'))
   const address = fields.addr.toLowerCase()
   return read && read.addresses.includes(address) ? { address, key: read.key } : null
 }
 
-/**
- * The value of an Autocrypt header for `address` carrying the public key `armored`, folded as headers are.
- */
+/** The folded value of an Autocrypt-style header carrying the public key `armored` for `address`. */
 async function keyHeader(address: string, armored: string, attributes: string) {
   const key = await openpgp.readKey({ armoredKey: armored })
   const data = Buffer.from(key.toPacketList().write()).toString('base64')
   return `addr=${address};${attributes} keydata=\r\n ${(data.match(/.{1,76}/g) ?? []).join('\r\n ')}`
 }
 
-/** The Autocrypt header for mail from `address`, carrying the public key `armored`. */
+/** Autocrypt header value for mail from `address`, carrying the public key `armored`. */
 export const autocryptHeader = (address: string, armored: string) => keyHeader(address, armored, ' prefer-encrypt=mutual;')
 
-/** The Autocrypt-Gossip header that tells the others a message is for the key `armored` of `address`. */
+/** Autocrypt-Gossip header value telling other recipients the key `armored` belongs to `address`. */
 export const gossipHeader = (address: string, armored: string) => keyHeader(address, armored, '')
 
-/**
- * The keys the Autocrypt-Gossip headers among `headers` carry, each { address, key }; those that don't read are left out.
- */
+/** The { address, key } pairs from the Autocrypt-Gossip headers among `headers`, skipping unreadable ones. */
 async function gossipOf(headers: string[]) {
   const lines = headers.filter((l) => nameOf(l) === 'autocrypt-gossip').map((l) => l.slice(l.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim())
   const found = await Promise.all(lines.map((line) => autocryptOf(line).catch(() => null)))
   return found.filter((g) => g !== null)
 }
 
-/**
- * What a signature says, against the keys of the address the mail is from: { result, key }, `key` the one that held.
- */
+/** Verifies the first signature against the sender's keys; returns { result, key } where `key` is the one that verified. */
 async function checked(signatures: Signatures, from: string | undefined, senders: openpgp.Key[]) {
   const signature = signatures[0]
   try {
@@ -171,7 +151,7 @@ async function checked(signatures: Signatures, from: string | undefined, senders
     return { result: { address: from ?? null, name: null, ok: false, problem } }
   }
   const id = signature.keyID.toHex()
-  const key = senders.find((k) => k.getKeyIDs().some((k2) => k2.toHex() === id))
+  const key = senders.find((k) => k.getKeyIDs().some((keyId) => keyId.toHex() === id))
   return { result: { address: from ?? null, name: key ? nameIn(key) : null, ok: true }, key }
 }
 
@@ -179,24 +159,24 @@ const parsed = (armored: string[]) => Promise.all(armored.map((a) => openpgp.rea
 
 const ARMOURED = /-----BEGIN PGP (MESSAGE|SIGNED MESSAGE)-----[\s\S]*?-----END PGP (?:MESSAGE|SIGNATURE)-----/
 
-/**
- * The text of a plain text body, undoing its transfer encoding; mail with inline PGP is mostly UTF-8 or ASCII.
- */
+/** A plain text body decoded from its transfer encoding, read as UTF-8 (inline PGP mail is mostly UTF-8 or ASCII). */
 function textOf(headers: string[], body: Buffer) {
   const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
   return encoding === 'quoted-printable' ? libqp.decode(body.toString('latin1')).toString('utf8') : decoded(headers, body).toString('utf8')
 }
 
-/** A text/plain part with `text`, to stand where a plain body with inline PGP stood. */
+/** A text/plain part holding `text`, replacing a body that had inline PGP. */
 const plainPart = (text: string) => Buffer.from(`Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${crlf(text)}`, 'utf8')
 
 /**
- * Opens the PGP layers of the message `source`: decrypts with `keys`, the user's own (armoured), and checks signatures
- * with the keys `keysFor` gives for the address it is from, or else the key its own Autocrypt header carries. Returns the
- * message as it reads inside, with the outer headers; `security` as smime.js has it, null for mail with no PGP;
- * `autocrypt`, the key the header carried for its sender, to keep; and `gossip`, the keys the sender says the others it
- * wrote to have, [{ address, key }], from the Autocrypt-Gossip headers inside what was encrypted, for those among its
- * recipients only, and never the sender's own or that of anyone whose key `keysFor` has.
+ * Opens the PGP layers of the message `source`: decrypts with `keys` (the user's own, armored) and verifies signatures
+ * with the keys `keysFor` returns for the sender, falling back to the key in the message's own Autocrypt header.
+ * Returns:
+ * - `source`: the decrypted/unwrapped message with the outer headers;
+ * - `security`: same shape as smime.ts's, null when there is no PGP;
+ * - `autocrypt`: the key the sender's Autocrypt header carried, to store;
+ * - `gossip`: [{ address, key }] from Autocrypt-Gossip headers inside the encrypted content, only for the message's
+ *   recipients, never the sender's own address or an address whose key `keysFor` already has.
  */
 export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { keys?: string[]; keysFor?: (address: string) => string[] } = {}) {
   let raw = source
@@ -206,17 +186,15 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
   const header = valueOf(outer, 'autocrypt')
   const autocrypt = header ? await autocryptOf(header).catch(() => null) : null
   const carried = autocrypt && autocrypt.address === from ? autocrypt : null
-  // The key the message carries checks its signature only where none was known for its sender: another, in mail that
-  // says it is from someone whose key Dispatch has, could be anyone's.
+  // The message's own key is used only when no key is known for the sender; mail claiming to be from a known sender
+  // could carry anyone's key.
   const known = from ? keysFor(from) : []
   const senders = await parsed(known.length ? known : carried ? [carried.key] : [])
   const own = await Promise.all(keys.map((k) => openpgp.readPrivateKey({ armoredKey: k })))
   const recipients = new Set(['to', 'cc'].flatMap((name) => addressparser(valueOf(outer, name), { flatten: true })).map((a) => a.address?.toLowerCase()))
   let gossip: Carried[] = []
 
-  /**
-   * Decrypts `armored`, checking the signature inside it, if any: the content, or why there is none.
-   */
+  /** Decrypts `armored` and records any signature inside it; returns the content, or `problem` on failure. */
   async function decrypt(armored: string, format: 'binary' | 'utf8'): Promise<{ content?: string | Uint8Array; problem?: string }> {
     if (!own.length) return { problem: t('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.') }
     let message
@@ -280,27 +258,27 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
           const message = await openpgp.readCleartextMessage({ cleartextMessage: block[0] })
           const verified = await openpgp.verify({ message, verificationKeys: senders })
           const { result } = await checked(verified.signatures, from, senders)
-          // Words around the block are not what was signed, whoever added them: it is only partly signed, and so is not shown as good.
+          // Text outside the signed block isn't covered by the signature, whoever added it, so don't report the message as fully signed.
           security.signed ??= result.ok && text.replace(block[0], '').trim() ? { ...result, ok: false, problem: t('Only part of it is signed: the words around the signed block are not.') } : result
           raw = withContent(headers, plainPart(text.replace(block[0], () => message.getText())))
         } catch {
           security.signed ??= { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
         }
       }
-      // What was inline was the whole of its part; nothing in it is opened again.
+      // Inline PGP is the whole part, so there is nothing further to unwrap.
       break
     } else break
   }
-  // Only the keys of those it was written to count: it could be said of anyone otherwise.
+  // Accept gossip only for the message's recipients; otherwise a sender could assert keys for anyone.
   gossip = gossip.filter((g) => g.address !== from && recipients.has(g.address) && !keysFor(g.address).length)
   return { source: raw, security: Object.keys(security).length ? security : null, autocrypt: carried, gossip: security.encrypted?.ok ? gossip : [] }
 }
 
-const boundaryOf = (what: string) => `----=_pgp_${what}_${randomBytes(12).toString('hex')}`
+const boundaryOf = (label: string) => `----=_pgp_${label}_${randomBytes(12).toString('hex')}`
 
 /**
- * Signs the message `raw`, as MailComposer builds it, with the user's key `armored`: its content goes, as it is, into the
- * first part of a multipart/signed, with the detached signature as the second, and its other headers stay outside.
+ * Signs the MailComposer message `raw` with the user's key `armored` as PGP/MIME: the content goes unchanged into the
+ * first part of a multipart/signed with the detached signature second; the other headers stay outside.
  */
 export async function sign(raw: Buffer, armored: string) {
   const { outer, content } = contentOf(raw)
@@ -332,10 +310,9 @@ export async function sign(raw: Buffer, armored: string) {
 }
 
 /**
- * Encrypts the message `raw` to each of the keys `recipients` (armoured), signed inside with the user's key `signing`
- * where given, as PGP/MIME: its content, as it is, is what is encrypted, and its other headers stay outside. `gossip`,
- * [{ address, key }], are the keys of the others it goes to, which go with it as Autocrypt-Gossip headers inside, for
- * the apps of those it goes to to encrypt a reply to everyone.
+ * Encrypts the message `raw` as PGP/MIME to the armored keys in `recipients`, signing inside with `signing` when given.
+ * The content is encrypted unchanged; the other headers stay outside. `gossip` ([{ address, key }], the other
+ * recipients' keys) is added as Autocrypt-Gossip headers inside so their apps can encrypt a reply to everyone.
  */
 export async function encrypt(raw: Buffer, recipients: string[], signing?: string | null, gossip: Carried[] = []) {
   const { outer, content: written } = contentOf(raw)

@@ -1,15 +1,15 @@
-// How the Raycast commands reach Dispatch, as its actions in Shortcuts do (native/shortcuts/Dispatch.swift). What opens
-// something goes as a dispatch: link, and Dispatch opens it in its window. What reads asks Dispatch's local server with
-// the key it gives these alone: Dispatch writes its address and that key to shortcuts.json in its data folder while it
-// runs, and the server answers that key only under /api/shortcuts/, which reads and sends nothing (server/shortcuts.js).
-// Where Dispatch isn't running, it is opened behind the app in front, and asked once it has written the file again.
+// How the Raycast commands reach Dispatch; the Shortcuts actions work the same way (native/shortcuts/Dispatch.swift).
+// Opening something goes through a dispatch: link. Reading asks Dispatch's local server with a key meant only for this:
+// while running, Dispatch writes its address and that key to shortcuts.json in its data folder, and the server accepts
+// the key only under /api/shortcuts/, which cannot change or send anything (server/shortcuts.js).
+// When Dispatch isn't running, it is opened behind the frontmost app and asked again once it rewrites the file.
 
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** A message as the server gives it: `link` is the dispatch: link that opens its conversation. */
+/** A message as the server returns it; `link` is the dispatch: link that opens its conversation. */
 export type Message = {
   link: string;
   subject: string;
@@ -24,17 +24,13 @@ export type Message = {
   messageId: string;
 };
 
-/** An account, by the address the server and links take. */
 export type Account = { id: string; name: string };
 
 type Connection = { url: string; key: string; written?: number };
 
 export const CONNECTION = join(homedir(), "Library", "Application Support", "Dispatch", "shortcuts.json");
 
-/**
- * How `ask` goes about it: `launch` null leaves Dispatch closed, as the menu bar does, which asks every few minutes;
- * tests give another shortcuts.json, another way to open Dispatch, and how long to wait for it.
- */
+/** Options for `ask`. `launch: null` never starts Dispatch (the menu bar item); tests override all three. */
 export type Options = { file?: string; launch?: (() => Promise<void>) | null; wait?: number };
 
 export class DispatchError extends Error {}
@@ -42,7 +38,7 @@ export class DispatchError extends Error {}
 const NOT_RUNNING = "Dispatch did not answer. Open it, and try again.";
 const CLOSED = "Dispatch isn't running.";
 
-/** The dispatch: link for `what`, such as `compose` with its fields; fields without a value are left out. */
+/** The dispatch: link for `what` (such as `compose`) with `fields` as its query; empty fields are omitted. */
 export function linkTo(what: string, fields: Record<string, string | undefined> = {}): string {
   const query = new URLSearchParams(
     Object.entries(fields).filter((entry): entry is [string, string] => Boolean(entry[1])),
@@ -51,7 +47,7 @@ export function linkTo(what: string, fields: Record<string, string | undefined> 
   return `dispatch://${what}${text ? `?${text}` : ""}`;
 }
 
-/** What the server answers to GET /api/shortcuts/`path`. */
+/** Returns the server's answer to GET /api/shortcuts/`path`. */
 export async function ask<T>(
   path: string,
   query: Record<string, string | undefined> = {},
@@ -69,7 +65,7 @@ export async function ask<T>(
   return answer;
 }
 
-/** The answer, or undefined where nothing listens at the address, as when Dispatch quit without removing the file. */
+/** Returns undefined when nothing listens at the address, e.g. Dispatch quit without removing the file. */
 async function askAt<T>(
   connection: Connection,
   path: string,
@@ -86,14 +82,14 @@ async function askAt<T>(
   } catch {
     return undefined;
   }
-  // A key from a Dispatch that has since quit, and another that runs on the same port.
+  // Stale key: the Dispatch that wrote it quit, and another process now uses the port.
   if (response.status === 401) return undefined;
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
   if (!response.ok) throw new DispatchError(body?.error ?? "Dispatch could not answer.");
   return body as T;
 }
 
-/** Opens Dispatch behind the app in front, and waits for it to say where it listens, for at most `wait` ms. */
+/** Opens Dispatch in the background and waits up to `wait` ms for it to rewrite the connection file. */
 async function openedAfter(
   before: number | undefined,
   file: string,

@@ -2,10 +2,10 @@ import { block, calendarOf, cn, components, escapeText, first, fold, readEvent, 
 import { t } from '../words.ts'
 
 /*
- * Calendar invitations as mail carries them (iMIP, RFC 6047): an iCalendar part whose METHOD is REQUEST for an invitation,
- * CANCEL when it is called off, REPLY for a guest's answer, COUNTER for a guest proposing another time, DECLINECOUNTER for
- * the organizer keeping theirs, or PUBLISH for an event to note. Read as far as the reader shows one, and answered with a
- * REPLY that gives the guest's PARTSTAT, which the organizer's calendar takes in.
+ * Calendar invitations in mail (iMIP, RFC 6047): an iCalendar part whose METHOD is REQUEST (invitation), CANCEL,
+ * REPLY (a guest's answer), COUNTER (a guest proposes another time), DECLINECOUNTER (the organizer keeps the time) or
+ * PUBLISH (an event to note). Parses what the reader shows and answers with a REPLY carrying the guest's PARTSTAT,
+ * which the organizer's calendar applies.
  */
 
 export type Component = import('./ical.ts').Component
@@ -16,30 +16,27 @@ export type Person = import('../api/mail.js').Person
 
 const ANSWERS: Record<string, string> = { accepted: 'ACCEPTED', tentative: 'TENTATIVE', declined: 'DECLINED' }
 
-/**
- * The invitation in an iCalendar text, as the reader shows it; null if it holds no event.
- */
+/** Reads the invitation in an iCalendar text as the reader shows it; null when it holds no event. */
 export function readInvite(ics: string) {
   const { calendar, events = [], zones } = calendarOf(ics) ?? {}
-  // A repeating event comes with its changed occurrences, which name the one they change; the event itself names none.
+  // A repeating event arrives with its changed occurrences, which carry a RECURRENCE-ID; the series itself has none.
   const event = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
   const read = event && readEvent(event, zones)
   if (!calendar || !read) return null
   const method = (first(calendar, 'METHOD')?.value ?? 'PUBLISH').toUpperCase()
-  // What a guest said with their answer or proposal, which Google gives on their line; and the occurrence of a repeating
-  // event one names.
-  const guestSaid = ['REPLY', 'COUNTER'].includes(method) ? event.lines.find((l) => l.name === 'ATTENDEE' && l.params['X-RESPONSE-COMMENT'])?.params['X-RESPONSE-COMMENT'] : ''
-  const comment = text(event, 'COMMENT') || guestSaid?.trim() || ''
+  // A guest's comment on a reply or proposal: Google puts it on the ATTENDEE line as X-RESPONSE-COMMENT.
+  const attendeeComment = ['REPLY', 'COUNTER'].includes(method) ? event.lines.find((l) => l.name === 'ATTENDEE' && l.params['X-RESPONSE-COMMENT'])?.params['X-RESPONSE-COMMENT'] : ''
+  const comment = text(event, 'COMMENT') || attendeeComment?.trim() || ''
   const occurrence = time(first(event, 'RECURRENCE-ID'), zones)?.at
   return { method, ...read, ...(comment && { comment }), ...(occurrence && { occurrence }), cancelled: method === 'CANCEL' || read.cancelled }
 }
 
-// Outlook's UID for a meeting, its GlobalObjectId, where the four bytes after the class ID give an occurrence's day.
+// Outlook's UID for a meeting (its GlobalObjectId); for an occurrence, the four bytes after the class ID encode its day.
 const OUTLOOK_UID = /^(040000008200E00074C5B7101A82E008)00000000([0-9A-F]+)$/i
 
 /**
- * The UID Exchange keeps an occurrence by that an Outlook invitation changes alone: the meeting's with the occurrence's
- * day in it, where the invitation names the meeting's and the occurrence by its RECURRENCE-ID. Null for other invitations.
+ * The UID Exchange stores a single changed occurrence under: the meeting's GlobalObjectId with the occurrence's day
+ * encoded in it. Outlook's invitation instead carries the meeting's UID plus a RECURRENCE-ID. Null for other invitations.
  */
 export function occurrenceUid(ics: string) {
   const events = calendarOf(ics)?.events ?? []
@@ -52,8 +49,8 @@ export function occurrenceUid(ics: string) {
 }
 
 /**
- * The answer to an invitation from `me` ({ name, address }): accepted, tentative or declined, as an iCalendar REPLY.
- * It repeats what names the event and its time, and the time zones that time is in; with `key`, of that occurrence alone.
+ * An iCalendar REPLY from `me` accepting, tentatively accepting or declining; repeats the event's identity, time and time
+ * zones. With `key`, it answers only the occurrence starting then.
  */
 export function replyTo(ics: string, me: Person, answer: string, now = new Date(), key: string | null = null) {
   if (!ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
@@ -61,43 +58,44 @@ export function replyTo(ics: string, me: Person, answer: string, now = new Date(
 }
 
 /**
- * A guest's proposal of another time for an invitation, as an iCalendar COUNTER from `me`, who answers it `answer` meanwhile:
- * `start` and `end` ISO instants, and what they say to the organizer, `comment`.
+ * An iCalendar COUNTER from `me` proposing another time (`start`, `end` ISO instants) with an optional `comment`; `answer`
+ * is the RSVP `me` gives to the original time meanwhile.
  */
 export function counterTo(ics: string, me: Person, answer: string, { start, end, comment = '' }: { start: string; end: string; comment?: string }, now = new Date()) {
   if (!ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
-  const said = comment.trim()
-  // Said twice: as iCalendar has it, and on the guest's line, where Google Calendar reads it.
-  return iTip(ics, 'COUNTER', ['LOCATION'], [`DTSTART:${stamp(new Date(start))}`, `DTEND:${stamp(new Date(end))}`, attendee(me, answer, said), ...(said ? [`COMMENT:${escapeText(said)}`] : [])], now)
+  const trimmed = comment.trim()
+  // The comment goes in twice: as COMMENT, and on the ATTENDEE line where Google Calendar reads it.
+  return iTip(ics, 'COUNTER', ['LOCATION'], [`DTSTART:${stamp(new Date(start))}`, `DTEND:${stamp(new Date(end))}`, attendee(me, answer, trimmed), ...(trimmed ? [`COMMENT:${escapeText(trimmed)}`] : [])], now)
 }
 
 /**
- * The organizer keeping the time a guest's COUNTER (`ics`) proposed to move from, as an iCalendar DECLINECOUNTER to `guest`;
- * `kept`, the meeting's time ({ start, end } ISO instants), when the organizer's calendar has it.
+ * An iCalendar DECLINECOUNTER to `guest`: the organizer keeps the meeting's time instead of the one the guest's COUNTER
+ * (`ics`) proposed. `kept` is the meeting's current { start, end } (ISO instants) when the organizer's calendar has it.
  */
 export function declineCounterTo(ics: string, guest: Person, kept: { start: string; end?: string | null } | null = null, now = new Date()) {
   const times = kept ? [`DTSTART:${stamp(new Date(kept.start))}`, ...(kept.end ? [`DTEND:${stamp(new Date(kept.end))}`] : [])] : []
   return iTip(ics, 'DECLINECOUNTER', [], [...times, `ATTENDEE${cn(guest.name)}:mailto:${guest.address}`], now)
 }
 
-const attendee = (me: Person, answer: string, said = '') =>
-  `ATTENDEE;PARTSTAT=${ANSWERS[answer]}${cn(me.name)}${said ? `;X-RESPONSE-COMMENT="${said.replace(/["\r\n]+/g, ' ')}"` : ''}:mailto:${me.address}`
+const attendee = (me: Person, answer: string, comment = '') =>
+  `ATTENDEE;PARTSTAT=${ANSWERS[answer]}${cn(me.name)}${comment ? `;X-RESPONSE-COMMENT="${comment.replace(/["\r\n]+/g, ' ')}"` : ''}:mailto:${me.address}`
 
 /**
- * An iTIP message `method` about the event an invitation's iCalendar text holds: what names it and its organizer, the lines
- * `named` of it besides, then `lines`, with the time zones those use. It names the repeating event, or else the one
- * occurrence of it the invitation changes alone; with `key`, the occurrence changed apart that starts then.
+ * Builds an iTIP message with `method` about the event in an invitation's iCalendar text: the lines identifying the
+ * event and organizer plus those named in `extraNames`, then `lines`, with the VTIMEZONEs they use. It refers to the
+ * series, or to the single changed occurrence when the invitation is only that; with `key`, to the separately changed
+ * occurrence starting then.
  */
-function iTip(ics: string, method: string, named: string[], lines: string[], now: Date, key: string | null = null) {
+function iTip(ics: string, method: string, extraNames: string[], lines: string[], now: Date, key: string | null = null) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   const events = calendar?.children.filter((c) => c.name === 'VEVENT') ?? []
   const timeZones = calendar?.children.filter((c) => c.name === 'VTIMEZONE') ?? []
   const event = key ? events.find((e) => time(first(e, 'RECURRENCE-ID'), timeZones)?.at === key) : (events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0])
   if (!calendar || !event) throw new Error(t('There is no invitation to answer.'))
-  const kept = event.lines.filter((l) => ['UID', 'RECURRENCE-ID', 'SEQUENCE', 'SUMMARY', 'ORGANIZER', ...named].includes(l.name))
+  const kept = event.lines.filter((l) => ['UID', 'RECURRENCE-ID', 'SEQUENCE', 'SUMMARY', 'ORGANIZER', ...extraNames].includes(l.name))
   const used = new Set(kept.map((l) => l.params.TZID).filter(Boolean))
   const zones = calendar.children.filter((z) => z.name === 'VTIMEZONE' && used.has(text(z, 'TZID')))
-  const all = [
+  const message = [
     'BEGIN:VCALENDAR',
     'PRODID:-//Dispatch//Dispatch//EN',
     'VERSION:2.0',
@@ -110,20 +108,18 @@ function iTip(ics: string, method: string, named: string[], lines: string[], now
     'END:VEVENT',
     'END:VCALENDAR',
   ]
-  return all.map(fold).join('\r\n') + '\r\n'
+  return message.map(fold).join('\r\n') + '\r\n'
 }
 
-/**
- * The words a reply's subject and text use for an answer.
- */
+/** The words a reply's subject and text use for each answer. */
 export const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
 
 const WORDS: Record<string, string> = { REQUEST: 'Invitation', CANCEL: 'Cancelled', COUNTER: 'New time proposed', DECLINECOUNTER: 'New time declined' }
 
 /**
- * An iTIP message as mail carries it (iMIP), to send: `ics` of `method` to `to` ([{ name, address }]) about the event
- * `summary`, from `name`, at the address `from` if not the account's own; its subject and text say what it is, in English
- * as calendars write them, with `said` after.
+ * The mail (iMIP) to send for an iTIP message: `ics` with `method` to `to` ([{ name, address }]) about the event
+ * `summary`, sent as `name`, from `from` if not the account's own address. Subject and text are in English, followed by
+ * `said`.
  */
 export function imip({ method, ics, to, summary, name, from, said = '' }: { method: string; ics: string; to: Person[]; summary?: string | null; name: string; from?: string | null; said?: string }) {
   const answered = method === 'REPLY' && ics.match(/PARTSTAT=([A-Z-]+)/)?.[1]
@@ -145,29 +141,23 @@ export function imip({ method, ics, to, summary, name, from, said = '' }: { meth
   }
 }
 
-/**
- * A part of a message as mailparser gives it; its headers' values aren't typed.
- */
+/** A message part as mailparser returns it; header values are untyped. */
 export type Part = { contentType: string; filename?: string; content: Buffer; headers?: Map<string, any> }
 
-/**
- * The iCalendar text among a parsed message's parts that is its invitation: the calendar part, else an attached .ics.
- */
+/** The invitation's iCalendar text from a parsed message's parts: the calendar part, else an attached .ics. */
 export function inviteText(attachments: Part[]) {
   const calendar = (a: Part) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
   const part = attachments.find((a) => calendar(a) && !a.filename) ?? attachments.find(calendar)
   return part ? decoded(part) : null
 }
 
-/**
- * A calendar part's text in the charset its Content-Type names; else UTF-8, or Windows-1252 where the bytes are no UTF-8.
- */
+/** Decodes a calendar part with the Content-Type charset; else UTF-8, falling back to Windows-1252 for invalid UTF-8. */
 function decoded(part: Part) {
-  const named = part.headers?.get?.('content-type')?.params?.charset
+  const charset = part.headers?.get?.('content-type')?.params?.charset
   try {
-    if (named) return new TextDecoder(String(named)).decode(part.content)
+    if (charset) return new TextDecoder(String(charset)).decode(part.content)
   } catch {
-    // A charset it does not know is read as none is.
+    // An unknown charset is treated as none.
   }
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(part.content)
@@ -177,8 +167,8 @@ function decoded(part: Part) {
 }
 
 /**
- * An invitation to an event of one's own in a resource, as iMIP mails it to its guests: METHOD:REQUEST with the event as it
- * is now, or CANCEL when it is called off; `key` names one occurrence of a repeating event, cancelled alone.
+ * The iMIP mail body for an event the user organizes: METHOD:REQUEST with the event as it is now, or CANCEL. `key`
+ * identifies a single occurrence of a repeating event to cancel on its own.
  */
 export function requestFor(ics: string, uid: string, { method = 'REQUEST', key = null }: { method?: string; key?: string | null } = {}) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
@@ -197,9 +187,7 @@ export function requestFor(ics: string, uid: string, { method = 'REQUEST', key =
   return [...head, ...body, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
 }
 
-/**
- * A RECURRENCE-ID for the occurrence at `key`, written as the event's DTSTART is.
- */
+/** A RECURRENCE-ID line for the occurrence at `key`, in the same form (date, zoned or UTC) as the event's DTSTART. */
 function occurrenceLine(master: Component, key: string) {
   const start = first(master, 'DTSTART')
   if (key.length === 10) return `RECURRENCE-ID;VALUE=DATE:${key.replace(/-/g, '')}`

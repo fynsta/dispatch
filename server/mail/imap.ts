@@ -4,17 +4,15 @@ import * as log from '../log.ts'
 import { getSecret } from '../secrets.ts'
 import * as reach from '../reach.ts'
 
-// The connections to an account's IMAP server: the one requests share, and those of their own, as sync.js keeps.
+// IMAP connections per account: one shared by requests, plus dedicated ones (like those sync.ts keeps).
 
-/**
- * An account as accounts.json keeps it: with its servers and the username it signs in with.
- */
+/** An account as stored in accounts.json, with its servers and login username. */
 export type MailAccount = import('../accounts/accounts.ts').Account & { username?: string; imap?: import('../api/accounts.js').Server; smtp?: import('../api/accounts.js').Server }
 
-/** Plain text is allowed only to this Mac, where a local bridge or test server listens. */
+/** Plain-text IMAP is allowed only to the local machine (a mail bridge or test server). */
 export const isLocal = (host: string) => ['localhost', '127.0.0.1', '::1'].includes(host)
 
-/** How log lines name an account: by ID and server, not by address. */
+/** Log fields identifying an account: ID and server, never the address. */
 export const about = (account: MailAccount) => ({ account: account.id, host: account.imap?.host })
 
 async function credentials(account: MailAccount) {
@@ -23,36 +21,34 @@ async function credentials(account: MailAccount) {
     : { user: account.email, accessToken: await accessToken(account) }
 }
 
-/**
- * A connection of its own, beside the one requests share, as sync.js keeps for syncing.
- */
+/** A dedicated connection separate from the shared one (sync.ts uses these). */
 export const connection = (account: MailAccount, options?: Partial<import('imapflow').ImapFlowOptions>) => connect(account, undefined, options)
 
-// A host that says too many connections are open, as Gmail does past 15 for every app, still counts the ones that went
-// down unseen, as when the Mac slept or changed networks, until it times them out. Signing in again meanwhile, for each
-// folder a sync goes through, only meets the same answer: no connection is tried for the account for a few minutes.
+// A host that reports too many connections (Gmail allows 15 across all apps) keeps counting connections that dropped
+// unnoticed (sleep, network change) until it times them out. Reconnecting per folder during a sync would only get the
+// same error, so no connection is attempted for the account for a few minutes.
 const CROWDED_FOR = 3 * 60_000
 const crowded: Map<string, { until: number; error: unknown }> = new Map() // account id → { until, error }
 
 async function connect(account: MailAccount, auth?: import('imapflow').ImapFlowOptions['auth'], options?: Partial<import('imapflow').ImapFlowOptions>) {
   const { host, port } = (account.imap as import('../api/accounts.js').Server)
-  const wait = crowded.get(account.id)
-  if (wait && Date.now() < wait.until) throw wait.error
+  const blocked = crowded.get(account.id)
+  if (blocked && Date.now() < blocked.until) throw blocked.error
   crowded.delete(account.id)
   let client
-  // A connection that cannot reach the server, or a token that cannot be renewed without one, marks the account offline.
+  // Failing to reach the server, or to renew a token without it, marks the account offline.
   try {
     client = new ImapFlow({
       host,
       port,
       secure: port === 993,
-      // Any other port must upgrade with STARTTLS, never fall back to plain text.
+      // Other ports must upgrade with STARTTLS and never fall back to plain text (except locally).
       doSTARTTLS: port === 993 ? undefined : !isLocal(host),
       auth: auth ?? (await credentials(account)),
       ...log.imapTrace(account),
       ...options,
     })
-    // A dropped connection emits 'error'; unhandled, that would end the process. The next request reconnects.
+    // A dropped connection emits 'error', which would crash the process unhandled. The next request reconnects.
     client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
     await client.connect()
   } catch (error) {
@@ -64,9 +60,7 @@ async function connect(account: MailAccount, auth?: import('imapflow').ImapFlowO
   return client
 }
 
-/**
- * Logs in with the given password without keeping the connection.
- */
+/** Checks the password by logging in, then disconnects. */
 export async function verify(account: MailAccount, pass: string) {
   const client = await connect(account, { user: account.username || account.email, pass })
   await client.logout()
@@ -79,7 +73,7 @@ export async function imap(account: MailAccount): Promise<ImapFlow> {
   if (pending) {
     const client = await pending.catch(() => null)
     if (client?.usable) return client
-    // Another request may already be reconnecting.
+    // Another request already replaced the dead connection.
     if (clients.get(account.id) !== pending) return imap(account)
   }
   const next = connect(account)
@@ -97,9 +91,7 @@ export async function imap(account: MailAccount): Promise<ImapFlow> {
   return next
 }
 
-/**
- * Closes the shared connection of an account that is gone, and forgets that its host was crowded.
- */
+/** Closes the shared connection of a removed account and clears its crowded-host state. */
 export async function disconnect(id: string) {
   const client = await clients.get(id)?.catch(() => null)
   clients.delete(id)
@@ -107,7 +99,7 @@ export async function disconnect(id: string) {
   await client?.logout().catch(() => {})
 }
 
-/** The folder open on `client`, as `inMailbox` and `mailboxOpen` leave it. */
+/** The mailbox currently selected on `client`. */
 export const opened = (client: ImapFlow) => (client.mailbox as import('imapflow').MailboxObject)
 
 export async function inMailbox<T>(account: MailAccount, path: string, work: (client: ImapFlow) => Promise<T>) {
@@ -120,9 +112,7 @@ export async function inMailbox<T>(account: MailAccount, path: string, work: (cl
   }
 }
 
-/**
- * UIDs as the shortest IMAP set: [1, 2, 3, 7] as 1:3,7. A long list of them would make a command longer than some hosts take.
- */
+/** Compacts UIDs into an IMAP sequence set ([1, 2, 3, 7] → "1:3,7") so long lists don't exceed hosts' command length limits. */
 export function pack(uids: number[]) {
   const sorted = [...new Set(uids)].sort((a, b) => a - b)
   const parts = []

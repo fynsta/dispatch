@@ -4,9 +4,8 @@ import * as cache from '../mail/cache.ts'
 import { told } from './writing.ts'
 
 /*
- * Messages marked as needing no answer, with Done in the person panel: their sender no longer waits for your answer
- * (person.js), and the message stays where it is. Kept in Dispatch alone, as no other app has such a mark:
- * { [account id]: [Message-ID] }.
+ * Messages marked as needing no answer (Done in the person panel): their sender no longer counts as waiting for a reply
+ * (person.ts) and the message stays put. Stored only in Dispatch, as { [account id]: [Message-ID] }.
  */
 
 export const noAnswer = (): Record<string, string[]> => readData('no-answer.json', {})
@@ -16,18 +15,15 @@ onForget((id: string) => {
   saveNoAnswer(others)
 })
 
-/** Whether a message is marked, by its account and Message-ID; read once for many. */
+/** A predicate for whether a message (account id, Message-ID) is marked; reads the marks once for many calls. */
 export function marked() {
   const marks = noAnswer()
   return (accountId: string, messageId: string | null | undefined) => Boolean(messageId && marks[accountId]?.includes(messageId))
 }
 
-/**
- * Marks a message as needing no answer, or takes the mark away.
- */
 export function mark(accountId: string, messageId: string, value: boolean) {
   const marks = noAnswer()
-  // A message that has left the inbox waits for no answer anyway: its mark goes.
+  // Marks of messages that left the inbox are dropped; they no longer wait for an answer anyway.
   const kept = (marks[accountId] ?? []).filter((id) => id !== messageId && cache.inInbox(accountId, id))
   saveNoAnswer({ ...marks, [accountId]: value ? [...kept, messageId] : kept })
   told()

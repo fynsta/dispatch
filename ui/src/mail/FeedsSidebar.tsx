@@ -10,16 +10,16 @@ import { FeedIcon } from '../settings/Feeds'
 import type { View } from './Sidebar'
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
-/** The names of the feeds' own folders, by role, in English as the server has them; `t` gives them in the language shown. */
+/** English names of the feeds' own folders by role, as the server has them; translated with `t` for display. */
 const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), today: phrase('Today'), unread: phrase('Unread'), starred: phrase('Starred') }
 export const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
 
 /**
- * The feeds' sidebar: All feeds, Today, Unread and Starred, then below a line the folders of feeds, each folding away the
- * feeds in it, and the feeds in none; at its foot, subscribing and the feeds' settings. Folded, a folder is in `collapsed`
- * as `feeds:` and its path. A feed whose last fetch failed says so, and why on hover. A right-click among the feeds makes
- * a folder; on the feeds' own folders, a folder or a feed, it offers what can be done with it. A feed dragged onto a
- * folder, or onto one of the feeds in it, goes into it; dropped anywhere else among the feeds, it leaves its folder.
+ * The feeds' sidebar: All feeds, Today, Unread and Starred, a divider, then folders of feeds (collapsible) and feeds
+ * in no folder; the foot has Subscribe and Feed settings. A collapsed folder is in `collapsed` as `feeds:` plus its
+ * path. A feed whose last fetch failed shows an alert icon, with the reason on hover. A right-click among the feeds
+ * makes a folder; on a built-in folder, a folder or a feed it offers that item's actions. Dragging a feed onto a
+ * folder (or onto a feed in it) moves it there; dropping it elsewhere among the feeds takes it out of its folder.
  */
 export function FeedsSidebar({
   folders,
@@ -43,16 +43,16 @@ export function FeedsSidebar({
   onView: (view: View) => void
   onSubscribe: () => void
   onManage: () => void
-  /** A feed dragged onto a folder of feeds, by the folder's name, or out of its folder, with ''. */
+  /** A feed was dragged into the folder with this name, or out of its folder when `folder` is ''. */
   onMoveFeed: (feedId: string, folder: string) => void
-  /** What a right-click offers: on the feeds without a path, else on one of the feeds' own folders, a folder of feeds or a feed. */
+  /** The right-click menu's commands: for the feeds area (no path), or for a built-in folder, a feed folder or a feed. */
   folderMenu?: (accountId: string, path?: string) => Command[]
   onHide: () => void
 }) {
   const key = useKey()
   const all = folders ?? []
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  // The feed being dragged, read from the ref as the sidebar's own drags are; and the folder it is over, '' for none.
+  // The feed being dragged (a ref, like the sidebar's other drags) and the folder it is over ('' for none).
   const moving = useRef<Folder | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const openMenu = (e: MouseEvent, path?: string) => {
@@ -92,7 +92,7 @@ export function FeedsSidebar({
       {item(f.path, f.name, <FeedIcon id={f.path} icon={f.icon} />, unread[f.path], depth, f.error ? `${f.url}\n${f.error}` : f.url, Boolean(f.error))}
     </div>
   )
-  /** Where a feed dragged goes: into the folder at `path`, or with '' out of any. Where it already is takes nothing. */
+  /** Drop target handlers: a dragged feed goes into the folder at `path`, or out of any folder with ''. Dropping where it already is does nothing. */
   const into = (path: string) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!moving.current) return

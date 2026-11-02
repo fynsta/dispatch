@@ -6,21 +6,20 @@ import { kindOf, ownerOf, writerOf } from './sources.ts'
 import { DAY } from './ical.ts'
 
 /*
- * When an event's guests are busy, as the event editor shows it: theirs as the provider of the event's calendar knows
- * them, the user's own from the copy, and the times all of them are free.
+ * Free/busy for the event editor: guests' busy times from the provider of the event's calendar, the user's own from
+ * the local copy, and the slots where everyone is free.
  */
 
-// The days asked for, from the event's on: enough to find the next time all are free, few enough to ask often.
+// Days queried from the event's day on: enough to find a common free slot, few enough to ask often.
 const DAYS = 7
 
 type Account = import('./sources.ts').Account
 
 /**
- * For an event from `start` to `end` (ISO instants) in `calendar`, with `guests` (addresses), in the week from its day on
- * (`from`, `to`): when the user is busy (`you`), what the event itself (`uid`) and what was declined take up counting as
- * free; when each guest is (`guests`, null where their calendar can't be seen, or the calendar's provider tells no one's);
- * and the times of its length all of them are free (`free`), in the hours Settings → Booking gives each weekday, as for
- * proposing another time.
+ * Busy times for the week starting on the day of an event (`start` to `end`, ISO instants) in `calendar` with `guests`
+ * (addresses). `you` is the user's busy time, ignoring the event itself (`uid`) and declined events. `guests` maps each
+ * address to its busy times, null when its calendar can't be seen or the provider offers no free/busy. `free` lists
+ * slots as long as the event where everyone is free, within the weekday hours of Settings → Booking.
  */
 export async function freeBusy({ calendar, guests, start, end, uid }: { calendar: string; guests: string[]; start: string; end: string; uid?: string }, now = Date.now()): Promise<import('../api/calendar.js').FreeBusy> {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -31,11 +30,11 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
     .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay }))
   const source = calendarRow(calendar)?.source
   const provider = source ? writerOf(kindOf(source)) : null
-  const theirs = provider?.busy && guests.length ? await provider.busy((ownerOf((source as string)) as Account), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
-  const known = Object.fromEntries(guests.map((g) => [g, theirs[g] ?? null]))
+  const guestBusy = provider?.busy && guests.length ? await provider.busy((ownerOf((source as string)) as Account), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
+  const busyByGuest = Object.fromEntries(guests.map((g) => [g, guestBusy[g] ?? null]))
   const length = Math.round((msOf(end) - msOf(start)) / 60_000)
-  const given = { ...settings().booking?.settings, zone, notice: 0, ahead: DAYS + 1, perDay: null, gap: 0 }
-  const busy = [...you, ...Object.values(known).flatMap((spans) => spans ?? [])]
-  const free = freeTimes(given, { busy, now: Math.max(now, from), length, step: 30 }).filter((f) => msOf(f.start) < to)
-  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), you, guests: known, free }
+  const slotSettings = { ...settings().booking?.settings, zone, notice: 0, ahead: DAYS + 1, perDay: null, gap: 0 }
+  const busy = [...you, ...Object.values(busyByGuest).flatMap((spans) => spans ?? [])]
+  const free = freeTimes(slotSettings, { busy, now: Math.max(now, from), length, step: 30 }).filter((f) => msOf(f.start) < to)
+  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), you, guests: busyByGuest, free }
 }

@@ -9,14 +9,15 @@ import { titled } from '../keys'
 import { whenOf } from '../mail/searches'
 
 /*
- * The mailbox's own settings, kept with its mail (see server/mail/mailbox.ts): its auto-reply, and the filters that sort new mail.
- * Each sheet works for one account or several at once: what it offers is what all of them can do, and saving goes to each.
- * Signing in to Gmail or Outlook allows changing them; an account that may not offers to sign in again (see Access.tsx).
+ * Settings stored with the mailbox itself (see server/mail/mailbox.ts): the auto-reply and the filters that sort new
+ * mail. Each sheet works for one account or several at once: it offers only what all of them support and saves to each.
+ * Signing in to Gmail or Outlook grants the permission to change them; an account without it offers to sign in again
+ * (see Access.tsx).
  */
 
 const KEEPER = { google: 'Gmail', microsoft: 'Outlook', sieve: 'your mail server', dispatch: 'Dispatch' }
 
-/** Where a filter made elsewhere was made, in words. */
+/** Says where a filter that wasn't made in Dispatch was made. */
 const madeIn = (where: keyof typeof KEEPER) => (where === 'sieve' ? t('made on your mail server') : t('made in {app}', { app: KEEPER[where] }))
 
 const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organisation') }
@@ -35,12 +36,12 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 
 const EMPTY: AutoReply = { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
 
-/** What one account answered, or why it could not. */
+/** One account's result: its value, or the error (with the provider whose permission is missing, if that is the cause). */
 type Each<T> = { account: Account } & ({ value: T } | { error: string; access?: Account['kind'] })
 const failed = <T,>(each: Each<T>): each is Extract<Each<T>, { error: string }> => 'error' in each
 const problemOf = (account: Account, e: unknown): Each<never> => ({ account, error: (e as Error).message, access: (e as { access?: Account['kind'] }).access })
 
-/** What `load(account)` answers for each of `accounts`, loaded again by `reload`. */
+/** Loads `load(account)` for each account; `reload` loads again. */
 function useEach<T>(accounts: Account[], load: (account: Account) => Promise<T>) {
   const [loaded, setLoaded] = useState<Each<T>[] | null>(null)
   const ids = accounts.map((a) => a.id).join(' ')
@@ -51,7 +52,7 @@ function useEach<T>(accounts: Account[], load: (account: Account) => Promise<T>)
   return [loaded, reload] as const
 }
 
-/** Several accounts' problems, each with a way to sign in for access where that is what is missing. */
+/** Lists accounts' errors, each with a sign-in button when the cause is a missing permission. */
 function Problems({ problems, onAllowed }: { problems: Extract<Each<unknown>, { error: string }>[]; onAllowed: () => void }) {
   const many = problems.length > 1 || problems.some((p) => p.account)
   return (
@@ -66,7 +67,7 @@ function Problems({ problems, onAllowed }: { problems: Extract<Each<unknown>, { 
   )
 }
 
-/** What a sheet for these accounts is called: "New filter for Studio", "for 2 accounts", "for all accounts". */
+/** The sheet title for these accounts: "New filter for Studio", "for 2 accounts", "for all accounts". */
 export function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Account[]) {
   const vars = { account: accounts.length === 1 ? accountName(accounts[0]) : '', n: accounts.length }
   const which = accounts.length === 1 ? 'one' : accounts.length === all.length ? 'all' : 'some'
@@ -76,8 +77,8 @@ export function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all:
 }
 
 /**
- * The auto-reply of one account or several, saved where each one's host keeps it. With several, it shows the first one's
- * and offers what all of them can do; an account whose host takes none is left out, and the sheet says so.
+ * Auto-reply sheet for one or several accounts, saved wherever each host keeps it. With several accounts it shows the
+ * first one's reply and offers only what all support; an account whose host has no auto-reply is left out, with a note.
  */
 export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: { accounts: Account[]; all?: Account[]; onSaved: (reply: AutoReply, count: number) => void; onClose: () => void }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/autoreply', { account: a.id }))
@@ -109,27 +110,27 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   const title = titleFor('autoreply', accounts, all)
   if (!loaded || !reply) return <Sheet title={title} onClose={onClose}><p className="muted">{t('Asking the mail servers…')}</p></Sheet>
   const problems = loaded.filter(failed)
-  const without = loaded.filter((each) => !failed(each) && !each.value).map((each) => each.account)
+  const unsupported = loaded.filter((each) => !failed(each) && !each.value).map((each) => each.account)
   if (!usable.length) {
     return (
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
-        {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1 && without[0].via
+        {unsupported.length > 0 && <p className="muted">{unsupported.length === 1 && accounts.length === 1 && unsupported[0].via
               ? t('A shared mailbox’s auto-reply is set in Outlook on the web.')
-              : without.length === 1 && accounts.length === 1
+              : unsupported.length === 1 && accounts.length === 1
               ? t('This mail server doesn’t let apps set an auto-reply. Its website may have one.')
-              : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
+              : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
       </Sheet>
     )
   }
-  // What every account it goes to can do.
+  // The capabilities shared by every account it is saved to.
   const audiences = (['all', 'contacts', 'organisation'] as Audience[]).filter((a) => usable.every((u) => u.state.audiences.includes(a)))
   const schedule = usable.every((u) => u.state.schedule)
   const subject = usable.some((u) => u.state.where !== 'microsoft')
   return (
     <Sheet title={title} onClose={onClose}>
       <p className="muted small">{t('Each sender gets it once in a few days.')}</p>
-      {without.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
+      {unsupported.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: unsupported.map(accountName).join(', ') })}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       <form onSubmit={save}>
         <label className="check">
@@ -180,7 +181,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   )
 }
 
-/** A filter in words. */
+/** Describes a filter in words. */
 export function describeFilter({ when, then }: Pick<Filter, 'when' | 'then'>, folders: Folder[] = []) {
   const which = [
     when.from && t('from {who}', { who: when.from }),
@@ -217,15 +218,15 @@ const THEN_CHECKS = [
 
 type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
 
-/** Of `when`, only the fields `can` has. */
+/** Keeps only the `when` fields listed in `can`. */
 const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Object.fromEntries(Object.entries(when).filter(([key]) => can.includes(key as keyof FilterWhen)))
-/** A field of a filter as the term of a search that would find it. */
+/** The search term equivalent to a filter field. */
 const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)
 
-// Mail moves to a folder of the user's own, or to Archive or Trash, which have checkboxes of their own.
+// Folders a filter can move mail to: the user's own; Archive and Trash have their own checkboxes.
 const targetsOf = (folders: Folder[]) => folders.filter((f) => !f.role || f.role === 'snoozed').map((f) => f.path)
 
-/** What a filter is for and what it does, with the fields `when` and `then` the hosts have, and folders to move to. */
+/** Form for a filter's conditions and actions, limited to the `when` and `then` fields the hosts support and the move `targets`. */
 function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave, onCancel }: {
   draft: Draft
   when: (keyof FilterWhen)[]
@@ -291,7 +292,7 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
   )
 }
 
-/** One account's filters in the Filters sheet: kept where its host keeps them, each change going there at once. */
+/** One account's filters in the Filters sheet, stored on its host; each change is sent there immediately. */
 function AccountFilters({ account, start, folders, heading, onNew }: { account: Account; start: Each<Filters>; folders: Folder[]; heading: boolean; onNew: () => void }) {
   const [loaded, setLoaded] = useState(start)
   const [editing, setEditing] = useState<Draft | null>(null)
@@ -372,7 +373,7 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
   )
 }
 
-/** ⌘K → Filters: every account's filters, or one account's, to change or delete; adding one goes through `onNew`. */
+/** ⌘K → Filters: the filters of every account (or one) to change or delete; `onNew` handles adding. */
 export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: Account[]; folders: Record<string, Folder[]>; onNew: (account: Account) => void; onClose: () => void }) {
   const [loaded] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   return (
@@ -392,11 +393,11 @@ export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: 
 }
 
 /**
- * ⌘K → New filter: one filter for one account or several, with what all their hosts can do and the folders all of them
- * have, saved to each. Says which ones it could not be saved to, and why. It can start from a search, the one shown or
- * a saved one picked at its top, for what of it a filter can be for, saying what it leaves out.
+ * ⌘K → New filter: creates one filter for one or several accounts, offering what all their hosts support and the
+ * folders they all have, and reports which accounts it could not be saved to and why. It can start from a search (the
+ * current one or a saved one), using the parts a filter can express and naming what it leaves out.
  */
-export function NewFilterSheet({ accounts, all = accounts, folders, searches = [], query: from, onSaved, onClose }: {
+export function NewFilterSheet({ accounts, all = accounts, folders, searches = [], query: initialQuery, onSaved, onClose }: {
   accounts: Account[]
   all?: Account[]
   folders: Record<string, Folder[]>
@@ -407,10 +408,10 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   onClose: () => void
 }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
-  const [start, setStart] = useState(from ?? '')
-  const [draft, setDraft] = useState<Draft>(() => ({ when: from ? whenOf(from).when : {}, then: {} }))
+  const [start, setStart] = useState(initialQuery ?? '')
+  const [draft, setDraft] = useState<Draft>(() => ({ when: initialQuery ? whenOf(initialQuery).when : {}, then: {} }))
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
-  // Accounts it was saved to already, which trying again leaves out.
+  // Accounts already saved to, which a retry skips.
   const [done, setDone] = useState<string[]>([])
 
   const title = titleFor('filter', accounts, all)
@@ -421,9 +422,9 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
-  // What of the search the filter can't be for: terms no filter has, and fields these hosts' filters don't.
+  // The parts of the search a filter can't express: terms no filter has, and fields these hosts' filters lack.
   const fromSearch = start ? whenOf(start) : null
-  const left = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
+  const leftOut = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
   const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? whenOf(query).when : {} }))
 
   async function save() {
@@ -463,8 +464,8 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
       )}
       {start && (
         <p className="muted small">
-          {left.length
-            ? t('From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.', { query: start, terms: left.join(' ') })
+          {leftOut.length
+            ? t('From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.', { query: start, terms: leftOut.join(' ') })
             : t('From the search “{query}”.', { query: start })}
         </p>
       )}

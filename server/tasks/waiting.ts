@@ -1,4 +1,4 @@
-// Changes to tasks that wait for an account's server, kept in order and made behind the answer (queue.js).
+// Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
 import * as caldav from '../calendar/caldav.ts'
 import * as log from '../log.ts'
 import { queue, standIns } from '../queue.ts'
@@ -11,10 +11,7 @@ import { changeTodo } from './todos.ts'
 export type ListRow = import('./db.ts').ListRow
 export type WaitingRow = import('./db.ts').WaitingRow
 export type SourceFields = import('./sources.ts').SourceFields
-/**
- * What waits for an account's server (see WAITING in db.js), with the `title` of its task; `href`, `etag`, `create`, `name`,
- * `ics` and `remote` are asked of or given to any of them.
- */
+/** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
 export type Action = ({ kind: 'put'; href: string; ics: string; etag: string|null; create: boolean} |
 { kind: 'delete'; href: string; etag: string|null} |
 { kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |
@@ -26,29 +23,20 @@ export type Waiting = { seq: number; action: Action }
 
 let notify: ((renamed?: Record<string, string>) => void) | null = null
 let tell: (text: string, alert?: boolean) => void = (): void => {}
-/**
- * Tells the windows the copy changed, with `renamed`, { [a task's stand-in ID]: the ID it has now }, once made.
- */
+/** Tells the windows the local copy changed; `renamed` maps placeholder task IDs to their real IDs once created. */
 export const told = (renamed?: Record<string, string>) => notify?.(renamed)
-/**
- * Hears what `told` says (see start in syncing.js).
- */
+/** Registers the listener `told` calls (see start in syncing.ts). */
 export const onTold = (listener: (renamed?: Record<string, string>) => void) => (notify = listener)
-/**
- * Hears `(text, alert)` that changes wait for an account's server, and what became of them once it answered.
- */
+/** Registers the listener for notices about queued changes: that they are waiting, and what happened once the server answered. */
 export function onNotice(listener: (text: string, alert?: boolean) => void) {
   tell = listener
 }
 
-// --- What waits for an account's server
+// --- Queued changes
 
 export const sourcesWaiting = () => (data().prepare('SELECT source FROM waiting GROUP BY source ORDER BY min(seq)').all() as Pick<WaitingRow, 'source'>[]).map((w) => w.source)
 
-/**
- * What waits in a list, but what is being done at its server just now: that is no longer to be changed or called off,
- * and what changes it meanwhile waits after it.
- */
+/** Queued changes in a list, excluding the one being sent now, which can no longer be edited or cancelled. */
 export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
   (data().prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq').all(list.id) as Pick<WaitingRow, 'seq' | 'action'>[])
     .filter((w) => w.seq !== lines.doing(list.source))
@@ -58,16 +46,12 @@ export const setWaiting = (seq: number, action: Action) => data().prepare('UPDAT
 
 export const unwait = (seq: number) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq)
 
-/**
- * Calls off what waits for a task, but what is being done at its server just now.
- */
+/** Cancels a task's queued changes, except the one being sent now. */
 export function unwaitTask(id: string) {
   for (const w of (data().prepare("SELECT seq, source FROM waiting WHERE json_extract(action, '$.task') = ?").all(id) as Pick<WaitingRow, 'seq' | 'source'>[])) if (lines.doing(w.source) !== w.seq) unwait(w.seq)
 }
 
-/**
- * Whether a task made in the copy first is being made at its server just now.
- */
+/** Whether the server is creating this locally created task right now. */
 export function making(source: string, id: string) {
   const seq = lines.doing(source)
   const doing = seq != null && (data().prepare('SELECT action FROM waiting WHERE seq = ?').get(seq) as Pick<WaitingRow, 'action'> | undefined)
@@ -75,28 +59,22 @@ export function making(source: string, id: string) {
   return action?.kind === 'create' && action.task === id
 }
 
-/**
- * A task's ID at its source, or null for one not there yet, or gone.
- */
+/** A task's ID at its source; null when it isn't there yet or is gone. */
 export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<import('./db.ts').TaskRow, 'remote'> | undefined)?.remote ?? null
 
-/**
- * Whose tasks they are, as a notice names them.
- */
+/** The account's display name for notices. */
 export const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as import('./sources.ts').Account | null)?.email ?? t('An account')))
 
-/**
- * Keeps what is to be done in a list at its account's server, after what waits there already.
- */
+/** Queues a change for the list's account server, after those already queued. */
 export function wait(list: Pick<ListRow, 'id' | 'source'>, action: Action) {
   data().prepare('INSERT INTO waiting (source, list, action) VALUES (?, ?, ?)').run(list.source, list.id, JSON.stringify(action))
   log.info('tasks: kept for the server', { list: list.id, kind: action.kind })
 }
 
 /**
- * A change to a list (see COPY-FIRST.md): `instead` changes the copy and keeps what is to be done at the account's server,
- * which is done behind, at once; Reminders, which answer on this Mac, do `work` there. Returns what either returned. Only
- * a change Reminders' lists can't be given has no `work`.
+ * Applies a change to a list (see COPY-FIRST.md). For account lists, `instead` updates the local copy and queues the
+ * server change, which is sent in the background immediately. Reminders is local to the Mac, so `work` runs directly.
+ * Returns whichever returned. `work` may be null only for a change Reminders can't take.
  */
 export async function reaching<T>(list: Pick<ListRow, 'source'>, work: (() => T | Promise<T>) | null, instead: () => T): Promise<T> {
   if (list.source === REMINDERS) return (work as () => T | Promise<T>)()
@@ -105,19 +83,13 @@ export async function reaching<T>(list: Pick<ListRow, 'source'>, work: (() => T 
   return result
 }
 
-/**
- * Does what waits for an account behind the answer, which tells the windows once it is done.
- */
+/** Sends the account's queued changes in the background, then tells the windows. */
 export const soon = (source: string) => lines.soon(source)
 
-/**
- * Whether what was changed in an account's lists waits because its server can't be reached, rather than for a moment.
- */
+/** Whether queued changes are waiting because the server can't be reached, not just because they haven't been sent yet. */
 export const waitsUnreached = (source: string) => lines.isDown(source) && waitsFor(source)
 
-/**
- * A CalDAV resource changed here, to put once the server answers: in what waits to put it already, if anything does.
- */
+/** Queues a changed CalDAV resource for upload, folding it into an already queued put for the same href. */
 export function putLater(list: ListRow, href: string, ics: string, { etag = null, create = false, title }: { etag?: string | null; create?: boolean; title: string }) {
   inTransaction(() => store(list, { href, etag, ics }))
   const waiting = waitingIn(list).find((w) => w.action.href === href)
@@ -125,9 +97,7 @@ export function putLater(list: ListRow, href: string, ics: string, { etag = null
   else wait(list, { kind: 'put', href, ics, etag, create, title })
 }
 
-/**
- * A CalDAV resource deleted here, to delete once the server answers; one made meanwhile was never there.
- */
+/** Queues a CalDAV resource delete; a resource whose create is still queued was never on the server, so both are dropped. */
 export function deleteLater(list: ListRow, href: string, etag: string | null, title: string) {
   inTransaction(() => {
     data().prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
@@ -140,10 +110,7 @@ export function deleteLater(list: ListRow, href: string, etag: string | null, ti
   else wait(list, { kind: 'delete', href, etag, title })
 }
 
-/**
- * Changes a CalDAV task's resource by `patch` (see todos.js) in the copy, and at the server behind, which refuses it if
- * it changed elsewhere meanwhile.
- */
+/** Applies `patch` (see todos.ts) to a CalDAV task's resource locally and queues the upload; the server rejects it if the resource changed elsewhere (ETag). */
 export function writeTodo(list: ListRow, before: import('./db.ts').TaskRow, patch: import('./todos.ts').Patch) {
   const href = (before.href as string)
   const resource = (data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<import('./db.ts').ResourceRow, 'etag' | 'ics'> | undefined)
@@ -153,9 +120,9 @@ export function writeTodo(list: ListRow, before: import('./db.ts').TaskRow, patc
 }
 
 /**
- * What waits for each account, done in order by queue.js: what the server refuses is dropped and told of, and one that
- * can't be reached stops it, to go on a little later or next round, saying so once. Its lists are then fetched again, whole
- * after a refusal, so the copy is what the server made of it all.
+ * Processes each account's queued changes in order (see queue.ts). A change the server refuses is dropped and reported;
+ * an unreachable server pauses the queue until a later retry, and says so once. Afterwards the lists are refetched, in
+ * full after a refusal, so the copy matches the server.
  */
 export type Entry = { id: number; list: string; action: Action }
 export type Run = { account: import('./sources.ts').TaskAccount | null; renamed: Record<string, string> }
@@ -174,14 +141,14 @@ const lines = queue({
     const made = await replay(list, run.account, action)
     if (action.kind === 'create' && made) run.renamed[action.task] = made
   },
-  // A task it would not make goes, and what waits to change it with it; a file it would not take goes.
+  // A refused create removes the local task and its queued changes; a refused attach removes the local file.
   refuse({ action }: Entry) {
     if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
     if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
   },
   async end(source: string, { refused, stopped, run }: import('../queue.ts').Ran<Entry> & { run: Run | undefined }) {
     if (stopped || !run) return
-    // Refused, a list is fetched whole, as what the copy changed first may not be what its server says has changed.
+    // After a refusal, refetch lists in full: the local copy may differ from what the server now holds.
     if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
     for (const { id } of (data().prepare('SELECT id FROM lists WHERE source = ?').all(source) as Pick<ListRow, 'id'>[])) await refresh(id)
     told(Object.keys(run.renamed).length ? run.renamed : undefined)
@@ -196,28 +163,23 @@ const lines = queue({
   },
 })
 
-/**
- * Does what waits for an account, unless it is being done already: a round and Fetch again at once share one, so nothing
- * is done twice. Resolves to whether anything was done.
- */
+/** Sends the account's queued changes unless a run is already in progress (a scheduled round and a manual refresh share one, so nothing is sent twice). Resolves to whether anything was sent. */
 export const flush = (source: string) => lines.start(source).then(({ done, stopped }) => !stopped || done.length > 0)
 
 /** For tests: forgets which accounts couldn't be reached. */
 export const forgetDown = () => lines.reset()
 
-/** For tests: once what waits now, and can be done, is done. */
+/** For tests: resolves once every change that can be sent has been. */
 export const settled = lines.settled
 
-/**
- * Does at its server what waited for it.
- */
+/** Sends a queued change to its server; returns the new remote ID for a create. */
 export async function replay(list: ListRow, account: import('./sources.ts').TaskAccount, action: Action): Promise<string | undefined> {
   const url = action.href && new URL(action.href, (list.remote as string)).href
-  // Only CalDAV's resources are put and deleted, at an address.
+  // Only CalDAV puts and deletes resources at a URL.
   const dav = (account as import('./sources.ts').Account)
   if (action.kind === 'put') {
     const { etag } = await caldav.put(dav, (url as string), action.ics, action.create ? {} : { etag: action.etag, create: false })
-    // What changes it next changes it as it is now.
+    // Later queued puts for this resource must use the new ETag.
     for (const w of waitingIn(list).filter((w) => w.action.href === action.href)) setWaiting(w.seq, { ...w.action, etag })
     data().prepare('UPDATE resources SET etag = ? WHERE list = ? AND href = ?').run(etag, list.id, action.href)
     return
@@ -242,17 +204,17 @@ export async function replay(list: ListRow, account: import('./sources.ts').Task
   if (action.kind === 'attach' || action.kind === 'detach') {
     const remote = remoteOf(action.task)
     if (!remote) throw new Error(t('it is no longer there'))
-    // Only a source that keeps files has them added or taken away.
+    // Only sources that keep files queue attach and detach.
     const keeper = (source as Required<import('./sources.ts').Source>)
     if (action.kind === 'detach') {
-      // A file whose adding was refused was never there.
+      // A file whose attach was refused never reached the server.
       if (!action.remote) return
       await keeper.detach(account, list, { remote }, action.remote)
     } else {
       const file = (data().prepare('SELECT name, type, size, content FROM files WHERE id = ?').get(action.file) as Pick<import('./db.ts').FileRow, 'name' | 'type' | 'size' | 'content'> | undefined)
       if (!file) return
       const added = await keeper.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from((file.content as Uint8Array)).toString('base64') })
-      // Taken away while it was being added, it is taken away by the ID it has there now.
+      // A detach queued while the attach was in flight must use the file's new remote ID.
       for (const w of waitingIn(list).filter((w) => w.action.kind === 'detach' && w.action.file === action.file)) setWaiting(w.seq, { ...w.action, remote: added })
     }
     const kept = await keeper.files(account, list, { remote })
@@ -261,12 +223,10 @@ export async function replay(list: ListRow, account: import('./sources.ts').Task
 }
 
 const ids = standIns()
-/** A task's ID now: the made one's, for a stand-in's that has gone. */
+/** A task's current ID: the real ID when a placeholder ID has been replaced. */
 export const current = ids.current
 
-/**
- * A task made in the copy first takes the ID it has now that its server made it, here and in what waits.
- */
+/** Replaces a locally created task's placeholder ID with the ID derived from its remote ID, in the tables and the queue. */
 export function renamed(made: string, listId: string, remote: string) {
   const id = taskIdFor(listId, remote)
   ids.renamed(made, id)
@@ -288,7 +248,7 @@ export function renamed(made: string, listId: string, remote: string) {
         parent: swap(action.parent),
         was: swap(action.was),
         ...(action.patch && { patch: { ...action.patch, ...('parent' in action.patch && { parent: swap(action.patch.parent) }) } }),
-        // Deleted while it was being made, it is deleted by the ID its server gave it.
+        // A remove queued while the create was in flight needs the remote ID the server assigned.
         ...(action.kind === 'remove' && action.task === made && { remote }),
       }
       if (JSON.stringify(next) !== JSON.stringify(action)) setWaiting(w.seq, next)
@@ -297,11 +257,9 @@ export function renamed(made: string, listId: string, remote: string) {
   return id
 }
 
-/**
- * What waited, as a notice says it.
- */
+/** A queued change described for a notice. */
 export const what = (action: Action) => {
   const kind = action.kind === 'put' ? (action.create ? 'create' : 'update') : action.kind
-  const said = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”'), attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
-  return t(said, { title: action.title, file: action.name })
+  const template = { create: phrase('Make “{title}”'), update: phrase('Change “{title}”'), remove: phrase('Delete “{title}”'), delete: phrase('Delete “{title}”'), attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
+  return t(template, { title: action.title, file: action.name })
 }

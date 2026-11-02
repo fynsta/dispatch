@@ -24,13 +24,13 @@ export const rememberList = (id: string) => {
   try {
     localStorage.setItem(LAST_LIST, id)
   } catch {
-    // Remembering the list is a convenience only.
+    // Storage unavailable; the list just isn't remembered.
   }
 }
 
 /**
- * What changes tasks, each at once on the screen and then on the server, which says what became of it; and the line and
- * the picker they open. `remember` keeps what Z takes back; `onShow` shows a task in the view, as Tab in the line asks.
+ * Task operations, applied optimistically on screen and then confirmed by the server, plus the quick-entry line and
+ * pickers they open. `remember` registers the undo (Z) action; `onShow` shows a task in the view (Tab in the line).
  */
 export function useTaskActions({
   data,
@@ -68,7 +68,7 @@ export function useTaskActions({
 
   async function change(task: Task, patch: TaskFields) {
     const { list: to, done, ...fields } = patch
-    // Shown at once, but for a move, which the server does.
+    // Optimistic update, except for a list move, which the server performs.
     if (!to) put({ ...task, ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) })
     try {
       const changed = await call('PATCH /api/tasks/:id', { id: task.id }, patch)
@@ -88,21 +88,21 @@ export function useTaskActions({
     const tasks = all.filter((task) => Boolean(task.done) !== done)
     const changed = (await Promise.all(tasks.map((task) => change(task, { done })))).filter((c): c is Task => Boolean(c))
     if (!changed.length) return
-    // A repeating task done makes its next, which Z takes back with it, and the repeat goes back on this one.
-    const nexts = changed.map((c) => (c as Task & { next?: string }).next)
+    // Completing a repeating task creates its next occurrence; undo (Z) deletes that and restores the repeat on this one.
+    const nextIds = changed.map((c) => (c as Task & { next?: string }).next)
     remember(async () => {
       await Promise.all(
         changed.map(async (c, i) => {
-          if (nexts[i]) await call('DELETE /api/tasks/:id', { id: nexts[i]! })
-          await change(c, { done: !done, ...(nexts[i] && { repeat: tasks[i].repeat }) })
+          if (nextIds[i]) await call('DELETE /api/tasks/:id', { id: nextIds[i]! })
+          await change(c, { done: !done, ...(nextIds[i] && { repeat: tasks[i].repeat }) })
         }),
       )
-      if (nexts.some(Boolean)) reload()
+      if (nextIds.some(Boolean)) reload()
     })
-    if (nexts.some(Boolean)) reload()
+    if (nextIds.some(Boolean)) reload()
     const title = tasks[0].title
     if (tasks.length > 1) notify(done ? tn(tasks.length, '{n} task done', '{n} tasks done') : tn(tasks.length, '{n} task not done', '{n} tasks not done'), true)
-    else notify(done ? (nexts[0] ? t('Done: {title}, the next one is made', { title }) : t('Done: {title}', { title })) : t('Not done: {title}', { title }), true)
+    else notify(done ? (nextIds[0] ? t('Done: {title}, the next one is made', { title }) : t('Done: {title}', { title })) : t('Not done: {title}', { title }), true)
   }
 
   async function remove(given: Task | Task[]) {
@@ -110,7 +110,7 @@ export function useTaskActions({
     const ids = new Set(tasks.map((task) => task.id))
     setData((d) => ({ ...d, tasks: d.tasks.filter((t) => !ids.has(t.id) && !ids.has(t.parent ?? '')) }))
     try {
-      // A step whose task goes too goes with it.
+      // Skip steps whose parent task is deleted too; they go with it.
       const gone = (await Promise.all(tasks.filter((task) => !ids.has(task.parent ?? '')).map((task) => call('DELETE /api/tasks/:id', { id: task.id })))).flatMap((r) => r.gone)
       remember(() => call('POST /api/tasks/restore', { gone }).then(reload))
       notify(tasks.length > 1 ? tn(tasks.length, 'Deleted {n} task', 'Deleted {n} tasks') : t('Deleted {title}', { title: tasks[0].title }), true)
@@ -159,7 +159,7 @@ export function useTaskActions({
   }
 
   async function order(ids: string[], undoable = true) {
-    // Z puts the same tasks back in the order they had.
+    // Undo (Z) restores the previous order.
     const places = new Map(withOrder(data?.tasks ?? [], []).map((t) => [t.id, t.position!]))
     const back = ids.toSorted((a, b) => places.get(a)! - places.get(b)!)
     setData((d) => ({ ...d, tasks: withOrder(d.tasks, ids) }))
@@ -171,7 +171,7 @@ export function useTaskActions({
     }
   }
 
-  /** A task made at once: in the account's own list for mail, else the last used; a time on its day where the list keeps one. */
+  /** Creates a task immediately, in the mail account's own list or else the last used; keeps a time on its day where the list supports one. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
     if (!list) throw new Error(t('There is no list to make it in.'))
@@ -241,8 +241,8 @@ export function useTaskActions({
 }
 
 /**
- * A new task in one line, read as it is typed: ↵ makes it in the list it names, ⌘↵ makes it and does what `from.andDone`
- * says (marks the conversation it is made from Done), Tab makes it and shows it in Tasks, to say more.
+ * Quick entry of a task as one line, parsed while typing: ↵ creates it in the list it names, ⌘↵ creates it and runs
+ * `from.andDone` (marks the source conversation Done), Tab creates it and shows it in Tasks for more detail.
  */
 export function QuickTask({
   lists,
@@ -263,7 +263,7 @@ export function QuickTask({
   const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
   const line = useMemo(() => parseTask(text), [text])
   const keepsTime = list?.keeps.time !== false
-  // A day or time the line says, else the one it came with.
+  // The day or time typed in the line, else the one the task came with.
   const due = line.due ? dueOf({ ...line, timed: line.timed && keepsTime }) : (from.due ?? null)
 
   async function make(then: 'close' | 'done' | 'show') {
@@ -355,7 +355,7 @@ export function QuickTask({
   )
 }
 
-/** When a task is due: today, tomorrow, the weekend, next week, no day, or a day or time typed, as "fri 10:00". */
+/** Picker for a due date: today, tomorrow, the weekend, next week, none, or a typed day or time such as "fri 10:00". */
 export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
@@ -414,10 +414,7 @@ export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (
   )
 }
 
-/**
- * When to remind of a task: as it is due, if at a time; that day's morning; this evening; tomorrow morning; no reminder;
- * or a time typed, as "fri 9:00".
- */
+/** Picker for a reminder: at the due time (if timed), that day's morning, this evening, tomorrow morning, none, or a typed time such as "fri 9:00". */
 export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
@@ -475,14 +472,14 @@ export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (r
   )
 }
 
-/** How a task repeats: never, every day, week, two weeks, month or year, or as typed, as "every 3 days". */
+/** Picker for a repeat rule: never, daily, weekly, every two weeks, monthly, yearly, or typed such as "every 3 days". */
 export function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
-  // What is typed repeats as it says, "3 days" as every 3 days, in English or German.
+  // Typed text is parsed as a rule; "3 days" means every 3 days, in English or German.
   const typed = text.trim() ? (parseTask(text.trim()).repeat ?? parseTask(`every ${text.trim()}`).repeat ?? parseTask(`alle ${text.trim()}`).repeat) : null
   const presets = ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY']
-  // A rule none of these says (its days, its end, as another app made it) is offered first, as it is, so ↵ keeps it.
+  // A rule no preset matches (custom days or end, set by another app) is offered first as it is, so ↵ keeps it.
   const kept = task.repeat && !presets.includes(task.repeat) ? [task.repeat] : []
   const choices: { label: string; repeat: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: repeatText(typed), repeat: typed, typed: true }] : []),

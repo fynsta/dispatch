@@ -9,36 +9,35 @@ import { during } from '../stalls.ts'
 import { t } from '../words.ts'
 
 /*
- * Keeps the copy of mail on this Mac (cache.js) in step with the servers, one folder at a time per account, over a
- * connection of the account's own, so that a long first sync does not hold up opening mail. Where the host has QRESYNC,
- * opening a folder says what went and which flags changed since the last sync, and what is new is above the UIDNEXT it
- * saw. Elsewhere each sync compares the UIDs the server has with those kept: what is new is fetched, newest first, and
- * what went is dropped; flags come from what changed since the last sync where the host has CONDSTORE, else from the
- * newest messages, and those of all once a day. Then the plain text of recent mail, the HTML of the newest, and the
- * names of attachments.
+ * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
+ * connection so a long first sync doesn't block opening mail. With QRESYNC, selecting a folder reports vanished UIDs and
+ * changed flags since the last sync, and new mail is whatever lies above the UIDNEXT seen then. Otherwise each sync
+ * compares the server's UIDs with the cached ones: new messages are fetched newest first and removed ones dropped;
+ * flags come from changes since the last sync with CONDSTORE, else from the newest messages, plus all messages once a
+ * day. After that come the plain text of recent mail, the HTML of the newest, and attachment names.
  */
 
-const FIRST = 200 // the headers fetched first in a folder, after which its list shows from the copy
-const BATCH = 1000 // headers at a time after those
-const BODIES = 500 // plain texts per sync of a folder; a folder with more goes to the back of the queue for the rest
-const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
-const ZONES = 2000 // messages per sync of a folder whose Date header is fetched for the sender's offset from UTC, as for plain texts
-const MEETINGS = 2000 // messages per sync of a folder kept from before whose structure is fetched for whether it is about a meeting
-const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless Settings → Advanced says otherwise
-const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
-const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
-const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
-const SOURCES = 200 // messages per sync of a folder kept as they came, as for HTML
-const SOURCES_TOTAL = 5 * 1024 * 1024 * 1024 // the most all of them may come to, gzipped; past it no more are fetched
-const ORIGINALS_DAYS = 90 // how far back mail is kept as it came unless Settings → Advanced says otherwise
-const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
-const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
+const FIRST = 200 // headers fetched first in a folder, after which the list can show from the cache
+const BATCH = 1000 // headers per fetch after those
+const BODIES = 500 // plain texts per folder sync; a folder with more goes to the back of the queue for the rest
+const FILES = 500 // messages per folder sync whose attachment names are fetched (from BODYSTRUCTURE)
+const ZONES = 2000 // messages per folder sync whose Date header is fetched for the sender's UTC offset, like plain texts
+const MEETINGS = 2000 // previously cached messages per folder sync whose structure is fetched to tell if they concern a meeting
+const KEPT_DAYS = 365 // how far back text and HTML are kept unless Settings → Advanced says otherwise
+const HTMLS = 200 // HTML parts per folder sync, like plain texts
+const IMAGES = 100 // messages per folder sync whose images are fetched, like HTML; each needs its own fetch
+const IMAGES_TOTAL = 200 * 1024 * 1024 // maximum total size of stored images; past it no more are fetched
+const SOURCES = 200 // messages per folder sync stored as raw source, like HTML
+const SOURCES_TOTAL = 5 * 1024 * 1024 * 1024 // maximum total gzipped size of stored sources; past it no more are fetched
+const ORIGINALS_DAYS = 90 // how far back raw sources are kept unless Settings → Advanced says otherwise
+const FLAGS = 2000 // newest messages whose flags are checked on hosts without CONDSTORE
+const ALL_FLAGS_EVERY = 24 * 3600_000 // how often the flags of all messages are checked
 const EVERY = 5 * 60_000
-// On hosts without CONDSTORE, STATUS cannot tell of changed flags: their folders sync at least this often regardless.
+// Without CONDSTORE, STATUS can't report changed flags, so those folders sync at least this often regardless.
 const FLAGS_EVERY = 60 * 60_000
-// The folders kept on Gmail, where labels are folders and All Mail has all of them.
+// The folders cached on Gmail, where labels appear as folders and All Mail holds everything.
 const GMAIL = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
-// The order folders sync in the first time: what the list opens on first.
+// The order folders sync in the first time, most visible first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
 type Account = import('../accounts/accounts.ts').Account
@@ -62,29 +61,29 @@ type Syncer = {
   idle?: NodeJS.Timeout
 }
 type Stopped = Error & { stopped?: boolean }
-/** Fetches `uids` and keys what came by UID. */
+/** Fetches `uids` and returns the results keyed by UID. */
 type Fetch<F> = (client: ImapFlow, uids: number[]) => Promise<Map<number, F>>
-/** What a folder's UIDs came to against the copy: those that went and those missing, the flags and labels changed. */
+/** The difference between a folder's server UIDs and the cache: UIDs that vanished, UIDs missing from the cache, changed flags and labels. */
 type Found = { gone: number[]; missing: number[]; flags: number; allFlags?: boolean; state: State | null; qresync?: boolean }
 
-// The headers of a message the server fails on with SUMMARY, as Gmail does on some ("BYE System Error"), asked for with
-// less: without the start of its text, then without the header fields and its structure too.
+// A message the server fails on with SUMMARY (Gmail does this for some: "BYE System Error") is retried with less:
+// first without the start of its text, then without the header fields and structure too.
 const without = (query: Query, ...keys: string[]): Query => Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
 const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers', 'bodyStructure')]
 
-// A server that hangs up on a fetch is given a moment before Dispatch connects again, longer after each time: Gmail, after a
-// few in a row, signs nobody in for a while ("Temporary system problem"). After HANG_UPS in one sync of a folder the rest
-// waits for the next sync, which starts with the fewest messages a fetch still failed on (`suspect`).
+// After a server hangs up on a fetch, wait before reconnecting, longer each time: after a few in a row Gmail refuses all
+// sign-ins for a while ("Temporary system problem"). After HANG_UPS in one folder sync the rest waits for the next sync,
+// which starts with the smallest set of messages a fetch still failed on (`suspect`).
 const HANG_UPS = 6
-// The sync's connection is let go once nothing waits to sync for a minute, rather than held open between rounds: hosts count
-// open connections against an account (Gmail allows 15, for every app), and the next round connects again.
-export const timing = { pause: 2000, idle: 60_000 } // in milliseconds; tests shorten them
+// The sync's connection is closed after a minute with nothing queued instead of being held open between rounds: hosts
+// count open connections per account (Gmail allows 15 across all apps); the next round reconnects.
+export const timing = { pause: 2000, idle: 60_000 } // milliseconds; tests shorten them
 
-const syncers: Map<string, Syncer> = new Map() // account id → its connection, queue and what it knows of each folder
+const syncers: Map<string, Syncer> = new Map() // account id → its connection, queue and per-folder state
 let onChange: ((accountId: string) => void) | null = null
 let timer: import('../scheduler.ts').Loop | null = null
 
-/** Starts syncing every account now and every five minutes; `changed(accountId)` hears when a sync changed the copy. */
+/** Starts syncing every account now and every five minutes; `changed(accountId)` is called when a sync changed the cache. */
 export function start(changed: (accountId: string) => void) {
   onChange = changed
   timer?.stop()
@@ -92,25 +91,25 @@ export function start(changed: (accountId: string) => void) {
   listAccounts().forEach(everything)
 }
 
-/** Stops syncing, and closes the connections. */
+/** Stops syncing and closes the connections. */
 export async function stopAll() {
   onChange = null
   timer?.stop()
   await Promise.all([...syncers.keys()].map(stop))
 }
 
-/** Stops syncing an account, as when it is removed or signs in again. */
+/** Stops syncing an account (removed or signing in again). */
 export async function stop(id: string) {
   const syncer = syncers.get(id)
   syncers.delete(id)
   clearTimeout(syncer?.idle)
-  // What is under way fails at its next step, and has let go of the account's mail once this answers.
+  // A sync in progress fails at its next step; once this resolves it has released the account's mail.
   await syncer?.queue.catch(() => {})
   const client = await syncer?.client?.catch(() => null)
   await client?.logout().catch(() => {})
 }
 
-/** Syncs every folder the copy keeps of an account, the ones the list opens on first. */
+/** Syncs every cached folder of an account, starting with the ones the list opens first. */
 export async function everything(account: Account) {
   if (!onChange) return
   try {
@@ -123,9 +122,9 @@ export async function everything(account: Account) {
 }
 
 /**
- * Syncs a folder of an account after whatever syncs before it; a folder already waiting is not queued twice.
- * Resolves to how many messages came, went or changed. With `heard`, the server has just said something changed in
- * it, which STATUS may not show (flags, without CONDSTORE), so it is not skipped as unchanged.
+ * Queues a folder sync after the current ones; a folder already queued isn't queued twice. Resolves to how many
+ * messages came, went or changed. `heard` means the server just reported a change in the folder that STATUS may not
+ * show (flags without CONDSTORE), so the sync isn't skipped as unchanged.
  */
 export function soon(account: Account, path: string, { heard = false } = {}): Promise<number> {
   if (!onChange) return Promise.resolve(0)
@@ -139,8 +138,8 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
     syncer.waiting.delete(path)
     if (syncers.get(account.id) !== syncer) return 0
     try {
-      // What the user did offline goes to the server first, or the sync would bring back what was there before; what they
-      // do while it syncs, it leaves alone.
+      // Changes the user made offline are sent to the server first, or the sync would restore the old state; changes made
+      // while the sync runs are left alone.
       await outbox.ready(account.id)
       syncer.touched = outbox.watch(account.id, path)
       const changes = await during('sync', () => sync(account, syncer, path))
@@ -148,7 +147,7 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
       return changes
     } catch (error) {
       if (!(error as Stopped).stopped) log.failing(`sync ${account.id} ${path}`, 'sync: failed', { account: account.id, folder: path, error })
-      // The next sync connects again; this one is closed, not left open, as the server counts it until it times out.
+      // The next sync reconnects; this connection is closed rather than abandoned, since the server counts it until it times out.
       const was = syncer.client
       syncer.client = null
       was?.then((client) => client.logout()).catch(() => {})
@@ -169,7 +168,7 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
   return run
 }
 
-/** Logs the sync's connection out, once its syncs are done; the next connects again. */
+/** Logs the sync connection out once its syncs are done; the next sync reconnects. */
 function letGo(syncer: Syncer) {
   if (syncer.waiting.size) return
   const was = syncer.client
@@ -177,25 +176,22 @@ function letGo(syncer: Syncer) {
   was?.then((client) => client.logout()).catch(() => {})
 }
 
-/**
- * The moment from which on the text and HTML of mail, and the images it shows, are kept: Settings → Advanced's days (0 for
- * all of it), else KEPT_DAYS.
- */
+/** The cutoff from which text, HTML and inline images are stored: Settings → Advanced's days (0 for all), else KEPT_DAYS. */
 export function keptSince(now = Date.now()) {
   const kept = Number(settings().keepMail ?? KEPT_DAYS)
   const days = Number.isFinite(kept) && kept >= 0 ? kept : KEPT_DAYS
-  // Days that reach before any date there is keep all of it.
+  // A day count reaching back before any possible date keeps everything.
   const since = new Date(days > 0 ? now - days * 24 * 3600_000 : 0)
   return (Number.isNaN(since.getTime()) ? new Date(0) : since).toISOString()
 }
 
-/** Lets go of the text, HTML and images kept of mail older than Settings → Advanced keeps, as when it was made shorter. */
+/** Deletes stored text, HTML and images older than the Settings → Advanced cutoff, e.g. after the period was shortened. */
 export const trimMail = () => cache.dropOld(keptSince())
 
 /**
- * The moment from which on mail is kept as it came, so it opens offline in full, attachments and all: Settings →
- * Advanced's days, else ORIGINALS_DAYS, and no further back than text and HTML are kept, which are worked out from it;
- * null where it says 0, to keep none.
+ * The cutoff from which raw sources are stored so mail opens fully offline, attachments included: Settings →
+ * Advanced's days, else ORIGINALS_DAYS, and no further back than text and HTML are kept (they are derived from the
+ * source). Null when the setting is 0 (keep none).
  */
 export function originalsSince(now = Date.now()) {
   const days = Number(settings().keepOriginals ?? ORIGINALS_DAYS)
@@ -205,19 +201,19 @@ export function originalsSince(now = Date.now()) {
   return since > kept ? since : kept
 }
 
-/** Lets go of the mail kept as it came older than Settings → Advanced keeps, or all of it where it keeps none. */
+/** Deletes stored raw sources older than the Settings → Advanced cutoff, or all of them when none are kept. */
 export const trimOriginals = () => cache.dropOldSources(originalsSince() ?? new Date(8.64e15).toISOString())
 
-/** The day from which on plain text is kept, as search reads one: older mail's words are the server's to find. */
+/** The cutoff from which plain text is cached for search; words in older mail are found by asking the server. */
 export function textSince(now = new Date()) {
   const since = new Date(keptSince(now.getTime()))
   return `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
 }
 
-/** The path of the folder a connection has open, if it has one. */
+/** The path of the folder open on the connection, if any. */
 const openPath = (client: ImapFlow) => (client.mailbox ? client.mailbox.path : undefined)
 
-/** The sync's connection with `path` open, connecting again if the server hung up. */
+/** The sync connection with `path` open, reconnecting if the server hung up. */
 async function reopened(account: Account, syncer: Syncer, path: string) {
   const client = await connection(account, syncer)
   if (openPath(client) !== path) await client.mailboxOpen(path)
@@ -225,10 +221,11 @@ async function reopened(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches with `fetch(client, uids)`, which gives a Map by UID, and hands what came to `keep` with the UIDs asked for, in one go as servers mostly
- * answer. Where the server fails or hangs up on a batch, as Gmail does on a message it can't read, the batch is halved
- * until that message is alone, so the rest comes all the same; resolves to the UIDs it failed on alone. Past HANG_UPS in
- * this sync it fails, the batch it failed on last kept as `suspect` for the next; not reaching the server fails it too.
+ * Fetches with `fetch(client, uids)` (returning a Map by UID) and passes the result to `keep` along with the requested
+ * UIDs, in one batch where possible. If the server fails or hangs up on a batch (Gmail does for a message it can't
+ * read), the batch is halved until the failing message is alone so the rest still arrives; resolves to the UIDs that
+ * failed alone. After HANG_UPS in this sync it fails, storing the last failing batch as `suspect` for the next sync;
+ * being unable to reach the server fails it too.
  */
 async function tolerant<F>(account: Account, syncer: Syncer, path: string, uids: number[], fetch: Fetch<F>, keep: (got: Map<number, F>, uids: number[]) => unknown): Promise<number[]> {
   const client = await reopened(account, syncer, path)
@@ -251,29 +248,29 @@ async function tolerant<F>(account: Account, syncer: Syncer, path: string, uids:
     const half = Math.ceil(uids.length / 2)
     return [...(await tolerant(account, syncer, path, uids.slice(0, half), fetch, keep)), ...(await tolerant(account, syncer, path, uids.slice(half), fetch, keep))]
   }
-  // An account stopped meanwhile, as when removed, keeps nothing more.
+  // An account stopped in the meantime (e.g. removed) stores nothing more.
   alive(account, syncer)
-  // What goes wrong keeping it is this Mac's, not the server's: it fails the sync.
+  // A failure while storing is local, not the server's, so it fails the sync.
   await keep(got, uids)
   uids.forEach((uid) => suspect.delete(uid))
   return []
 }
 
-/** The messages of a folder a fetch failed on when its sync stopped, which later fetches ask for apart from the rest. */
+/** Messages a fetch failed on when the folder's sync stopped; later fetches request them separately from the rest. */
 function suspectIn(syncer: Syncer, path: string) {
   if (!syncer.suspect.has(path)) syncer.suspect.set(path, new Set())
   return syncer.suspect.get(path)!
 }
 
-/** `uids` in two lists, those a fetch failed on before last, so that the rest is not held up by them. */
+/** Splits `uids` into two lists: those a fetch failed on previously and the rest, so the rest isn't held up. */
 function inTurn(syncer: Syncer, path: string, uids: number[]) {
   const suspect = suspectIn(syncer, path)
   return [uids.filter((uid) => !suspect.has(uid)), uids.filter((uid) => suspect.has(uid))].filter((list) => list.length)
 }
 
 /**
- * Fetches `uids` as `tolerant` does and keeps each part as it comes with `put`, a Map by UID of `value(what came)`, or `none`
- * for one the server no longer has or failed on alone, so that neither is asked for again.
+ * Fetches `uids` as `tolerant` does and stores each result with `put` as a Map by UID of `value(result)`, or `none` for
+ * messages the server no longer has or that failed alone, so neither is requested again.
  */
 async function eachKept<F, V>(account: Account, syncer: Syncer, path: string, uids: number[], fetch: Fetch<F>, value: (m: F) => V | Promise<V>, none: V, put: (kept: Map<number, V>) => void) {
   for (const list of inTurn(syncer, path, uids)) {
@@ -286,12 +283,12 @@ async function eachKept<F, V>(account: Account, syncer: Syncer, path: string, ui
   }
 }
 
-/** Fetches with `query` and keys what came by UID. */
+/** Fetches with `query` and returns the results keyed by UID. */
 const byUid = (query: Query): Fetch<Fetched> => async (client, uids) => new Map((await client.fetchAll(mail.pack(uids), query, { uid: true })).map((m) => [m.uid, m]))
 
 /**
- * Fetches the headers of new messages as SUMMARY has them, and with less for one the server fails on, handing each part to
- * `keep` as it comes; one it fails on even then is left out of this sync, and of later ones until Dispatch starts again.
+ * Fetches the headers of new messages (SUMMARY), with fewer fields for messages the server fails on, passing each part to
+ * `keep` as it arrives; a message that still fails is skipped in this and later syncs until Dispatch restarts.
  */
 async function headersOf(account: Account, syncer: Syncer, path: string, uids: number[], keep: (fetched: Map<number, Fetched>) => unknown) {
   const failed = await tolerant(account, syncer, path, uids, byUid(mail.SUMMARY), keep)
@@ -310,8 +307,8 @@ async function headersOf(account: Account, syncer: Syncer, path: string, uids: n
 }
 
 /**
- * Throws, as a stop, once the account's syncing has been stopped, or the folder was cleared, renamed or deleted while it
- * synced: what a sync under way then does is dropped, not kept.
+ * Throws a stop signal once the account's syncing was stopped, or the folder was cleared, renamed or deleted while it
+ * synced: a sync in progress then discards its work instead of storing it.
  */
 function alive(account: Account, syncer: Syncer) {
   if (syncers.get(account.id) !== syncer || syncer.touched?.whole()) throw Object.assign(new Error('The sync was stopped.'), { stopped: true })
@@ -321,18 +318,18 @@ async function connection(account: Account, syncer: Syncer) {
   alive(account, syncer)
   const open = await syncer.client?.catch(() => null)
   if (open?.usable) return open
-  // With QRESYNC, opening a folder says what changed in it since the last sync.
+  // With QRESYNC, selecting a folder reports what changed since the last sync.
   const connecting = mail.connection(account, { qresync: true })
   syncer.client = connecting
   const client = await connecting
-  // One let go of closes later, once the next may be open: that one is still to log out.
+  // A released connection is closed later, after the next may have opened; it still needs to log out.
   client.on('close', () => syncer.client === connecting && (syncer.client = null))
   return client
 }
 
 /**
- * What STATUS says of a folder, to compare with what the last sync saw: the same UIDVALIDITY, UIDNEXT and count mean no
- * mail came or went, and with CONDSTORE the same HIGHESTMODSEQ that no flag changed either. Every host has STATUS.
+ * A folder's STATUS, compared with what the last sync saw: unchanged UIDVALIDITY, UIDNEXT and message count mean no mail
+ * came or went, and with CONDSTORE an unchanged HIGHESTMODSEQ means no flag changed. Every host supports STATUS.
  */
 const statusOf = (box: Pick<Partial<Box>, 'uidValidity' | 'uidNext' | 'exists' | 'highestModseq'> & { messages?: number }): Status => ({
   uidvalidity: String(box.uidValidity),
@@ -342,7 +339,7 @@ const statusOf = (box: Pick<Partial<Box>, 'uidValidity' | 'uidNext' | 'exists' |
 })
 const same = (a: Status, b: Status) => a.uidvalidity === b.uidvalidity && a.uidNext === b.uidNext && a.messages === b.messages && a.modseq === b.modseq
 
-/** Whether nothing in the folder changed since the last sync, so it need not be synced; STATUS answers that without SELECT. */
+/** Whether nothing changed in the folder since the last sync, so it can be skipped; STATUS answers this without SELECT. */
 async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, path: string) {
   const seen = syncer.seen.get(path)
   if (!seen || !cache.folder(account.id, path)?.complete) return false
@@ -354,7 +351,7 @@ async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, pat
   if (originals && cache.sourceBytes() < SOURCES_TOTAL && cache.wantingSources(account.id, path, originals, 1).length) return false
   if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
-  // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
+  // For the folder this connection has open, STATUS may reflect only what the connection has heard, not the current state.
   if (openPath(client) === path) return false
   const now = await client.status(path, { messages: true, uidNext: true, uidValidity: true, highestModseq: Boolean(seen.status.modseq) })
   return same(statusOf(now as import('imapflow').StatusObject), seen.status)
@@ -363,7 +360,7 @@ async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, pat
 async function sync(account: Account, syncer: Syncer, path: string) {
   syncer.hangUps = 0
   const client = await connection(account, syncer)
-  // What the server said changed is looked at whatever STATUS says; what it says after this one starts is a sync of its own.
+  // A change the server reported is examined whatever STATUS says; changes reported after this sync starts get a sync of their own.
   if (!syncer.heard.delete(path) && (await unchanged(account, syncer, client, path))) return 0
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
@@ -372,10 +369,10 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const uidvalidity = String(box.uidValidity)
   const modseq = box.highestModseq ? String(box.highestModseq) : null
   const status = statusOf(box)
-  // Another UIDVALIDITY means the UIDs name other messages now.
+  // A different UIDVALIDITY means the UIDs now refer to other messages.
   if (state && state.uidvalidity !== uidvalidity) {
     cache.dropFolder(account.id, path)
-    // The messages a fetch failed on were of the folder as it was: their UIDs are other messages' now.
+    // The failed fetches concerned the old folder; those UIDs now belong to other messages.
     for (const key of syncer.skipped) if (key.startsWith(`${path} `) && /^\d+$/.test(key.slice(path.length + 1))) syncer.skipped.delete(key)
     syncer.suspect.delete(path)
     state = null
@@ -386,20 +383,20 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched: Map<number, Fetched>) => {
     cache.put(account.id, path, await mail.summaries(account, path, [...fetched.values()], { full: true }))
-    // A first sync cut short goes on from here the next time.
+    // An interrupted first sync resumes from here next time.
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
   }
   for (const list of inTurn(syncer, path, wanted)) {
     for (let i = 0; i < list.length; ) await headersOf(account, syncer, path, list.slice(i, (i += i ? BATCH : FIRST)), keep)
   }
   live()
-  // A first sync fetched every message's flags with its headers.
+  // The first sync fetched every message's flags together with its headers.
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
-  // On Gmail, which messages its other folders have, whose copies there share what they have, before any of it is fetched again.
+  // On Gmail: find out which messages other folders already have and share their cached data before fetching anything again.
   const ids = await emailIds(account, syncer, path)
-  // The newest mail whole, with its text, HTML, images and files from it; older mail's piece by piece.
+  // The newest mail is fetched whole (text, HTML, images and files derive from the source); older mail piece by piece.
   const sources = await recentSources(account, syncer, path)
   const bodies = await recentBodies(account, syncer, path)
   const html = await recentHtml(account, syncer, path)
@@ -407,22 +404,22 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const files = await attachedFiles(account, syncer, path)
   const zones = await senderZones(account, syncer, path)
   const meetings = await meetingMail(account, syncer, path)
-  // Messages that left the folder leave their files behind.
+  // Messages that left the folder leave orphaned source files, which are swept here.
   if (gone.length || !found.state) cache.sweep()
   const changes = gone.length + wanted.length + flags
   if (changes || ids || bodies || html || images || files || zones || meetings || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ids, bodies, html, images, files, zones, meetings, sources })
-  // New HTML can give rows a page to point to and a better preview.
+  // New HTML can supply a row's action link and a better preview.
   if (changes || html || ids) onChange?.(account.id)
   const more = bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || meetings === MEETINGS || sources === SOURCES
-  // Not for an account stopped meanwhile, which soon() would start syncing again.
+  // Skipped for an account stopped in the meantime, which soon() would otherwise start syncing again.
   if (more && syncers.get(account.id) === syncer) soon(account, path)
   return changes
 }
 
 /**
- * SELECTs a folder, also one open already: it says what the folder has now; only this queue uses the connection. With
- * QRESYNC and a folder synced before it is asked what changed since: `vanished`, the UIDs that went, and `flagged`, the
- * flags that changed, by UID.
+ * SELECTs a folder (also if already open) to see its current state; only this queue uses the connection. With QRESYNC
+ * and a previously synced folder it also asks what changed since: `vanished` (UIDs that went) and `flagged` (changed
+ * flags by UID).
  */
 async function open(client: ImapFlow, path: string, state: State | null): Promise<{ box: Box; vanished: number[]; flagged: Map<number, Set<string>> }> {
   const vanished: number[] = []
@@ -442,19 +439,19 @@ async function open(client: ImapFlow, path: string, state: State | null): Promis
 }
 
 /**
- * What changed in a folder as QRESYNC told it, and the new mail above the UIDNEXT the last sync saw; null if the copy
- * would then not have as many messages as the folder, which compared() puts right. What the user changed meanwhile
- * (`touched`) is left as the copy has it.
+ * What changed in a folder according to QRESYNC, plus new mail above the UIDNEXT of the last sync. Null if the cache
+ * wouldn't then have as many messages as the folder, which compared() corrects. Changes the user made meanwhile
+ * (`touched`) are left as the cache has them.
  */
 async function resynced(account: Account, client: ImapFlow, path: string, state: State, box: Box, vanished: number[], flagged: Map<number, Set<string>>, live: () => void, touched: Watch): Promise<Found | null> {
   const known = new Set(cache.uids(account.id, path))
   const gone = touched.untouched(vanished.filter((uid) => known.has(uid)))
-  // `n:*` always names the newest message, even one below n.
+  // `n:*` always includes the newest message, even if its UID is below n.
   const uidnext = state.uidnext as number
   const newer = Number(box.uidNext) > uidnext ? await searched(client, { uid: `${uidnext}:*` }) : []
   live()
   const missing = touched.untouched(newer.filter((uid) => uid >= uidnext && !known.has(uid))).sort((a, b) => b - a)
-  // Stand-ins wait for the server's UIDs: the folder does not count them.
+  // Placeholder UIDs await the server's real UIDs; the server's folder count doesn't include them.
   const there = [...known].filter((uid) => uid > 0).length
   if (there - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
@@ -465,8 +462,8 @@ async function resynced(account: Account, client: ImapFlow, path: string, state:
 }
 
 /**
- * What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them; what
- * the user changed meanwhile (`touched`) is left as the copy has it.
+ * What changed in a folder, found by comparing its UIDs with the cached ones, plus flag changes from changedFlags.
+ * Changes the user made meanwhile (`touched`) are left as the cache has them.
  */
 async function compared(account: Account, client: ImapFlow, path: string, state: State | null, box: Box, modseq: string | null, live: () => void, touched: Watch): Promise<Found> {
   const there = box.exists ? await searched(client, { all: true }) : []
@@ -482,8 +479,8 @@ async function compared(account: Account, client: ImapFlow, path: string, state:
 }
 
 /**
- * The UIDs UID SEARCH finds. ImapFlow answers one that failed with false: that stops the folder's sync, rather than reading
- * as a folder without those messages, which would take them out of the copy.
+ * The UIDs UID SEARCH returns. ImapFlow returns false for a failed search; that stops the folder's sync instead of being
+ * read as "no such messages", which would delete them from the cache.
  */
 async function searched(client: ImapFlow, query: import('imapflow').SearchObject) {
   const uids = await client.search(query, { uid: true })
@@ -491,13 +488,13 @@ async function searched(client: ImapFlow, query: import('imapflow').SearchObject
   return uids
 }
 
-/** Whether a folder on a host without CONDSTORE is due to have the flags of all its messages fetched. */
+/** Whether a folder on a host without CONDSTORE is due for a fetch of all its messages' flags. */
 const allFlagsDue = (state: State | null) => !state?.flagsChecked || Date.parse(state.flagsChecked) < Date.now() - ALL_FLAGS_EVERY
 
 /**
- * Brings the flags kept up to date, and on Gmail the labels: what changed since `state.modseq` with CONDSTORE, else those of
- * the newest messages, and once a day those of all, but for those the user changed meanwhile (`touched`). Says how many
- * changed, and whether all were fetched.
+ * Updates cached flags (and Gmail labels): with CONDSTORE what changed since `state.modseq`, otherwise those of the
+ * newest messages plus all messages once a day, except messages the user changed meanwhile (`touched`). Returns how many
+ * changed and whether all were fetched.
  */
 async function changedFlags(account: Account, client: ImapFlow, path: string, state: State, modseq: string | null, uids: number[], live: () => void, touched: Watch) {
   if (!uids.length) return { flags: 0, all: false }
@@ -520,7 +517,7 @@ async function changedFlags(account: Account, client: ImapFlow, path: string, st
   return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mail.ownLabels(m.labels)]] : [])))), all }
 }
 
-/** Fetches the HTML of the newest messages that have none kept yet, up to HTMLS of them; returns how many. */
+/** Fetches the HTML of the newest messages that lack stored HTML, up to HTMLS; returns how many. */
 async function recentHtml(account: Account, syncer: Syncer, path: string) {
   const since = keptSince()
   let done = 0
@@ -534,8 +531,8 @@ async function recentHtml(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches the images the HTML of recent messages shows from their own parts, up to IMAGES messages; returns how many. They
- * come after the HTML in the same round, for the same days, and stop once the images kept come to IMAGES_TOTAL.
+ * Fetches inline images that recent messages' HTML shows from their own parts, up to IMAGES messages; returns how many.
+ * Runs after the HTML in the same round, for the same days, and stops once stored images reach IMAGES_TOTAL.
  */
 async function recentImages(account: Account, syncer: Syncer, path: string) {
   const since = keptSince()
@@ -552,10 +549,10 @@ async function recentImages(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches recent messages as they came, up to SOURCES of them, for them to open offline in full, and keeps their text,
- * HTML, images and attachments' names worked out from them, which the fetches of each then find kept; returns how many.
- * They come first in a sync round, for the days Settings → Advanced says, and stop at SOURCES_TOTAL; a message too large
- * to keep gets its pieces the other way.
+ * Fetches recent messages as raw source, up to SOURCES, so they open fully offline, and stores the text, HTML, images
+ * and attachment names derived from them (so the separate fetches find them already stored); returns how many. This
+ * runs first in a sync round, for the days Settings → Advanced sets, and stops at SOURCES_TOTAL; a message too large
+ * to store gets its parts fetched individually instead.
  */
 async function recentSources(account: Account, syncer: Syncer, path: string) {
   const since = originalsSince()
@@ -577,7 +574,7 @@ async function recentSources(account: Account, syncer: Syncer, path: string) {
   return done
 }
 
-/** Fetches the plain text of recent messages that have none kept yet, up to BODIES of them; returns how many. */
+/** Fetches the plain text of recent messages that lack stored text, up to BODIES; returns how many. */
 async function recentBodies(account: Account, syncer: Syncer, path: string) {
   const since = keptSince()
   let done = 0
@@ -591,8 +588,8 @@ async function recentBodies(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches the Date header of the last year's messages kept from before the copy had their sender's offset from UTC, up to
- * ZONES of them; returns how many. Mail fetched since has it from the start.
+ * Backfills the sender's UTC offset (from the Date header) of the last year's messages cached before it was stored, up
+ * to ZONES; returns how many. Mail fetched since has it from the start.
  */
 async function senderZones(account: Account, syncer: Syncer, path: string) {
   const since = keptSince()
@@ -608,8 +605,8 @@ async function senderZones(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches the structure of messages kept from before the copy knew whether mail is about a meeting, up to MEETINGS of
- * them; returns how many. Mail fetched since has it from the start.
+ * Backfills whether messages concern a meeting (from their structure) for those cached before that was stored, up to
+ * MEETINGS; returns how many. Mail fetched since has it from the start.
  */
 async function meetingMail(account: Account, syncer: Syncer, path: string) {
   let done = 0
@@ -623,8 +620,8 @@ async function meetingMail(account: Account, syncer: Syncer, path: string) {
 }
 
 /**
- * Fetches Gmail's IDs of the messages kept from before the copy had them, which the headers of mail fetched since bring,
- * all of a folder in one sync as they are small; '' for each where the host has none. Returns how many.
+ * Backfills Gmail IDs for messages cached before they were stored (newer mail gets them with its headers); all of a
+ * folder in one sync since they are small; '' where the host has none. Returns how many.
  */
 async function emailIds(account: Account, syncer: Syncer, path: string) {
   let done = 0
@@ -634,7 +631,7 @@ async function emailIds(account: Account, syncer: Syncer, path: string) {
   return done
 }
 
-/** Fetches what attachments messages with them have, up to FILES messages; returns how many. */
+/** Fetches the attachment names of messages that have attachments, up to FILES messages; returns how many. */
 async function attachedFiles(account: Account, syncer: Syncer, path: string) {
   let done = 0
   while (done < FILES) {

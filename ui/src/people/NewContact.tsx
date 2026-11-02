@@ -7,19 +7,19 @@ import { titled } from '../keys'
 
 export type NewContactFields = { name: string; address: string; organization: string }
 
-/** Where a new contact can go: a Google or Microsoft account's contacts, or a CardDAV address book that may be written to. */
+/** Where a new contact can be saved: a Google or Microsoft account's contacts, or a writable CardDAV address book. */
 export type ContactPlace = Account | AddressBook
 
 const placeKey = (place: ContactPlace) => ('email' in place ? `account:${place.id}` : `book:${place.id}`)
 
 /**
- * A new contact, typed in: their name, address and organisation, saved to the place picked, as Save to contacts saves
- * someone you have mail with (server/contacts/save-contact.ts). What People's find field held starts it, as a name or an address.
+ * Sheet to create a contact from a typed name, address and organisation, saved to the chosen place the same way as Save
+ * to contacts (server/contacts/save-contact.ts). `start` prefills it from People's find field, as a name or an address.
  */
 export function NewContactSheet({ places, start = '', onSave, onManage, onClose }: {
   places: ContactPlace[]
   start?: string
-  /** Saves them; it throws what went wrong, which the sheet shows. */
+  /** Saves the contact; throws on failure and the sheet shows the message. */
   onSave: (fields: NewContactFields, place: ContactPlace) => Promise<void>
   onManage: () => void
   onClose: () => void

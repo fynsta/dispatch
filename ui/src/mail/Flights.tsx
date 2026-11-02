@@ -4,10 +4,7 @@ import { locale, t, tx } from '../i18n'
 import { AddToCalendar, at, BookedMail, dayIn, dayOf, said, whenIn } from './Booked'
 import { EventKindIcon } from '../components/EventKindIcon'
 
-/**
- * What a message books of one kind, asked again as the calendars change (`version`) while one has no event yet: Gmail puts
- * them in the calendar a little after the mail comes.
- */
+/** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
 export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
   useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
@@ -25,24 +22,24 @@ export function useBooked<K extends keyof Booked>(kind: K, message: Message, sum
   return booked
 }
 
-/** Where a flight goes from or to, in words: its city, else its airport's name or code. */
+/** A flight endpoint in words: its city, else the airport's name or code. */
 const city = (p: Flight['from']) => p.city ?? p.name ?? p.code ?? '?'
 
-/** How long between two times, as "5 h 40", or "45 min" for less than an hour. */
+/** A duration as "5 h 40", or "45 min" under an hour. */
 export const length = (minutes: number) =>
   minutes < 60 ? t('{n} min', { n: minutes }) : minutes % 60 ? t('{h} h {m}', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') }) : t('{h} h', { h: minutes / 60 })
 
-/** How many days after it leaves a flight lands, by the clocks at its airports: "+1" for the next day. */
+/** Days between departure and arrival by the local clocks at the airports: "+1" for the next day, '' for the same day. */
 function later(flight: Flight) {
   if (!flight.arrives) return ''
   const days = Math.round((dayOf(flight.arrives).getTime() - dayOf(flight.departs).getTime()) / 86_400_000)
   return days > 0 ? `+${days}` : ''
 }
 
-/** How long a flight waits for the next where it lands, both by that airport's clock; null where that isn't known. */
+/** Minutes of layover between `flight` and `next` at the connecting airport (by that airport's clock); null if not a connection or times are unknown. */
 function change(flight: Flight, next: Flight) {
   const same = flight.to.code ? flight.to.code === next.from.code : city(flight.to) === city(next.from)
-  // By the times that hold now, later mail's where it changed them.
+  // Use the current times: those from later mail where it changed them.
   const lands = flight.change?.arrives ?? flight.arrives
   const leaves = next.change?.departs ?? next.departs
   if (!same || !lands || lands.length < 16 || leaves.length < 16) return null
@@ -50,7 +47,7 @@ function change(flight: Flight, next: Flight) {
   return minutes > 0 && minutes < 24 * 60 ? minutes : null
 }
 
-/** A time that changed: the old one struck through, the new under it, with its day where that is another. */
+/** A changed time: the old one struck through and the new one below it, with its day if that differs. */
 function Moved({ was, now }: { was?: string; now?: string }) {
   if (!now || !was) return <>{at(now ?? was)}</>
   return (
@@ -62,8 +59,8 @@ function Moved({ was, now }: { was?: string; now?: string }) {
 }
 
 /**
- * What changed of a flight, as [what it was, what it is] for each of its number and times: what this mail says and what
- * mail since says, or what mail before said and what this one says; [what it is] where nothing did.
+ * For a flight's number, departure and arrival, a [was, is] pair: this mail's value and the later mail's, or the
+ * earlier mail's value and this mail's; [undefined, is] when nothing changed.
  */
 function changesOf(flight: Flight) {
   const pair = (key: 'number' | 'departs' | 'arrives') => {
@@ -74,7 +71,7 @@ function changesOf(flight: Flight) {
   return { number: pair('number'), departs: pair('departs'), arrives: pair('arrives') }
 }
 
-/** One flight, a row like a ticket's stub: its day torn off at the left, from and to with how long between, and whose. */
+/** One flight as a ticket-stub row: the day at the left, origin and destination with the duration between, and whose flight it is. */
 function Stub({ flight }: { flight: Flight }) {
   const day = dayOf(flight.departs)
   const change = flight.change
@@ -129,17 +126,17 @@ function Stub({ flight }: { flight: Flight }) {
   )
 }
 
-/** An airport in a line: "Zurich Airport (ZRH)". */
+/** An airport on one line: "Zurich Airport (ZRH)". */
 const airport = (p: Flight['from']) => [p.name ?? city(p), p.code && p.code !== (p.name ?? city(p)) && `(${p.code})`].filter(Boolean).join(' ')
 
-/** What an event of a flight says: the flight, its airports and times, and the booking. */
+/** The calendar event description for a flight: flight, airports and times, booking reference and seat. */
 export const flightText = (flight: Flight) =>
   said(
     [[flight.name, `${flight.airline} ${flight.number}`].filter(Boolean).join(' '), `${airport(flight.from)} → ${airport(flight.to)}`],
     [`${t('Departs')}: ${whenIn(flight.departs)}`, flight.arrives && `${t('Arrives')}: ${whenIn(flight.arrives)}`, flight.reference && t('Booking {codes}', { codes: flight.reference }), flight.seat && t('Seat {seat}', { seat: flight.seat })],
   )
 
-/** A flight's event, titled as Gmail titles them, which is how it is found again. */
+/** A flight's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<EventDraft> => ({
   summary: t('Flight to {city} ({number})', { city: city(flight.to), number: `${flight.airline} ${flight.number}` }),
   location: [city(flight.from), flight.from.code].filter((p, k) => p && (k === 0 || p !== city(flight.from))).join(' '),
@@ -152,18 +149,18 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
 })
 
 /**
- * The flights a message books, as stubs in one card: a row each, with where one waits for the next between them; the mail
- * before that this one changes, and since that changed or cancelled them; and under them the booking's code and Show in
- * calendar, for the first the user's calendar has.
+ * The flights a message books, as stub rows in one card with the layover between connecting flights, links to earlier
+ * mail this one changes and later mail that changed or cancelled them, and a foot with the booking code and Show in
+ * calendar (for the first flight that has an event).
  */
 export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event
-  // What it says no longer holds of a changed flight, to put in the calendar.
+  // First flight without a calendar event that can be added; a changed flight is skipped since this mail's details no longer hold.
   const missing = onAddEvent ? flights.find((f) => !f.event && f.span && !f.change) : undefined
-  // The mail that changed them, each once: since, or before, where this one changed them.
+  // The mails that changed the flights (later ones via `change`, earlier ones via `was`), each listed once.
   const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
   const told = [

@@ -4,22 +4,21 @@ import * as cache from '../mail/cache.ts'
 import { learnt, type Told } from './learnt-zones.ts'
 
 /*
- * Where people seem to be, for the time it is there: the best guess from what Dispatch learns of them, for the event
- * editor's guests and the person panel alike: the zone Exchange gives for their working hours and that of invitations
- * they sent, as learnt-zones.js keeps them, the meetings they organize, from the calendars' copy, and the offsets their
- * mail was sent at, from the mail's. A zone the user picks for someone is in Settings, and outweighs all of these in the
- * window.
+ * Guesses each person's time zone for the event editor's guests and the person panel, from: the zone Exchange gives for
+ * their working hours and for invitations they sent (learnt-zones.ts), the meetings they organize (calendar cache), and the
+ * UTC offsets their mail was sent at (mail cache). A zone the user picks for someone is stored in Settings and
+ * overrides all of these in the window.
  */
 
 type Whereabouts = import('../api/people.js').Whereabouts
 
-// Mail from them this recent outweighs what else says where they are, when it agrees on another zone: they moved, or travel.
+// Mail this recent overrides the other sources when it consistently shows another zone: they moved or travel.
 const RECENT = 30 * 86_400_000
 const NEWEST = 3
-// The most of their messages read for the offsets they were sent at.
+// Maximum messages read for sent offsets.
 const SAMPLE = 10
-// Where mail gives an offset many zones keep, the zone most people with it are in, as its clock changes with theirs.
-// The system lists some by their older names, as Asia/Calcutta.
+// For an offset shared by many zones, the zone with the most people, so its DST rules match. Includes the older names
+// the system still uses for some zones, like Asia/Calcutta.
 const MAJOR = [
   'America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/Mexico_City', 'America/New_York', 'America/Bogota',
   'America/Halifax', 'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'America/Buenos_Aires', 'America/Anchorage', 'Pacific/Honolulu',
@@ -32,7 +31,7 @@ const MAJOR = [
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const formats = new Map<string, Intl.DateTimeFormat>()
-/** A zone's offset from UTC at an instant, as a Date header gives it: "+0900". */
+/** A zone's UTC offset at an instant in Date header form, e.g. "+0900". */
 export function offsetIn(zone: string, at: number) {
   if (!formats.has(zone)) formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }))
   const name = formats.get(zone)!.formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? ''
@@ -41,13 +40,10 @@ export function offsetIn(zone: string, at: number) {
 }
 
 let places: string[] | null = null
-// Every zone of a place the system knows: UTC and Etc/GMT±n name only an offset.
+// Every geographic zone the system knows; UTC and Etc/GMT±n are only offsets.
 const placesAll = () => (places ??= Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC' && !z.startsWith('Etc/')))
 
-/**
- * The offsets their mail was sent at, newest first, { at, zone: "+0900" }; mail from a list or a machine left out, and
- * +0000, which Exchange and many a service write whatever the sender's zone.
- */
+/** The UTC offsets (`zone`, e.g. "+0900") of their recent mail, newest first. Skips bulk mail and +0000, which Exchange and many services write regardless of the sender's zone. */
 function sentBy(address: string) {
   return listAccounts()
     .flatMap((account) => cache.withAddress(account.id, address))
@@ -58,8 +54,8 @@ function sentBy(address: string) {
 }
 
 /**
- * The zone whose clock gave each of `sent` its offset, or else each of the newest few, or the newest: `prefer`'s where it
- * did, then this Mac's, then the one most people with that offset are in. Null where no zone did.
+ * A zone whose clock produced the offset of every message in `sent`, else of the newest few, else of the newest.
+ * Prefers `prefer`, then the system zone, then the most populous zone. Null when no zone fits.
  */
 function fitting(sent: { at: number; zone: string }[], prefer?: string) {
   if (!sent.length) return null
@@ -72,9 +68,9 @@ function fitting(sent: { at: number; zone: string }[], prefer?: string) {
 }
 
 /**
- * Where each of `addresses` seems to be, by lowercased address: the zone Exchange gives for their working hours, else
- * that of the latest meeting they organize, unless their newest mail, this month's, was sent from another zone; else the
- * zone their mail was sent from, which gives their clock but not where it is. Those nothing says anything of are left out.
+ * Where each of `addresses` seems to be, keyed by lowercased address: the Exchange working-hours zone, else the zone of
+ * the latest meeting they organize, unless their newest mail (from this month) was sent from another zone; else the zone
+ * their mail was sent from, which gives their clock but not their place. Addresses with no evidence are omitted.
  */
 export function whereabouts(addresses: string[], now = Date.now()): Record<string, Whereabouts> {
   const learned = learnt()

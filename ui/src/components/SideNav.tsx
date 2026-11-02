@@ -3,10 +3,7 @@ import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type HTM
 import { t } from '../i18n'
 import { titled } from '../keys'
 
-/**
- * A section's sidebar: what the section has to choose from, in groups that scroll under a head of their own. Every
- * section's is made of these, so they look and behave the same.
- */
+/** A section's sidebar: scrolling groups under a head. Every section builds its sidebar from these parts. */
 export function SideNav({
   label,
   hideKey,
@@ -30,21 +27,18 @@ export function SideNav({
 }
 
 type ItemProps = {
-  /** One of lucide's icons, or a picture of its own, such as a feed's site's icon or a calendar's color. */
+  /** A lucide icon, or a custom element such as a feed's favicon or a calendar's color. */
   icon: LucideIcon | ReactElement
   label: string
   count?: number
-  /** Whether it is what shows. */
   current?: boolean
-  /** How far it is indented, as a folder in a folder. */
+  /** Indent level, for nested folders. */
   depth?: number
-  /** The icon's color, as a folder's own. */
+  /** Color of a lucide icon. */
   color?: string
-  /** What follows the name, before the count, such as a sign that it could not be fetched. */
+  /** Shown between the name and the count, e.g. a fetch-failed marker. */
   after?: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>
-
-/** A row of a sidebar: an icon, a name and what is unread or due, lit while it shows. */
 export function NavItem({ icon: Icon, label, count = 0, current, depth, color, after, className, style, ...rest }: ItemProps) {
   return (
     <button
@@ -61,10 +55,9 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
   )
 }
 
-/** A row's icon that is a color, as a task list's. */
 export const ColorDot = ({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
 
-/** A row's icon that is a color ticked while it shows, as a calendar's; round as a task's ring, for a list's tasks. */
+/** A color swatch that shows a tick while on (calendars); `round` makes it a ring (task lists). */
 export const CheckDot = ({ color, on, round }: { color: string; on: boolean; round?: boolean }) => (
   <span className={round ? 'sidebar-check sidebar-check-round' : 'sidebar-check'} style={{ '--check': color } as CSSProperties} data-on={on || undefined} aria-hidden>
     {on && <Check size={10} strokeWidth={3} />}
@@ -73,24 +66,24 @@ export const CheckDot = ({ color, on, round }: { color: string; on: boolean; rou
 
 type GroupProps = {
   name: string
-  /** What stands before the name, as an account's initial on its color. */
+  /** Shown before the name, e.g. an account's initial on its color. */
   badge?: ReactNode
   open: boolean
   onToggle: () => void
-  /** What it counts, shown on its head while it is folded away. */
+  /** Shown on the head while the group is folded. */
   count?: number
-  /** What its head says on hover. */
+  /** Tooltip of the head. */
   title?: string
-  /** The buttons after its name, as to add to it or to manage it. */
+  /** Buttons after the name. */
   actions?: ReactNode
-  /** What the head itself does, as being dragged or right-clicked. */
+  /** Extra props for the head element, e.g. drag and context-menu handlers. */
   head?: HTMLAttributes<HTMLDivElement>
-  /** Without a head, its rows on their own, as a group of one row that bears the group's name. */
+  /** Renders the rows without a head. */
   flat?: boolean
   children?: ReactNode
 } & Omit<HTMLAttributes<HTMLElement>, 'title'>
 
-/** A group of a sidebar's rows, under a head that folds it away, as an account's folders or a calendar account's calendars. */
+/** A foldable group of sidebar rows under a head, e.g. an account's folders. */
 export function NavGroup({ name, badge, open, onToggle, count = 0, title, actions, head, flat, className, children, ...rest }: GroupProps) {
   if (flat)
     return (

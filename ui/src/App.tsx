@@ -96,21 +96,21 @@ function Main() {
   const { overlay, setOverlay, undoLast } = screen
   const { view, setView, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
-  // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
+  // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
   const { room, measureRoom, measured, sizeOf, setDragged, listWidth, listHeight, paneFits, sash, panels } = useRoom({ pane, settings, saveSettings })
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
-  // The search closed while reading what it found: it ends as that conversation is left, which stays open till then.
+  // The search was closed while reading one of its results; it ends once that conversation is left, and stays open until then.
   const [leavingSearch, setLeavingSearch] = useState(false)
-  // A window opened at one thing shows it alone (see focusedWindow): nothing until its link comes, and, `lone`, a
-  // conversation by itself, whose window closes as it goes back or the conversation leaves.
+  // A window opened at one thing shows only that (see focusedWindow): nothing until its link arrives. `lone` means a
+  // single conversation, and its window closes when the user goes back or the conversation leaves.
   const [arrived, setArrived] = useState(!focusedWindow)
   const [lone, setLone] = useState(false)
-  // A message of the conversation a window of its own shows.
+  // The ID of a message of the conversation a lone window shows.
   const loneOpened = useRef<string | null>(null)
-  // The tour taken: of the window, which the first account's inbox starts with, of AI, or of a part of the app; each is in ⌘K (`TOURS`).
+  // The tour being taken: the window tour (which starts with the first account's inbox), the AI tour, or one of a part of the app; all are in ⌘K (`TOURS`).
   const [touring, setTouring] = useState<TourName | null>(null)
   const tourState = useRef({ calendars: 0, contacts: null as number | null, contactFilter: '', search: '', searches: 0 })
   const tourLive: Live = {
@@ -120,19 +120,19 @@ function Main() {
     search: () => tourState.current.search,
     searches: () => tourState.current.searches,
   }
-  // Whether the composer has a contact group's people to move to Bcc, and how often ⌘K → Move to Bcc was asked.
+  // Whether the composer has a contact group's people to move to Bcc, and a counter for ⌘K → Move to Bcc requests.
   const [exposed, setExposed] = useState(false)
   const [bccRequest, setBccRequest] = useState(0)
   const [safetyVersion, setSafetyVersion] = useState(0)
-  // The conversation the pointer is on, likely the next one clicked.
+  // The conversation under the pointer, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
-  // The first key of a sequence pressed, such as G, while the next is awaited.
+  // The first key of a pending sequence (such as G) while the second is awaited.
   const sequence = useRef<string | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const images = useImages(settings.imagesFrom ?? [], trust)
   const commandsRef = useRef<Command[]>([])
 
-  // The list of mail shown, the conversation selected in it, and the one read.
+  // The mail list, the conversation selected in it, and the one being read.
   const list = useList()
   const {
     hasMore,
@@ -163,24 +163,24 @@ function Main() {
     onCheck,
   } = list
   const appearance = settings.appearance ?? {}
-  // Conversations in the list opened out to their messages, as Outlook has them, where Settings → Appearance says so.
+  // Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list).
   const openedOut = useOpenedOut({
     on: appearance.listing === 'messages',
     threads,
     selected: current,
     many: (t) => Math.max(sizes[sizeKey(t)] ?? 0, t.messages.length) > 1,
   })
-  // The message a conversation opens at, as one listed below its row was clicked.
+  // The message a conversation opens at, when a message listed under its row was clicked.
   const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
 
-  // The calendar and Tasks take the place of the list, and of each other.
+  // The calendar and Tasks replace the list, and each other.
   const calendar = useCalendar({ leave: () => (setReading(false), tasks.close()) })
   const tasks = useTasks({ leave: () => (setReading(false), calendar.close()), openMail, markDone: (list) => markDone(list) })
   const booking = useBooking()
   const { calendarOn, calendarOpen, calendarView, dayShown } = calendar
   const { tasksOn, tasksOpen, tasksView } = tasks
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
-  // Mail marked read once it has been open three seconds, as Settings → General may say: leaving it sooner leaves it unread.
+  // Timers that mark mail read after three seconds open (Settings → General); leaving sooner cancels them.
   const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(
     () => () => {
@@ -189,30 +189,30 @@ function Main() {
     },
     [openThread?.id],
   )
-  // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
+  // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
-  // The calendar or Tasks, in the place of the list and the reader.
+  // The calendar or Tasks is showing in place of the list and the reader.
   const elsewhere = calendarOpen || tasksOpen
   const besideList = listKept && paneFits && !elsewhere && !inContacts && !focusedWindow
   listBeside.current = besideList
   const { panelMax, roomForPerson, cramped, squeezed } = panels({ besideList, inContacts, dayShown: Boolean(dayShown) })
-  // Dictation, ⌘D, where this copy of Dispatch can hear at all.
+  // Whether dictation (⌘D) is available at all in this copy of Dispatch.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = showsPeople(settings)
   const section = sectionOf(calendarOpen, tasksOpen, view)
   const sections = sectionsOn(settings, calendarOn, tasksOn)
-  // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
+  // All accounts (inboxes and other folders combined) exists with more than one account, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
-  /** The inbox a message of `accountId` is listed in: All accounts', or without it its account's own. */
+  /** The inbox a message of `accountId` is listed in: All accounts' inbox, or its own account's when All accounts is off. */
   const inboxFor = (accountId?: string): View => (accountId && !together ? { account: accountId } : {})
-  /** The account a message would be written from: the one shown, or the first. */
+  /** The account new mail is written from: the account shown, else the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
-  // Where the list keeps its room beside the person panel, the panel shows the people of the conversation selected; a feed's
-  // item has nobody to show.
+  // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
+  // a feed item has nobody to show.
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const people = usePeople({
     inContacts,
@@ -231,7 +231,7 @@ function Main() {
   })
   const { personThread, shownPerson } = people
 
-  // What is being written, and sent.
+  // Composing and sending.
   const composer = useCompose({
     images,
     writingAccount,
@@ -260,31 +260,31 @@ function Main() {
 
   useHandoff(desktop.handoff ? shownConversation : undefined)
 
-  // Closing the palette, a dialog or a menu gives focus back to what it was opened from.
+  // Closing the palette, a dialog or a menu returns focus to where it was opened from.
   useEffect(() => focusBack(), [])
 
   useEffect(() => {
     refreshTemplates()
   }, [])
 
-  // An account removed takes its view with it; the feeds are no account. Without All accounts, the first account's inbox
-  // stands in for theirs.
+  // A removed account's view goes with it (feeds and contacts aren't accounts). Without All accounts, the first
+  // account's inbox replaces the combined one.
   useEffect(() => {
     if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
     else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
   }, [accounts, view.account, together])
 
-  // A search field opened and left empty doesn't follow to another section.
+  // An empty search field doesn't carry over to another section.
   useEffect(() => {
     if (!search && !searchText?.trim()) setSearchText(null)
   }, [section])
 
-  // Turned off in Settings, People leave the screen.
+  // Leave People when it is turned off in Settings.
   useEffect(() => {
     if (!peopleOn && inContacts) setView({})
   }, [peopleOn, inContacts])
 
-  // A feed unsubscribed from takes its view with it, to all feeds; feeds turned off, to the inbox.
+  // An unsubscribed feed's view falls back to all feeds; turning feeds off falls back to the inbox.
   useEffect(() => {
     if (view.account !== FEEDS || !accounts) return
     const list = folders[FEEDS]
@@ -292,8 +292,8 @@ function Main() {
     else if (list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view, accounts, settings.feeds])
 
-  // New mail every minute, while reading too, which stays on what it reads; the server's events bring it sooner where the
-  // host allows.
+  // Poll for new mail every minute, also while reading (the open conversation stays put); server events bring it
+  // sooner where the host supports them.
   useEffect(() => {
     const timer = setInterval(() => {
       refreshUnread()
@@ -308,8 +308,8 @@ function Main() {
     setSafetyVersion, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
-  // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
-  // one thing is named after it. The list it is in may go on to the next conversation, which isn't this window's.
+  // A conversation's own window closes once it has shown the conversation and the conversation is gone (done, deleted
+  // or moved). The list may advance to the next conversation, which isn't this window's.
   useEffect(() => {
     if (!lone) return
     const shown = loneOpened.current
@@ -326,9 +326,9 @@ function Main() {
   }, [leavingSearch, openThread])
 
   /**
-   * Fetches ahead the bodies of what is likely opened next, so that it shows at once: the conversation under the pointer,
-   * the one selected or being read and those beside it, which J, K and marking done go to, then the top of the list.
-   * Of each, the messages the reader opens: the unread ones and the newest.
+   * Prefetches the bodies of conversations likely to open next so they show instantly: the one under the pointer, the
+   * selected or open one and its neighbours (where J, K and marking done go), then the top of the list. For each, only
+   * the messages the reader opens: the unread ones and the newest.
    */
   function fetchAhead() {
     const near = [hovered.current, threads[index], threads[index + 1], threads[index - 1], ...threads.slice(0, 5)]
@@ -336,20 +336,20 @@ function Main() {
   }
   useEffect(fetchAhead, [threads, index, bodies])
 
-  /** Opens the conversation at a place in the list, at `at`, one of its messages, or else where it would. */
-  function open(i: number, at?: string) {
+  /** Opens the conversation at list position `i`, at message `messageId` if given, else at its default message. */
+  function open(i: number, messageId?: string) {
     const thread = threads[i]
     if (!thread) return
-    // The conversation already being read, beside the list, goes to the message; another opens at it.
-    if (at && openThread?.id === thread.id) return void reader.current?.show(at)
-    setStartAt(at ? { thread: thread.id, message: at } : undefined)
+    // If the conversation is already open beside the list, jump to the message; otherwise open it at that message.
+    if (messageId && openThread?.id === thread.id) return void reader.current?.show(messageId)
+    setStartAt(messageId ? { thread: thread.id, message: messageId } : undefined)
     setSelectedId(thread.latest.id)
-    // A draft opens in the composer, to carry on writing it.
+    // A draft opens in the composer to continue writing.
     if (thread.latest.draft || roleOf(thread.accountId, thread.folder) === 'drafts') return editDraft(thread.latest)
     setReading(true)
   }
 
-  /** A click on a row: opens it, or a feed's item's page where Settings → Feeds has a click do that, which reads it. */
+  /** Handles a row click: opens the row, or for a feed item opens its page in the browser (and marks it read) when Settings → Feeds says so. */
   function clickRow(i: number) {
     const thread = threads[i]
     if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
@@ -359,8 +359,8 @@ function Main() {
   }
 
   /**
-   * Remove from calendar on a called-off invitation: the meeting goes from the calendar at once, without asking, and its
-   * conversation, read and done with, is marked done, as Outlook takes its cancelling away with it.
+   * Remove from calendar on a cancelled invitation: removes the meeting from the calendar immediately without asking,
+   * and marks its conversation done.
    */
   function removeInvite(invite: Invite) {
     if (!invite.event) return
@@ -369,7 +369,7 @@ function Main() {
     calendar.dialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
   }
 
-  // An invitation answered whose conversation is that message alone is done with, as a called-off one removed is.
+  // After answering an invitation, a conversation that is just that message is marked done.
   function answeredInvite() {
     const thread = openThread
     if (thread?.messages.length === 1 && !isDoneless(thread) && !isFeed(thread)) markDone([thread])
@@ -380,8 +380,8 @@ function Main() {
     if (m) setOverlay({ name: 'source', summary: m })
   }
 
-  // Files dragged over the window, where dropping them starts a message, or files of mail, which are imported into the
-  // folder shown: then it says which, all over it.
+  // Files dragged over the window: dropping starts a message with them, or imports them when they are mail files
+  // (into the folder shown). An overlay across the window says which.
   const [filesOver, setFilesOver] = useState<'compose' | 'import' | null>(null)
   const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount() || importFolder())
   const dropping = {
@@ -404,7 +404,7 @@ function Main() {
     },
   }
 
-  /** A dispatch: link, from Shortcuts or a script: the composer, a search or a folder, which leaves a message being written alone. */
+  /** Handles a dispatch: link (from Shortcuts or a script): opens the composer, a search or a folder, but leaves a message being written alone. */
   function openLink(url: string) {
     setArrived(true)
     const link = parseLink(url)
@@ -434,12 +434,12 @@ function Main() {
     else closeSearch()
   }
 
-  /** A command picked in the menu bar, as the palette runs it; the composer keeps its message, as it keeps its keys. */
+  /** Runs a command picked in the menu bar like the palette would; while composing, it is ignored so the message is kept. */
   function runCommand(id: string) {
     if (id === 'palette') return setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
     if (composing) return
     setOverlay(null)
-    // File → Save Search: says so when there is nothing to save, or it is saved already, where ⌘K leaves it out.
+    // File → Save Search reports when there is nothing to save or it is already saved, where ⌘K just hides the command.
     if (id === 'save-search') return saveSearch()
     commandsRef.current.find((c) => c.id === id)?.run()
   }
@@ -450,7 +450,7 @@ function Main() {
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
 
-  // Mail as files: printed, saved, and imported.
+  // Mail as files: print, save and import.
   const files = useMailFiles({
     reader,
     images,
@@ -458,7 +458,7 @@ function Main() {
   })
   const { quickLook, print, download, importFolder, importFiles, importInput } = files
 
-  // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
+  // Record a taken tour so Settings stops offering it; ⌘K still lists it.
   useEffect(() => {
     if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
   }, [touring])
@@ -467,7 +467,7 @@ function Main() {
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
   })
 
-  // What is done with conversations, from the keys, the toolbar, the right-click menu and dragging.
+  // Actions on conversations, from keys, the toolbar, the right-click menu and dragging.
   const triage = useTriage({
     open,
     taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
@@ -502,7 +502,7 @@ function Main() {
     feedsCannot,
   } = triage
 
-  /** ⌘K, reading a conversation that came through a mailing list: replying to it, and muting it. */
+  /** ⌘K commands for a conversation from a mailing list: reply to the list, and mute it. */
   function listCommands(): Command[] {
     const list = current && !isFeed(current) && mailingListOf(current)
     if (!current || !list) return []
@@ -512,12 +512,12 @@ function Main() {
     ]
   }
 
-  /** The message of the conversation read that R, A and F answer, if the reader has one chosen, and the text chosen in it. */
+  /** The message that R, A and F reply to or forward (if the reader has one chosen) and the text selected in it. */
   const answering = () => (openThread ? reader.current?.answering() : undefined)
 
   /**
-   * Send and mark done: the conversation a message answers or passes on is done as it goes, and Z, as it calls the message
-   * back, puts the conversation back too, as does its not being sent.
+   * Send and mark done: the conversation being answered or forwarded is marked done as the message goes. Undoing the
+   * send with Z, or a failed send, restores the conversation.
    */
   function sendAndDone(draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) {
     closed()
@@ -526,10 +526,10 @@ function Main() {
     send(draft, (draft, error) => (done?.run(), showDraft({ draft, error })), saved)
   }
 
-  /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
+  /** Refresh: in feeds, fetches the feeds first (the server otherwise does so every half hour), then reloads the list. */
   async function refresh() {
     if (inFeeds) await call('POST /api/feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
-    // Reading, what is read stays open, and in Unread what was read before it stays for J and K.
+    // While reading, merge so the open conversation stays; in Unread, read conversations remain for J and K.
     load(reading ? 'merge' : 'replace')
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
@@ -548,17 +548,17 @@ function Main() {
   }
 
   /**
-   * The conversation of the message with this Message-ID, in `accountId` if it is known, opened in the folder it is in:
-   * its inbox while it is there, or with `split` that split of it, else All Mail or the like. Where the copy of mail hasn't
-   * it, a search of all mail finds it, over the inbox.
+   * Opens the conversation of the message with this Message-ID, in `accountId` when known, in the folder it is in: its
+   * inbox while it is there (or the `split` of it), else All Mail or similar. If the local mail copy doesn't have it,
+   * a search of all mail finds it, shown over the inbox.
    */
   async function openMail(messageId: string, accountId?: string, split?: string) {
     tasks.close()
     calendar.close()
-    const at = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
-    if (!at) return findMail(messageId, accountId, split)
-    const where = at.inbox ? { ...inboxFor(at.accountId), ...(split && { split }) } : { account: at.accountId, folder: at.folder }
-    pendingOpen.current = { id: '', accountId: at.accountId, messageId, where: listKey(where, ''), date: at.date, otherwise: () => findMail(messageId, at.accountId, split) }
+    const located = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
+    if (!located) return findMail(messageId, accountId, split)
+    const where = located.inbox ? { ...inboxFor(located.accountId), ...(split && { split }) } : { account: located.accountId, folder: located.folder }
+    pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split) }
     setSearchText(null)
     setSearch('')
     setView(where)
@@ -570,13 +570,13 @@ function Main() {
     pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
     setView(where)
     searchFor(query)
-    // The search shows what found it, but the keys go to the conversation, as after searching with ↵.
+    // Blur the search field so keys go to the conversation, as after searching with ↵.
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur())
   }
 
-  /** A view picked in the sidebar, which ends a search. */
+  /** Switches to a view picked in the sidebar, which ends any search. */
   function show(next: View) {
-    // The view picked may be the one under the calendar already, which then shows again.
+    // The picked view may already be the one beneath the calendar; closing the calendar then shows it again.
     calendar.close()
     tasks.close()
     setSearchText(null)
@@ -591,7 +591,7 @@ function Main() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
-  /** A message's conversation, found by the search `query` from All accounts, or without it from its account's inbox, so U goes back to that. */
+  /** Opens a message's conversation found by the search `query`, within All accounts (or the message's account's inbox when All accounts is off), so U goes back to that search. */
   function openFrom(summary: Summary, query: string) {
     const where = inboxFor(summary.accountId)
     pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
@@ -605,7 +605,7 @@ function Main() {
     setSearch(text)
   }
 
-  // Saved searches, and the splits of the inbox they make.
+  // Saved searches and the inbox splits made from them.
   const saved = useSearches({
     show,
     leave: () => (setReading(false), calendar.close()),
@@ -621,7 +621,7 @@ function Main() {
   })
   const { showLabel, dismissWarning, goTo, openSearch, openEvent, closeSearch, short, cycleInbox } = nav
 
-  /** Runs a shortcut, by its ID in server/keys.ts; returns whether it was one here. One the palette has runs as it would. */
+  /** Runs a shortcut by its ID in server/keys.ts and returns whether it is handled here; palette commands run as the palette would. */
   function runShortcut(id: string): boolean {
     return shortcut(id, {
       calendarOpen, calendarView, tasksOpen, tasksView, goTo, besideList, open, closeSearch, undoLast, answering,
@@ -634,12 +634,12 @@ function Main() {
     })
   }
 
-  // Windows of their own, and the links that open them; what waits for servers that can't be reached.
+  // Separate windows and the links that open them; the outbox for mail waiting on unreachable servers.
   const windows = windowLinks({ ...shared, view, search, current, section, sections })
   const { newWindow, openHereInWindow } = windows
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
-  // Folders of the user's own and of feeds, made, changed and deleted from ⌘K and the sidebar's menus.
+  // Creating, changing and deleting the user's folders and feeds from ⌘K and the sidebar menus.
   const folderOps = folderActions({ ...shared, folders, refreshFolders, view, setView, show, load, feedMenu: (path) => feedOps.feedMenu(path), importFolder, importInput, download })
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, askFolderName: folderOps.askFolderName, sidebar, saveSidebar, view, setView, show, load, bodies })
 
@@ -649,7 +649,7 @@ function Main() {
     setChecked, movedUnder,
   })
 
-  // What the search finds besides mail; none in the feeds.
+  // Search results besides mail (not in feeds).
   const found = useFound({
     searched: search && !leavingSearch && !inFeeds && !inContacts ? search : '',
     calendarOn: calendar.calendarOn,
@@ -672,7 +672,7 @@ function Main() {
     )
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  // An account's Trash, outside a search, offers Clear Trash over its list; all accounts' Trash, clearing all of them.
+  // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
   const accountOfView = accounts?.find((a) => a.id === view.account)
   const trashesOfView: Trash[] = search
     ? []
@@ -698,19 +698,19 @@ function Main() {
   const subtitle = searching ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
-  // What the toolbar's actions apply to, in the list.
+  // What the toolbar actions apply to in the list.
   const listed = openThread ? [] : targets()
   const marksRead = listed.some((t) => !t.seen)
   const spamLabel = viewRole === 'spam' ? t('Not spam') : t('Spam')
-  // What only mail can do leaves the toolbar and the palette among feed items.
+  // Mail-only actions are hidden from the toolbar and palette for feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
-  // L labels conversations of Gmail accounts: the one open, or else the one shown or, in All accounts, any.
+  // L labels Gmail conversations: the open one, else the account shown, or in All accounts any Gmail account.
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : accounts.some((a) => a.kind === 'google'))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
-  // The button at the header's end does what C does here: a new event in the calendar, a new task in Tasks, a new contact
-  // in People, and a new message elsewhere.
+  // The header's last button does what C does here: new event in the calendar, new task in Tasks, new contact in
+  // People, subscribe in Feeds, and a new message elsewhere.
   const fresh = section === 'calendar'
     ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => runShortcut('calendar-new') }
     : section === 'tasks'
@@ -721,10 +721,10 @@ function Main() {
           ? { label: t('Subscribe'), key: 'compose', icon: <Rss size={17} />, run: () => setOverlay({ name: 'subscribe' }) }
           : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
-  // A shortcut's first key, as the hints and the tours show it.
+  // A shortcut's first key formatted for hints and tours.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
 
-  // What the builders of the window take: the hooks' results, and what is worked out of them above.
+  // Everything the window builders need: the hooks' results and the values derived from them above.
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, feedOps, folderOps,
@@ -747,7 +747,7 @@ function Main() {
     trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
     markDone, star, remove,
   })
-  // What a tour's steps ask as they are watched, the newest each time.
+  // The latest values the tour steps read while they are being watched.
   tourState.current = {
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
     contacts: people.contacts?.length ?? null,

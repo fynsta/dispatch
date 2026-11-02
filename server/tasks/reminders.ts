@@ -6,17 +6,16 @@ import { helperPath } from '../platform.ts'
 import { t } from '../words.ts'
 
 /*
- * Apple's Reminders, on a Mac, through EventKit: native/reminders.swift, built into the app as dispatch-reminders, which
- * this runs for each thing it asks. iCloud keeps Reminders out of CalDAV, so this is the way to them; they are this Mac's
- * copy, which Reminders keeps in step with iCloud and so with the phone. macOS asks the user once whether Dispatch may
- * see them.
+ * Apple's Reminders on macOS through EventKit. native/reminders.swift is built into the app as dispatch-reminders, and
+ * this module runs it once per request. iCloud keeps Reminders out of CalDAV, so EventKit is the only way in. macOS
+ * asks the user once whether Dispatch may access them.
  *
- * A source as tasks.js takes it, of the shape of Google's and Microsoft's (see gtasks.js), with `account` the stand-in
- * tasks.js gives Reminders: its lists, and their tasks, all of them each time, as EventKit has no changes to ask for, but
- * those done longer ago than a month. EventKit gives no steps, so a step made here is a reminder of its own. A task made
- * from mail keeps it as the reminder's URL, message:, as Apple's Mail makes it, message://<…>, which opens the mail in Mail on the phone.
+ * Implements the same Source shape as gtasks.ts and mstodo.ts, with a stand-in `account` (see sources.ts). Every fetch
+ * returns all lists' tasks, except those done more than a month ago, because EventKit has no change feed. EventKit has
+ * no steps, so a step becomes a reminder of its own. A task made from mail stores a message://<Message-ID> URL, the
+ * form Apple's Mail uses, which opens the mail in Mail on the phone.
  *
- * DISPATCH_REMINDERS_HELPER runs another helper in its place, as tests and demos do (test/fake-reminders.ts).
+ * DISPATCH_REMINDERS_HELPER substitutes another helper, as tests and demos do (test/fake-reminders.ts).
  */
 
 const TIMEOUT = 30_000
@@ -27,36 +26,29 @@ export type ListRow = import('./db.ts').ListRow
 export type SourceFields = import('./sources.ts').SourceFields
 export type SourceTask = import('./sources.ts').SourceTask
 type TaskAccount = import('./sources.ts').TaskAccount
-/** A reminder as the helper gives it. */
 type Reminder = { remote: string; title?: string; notes?: string; due?: string; important?: boolean; done?: string; created?: string; remind?: string; repeat?: string; url?: string }
 
-/** What a Reminders list keeps of a task beside its title, notes and whether it is done. */
+/** Which task features a Reminders list supports beyond title, notes and done. */
 export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
 
-/** Whether Reminders can be shown here: on a Mac, with the helper there. */
+/** Whether Reminders can be used: on macOS with the helper present, or a substitute helper is configured. */
 export const available = () => Boolean(process.env.DISPATCH_REMINDERS_HELPER) || (process.platform === 'darwin' && existsSync(helper()))
 
-/**
- * Whether the stand-in account's tasks come from here: Reminders, while shown.
- */
+/** Whether the account is the Reminders stand-in and Reminders is shown. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'reminders' && account.tasks === true
 
 const helper = () => process.env.DISPATCH_REMINDERS_HELPER || helperPath('dispatch-reminders')
 
-/**
- * Starts the helper for `command`. A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang.
- */
+/** Starts the helper for `command`. A TypeScript stand-in runs through Node because Windows can't run a script by its shebang. */
 function launch(command: string, options: SpawnOptions) {
   const path = helper()
   if (!path.endsWith('.ts')) return spawn(path, [command], options) as ChildProcessWithoutNullStreams
-  // Only tests and demos get here, from the repository, through DISPATCH_REMINDERS_HELPER; the packaged app runs its
-  // compiled helper, so its RunAsNode fuse can be off (scripts/harden-mac.sh).
+  // Only tests and demos get here (via DISPATCH_REMINDERS_HELPER); the packaged app runs the compiled helper, so its
+  // RunAsNode fuse can stay off (scripts/harden-mac.sh).
   return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }) as ChildProcessWithoutNullStreams
 }
 
-/**
- * Runs the helper for `command` with `given` on its stdin; its answer, or its refusal thrown, `access` for one macOS refuses.
- */
+/** Runs the helper for `command` with `given` on stdin; resolves with its answer or rejects with its error (`reminders: 'access'` when macOS refuses). */
 export function run(command: string, given?: unknown): Promise<any> {
   return new Promise((resolve, reject) => {
     let child: ChildProcessWithoutNullStreams
@@ -83,16 +75,16 @@ export function run(command: string, given?: unknown): Promise<any> {
   })
 }
 
-/** Whether Dispatch may see Reminders: 'full', 'notDetermined', 'denied', 'restricted' or 'writeOnly'. Asks nothing. */
+/** The access macOS has granted: 'full', 'notDetermined', 'denied', 'restricted' or 'writeOnly'. Does not prompt. */
 export const status = async () => (await run('status')).access
-/** Asks macOS, the first time, whether Dispatch may see Reminders; whether it may, as `status`. */
+/** Prompts for access on first use; returns the resulting status. */
 export const ask = async () => (await run('access')).access
 
 export async function lists(): Promise<import('./sources.ts').FoundList[]> {
   return (await run('lists')).map((l: any) => ({ remote: l.remote, name: l.name || 'Reminders', color: l.color ?? null, writable: l.writable !== false }))
 }
 
-/** A Message-ID as Mail's link to it, message:<…>, and back; mid: (RFC 2392) is read too, as CalDAV's tasks have it. */
+/** Converts a Message-ID to Mail's message:// link and back. messageIdOf also reads mid: URLs (RFC 2392), which CalDAV tasks use. */
 export const urlOf = (messageId: string) => `message://${encodeURIComponent(`<${messageId.replace(/^<|>$/g, '')}>`)}`
 export function messageIdOf(url: string | null | undefined) {
   const match = String(url ?? '').match(/^(?:message:(?:\/\/)?|mid:)(.+)$/i)
@@ -104,28 +96,27 @@ export function messageIdOf(url: string | null | undefined) {
   }
 }
 
-/** Every reminder of a list not done, and those done in the last month. */
+/** Every reminder in the list that is not done, plus those done in the last month. */
 export async function changes(_account: TaskAccount, list: ListRow): Promise<import('./sources.ts').Changes> {
   const found: Reminder[] = await run('reminders', { list: list.remote, since: new Date(Date.now() - DONE_SHOWN).toISOString() })
   return {
     cursor: null,
-    all: found.map((r) => ({
-      remote: r.remote,
+    all: found.map((reminder) => ({
+      remote: reminder.remote,
       parent: null,
-      title: r.title ?? '',
-      notes: r.notes ?? '',
-      due: r.due ?? null,
-      important: Boolean(r.important),
-      done: r.done ?? null,
-      created: r.created ?? new Date().toISOString(),
-      remind: r.remind ?? null,
-      repeat: r.repeat ? repeatOf(r.repeat) : null,
-      messageId: messageIdOf(r.url),
+      title: reminder.title ?? '',
+      notes: reminder.notes ?? '',
+      due: reminder.due ?? null,
+      important: Boolean(reminder.important),
+      done: reminder.done ?? null,
+      created: reminder.created ?? new Date().toISOString(),
+      remind: reminder.remind ?? null,
+      repeat: reminder.repeat ? repeatOf(reminder.repeat) : null,
+      messageId: messageIdOf(reminder.url),
     })),
   }
 }
 
-/** The helper's fields for what a task is given. */
 function fieldsOf(given: SourceFields) {
   const fields: Record<string, unknown> = {}
   for (const name of ['title', 'notes', 'due', 'important', 'done', 'remind', 'repeat'] as const) if (name in given) fields[name] = given[name]
@@ -133,12 +124,12 @@ function fieldsOf(given: SourceFields) {
   return fields
 }
 
-/** Makes a reminder; a step is one of its own, as Reminders has no steps to give. Returns its ID. */
+/** Creates a reminder (a step too, since Reminders has no steps); returns its ID. */
 export async function create(_account: TaskAccount, list: ListRow, fields: SourceFields): Promise<string> {
   return (await run('create', { list: list.remote, fields: fieldsOf(fields) })).remote
 }
 
-/** A reminder is never under another, so a step taken out is made again as it is: tasks.js does that. */
+/** A reminder is never under another, so tasks.ts recreates a step that is moved out. */
 export const reparents = false
 
 export async function update(_account: TaskAccount, _list: ListRow, task: SourceTask, patch: SourceFields) {
@@ -150,10 +141,7 @@ export async function remove(_account: TaskAccount, _list: ListRow, task: Source
   await run('remove', { remote: task.remote })
 }
 
-/**
- * Runs the helper's watch, which says when Reminders changes, here or from iCloud; `onChange` is called then. Returns a
- * function that stops it.
- */
+/** Runs the helper's watch and calls `onChange` when Reminders changes, locally or via iCloud. Returns a function that stops it. */
 export function watch(onChange: () => void) {
   let child: ChildProcessWithoutNullStreams
   try {

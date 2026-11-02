@@ -16,8 +16,8 @@ type Step =
   | { name: 'settings'; id: string }
 
 /**
- * The steps to make an app password where Dispatch knows them, and the shape one has, so a password that isn't one is
- * pointed out before the host refuses it. iCloud's is four groups of four letters, shown with dashes.
+ * How to create an app password for hosts where Dispatch knows the steps, and the expected format, so a wrong
+ * password is flagged before the host rejects it. iCloud's is four groups of four letters, shown with dashes.
  */
 const APP_PASSWORDS: Partial<Record<Service, { name: string; heading: string; why: string; steps: string[]; shape: RegExp; example: string }>> = {
   icloud: {
@@ -41,7 +41,7 @@ const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 type Props = {
   accounts: Account[]
-  /** Where it opens: adding an account, or one account's settings; else the list of them. */
+  /** Opens at adding an account or one account's settings; otherwise at the account list. */
   start?: Extract<Step, { name: 'email' | 'settings' }>
   signatures?: Record<string, string>
   onSave?: (accountId: string, changes: AccountChanges) => void
@@ -51,14 +51,14 @@ type Props = {
 }
 
 /**
- * The accounts and each one's settings, in Settings, and the first account before there is any. Adds an account from
- * just its address: Google and Microsoft sign in in the browser, other hosts take a password; its settings follow, to name it.
+ * Settings → Accounts, also used to add the first account. Adding starts from the address alone: Google and Microsoft
+ * sign in through the browser, other hosts take a password. The new account's settings then open so it can be named.
  */
 export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  // A server that isn't there or doesn't answer opens the server settings, to check them.
+  // When the server is missing or doesn't answer, the server settings open so they can be checked.
   const [serversWrong, setServersWrong] = useState(false)
 
   async function run(work: () => Promise<void>) {
@@ -75,7 +75,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     }
   }
 
-  // Waits for the browser sign-in to come back to the app.
+  // Polls until the browser sign-in completes.
   useEffect(() => {
     if (step.name !== 'oauth' || !step.state) return
     const { state } = step
@@ -84,7 +84,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       if (status === 'waiting') return
       clearInterval(timer)
       if (status === 'done') {
-        // Google was asked for everything at once, so what it allowed shows at once: a refusal of one leaves it for Calendars or Tasks to ask again.
+        // Google was asked for all permissions at once; enable calendar and tasks now. If one was refused, Calendars or Tasks asks again later.
         if (accountId && step.provider === 'google') {
           await Promise.allSettled([call('POST /api/accounts/:id/calendar', { id: accountId }), call('POST /api/accounts/:id/tasks', { id: accountId })])
         }
@@ -201,7 +201,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
             />
           </>
         ) : (
-          // A new account shows once the list of them has been asked for again.
+          // The new account isn't in `accounts` until the list reloads.
           <div className="empty small-empty">
             <span className="spinner" />
           </div>
@@ -215,7 +215,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
 function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy: boolean; onBack?: () => void; onSubmit: (email: string) => void }) {
   const [email, setEmail] = useState('')
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim()))
-  // The first time, the drawing and the address alone: everything else is said once Dispatch knows the host.
+  // First run: only the illustration and the address field; the rest follows once the host is known.
   if (welcome)
     return (
       <form className="welcome-start" onSubmit={submit}>
@@ -250,14 +250,14 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   const [imap, setImap] = useState(step.discovery.imap)
   const [smtp, setSmtp] = useState(step.discovery.smtp)
   const [serversShown, setServersShown] = useState(!step.discovery.found)
-  const [left, setLeft] = useState(false)
+  const [blurred, setBlurred] = useState(false)
   useEffect(() => {
     if (serversWrong) setServersShown(true)
   }, [serversWrong])
   const { note, service } = step.discovery
   const hostName = service?.name ?? t('This host')
   const app = note?.appPassword ? APP_PASSWORDS[service?.id ?? 'other'] : undefined
-  const unlike = Boolean(app && left && password.trim() && !app.shape.test(password.trim()))
+  const notAppPassword = Boolean(app && blurred && password.trim() && !app.shape.test(password.trim()))
   const link = note?.url && (
     <a href={note.url} target="_blank" rel="noreferrer">
       {t('Open {site}', { site: new URL(note.url).hostname })}
@@ -310,12 +310,12 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
           type="password"
           value={password}
           placeholder={app?.example.replace(/[a-z]/g, 'x')}
-          aria-invalid={unlike || undefined}
+          aria-invalid={notAppPassword || undefined}
           onChange={(e) => setPassword(e.target.value)}
-          onBlur={() => setLeft(true)}
+          onBlur={() => setBlurred(true)}
         />
       </label>
-      {unlike && app && <p className="small password-warning">{t('That isn’t an app-specific password: four groups of four letters, like {example}.', { example: app.example })}</p>}
+      {notAppPassword && app && <p className="small password-warning">{t('That isn’t an app-specific password: four groups of four letters, like {example}.', { example: app.example })}</p>}
       {note && !note.appPassword && (
         <p className="muted small password-note">
           {note.note}
@@ -338,7 +338,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   )
 }
 
-/** The service the address belongs to, by its mark and name, over the address. */
+/** Header showing the address's service icon and name above the address. */
 const ServiceHead = ({ service, email }: { service: Service; email: string }) => (
   <div className="service-head">
     <ServiceIcon service={service} />

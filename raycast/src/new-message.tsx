@@ -1,4 +1,4 @@
-// New Message: fills in Dispatch's composer, which opens with it; you send it from there.
+// New Message: opens Dispatch's composer prefilled with these fields; sending happens there.
 
 import { Action, ActionPanel, closeMainWindow, Form, Icon, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";

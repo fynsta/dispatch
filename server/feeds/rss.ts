@@ -5,14 +5,14 @@ import { parseHTML } from 'linkedom'
 import { escapeHtml as escape } from '../mail/markdown.ts'
 import { t } from '../words.ts'
 
-// Reads feeds as RSS 2.0 (and RSS 1.0), Atom and JSON Feed write them, into one shape:
-// { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
-// `icon` is the address of the picture the feed names for itself, if it names one, and `ttl` how long it may be kept, if it says.
+// Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
+// { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.
+// `icon` is the image URL the feed names for itself, `ttl` (ms) the cache lifetime it declares; both are optional.
 
 export type Item = { key: string; title: string; author: string | null; date: string | null; link: string | null; external?: string; html: string | null; text: string; plain?: string; alt?: string }
 
 export type Feed = { title: string; siteUrl: string | null; icon: string | null; ttl?: number; items: Item[] }
-// What fast-xml-parser or JSON.parse makes of a feed, which is whatever the feed wrote.
+// The output of fast-xml-parser or JSON.parse: untyped, since it is whatever the feed contains.
 export type Parsed = any
 
 const options = {
@@ -23,20 +23,18 @@ const options = {
   parseAttributeValue: false,
   trimValues: true,
   htmlEntities: true,
-  // Items and links come one or many; always as a list, so one reads like many.
+  // These elements may occur once or many times; always parse them as arrays.
   isArray: (name: string) => ['item', 'entry', 'link', 'category', 'outline', 'enclosure'].includes(name),
 }
 const parser = new XMLParser(options)
-// What feeds say in words is kept as written, rather than taken apart where it holds markup, escaped or not: Atom's XHTML,
-// and HTML that a feed writes into its title or description without escaping it (see `said`).
+// Text elements are kept raw instead of parsed into nodes, because they may contain markup, escaped or not: Atom's
+// XHTML, and HTML that a feed writes unescaped into its title or description (see `feedText`).
 const feedParser = new XMLParser({
   ...options,
   stopNodes: ['title', 'description', 'content:encoded', 'content', 'summary', 'itunes:summary', 'dc:title', 'dc:description'].map((name) => `*.${name}`),
 })
 
-/**
- * The feed in `body`, which came from `url`, or null when it is no feed: a web page, say, which may name its feeds (see `feedLinks`).
- */
+/** Parses the feed in `body`, fetched from `url`; null when it is not a feed (a web page, say; see `feedLinks`). */
 export function readFeed(body: string, url: string): Feed | null {
   const feed = readAny(body, url)
   return feed && { ...feed, items: distinct(feed.items) }
@@ -62,7 +60,7 @@ function readAny(body: string, url: string): Feed | null {
   return null
 }
 
-// The namespaces of RSS 1.0, RSS 2.0, RSS 0.9 and Atom 1.0 and 0.3, which a feed may give a prefix to and write every element with.
+// Namespaces of RSS 1.0, 2.0 and 0.9 and Atom 1.0 and 0.3, any of which a feed may bind to a prefix used on every element.
 const FEED_NAMESPACES = [
   'http://purl.org/rss/1.0/',
   'http://backend.userland.com/rss2',
@@ -73,8 +71,8 @@ const FEED_NAMESPACES = [
 ]
 
 /**
- * A feed that writes its own elements with a prefix, as <rss:item> or <a:feed>, written without it, as feeds mostly are.
- * The modules' elements keep theirs, so that <dc:title> stays apart from <title>.
+ * Strips the prefix from feed elements written with one (<rss:item>, <a:feed>). Extension modules keep theirs, so
+ * <dc:title> stays distinct from <title>.
  */
 function unprefixed(text: string) {
   const prefixes = [...text.slice(0, 4096).matchAll(/\sxmlns:([\w.-]+)\s*=\s*["']([^"']+)["']/g)].filter(([, , ns]) => FEED_NAMESPACES.includes(ns.trim())).map(([, prefix]) => prefix)
@@ -83,8 +81,8 @@ function unprefixed(text: string) {
 }
 
 /**
- * A feed cut off before its end, as one fetched while it was written may be, made whole: without the tag it was cut off
- * in, and the item it was cut off in, which comes whole the next time; with the elements still open closed.
+ * Repairs a truncated feed (one fetched mid-write): drops the tag and the item it was cut off in, which arrive whole next
+ * time, and closes the elements still open.
  */
 function mended(text: string) {
   const open = (upTo: string) => {
@@ -104,46 +102,46 @@ function mended(text: string) {
 }
 
 /**
- * Items a feed gives the same ID, as some give every item, told apart: the first keeps it, so that one kept before is
- * still known, and each after it is known by its link as well, or by its place where it has none. Each says the ID it was
- * given (`plain`) and the key by its link (`alt`), for `save` to give the plain one to whichever of them kept it before, as
- * a new item that comes first in the feed does not take it from that one.
+ * Makes keys unique for items that share an ID (some feeds give every item the same one). The first keeps the ID, so an
+ * item stored earlier is still recognized; later ones are keyed by a hash of ID and link (or position, without a link).
+ * Duplicates carry the original ID (`plain`) and the hashed key (`alt`) so `save` can give the plain key to whichever
+ * one was stored before, and a new item at the top of the feed does not take it over.
  */
 function distinct(items: Item[]): Item[] {
   const total: Map<string, number> = new Map()
   for (const item of items) total.set(item.key, (total.get(item.key) ?? 0) + 1)
   const seen: Map<string, number> = new Map()
-  const by = (item: Item, n: number) => createHash('sha256').update(`${item.key}\n${item.link ?? n}`).digest('hex').slice(0, 32)
+  const linkKey = (item: Item, n: number) => createHash('sha256').update(`${item.key}\n${item.link ?? n}`).digest('hex').slice(0, 32)
   return items.map((item) => {
     const n = seen.get(item.key) ?? 0
     seen.set(item.key, n + 1)
     if (total.get(item.key) === 1) return item
-    const alt = by(item, n)
+    const alt = linkKey(item, n)
     return { ...item, key: n === 0 ? item.key : alt, plain: item.key, alt }
   })
 }
 
 function readRss(channel: Parsed, items: Parsed[], url: string): Feed {
-  // The link is the one with a web address as its text, not an Atom link element, which has lost its prefix (see `unprefixed`).
+  // The page link is the one whose text is a URL, not an Atom link element that lost its prefix (see `unprefixed`).
   const pageLink = (links: Parsed[] | undefined) => textOf(links?.find((l) => typeof l !== 'object' || (l['#text'] && !l['@rel'])))
   const siteUrl = absolute(pageLink(channel.link), url)
   const ttl = Number(textOf(channel.ttl))
   return {
-    title: clean(said(channel.title)) || hostOf(siteUrl ?? url),
+    title: clean(feedText(channel.title)) || hostOf(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(channel.image?.url), url),
-    // How long the feed may be kept before it is fetched again, as RSS's <ttl> says it in minutes.
+    // RSS <ttl> is in minutes.
     ...(ttl > 0 && { ttl: ttl * 60_000 }),
-    // An empty <item/> comes as '', which says nothing and is left out.
+    // An empty <item/> parses as '' and is skipped.
     items: items.filter((item) => item && typeof item === 'object').map((item) => {
-      // A guid is the item's page unless it says it is no permalink, as RSS has it; a guid that is no web address is none.
+      // A guid is the item's page unless isPermaLink="false"; a guid that is not an http(s) URL is never a link.
       const guid = [item.guid].flat()[0]
       const permalink = String(guid?.['@isPermaLink'] ?? 'true').toLowerCase() !== 'false' && /^https?:\/\//i.test(textOf(guid).trim()) ? textOf(guid) : ''
       const link = absolute(pageLink(item.link) || permalink, siteUrl ?? url)
-      const summary = textFromHtml(said(item['itunes:summary']))
-      const html = said(item['content:encoded']) || said(item.description) || said(item['dc:description']) || (summary && plainHtml(summary)) || media(item, link)
-      const title = clean(said(item.title) || said(item['dc:title']))
-      // Of Dublin Core's dates, when it came out before when it last changed, as RSS's own is.
+      const summary = textFromHtml(feedText(item['itunes:summary']))
+      const html = feedText(item['content:encoded']) || feedText(item.description) || feedText(item['dc:description']) || (summary && plainHtml(summary)) || media(item, link)
+      const title = clean(feedText(item.title) || feedText(item['dc:title']))
+      // Of Dublin Core's dates, prefer when it came out over when it last changed, like pubDate.
       const date = when(['pubDate', 'dc:date', 'dcterms:issued', 'dcterms:created', 'dcterms:modified'].map((name) => textOf(item[name])).find(Boolean))
       const author = clean(textOf(item['dc:creator']) || textOf(item.author) || textOf(item['itunes:author']))
       const enclosures = (item.enclosure ?? [] as Parsed[]).map((e: Parsed) => ({ url: absolute(e['@url'], siteUrl ?? url), type: e['@type'] }))
@@ -155,7 +153,7 @@ function readRss(channel: Parsed, items: Parsed[], url: string): Feed {
 function readAtom(feed: Parsed, url: string): Feed {
   const siteUrl = absolute(linkOf(feed.link), url)
   const name = (who: Parsed) => clean(textOf([who].flat()[0]?.name))
-  // Where xml:base is given, relative addresses are relative to it, on the feed, its entry and the content in turn.
+  // xml:base, when present, resolves relative URLs; it can be set on the feed, the entry and the content, each nested in the last.
   const feedBase = absolute(feed['@xml:base'], url)
   return {
     title: clean(atomText(feed.title)) || hostOf(siteUrl ?? url),
@@ -163,9 +161,9 @@ function readAtom(feed: Parsed, url: string): Feed {
     icon: absolute(textOf(feed.icon) || textOf(feed.logo), url),
     items: (feed.entry ?? [] as Parsed[]).filter((e: Parsed) => e && typeof e === 'object').map((e: Parsed) => {
       const alternate = absolute(linkOf(e.link), siteUrl ?? url)
-      // A post about a page elsewhere, as Daring Fireball's linked ones are, has that page as its alternate link and
-      // itself as a related one on its own site: the item is the post, and links to the page. An alternate link on the
-      // site is the post already, and what it relates, as the VS Code blog's social image, is no other post.
+      // A post about a page elsewhere (Daring Fireball's linked posts) has that page as its alternate link and itself
+      // as a related link on its own site: the item is the post, which links to the page. An alternate link on the
+      // site is already the post, and a related link there (the VS Code blog's social image) is not another post.
       const own = onSite(alternate, siteUrl ?? url) ? null : absolute(e.link?.find((l: Parsed) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
       const link = own && own !== alternate ? own : alternate
       const content = e.content ? 'content' : 'summary'
@@ -177,7 +175,7 @@ function readAtom(feed: Parsed, url: string): Feed {
         id: textOf(e.id) || link,
         title: clean(atomText(e.title)),
         author: name(e.author) || name(feed.author),
-        // Atom 0.3 says issued and modified for published and updated.
+        // Atom 0.3 calls published and updated issued and modified.
         date: when(['published', 'updated', 'issued', 'created', 'modified'].map((name) => textOf(e[name])).find(Boolean)),
         link,
         html: atomHtml(e.content) || atomHtml(e.summary) || media(e, link),
@@ -223,26 +221,26 @@ function readJsonFeed(text: string, url: string): Feed | null {
 }
 
 /**
- * An item in the one shape: keyed by its ID, else by its link, else by what it says, which is the same each time it is read.
- * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`. What it
- * says has its addresses made absolute against `base`, and the episode or video it carries, of `enclosures`, after it.
+ * Builds an Item. The key is the ID, else the link, else a hash of title and text, so it is stable across reads.
+ * `external` is the page elsewhere a post is about, next to the post's own page in `link`. Relative URLs in the content
+ * are made absolute against `base`, and players for the `enclosures` (episodes, videos) are appended.
  */
-function entry({ id, title, author, date, link, external: given, html: said, base, enclosures = [] }: { id?: string | null; title: string; author?: string | null; date: string | null; link: string | null; external?: string | null; html?: string; base?: string; enclosures?: { url: string | null; type?: string }[] }): Item {
-  const html = linked(absoluteIn(said ?? '', base)) + enclosures.map((e) => player(e, said ?? '')).join('')
+function entry({ id, title, author, date, link, external: given, html: content, base, enclosures = [] }: { id?: string | null; title: string; author?: string | null; date: string | null; link: string | null; external?: string | null; html?: string; base?: string; enclosures?: { url: string | null; type?: string }[] }): Item {
+  const html = linked(absoluteIn(content ?? '', base)) + enclosures.map((e) => player(e, content ?? '')).join('')
   const text = textFromHtml(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
   const external = given ?? headline(html, title, link)
-  // Known by the link it came with, as it was before links were kept without what they carry for tracking.
+  // Keys use the link as it came, from before links were stripped of tracking parameters.
   return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: untracked(link) ?? null, ...(external && { external: untracked(external) }), html: html || null, text }
 }
 
 /**
- * The article an item's headline links to, on another site than the item's own page, as Techmeme's items have it: a
- * link whose words are the item's title, or the title without the source in brackets after it. Else nothing.
+ * The article an item's headline links to when it is on another site than the item's page (Techmeme's items): a link
+ * whose text is the item's title, or the title without a trailing "(source)". Null otherwise.
  */
 function headline(html: string, title: string, link: string | null) {
   if (!html || !title || !link) return null
-  // Its quotes may be curly in one and straight in the other, as Techmeme's are.
+  // Quotes may be curly in one and straight in the other (Techmeme).
   const plain = (text: string) => text.replace(/[“”„]/g, '"').replace(/[‘’]/g, "'")
   const titles = [title, title.replace(/\s*\([^()]*\)$/, '')].map(plain)
   for (const [, double, single, words] of html.matchAll(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi)) {
@@ -253,8 +251,8 @@ function headline(html: string, title: string, link: string | null) {
 }
 
 /**
- * The feeds a web page names in its head, as <link rel="alternate" type="application/rss+xml" href="…">, with their titles.
- * A page that names none may still have one at a usual place, which `subscribe` tries itself.
+ * The feeds a page advertises in its head as <link rel="alternate" type="application/rss+xml" href="…">, with titles.
+ * `subscribe` separately tries common paths for pages that advertise none.
  */
 export function feedLinks(html: string, url: string) {
   const found: { url: string; title: string }[] = []
@@ -268,8 +266,8 @@ export function feedLinks(html: string, url: string) {
 }
 
 /**
- * The icons a web page names in its head, the likeliest to look good small first: the one for the home screen,
- * then the others, the largest first; and after them /favicon.ico, where browsers look when a page names none.
+ * The icons a page names in its head, best candidates first: apple-touch-icon, then other icons by size descending, then
+ * /favicon.ico, where browsers look when a page names none.
  */
 export function iconLinks(html: string, url: string) {
   const found = []
@@ -285,10 +283,10 @@ export function iconLinks(html: string, url: string) {
   return [...new Set([...listed, ...(fallback ? [fallback] : [])])]
 }
 
-/** The feeds an OPML file lists, from every level of its folders: [{ url, title, folder }], each address once. */
+/** The feeds an OPML file lists at any depth: [{ url, title, folder }], each URL once. */
 export const readOpml = (text: string) => parseOpml(text).feeds
 
-/** The names of the folders an OPML file has at its top, those with no feed in them too. */
+/** The top-level folder names in an OPML file, including folders without feeds. */
 export const opmlFolders = (text: string) => parseOpml(text).folders
 
 function parseOpml(text: string) {
@@ -300,20 +298,20 @@ function parseOpml(text: string) {
   }
   if (!doc.opml?.body) throw new Error(t('That is not an OPML file.'))
   const found: Map<string, { url: string; title: string; folder: string | null }> = new Map()
-  // Titles here are plain text, not HTML as in some feeds.
-  const titleOf = (o: Parsed) => String(o['@title'] ?? o['@text'] ?? '').replace(/\s+/g, ' ').trim()
-  // An outline without a feed is a folder; one in another is in the outermost, as feed readers keep one level of them.
+  // OPML titles are plain text, unlike the HTML some feeds use.
+  const titleOf = (outline: Parsed) => String(outline['@title'] ?? outline['@text'] ?? '').replace(/\s+/g, ' ').trim()
+  // An outline without a feed URL is a folder; nested folders flatten into the outermost, since only one level is kept.
   const folders: Set<string> = new Set()
   const walk = (outlines: Parsed[] = [], folder: string | null = null) => {
-    for (const o of outlines) {
-      // An outline that names a feed is one, even where its address can't be followed: it is left as written, for
-      // following it to say why not, rather than taken for a folder.
-      const given = String(o['@xmlUrl'] ?? o['@xmlurl'] ?? '').trim()
+    for (const outline of outlines) {
+      // An outline with an xmlUrl is a feed even when the URL can't be followed: it stays as written so that
+      // subscribing reports the error, instead of being mistaken for a folder.
+      const given = String(outline['@xmlUrl'] ?? outline['@xmlurl'] ?? '').trim()
       const url = given ? (absolute(given.replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')) ?? given) : null
-      if (url && !found.has(url)) found.set(url, { url, title: titleOf(o), folder })
-      const name = url ? null : titleOf(o) || null
-      if (!folder && name && !o['@type']) folders.add(name)
-      walk(o.outline, folder ?? name)
+      if (url && !found.has(url)) found.set(url, { url, title: titleOf(outline), folder })
+      const name = url ? null : titleOf(outline) || null
+      if (!folder && name && !outline['@type']) folders.add(name)
+      walk(outline.outline, folder ?? name)
     }
   }
   walk(doc.opml.body.outline)
@@ -321,8 +319,8 @@ function parseOpml(text: string) {
 }
 
 /**
- * OPML of `feeds`, [{ url, title, siteUrl, folder }], as other feed readers import it: each folder an outline around its
- * feeds, and each of `folders` with none an empty one.
+ * OPML for `feeds`, with each folder an outline around its feeds; each of `folders` that has no feed becomes an empty
+ * outline.
  */
 export type Listed = { url: string; title: string; siteUrl?: string | null; folder?: string | null }
 export function toOpml(feeds: Listed[], now: Date = new Date(), folders: string[] = []) {
@@ -348,9 +346,7 @@ export function toOpml(feeds: Listed[], now: Date = new Date(), folders: string[
   ].join('\n')
 }
 
-/**
- * The <link> tags of a page, each as a function that reads one of its attributes by name.
- */
+/** Yields each <link> tag of a page as a function that reads an attribute by name. */
 function* linkTags(html: string): Generator<(name: string) => string | undefined> {
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
     yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
@@ -358,12 +354,11 @@ function* linkTags(html: string): Generator<(name: string) => string | undefined
 }
 
 /**
- * The article a web page at `url` carries, without its site's menus, sidebars and footer, as { html, text }; or null when
- * there is none to find. Its links and images point where they did on the page.
+ * Extracts the article from the page at `url` without menus, sidebars and footer, as { html, text, title }; null when
+ * there is none. Links and images are made absolute.
  */
 export function readArticle(page: string, url: string) {
-  // A page with too little to read, as Daring Fireball's linked posts are, has no article: what Readability gives for it
-  // is the whole page, its menus and all.
+  // A page with too little to read (Daring Fireball's linked posts) has no article; Readability would return the whole page.
   if (!readable(page)) return null
   const { document } = parseHTML(page)
   const article = new Readability(document).parse()
@@ -378,7 +373,7 @@ export function readArticle(page: string, url: string) {
   }
   for (const [selector, name] of [['a[href]', 'href'], ['img[src]', 'src'], ['source[src]', 'src'], ['video[poster]', 'poster']]) {
     for (const element of content.querySelectorAll(selector)) {
-      // The selector found it by this attribute.
+      // The selector matched on this attribute, so it exists.
       const value = (element.getAttribute(name) as string)
       if (name !== 'href' || !value.startsWith('#')) element.setAttribute(name, absolute(value))
     }
@@ -391,28 +386,26 @@ export function readArticle(page: string, url: string) {
   return text ? { html, text, title: article.title ?? '' } : null
 }
 
-/** Whether a page, or what it holds, has enough to read to have an article, as Readability judges it. */
+/** Whether a page or HTML fragment has enough text to contain an article, per Readability's isProbablyReaderable. */
 export const readable = (html: string) => isProbablyReaderable(parseHTML(/<body\b/i.test(html) ? html : `<html><body>${html}</body></html>`).document)
 
 /**
- * Whether an article found on a page is the item's, rather than what else the page has: most of the words the feed sent
- * for it are in the article. A page that gathers news from elsewhere, as Techmeme's do, holds the item in a line or two,
- * and what reads as the article there is a list of something else. When the feed sent no more than a few words, such as
- * "Comments", it is the item's title that the page's title or its article has to say.
+ * Whether an article extracted from a page is the item's own: at least half of the words the feed sent are in the
+ * article. A news aggregator page (Techmeme) holds the item in a line or two, and the extracted "article" is a list of
+ * other things. When the feed sent only a few words, such as "Comments", the item's title must appear in the page's
+ * title or article instead.
  */
 export function isAbout(article: { title: string; text: string }, { title, text }: { title: string; text: string }) {
   const words = (value: string) => [...new Set(value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
-  const said = words(text)
-  const byTitle = said.length < FEW
-  const expected = (byTitle ? words(title) : said).slice(0, 60)
+  const feedWords = words(text)
+  const byTitle = feedWords.length < FEW
+  const expected = (byTitle ? words(title) : feedWords).slice(0, 60)
   const found = new Set(words(byTitle ? `${article.title}\n${article.text}` : article.text))
   return expected.filter((w) => found.has(w)).length >= expected.length / 2
 }
 const FEW = 8
 
-/**
- * Plain text of HTML: what a preview and search read.
- */
+/** Plain text of HTML, used for previews and search. */
 export function textFromHtml(html: string) {
   return decode(
     html
@@ -435,25 +428,23 @@ function decode(text: string) {
   })
 }
 
-// The names HTML has for characters beyond ENTITIES, as &eacute; and &euro;, which a parser of HTML knows; each once.
-const named: Map<string, string | null> = new Map()
+// Resolves entity names beyond ENTITIES (&eacute;, &euro;) with the HTML parser, cached per name.
+const entityCache: Map<string, string | null> = new Map()
 function entity(name: string) {
-  if (!named.has(name)) {
-    const said = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
-    named.set(name, said && said !== `&${name};` ? said : null)
+  if (!entityCache.has(name)) {
+    const resolved = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
+    entityCache.set(name, resolved && resolved !== `&${name};` ? resolved : null)
   }
-  return named.get(name)
+  return entityCache.get(name)
 }
 
-/** A title, which some feeds give as HTML, as one line of text. */
+/** A title (some feeds give HTML) as one line of plain text. */
 const clean = (text: unknown) => (text ? textFromHtml(String(text).replace(NOT_A_TAG, '&lt;')).replace(/\s+/g, ' ').trim() : '')
-// A < that starts no HTML tag, comment or closing tag is a character of the title, as in Vec<T> or 5 < 6.
+// A < that starts no HTML tag, comment or closing tag is a literal character of the title, as in Vec<T> or 5 < 6.
 const TAGS = 'a|abbr|b|big|blockquote|br|cite|code|del|div|dfn|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|samp|small|span|strike|strong|sub|sup|table|tbody|td|th|thead|tr|tt|u|ul|var|wbr'
 const NOT_A_TAG = new RegExp(`<(?!/?(?:${TAGS})(?=[\\s/>])|!--|!\\[CDATA\\[)`, 'gi')
 
-/**
- * The text of an element, whether the parser made a string of it or an object with attributes.
- */
+/** The text of an element, whether the parser produced a string or an object with attributes. */
 function textOf(value: Parsed): string {
   if (value == null) return ''
   if (Array.isArray(value)) return textOf(value[0])
@@ -462,11 +453,11 @@ function textOf(value: Parsed): string {
 }
 
 /**
- * What an element kept as written says (see `feedParser`): its text, or the HTML it holds, escaped, in CDATA or
- * written into it as it is, as HTML. Where it holds markup of its own, the markup is the HTML, with its escapes; else its
- * escapes are undone, as for any text.
+ * The text or HTML of a raw element (see `feedParser`), whether the HTML is escaped, in CDATA or written in directly.
+ * When the element contains real markup, that markup is the HTML and is returned with its escapes intact; otherwise
+ * entities are decoded as for plain text.
  */
-function said(value: Parsed) {
+function feedText(value: Parsed) {
   const raw = textOf(value).trim()
   const cdata = /<!\[CDATA\[([\s\S]*?)\]\]>/g
   if (/<[a-z!/]/i.test(raw.replace(cdata, ''))) return raw.replace(cdata, '$1')
@@ -476,13 +467,10 @@ function said(value: Parsed) {
     .join('')
 }
 
-/** Atom's XHTML as HTML: as it is written, without the div Atom puts around it. */
+/** Atom's XHTML content as HTML, without the wrapping div Atom requires. */
 const xhtmlOf = (value: Parsed) => textOf(value).replace(/^\s*<(?:[\w-]+:)?div\b[^>]*>([\s\S]*)<\/(?:[\w-]+:)?div>\s*$/, '$1').trim()
 
-/**
- * What an Atom text is: XHTML, as Atom 0.3 names it too; HTML, as Atom 0.3 names it too, or as plain text with markup
- * written into it is; or plain text.
- */
+/** The kind of an Atom text construct: 'xhtml', 'html' (also plain text with markup in it) or 'text'. Accepts Atom 0.3's MIME-style types. */
 function atomType(value: Parsed) {
   const type = (typeof value === 'object' ? value?.['@type'] : null)?.toLowerCase()
   if (type === 'xhtml' || type === 'application/xhtml+xml') return 'xhtml'
@@ -490,19 +478,17 @@ function atomType(value: Parsed) {
   return /<[a-z]/i.test(textOf(value).replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')) ? 'html' : 'text'
 }
 
-/**
- * Atom's text as HTML: HTML as it is, XHTML without its div, and plain text escaped.
- */
+/** An Atom text construct as HTML: HTML as is, XHTML without its div, plain text escaped. */
 function atomHtml(value: Parsed) {
   if (value == null) return ''
   const type = atomType(value)
   if (type === 'xhtml') return xhtmlOf(value)
-  return type === 'html' ? said(value) : escape(said(value)).replace(/\n/g, '<br>')
+  return type === 'html' ? feedText(value) : escape(feedText(value)).replace(/\n/g, '<br>')
 }
 
 /**
- * What an item of Media RSS says, as YouTube's say all they do: its picture, leading to its page, and its description.
- * Of an item, or of the group it gives them in.
+ * Content for an item that has only Media RSS elements (as YouTube's feeds do): its thumbnail linked to the page, then
+ * its description. Reads the item or its media:group.
  */
 function media(item: Parsed, link: string | null) {
   const group = [item['media:group']].flat()[0] ?? item
@@ -513,9 +499,7 @@ function media(item: Parsed, link: string | null) {
   return (image && `<p>${link ? `<a href="${escape(link)}">${image}</a>` : image}</p>`) + description
 }
 
-/**
- * An episode or a video a feed sends with an item, to play there; a picture to see. Nothing for one it shows already.
- */
+/** An audio, video or image tag for an enclosure, or '' when the item's HTML already contains its URL. */
 function player({ url, type = '' }: { url: string | null; type?: string }, html: string) {
   if (!url || html.includes(url)) return ''
   const src = escape(url)
@@ -526,8 +510,8 @@ function player({ url, type = '' }: { url: string | null; type?: string }, html:
 }
 
 /**
- * HTML with the web addresses its text says links, as Bite Code's notes give them, without a link around them. One
- * within a link already stays as it is, and so does what a script, a style or a field holds.
+ * Links bare URLs in the HTML's text (Bite Code's notes contain them unlinked). URLs already inside a link, script,
+ * style or textarea are left alone.
  */
 function linked(html: string) {
   if (!/https?:\/\//i.test(html)) return html
@@ -542,7 +526,7 @@ function linked(html: string) {
   })
 }
 
-/** Plain text as HTML: its paragraphs, and its lines within them. */
+/** Plain text as HTML: blank-line-separated paragraphs, with <br> for line breaks inside them. */
 const plainHtml = (text: string) =>
   text
     .trim()
@@ -552,9 +536,8 @@ const plainHtml = (text: string) =>
     .join('')
 
 /**
- * HTML with the relative addresses of its links, pictures and media made absolute against `base`, as they are on the
- * page it came from, and its links without what they carry for tracking. A link within it, such as to a footnote, stays
- * as it is, and so does one with a scheme of its own.
+ * Makes relative URLs of links, images and media absolute against `base` and strips tracking parameters from links.
+ * Fragment links (footnotes) and URLs with their own scheme are left as they are.
  */
 function absoluteIn(html: string, base?: string) {
   if (!base || !/\s(?:href|src|srcset|poster)\s*=/i.test(html)) return html
@@ -567,7 +550,7 @@ function absoluteIn(html: string, base?: string) {
       return value
     }
   }
-  // An address in HTML has its & as &amp;, which the query is read without.
+  // URLs in HTML write & as &amp;, so unescape before reading the query and re-escape afterwards.
   const link = (value: string) => {
     const resolved = resolve(value)
     const plain = resolved.replace(/&amp;/g, '&')
@@ -586,18 +569,18 @@ function absoluteIn(html: string, base?: string) {
 }
 
 /**
- * The pictures a srcset offers, each as [its address, as `resolve` makes it, what follows it (" 2x"), the space before
- * it], read as browsers read one: an address runs to the next space, commas and all, as Substack's have them, and only
- * a comma after it, or after what follows it, begins the next.
+ * Parses a srcset into [URL passed through `resolve`, descriptor (" 2x"), leading whitespace] entries. Like browsers, a
+ * URL runs to the next whitespace, commas included (Substack's do), and only a comma after the URL or after its
+ * descriptor starts the next entry.
  */
 function srcset(value: string, resolve: (address: string) => string) {
   const pictures: [ string, string, string ][] = []
   let rest = value
   while (rest) {
-    // Both match anything, the empty string too.
+    // The pattern matches any string, including the empty one.
     const [, before, word] = (rest.match(/^,*(\s*),*(\S*)/) as RegExpMatchArray)
     if (!word) break
-    // An address that ends in commas ends there, with nothing after it; else what follows it runs to the next comma.
+    // A URL ending in commas has no descriptor; otherwise the descriptor runs to the next comma.
     const address = word.replace(/,+$/, '')
     rest = rest.slice(rest.indexOf(word) + word.length)
     const size = address === word ? (rest.match(/^[^,]*/) as RegExpMatchArray)[0] : ''
@@ -607,10 +590,7 @@ function srcset(value: string, resolve: (address: string) => string) {
   return pictures
 }
 
-/**
- * An address without the parameters that only say where a click came from, for the sites' and advertisers' statistics:
- * utm_source and the like, Facebook's fbclid, Google's gclid. The rest of it stays exactly as it was.
- */
+/** Removes tracking parameters (utm_*, fbclid, gclid and the like) from a URL; the rest is left exactly as it was. */
 function untracked<T extends string | null | undefined>(url: T): T | string {
   const [, before, query, hash = ''] = url?.match(/^([^?#]*)\?([^#]*)(#.*)?$/) ?? []
   if (query === undefined) return url
@@ -620,16 +600,14 @@ function untracked<T extends string | null | undefined>(url: T): T | string {
   return before + (kept.some(Boolean) ? `?${kept.join('&')}` : '') + hash
 }
 const TRACKING = /^(?:utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|ysclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|oly_anon_id|oly_enc_id|vero_id|rb_clickid)$/i
-/** An Atom title as HTML, for `clean` to read as one line: as `atomHtml`, without breaking its lines. */
+/** An Atom title as HTML for `clean`; like `atomHtml` but keeps line breaks as they are. */
 const atomText = (value: Parsed) => {
   const type = atomType(value)
   if (type === 'xhtml') return xhtmlOf(value)
-  return type === 'html' ? said(value) : escape(said(value))
+  return type === 'html' ? feedText(value) : escape(feedText(value))
 }
 
-/**
- * The page an Atom feed or entry links to: its alternate link, a page rather than a copy as JSON or other data, or a link without a rel.
- */
+/** The page an Atom feed or entry links to: its alternate link (preferring HTML over JSON or other data), else a link without a rel. */
 function linkOf(links: Parsed[] = []): string | null {
   const alternates = links.filter((l) => l['@rel'] === 'alternate')
   const link = alternates.find((l) => !l['@type'] || /html/i.test(l['@type'])) ?? alternates[0] ?? links.find((l) => !l['@rel'])
@@ -646,9 +624,7 @@ function absolute(href: unknown, base?: string) {
   }
 }
 
-/**
- * Whether `href` is on the site at `site`, or a subdomain of it, as feeds.example is of example.org's.
- */
+/** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
 function onSite(href: string | null, site: string) {
   try {
     const host = (url: string) => new URL(url, site).hostname.replace(/^www\./, '')
@@ -668,9 +644,9 @@ function hostOf(url: string) {
 }
 
 /**
- * A date as ISO, or null when the feed gives none that can be read: as RSS writes them (RFC 822), in English or another
- * language and with a time zone's abbreviation, or as Atom does (ISO 8601). One without a zone is UTC, wherever this Mac
- * is. A date before feeds were written, or over a year ahead, is a number misread, and none.
+ * Parses a feed date to ISO; null when unreadable. Accepts RFC 822 as RSS writes it (month names in English or other
+ * languages, zone abbreviations) and ISO 8601 as Atom does. A date without a zone is UTC. Dates before 1990 or more than
+ * a year ahead are treated as misparsed numbers and dropped.
  */
 function when(text: string | undefined) {
   const value = text?.trim() ?? ''
@@ -686,12 +662,10 @@ function isoTime([, year, month, day, hour = '00', minute = '00', second = '00',
   return Date.parse(`${year}-${month}-${day}T${hour.padStart(2, '0')}:${minute}:${second}${fraction.replace(',', '.')}${offset}`)
 }
 
-/**
- * An RFC 822 date as Date reads it: its weekday left out, its month in English, its zone as an offset, UTC where it names none.
- */
+/** Rewrites an RFC 822 date into a form Date parses: no weekday, English month, numeric zone offset (UTC when absent). */
 function rfc822(value: string) {
   const words = value
-    // A comment, as "(EST)" after an offset, says nothing more; UTC+2 and GMT+0200 are offsets.
+    // A parenthesized comment such as "(EST)" after an offset adds nothing; UTC+2 and GMT+0200 are numeric offsets.
     .replace(/\s*\([^)]*\)/g, '')
     .replace(/\b(?:UTC|GMT|UT)\s*([+-])(\d{1,2})(?::?(\d{2}))?\b/i, (_, sign, h, m = '00') => `${sign}${h.padStart(2, '0')}${m}`)
     .replace(/^[\p{L}.]+,\s*/u, '')
@@ -704,11 +678,11 @@ function rfc822(value: string) {
     .replace(/\s+/g, ' ')
     .trim()
   const zoned = /(?:[+-]\d{2}:?\d{2}|\b(?:UT|UTC|GMT|Z))$/i.test(words) ? words : `${words} +0000`
-  // A day without a time begins at midnight, which Date reads only when it is written.
+  // Date needs an explicit time, so a day without one gets midnight.
   return /\d:\d/.test(zoned) ? zoned : zoned.replace(/ (\S+)$/, ' 00:00 $1')
 }
 
-/** The months' names and their abbreviations in the languages feeds are written in, by the English Date reads. */
+/** Month names and abbreviations in the languages feeds are written in, mapped to the English abbreviation Date reads. */
 const MONTHS = Object.fromEntries(
   [
     ['jan', 'january', 'januar', 'janv', 'janvier', 'ene', 'enero', 'gen', 'gennaio', 'januari'],
@@ -726,9 +700,7 @@ const MONTHS = Object.fromEntries(
   ].flatMap((names, i) => names.map((name) => [name, ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]])),
 )
 
-/**
- * Time zones' abbreviations as offsets, the German ones among them; IST, which is India's or Ireland's, is left out.
- */
+/** Time zone abbreviations as offsets, German ones included. IST is omitted because it means India's or Ireland's. */
 const ZONES: Record<string, string> = {
   ...Object.fromEntries(['UT', 'UTC', 'GMT', 'Z', 'WET'].map((zone) => [zone, '+0000'])),
   ...Object.fromEntries(['WEST', 'BST', 'CET', 'MET', 'MEZ'].map((zone) => [zone, '+0100'])),

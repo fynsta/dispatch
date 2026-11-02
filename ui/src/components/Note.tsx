@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react'
 
-/** The colour a note's tile and label take: an invitation's or an answer's, what went wrong, or neither. */
 export type Tone = 'accent' | 'danger' | 'muted'
 
 /**
- * A card above a message, and the head of an event: a tile in its colour, a label that says what kind it is, its title,
- * a line or two in one size (`children`, each a `note-line`), what can be done at the right, under them when narrow,
- * and `below` them, what it opens.
+ * A card above a message, also the head of an event: tile, kind label, title, `children` (each a `note-line`),
+ * `actions` at the right (under the text when narrow) and `below` for what it expands.
  */
 export function Note({
   className,
@@ -29,7 +27,7 @@ export function Note({
   actions?: ReactNode
   below?: ReactNode
   role?: string
-  /** What it is called to a screen reader, when its label and title don't say it. */
+  /** Accessible name, for when label and title don't say it. */
   name?: string
 }) {
   return (

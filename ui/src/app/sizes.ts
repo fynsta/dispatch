@@ -1,8 +1,6 @@
 import type { Sizes } from '../api'
 
-// The panels' sizes, which App measures the window by and lays it out with.
-
-/** Each panel's standard size, and the least and most it can be dragged to, in pixels. */
+/** Per panel: default, minimum and maximum width (height for listHeight) in pixels. */
 export const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> = {
   sidebar: [232, 180, 400],
   list: [380, 280, 640],
@@ -12,22 +10,21 @@ export const SIZES: Record<keyof Sizes, [standard: number, min: number, max: num
   event: [340, 280, 560],
   tasks: [420, 280, 640],
 }
-// The least the calendar keeps beside an event opened in it.
+// Minimum width the calendar keeps beside an open event.
 export const CALENDAR_WIDTH = 480
-// The least a task's detail keeps beside the list in Tasks.
+// Minimum width a task's detail keeps beside the Tasks list.
 export const TASK_DETAIL_WIDTH = 320
-// The narrowest a conversation gets with the person panel or the day beside it, and with the list on its left; the
-// lowest it gets under the list. With less room, the panel shows over it, and mail opens in the list's place.
+// Minimum conversation width next to the person panel or day, next to the list, and minimum height below the list.
+// With less room the panel overlays the conversation and mail opens in the list's place.
 export const READER_WIDTH = 640
 export const READER_BESIDE_LIST = 520
 export const READER_BELOW_LIST = 300
-// The person panel dragged this much narrower than it goes hides, as with I; dragged back before letting go, it stays.
+// Dragging the person panel to this width or narrower hides it (like I); dragging back before release keeps it.
 export const PERSON_HIDE = 160
-// The sidebar dragged this narrow hides, as ⌃⌘S does, leaving the rail; the day this narrow closes.
+// Dragging the sidebar this narrow hides it (like ⌃⌘S), leaving the rail; the day closes at DAY_HIDE.
 export const SIDEBAR_HIDE = 120
 export const DAY_HIDE = 160
-// The list beside an open conversation dragged this narrow (or low) gives it its place, as with the reading pane off.
+// Dragging the list beside an open conversation this narrow (or low) hides it, like turning the reading pane off.
 export const LIST_HIDE = 160
 export const LIST_HEIGHT_HIDE = 70
-/** At least `min`, at most `max`. */
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))

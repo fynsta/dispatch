@@ -8,13 +8,10 @@ import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { composingKey, shown as keyShown } from '../keys'
 
-/** What Edit contact changes of a saved contact: their name, organisation, title, addresses, the main one first, and details. */
+/** The editable fields of a saved contact; `addresses` has the main address first. */
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; details: ContactDetails }
 
-/**
- * Edit contact, in the person panel: the saved contact's name, organisation, title, addresses and what it holds besides,
- * written back where it is kept. ⌘↵ saves, Esc leaves it as it was. What went wrong saving shows under the fields.
- */
+/** Edit contact form in the person panel; changes are written back to where the contact is stored. ⌘↵ saves, Esc cancels, save errors show under the fields. */
 export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSave: (fields: ContactFields) => Promise<void>; onCancel: () => void }) {
   const [fields, setFields] = useState<Omit<ContactFields, 'details'>>({
     name: info.name,
@@ -52,7 +49,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     }
   }
 
-  // ⌘↵ saves from any field, Esc leaves it; ↵ in the address field adds what is typed.
+  // ⌘↵ saves from any field, Esc cancels; ↵ in the address field adds the typed address.
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
     if (composingKey(e)) return
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) (e.preventDefault(), void submit())

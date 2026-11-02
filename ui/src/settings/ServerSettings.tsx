@@ -5,8 +5,8 @@ import { computer } from '../platform'
 import { Hint } from '../components/Controls'
 
 /**
- * Settings → Dispatch server: linking this Mac to a Dispatch server of the user's own, by its address and token, and
- * then whether it answers, what it holds and what waits here for it, and unlinking. See server/link.ts.
+ * Settings → Dispatch server: link this Mac to the user's own Dispatch server by address and token, then show whether
+ * it answers, what it holds and what is waiting to be handed over; also unlinking. See server/link.ts.
  */
 export function ServerSettings() {
   const [state, setState] = useState<ServerState | null>(null)
@@ -14,13 +14,13 @@ export function ServerSettings() {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [stuck, setStuck] = useState(false) // unlinking found no server to take back what it runs
-  // The public address as typed, and whether a Dispatch server answered at the one saved.
+  const [stuck, setStuck] = useState(false) // unlinking could not reach the server to take back its jobs
+  // The public address as typed, and whether a Dispatch server answered at the saved one.
   const [address, setAddress] = useState<string | null>(null)
   const [answers, setAnswers] = useState<boolean | null>(null)
-  const [changing, setChanging] = useState(false) // the public address's field shows though one is set
+  const [changing, setChanging] = useState(false) // show the public address field although one is set
 
-  // What it says changes as the Mac hands over and the server answers, so it is asked again while it shows.
+  // The state changes while jobs are handed over and the server answers, so poll while the section is shown.
   useEffect(() => {
     const ask = () => call('GET /api/server').then(setState).catch(() => {})
     ask()
@@ -57,7 +57,7 @@ export function ServerSettings() {
     }
   }
 
-  /** Saves the address people outside reach the server by, or takes it away with ''. */
+  /** Saves the public address of the server (used by booking links); '' removes it. */
   async function savePublic(value: string) {
     setBusy(true)
     setError(null)

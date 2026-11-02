@@ -4,22 +4,22 @@ import { t } from '../i18n'
 import worklet from './pcm-worklet.js?url&no-inline'
 
 /*
- * Dictation's audio: the microphone, taken in the page on every system, as 16 kHz PCM, posted to the local server a quarter
- * second at a time, and what the engine there hears, a line at a time. See server/voice/voice.ts and VOICE.md.
+ * Dictation audio: captures the microphone in the page on every system as 16 kHz PCM, posts it to the local server
+ * in quarter-second chunks, and receives what the engine recognises line by line. See server/voice/voice.ts and VOICE.md.
  */
 
 export type Listening = {
   engine: VoiceEngine
   language: VoiceLanguage
-  /** Stops listening; what was said is still heard, and comes before `done`. */
+  /** Stops listening; speech already captured is still recognised and delivered before `done`. */
   stop: (reason?: 'stopped' | 'silence') => void
-  /** Drops it all at once, as closing the composer does. */
+  /** Discards everything immediately (used when the composer closes). */
   drop: () => void
   /** Resolves once the session has ended and everything heard has come. */
   done: Promise<void>
 }
 
-/** Why dictation couldn't start: the microphone refused, missing, or what the server needs first. */
+/** Why dictation couldn't start: microphone refused or missing, or a prerequisite the server needs first. */
 export class VoiceError extends Error {
   constructor(
     message: string,
@@ -32,12 +32,12 @@ export class VoiceError extends Error {
 
 declare global {
   interface Window {
-    /** In a demo, audio made in the page instead of the microphone's, which scripts/demo/record.cjs puts there. */
+    /** Demo only: audio generated in the page in place of the microphone (set by scripts/demo/record.cjs). */
     dispatchDemoAudio?: (context: AudioContext) => AudioNode
   }
 }
 
-/** Asks for the microphone, where the system asks, and for Apple's recognition, where it is used: throws if refused. */
+/** Requests microphone access (where the system asks) and Apple speech recognition (where used); throws if refused. */
 async function allowed() {
   const { microphone, recognition } = await call('POST /api/voice/microphone')
   if (microphone === 'restricted') throw new VoiceError(t('Your organisation doesn’t let Dispatch use the microphone.'), 'restricted')
@@ -45,7 +45,7 @@ async function allowed() {
   if (recognition === 'denied' || recognition === 'restricted') throw new VoiceError(t('Dispatch may not recognise speech.'), 'recognition')
 }
 
-/** The microphone as a source in `context`, or in a demo, the page's own audio. */
+/** The microphone as an audio source in `context`; in a demo, the page's own audio. */
 async function source(context: AudioContext): Promise<{ node: AudioNode; release: () => void }> {
   if (window.dispatchDemoAudio) return { node: window.dispatchDemoAudio(context), release: () => {} }
   let stream: MediaStream
@@ -60,8 +60,8 @@ async function source(context: AudioContext): Promise<{ node: AudioNode; release
 }
 
 /**
- * Starts dictating in `language`, with `names` from the conversation as words to expect: `onLine` hears each line,
- * `onLevel` how loud the voice is, ten times a second. Throws a VoiceError where it can't start.
+ * Starts dictating in `language`, with `names` from the conversation as expected words. `onLine` receives each
+ * recognised line, `onLevel` the voice level about ten times a second. Throws a VoiceError if it can't start.
  */
 export async function listen({ language, names, onLine, onLevel }: { language: VoiceLanguage; names: string[]; onLine: (line: Heard) => void; onLevel: (level: number) => void }): Promise<Listening> {
   await allowed()
@@ -80,19 +80,19 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
   const session = await started
 
   const context = new AudioContext()
-  let ear: { node: AudioNode; release: () => void }
+  let input: { node: AudioNode; release: () => void }
   try {
     await context.audioWorklet.addModule(worklet)
-    ear = await source(context)
+    input = await source(context)
   } catch (e) {
     dropped.abort()
     context.close().catch(() => {})
     throw e
   }
   const pcm = new AudioWorkletNode(context, 'pcm')
-  ear.node.connect(pcm)
+  input.node.connect(pcm)
 
-  // A quarter second goes at a time, one after the other, so the server hears it in order.
+  // Chunks of about a quarter second are sent one after another so the server receives them in order.
   let waiting: Int16Array[] = []
   let sending = Promise.resolve()
   let ended = false
@@ -100,10 +100,10 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
     if (!waiting.length) return
     const pieces = waiting
     waiting = []
-    const all = new Int16Array(pieces.reduce((n, p) => n + p.length, 0))
-    let at = 0
-    for (const p of pieces) (all.set(p, at), (at += p.length))
-    sending = sending.then(() => apiBytes('POST /api/voice/:id/audio', { id: session.id }, all.buffer).catch(() => {}))
+    const merged = new Int16Array(pieces.reduce((n, p) => n + p.length, 0))
+    let offset = 0
+    for (const p of pieces) (merged.set(p, offset), (offset += p.length))
+    sending = sending.then(() => apiBytes('POST /api/voice/:id/audio', { id: session.id }, merged.buffer).catch(() => {}))
   }
   pcm.port.onmessage = ({ data }: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
     if (ended) return
@@ -115,8 +115,8 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
   const release = () => {
     ended = true
     pcm.port.onmessage = null
-    ear.node.disconnect()
-    ear.release()
+    input.node.disconnect()
+    input.release()
     context.close().catch(() => {})
   }
   return {
@@ -136,7 +136,7 @@ export async function listen({ language, names, onLine, onLevel }: { language: V
   }
 }
 
-/** Downloads Whisper's model or Apple's for a language, telling `onProgress(fraction)`; throws in words if it fails. */
+/** Downloads the Whisper or Apple model for a language, reporting `onProgress(fraction)`; throws with the server's message on failure. */
 export async function download(what: VoiceDownload, onProgress: (fraction: number) => void, signal: AbortSignal) {
   let failed: string | null = null
   await apiLines('POST /api/voice/download', what, signal, (line) => {

@@ -7,10 +7,7 @@ import { numbered, safeName } from './save-files.ts'
 
 type MailAccount = import('./imap.ts').MailAccount
 
-/**
- * A folder for one export inside `into`, "Dispatch export 2026-11-02", numbered where an earlier one is there, so that an
- * export never goes into another's folder or over it.
- */
+/** Creates a new folder "Dispatch export <day>" in `into`, numbered if it exists, so exports never mix or overwrite. */
 async function freshFolder(into: string, day: string) {
   for (let n = 1; ; n++) {
     const path = join(into, numbered(`Dispatch export ${day}`, n))
@@ -23,7 +20,7 @@ async function freshFolder(into: string, day: string) {
   }
 }
 
-/** The files of `texts` written into `folder` as .ext, each named after its calendar or address book and numbered where those match. */
+/** Writes each of `texts` into `folder` as `<name>.<ext>`, numbering duplicate names. */
 async function writeAll(folder: string, ext: string, texts: { name: string; text: string }[]) {
   if (!texts.length) return
   await mkdir(folder, { recursive: true })
@@ -37,11 +34,10 @@ async function writeAll(folder: string, ext: string, texts: { name: string; text
 }
 
 /**
- * Everything of `accounts` that is kept somewhere else than the user's disk, written into a new folder in `into`: each
- * account's `mail` (see exportMail), the address books as .vcf files with `contacts`, and with `calendars` the calendars as
- * .ics files.
- * `onFolder(account, path)` hears of each folder before it is read and `onMessages(total)` of each message written.
- * Resolves to what was written, and what could not be.
+ * Exports the data that lives on servers rather than on the user's disk into a new folder in `into`: each account's mail
+ * (see exportMail), address books as .vcf with `contacts`, calendars as .ics with `calendars`.
+ * `onFolder(account, path)` is called before each folder is read, `onMessages(total)` after each message is written.
+ * Resolves to the counts written and the folders that failed.
  */
 export async function backup({ into, day, accounts, format, include, reading, signal, onFolder, onMessages }: { into: string; day: string; accounts: MailAccount[]; format: Format; include: { mail: boolean; contacts: boolean; calendars: boolean }; reading: Reading; signal?: AbortSignal; onFolder?: (account: MailAccount, path: string) => void; onMessages?: (total: number) => void }) {
   const folder = await freshFolder(into, day)
@@ -55,7 +51,7 @@ export async function backup({ into, day, accounts, format, include, reading, si
       result.folders += done.folders
       result.failed.push(...done.failed.map((f) => ({ account: account.email, ...f })))
     } catch (error) {
-      // An account that can't be reached has no folders to list.
+      // Unreachable account: no folder list, so record the account itself as failed.
       result.failed.push({ account: account.email, folder: '', error: (error as Error).message })
     }
   }

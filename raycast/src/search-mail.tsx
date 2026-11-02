@@ -1,5 +1,5 @@
-// Search Mail: what a search in Gmail's words finds in Dispatch, newest first, as you type; with nothing typed, what is
-// unread. ↵ opens a conversation in Dispatch; the dropdown keeps the search to one account.
+// Search Mail: searches Dispatch with Gmail-style operators as you type, newest first; with no text it lists unread
+// mail. ↵ opens the conversation in Dispatch; the dropdown limits the search to one account.
 
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showToast, Toast } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";

@@ -1,28 +1,26 @@
 /*
- * Speech cut into phrases at its pauses, for engines that hear whole pieces of audio rather than a stream: Whisper on this
- * computer and the speech providers' file APIs (see voice.ts). Audio comes as 16 kHz mono 16-bit PCM, as the page sends it.
- * A phrase starts when the voice is louder than the room for a moment, and ends after a pause; a cough too short to be a
- * word is dropped. What it hears is never written anywhere: a phrase is handed on as samples, or as a WAV in memory.
+ * Cuts speech into phrases at pauses, for engines that take whole audio pieces rather than a stream: Whisper on this
+ * computer and the speech providers' file APIs (voice.ts). Audio is 16 kHz mono 16-bit PCM, as the page sends it. A
+ * phrase starts when the voice stays louder than the room for a moment and ends after a pause; one too short to be a
+ * word (a cough) is dropped. Audio is never written anywhere: phrases are passed on as samples or an in-memory WAV.
  */
 
 export const RATE = 16000
-// 30 ms a frame, which the loudness is measured over.
+// A frame is 30 ms; loudness is measured per frame.
 const FRAME = 480
-// Kept from before the voice starts, so a phrase's first sound isn't cut off.
+// Frames kept from before the voice starts, so a phrase's first sound isn't cut off.
 const BEFORE = 10
-// Loud frames in a row that start a phrase, and quiet ones that end it: 90 ms and 690 ms.
+// Consecutive loud frames that start a phrase, and quiet ones that end it: 90 ms and 690 ms.
 const STARTS = 3
 const ENDS = 23
-// The quiet kept at a phrase's end.
+// Quiet frames kept at a phrase's end.
 const TAIL = 7
-// A phrase shorter than this, in loud frames, is a cough or a click, and dropped.
+// A phrase with fewer loud frames than this is a cough or click and is dropped.
 const SHORTEST = 8
-// A phrase goes on no longer than 25 seconds: someone who doesn't pause gets their words in pieces.
+// A phrase is cut at 25 seconds: someone who never pauses gets their words in pieces.
 const LONGEST = Math.round((25 * RATE) / FRAME)
 
-/**
- * How loud a frame is, from 0 to 1.
- */
+/** How loud a frame is, from 0 to 1 (RMS). */
 export function loudness(samples: Int16Array) {
   let sum = 0
   for (const s of samples) sum += s * s
@@ -30,12 +28,12 @@ export function loudness(samples: Int16Array) {
 }
 
 /**
- * Hears `push(buffer)`ed PCM and calls `onPhrase(samples)` with each phrase as it ends, and, with `onPartial`, the phrase
- * so far every `partialMs` of it while it goes on. `flush()` ends what is being said, as stopping does.
+ * Takes PCM via `push(buffer)` and calls `onPhrase(samples)` with each phrase as it ends and, if given, `onPartial`
+ * with the phrase so far every `partialMs` while it continues. `flush()` ends the current phrase (as stopping does).
  */
 export function phrases({ onPhrase, onPartial, partialMs = 1200 }: { onPhrase: (samples: Int16Array) => void; onPartial?: (samples: Int16Array) => void; partialMs?: number }) {
   let rest = new Int16Array(0)
-  // The room's own loudness, which a voice must rise above.
+  // The room's own noise level, which a voice must rise above.
   let floor = 0.004
   const before: Int16Array[] = []
   let phrase: { frames: Int16Array[]; voiced: number } | null = null
@@ -45,16 +43,16 @@ export function phrases({ onPhrase, onPartial, partialMs = 1200 }: { onPhrase: (
   const partialFrames = Math.round((partialMs / 1000) * (RATE / FRAME))
 
   const join = (frames: Int16Array[]) => {
-    const out = new Int16Array(frames.reduce((n, f) => n + f.length, 0))
+    const out = new Int16Array(frames.reduce((total, chunk) => total + chunk.length, 0))
     let at = 0
-    for (const f of frames) (out.set(f, at), (at += f.length))
+    for (const chunk of frames) (out.set(chunk, at), (at += chunk.length))
     return out
   }
 
   function end() {
     if (!phrase) return
     const { frames, voiced } = phrase
-    // The pause that ended it, but for a little.
+    // Trim the trailing pause that ended it, keeping a short tail.
     const trailing = Math.max(0, quiet - TAIL)
     phrase = null
     quiet = 0
@@ -66,7 +64,7 @@ export function phrases({ onPhrase, onPartial, partialMs = 1200 }: { onPhrase: (
     const level = loudness(samples)
     const voiced = level > Math.max(0.012, floor * 3)
     if (!phrase) {
-      // Only the quiet teaches what the room sounds like.
+      // Only quiet frames update the room-noise estimate.
       if (!voiced) floor = floor * 0.95 + level * 0.05
       before.push(samples)
       if (before.length > BEFORE) before.shift()
@@ -105,9 +103,7 @@ export function phrases({ onPhrase, onPartial, partialMs = 1200 }: { onPhrase: (
   }
 }
 
-/**
- * Samples as a WAV file, in memory.
- */
+/** Encodes mono 16-bit samples as an in-memory WAV file. */
 export function wav(samples: Int16Array, rate = RATE) {
   const data = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)
   const head = Buffer.alloc(44)

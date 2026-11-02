@@ -6,8 +6,8 @@ import { filterContacts } from '../people/Contacts'
 import { matches, topLevel } from '../tasks/tasks'
 
 /**
- * The events, tasks and people a search finds too, over the mail it finds (`searched`, '' for none). Tasks and people
- * are found by its words, without what is written as from:, is: and the like, which only mail has.
+ * Events, tasks and people that match a mail search (`searched`, '' for none). Tasks and people match only its plain
+ * words, not operators like from: or is:, which only apply to mail.
  */
 export function useFound({ searched, calendarOn, calendarVersion, tasksOn, tasks, peopleOn }: { searched: string; calendarOn: boolean; calendarVersion: number; tasksOn: boolean; tasks: Task[] | undefined; peopleOn: boolean }): FoundElse {
   const words = searched.replace(/(^|\s)-?[\w-]+:("[^"]*"|\S+)/g, ' ').trim()
@@ -15,22 +15,22 @@ export function useFound({ searched, calendarOn, calendarVersion, tasksOn, tasks
   const [everyone, setEveryone] = useState<Correspondent[] | null>(null)
   useEffect(() => {
     if (!searched || !calendarOn) return setEvents([])
-    let gone = false
+    let stale = false
     call('GET /api/occurrences/search', { q: searched }).then(
-      (found) => !gone && setEvents(found),
-      () => !gone && setEvents([]),
+      (found) => !stale && setEvents(found),
+      () => !stale && setEvents([]),
     )
-    return () => void (gone = true)
+    return () => void (stale = true)
   }, [searched, calendarOn, calendarVersion])
   useEffect(() => {
     if (!words || !peopleOn) return
     call('GET /api/people').then(setEveryone, () => setEveryone([]))
   }, [words, peopleOn])
   return useMemo(() => {
-    const open = (t: Task) => (t.done ? 1 : 0)
+    const doneRank = (t: Task) => (t.done ? 1 : 0)
     return {
       events,
-      tasks: words && tasksOn ? topLevel(tasks ?? []).filter((t) => matches(t, words)).sort((a, b) => open(a) - open(b)) : [],
+      tasks: words && tasksOn ? topLevel(tasks ?? []).filter((t) => matches(t, words)).sort((a, b) => doneRank(a) - doneRank(b)) : [],
       people: words && peopleOn ? filterContacts(everyone ?? [], words) : [],
     }
   }, [events, words, tasksOn, tasks, peopleOn, everyone])

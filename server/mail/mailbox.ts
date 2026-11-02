@@ -12,25 +12,22 @@ import * as sieve from './sieve.ts'
 import { t } from '../words.ts'
 
 /*
- * The mailbox's own settings, kept where the account's mail is, so they work with Dispatch closed and in every other app:
- * - the auto-reply, and filters that sort new mail, in Gmail's settings, in Outlook's (through Microsoft Graph), or in a
- *   Sieve script on hosts that take one. On a host without Sieve, Dispatch keeps the filters and runs them itself (rules.js).
- * - folder colors: Gmail's label colors, which Gmail shows too; elsewhere, where folders have none, kept in Dispatch.
+ * Mailbox settings stored with the account's mail on the host, so they work while Dispatch is closed and in every other app:
+ * - the auto-reply and the filters that sort new mail: in Gmail's settings, in Outlook's (via Microsoft Graph), or in a
+ *   Sieve script on hosts that accept one. On a host without Sieve, Dispatch stores the filters and runs them itself (rules.ts).
+ * - folder colors: Gmail's label colors (which Gmail shows too); elsewhere, where folders have none, stored in Dispatch.
  *
  * An auto-reply is { enabled, subject, text, start, end, audience }: `text` is Markdown, as the composer writes it;
- * `start` and `end` are days (YYYY-MM-DD) or null, the reply going from the start of the first to the end of the last;
+ * `start` and `end` are days (YYYY-MM-DD) or null, active from the start of the first day to the end of the last;
  * `audience` is 'all', 'contacts' or 'organisation' (the account's own domain).
  * A filter is { id, when: { from, sender, to, subject, words, attachment }, then: { folder, archive, read, star, trash } }:
- * the mail it applies to has all of what `when` names (`to` also matches Cc, `words` the subject and text), and `folder`
- * is the path of the folder it moves to, out of the inbox. `from` is part of the sender's name or address, as people type
- * a domain or a name there; `sender` is one address exactly, which every host can match; `senders` several, which the
- * filters blocked senders share hold (setBlocked, block.ts).
+ * it applies to mail matching all of `when` (`to` also matches Cc, `words` the subject and text), and `folder` is the path
+ * of the folder it moves mail to, out of the inbox. `from` is part of the sender's name or address (people type a domain
+ * or a name); `sender` is exactly one address, which every host can match; `senders` is several, used by the shared
+ * filters for blocked senders (setBlocked, block.ts).
  */
 
-/**
- * A filter as the hosts keep it: the user's, or one of blocked senders', which sends `spam` and is named BLOCK_NAME where
- * the host names them.
- */
+/** A filter as stored on the host: the user's, or the blocked-senders filter, which sends mail to `spam` and is named BLOCK_NAME where hosts name filters. */
 export type Rule = import('../api/mail.js').Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
 export type Account = import('../accounts/accounts.ts').Account
 
@@ -54,14 +51,14 @@ const WHEN: (keyof import('../api/mail.js').FilterWhen)[] = ['from', 'to', 'subj
 const THEN: (keyof import('../api/mail.js').FilterThen)[] = ['folder', 'archive', 'read', 'star', 'trash']
 const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
-// Gmail replies to each sender at most once in four days; the Sieve auto-reply does as it does.
+// Gmail's auto-reply answers each sender at most once in four days; the Sieve auto-reply matches that.
 const REPLY_DAYS = 4
 // Personal Google accounts have no organisation to restrict an auto-reply to.
 const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
 
 /**
- * What the account's host can do with an auto-reply and with filters, and where it keeps them: 'google', 'microsoft',
- * 'sieve', or for filters on other hosts 'dispatch'; no `autoReply` where the host takes none.
+ * What the account's host supports for auto-replies and filters, and where they live: 'google', 'microsoft', 'sieve',
+ * or 'dispatch' for filters on other hosts; no `autoReply` where the host has none.
  */
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   if (account.kind === 'google') {
@@ -69,7 +66,7 @@ export async function capabilities(account: Account): Promise<{ autoReply: Reply
     if (!PERSONAL_GOOGLE.includes(domainOf(account))) audiences.push('organisation')
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
-  // A shared mailbox's settings and rules are its own, which Microsoft lets no one but an admin change: Dispatch's filters run.
+  // A shared mailbox's settings and rules belong to the mailbox and only an admin may change them in Microsoft, so Dispatch runs the filters itself.
   if (account.via) return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
   if (account.kind === 'microsoft') {
     return { autoReply: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], schedule: true }, filters: { where: 'microsoft', when: WHEN, then: ['folder', 'archive', 'read', 'trash'] } }
@@ -91,9 +88,7 @@ const domainOf = (account: Account) => account.email.split('@')[1]
 
 // ——— Auto-reply ———
 
-/**
- * The account's auto-reply as its host has it, with what the host can do: { ...capabilities.autoReply, value }, or null.
- */
+/** The account's auto-reply from its host plus the host's capabilities ({ ...capabilities.autoReply, value }), or null. */
 export async function autoReply(account: Account): Promise<import('../api/mail.js').AutoReplyState> {
   const can = (await capabilities(account)).autoReply
   if (!can) return null
@@ -101,9 +96,7 @@ export async function autoReply(account: Account): Promise<import('../api/mail.j
   return { ...can, value }
 }
 
-/**
- * Sets the account's auto-reply, as `autoReply` gives it, and returns it as the host now has it.
- */
+/** Sets the account's auto-reply and returns it as the host now has it. */
 export async function setAutoReply(account: Account, value: Partial<AutoReply> | null | undefined) {
   const can = (await capabilities(account)).autoReply
   if (!can) throw new Error(t('{account}’s host has no auto-reply Dispatch can set; its website may have one.', { account: account.email }))
@@ -130,7 +123,7 @@ function cleanReply(value: Partial<AutoReply> | null | undefined, can: ReplyCan)
   return reply
 }
 
-/** A day's start, and the start of the day after it, in local time. */
+/** The start of a day and the start of the next day, in local time. */
 const dayStart = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(y, m - 1, d)
@@ -192,7 +185,7 @@ async function graphReplies(account: Account): Promise<AutoReply> {
 async function setGraphReplies(account: Account, reply: AutoReply) {
   const html = markdownToHtml(reply.text)
   const utc = (time: number) => ({ dateTime: new Date(time).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })
-  // Outlook schedules a reply between two times, never from or until one alone: an open end is a year on.
+  // Outlook schedules a reply between two times, never with only one bound: an open end is set a year ahead.
   const scheduled = reply.enabled && (reply.start || reply.end)
   const start = reply.start ? dayStart(reply.start).getTime() : Date.now()
   const end = reply.end ? dayAfter(reply.end) : start + 365 * 24 * 3600_000
@@ -213,20 +206,18 @@ async function setGraphReplies(account: Account, reply: AutoReply) {
 // ——— Filters ———
 
 /**
- * The account's filters as its host keeps them, with what it can do: { where, when, then, rules, foreign }. `foreign` are
- * filters made elsewhere that Dispatch cannot show as its own, [{ id, description }], which it can only delete.
+ * The account's filters from its host plus its capabilities: { where, when, then, rules, foreign }. `foreign` are
+ * filters made elsewhere that Dispatch can't represent, [{ id, description }]; they can only be deleted.
  */
 export async function filters(account: Account) {
   const can = (await capabilities(account)).filters
   const { rules, foreign } = await keeper(can.where).list(account)
-  // The filters blocked senders share are blocking's, listed as who is blocked (block.ts).
+  // The shared blocked-sender filters are managed by blocking and shown as the list of blocked people (block.ts).
   const blocking = new Set((settings().blockFilters?.[account.id] ?? []).map((f: { id: string }) => f.id))
   return { ...can, rules: rules.filter((r) => !blocking.has(r.id)), foreign: foreign.filter((r) => !blocking.has(r.id)) }
 }
 
-/**
- * Adds a filter, or with `id` changes that one; returns the filters as the host now has them.
- */
+/** Adds a filter, or with `id` replaces that one; returns the filters as the host now has them. */
 export async function saveFilter(account: Account, rule: Pick<Rule, 'when' | 'then'>, id?: string) {
   const can = (await capabilities(account)).filters
   const clean = await cleanRule(account, rule, can)
@@ -235,9 +226,7 @@ export async function saveFilter(account: Account, rule: Pick<Rule, 'when' | 'th
   return filters(account)
 }
 
-/**
- * Deletes a filter, Dispatch's or one made elsewhere; returns the filters as the host now has them.
- */
+/** Deletes a filter (Dispatch's or foreign); returns the filters as the host now has them. */
 export async function deleteFilter(account: Account, id: string) {
   const can = (await capabilities(account)).filters
   await keeper(can.where).remove(account, id)
@@ -245,9 +234,7 @@ export async function deleteFilter(account: Account, id: string) {
   return filters(account)
 }
 
-/**
- * Where filters are kept: how the host lists them, saves one (returning its ID) and deletes one.
- */
+/** Storage backend for filters: how the host lists them, saves one (returning its ID) and deletes one. */
 function keeper(where: Keeper): Keeping {
   return {
     google: { list: gmailFilters, save: saveGmailFilter, remove: deleteGmailFilter },
@@ -257,27 +244,27 @@ function keeper(where: Keeper): Keeping {
   }[where]
 }
 
-// What Outlook names the rule blocked senders share; other hosts' filters have no names.
+// Name of the Outlook rule shared by blocked senders; other hosts' filters have no names.
 const BLOCK_NAME = 'Blocked in Dispatch'
-// The most addresses one filter holds where the host limits a filter's length (Gmail its criteria, Outlook a rule's
-// conditions); past it, another filter holds the rest.
+// Maximum addresses per filter where the host limits filter length (Gmail's criteria, Outlook's rule conditions);
+// beyond that another filter holds the rest.
 const BLOCK_SIZE: Partial<Record<Keeper, number>> = { google: 50, microsoft: 100 }
 
-/** A filter blocked senders share, and who it holds. */
+/** A shared blocked-senders filter and the senders it holds. */
 export type Made = { id: string; senders: string[] }
 
 /**
- * Makes the filters the account's blocked senders share hold `senders`, sending their mail to Spam, read: one where the
- * host takes them all. `made` is [{ id, senders }], those made before, as this returns them now: one that holds what it
- * should is left as it is, one deleted on the host is made again, and none are left once no one is blocked. A failure
- * carries `made` as it is by then.
+ * Makes the shared blocked-sender filters hold `senders`, sending their mail to Spam marked read; one filter where the
+ * host accepts all addresses. `made` is [{ id, senders }] from earlier calls: a filter that already holds the right
+ * senders is left alone, one deleted on the host is recreated, and none remain once nobody is blocked. A failure carries
+ * the `made` state reached by then.
  */
 export async function setBlocked(account: Account, senders: string[], made: Made[] = []): Promise<Made[]> {
   const { where } = (await capabilities(account)).filters
   const host = keeper(where)
   const { rules, foreign } = await host.list(account)
   const there = new Set([...rules, ...foreign].map((r) => r.id))
-  // Gmail's filters can't send mail to Spam (Google refuses the SPAM label in them): there, to Trash.
+  // Gmail filters can't send mail to Spam (Google refuses the SPAM label in them), so on Gmail it goes to Trash.
   const then = where === 'google' ? { trash: true, read: true } : { spam: true, read: true }
   const size = BLOCK_SIZE[where] ?? senders.length
   const sorted = [...senders].sort()
@@ -304,7 +291,7 @@ export async function setBlocked(account: Account, senders: string[], made: Made
   return (now.filter(Boolean) as Made[])
 }
 
-/** A filter list with `saved` in it: blocked senders' first, so their mail goes to Trash whatever other filters say. */
+/** The filter list with `saved` included, blocked-sender filters first so their mail goes to Trash whatever other filters say. */
 const withRule = (list: Rule[], saved: Rule) => (saved.when.senders ? [saved, ...list] : [...list, saved])
 
 async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, can: FilterCan): Promise<Pick<Rule, 'when' | 'then'>> {
@@ -315,14 +302,14 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
   const sender = text(rule?.when?.sender).toLowerCase()
   if (sender) {
     if (!isAddress(sender)) throw new Error(t('“{address}” is no address.', { address: sender }))
-    // The address says more than part of one.
+    // A full address is more specific than a partial `from`, so it takes precedence.
     delete when.from
     when.sender = sender
   }
   const then = Object.fromEntries(can.then.flatMap((k): [string, string | true][] => (k === 'folder' ? (text(rule?.then?.folder) ? [[k, text(rule.then.folder)]] : []) : rule?.then?.[k] ? [[k, true]] : []))) as Rule['then']
   if (!Object.keys(when).length) throw new Error(t('Say which mail the filter is for.'))
   if (!Object.keys(then).length) throw new Error(t('Say what the filter does with that mail.'))
-  // One place to go: deleting wins over a folder, a folder over archiving.
+  // Only one destination: deleting beats a folder, a folder beats archiving.
   if (then.trash) {
     delete then.folder
     delete then.archive
@@ -336,18 +323,16 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
   return { when, then }
 }
 
-/** A filter Dispatch made, as the UI reads it: an ID and the parts the host has. */
+/** A filter created by Dispatch as the UI sees it: an ID and the parts the host stores. */
 const ruleOf = (id: string, when: Rule['when'], then: Rule['then']) => ({ id, when, then })
 
-// Gmail: criteria and labels to add or take away. A folder is a label; moving there takes the Inbox label away.
+// Gmail: criteria plus labels to add or remove. A folder is a label; moving to it removes the Inbox label.
 
 export type GmailLabel = { id: string; name: string; type: string; color?: { backgroundColor?: string; textColor?: string } }
 
 const labelCache: Map<string, { labels: GmailLabel[]; at: number }> = new Map() // account id → { labels, at }
 
-/**
- * Gmail's labels: [{ id, name, type, color }], kept a few minutes.
- */
+/** Gmail's labels ([{ id, name, type, color }]), cached for a few minutes. */
 async function labels(account: Account, { fresh = false } = {}): Promise<GmailLabel[]> {
   const known = labelCache.get(account.id)
   if (!fresh && known && known.at > Date.now() - LABELS_TTL) return known.labels
@@ -371,11 +356,9 @@ async function gmailFilters(account: Account): Promise<Listed> {
 
 export type GmailFilter = { id: string; criteria?: { from?: string; to?: string; subject?: string; query?: string; hasAttachment?: boolean }; action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string } }
 
-/**
- * A Gmail filter as Dispatch's, or null if it does what Dispatch's cannot.
- */
+/** A Gmail filter converted to Dispatch's shape, or null if it does something Dispatch filters can't. */
 function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
-  // A whole address in `from` is matched as the sender's address, as `sender` is, and reads back as `from`.
+  // A complete address in `from` is matched as the sender's address, like `sender`, and reads back as `from`.
   const KNOWN = ['from', 'to', 'subject', 'query', 'hasAttachment']
   if (Object.keys(criteria).some((k) => !KNOWN.includes(k)) || action.forward) return null
   const when = {
@@ -390,7 +373,7 @@ function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<st
   const own = add.filter((l) => byId.get(l)?.type === 'user')
   const system = add.filter((l) => byId.get(l)?.type !== 'user')
   if (own.length > 1 || system.some((l) => !['STARRED', 'TRASH'].includes(l)) || remove.some((l) => !['INBOX', 'UNREAD'].includes(l))) return null
-  // A label added with the mail left in the inbox is no folder to move to.
+  // A label added while the mail stays in the inbox isn't a destination folder.
   if (own.length && !remove.includes('INBOX')) return null
   const then = {
     ...(own.length && { folder: (byId.get(own[0]) as GmailLabel).name }),
@@ -420,7 +403,7 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
   if (then.folder && !label) throw new Error(t('Gmail has no label “{label}”.', { label: then.folder }))
   const body = {
     criteria: {
-      // Gmail's `from` is a search: several senders are one OR another.
+      // Gmail's `from` is a search expression: several senders are OR-ed.
       ...((when.senders || when.sender || when.from) && { from: when.senders?.join(' OR ') ?? when.sender ?? when.from }),
       ...(when.to && { to: when.to }),
       ...(when.subject && { subject: when.subject }),
@@ -432,7 +415,7 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
       removeLabelIds: [...(then.folder || then.archive || then.trash ? ['INBOX'] : []), ...(then.read ? ['UNREAD'] : [])],
     },
   }
-  // Gmail's filters cannot change: a changed one is a new one in place of the old.
+  // Gmail filters are immutable: a change creates a new filter and deletes the old one.
   const made = await gmail(account, 'settings/filters', { method: 'POST', settings: true, body })
   if (id) await deleteGmailFilter(account, id)
   return made.id
@@ -440,7 +423,7 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
 
 const deleteGmailFilter: Keeping['remove'] = (account, id) => gmail(account, `settings/filters/${encodeURIComponent(id)}`, { method: 'DELETE', settings: true })
 
-// Microsoft: inbox rules, with conditions Outlook matches and actions; folders by Graph's IDs.
+// Microsoft: inbox rules with conditions and actions; folders are referenced by Graph IDs.
 
 async function graphRules(account: Account): Promise<Listed> {
   const list: GraphRule[] = (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
@@ -455,9 +438,7 @@ async function graphRules(account: Account): Promise<Listed> {
   return { rules, foreign }
 }
 
-/**
- * An Outlook rule, as Graph gives it: its conditions' and actions' values are of many kinds.
- */
+/** An Outlook rule as Graph returns it; its condition and action values have many different shapes. */
 export type GraphRule = { id: string; displayName?: string; sequence?: number; conditions?: Record<string, any>; actions?: Record<string, any>; exceptions?: Record<string, unknown>; isEnabled?: boolean }
 
 function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled }: GraphRule, folders: import('../accounts/apis.ts').GraphFolders) {
@@ -508,7 +489,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
     actions: {
       ...(folderId && { moveToFolder: folderId }),
       ...(then.read && { markAsRead: true }),
-      // A mailbox without Junk sends what would go there to Deleted Items.
+      // A mailbox without a Junk folder sends mail that would go there to Deleted Items.
       ...((then.trash || (then.spam && !junk)) && { delete: true }),
     },
   }
@@ -519,9 +500,7 @@ async function saveGraphRule(account: Account, { when, then, name }: NewRule, id
 
 const deleteGraphRule: Keeping['remove'] = (account, id) => graph(account, `me/mailFolders/inbox/messageRules/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
-/**
- * A filter in words, as Outlook lists its rules by name.
- */
+/** A filter described in words, used as the rule name in Outlook's list. */
 export function describe({ when, then }: Pick<Rule, 'when' | 'then'>) {
   const which = [
     when.from && `from ${when.from}`,
@@ -543,14 +522,12 @@ export function describe({ when, then }: Pick<Rule, 'when' | 'then'>) {
   return `Mail ${which.join(', ')}: ${does.join(', ')}`
 }
 
-// Sieve: one script of Dispatch's, with the filters and the auto-reply, made whole from what Dispatch keeps in it.
-// A script that was active before goes on running: Dispatch's includes it.
+// Sieve: one Dispatch script holding the filters and the auto-reply, regenerated whole from what Dispatch stores in it.
+// A script that was active before keeps running: Dispatch's script includes it.
 
 type SieveState = { rules: Rule[]; autoReply: AutoReply | null; include?: string | null }
 
-/**
- * What Dispatch's script holds: { rules, autoReply, include }, as the line it keeps it in says.
- */
+/** What Dispatch's script holds, { rules, autoReply, include }, read back from the line where it is stored. */
 async function sieveState(account: Account): Promise<SieveState> {
   const text = await sieve.script(account, SCRIPT)
   const line = text?.match(/^# dispatch: (.*)$/m)?.[1]
@@ -591,12 +568,13 @@ async function sieveVacation(account: Account): Promise<AutoReply> {
 
 const setSieveVacation = (account: Account, reply: AutoReply) => saveSieve(account, { autoReply: reply })
 
-/** A string as Sieve quotes it. */
+/** Quotes a string for Sieve. */
 const str = (text: unknown) => `"${String(text).replace(/[\\"]/g, '\\$&')}"`
 
 /**
- * The text of Dispatch's Sieve script: the auto-reply, then the filters in order, then the script that was active before.
- * `paths` are the account's Archive, Trash and Spam folders, `addresses` those it receives mail as, which the auto-reply answers.
+ * The text of Dispatch's Sieve script: the auto-reply, then the filters in order, then the previously active script.
+ * `paths` are the account's Archive, Trash and Spam folders; `addresses` are the addresses it receives mail as, which
+ * the auto-reply answers.
  */
 export function sieveScript(
   { rules = [], autoReply = null, include = null }: Partial<SieveState>,
@@ -615,16 +593,16 @@ export function sieveScript(
     const vacation = [`vacation :days ${REPLY_DAYS}`, ...(reply.subject ? [`:subject ${str(reply.subject)}`] : []), ...(addresses.length ? [`:addresses [${addresses.map(str).join(', ')}]`] : []), str(reply.text)].join(' ')
     blocks.push(tests.length ? `if allof (${tests.join(', ')}) {\n  ${vacation};\n}` : `${vacation};`)
   }
-  // As rules.js runs them: every filter marks the mail it is for, and the first that moves it moves it, once. So the marks
-  // come first, and the moves are one if … elsif chain, or fileinto would file the mail in the folder of every filter that
-  // matches. The script that was active before is included after it, and runs on all mail.
+  // Mirrors rules.ts: every matching filter applies its marks, and the first filter that moves the mail moves it, once.
+  // So the marks come first and the moves form one if … elsif chain; otherwise fileinto would file the mail in the folder
+  // of every matching filter. The previously active script is included after it and runs on all mail.
   const marks = []
   const moves = []
   for (const { when, then } of rules) {
     const tests = [
-      // The header, not the address alone: part of the sender's name finds them too, as in Dispatch's own filters and Gmail's.
+      // Match the whole From header, not just the address, so part of the sender's name matches too (as in Dispatch's own filters and Gmail's).
       when.from && `header :contains "from" ${str(when.from)}`,
-      // The whole address, without regard to case, as Sieve's default comparator has it.
+      // The whole address, case-insensitively, which is Sieve's default comparator behaviour.
       when.sender && `address :all :is "from" ${str(when.sender)}`,
       when.senders && `address :all :is "from" [${when.senders.map(str).join(', ')}]`,
       when.to && `header :contains ["to", "cc"] ${str(when.to)}`,
@@ -633,7 +611,7 @@ export function sieveScript(
       when.attachment && `header :contains "content-type" "multipart/mixed"`,
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
-    // Without a Spam folder, what would go there goes to Trash.
+    // Without a Spam folder, mail that would go there goes to Trash.
     const to = then.spam ? (paths.spam ?? paths.trash) : then.trash ? paths.trash : then.folder ?? (then.archive ? paths.archive : null)
     if ((then.trash || then.archive || then.spam) && !to) throw new Error(then.archive ? t('There is no Archive folder to move mail to.') : t('There is no Trash folder to move mail to.'))
     const test = `allof (${tests.join(', ')})`
@@ -662,7 +640,7 @@ export function sieveScript(
   ].join('\n')
 }
 
-// Dispatch: kept in rules.json and run on new mail by rules.js.
+// Dispatch: stored in rules.json and run on new mail by rules.ts.
 
 async function dispatchRules(account: Account): Promise<Listed> {
   return { rules: localRules()[account.id] ?? [], foreign: [] }
@@ -683,7 +661,7 @@ async function deleteDispatchRule(account: Account, id: string) {
 
 // ——— Folder colors ———
 
-// The colors a folder can have: among those Gmail takes for labels, each with the text color Gmail shows on it.
+// The colors a folder can have, chosen from those Gmail accepts for labels, each with the text color Gmail shows on it.
 export const FOLDER_COLORS = [
   { color: '#fb4c2f', text: '#ffffff' },
   { color: '#ffad47', text: '#ffffff' },
@@ -696,9 +674,7 @@ export const FOLDER_COLORS = [
   { color: '#999999', text: '#ffffff' },
 ]
 
-/**
- * The colors of the account's folders, by path: Gmail's label colors, or else those set in Dispatch.
- */
+/** The account's folder colors by path: Gmail's label colors, otherwise those set in Dispatch. */
 export async function folderColors(account: Account): Promise<Record<string, string>> {
   if (account.kind === 'google') {
     try {
@@ -711,23 +687,19 @@ export async function folderColors(account: Account): Promise<Record<string, str
   return settings().folderColors?.[account.id] ?? {}
 }
 
-/**
- * `color` if it is one of FOLDER_COLORS or null for none; throws for another.
- */
+/** `color` if it is one of FOLDER_COLORS, or null for none; throws otherwise. */
 export function folderColor(color: unknown) {
   if (color !== null && !FOLDER_COLORS.some((c) => c.color === color)) throw new Error(t('That is not one of the colors a folder can have.'))
   return (color as string | null)
 }
 
-/**
- * Sets a folder's color, one of FOLDER_COLORS or null for none: in Gmail for a label, else in Dispatch.
- */
+/** Sets a folder's color (one of FOLDER_COLORS, or null for none): in Gmail for a label, otherwise in Dispatch. */
 export async function setFolderColor(account: Account, path: string, color: string | null) {
   const choice = FOLDER_COLORS.find((c) => c.color === folderColor(color))
   if (account.kind === 'google') {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
     if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
-    // Gmail takes a label's color away when it is sent without one.
+    // Gmail removes a label's color when it is sent without one.
     await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : { backgroundColor: null, textColor: null } } })
     labelCache.delete(account.id)
   } else {
@@ -739,10 +711,10 @@ export async function setFolderColor(account: Account, path: string, color: stri
 }
 
 /**
- * Keeps what names folders by their paths in step after folders were renamed or deleted, `moved` being [{ from, to }],
- * `to` null for one deleted: the colors Dispatch keeps, the order the sidebar has them in, and the filters that move mail
- * to them where Dispatch or a Sieve script keeps those. Gmail and Outlook know labels and folders by IDs, which a rename keeps,
- * so a Gmail label keeps its color.
+ * Updates everything that refers to folders by path after folders were renamed or deleted (`moved` is [{ from, to }],
+ * `to` null for a deletion): the colors Dispatch stores, the sidebar order, and filters that move mail to those folders
+ * where Dispatch or a Sieve script holds them. Gmail and Outlook identify labels and folders by ID, which survives a
+ * rename, so a Gmail label keeps its color.
  */
 export async function foldersChanged(account: Account, moved: { from: string; to: string | null }[]) {
   labelCache.delete(account.id)
@@ -768,9 +740,7 @@ export async function foldersChanged(account: Account, moved: { from: string; to
   }
 }
 
-/**
- * Forgets what was read of an account's labels and folders, as when it signs in again or goes.
- */
+/** Clears the cached labels and folders of an account, e.g. when it signs in again or is removed. */
 export function forget(accountId: string) {
   labelCache.delete(accountId)
   forgetGraphFolders(accountId)

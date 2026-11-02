@@ -10,18 +10,18 @@ import { Choice, Hint, Switch } from '../components/Controls'
 import { download, listen, VoiceError, type Listening } from './voice'
 
 /*
- * Dictation, ⌘D: the hook that listens and hands on what is heard, the strip at the foot of what is written while it does,
- * with what dictation needs first where it can't yet, and its part of Settings → Writing. See VOICE.md.
+ * Dictation (⌘D): the hook that listens and delivers what is heard, the strip below the text that shows its state
+ * (including what must be set up first when it can't start yet), and dictation's part of Settings → Writing. See VOICE.md.
  */
 
-/** Each language by its own name, as the strip offers to switch to it. */
+/** Each language's own name, as the strip offers it for switching. */
 const OWN_NAMES: Record<VoiceLanguage, string> = { en: 'English', de: 'Deutsch' }
 const SHORT: Record<VoiceLanguage, string> = { en: 'EN', de: 'DE' }
-// Without a word for this long, dictation stops by itself.
+// Dictation stops by itself after this long (ms) without a word.
 const SILENCE = 20_000
 const LANGUAGES = 'dispatch.voice.languages'
 
-/** The language last used with someone, kept in this browser alone. */
+/** The language last used with a person, stored in this browser only. */
 function remembered(key?: string): VoiceLanguage | undefined {
   if (!key) return undefined
   try {
@@ -35,28 +35,28 @@ function remember(key: string | undefined, language: VoiceLanguage) {
   try {
     localStorage.setItem(LANGUAGES, JSON.stringify({ ...JSON.parse(localStorage.getItem(LANGUAGES) ?? '{}'), [key]: language }))
   } catch {
-    // Without storage, the conversation's language goes on being the first guess.
+    // Without storage, the conversation's language stays the first guess.
   }
 }
 
 export type Phase = 'idle' | 'starting' | 'listening' | 'stopping'
-/** Why dictation isn't listening: in words, and what can be done, by `reason`. */
+/** Why dictation isn't listening: a message, plus a `reason` that decides what the user can do about it. */
 export type Problem = { text: string; reason: VoiceError['reason'] | 'engine' | 'silence' | 'apple-download'; needs?: string }
 
 type Options = {
   voice: VoiceState | undefined
-  /** The language of what is answered, the first guess. */
+  /** The language of the message being answered; the first guess. */
   hint?: VoiceLanguage
-  /** Whom it is for, whose language is remembered. */
+  /** Who the message is for; their language is remembered. */
   person?: string
   /**
-   * The names a recogniser should expect, asked as dictation starts: they go to the engine, and what is heard that sounds
-   * like one of them is spelled as it is (`withNames`), as Apple's recogniser takes no words to expect.
+   * Names the recogniser should expect, read when dictation starts. They are passed to the engine, and heard words that
+   * sound like one are respelled to match (`withNames`), because Apple's recogniser takes no words to expect.
    */
   names?: () => string[]
-  /** A phrase heard, to put in. */
+  /** Receives a recognised phrase to insert. */
   onWords: (text: string) => void
-  /** A spoken command, but stopping, which dictation does itself. */
+  /** Receives a spoken command; `stop` is handled by dictation itself. */
   onCommand?: (command: Exclude<Command, 'stop'>) => void
   onStart?: () => void
   onEnd?: () => void
@@ -64,7 +64,7 @@ type Options = {
 
 export type Dictation = ReturnType<typeof useDictation>
 
-/** Listens while asked, and hands each phrase or command on as it is heard; see `key` for ⌘D, held or tapped. */
+/** Listens on request and delivers each phrase or command as it is heard; `key` handles ⌘D, tapped or held. */
 export function useDictation({ voice, hint, person, names = () => [], onWords, onCommand, onStart, onEnd }: Options) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [language, setLanguage] = useState<VoiceLanguage>(voice?.languages[0] ?? 'en')
@@ -76,7 +76,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   const phaseNow = useRef<Phase>('idle')
   const lastSound = useRef(0)
   const gone = useRef(false)
-  // The dot that follows the voice's loudness: set ten times a second, without rendering what it is in.
+  // The dot that follows the voice level; updated about ten times a second directly on the element, without re-rendering.
   const dot = useRef<HTMLElement | null>(null)
   const latest = useRef({ voice, onWords, onCommand, onStart, onEnd })
   latest.current = { voice, onWords, onCommand, onStart, onEnd }
@@ -85,11 +85,11 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   const usable = Boolean(voice?.on && voice.needs !== 'helper')
   const enter = (next: Phase) => setPhase((phaseNow.current = next))
 
-  // The names of this session, asked as it starts.
+  // The names for this session, read when it starts.
   const known = useRef<string[]>([])
-  // The language ⇧⌘D picked here, which goes on being the one listened in.
+  // The language picked with ⇧⌘D, which stays the language listened in.
   const chosen = useRef<VoiceLanguage | null>(null)
-  // The end of the session listening, once everything after it is done too.
+  // Resolves when the listening session and everything after it has finished.
   const ending = useRef<Promise<void>>(Promise.resolve())
 
   function onLine(line: Heard) {
@@ -97,7 +97,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     if (line.final !== undefined) {
       lastSound.current = Date.now()
       setVolatile('')
-      // Words heard again answer what went wrong with the last phrase.
+      // Hearing words again clears an earlier engine error.
       setProblem((p) => (p?.reason === 'engine' ? null : p))
       const command = latest.current.voice?.commands !== false ? commandOf(line.final) : undefined
       if (command === 'stop') stop()
@@ -149,7 +149,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     } catch (e) {
       enter('idle')
       const error = e as Error
-      // A language whose model isn't on this Mac yet is offered for download, in the language asked for.
+      // A language whose model isn't on this Mac yet is offered for download.
       if (error instanceof VoiceError && error.needs === 'language') setProblem({ text: error.message, reason: 'apple-download' })
       else setProblem(error instanceof VoiceError ? { text: error.message, reason: error.reason, needs: error.needs } : { text: error.message, reason: 'engine' })
     }
@@ -163,7 +163,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
 
   const toggle = () => (phaseNow.current === 'idle' ? start() : stop())
 
-  /** The other language: kept for whom it is for, and, while listening, listening again in it. */
+  /** Switches to the other language, remembered for the person; when listening, restarts in it. */
   async function switchLanguage() {
     const next = languages.find((l) => l !== language) ?? language
     if (next === language) return
@@ -177,8 +177,8 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   }
 
   /**
-   * ⌘D tapped starts and stops; held, it listens until ⌘ is let go of (on Windows and Linux, either key); ⇧⌘D switches the
-   * language. Whether the key was dictation's.
+   * Handles ⌘D: tapped it starts and stops, held it listens until ⌘ is released (on Windows and Linux, either key),
+   * and ⇧⌘D switches the language. Returns whether the key was dictation's.
    */
   function key(e: KeyboardEvent | ReactKeyboardEvent): boolean {
     if (!usable && !problem) return false
@@ -189,7 +189,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     return true
   }
 
-  // Letting go of a held ⌘D stops; macOS says nothing of D being let go of while ⌘ is down, but does of ⌘.
+  // Releasing a held ⌘D stops dictation. macOS sends no keyup for D while ⌘ is down, only for ⌘.
   useEffect(() => {
     if (!held) return
     const up = (e: KeyboardEvent) => {
@@ -204,7 +204,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     }
   }, [held])
 
-  // Twenty seconds without a word stop it.
+  // Stops after SILENCE ms (20 seconds) without a word.
   useEffect(() => {
     if (phase !== 'listening') return
     const timer = setInterval(() => {
@@ -227,14 +227,14 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
 }
 
 /**
- * Dictation into a line of its own, as the ⌘J lines take an instruction or a question: what is heard goes on the end of
- * `value`, and letting go of a held ⌘D asks at once, as `onAsk(value)` would on ↵; tapped, the words wait there for ↵.
+ * Dictation into a single input line (such as the ⌘J instruction or question lines): heard text is appended to
+ * `value`, and releasing a held ⌘D calls `onAsk(value)` as ↵ would; when tapped, the words wait for ↵.
  */
 export function useSpokenLine({ voice, value, setValue, onAsk, hint }: { voice: VoiceState | undefined; value: string; setValue: (value: string) => void; onAsk: (value: string) => void; hint?: VoiceLanguage }) {
   const latest = useRef(value)
   latest.current = value
   const heldOnce = useRef(false)
-  const d = useDictation({
+  const dictation = useDictation({
     voice,
     hint,
     onWords: (text) => {
@@ -249,15 +249,15 @@ export function useSpokenLine({ voice, value, setValue, onAsk, hint }: { voice: 
     },
   })
   useEffect(() => {
-    if (d.held) heldOnce.current = true
-  }, [d.held])
-  return d
+    if (dictation.held) heldOnce.current = true
+  }, [dictation.held])
+  return dictation
 }
 
 /**
- * The strip at the foot of what is written while dictation listens: the dot that follows the voice, the language, the words
- * not yet sure, and the keys; else why it isn't listening, with what to do about it; else `after`, what the composer says
- * once it has stopped.
+ * The strip below the text. While listening it shows the voice-level dot, the language, the not-yet-final words and
+ * the keys; otherwise why dictation isn't listening and what to do about it; otherwise `after` (the composer's
+ * message once dictation has stopped).
  */
 export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dictation; voice: VoiceState | undefined; after?: ReactNode; onVoice: (voice: VoiceState) => void; onSetup?: () => void }) {
   const other = d.languages.find((l) => l !== d.language)
@@ -269,7 +269,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
           {SHORT[d.language]}
         </button>
         {d.problem && d.phase === 'listening' ? (
-          // What went wrong while listening shows at once, not only once it has stopped.
+          // An error while listening shows immediately, not only after it has stopped.
           <span className="error">{d.problem.text}</span>
         ) : (
           <span className={d.volatile ? 'heard' : 'heard waiting'}>{d.volatile || (d.phase === 'starting' ? t('Starting…') : d.phase === 'stopping' ? t('Finishing…') : t('Listening…'))}</span>
@@ -305,7 +305,7 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
   return after ? <div className="dictation" role="status">{after}</div> : null
 }
 
-/** Why dictation isn't listening, and the way past it: a permission to give, an engine to pick, a model to download. */
+/** Explains why dictation isn't listening and offers the way past it: a permission to grant, an engine to pick, a model to download. */
 function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceState | undefined; onVoice: (voice: VoiceState) => void; onSetup?: () => void }) {
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -324,7 +324,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       onVoice(await call('GET /api/voice'))
       setProgress(null)
       d.clear()
-      // A language downloaded is the one listened in.
+      // Listen in the language that was just downloaded.
       d.start('language' in what ? what.language : undefined)
     } catch (e) {
       if (stop.signal.aborted) return
@@ -424,7 +424,7 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
   )
 }
 
-/** The system's settings for what was refused; on a Mac, once allowed there, Dispatch must start again. */
+/** Button opening the system settings for a refused permission; on a Mac, Dispatch must be restarted after allowing it. */
 function desktopSettings(reason: 'microphone' | 'recognition') {
   if (system === 'linux') return null
   return (
@@ -437,7 +437,7 @@ function desktopSettings(reason: 'microphone' | 'recognition') {
   )
 }
 
-/** What the composer says once dictation has stopped: how much, ⌘Z, and Tidy up where AI may. */
+/** The composer's message after dictation stops: the word count, ⌘Z to undo, and Tidy up where AI is on. */
 export function Dictated({ words, onTidy }: { words: number; onTidy?: () => void }) {
   return (
     <>
@@ -465,9 +465,9 @@ const ENGINES: Record<VoiceEngine, string> = {
 }
 
 /**
- * Settings → Writing → Dictation: on or off, the languages, how speech is heard (Apple's recognition, Whisper or a speech
- * provider with its key), Whisper's model, Tidy up and the spoken commands. Saved as each changes, through
- * PUT /api/voice; `onChange` hears the state the server then has.
+ * Settings → Writing → Dictation: on/off, languages, the recognition engine (Apple's, Whisper, or a speech provider
+ * with its key), Whisper's model, Tidy up, and spoken commands. Each change is saved with PUT /api/voice and
+ * `onChange` receives the server's resulting state.
  */
 export function DictationSettings({ state, ai, onChange }: { state: VoiceState; ai?: AiState; onChange: (state: VoiceState) => void }) {
   const [key, setKey] = useState('')
@@ -481,7 +481,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
   useEffect(() => () => stopper.current?.abort(), [])
   const provider = state.provider ? PROVIDERS[state.provider] : null
 
-  // How Apple's recognition stands is asked of the helper as the section opens.
+  // Ask the helper for Apple's recognition status when the section opens.
   useEffect(() => {
     call('GET /api/voice').then(onChange, () => {})
   }, [])

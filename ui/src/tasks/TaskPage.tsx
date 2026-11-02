@@ -12,13 +12,13 @@ import { dueText, late, listColor, listName, reordered, repeatText, stepsOf } fr
 import type { TaskActions } from './TasksView'
 
 /*
- * A task on its page, as the Tasks view shows the one picked: the buttons over it, its title and fields, its notes, steps,
- * files and the conversation it came from. Its ring and its list's color are the rows' too.
+ * The selected task's page in the Tasks view: action buttons, title and fields, notes, steps, files and the conversation
+ * it came from. The ring and list color are shared with the rows.
  */
 
 export const listStyle = (color: string) => ({ '--list': color }) as CSSProperties
 
-/** The ring a task is ticked in, filled once done. */
+/** The tick ring, filled once the task is done. */
 export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'title'>; onToggle: () => void; size?: 'row' | 'page' | 'step' }) {
   const key = useKey()
   return (
@@ -35,13 +35,13 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
   )
 }
 
-/** Whether tasks can be starred: those of lists that keep it, and no step. */
+/** Whether all the tasks can be starred: none is a step and their lists support stars. */
 export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => !task.parent && lists.find((l) => l.id === task.list)?.keeps.important !== false)
 
 /**
- * What is done to the tasks picked, in the window's head as it is to a conversation: clearing several picked, then done,
- * another day, star, another list, repeat, remind, its conversation and delete, each with its key; those for one task
- * alone where one is picked.
+ * Window-head actions for the selected tasks, like those for a conversation: clear selection (several), done, due day,
+ * star, list, repeat, remind, open conversation and delete, each with its key. Repeat, remind and conversation apply
+ * to a single task only.
  */
 export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClear }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClear?: () => void }) {
   const key = useKey()
@@ -71,7 +71,7 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onCle
   )
 }
 
-/** The task picked, on a page: its title, when it is due, its list, its notes, its steps and the mail it came from. */
+/** The selected task's page: title, due date, list, notes, steps and the mail it came from. */
 export function TaskPage({
   task,
   all,
@@ -92,7 +92,7 @@ export function TaskPage({
   titleField: RefObject<HTMLInputElement | null>
   onOpenMail: (mail: TaskMail) => void
   onPickList: (tasks: Task[]) => void
-  /** Whom the mail is from, shown in People. */
+  /** Shows the mail's sender in People. */
   onPerson?: (address: string) => void
   onClose: () => void
 }) {
@@ -170,7 +170,7 @@ export function TaskPage({
   )
 }
 
-/** Esc leaves a field for the list's keys, ↵ in a line too, saving it. */
+/** Esc (and ↵ in a single-line field) saves the field and returns focus to the list's keys. */
 function leave(e: KeyboardEvent<HTMLElement>, save: () => void) {
   if (composingKey(e)) return
   if (e.key === 'Escape' || (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT')) {
@@ -181,7 +181,7 @@ function leave(e: KeyboardEvent<HTMLElement>, save: () => void) {
   }
 }
 
-/** A task's notes, formatted as mail is written, as tall as they are; a link in them opens with a click. */
+/** A task's notes, written in the same formatting as mail; the field grows with its content and links open on click. */
 function Notes({ task, actions }: { task: Task; actions: TaskActions }) {
   const [notes, setNotes] = useState(task.notes)
   useEffect(() => setNotes(task.notes), [task.id, task.notes])
@@ -211,9 +211,9 @@ function Notes({ task, actions }: { task: Task; actions: TaskActions }) {
 }
 
 /**
- * A task's steps, each a line to tick, change and delete: ↵ goes to the next, ⌫ in an empty one deletes it, ↑ and ↓ go
- * through them, ⌥↑ and ⌥↓ or dragging put them in another order, ⇧Tab makes one a task of its own. Lines pasted at the
- * foot are a step each.
+ * A task's steps, each a line to tick, edit and delete. ↵ moves to the next, ⌫ in an empty one deletes it, ↑ and ↓ move
+ * between them, ⌥↑ and ⌥↓ or dragging reorder them, ⇧Tab turns one into a task of its own. Lines pasted at the foot
+ * become a step each.
  */
 function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: TaskActions }) {
   const [adding, setAdding] = useState('')
@@ -309,7 +309,7 @@ function Steps({ task, steps, actions }: { task: Task; steps: Task[]; actions: T
   )
 }
 
-/** A step's title, to change where it is; saved as it is left. */
+/** An editable step title, saved on blur. */
 function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskActions; field: (el: HTMLInputElement | null) => void; onKey: (e: KeyboardEvent<HTMLInputElement>, value: string) => boolean }) {
   const [title, setTitle] = useState(step.title)
   useEffect(() => setTitle(step.title), [step.title])
@@ -333,7 +333,7 @@ function StepLine({ step, actions, field, onKey }: { step: Task; actions: TaskAc
   )
 }
 
-/** A task's files: each opens or saves, one is taken away with ×, more are added with Add or dropped on the section. */
+/** A task's files: each opens or saves, × removes it, and more are added with Add or dropped on the section. */
 function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean; listName: string; actions: TaskActions }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
@@ -380,7 +380,7 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
   )
 }
 
-/** What shows in the page's place with several tasks picked. */
+/** Shown instead of the page when several tasks are selected. */
 export function Picked({ tasks }: { tasks: Task[] }) {
   return (
     <div className="empty task-picked">

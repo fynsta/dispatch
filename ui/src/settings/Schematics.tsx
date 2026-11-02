@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 
 /**
- * Small drawings of what a setting does, for Settings → Appearance to show above each of its choices: where mail opens,
- * how a conversation's messages are laid out, and how the list shows conversations. In the app's colours, light and dark
- * (`.schematic` in styles.css): the window, the parts of it, lines of text, and in the accent what the choice is about.
+ * Small diagrams for Settings → Appearance, one per choice: where mail opens, how a conversation's messages are laid
+ * out, and how the list shows conversations. Drawn in the app's colours, light and dark (`.schematic` in styles.css),
+ * with the accent marking what the choice affects.
  */
 
 const W = 112
@@ -18,7 +18,7 @@ function Frame({ children }: { children: ReactNode }) {
   )
 }
 
-/** Lines of text from `x`, `y` down, `width` wide, each a little shorter. */
+/** Placeholder text lines starting at `x`, `y`; the first is `width` wide, later ones 70% of it. */
 const Text = ({ x, y, width, lines = 2, accent = false }: { x: number; y: number; width: number; lines?: number; accent?: boolean }) => (
   <>
     {Array.from({ length: lines }, (_, i) => (
@@ -27,7 +27,6 @@ const Text = ({ x, y, width, lines = 2, accent = false }: { x: number; y: number
   </>
 )
 
-/** A list's rows, from `y` down. */
 const Rows = ({ x, y, width, rows }: { x: number; y: number; width: number; rows: number }) => (
   <>
     {Array.from({ length: rows }, (_, i) => (
@@ -36,7 +35,7 @@ const Rows = ({ x, y, width, rows }: { x: number; y: number; width: number; rows
   </>
 )
 
-/** Where a conversation opens: in place of the list, to its right, or below it. */
+/** Where a conversation opens: replacing the list (`off`), to its right, or below it. */
 export function OpenMail({ where }: { where: 'off' | 'right' | 'below' }) {
   return (
     <Frame>
@@ -70,7 +69,7 @@ export function OpenMail({ where }: { where: 'off' | 'right' | 'below' }) {
   )
 }
 
-/** A message in a conversation, at `x`, `y`: who wrote it, and its text. */
+/** One message at `x`, `y`: sender dot and name line over a text line; `branch` uses the accent. */
 const Message = ({ x, y, width, branch = false }: { x: number; y: number; width: number; branch?: boolean }) => (
   <>
     <circle className={branch ? 'accent' : 'ink'} cx={x + 3} cy={y + 2} r="3" />
@@ -79,12 +78,9 @@ const Message = ({ x, y, width, branch = false }: { x: number; y: number; width:
   </>
 )
 
-/**
- * A conversation that branched, laid out: by time with a line over the reply that answers an earlier message, as a tree,
- * or by time in lanes.
- */
+/** A branched conversation laid out by time (with a marker over a reply to an earlier message), as a tree, or in lanes. */
 export function ConversationLayout({ layout }: { layout: 'time' | 'tree' | 'lanes' }) {
-  // Four messages: the first, a reply, the reply to that, and a reply to the first: the branch.
+  // Four messages: the first, a reply to it, a reply to that, and a second reply to the first (the branch).
   const ys = [8, 22, 36, 54]
   return (
     <Frame>
@@ -122,7 +118,7 @@ export function ConversationLayout({ layout }: { layout: 'time' | 'tree' | 'lane
   )
 }
 
-/** Conversations in the list: a row each, the newest of each branch under it; or each with its messages below it. */
+/** Conversations in the list: one row each (with the newest of each branch under it), or each with its messages below. */
 export function Listing({ listing }: { listing: 'row' | 'messages' }) {
   return (
     <Frame>

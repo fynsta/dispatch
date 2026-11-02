@@ -3,28 +3,25 @@ import { hueFor, initialsOf } from '../server/colors.ts'
 import { pictureOf } from '../server/contacts/pictures.ts'
 import { language } from '../server/words.ts'
 
-// The icons of notifications: someone's picture or initials for mail, a day's tile in the calendar's color for an event,
-// a tick in the list's for a task. They are drawn on a canvas in a page of no window, which no window list counts, made at
-// the first and closed once a minute passes without one; a notification waits no longer than WAIT for its icon, and comes
-// without one after.
+// Notification icons: the sender's picture or initials for mail, a day tile in the calendar's color for an event, a tick
+// in the list's color for a task. They are drawn on a canvas in a hidden page that no window list shows; the page is
+// created on the first icon and closed after a minute without one. A notification waits at most WAIT for its icon and
+// is shown without one after that.
 const SIZE = 256
 const WAIT = 2_000
 const IDLE = 60_000
-// Dispatch's blue, as its icon has it, for a calendar or list of no color.
+// Dispatch's blue (the app icon's), for a calendar or list without a color.
 const BLUE = '#245acb'
-// Pictures and initials drawn, by address, for as long as the window lasts.
+// How long drawn pictures and initials are cached by address (ms).
 const KEPT = 10 * 60_000
 
-/** What an icon shows. */
 type Icon =
   | { kind: 'person'; picture?: string | null; hue: number; initials: string }
   | { kind: 'event'; color: string; weekday: string; day: string }
   | { kind: 'task'; color: string }
 
-/**
- * Draws one icon on a canvas of SIZE, in the page; given what `icon` says to draw, gives a data: URL.
- */
-async function draw({ size, ...it }: Icon & { size: number }): Promise<string> {
+/** Draws one icon on a canvas of `size` inside the hidden page and returns it as a data: URL. */
+async function draw({ size, ...spec }: Icon & { size: number }): Promise<string> {
   const canvas = new OffscreenCanvas(size, size)
   const g = (canvas.getContext('2d') as OffscreenCanvasRenderingContext2D)
   const font = (weight: number, px: number) => `${weight} ${px}px -apple-system, "Segoe UI", system-ui, sans-serif`
@@ -36,42 +33,42 @@ async function draw({ size, ...it }: Icon & { size: number }): Promise<string> {
     g.textBaseline = 'middle'
     g.fillText(text, size / 2, y)
   }
-  if (it.kind === 'person') {
+  if (spec.kind === 'person') {
     g.beginPath()
     g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2)
     g.clip()
-    const picture = it.picture && (await createImageBitmap(await (await fetch(it.picture)).blob()).catch(() => null))
+    const picture = spec.picture && (await createImageBitmap(await (await fetch(spec.picture)).blob()).catch(() => null))
     if (picture) {
       const scale = Math.max(size / picture.width, size / picture.height)
       g.drawImage(picture, (size - picture.width * scale) / 2, (size - picture.height * scale) / 2, picture.width * scale, picture.height * scale)
     } else {
       const fill = g.createLinearGradient(0, 0, 0, size)
-      fill.addColorStop(0, `hsl(${it.hue} 50% 62%)`)
-      fill.addColorStop(1, `hsl(${it.hue} 52% 44%)`)
+      fill.addColorStop(0, `hsl(${spec.hue} 50% 62%)`)
+      fill.addColorStop(1, `hsl(${spec.hue} 52% 44%)`)
       g.fillStyle = fill
       g.fillRect(0, 0, size, size)
-      centred(it.initials, size * 0.53, 600, size * 0.4, '#fff')
+      centred(spec.initials, size * 0.53, 600, size * 0.4, '#fff')
     }
-  } else if (it.kind === 'event') {
-    // A leaf of a desk calendar: the weekday on a band of the calendar's color, the day of the month below.
+  } else if (spec.kind === 'event') {
+    // Looks like a desk calendar leaf: the weekday on a band in the calendar's color, the day of the month below.
     rounded(0, 0, size, size, size * 0.2)
     g.fillStyle = '#fff'
     g.fill()
     g.save()
     g.clip()
-    g.fillStyle = it.color
+    g.fillStyle = spec.color
     g.fillRect(0, 0, size, size * 0.3)
     g.restore()
-    // An edge, so the leaf keeps its shape on a light Notification Center.
+    // An outline keeps the leaf's shape visible on a light Notification Center.
     rounded(size * 0.01, size * 0.01, size * 0.98, size * 0.98, size * 0.19)
     g.strokeStyle = 'rgba(0, 0, 0, 0.14)'
     g.lineWidth = size * 0.02
     g.stroke()
-    centred(it.weekday, size * 0.16, 600, size * 0.15, '#fff')
-    centred(it.day, size * 0.65, 500, size * 0.48, '#1d1d1f')
-  } else if (it.kind === 'task') {
+    centred(spec.weekday, size * 0.16, 600, size * 0.15, '#fff')
+    centred(spec.day, size * 0.65, 500, size * 0.48, '#1d1d1f')
+  } else if (spec.kind === 'task') {
     rounded(0, 0, size, size, size * 0.2)
-    g.fillStyle = it.color
+    g.fillStyle = spec.color
     g.fill()
     g.strokeStyle = '#fff'
     g.lineWidth = size * 0.065
@@ -93,9 +90,7 @@ async function draw({ size, ...it }: Icon & { size: number }): Promise<string> {
   })
 }
 
-/**
- * A picture as a data: URL the page can draw: Google's fetched from its address, Microsoft's and an address book's as kept.
- */
+/** A picture as a data: URL the page can draw: Google's is fetched from its URL, Microsoft's and address books' are stored data. */
 async function pictureData(address: string) {
   const picture = await pictureOf(address).catch(() => null)
   if (!picture) return null
@@ -133,9 +128,7 @@ export function iconMaker() {
     }
   }
 
-  /**
-   * Whoever sent mail: their picture, where an account knows one, else their initials on their color.
-   */
+  /** A sender's icon: their picture if an account has one, else their initials on their color. */
   function person({ name, address }: { name?: string | null; address?: string | null }) {
     const key = (address || name || '').toLowerCase()
     const kept = people.get(key)
@@ -146,16 +139,14 @@ export function iconMaker() {
     return within(made, WAIT)
   }
 
-  /**
-   * An event's day, in its calendar's color.
-   */
+  /** An event's day tile in its calendar's color. */
   function event({ start, color }: { start: string; color?: string | null }) {
-    const at = new Date(start)
+    const startDate = new Date(start)
     const locale = language() === 'de' ? 'de' : undefined
-    return within(icon({ kind: 'event', color: color || BLUE, weekday: at.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').toUpperCase(), day: String(at.getDate()) }), WAIT)
+    return within(icon({ kind: 'event', color: color || BLUE, weekday: startDate.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').toUpperCase(), day: String(startDate.getDate()) }), WAIT)
   }
 
-  /** A task's tick, in its list's color. */
+  /** A task's tick in its list's color. */
   const task = ({ color }: { color?: string | null }) => within(icon({ kind: 'task', color: color || BLUE }), WAIT)
 
   return { person, event, task }

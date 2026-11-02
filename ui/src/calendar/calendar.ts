@@ -3,16 +3,16 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { locale, phrase, t, tn } from '../i18n'
 
-// Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
-// are days (YYYY-MM-DD), its end the day after its last, as iCalendar has them.
+// Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
+// (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
 
-// An hour of the grid is this tall, in pixels: a quarter of it is a line of text.
+// Height of one hour in the grid, in pixels.
 export const HOUR = 64
 
-/** An event's colour, for its styles to draw it in. */
+/** Sets the `--event` CSS variable the event styles draw with. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
-/** The classes every view draws an event's state by: what you said to it, whether it was called off, and whether it leaves you free. */
+/** CSS classes for an event's state: cancelled, declined, tentative, unanswered, free. */
 export function stateOf(o: Occurrence) {
   if (o.status === 'cancelled') return ['cancelled']
   if (o.answer === 'declined') return ['declined']
@@ -24,19 +24,17 @@ export type { Occurrence }
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
 const DAY = 86_400_000
-// The agenda lists this many days.
 export const AGENDA_DAYS = 14
 
-/** A start or end in ms: an instant, or a day's midnight here. */
+/** Milliseconds of a start or end: an ISO instant, or local midnight of a YYYY-MM-DD day. */
 export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
 
-// How long a stay's check-in and check-out are drawn.
+// Drawn length of a stay's check-in and check-out entries.
 const STAY_PART = 30 * 60_000
 
 /**
- * `list` with each stay whose mail gives the times to check in and out drawn at them as well, besides its days all day:
- * "Check-in · Pinecrest Inn" at 16:00 on its first, "Check-out · Pinecrest Inn" at 11:00 on its last, by the hotel's clock, each
- * the stay (its `id`), to open it. React keys them by `keyOf`.
+ * Adds a "Check-in · hotel" and a "Check-out · hotel" entry for each stay whose mail gives those times, besides the
+ * stay's all-day span. The entries share the stay's `id` and are told apart by `part` (see `keyOf`).
  */
 export function withStayTimes(list: Occurrence[]): Occurrence[] {
   return list.flatMap((o) => {
@@ -53,10 +51,10 @@ export function withStayTimes(list: Occurrence[]): Occurrence[] {
   })
 }
 
-/** Whether the user may move an event, of the calendars `writable`: their own, not cancelled, and not a stay's part. */
+/** Whether an occurrence can be moved: in a writable calendar, the user's own, not cancelled, not a stay part. */
 export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part && writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
 
-/** What tells an occurrence from the others the views draw: its ID, and which part of a stay it is. */
+/** React key of an occurrence: its ID plus the stay part, if any. */
 export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -64,21 +62,21 @@ export const addDays = (date: Date, days: number) => new Date(date.getFullYear()
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-/** The day weeks start on where this Mac is set up: 0 for Sunday, 1 for Monday…; Monday when the system does not say. */
+/** First day of the week in the locale: 0 for Sunday, 1 for Monday, ...; Monday when the system doesn't say. */
 export function firstDayOfWeek(locale?: string): number {
   try {
     const info = new Intl.Locale(locale ?? navigator.language) as Intl.Locale & { weekInfo?: { firstDay: number }; getWeekInfo?: () => { firstDay: number } }
     const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay
     if (firstDay) return firstDay % 7
   } catch {
-    // An unknown locale has the usual week.
+    // Unknown locale: fall back to Monday.
   }
   return 1
 }
 
 export const startOfWeek = (date: Date, first = firstDayOfWeek()) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
-/** The days a view shows around `anchor`: one, the week it is in, the whole weeks its month is in, or the fortnight from it. */
+/** The days a view shows for `anchor`: the day, its week, the whole weeks of its month, or the agenda's days from it. */
 export function daysOf(mode: Mode, anchor: Date, first = firstDayOfWeek()): Date[] {
   if (mode === 'month') {
     const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
@@ -92,15 +90,15 @@ export function daysOf(mode: Mode, anchor: Date, first = firstDayOfWeek()): Date
 }
 
 /**
- * Where `anchor` goes when the view moves a period back (-1) or ahead (1): a month on keeps its day, or the month's last.
- * `day` is the day the user began on, which a month too short for it only borrows (31 January, 28 February, 31 March).
+ * Moves `anchor` one period back (-1) or ahead (1). A month step keeps the day of month, clamped to the month's last day;
+ * `day` is the day the user started on, so 31 January -> 28 February -> 31 March.
  */
 export function step(mode: Mode, anchor: Date, by: number, day = anchor.getDate()) {
   if (mode === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, Math.min(day, new Date(anchor.getFullYear(), anchor.getMonth() + by + 1, 0).getDate()))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
 }
 
-/** Whether an occurrence happens on a day: starts before its end and ends after its start; one with no length, if it starts in it. */
+/** Whether an occurrence overlaps a day; a zero-length one counts when it starts in the day. */
 export function onDay(o: Occurrence, day: Date) {
   const from = startOfDay(day).getTime()
   const to = addDays(day, 1).getTime()
@@ -108,17 +106,17 @@ export function onDay(o: Occurrence, day: Date) {
   return start < to && Math.max(end, start + 1) > from
 }
 
-/** Events that fill a day's top row: all-day ones, and timed ones that last the whole day or longer. */
+/** Whether an occurrence goes in a day's all-day row: all-day, or timed but covering the whole day. */
 export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start) <= startOfDay(day).getTime() && msOf(o.end) >= addDays(day, 1).getTime())
 
 export type Placed = { occurrence: Occurrence; top: number; height: number; column: number; columns: number }
 
-// An event shorter than a quarter of an hour is drawn as one, so it still shows its title.
+// Minimum drawn length in minutes, so a short event still shows its title.
 const SHORTEST = 15
 
 /**
- * Where a day's timed events go in its column: from the minute they start to the minute they end (cut at the day's edges),
- * at least a line tall, side by side where they overlap, each group of overlapping events sharing the width between them.
+ * Places a day's timed events in its column: top and height in minutes (clipped to the day, at least `shortest` tall),
+ * side by side in columns where they overlap.
  */
 export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORTEST): Placed[] {
   const minutes = (ms: number) => minuteOn(day, ms)
@@ -126,7 +124,7 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
     .filter((o) => onDay(o, day) && !isAllDay(o, day))
     .map((o) => {
       const top = minutes(msOf(o.start))
-      // By the clock, an event in the hour that is shown twice ends at or before where it starts: it is as long as it lasts.
+      // In the repeated hour when clocks go back, the end's wall time is not after the start's: use the real duration.
       const [from, to] = [msOf(o.start), msOf(o.end)]
       const end = minutes(to) > top || to <= from || to >= addDays(day, 1).getTime() ? minutes(to) : top + (to - from) / 60_000
       return { occurrence: o, top, bottom: Math.max(end, top + shortest) }
@@ -140,23 +138,23 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
     for (const { bottom: _, ...p } of group) placed.push({ ...p, columns })
     group = []
   }
-  for (const t of timed) {
-    if (group.length && t.top >= groupEnd) close()
-    // The leftmost column whose last event has ended.
-    const taken = new Set(group.filter((p) => p.bottom > t.top).map((p) => p.column))
+  for (const entry of timed) {
+    if (group.length && entry.top >= groupEnd) close()
+    // Leftmost column whose last event has ended.
+    const taken = new Set(group.filter((p) => p.bottom > entry.top).map((p) => p.column))
     let column = 0
     while (taken.has(column)) column++
-    group.push({ occurrence: t.occurrence, top: t.top, height: t.bottom - t.top, column, columns: 1, bottom: t.bottom })
-    groupEnd = Math.max(groupEnd, t.bottom)
+    group.push({ occurrence: entry.occurrence, top: entry.top, height: entry.bottom - entry.top, column, columns: 1, bottom: entry.bottom })
+    groupEnd = Math.max(groupEnd, entry.bottom)
   }
   if (group.length) close()
   return placed
 }
 
-// Made as it is used, so it follows the language picked.
+// A function so it follows the selected language.
 const timeFormat = () => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' })
 
-/** When an occurrence happens, as the views label it: "10:00 – 11:00", "All day", or with the days it spans. */
+/** Label of an occurrence's time: "10:00 – 11:00", "All day", or with the dates it spans. */
 export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Date) {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
   if (o.allDay) {
@@ -171,26 +169,26 @@ export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Da
   return end.getTime() > start.getTime() ? `${time.format(start)} – ${time.format(end)}` : time.format(start)
 }
 
-/** The title of a view: the day, the week's days, the month, or the fortnight's days. */
+/** Heading of a view: the date, a date range, or the month. */
 export function titleOf(mode: Mode, days: Date[]) {
   const [first, last] = [days[0], days.at(-1)!]
   if (mode === 'day') return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(first)
-  // A month's weeks begin and end in the months beside it; its third week is its own.
+  // The first and last weeks may belong to the neighbouring months; day 14 is always in this one.
   if (mode === 'month') return new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(days[14])
   return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
 }
 
-/** The span a view asks the server for: from its first day's midnight to the midnight after its last. */
+/** The range to fetch for a view: midnight of its first day to midnight after its last. */
 export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDays(days.at(-1)!, 1) })
 
-/** The occurrences that start next after `now`, or are on now, for the day panel and the agenda to start at. */
+/** Timed occurrences still running or yet to start at `now`. */
 export const upcoming = (occurrences: Occurrence[], now = Date.now()) => occurrences.filter((o) => !o.allDay && msOf(o.end) > now)
 
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
 
 /**
- * Where an instant falls on a day's grid of hours, in minutes, cut at the day's edges. By the clock rather than the time
- * since midnight, so 10:00 is on the ten o'clock line on the days the clocks change too.
+ * Minute of the day's grid at an instant, clipped to 0..1440. Uses the wall clock rather than time since midnight, so
+ * 10:00 stays on the 10:00 line on days the clocks change.
  */
 export function minuteOn(day: Date, ms: number) {
   if (ms <= startOfDay(day).getTime()) return 0
@@ -199,10 +197,10 @@ export function minuteOn(day: Date, ms: number) {
 }
 export const DAY_MS = DAY
 
-/** The zone this Mac is in. */
+/** The system's time zone. */
 export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-/** An instant as a date (YYYY-MM-DD) and a time (HH:MM) on the clock in `zone`. */
+/** Date (YYYY-MM-DD) and time (HH:MM) of an instant on the wall clock in `zone`. */
 export function wallOf(at: Date, zone = hereZone()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -212,7 +210,7 @@ export function wallOf(at: Date, zone = hereZone()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
 }
 
-/** When a date and a time on the clock in `zone` happen: the instant whose wall time there they are. */
+/** The instant at which the wall clock in `zone` shows the given date and time. */
 export function instantIn(date: string, time: string, zone = hereZone()) {
   const [y, mo, d] = date.split('-').map(Number)
   const [h, mi] = time.split(':').map(Number)
@@ -221,24 +219,21 @@ export function instantIn(date: string, time: string, zone = hereZone()) {
     const w = wallOf(new Date(instant), zone)
     return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
   }
-  // A wall time the clocks show twice is its first time, as iCalendar reads one (server/calendar/ical.ts, namedOffset): of the offsets
-  // a day either side, the largest that holds at the instant it gives.
+  // An ambiguous wall time (clocks go back) resolves to its first occurrence, like iCalendar parsing in
+  // server/calendar/ical.ts namedOffset: the largest of the offsets a day either side that is valid at the resulting instant.
   const holding = [offset(wall - DAY), offset(wall + DAY)].filter((o) => offset(wall - o) === o)
   if (holding.length) return new Date(wall - Math.max(...holding))
-  // One they skip is the hour on: the offset at the wall time read as UTC is near enough to find the instant.
+  // A skipped wall time (clocks go forward) resolves to an hour later; the offset at the wall time read as UTC is close enough to find it.
   return new Date(wall - offset(wall - offset(wall)))
 }
 
-/** A zone by its city, as people say it: "America/New_York" is "New York". */
+/** City of a zone: "America/New_York" is "New York". */
 export const zoneName = (zone: string) => zone.split('/').pop()!.replace(/_/g, ' ')
 
-/** The hours people are up, from 8:00 to 20:00; a time on their clock outside them is early or late. */
+/** Waking hours (8:00 to 20:00) in minutes; times outside count as early or late. */
 const UP = [8 * 60, 20 * 60]
 
-/**
- * What the clock in `zone` shows at an instant: its time, whether that is in the hours people are up, and how many days
- * it is from the day `from` shows, or the day here.
- */
+/** The clock in `zone` at an instant: its time, whether that is in waking hours, and its day offset from the date in `from`. */
 export function clockIn(at: Date, zone: string, from = hereZone()) {
   const wall = wallOf(at, zone)
   const minutes = Number(wall.time.slice(0, 2)) * 60 + Number(wall.time.slice(3))
@@ -246,26 +241,26 @@ export function clockIn(at: Date, zone: string, from = hereZone()) {
   return { text: hourIn(at, zone), up: minutes >= UP[0] && minutes <= UP[1], days }
 }
 
-/** The hour the clock in `zone` shows at an instant, with its minutes where they aren't :00, as at 9:30 or in India. */
+/** The time on the clock in `zone` at an instant; minutes only when not :00 (zones like India's). */
 export function hourIn(at: Date, zone: string) {
   const whole = wallOf(at, zone).time.endsWith(':00')
   return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
 }
 
-/** A zone's offset from UTC at an instant, as a clock's name: "UTC+9", "UTC−3:30", "UTC". */
+/** A zone's UTC offset at an instant: "UTC+9", "UTC−3:30", "UTC". */
 export const offsetName = (at: Date, zone: string) =>
   (new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT').replace('GMT', 'UTC').replace('-', '−')
 
-/** Where someone is, by the city of their zone; by its offset where only their mail's times say, which give no place. */
+/** City of the zone, or its UTC offset when the zone was inferred from mail times and names no place. */
 export const placeName = (where: { zone: string; by: string }, at: Date) => (where.by === 'mail' ? offsetName(at, where.zone) : zoneName(where.zone))
 
-/** What a meeting link joins, by where it goes: "Google Meet", "Zoom", "Teams"…, or "the meeting". */
+/** The service a meeting link opens ("Google Meet", "Zoom", ...), or "the meeting" when unknown. */
 export function meetingName(url: string) {
   let host = ''
   try {
     host = new URL(url).hostname
   } catch {
-    // Not a link: a meeting all the same.
+    // Not a URL; leave the host empty.
   }
   if (/(^|\.)meet\.google\.com$/.test(host)) return 'Google Meet'
   if (/(^|\.)zoom\.us$/.test(host)) return 'Zoom'
@@ -276,7 +271,7 @@ export function meetingName(url: string) {
   return t('the meeting')
 }
 
-/** A meeting link as typed: with https:// when it has no scheme; null for what is not a web address. */
+/** Normalises typed text to a web URL, adding https:// when no scheme is given; null when it isn't one. */
 export function linkOf(typed: string) {
   const text = typed.trim()
   if (!text) return null
@@ -291,18 +286,17 @@ export function linkOf(typed: string) {
 // --- Repeating
 
 /*
- * How an event repeats is an RRULE's value, as iCalendar has it: "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10". The editor offers the
- * ways people usually want, made from the event's start, so that "every week" is on the weekday it starts on; a rule made
- * elsewhere is said in words as near as they go.
+ * An event's repetition is an RRULE value ("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10"). The editor offers common rules derived
+ * from the event's start, so "every week" falls on its weekday; rules from elsewhere are described as closely as possible.
  */
 
 const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const WORKDAYS = 'MO,TU,WE,TH,FR'
 
-/** A rule without its end, COUNT or UNTIL: how often, as the editor picks it. */
+/** A rule without its COUNT or UNTIL. */
 export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([k]) => k !== 'COUNT' && k !== 'UNTIL')))
 
-/** How a rule ends: after so many times, on a day (YYYY-MM-DD, on the clock in `zone`, the event's, else here), or never. */
+/** How a rule ends: a count, an until day (YYYY-MM-DD on the clock in `zone`, default local), or null for never. */
 export function endOf(rule: string, zone?: string | null): { count: number } | { until: string } | null {
   const { COUNT, UNTIL } = ruleParts(rule)
   if (COUNT) return { count: Number(COUNT) }
@@ -312,14 +306,14 @@ export function endOf(rule: string, zone?: string | null): { count: number } | {
     try {
       return { until: wallOf(at, zone || hereZone()).date }
     } catch {
-      // A zone this Mac does not know is read as its own.
+      // Unknown zone: use the local date.
       return { until: dayKey(at) }
     }
   }
   return { until: `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
 }
 
-/** A rule as plainly as it goes for an event starting `start`: what its start says already left out. */
+/** Canonical form of a rule for an event starting `start`: no end, and parts the start already implies are dropped. */
 function plain(rule: string, start: Date) {
   const { INTERVAL, WKST: _, ...parts } = ruleParts(withoutEnd(rule))
   if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
@@ -330,7 +324,7 @@ function plain(rule: string, start: Date) {
   return ruleOfParts(Object.fromEntries(Object.entries(parts).sort()))
 }
 
-/** Whether two rules repeat an event starting `start` alike, however they end. */
+/** Whether two rules repeat an event starting `start` the same way, ignoring their end. */
 export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
 
 const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
@@ -349,10 +343,7 @@ const NTH_MONTHS = {
   [-1]: phrase('Every {n} months on the last {weekday}'),
 } as Record<number, string>
 
-/**
- * The ways an event starting `start` can repeat, as the editor offers them: [rule, how it is said]. Every month on its nth
- * weekday is offered as the last one when it is that.
- */
+/** The repeat options the editor offers for an event starting `start`, as [rule, label]. The nth weekday of the month becomes "last" when it is. */
 export function repeatChoices(start: Date): [string, string][] {
   const code = CODES[start.getDay()]
   const weekday = weekdayName(code)
@@ -368,7 +359,7 @@ export function repeatChoices(start: Date): [string, string][] {
   ]
 }
 
-/** How an event starting `start` repeats, in words: "Every week on Monday and Wednesday, 10 times". */
+/** Describes a rule in words: "Every week on Monday and Wednesday, 10 times". */
 export function ruleText(rule: string, start: Date, zone?: string | null) {
   const parts = ruleParts(plain(rule, start))
   const n = Number(parts.INTERVAL ?? 1)

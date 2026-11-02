@@ -6,26 +6,21 @@ import { parseHTML } from 'linkedom'
 import { forwardSubject, quotedStart, trimQuoteDocument } from '../mail/quoting.ts'
 
 /*
- * Summaries, ⌘J while reading: what a conversation is about, where it stands and what is asked of the user, in three lines,
- * or the answer to a question about it. What goes to the model: each message's sender, recipients, date and its own text,
- * without what it quotes. A summary is kept in the copy of mail (cache.js), by the conversation's Message-IDs, until a
- * new message comes.
+ * Summaries (⌘J while reading): a three-line summary of a conversation (topic, status, what is asked of the user), or an
+ * answer to a question about it. The model gets each message's sender, recipients, date and own text without quotes. A
+ * summary is cached in the mail cache (cache.ts), keyed by the conversation's Message-IDs, until a new message arrives.
  */
 
-// The most of one message's text that goes, and of a conversation's; a longer one keeps its newest messages.
+// Character limits for one message's text and for a whole conversation; a longer conversation keeps its newest messages.
 const MESSAGE_LIMIT = 8_000
 const CONVERSATION_LIMIT = 120_000
 
 export type Person = import('../api/mail.js').Person
 export type Me = { name?: string; email: string }
-/** A message as the model reads it.
- */
+/** A message as sent to the model. */
 export type Read = { from: Person; to?: Person[]; date: string; text: string }
 
-/**
- * A message's own text, from the copy where it is kept, else from its source, read without being marked read: its plain
- * text or its HTML as text, without the earlier messages it quotes below.
- */
+/** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source without marking it read. */
 export async function textOf(source: { message: (path: string, uid: number, options: import('../mail/sources.ts').MessageOptions) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
   if (kept?.html) return ownHtml(kept.html, kept.subject, limit)
@@ -35,9 +30,7 @@ export async function textOf(source: { message: (path: string, uid: number, opti
   return own(message.text?.trim() ? message.text : htmlToText(message.html ?? ''), limit)
 }
 
-/**
- * HTML keeps the quote's structure available before conversion to plain text.
- */
+/** Like `own` for HTML: removes the quote while the markup still shows its structure, then converts to text. */
 export function ownHtml(html: string, subject = '', limit = MESSAGE_LIMIT) {
   const { document } = parseHTML(`<html><body>${html}</body></html>`)
   trimQuoteDocument(document, subject)
@@ -47,11 +40,9 @@ export function ownHtml(html: string, subject = '', limit = MESSAGE_LIMIT) {
 
 const bounded = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit)} […]` : text)
 
-/**
- * The text a message adds, without the quote of earlier ones and its lines that start with >; at most `limit` of it.
- */
+/** The text a message adds: no quoted earlier messages and no lines starting with `>`, cut to `limit` characters. */
 export function own(text: string, limit = MESSAGE_LIMIT) {
-  // A forwarded message is what is being sent: only what is written above it can quote.
+  // A forwarded message is the content being sent, so only what is written above it can be a quote.
   const at = quotedStart(text)
   const kept = (at > 0 ? text.slice(0, at) : text)
     .split('\n')
@@ -62,9 +53,7 @@ export function own(text: string, limit = MESSAGE_LIMIT) {
   return bounded(kept, limit)
 }
 
-/**
- * What a conversation is kept by: its account and the Message-IDs, or else UIDs, of its messages.
- */
+/** The cache key of a conversation: a hash of its messages' Message-IDs, or folder:UID where a message has none. */
 export function keyOf(messages: Pick<import('../api/mail.js').Summary, 'messageId' | 'folder' | 'uid'>[]) {
   const ids = messages.map((m) => m.messageId ?? `${m.folder}:${m.uid}`).sort()
   return createHash('sha256').update(ids.join('\n')).digest('hex').slice(0, 32)
@@ -72,9 +61,7 @@ export function keyOf(messages: Pick<import('../api/mail.js').Summary, 'messageI
 
 const person = (p: Person | null | undefined) => (p?.name ? `${p.name} <${p.address}>` : (p?.address ?? 'someone'))
 
-/**
- * The messages, oldest first, each with who wrote it to whom and when: as many of the newest as fit.
- */
+/** The messages as `<message>` blocks, oldest first; when over the limit, only the newest that fit, after a note on how many were left out. */
 export function transcript(messages: Read[]) {
   const parts = messages.map(
     (m) =>
@@ -89,8 +76,8 @@ export function transcript(messages: Read[]) {
 }
 
 /**
- * What to ask, as { system, prompt }: a summary of `messages` ({ from, to, date, text }, oldest first), for `me`; or, with
- * `question`, its answer, after the questions `before` ([{ question, answer }]) asked about the same conversation.
+ * Prompt asking for a summary of `messages` (oldest first) for `me`, or, with `question`, for its answer, given the
+ * earlier question-answer pairs in `before` about the same conversation.
  */
 export function summarizing({ subject = '', messages, question = '', before = [] }: { subject?: string; messages: Read[]; question?: string; before?: { question: string; answer: string }[] }, me: Me, now = new Date()) {
   const asked = question.trim()
@@ -126,8 +113,8 @@ export function summarizing({ subject = '', messages, question = '', before = []
 }
 
 /**
- * What to ask for the tasks a conversation gives `me`, as { system, prompt }: what they have to do, as a JSON list of
- * { title, due }, `due` a day (YYYY-MM-DD), a day and a time (YYYY-MM-DDTHH:MM, as the conversation means it here), or null.
+ * Prompt asking for the tasks the conversation gives `me`, as a JSON list of { title, due }. `due` is YYYY-MM-DD,
+ * YYYY-MM-DDTHH:MM (local time) or null.
  */
 export function suggestingTasks({ subject = '', messages }: { subject?: string; messages: Read[] }, me: Me, now = new Date()) {
   const first = me.name?.split(' ')[0] || 'the user'
@@ -154,9 +141,7 @@ export function suggestingTasks({ subject = '', messages }: { subject?: string; 
   return { system, prompt }
 }
 
-/**
- * The JSON array in a model's answer, which may have words, a code fence or a [1] around it; null for none.
- */
+/** The JSON array in a model's answer, which may be surrounded by prose, a code fence or a stray [1]; null if there is none. */
 function arrayIn(text: string): any[] | null {
   const ends = [...text.matchAll(/\]/g)].map((m) => m.index).reverse()
   for (const start of text.matchAll(/\[(?=\s*[{\]])/g)) {
@@ -166,16 +151,14 @@ function arrayIn(text: string): any[] | null {
         const list = JSON.parse(text.slice(start.index, end + 1))
         if (Array.isArray(list)) return list
       } catch {
-        // A longer or shorter stretch may be the array.
+        // Not valid JSON; try another start/end pair.
       }
     }
   }
   return null
 }
 
-/**
- * The tasks a model's answer lists, as { title, due }, checked; those it gives wrongly are left out.
- */
+/** The validated { title, due } tasks in a model's answer; malformed entries are dropped. */
 export function tasksIn(text: unknown): import('../api/ai.js').TaskSuggestion[] {
   const list = arrayIn(String(text))
   if (!list) return []

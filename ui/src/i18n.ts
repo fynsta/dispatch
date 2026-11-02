@@ -2,10 +2,10 @@ import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } fr
 import { GERMAN } from './locales/de'
 
 /**
- * The app's words in the language Settings → General picks, or the system's. Text is written in English where it is
- * shown, `t('Inbox')`, and that English is the key a language's table looks it up by: `locales/de/*.ts`, one per file.
- * Text left out of a table shows in English. `{name}` in a text is filled from `vars`; constants that are translated
- * where they show are marked with `phrase`, so the tables' test finds them.
+ * Translation of the app's text into the language picked in Settings → General, or the system's. Text is written in
+ * English at the call site, `t('Inbox')`, and that English is the lookup key in the language's table
+ * (`locales/de/*.ts`). Text missing from a table shows in English. `{name}` placeholders are filled from `vars`.
+ * Constants translated later at the point of display are marked with `phrase`, so the tables' test finds them.
  */
 export type Language = 'en' | 'de'
 export const LANGUAGES: [Language, string][] = [
@@ -15,10 +15,10 @@ export const LANGUAGES: [Language, string][] = [
 const TABLES: Record<Language, Record<string, string>> = { en: {}, de: GERMAN }
 const STORED = 'dispatch.language'
 
-/** The system's language, where Dispatch has it; English otherwise. */
+/** The system's language if Dispatch supports it; English otherwise. */
 export function systemLanguage(): Language {
-  const asked = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language])
-  for (const tag of asked) {
+  const tags = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language])
+  for (const tag of tags) {
     const base = tag?.toLowerCase().split('-')[0]
     if (base === 'en' || base === 'de') return base
   }
@@ -34,14 +34,14 @@ const stored = (): Language | undefined => {
   }
 }
 
-// Kept in the browser too, so a window shows in its language from its first frame, before the settings have come.
+// Also kept in localStorage, so a window shows the right language from its first frame, before the settings load.
 let current: Language = stored() ?? systemLanguage()
 let chosen: Language | 'system' = stored() ?? 'system'
-// The page says so too, for the voice a screen reader reads it with.
+// Set on the document so screen readers pick the right voice.
 if (typeof document !== 'undefined') document.documentElement.lang = current
 const listeners = new Set<() => void>()
 
-/** Shows the app in `language`, or the system's for 'system' or nothing, as Settings says. */
+/** Switches the app to `language`; 'system' or undefined follows the system. */
 export function setLanguage(language: Language | 'system' | undefined) {
   chosen = language && language !== 'system' ? language : 'system'
   const next = chosen === 'system' ? systemLanguage() : chosen
@@ -49,7 +49,7 @@ export function setLanguage(language: Language | 'system' | undefined) {
     if (chosen === 'system') localStorage.removeItem(STORED)
     else localStorage.setItem(STORED, chosen)
   } catch {
-    // Without storage, the next window waits for the settings.
+    // Without storage, the next window uses the language from the settings once loaded.
   }
   if (next === current) return
   current = next
@@ -60,9 +60,9 @@ export function setLanguage(language: Language | 'system' | undefined) {
 export const language = () => current
 
 /**
- * The language the user reads, by its tag, for what is translated for them: the one Settings → General picks, or else
- * the system's first, which may be one the app isn't shown in. Its region is left out (German, not German (Germany)),
- * but for Chinese, whose writing it decides.
+ * The language tag the user reads, used for content translated on their behalf: the one picked in Settings → General,
+ * else the system's first language, which may be one the app has no translation for. The region is dropped (German,
+ * not German (Germany)) except for Chinese, where it decides the script.
  */
 export function readingLanguage(): string {
   if (chosen !== 'system') return chosen
@@ -70,7 +70,7 @@ export function readingLanguage(): string {
   return /^zh\b/i.test(tag) ? tag : tag.split('-')[0].toLowerCase()
 }
 
-/** A language's name, from its tag, in the language shown: `de` is “German”, or “Deutsch” in German. */
+/** The name of the language `tag`, in the language shown: `de` is “German”, or “Deutsch” in German. */
 export function languageName(tag: string): string {
   try {
     return new Intl.DisplayNames([current], { type: 'language' }).of(tag) ?? tag
@@ -79,42 +79,42 @@ export function languageName(tag: string): string {
   }
 }
 
-/** The tag dates and numbers are written for: the language picked, or the system's own way where it follows the system. */
+/** The locale tag for dates and numbers: the picked language, or undefined to use the system's formats. */
 export const locale = (): string | undefined => (chosen === 'system' ? undefined : current)
 
 const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
 
-/** The language shown, which re-renders the component, and everything it renders, as it changes. */
+/** The language shown; re-renders the component when it changes. */
 export const useLanguage = () => useSyncExternalStore(subscribe, () => current)
 
 const fill = (text: string, vars?: Record<string, string | number>) =>
   vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text
 
-/** `text` in the language shown, with `{name}` filled from `vars`. */
+/** Translates `text` and fills `{name}` placeholders from `vars`. */
 export function t(text: string, vars?: Record<string, string | number>): string {
   return fill(TABLES[current][text] ?? text, vars)
 }
 
-/** The English of a text `t` gave in the language shown, to keep what doesn't change with it; the text itself if it isn't one. */
+/** Reverse lookup: the English source of a text that `t` translated; returns `text` itself if it isn't a translation. */
 export function english(text: string): string {
   if (current === 'en') return text
   return Object.entries(TABLES[current]).find(([, shown]) => shown === text)?.[0] ?? text
 }
 
-/** `one` or `other` as `n` asks, in the language shown, with `{n}` filled in. */
+/** Translates `one` when `n` is 1, otherwise `other`, with `{n}` filled in. */
 export function tn(n: number, one: string, other: string, vars?: Record<string, string | number>): string {
   return t(n === 1 ? one : other, { n, ...vars })
 }
 
-/** `text` in the language shown, with `{name}` filled by elements, such as a key's <kbd>, where a sentence holds them. */
+/** Like `t`, but `{name}` placeholders are filled with React elements, such as a <kbd>. */
 export function tx(text: string, parts: Record<string, ReactNode>): ReactNode[] {
   return (TABLES[current][text] ?? text).split(/(\{\w+\})/).map((piece, i) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
     const part = name && name in parts ? parts[name] : piece
-    // React asks each element of a list for a key; the place in the sentence is one.
+    // React needs a key for each element in a list; the position in the sentence serves.
     return isValidElement(part) ? cloneElement(part, { key: i }) : part
   })
 }
 
-/** Marks a constant's English as text to translate where it shows, with `t`; it stays as it is. */
+/** Marks a constant as English text to be translated with `t` where it is shown; returns it unchanged. */
 export const phrase = <T extends string>(text: T): T => text

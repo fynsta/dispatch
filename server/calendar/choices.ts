@@ -1,8 +1,8 @@
 import { readData, writeData } from '../files.ts'
 
-// Calendars as the user keeps them: { subscriptions: [{ id, url, added }] that Dispatch follows itself, and for every
-// calendar, by its ID in calendars.js: names: { [id]: name } and colors: { [id]: '#rrggbb' } set in Dispatch, hidden: [ids] }.
-// `reminders` are those Dispatch keeps of events itself, in minutes, by calendar and UID (see copy.js `keptBy`).
+// Calendar settings stored in calendars.json: subscriptions, plus per calendar ID (see calendars.ts) the name and color
+// set in Dispatch and whether it is hidden. `reminders` are the ones Dispatch keeps itself (see copy.ts `keptBy`),
+// in minutes, by calendar and event UID.
 export type Subscription = { id: string; url: string; added: string }
 
 export type CalendarChoices = { subscriptions: Subscription[]; names: Record<string, string>; colors: Record<string, string>; hidden: string[]; reminders?: Record<string, Record<string, number[]>> }

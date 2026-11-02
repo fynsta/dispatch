@@ -1,9 +1,9 @@
-// An RRULE's value read into its parts and written back: by the server, for events and tasks, and by the window's
-// calendar. No Electron here, so the UI imports it too.
+// Parses and writes RRULE values. Shared by the server (events, tasks) and the window's calendar, so it imports nothing
+// of the server's.
 
 /**
- * A rule's parts by name, in the order it has them, names and values in capitals, `RRULE:` before it left out. A part
- * without `=` has an empty value, for a check to refuse.
+ * Splits a rule into its parts by name, in order, with names and values uppercased and any `RRULE:` prefix dropped.
+ * A part without `=` gets an empty value, so a validity check can reject it.
  */
 export function ruleParts(value: string | null | undefined): Record<string, string> {
   const parts: Record<string, string> = {}
@@ -15,7 +15,6 @@ export function ruleParts(value: string | null | undefined): Record<string, stri
   return parts
 }
 
-/** A rule's parts written as its value, in their order. */
 export const ruleOfParts = (parts: Record<string, string | number>): string =>
   Object.entries(parts)
     .map(([name, value]) => `${name}=${value}`)

@@ -1,5 +1,5 @@
-// The server on a server of its own, bundled for the Docker image: standalone.ts and only the code it runs from its
-// dependencies. `npx rolldown -c server/rolldown.config.ts` writes dist/server/.
+// Bundles the standalone server for the Docker image: standalone.ts plus only the dependency code it uses.
+// `npx rolldown -c server/rolldown.config.ts` writes dist/server/.
 export default {
   input: 'server/standalone.ts',
   platform: 'node',

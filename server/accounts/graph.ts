@@ -1,49 +1,48 @@
 import { t } from '../words.ts'
 
-// Microsoft accounts send through Microsoft Graph, which unlike SMTP works without SMTP AUTH turned on for the mailbox.
+// Microsoft accounts send through Graph, which works without SMTP AUTH enabled on the mailbox (unlike SMTP).
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
-// The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
-// Signing in asks for these with mail.
+// The auto-reply and inbox rules. Rules reference folders by Graph ID, which only reading the folders provides.
+// Sign-in requests these with mail.
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'
-// Telling Microsoft that mail is junk or not, as Outlook's Report does, so its filter learns (see junkreport.js). Mail
-// itself stays on IMAP; this is for what only Graph does to a message.
+// Reporting mail as junk or not junk like Outlook's Report button, which trains Microsoft's filter (junkreport.ts). Mail
+// itself stays on IMAP; this is for what only Graph can do to a message.
 export const MAIL_WRITE_SCOPE = 'https://graph.microsoft.com/Mail.ReadWrite'
-// Shared mailboxes (see GROUPS.md), opened and sent from through the account of someone with Full Access to them: their
-// folders read through Graph, and mail sent from them. People may allow both themselves; adding a shared mailbox asks.
+// Shared mailboxes (GROUPS.md), opened and sent from through the account of someone with Full Access: reading their
+// folders through Graph and sending from them. People can allow both themselves; adding a shared mailbox asks.
 export const SHARED_READ_SCOPE = 'https://graph.microsoft.com/Mail.Read.Shared'
 export const SHARED_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send.Shared'
 // The people and groups the user writes to most, from which the organisation's groups and distribution lists are
-// suggested as recipients (see groups.js); people may allow it themselves.
+// suggested as recipients (groups.ts); people can allow it themselves.
 export const PEOPLE_SCOPE = 'https://graph.microsoft.com/People.Read'
-// Who is in the organisation's groups: finding a group by its address and listing its members, which only an admin may
-// allow, with their addresses, which reading users' basic profiles gives.
+// Finding an organisation group by address and listing its members (with addresses, via users' basic profiles); only an
+// admin can allow it.
 export const GROUP_MEMBERS_SCOPES = ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All']
-// Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
+// Colleagues' pictures, titles and departments; only an organisation's admin can allow them (pictures.ts).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
-// The account's own Outlook contacts, read only, for People and who they are (see pictures.js). People may allow it
-// themselves where their organisation lets them; signing in doesn't ask for it, so mail's approval never waits on it.
+// The account's own Outlook contacts, read-only, for People (pictures.ts). People can allow it themselves where their
+// organisation permits; sign-in doesn't request it, so the approval mail needs never waits on it.
 export const CONTACTS_SCOPE = 'https://graph.microsoft.com/Contacts.Read'
-// Adding someone to them, when the user asks (see save-contact.js); asked for apart, when it is first used.
+// Saving someone to contacts, on user request (save-contact.ts); requested separately on first use.
 export const CONTACTS_WRITE_SCOPE = 'https://graph.microsoft.com/Contacts.ReadWrite'
-// The calendars (see mscal.js), to read now and to answer invitations in later. Signing in does not ask for it, so the
-// approval organisations are asked for mail stays as it was; showing an account's calendars asks for it.
+// Calendars (mscal.ts), read now and used later to answer invitations. Sign-in doesn't request it, so the approval
+// organisations give for mail is unchanged; showing an account's calendars requests it.
 export const CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite'
-// A shared mailbox's calendar, which its members may allow themselves, as they do its mail.
+// A shared mailbox's calendar, which its members can allow themselves like its mail.
 export const SHARED_CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite.Shared'
-// Microsoft To Do (see mstodo.js), asked for apart, as calendars are, when an account's tasks are first shown.
+// Microsoft To Do (mstodo.ts), requested separately like calendars when an account's tasks are first shown.
 export const TASKS_SCOPE = 'https://graph.microsoft.com/Tasks.ReadWrite'
-// The names of OneDrive and SharePoint files the user links to, which a link pasted into the composer shows in its place
-// (see doclinks.js); signing in asks for it.
+// Names of OneDrive and SharePoint files a link pasted into the composer points to (doclinks.ts); sign-in requests it.
 export const FILES_SCOPE = 'https://graph.microsoft.com/Files.Read.All'
-// Files too large to send, put in the user's own OneDrive and linked to instead (see cloudfiles.js); signing in asks for it.
+// Files too large to send are uploaded to the user's own OneDrive and linked instead (cloudfiles.ts); sign-in requests it.
 export const UPLOAD_SCOPE = 'https://graph.microsoft.com/Files.ReadWrite'
 
 /**
- * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox; Graph takes the recipients, Bcc
- * included, from its headers and files a copy in the Sent Items of the mailbox it went from. A From of another mailbox
- * sent from the signed-in one goes out as that mailbox where Exchange gives the user Send As or Send on Behalf rights to
- * it; the copy then goes to the user's own Sent Items.
+ * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox. Graph reads the recipients (Bcc
+ * included) from the headers and files a copy in Sent Items of the sending mailbox. A From of another mailbox goes out as
+ * that mailbox where Exchange gives the user Send As or Send on Behalf rights; the copy then lands in the user's own
+ * Sent Items.
  */
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
   const from = shared ? `users/${encodeURIComponent(shared).replace('%40', '@')}` : 'me'

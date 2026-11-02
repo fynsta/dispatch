@@ -10,10 +10,10 @@ import { dataDir } from '../platform.ts'
 import { t } from '../words.ts'
 
 /*
- * Whisper on this computer, through whisper.cpp's server: the engine on Windows and Linux, and on the Mac for German and
- * English in one sentence. Its program comes with Dispatch (package.json's extraResources, scripts/package.sh); its models
- * are downloaded when first wanted, from whisper.cpp's own listing on Hugging Face, checked against the SHA-256 below, into
- * the app data's models/. The server runs while dictation is used, and stops after five minutes without it.
+ * Whisper on this computer through whisper.cpp's server: the engine on Windows and Linux, and on the Mac for German and
+ * English mixed in one sentence. The program ships with Dispatch (package.json's extraResources, scripts/package.sh).
+ * Models are downloaded on first use from whisper.cpp's Hugging Face listing, verified against the SHA-256 below, into
+ * models/ in the app data. The server runs while dictation is in use and stops after five minutes idle.
  */
 
 export const MODELS = {
@@ -27,8 +27,8 @@ const folder = () => join(dataDir(), 'models')
 const exe = process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server'
 
 /**
- * Where whisper.cpp's server is: DISPATCH_WHISPER names it, or the address of one already running, as tests and demos
- * have ('none' for none); else the one packaged with Dispatch, or in vendor/whisper/ of the repository. Null without one.
+ * Locates whisper.cpp's server: DISPATCH_WHISPER gives its path, or the URL of one already running (tests and demos),
+ * or 'none' for none; otherwise the one packaged with Dispatch, or vendor/whisper/ in the repository. Null if not found.
  */
 export function program() {
   const given = process.env.DISPATCH_WHISPER
@@ -42,19 +42,13 @@ export type Model = keyof typeof MODELS
 
 const running = (given: string | null) => /^https?:\/\//.test(given ?? '')
 
-/**
- * A model by its name, which a request gives: none for a name that isn't one of MODELS' own, such as "constructor".
- */
+/** The model for a name from a request; undefined for names not in MODELS (such as "constructor"). */
 const modelOf = (name: string) => (Object.hasOwn(MODELS, name) ? MODELS[(name as Model)] : undefined)
 
-/**
- * Where a model is kept.
- */
+/** The file path of a model. */
 export const pathOf = (name: string) => join(folder(), MODELS[(name as Model)].file)
 
-/**
- * Whether a model is here, whole.
- */
+/** Whether a model is present and complete (its size matches). */
 export function has(name: string) {
   if (running(program())) return true
   const model = modelOf(name)
@@ -62,13 +56,11 @@ export function has(name: string) {
   return Boolean(path && existsSync(path) && statSync(path).size === model.size)
 }
 
-/** Each model, with whether it is here, by the names MODELS has, which Object.fromEntries can't tell. */
+/** Each model with whether it is present, keyed by MODELS' names (the cast is needed because Object.fromEntries loses the key type). */
 export const models = () =>
-  (Object.fromEntries(Object.entries(MODELS).map(([name, m]) => [name, { size: m.size, here: has(name) }])) as import('../api/voice.js').VoiceState['models'])
+  (Object.fromEntries(Object.entries(MODELS).map(([name, model]) => [name, { size: model.size, here: has(name) }])) as import('../api/voice.js').VoiceState['models'])
 
-/**
- * Removes a model, as Settings does.
- */
+/** Deletes a model (and stops the server using it). */
 export function remove(name: string) {
   if (!modelOf(name)) return
   stop()
@@ -76,8 +68,8 @@ export function remove(name: string) {
 }
 
 /**
- * Downloads a model, telling `onProgress(done, total)` as it comes, into a file that becomes the model only once its
- * SHA-256 is the one expected. `source` stands in for Hugging Face in tests.
+ * Downloads a model, reporting `onProgress(done, total)`, into a temporary file that becomes the model only after its
+ * SHA-256 matches. `source` replaces Hugging Face in tests.
  */
 export async function download(name: string, onProgress?: (done: number, total: number) => void, signal?: AbortSignal, source = process.env.DISPATCH_MODELS ?? SOURCE) {
   const model = modelOf(name)
@@ -129,9 +121,7 @@ const freePort = () =>
     probe.on('error', reject)
   })
 
-/**
- * The address of whisper.cpp's server with `name`'s model, started if it isn't, and kept while it is used.
- */
+/** The address of whisper.cpp's server running `name`'s model; starts it if needed and keeps it alive while in use. */
 export async function serve(name: string): Promise<string> {
   const given = program()
   if (!given) throw new Error(t('Whisper doesn’t come with this copy of Dispatch.'))
@@ -145,24 +135,24 @@ export async function serve(name: string): Promise<string> {
   const port = await freePort()
   const threads = String(Math.max(1, Math.min(8, cpus().length - 1)))
   const child = spawn(given, ['-m', pathOf(name), '--host', '127.0.0.1', '--port', String(port), '-t', threads], { stdio: ['ignore', 'ignore', 'pipe'] })
-  let said = ''
-  child.stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)))
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr = (stderr + chunk).slice(-2000)))
   const url = `http://127.0.0.1:${port}`
   const ready: Promise<string> = new Promise((resolve, reject) => {
     child.once('exit', (code) => {
       if (server?.child === child) server = null
       reject(new Error(t('Whisper stopped ({code}).', { code })))
-      if (code) log.warn('whisper: server stopped', { code, said })
+      if (code) log.warn('whisper: server stopped', { code, said: stderr })
     })
     child.once('error', (error) => reject(new Error(t('Whisper couldn’t start: {error}', { error: error.message }))))
-    // Loading a model takes a few seconds; it answers once it has.
+    // Loading a model takes a few seconds; the server answers once it has loaded.
     const started = Date.now()
     const poll = async () => {
       if (server?.child !== child) return
       try {
         if ((await fetch(url)).ok) return resolve(url)
       } catch {
-        // Not yet.
+        // Not ready yet; poll again.
       }
       if (Date.now() - started > 90_000) return reject(new Error(t('Whisper took too long to start.')))
       setTimeout(poll, 250)

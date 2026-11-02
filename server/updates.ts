@@ -1,10 +1,10 @@
 /*
- * Dispatch updating itself, on Windows and as an AppImage on Linux: electron-updater looks for a newer release among the
- * GitHub releases `build.publish` in package.json names, downloads it in the background, and installs it when Dispatch
- * quits, or when the user asks for the restart. It never restarts by itself: a mail client may hold a draft.
+ * Self-update on Windows and Linux AppImage: electron-updater checks the GitHub releases named by `build.publish` in
+ * package.json, downloads a newer one in the background and installs it when Dispatch quits or the user asks for a
+ * restart. It never restarts by itself because a mail client may hold a draft.
  *
- * Not on a Mac yet, where an update only installs if the app is signed with a Developer ID, and not for a .deb, which
- * the system's package manager owns. main.ts passes no updater there, and Settings shows nothing of it.
+ * Not on macOS yet (an update installs only if the app is signed with a Developer ID) and not for a .deb (the package
+ * manager owns updates). main.ts passes no updater there and Settings shows nothing.
  */
 import * as scheduler from './scheduler.ts'
 
@@ -14,17 +14,17 @@ const AT_START = 30_000
 export type Updates = import('./events.js').Updates;
 
 /**
- * What the app says of it, as /api/desktop and the 'update' event carry it: `status` is 'idle', 'checking',
- * 'downloading' (with `percent`), 'ready' (the release `next` waits to be installed), 'current' (a check found nothing newer),
- * or 'error' (with `error`, after a check the user asked for); `version` is the one running.
+ * Creates the updater whose state /api/desktop and the 'update' event carry: `status` is 'idle', 'checking',
+ * 'downloading' (with `percent`), 'ready' (release `next` awaits installation), 'current' (a check found nothing newer)
+ * or 'error' (with `error`, only after a user-requested check); `version` is the running version.
  *
- * `autoUpdater` is electron-updater's; `automatic()` says whether Settings lets Dispatch look by itself; `onChange(state)`
- * hears every change.
+ * `autoUpdater` is electron-updater's; `automatic()` says whether Settings allows automatic checks; `onChange(state)`
+ * is called on every change.
  */
 export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }: { autoUpdater: any; version: string; automatic?: () => boolean; onChange?: (state: Updates) => void; log?: { info: (...args: any[]) => void; warn: (...args: any[]) => void } }) {
   let state: Updates = { status: 'idle', version }
   let timer: scheduler.Loop | undefined
-  // Whether the user asked for the check under way: only then does a failure or "nothing new" show.
+  // Whether the user requested the current check; only then are failures and "nothing new" shown.
   let asked = false
 
   const set = (changes: Omit<Updates, 'version'>) => {
@@ -33,13 +33,13 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
   }
 
   autoUpdater.autoDownload = true
-  // The update goes in as Dispatch quits, whenever that is; the restart in the app is only a faster way there.
+  // The update installs on quit whenever that happens; the in-app restart is just a faster route.
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
-    info: (m: unknown) => log.info('update', { m }),
-    warn: (m: unknown) => log.warn('update', { m }),
-    error: (m: unknown) => log.warn('update', { m }),
+    info: (message: unknown) => log.info('update', { m: message }),
+    warn: (message: unknown) => log.warn('update', { m: message }),
+    error: (message: unknown) => log.warn('update', { m: message }),
     debug() {},
   }
 
@@ -53,12 +53,12 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
   })
   autoUpdater.on('error', (error?: Error) => {
     log.warn('update: failed', { error: error?.message })
-    // A check nobody asked for fails quietly: offline, or no release yet.
+    // An automatic check fails quietly (offline, or no release yet).
     if (state.status !== 'ready') set(asked ? { status: 'error', error: error?.message ?? String(error) } : { status: 'idle' })
     asked = false
   })
 
-  /** Looks for a newer release. Without `manual`, only when Settings lets Dispatch update by itself. */
+  /** Checks for a newer release. Without `manual`, only when Settings allows automatic updates. */
   async function check({ manual = false } = {}) {
     if (state.status === 'checking' || state.status === 'downloading' || state.status === 'ready') return state
     if (!manual && !automatic()) return state
@@ -66,20 +66,20 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
     try {
       await autoUpdater.checkForUpdates()
     } catch {
-      // The 'error' event has said it.
+      // The 'error' event already handled it.
     }
     return state
   }
 
-  /** Quits and installs what was downloaded; false when nothing was. */
+  /** Quits and installs the downloaded update; false when none is ready. */
   function install() {
     if (state.status !== 'ready') return false
-    // Silent, and Dispatch opens again.
+    // Silent install, then Dispatch reopens.
     autoUpdater.quitAndInstall(true, true)
     return true
   }
 
-  /** Looks a little after Dispatch opens, and every six hours it stays open. */
+  /** Checks 30 seconds after Dispatch opens and every six hours while it runs. */
   function start() {
     setTimeout(() => check(), AT_START).unref?.()
     timer?.stop()

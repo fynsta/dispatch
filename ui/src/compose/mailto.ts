@@ -1,7 +1,7 @@
-/** What a mailto: link fills in (RFC 6068): its addresses, and the subject, body, cc and bcc it names. */
+/** The fields a mailto: link fills in (RFC 6068). */
 export type MailLink = { to: string; cc: string; bcc: string; subject: string; body: string }
 
-// A + is a plus in a mail link, as in an address, not a space as in a form; a stray % is kept as written.
+// Unlike form encoding, + stays a plus in a mailto: link; an invalid % escape is kept as written.
 const decode = (text: string) => {
   try {
     return decodeURIComponent(text)

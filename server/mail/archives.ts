@@ -7,11 +7,11 @@ import type { ZipFile } from 'yauzl'
 import type { FileMessage } from './mailfiles.ts'
 
 /*
- * Outlook's archives, which hold a whole mailbox with its folders: the .pst (and .ost) Outlook for Windows exports, and
- * the .olm Outlook for Mac does. Neither keeps mail as it was sent, so each message is written anew as MIME: with the
- * headers it arrived with where the archive kept them, else with what it says of sender, recipients, date and IDs; its
- * text, its HTML, its files and messages attached to it. Each comes as mailfiles.js gives messages, with `folders`, the
- * names of the folders it was in, from the archive's top, which an import makes again.
+ * Outlook archives, each holding a whole mailbox with folders: .pst (and .ost) from Outlook for Windows, .olm from
+ * Outlook for Mac. Neither stores mail as sent, so each message is rebuilt as MIME: with the original headers where the
+ * archive kept them, otherwise from sender, recipients, date and IDs; plus text, HTML, attachments and attached
+ * messages. Messages come in the shape mailfiles.ts yields, with `folders`: the names of the folders it was in, from the
+ * archive's top, which an import recreates.
  */
 
 const { PSTFile, PSTAttachment } = pst
@@ -19,35 +19,31 @@ const { PSTFile, PSTAttachment } = pst
 type Person = string | { name: string; address: string }
 type File = { filename: string; content: Buffer; contentType?: string; cid?: string }
 
-/**
- * Whether the start of a file says it is one of Outlook's: a .pst or .ost starts with !BDN, an .olm is a ZIP.
- */
+/** Detects an Outlook archive from its first bytes: .pst/.ost start with !BDN, .olm is a ZIP. */
 export function archiveKind(head: Buffer): 'pst' | 'olm' | null {
   if (head.length >= 4 && head.toString('latin1', 0, 4) === '!BDN') return 'pst'
   if (head.length >= 4 && head.readUInt32LE(0) === 0x04034b50) return 'olm'
   return null
 }
 
-/**
- * The messages of the archive at `path`, of `kind` as archiveKind says.
- */
+/** The messages of the archive at `path`, whose `kind` comes from archiveKind. */
 export function archiveMessages(kind: 'pst' | 'olm', path: string) {
   return kind === 'pst' ? pstMessages(path) : olmMessages(path)
 }
 
 // ——— .pst ———
 
-// Message properties pst-extractor has no name for: the sender's SMTP address, where the sender's own is an Exchange one
-// (/O=…/OU=…), the flag (2: flagged), and what ties a message to its conversation.
+// Message properties pst-extractor has no name for: the sender's SMTP address (when the sender's own is an Exchange
+// address like /O=…/OU=…), the flag status (2 = flagged), and the conversation link.
 const SENDER_SMTP = 0x5d01
 const FLAG_STATUS = 0x1090
 const IN_REPLY_TO = 0x1042
 const REFERENCES = 0x1039
 
 /**
- * Every message in a .pst or .ost, folder by folder. The archive's folders hang from its root beside search folders,
- * which only point at mail elsewhere, so only the branch holding the most mail is read, as Outlook shows it; folders of
- * calendars, contacts, tasks and notes are left out, and so is what is not mail in the others.
+ * Every message in a .pst or .ost, folder by folder. The root holds the mail folders beside search folders, which only
+ * point at mail elsewhere, so only the branch with the most mail is read (as Outlook shows it). Calendar, contacts, task
+ * and note folders are skipped, as are non-mail items in other folders.
  */
 export async function* pstMessages(path: string) {
   const file = new PSTFile(path)
@@ -82,7 +78,7 @@ async function pstMessage(m: PSTMessage): Promise<FileMessage> {
   const headers = (m.transportMessageHeaders ?? '').trim()
   let raw
   if (/^[\w-]+:/m.test(headers) && /^from:/im.test(headers)) {
-    // Mail that came in keeps the headers it came with; only its body, and what says how it is made, are written anew.
+    // Received mail keeps its original headers; only the body and the headers describing its structure are rebuilt.
     raw = withHeaders(await compose({ ...content, date }), headers)
   } else {
     const people = (type: number) => recipients(m).filter((r) => r.type === type).map((r) => r.person)
@@ -102,9 +98,7 @@ async function pstMessage(m: PSTMessage): Promise<FileMessage> {
   return { raw, messageId: messageIdIn(raw), seen: m.isRead, flagged, date: date ?? undefined }
 }
 
-/**
- * pst-extractor reads every property but names only some; the others are asked for by number.
- */
+/** pst-extractor reads every property but names only some; the others are requested by numeric ID. */
 function item(m: PSTMessage, kind: 'getIntItem' | 'getStringItem', id: number): any {
   try {
     return (m as any)[kind](id)
@@ -122,9 +116,7 @@ function recipients(m: PSTMessage) {
   return (found.filter((r) => r.person) as { type: number, person: Person }[])
 }
 
-/**
- * An Exchange address (/O=ORG/OU=…/CN=…) is no address to write to; then only the name is kept, if it is one.
- */
+/** An Exchange address (/O=ORG/OU=…/CN=…) can't be mailed to; in that case only the name is kept, if present. */
 function person(name: string | undefined, address: string | undefined): Person | null {
   const usable = address && address.includes('@') ? address : null
   if (!usable) return name && name.includes('@') ? name : null
@@ -162,10 +154,10 @@ const xml = new XMLParser({
 const text = (value: any) => (value == null ? '' : typeof value === 'object' ? String(value['#text'] ?? '') : String(value))
 
 /**
- * Every message in an .olm, a ZIP in which each message is a file of XML under its folder:
- * Accounts/<address>/com.microsoft.__Messages/Inbox/message_00000.xml, or Local/… for On My Computer. Its files lie
- * apart in the ZIP, where the message's XML points. With more than one account in it, each account's folders go in a
- * folder named after it. Times are UTC, written without saying so.
+ * Every message in an .olm, a ZIP where each message is an XML file under its folder:
+ * Accounts/<address>/com.microsoft.__Messages/Inbox/message_00000.xml, or Local/… for On My Computer. Attachments are
+ * stored elsewhere in the ZIP, referenced by paths in the message XML. With several accounts, each account's folders go
+ * under a folder named after it. Times are UTC without a zone marker.
  */
 export async function* olmMessages(path: string): AsyncGenerator<FileMessage> {
   const zip = await promised<ZipFile>((done) => yauzl.open(path, { lazyEntries: true, autoClose: false }, done))
@@ -221,20 +213,18 @@ async function olmMessage(email: any, read: (name: string) => false | Promise<Bu
     html: text(email.OPFMessageCopyHTMLBody) || undefined,
     attachments: files,
   })
-  // Whether it was read is said; whether it was flagged, in the versions that write it.
+  // The read state is always present; the flagged state only in versions that write it.
   const flag = text(email.OPFMessageGetFlagStatus ?? email.OPFMessageGetIsFlagged)
   return { raw, messageId: messageIdIn(raw), seen: text(email.OPFMessageGetIsRead) !== '0', flagged: flag === '1' || flag === '2', date: date && !Number.isNaN(date.getTime()) ? date : undefined }
 }
 
 // ——— writing MIME ———
 
-/**
- * A message written as MIME by Nodemailer, from its fields; one without text or HTML gets an empty text.
- */
+/** Builds MIME with Nodemailer from the message's fields; a message without text or HTML gets an empty text part. */
 function compose(fields: { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; replyTo?: Person; subject?: string; date?: Date; messageId?: string; inReplyTo?: string; references?: string; text?: string; html?: string; attachments: File[] }): Promise<Buffer> {
   const options = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length)))
   if (!options.text && !options.html) options.text = ''
-  // Mail written before is kept as it was: no Message-ID or date made up for it where it had none.
+  // Don't invent a Message-ID or date for mail that had none.
   const unsaid = [!fields.messageId && 'message-id', !fields.date && 'date'].filter((name) => typeof name === 'string')
   return new MailComposer(options)
     .compile()
@@ -254,18 +244,16 @@ const collect = async (stream: AsyncIterable<Buffer>) => {
 
 const HOW_MADE = /^(content-[\w-]+|mime-version):/i
 
-/**
- * The headers a message came with, in place of those `composed` was written with, but for those saying how its body is made.
- */
+/** Replaces the headers `composed` was built with by the message's original headers, except those describing its body structure. */
 export function withHeaders(composed: Buffer, headers: string) {
   const end = composed.indexOf('\r\n\r\n')
   const own = unfold(composed.toString('latin1', 0, end)).filter((h) => HOW_MADE.test(h))
-  // Outlook keeps the header block as it came, at times with a line of its own about it, which is not a header.
+  // Outlook stores the header block as received, sometimes with an extra non-header line in front.
   const kept = unfold(headers.replace(/\r?\n/g, '\r\n')).filter((h) => /^[\x21-\x39\x3b-\x7e]+:/.test(h) && !HOW_MADE.test(h))
   return Buffer.concat([Buffer.from([...kept, ...own].join('\r\n'), 'utf8'), composed.subarray(end)])
 }
 
-// Header lines, each with the lines it was folded onto.
+// Header lines, each joined with its folded continuation lines.
 function unfold(block: string) {
   const lines: string[] = []
   for (const line of block.split('\r\n')) {

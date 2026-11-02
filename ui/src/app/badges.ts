@@ -3,10 +3,7 @@ import { dueCount, late, topLevel } from '../tasks/tasks'
 import type { AppScope } from './scope'
 import type { Badge, SectionId } from './sections'
 
-/**
- * Each section's badge in the rail, from what it knows: Mail's unread and accounts out of reach, the tasks due and
- * overdue, calendars that could not be fetched, the feeds' unread. A section with nothing to say has none.
- */
+/** Rail badge per section: mail unread/offline, tasks due or overdue, calendars that failed to fetch, feed unread. Sections with nothing to report get none. */
 export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar'>): Partial<Record<SectionId, Badge>> {
   const { unread, feedUnread, outbox } = scope.data
   const tasks = scope.tasks.taskData?.tasks ?? []

@@ -5,19 +5,19 @@ const STEP = 15
 const TIMES = Array.from({ length: (24 * 60) / STEP }, (_, i) => `${String(Math.floor((i * STEP) / 60)).padStart(2, '0')}:${String((i * STEP) % 60).padStart(2, '0')}`)
 const shownAs = (time: string) => clock(new Date(`2000-01-01T${time}:00`))
 
-/** What was typed as 'HH:MM': "14:30", "2pm", "14 Uhr"; null for what isn't a time. */
+/** Parses typed text ("14:30", "2pm", "14 Uhr") to 'HH:MM'; null when it isn't a time. */
 function typed(text: string) {
   const got = read(text, new Date(2000, 0, 1), { past: true })
   if (!got?.timed) return null
   return `${String(got.at.getHours()).padStart(2, '0')}:${String(got.at.getMinutes()).padStart(2, '0')}`
 }
 
-/** A time of day, 'HH:MM', typed or picked from a list every quarter hour. */
+/** Time of day ('HH:MM'), typed or picked from a list in quarter-hour steps. */
 export function TimePicker({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState(shownAs(value))
   const [at, setAt] = useState(0)
-  // Whether the arrows moved off the row the list opened at, which only marks the time's quarter hour.
+  // Until an arrow moves off the row the list opened on, that row only marks the current time and Enter doesn't pick it.
   const [moved, setMoved] = useState(false)
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => setText(shownAs(value)), [value])

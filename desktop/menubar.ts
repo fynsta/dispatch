@@ -4,15 +4,15 @@ import { t } from '../server/words.ts'
 type Rectangle = import('electron').Rectangle
 type Template = import('electron').MenuItemConstructorOptions[]
 
-/** The popover's size, in points; its list scrolls. */
+/** The popover's size in points; its list scrolls. */
 export const POPOVER = { width: 380, height: 440 }
-/** How long after the popover lost focus a click on the icon is the one that took it away, in ms. */
+/** Window in ms after the popover lost focus during which a click on the icon counts as the click that closed it. */
 const CLOSING = 300
 
-/** What the server says of unread mail, "3" or "•", in words: the tray's tooltip. */
+/** The tray tooltip text for the server's unread badge ("3" or "•"). */
 export const unreadWords = (text: string) => (text === '•' ? t('Unread mail') : t('{n} unread', { n: text }))
 
-/** The tray's right-click menu, in the language Dispatch shows: the unread count where there is one, then Open, Compose and Quit. */
+/** The tray's right-click menu in Dispatch's language: the unread count (when there is one), then Open, Compose and Quit. */
 export function trayTemplate({ unread, show }: { unread: string; show: (event?: import('../server/events.js').ServerEvent) => void }): Template {
   return [
     ...(unread ? [{ label: unreadWords(unread), enabled: false }, { type: 'separator' } as const] : []),
@@ -24,8 +24,8 @@ export function trayTemplate({ unread, show }: { unread: string; show: (event?: 
 }
 
 /**
- * Where the popover goes: centered under the tray's icon, or above it where the icon is in the lower half of the screen,
- * as on Windows and most Linux desktops, and kept inside the display's work area.
+ * The popover position: centered under the tray icon, or above it when the icon is in the lower half of the screen
+ * (Windows and most Linux desktops), clamped to the display's work area.
  */
 export function popoverAt(icon: Rectangle, work: Rectangle, size = POPOVER) {
   const below = icon.y + icon.height / 2 < work.y + work.height / 2
@@ -38,17 +38,17 @@ export function popoverAt(icon: Rectangle, work: Rectangle, size = POPOVER) {
 }
 
 /**
- * Dispatch's icon in the menu bar of a Mac, or in the tray elsewhere, where it always is: with the number unread beside it
- * on a Mac, and, where Settings → General turns the menu bar on, a click opens a popover with the newest unread
- * conversations (ui/src/menubar/) in place of the window. `address()` is the page's address, to which the popover adds
- * what it is. `show` brings the window forward with what to do.
+ * Dispatch's icon in the Mac menu bar, or in the tray elsewhere (where it is always present), with the unread count
+ * beside it on a Mac. When Settings → General turns the menu bar on, a click opens a popover with the newest unread
+ * conversations (ui/src/menubar/) instead of the window. `address()` returns the page URL, to which the popover
+ * adds its own query. `show` brings the window forward with an event to handle.
  */
 export function trayItem({ icon, mac, windows, show, address }: { icon: (name: string) => string; mac: boolean; windows: boolean; show: (event?: import('../server/events.js').ServerEvent) => void; address: () => string }) {
   let tray: Tray | null = null
   let on = false
   let badged = ''
   let popover: BrowserWindow | null = null
-  // When the popover last hid as it lost focus: a click on the icon blurs it first, and that click is to close it.
+  // When the popover last hid on losing focus: a click on the icon blurs it first, so that click should only close it.
   let blurred = 0
 
   function menu() {
@@ -60,7 +60,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     try {
       tray = new Tray(nativeImage.createFromPath(icon('Dispatch.png')).resize({ width: mac ? 18 : windows ? 16 : 22 }))
     } catch {
-      // A Linux desktop without a tray: closing the last window quits.
+      // On a Linux desktop without a tray, closing the last window quits.
       tray = null
       return
     }
@@ -99,7 +99,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     })
     window.loadURL(`${address()}&menubar=1`)
     window.on('blur', () => ((blurred = Date.now()), window.hide()))
-    // Esc closes the page's window, which only hides the popover until the icon is clicked again.
+    // Esc closes the page's window, which here only hides the popover until the icon is clicked again.
     window.on('close', (event) => {
       if (popover !== window) return
       event.preventDefault()
@@ -115,7 +115,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     window?.destroy()
   }
 
-  /** The unread count, "3", "•" or "": beside the icon on a Mac, in the tooltip and the menu elsewhere. */
+  /** Shows the unread count ("3", "•" or ""): beside the icon on a Mac, in the tooltip and menu elsewhere. */
   function badge(text: string) {
     badged = text
     if (!tray) return
@@ -125,9 +125,9 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
   }
 
   return {
-    /** Off the Mac the tray is always there, as it keeps Dispatch running with every window closed. */
+    /** Off the Mac the tray is always present, since it keeps Dispatch running with every window closed. */
     start: () => !mac && create(),
-    /** Whether the menu bar shows Dispatch, as Settings → General says: on a Mac its icon comes and goes, elsewhere its click does. */
+    /** Applies the Settings → General menu bar switch: on a Mac the icon appears or disappears, elsewhere the click behavior changes. */
     enable(shown: boolean) {
       on = shown
       if (!mac) return
@@ -135,10 +135,10 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
       if (!shown && tray) (tray.destroy(), (tray = null), close())
     },
     badge,
-    /** The menu again, in the language Dispatch shows. */
+    /** Rebuilds the tray menu, such as after a language change. */
     menu,
     exists: () => tray !== null,
-    /** As Dispatch quits: the popover goes, which closing would otherwise only hide, holding the quit up. */
+    /** On quit: destroys the popover, since closing it would only hide it and hold up the quit. */
     quit: close,
   }
 }

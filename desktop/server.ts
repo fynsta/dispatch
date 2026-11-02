@@ -8,17 +8,15 @@ import { sealer } from '../server/sealing.ts'
 import { resealOld } from './reseal.ts'
 
 /*
- * Starts the server in a process of its own (server/process.ts), which keeps the main process free for the windows and
- * menus. It takes startServer's options and answers as startServer does, but each of the server's functions returns a
- * promise, as each of the app's that the server calls does there.
+ * Runs the server in its own process (server/process.ts) so the main process stays free for windows and menus. Takes
+ * startServer's options and returns what startServer returns, except that every server function returns a promise, and
+ * so does every app function the server calls.
  *
- * Electron's safeStorage works in the main process alone, so the server seals passwords with a key of its own
- * (sealing.js), kept in the app data as safeStorage seals it.
+ * Electron's safeStorage only works in the main process, so the server seals passwords with its own key
+ * (server/sealing.ts), which is stored in the app data sealed by safeStorage.
  */
 
-/**
- * The server's key: made once, and kept sealed with the Keychain's.
- */
+/** Returns the server's sealing key, creating it on first use and storing it sealed with safeStorage. */
 function keyIn(dataDir: string) {
   const file = join(dataDir, 'server.key')
   try {
@@ -33,8 +31,8 @@ function keyIn(dataDir: string) {
 }
 
 /**
- * @param options startServer's, but `platform.secrets`
- * @param stopped called if the server stops once started, but for its `close`
+ * @param options startServer's options, minus `platform.secrets`
+ * @param stopped called if the server stops after starting, unless `close` was called
  */
 export function startServerProcess(options: { desktop?: import('../server/api/desktop.js').Abilities } & Record<string, any>, stopped: (code: number) => void): Promise<import('../server/events.js').Senders & Record<string, any>> {
   const { platform, ...rest } = options

@@ -1,12 +1,12 @@
-// What the reader and the message body share: a link's commands and site, whether images show, a file's size.
+// Helpers shared by the reader and the message body: link commands, host names, image permissions and file sizes.
 import { useState } from 'react'
 import { FEEDS, type Message, type Summary } from '../api'
 import type { Command } from '../components/Palette'
 import { locale, t } from '../i18n'
 
 /**
- * A link's right-click menu: open it as a click does, or the other way where the browser can be kept behind (behind
- * Dispatch, or in front where pages open behind it), or copy it, or the address of a mailto: link.
+ * A link's right-click menu: open it like a click, open it the opposite way (in front of or behind Dispatch, where the
+ * browser can be kept behind), and copy the link (or the address of a mailto: link).
  */
 export function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false, beforeOpen?: (open: () => void) => boolean): Command[] {
   const group = t('Link')
@@ -21,8 +21,8 @@ export function linkCommands(url: string, onOpenLink?: (url: string) => void, on
 }
 
 /**
- * Which messages' images from the web show, for the reader, printing and what a reply quotes: those Show showed, for
- * now; those of senders or domains always allowed (`imagesFrom`), which `allow` adds to; and a feed's items.
+ * Decides whose remote images show (reader, printing, reply quotes): messages the user clicked Show on (for this
+ * session), senders or domains always allowed (`imagesFrom`, which `allow` adds to), and feed items.
  */
 export type Images = {
   shows: (summary: Summary, message: Message) => boolean
@@ -33,21 +33,21 @@ export type Images = {
 export function useImages(imagesFrom: string[], allow: (address: string) => void): Images {
   const [shown, setShown] = useState(new Set<string>())
   return {
-    // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
+    // Feed items always show images: the user follows the site, and pictures are much of what it posts.
     shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || imagesAllowed(message.from.address?.toLowerCase() ?? '', imagesFrom),
     show: (id) => setShown((all) => new Set(all).add(id)),
     allow,
   }
 }
 
-/** The domain of a mail address, after its @; none for a feed's address. */
+/** The part of a mail address after the @; empty for a feed's address (which has none). */
 export const domainOf = (address: string) => (address.includes('@') ? address.slice(address.lastIndexOf('@') + 1) : '')
 
-/** Whether images from an address always show: it is allowed itself, or its whole domain is, kept as `@domain`. */
+/** Whether images from `address` always show: the address itself or its domain (stored as `@domain`) is allowed. */
 export const imagesAllowed = (address: string, imagesFrom: string[]) =>
   !!address && (imagesFrom.includes(address) || (!!domainOf(address) && imagesFrom.includes(`@${domainOf(address)}`)))
 
-/** A web address's site, without www. */
+/** A URL's host name without a leading www.; the input itself if it isn't a valid URL. */
 export function hostOf(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, '')

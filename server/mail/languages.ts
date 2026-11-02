@@ -2,9 +2,9 @@ import { franc } from 'franc-min'
 import { VOCABULARY, SHARED } from './vocabulary.ts'
 import { monthKey, monthsFor } from './dates.ts'
 
-/* Language evidence belongs to the mail, not the app's display language. Keep all languages a message provides evidence
- * for: a reply, its quote and a booking's labels need not be in the same one. Short fragments need vocabulary evidence;
- * statistical detection is only useful on prose. Nothing here fetches a model or sends text out.
+/* Detects the languages a message is written in, independent of the app's display language. All languages with evidence
+ * are kept: a reply, its quote and a booking's labels may differ. Short fragments need vocabulary evidence; statistical
+ * detection only works on prose. Runs locally; no text leaves the machine.
  */
 const ISO: Record<string, string> = {
   eng: 'en',
@@ -55,7 +55,7 @@ export type MailText = { text?: string | null; subject?: string | null; html?: s
 /** The supported languages declared in HTML or evidenced by the text; [] when none is clear. */
 export function languagesOf({ text = '', subject = '', html = '' }: MailText = {}): string[] {
   const found = new Set<string>()
-  // Nested lang attributes matter too: Outlook often marks each span, and quoted mail may have another language.
+  // Nested lang attributes count too: Outlook marks individual spans, and quoted mail may be in another language.
   for (const m of String(html || '')
     .slice(0, 100_000)
     .matchAll(/\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,3})(?=[-\s"'>])/gi)) {
@@ -70,13 +70,13 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
         .replace(/<[^>]+>/g, '\n')
   const sample = `${subject || ''}\n${visible}`
   for (const [language, probe] of Object.entries(probes)) if (probe.test(sample)) found.add(language)
-  // A named date is useful evidence even in a short itinerary with no prose to classify.
+  // A month name is evidence even in a short itinerary with no prose to classify.
   for (const match of sample.matchAll(/\d{1,2}(?:\.|st|nd|rd|th)?\s+(\p{L}{3,20})|(\p{L}{3,20})\s+\d{1,2}/gu)) {
     const month = monthKey(match[1] ?? match[2])
     if (monthsFor([]).has(month)) found.add('en')
     else for (const language of Object.keys(VOCABULARY)) if (monthsFor([language]).has(month)) found.add(language)
   }
-  // A bounded number of paragraphs finds a second language without letting a footer dominate the whole message.
+  // Checking a bounded number of paragraphs finds a second language without a footer dominating the whole message.
   const prose = sample.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ')
   for (const part of new Set([prose, ...prose.split(/\n\s*\n/).slice(0, 6)])) {
     if ((part.match(/\p{L}/gu)?.length ?? 0) < 80) continue

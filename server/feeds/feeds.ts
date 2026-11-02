@@ -12,20 +12,19 @@ import { t } from '../words.ts'
 import { get, getImage, hostOf } from './fetch.ts'
 
 /*
- * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
- * the only copy there is: an item a feed has dropped cannot be fetched again, nor can what the user did with it. So the
- * database is kept in backups, and a new version of it changes the tables it has rather than starting again.
+ * Followed feeds and their items, stored in feeds.db in the app data folder. Unlike the mail cache this is the only copy:
+ * an item a feed has dropped cannot be fetched again, nor can the user's read and starred state. So the database is
+ * included in backups and migrates in place.
  *
- * To the rest of Dispatch the feeds are one more source of messages (see sources.js), with folders of their own:
- * all feeds (INBOX), Unread, Starred, each folder of feeds (`folder:` and its name), and each feed (by its ID). A folder is
- * only a name the feeds in it share: it is there while a feed is in it. An item stays in its feed and in INBOX, read or not, until
- * it is deleted or forgotten.
+ * Feeds are one more message source (see sources.js) with these folders: all feeds (INBOX), Today, Unread, Starred,
+ * each folder of feeds (`folder:<name>`) and each feed (by its ID). A feed folder exists only while a feed is in it.
+ * An item stays in its feed and in INBOX, read or not, until it is deleted or forgotten.
  */
 
 export const ID = 'feeds'
 const VERSION = 13
-// The full-text index and the triggers that keep it in step with `items`. What goes in is folded (see fold.js), as what is
-// looked for is, so ß finds ss and ue finds ü, which the tokenizer's own folding of accents doesn't.
+// Full-text index and the triggers that keep it in sync with `items`. Indexed text is folded (see fold.ts), like the
+// search terms, so ß finds ss and ue finds ü, which the tokenizer's accent folding doesn't.
 const ITEM_TEXT = `
   CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
   CREATE TRIGGER items_added AFTER INSERT ON items BEGIN
@@ -92,49 +91,48 @@ export type ListedRow = ItemRow & { feed_title: string; feed_url: string; feed_a
 
 export type Where = { sql: string; params: (string | number)[] }
 
-// The changes from each version to the next, run in order on a database of an older one: [`SQL that makes version 2`, …],
-// or a function given the database where SQL alone cannot say it.
+// Migrations from each version to the next, run in order on an older database: [`SQL that makes version 2`, …], or a
+// function that gets the database where SQL alone is not enough.
 const MIGRATIONS: (string | ((db: Database) => void))[] = [
-  // 2: the sites' icons.
+  // 2: site icons.
   'ALTER TABLE feeds ADD COLUMN icon BLOB; ALTER TABLE feeds ADD COLUMN icon_type TEXT; ALTER TABLE feeds ADD COLUMN icon_checked TEXT;',
-  // 3: no Done, only read and unread, so what was done is read and back in its feed; and the whole articles.
+  // 3: drop Done in favor of read/unread (done items become read); add whole articles.
   `UPDATE items SET seen = 1 WHERE done = 1;
    DROP INDEX items_by_date; DROP INDEX items_by_feed;
    ALTER TABLE items DROP COLUMN done;
    CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
    CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
    ALTER TABLE items ADD COLUMN article TEXT; ALTER TABLE items ADD COLUMN article_checked TEXT;`,
-  // 4: an article kept that is not the item's, such as the podcasts on a Techmeme page, goes, and the item says what the feed sent.
+  // 4: drop kept articles that are not the item's (such as the podcasts on a Techmeme page) and restore the feed's text.
   (db) => {
     const forget = db.prepare('UPDATE items SET article = NULL, text = ? WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, title, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'title' | 'html'> & { article: string })[])) {
       const text = textFromHtml(row.html ?? '')
-      // The page's title is not kept; an item the feed gave only a title is left as it is.
+      // The page's title was not stored, so an item whose feed gave only a title is judged by that title.
       if (!isAbout({ title: row.title, text: textFromHtml(row.article) }, { title: row.title, text })) forget.run(text, row.uid)
     }
   },
   // 5: folders of feeds.
   'ALTER TABLE feeds ADD COLUMN folder TEXT;',
-  // 6: folders of their own, so that one can be made empty and stays so.
+  // 6: a folders table, so a folder can exist empty.
   'CREATE TABLE folders (name TEXT PRIMARY KEY COLLATE NOCASE); INSERT OR IGNORE INTO folders SELECT DISTINCT folder FROM feeds WHERE folder IS NOT NULL;',
-  // 7: an article kept that lacks the pictures the feed sent, as a page in place of a comic, goes, and the item says what the feed sent.
+  // 7: drop kept articles that lack the pictures the feed sent (a page replacing a comic) and restore the feed's text.
   (db) => {
     const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, link, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'link' | 'html'> & { article: string })[])) {
       if (!showsPictures({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
     }
   },
-  // 8: the page elsewhere a post is about. Each feed is read whole the next time, so that the posts kept with that
-  // page as their own link, and its article in place of what they say, are put right (see `save`).
+  // 8: `external`, the page elsewhere a post is about. Clearing etag and last_modified makes each feed be read in full
+  // next time, which corrects posts stored with that page as their link or article (see `save`).
   'ALTER TABLE items ADD COLUMN external TEXT; UPDATE feeds SET etag = NULL, last_modified = NULL;',
-  // 9: fetching as sites ask, and whole articles feed by feed. A feed's site may say it is gone, and an item that was is
-  // forgotten, which renaming the column carries into its indexes.
+  // 9: honor sites' fetch hints (due, ttl, gone) and make whole articles a per-feed setting. Items' `gone` column
+  // becomes `forgotten`; the rename carries it into the indexes.
   `ALTER TABLE items RENAME COLUMN gone TO forgotten;
    ALTER TABLE feeds ADD COLUMN due TEXT; ALTER TABLE feeds ADD COLUMN ttl INTEGER;
    ALTER TABLE feeds ADD COLUMN gone INTEGER NOT NULL DEFAULT 0; ALTER TABLE feeds ADD COLUMN articles INTEGER NOT NULL DEFAULT 1;`,
-  // 10: Substack's pictures were kept without the commas in their addresses, and a page with too little to read, as
-  // Daring Fireball's linked posts are, whole as the article. Each feed is read whole the next time, and those articles
-  // are fetched again as their items open.
+  // 10: Substack image addresses had lost their commas, and pages with too little to read (Daring Fireball's linked
+  // posts) were stored whole as the article. Re-read every feed in full and refetch those articles when their items open.
   (db) => {
     db.exec('UPDATE feeds SET etag = NULL, last_modified = NULL')
     const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
@@ -142,48 +140,45 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
       if (/\ssrcset\s*=/i.test(row.article) || !readable(row.article)) forget.run(textFromHtml(row.html ?? ''), row.uid)
     }
   },
-  // 11: when an item was read, which a read item is kept a month from; those read already, from now.
+  // 11: `read_at`, from which a read item is kept for a month; items already read count from now.
   (db) => {
     if (!db.prepare('PRAGMA table_info(items)').all().some((c) => c.name === 'read_at')) db.exec('ALTER TABLE items ADD COLUMN read_at TEXT')
     db.exec("UPDATE items SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE seen = 1 AND forgotten = 0")
   },
-  // 12: the index holds folded text, ß as ss and the like: made again from the items kept.
+  // 12: the index holds folded text (ß as ss and the like); rebuild it from the stored items.
   `DROP TRIGGER IF EXISTS items_added; DROP TRIGGER IF EXISTS items_removed; DROP TRIGGER IF EXISTS items_changed; DROP TABLE IF EXISTS item_text;
    ${ITEM_TEXT}
    INSERT INTO item_text (rowid, title, author, text) SELECT uid, fold(title), fold(author), fold(text) FROM items;`,
-  // 13: read feeds again where a link was inserted into an image source after a > in its media query.
+  // 13: re-read feeds whose stored HTML has a link wrongly inserted into an image srcset after a > in a media query.
   `UPDATE feeds SET etag = NULL, last_modified = NULL WHERE id IN
     (SELECT feed FROM items WHERE html LIKE '%srcset="<a href=%' OR html LIKE '%srcset=''<a href=%');`,
 ]
 
-// A feed is fetched this often, and after failing it waits twice as long each time, up to a day. A site may ask for longer:
-// as long as it says the feed may be kept, up to KEPT, and as long as it asks after answering 429 or 503, up to a day.
+// A feed is fetched this often; after each failure the wait doubles, up to LONGEST. A site can ask for longer: the
+// feed's cache lifetime (up to KEPT) or, after a 429 or 503, its Retry-After (up to LONGEST).
 const EVERY = 15 * 60_000
 const KEPT = 60 * 60_000
-// Opening a feed fetches it, unless it was fetched this recently: the list, open, loads again every minute.
+// Opening a feed refreshes it unless it was fetched within this time.
 const RECENT = 2 * 60_000
 const LONGEST = 24 * 3600_000
-// A new feed shows this many of its newest items; the older ones it lists are only remembered, so they never come.
+// A new feed shows its newest FIRST items; older ones are stored as known but hidden.
 const FIRST = 10
-// Feeds brought in from another reader's OPML show fewer, so that a hundred of them do not bury the rest.
+// Feeds imported from OPML show fewer, so a hundred of them do not bury the rest.
 const FIRST_IMPORTED = 3
-// An icon is looked for again after a week.
 const ICON_AGAIN = 7 * 24 * 3600_000
-// Read items go after this long, unless they are starred.
+// Read items are forgotten after this long, unless starred.
 const KEEP = 30 * 24 * 3600_000
 const PAGE = 50
 const FOUND = 200
 const ACCEPT_PAGE = 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1'
-// How long opening an item waits for its article before it shows what the feed sent.
+// How long opening an item waits for its article before showing the feed's own content.
 const ARTICLE_WAIT = 1000
-// An article no longer than what the feed sent, or not much longer, adds nothing: the feed sent it whole.
+// A fetched article at most this much longer than the feed's text adds nothing; the feed sent the whole article.
 const LONGER = 1.2
 
 let db: Database | null = null
 
-/**
- * Opens feeds.db, in `dir` or the app data folder, making it the first time and bringing an older one up to date.
- */
+/** Opens feeds.db in `dir` (default: the app data folder), creating or migrating it as needed. */
 export function open(dir = dataDir()): Database {
   if (db) return db
   const migrations = Object.fromEntries(MIGRATIONS.map((change, i) => [i + 2, change]))
@@ -213,11 +208,7 @@ function inTransaction<T>(work: () => T) {
 
 // --- The feeds followed
 
-/**
- * The feeds followed, by title: { id, url, title, siteUrl, checked, error, icon, folder, articles }; `icon` is when the site's
- * icon was saved, which names that version of it, or null without one; `folder` the name of the folder it is in, or null;
- * `articles` whether its items show the whole article from their pages.
- */
+/** The followed feeds by title. `icon` is when the icon was saved (it versions the icon), null without one. */
 export const list = (): Feed[] =>
   (data()
       .prepare(
@@ -228,13 +219,13 @@ export const list = (): Feed[] =>
 const feedOf = (id: string) => (data().prepare('SELECT * FROM feeds WHERE id = ?').get(id) as FeedRow | undefined)
 
 /**
- * Follows the feed at `address`: a feed's own address, or a web page that names its feed, or a site with one at a usual place.
- * Its newest items show at once, `first` of them; the ones before are remembered, so they never come. `title` names it in
- * place of the name it gives itself. Returns the feed as `list` shows it.
+ * Follows the feed at `address`: a feed URL, a web page that links to its feed, or a site with a feed at a usual path.
+ * The newest `first` items show; older ones are stored as known but hidden. `title` overrides the feed's own title.
+ * Returns the feed as `list` does.
  */
 export async function subscribe(address: string, { title, first = FIRST, folder }: { title?: string; first?: number; folder?: string | null } = {}) {
   const urls = addressesOf(address)
-  // Of the addresses tried, the first one's failure says what went wrong.
+  // Report the first address's failure if none works.
   let found
   let failure
   for (const url of urls) {
@@ -242,7 +233,7 @@ export async function subscribe(address: string, { title, first = FIRST, folder 
     if (found) break
   }
   if (!found) throw failure
-  // Followed where it was asked for, or where it moved for good; a redirect for now is not where it lives.
+  // Followed at the requested address, or where it moved permanently; a temporary redirect is not its home.
   const { feed, fetched, address: url } = found
   const known = (data().prepare('SELECT title FROM feeds WHERE url = ?').get(url) as Pick<FeedRow, 'title'> | undefined)
   if (known) throw Object.assign(new Error(t('You already follow {name}.', { name: known.title })), { known: true })
@@ -270,21 +261,19 @@ export async function subscribe(address: string, { title, first = FIRST, folder 
   return (list().find((f) => f.id === id) as Feed)
 }
 
-/** The feeds followed, as OPML, which other feed readers import, each folder an outline around its feeds, empty ones too. */
+/** The followed feeds as OPML, with each folder (empty ones too) as an outline around its feeds. */
 export const exportOpml = () => toOpml(list(), new Date(), folderNames())
 
 const folderNames = () => (data().prepare('SELECT name FROM folders').all() as { name: string }[]).map((f) => f.name)
 
 /**
- * Follows the feeds an OPML file lists, a few at a time, by the names it gives them and in the folders it puts them in;
- * those followed already stay as they are.
+ * Follows the feeds an OPML file lists, four at a time, with its titles and folders; feeds already followed are left alone.
  * Returns { added, known, failed: [{ url, title, error }] }.
  */
 export async function importOpml(text: string): Promise<import('../api/feeds.js').Imported> {
   const listed = readOpml(text)
-  // Its folders come as they are, empty ones too.
-  const named = opmlFolders(text)
-  inTransaction(() => named.forEach(keepFolder))
+  const folderNamesInFile = opmlFolders(text)
+  inTransaction(() => folderNamesInFile.forEach(keepFolder))
   const followed = new Set(list().map((f) => f.url))
   const waiting = listed.filter((f) => !followed.has(f.url))
   const result: import('../api/feeds.js').Imported = { added: 0, known: listed.length - waiting.length, failed: [] }
@@ -295,7 +284,7 @@ export async function importOpml(text: string): Promise<import('../api/feeds.js'
         result.added++
       } catch (caught) {
         const error = (caught as Error & { known?: boolean })
-        // A feed that moved may turn out to be one followed under its new address.
+        // A feed that moved may already be followed under its new address.
         if (error.known) result.known++
         else result.failed.push({ url: next.url, title: next.title, error: error.message })
       }
@@ -306,13 +295,13 @@ export async function importOpml(text: string): Promise<import('../api/feeds.js'
   return result
 }
 
-/** A feed's site's icon, as { type, data }, or null. */
+/** A feed's icon as { type, data }, or null. */
 export function icon(id: string) {
   const row = (data().prepare('SELECT icon, icon_type FROM feeds WHERE id = ?').get(id) as Pick<FeedRow, 'icon' | 'icon_type'> | undefined)
   return row?.icon ? { type: row.icon_type, data: Buffer.from(row.icon) } : null
 }
 
-/** The icon of the page an item links to, subject to the same network rules as its feed. */
+/** The icon of the page an item links to, fetched under the same network rules as its feed. */
 export async function pageIcon(uid: number | string) {
   const row = itemOf(uid)
   const address = row?.external ?? row?.link
@@ -327,15 +316,15 @@ export async function pageIcon(uid: number | string) {
 }
 
 /**
- * Looks for a feed's icon: the one the feed names, else the ones its site's page names, else /favicon.ico; and keeps the
- * first that is an image. Not finding one is no failure: the feed shows the feeds' own icon.
+ * Looks for a feed's icon: the one the feed names, then those its site's page names, then /favicon.ico; keeps the
+ * first that is an image. Finding none is not a failure; the UI shows a generic feed icon.
  */
 async function findIcon(id: string, named?: string | null) {
   const feed = feedOf(id)
   if (!feed) return
   try {
     const site = feed.site_url ?? feed.url
-    // The site is what the feed says it is, so only the feed's own host is let inside the user's network.
+    // The site URL comes from the feed, so only the feed's own host may be inside the user's network.
     const own = hostOf(feed.url)
     const page = feed.site_url ? await get(feed.site_url, { own }).catch(() => null) : null
     const candidates = [...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]
@@ -351,7 +340,7 @@ async function findIcon(id: string, named?: string | null) {
   data().prepare('UPDATE feeds SET icon_checked = ? WHERE id = ?').run(new Date().toISOString(), id)
 }
 
-/** Stops following a feed, and forgets what it brought, starred or not. */
+/** Unfollows a feed and deletes its items, starred or not. */
 export function unsubscribe(id: string) {
   inTransaction(() => {
     data().prepare('DELETE FROM items WHERE feed = ?').run(id)
@@ -360,10 +349,7 @@ export function unsubscribe(id: string) {
   log.info('feeds: no longer followed', { feed: id })
 }
 
-/**
- * Whether a feed's items show the whole article from the pages they link to, where that is more than the feed sends, or
- * only what the feed sends. An article fetched before stays, to show again when it is turned back on.
- */
+/** Sets whether a feed's items show the full article from their linked pages. Fetched articles are kept for when it is turned back on. */
 export function setArticles(id: string, on: boolean) {
   data().prepare('UPDATE feeds SET articles = ? WHERE id = ?').run(on ? 1 : 0, id)
 }
@@ -374,17 +360,17 @@ export function rename(id: string, title: string) {
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
 
-/** Puts a feed in the folder named `folder`, made if there is none, or in none when it is empty. */
+/** Puts a feed in the folder `folder`, creating it if needed; an empty name removes the feed from its folder. */
 export function moveToFolder(id: string, folder: string | null) {
   inTransaction(() => {
-    // A feed that is not there makes no folder.
+    // An unknown feed must not create a folder.
     if (feedOf(id)) data().prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(keepFolder(folder), id)
   })
 }
 
 const folderName = (name: string | null | undefined) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
 
-/** The folder named `name` as it is kept, made if there is none yet, or null for no folder. */
+/** The stored spelling of folder `name`, creating the folder if needed; null for an empty name. */
 function keepFolder(name: string | null | undefined) {
   const named = folderName(name)
   if (!named) return null
@@ -392,7 +378,7 @@ function keepFolder(name: string | null | undefined) {
   return (data().prepare('SELECT name FROM folders WHERE name = ?').get(named) as { name: string }).name
 }
 
-/** Makes an empty folder of feeds. Returns its name. */
+/** Creates an empty folder and returns its name. */
 export function addFolder(name: string) {
   const named = folderName(name)
   if (!named) throw new Error(t('A folder needs a name.'))
@@ -400,33 +386,33 @@ export function addFolder(name: string) {
   return inTransaction(() => (keepFolder(named) as string))
 }
 
-/** Renames a folder of feeds, its feeds going with it; to the name of another, the two become one. Returns the new name. */
+/** Renames a folder along with its feeds; renaming to an existing folder's name merges the two. Returns the new name. */
 export function renameFolder(from: string, to: string) {
   const named = folderName(to)
   if (!named) throw new Error(t('A folder needs a name.'))
   return inTransaction(() => {
-    const was = (data().prepare('SELECT name FROM folders WHERE name = ?').get(from) as { name: string } | undefined)?.name
-    if (!was) throw new Error(t('There is no folder named {name}.', { name: from }))
-    // Only another letter's case changed: the same folder, by the new spelling.
-    if (was.toLowerCase() === named.toLowerCase()) data().prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, was)
-    else data().prepare('DELETE FROM folders WHERE name = ?').run(was)
-    const now = (keepFolder(named) as string)
-    data().prepare('UPDATE feeds SET folder = ? WHERE folder = ?').run(now, was)
-    return now
+    const oldName = (data().prepare('SELECT name FROM folders WHERE name = ?').get(from) as { name: string } | undefined)?.name
+    if (!oldName) throw new Error(t('There is no folder named {name}.', { name: from }))
+    // Only the letter case changed: same folder, new spelling.
+    if (oldName.toLowerCase() === named.toLowerCase()) data().prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, oldName)
+    else data().prepare('DELETE FROM folders WHERE name = ?').run(oldName)
+    const newName = (keepFolder(named) as string)
+    data().prepare('UPDATE feeds SET folder = ? WHERE folder = ?').run(newName, oldName)
+    return newName
   })
 }
 
-/** Deletes a folder of feeds; its feeds stay, in no folder. */
+/** Deletes a folder; its feeds stay, in no folder. */
 export function deleteFolder(name: string) {
   inTransaction(() => {
-    // Folders are named without regard to case, as they are kept: its feeds hold the name it was made with.
+    // Folder names are case-insensitive, but feeds hold the spelling the folder was created with.
     const kept = (data().prepare('SELECT name FROM folders WHERE name = ?').get(name) as { name: string } | undefined)?.name ?? name
     data().prepare('UPDATE feeds SET folder = NULL WHERE folder = ?').run(kept)
     data().prepare('DELETE FROM folders WHERE name = ?').run(kept)
   })
 }
 
-/** A web page, or a feed: what was typed; where it says no scheme, with https:// and then http://, which some sites still are. */
+/** The URLs to try for typed text: a bare host is tried with https:// and then http://, which some sites still use. */
 function addressesOf(address: string) {
   const text = String(address ?? '').trim().replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')
   const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(text)
@@ -441,7 +427,7 @@ function addressesOf(address: string) {
   return urls.map((url) => url.href)
 }
 
-/** The feed at `url`, or the one a page there names, or else one at a place sites often keep it. */
+/** The feed at `url`, else a feed the page there links to, else one at a common path. */
 async function findFeed(url: string) {
   const page = await get(url)
   const feed = readFeed(page.body, page.url)
@@ -457,8 +443,8 @@ async function findFeed(url: string) {
 }
 
 /**
- * Saves the items a feed listed that are not yet kept; `hidden` ones only as known. One kept before takes what the feed
- * says of it now, as a post corrected, staying where it is in the list and read or not as it was. Returns how many new ones show.
+ * Saves the listed items not yet stored; `hidden` ones are stored only as known. An already stored item takes the feed's
+ * current content (a corrected post) but keeps its date, position and read state. Returns how many new items show.
  */
 function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: import('./rss.ts').Item) => boolean = () => false) {
   const db = data()
@@ -466,8 +452,8 @@ function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: i
     `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, forgotten) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (feed, key) DO NOTHING`,
   )
-  // The article fetched from its page stays while the page does; one that links elsewhere now, as a post about a page
-  // elsewhere kept before that page was told from its own, has its article looked for again there.
+  // The fetched article stays while the link is unchanged; when the link changes (for example a post about another
+  // page, stored before `external` existed), the article is cleared to be fetched again from the new link.
   const change = db.prepare(
     `UPDATE items SET title = :title, author = :author, html = :html, link = :link, external = :external,
        article = CASE WHEN link IS :link THEN article END,
@@ -478,19 +464,19 @@ function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: i
   )
   const now = Date.now()
   let shown = 0
-  // Items that share an ID (see rss.js `distinct`): the one kept by the ID itself is the one with its link, whatever place
-  // it has now; another is known by its link's key.
+  // Items sharing an ID (see `distinct` in rss.ts): the one already stored under the plain ID is the one with that link,
+  // wherever it sits now; any other is keyed by its link.
   const kept = db.prepare('SELECT link FROM items WHERE feed = ? AND key = ?')
   const keyOf = (item: Item) => {
     if (!item.plain || !item.link) return item.key
-    // `distinct` gives an item `alt` with `plain`.
+    // `distinct` sets `alt` whenever it sets `plain`.
     const alt = (item.alt as string)
     if (kept.get(feedId, alt)) return alt
-    const had = (kept.get(feedId, item.plain) as Pick<ItemRow, 'link'> | undefined)
-    if (!had) return item.key
-    return had.link === (item.link ?? null) ? item.plain : alt
+    const existing = (kept.get(feedId, item.plain) as Pick<ItemRow, 'link'> | undefined)
+    if (!existing) return item.key
+    return existing.link === (item.link ?? null) ? item.plain : alt
   }
-  // Oldest first, so that items of the same time are numbered, and listed, in the order the feed has them.
+  // Oldest first, so items with the same date get UIDs, and list in, the feed's order.
   byDate(items).reverse().forEach((listed, i) => {
     const item = { ...listed, key: keyOf(listed) }
     const hide = hidden(listed)
@@ -503,13 +489,13 @@ function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: i
   return shown
 }
 
-/** Newest first; items without a date keep their place in the feed, which lists the newest first. */
-const byDate = (items: Item[]) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((x) => x.item)
+/** Newest first; undated items keep their feed position (feeds list the newest first). */
+const byDate = (items: Item[]) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((entry) => entry.item)
 
-// Feeds being fetched, by ID, so that a feed asked for again while it is fetched waits for that fetch.
+// Fetches in progress by feed ID, so a feed requested again meanwhile shares that fetch.
 const refreshing: Map<string, Promise<number>> = new Map()
 
-/** Fetches a feed again and saves what is new in it; returns how many new items show. */
+/** Fetches a feed again and saves its new items; returns how many new items show. */
 export function refresh(id: string) {
   if (!refreshing.has(id)) refreshing.set(id, fetchFeed(id).finally(() => refreshing.delete(id)))
   return (refreshing.get(id) as Promise<number>)
@@ -532,7 +518,7 @@ async function fetchFeed(id: string) {
         'UPDATE feeds SET etag = ?, last_modified = ?, checked = ?, failures = 0, error = NULL, gone = 0, due = ?, ttl = ?, site_url = coalesce(?, site_url) WHERE id = ?',
       )
       .run(fetched.etag ?? null, fetched.lastModified ?? null, new Date(now).toISOString(), wait > EVERY ? new Date(now + wait).toISOString() : null, ttl, read?.siteUrl ?? null, id)
-    // A feed moved for good is followed where it is now, unless that is a feed followed already.
+    // A permanently moved feed is followed at its new address, unless that address is already followed.
     if (fetched.moved && !data().prepare('SELECT 1 FROM feeds WHERE url = ?').get(fetched.moved)) {
       data().prepare('UPDATE feeds SET url = ? WHERE id = ?').run(fetched.moved, id)
       log.info('feeds: moved', { feed: id })
@@ -554,16 +540,16 @@ async function fetchFeed(id: string) {
   }
 }
 
-/** Whether a feed waits as its site asked: gone, or not to be fetched before its `due`. */
+/** Whether the site asked for the feed to be left alone: it is gone, or its `due` time is still ahead. */
 const waiting = (feed: Pick<FeedRow, 'gone' | 'due'>, now = Date.now()) => Boolean(feed.gone) || Boolean(feed.due && Date.parse(feed.due) > now)
 
 let timer: ReturnType<typeof scheduler.every> | null = null
-let told: () => void = (): void => {}
+let notify: () => void = (): void => {}
 
-/** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought something. */
+/** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought new items. */
 export function start(onNew: () => void) {
   if (timer?.running) return
-  told = onNew
+  notify = onNew
   let busy = false
   const round = async () => {
     if (busy) return
@@ -582,21 +568,21 @@ export function start(onNew: () => void) {
       busy = false
     }
   }
-  const marked = () => during('feeds', round)
-  timer = scheduler.every(60_000, marked)
-  setTimeout(marked, 5_000).unref?.()
+  const timedRound = () => during('feeds', round)
+  timer = scheduler.every(60_000, timedRound)
+  setTimeout(timedRound, 5_000).unref?.()
 }
 
 export function stop() {
   timer?.stop()
   timer = null
-  told = () => {}
+  notify = () => {}
 }
 
 /**
- * Fetches the feeds a folder shows as it is opened, as mail syncs a folder then, unless they were fetched in the last
- * two minutes or their sites asked to be left longer: one feed, or all of them, a few at a time. What they bring is told
- * as `start` tells it; the folder shows what is kept meanwhile. Resolves to how many new items show.
+ * Refreshes the feeds a folder shows when it is opened (one feed or several, four at a time), skipping feeds fetched
+ * within RECENT or whose sites asked to be left alone. New items are reported through the `start` callback; the folder
+ * shows the stored items meanwhile. Resolves to how many new items show.
  */
 export async function soon(path: string, now = Date.now()) {
   const due = (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now) && !waiting(f, now))
@@ -605,11 +591,11 @@ export async function soon(path: string, now = Date.now()) {
     for (let next = due.shift(); next; next = due.shift()) shown += await refresh(next.id)
   }
   await Promise.all(Array.from({ length: 4 }, work))
-  if (shown) told()
+  if (shown) notify()
   return shown
 }
 
-/** Items read longer ago than KEEP go, but for their key, so that their feed does not bring them again. */
+/** Forgets items read longer ago than KEEP, keeping only their key so the feed does not bring them back. */
 export function forgetOld(now = Date.now()) {
   data()
     .prepare("UPDATE items SET forgotten = 1, html = NULL, text = '', article = NULL WHERE forgotten = 0 AND seen = 1 AND starred = 0 AND coalesce(read_at, date) < ?")
@@ -618,10 +604,7 @@ export function forgetOld(now = Date.now()) {
 
 // --- The feeds as a source of messages (see sources.js)
 
-/**
- * The folders: all feeds as the inbox, what came today, what is unread and what is starred in them, then the folders of
- * feeds by name, and each feed, with the folder it is in as its `parent`.
- */
+/** The folder list: All feeds (inbox), Today, Unread, Starred, then each feed folder by name, then each feed with its folder as `parent`. */
 export function folders() {
   const feeds = list()
   const named = folderNames().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
@@ -635,29 +618,25 @@ export function folders() {
   ]
 }
 
-// The folders that show every feed, and how a folder of feeds' path begins.
+// Paths of the folders that span every feed, and the prefix of a feed folder's path.
 const ALL = ['INBOX', 'today', 'unread', 'starred']
 const FOLDER = 'folder:'
 
-/**
- * The feeds a folder shows, as SQL over `items`: all, those in a folder of feeds, or one.
- */
+/** SQL over `items` selecting the items of all feeds, of a feed folder or of one feed, by path. */
 function ofFeeds(path: string): Where {
   if (ALL.includes(path)) return { sql: 'forgotten = 0', params: [] }
   if (path.startsWith(FOLDER)) return { sql: 'forgotten = 0 AND feed IN (SELECT id FROM feeds WHERE folder = ?)', params: [path.slice(FOLDER.length)] }
   return { sql: 'forgotten = 0 AND feed = ?', params: [path] }
 }
 
-/** Since when an item is today's: the start of this day, here; or with `ahead`, of the day that many days on, until when it is. */
+/** ISO time of local midnight at the start of today, or `ahead` days later (the end of today for 1). */
 function today(now = new Date(), ahead = 0) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead).toISOString()
 }
 
-/**
- * What a folder shows, as SQL over `items`.
- */
+/** SQL over `items` selecting what the folder at `path` shows. */
 function inFolder(path: string): Where {
-  // An item dated ahead (a feed's date may be a year off) has not come yet.
+  // Items dated in the future (feed dates can be a year off) are not today's yet.
   if (path === 'today') return { sql: 'forgotten = 0 AND date >= ? AND date < ?', params: [today(), today(new Date(), 1)] }
   if (path === 'starred') return { sql: 'forgotten = 0 AND starred = 1', params: [] }
   if (path === 'unread') return { sql: 'forgotten = 0 AND seen = 0', params: [] }
@@ -666,13 +645,13 @@ function inFolder(path: string): Where {
 
 const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url, feeds.articles AS feed_articles FROM items JOIN feeds ON feeds.id = items.feed'
 
-/** An item not deleted, with its feed's. */
+/** A non-deleted item joined with its feed's columns. */
 const itemOf = (uid: number | string) => (data().prepare(`${SELECT} WHERE uid = ? AND forgotten = 0`).get(Number(uid)) as ListedRow | undefined)
 
 /**
- * A page of a folder, newest first or `oldest` first, after the item `at` ("date uid"); where the next page starts, and
- * how many items come after this page. Pages go by the last item rather than by how many came before: in Unread, the
- * items read since the last page leave it, and a count of them would skip as many of those left.
+ * A page of a folder, newest first or `oldest` first, after the item `at` ("date uid"). Returns the messages, `next` (where
+ * the next page starts) and `left` (how many items follow this page). Paging is keyed on the last item, not an offset:
+ * in Unread, items read since the previous page leave the list, and an offset would skip that many unseen ones.
  */
 export function page(path: string, at?: string | number | null, oldest = false) {
   const where = inFolder(path)
@@ -694,8 +673,8 @@ export function page(path: string, at?: string | number | null, oldest = false) 
 }
 
 /**
- * Searches a feed, or with any other folder every item not deleted, for words and the terms of query.js that items have:
- * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
+ * Searches one feed (or, for any other folder path, every non-deleted item) with words and the query terms items support:
+ * from: (feed or author), subject:, is:unread, is:read, is:starred, before:, after:, older_than:, newer_than:.
  */
 export function search(path: string, text: string, now = new Date(), most = FOUND) {
   const where = [ofFeeds(path)]
@@ -704,7 +683,7 @@ export function search(path: string, text: string, now = new Date(), most = FOUN
       const c = term(token, now)
       return c ? [token.negated ? { sql: `NOT (${c.sql})`, params: c.params } : c] : []
     })
-    // A term items don't have is left out, and so is an OR with one in it: either would let anything through.
+    // Unsupported terms are skipped, and so is an OR group containing one: either would match everything.
     if (conditions.length === group.length) where.push({ sql: conditions.map((c) => `(${c.sql})`).join(' OR '), params: conditions.flatMap((c) => c.params) })
   }
   const rows = (data()
@@ -719,7 +698,7 @@ function term({ key, value, raw }: import('../mail/query.ts').Token, now: Date):
   if (!value) return null
   switch (key) {
     case null: {
-      // The index holds folded text, so what is looked for is folded as it was, and again as typed with ae, oe and ue.
+      // The index holds folded text, so the query is folded too, plus the ae/oe/ue spelling of umlauts.
       const lists = variants(value).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
       if (!lists[0].length) return null
       const prefix = !raw.replace(/^-/, '').startsWith('"')
@@ -754,9 +733,7 @@ function term({ key, value, raw }: import('../mail/query.ts').Token, now: Date):
   }
 }
 
-/**
- * An item as the list shows a message: from its feed, to nobody, in the folder it was listed in.
- */
+/** An item as a message list entry: sent by its feed, to nobody, in the folder it was listed in. */
 function summary(row: ListedRow, path: string) {
   return {
     id: `${ID}:${path}:${row.uid}`,
@@ -783,9 +760,9 @@ function summary(row: ListedRow, path: string) {
 }
 
 /**
- * An item as the reader shows a message, with the page it links to; opening it marks it read, unless `peek`. The first time,
- * the whole article is fetched from that page, and shows in place of what the feed sent when it is more. A page slower than
- * ARTICLE_WAIT leaves what the feed sent `fetching`, to be asked for again `whole`, which waits for the page.
+ * An item as the reader shows a message. Opening marks it read unless `peek`. On first open the full article is fetched
+ * from the linked page and replaces the feed's content when it is longer. If the page takes longer than ARTICLE_WAIT, the
+ * feed's content is returned with `fetching` set; a later call with `whole` waits for the page.
  */
 export async function message(uid: number | string, { peek = false, whole = false } = {}) {
   const find = () => itemOf(uid)
@@ -818,13 +795,11 @@ export async function message(uid: number | string, { peek = false, whole = fals
   }
 }
 
-/**
- * Whether the article has the pictures the feed sent for the item: a comic is its picture, and a page that lacks it is not the comic.
- */
+/** Whether the article contains every image the feed sent for the item; a comic is its picture, so a page without it is not the comic. */
 function showsPictures(article: { html: string }, row: Pick<ItemRow, 'link' | 'html'>) {
   const absolute = (src: string) => {
     try {
-      // Without a link, as URL takes null, nothing is made absolute.
+      // With a null link, URL throws for a relative src and the src is kept as is.
       return new URL(src, (row.link as string)).href
     } catch {
       return src
@@ -834,13 +809,13 @@ function showsPictures(article: { html: string }, row: Pick<ItemRow, 'link' | 'h
   return sent.every((src) => article.html.includes(src))
 }
 
-// Articles being fetched, by item, so that opening one while it is fetched ahead waits for that rather than fetching again.
+// Article fetches in progress by item UID, so opening an item meanwhile shares that fetch.
 const fetching: Map<number, Promise<void>> = new Map()
 
 /**
- * Fetches the page an item links to and keeps the article on it, when it is more than the feed sent and about the same, with its text for
- * search. A page that cannot be read is not tried again; one that cannot be reached is, the next time the item opens.
- * @param row one with a link
+ * Fetches the page an item links to and stores its article (and the article's text, for search) when it is longer than
+ * the feed's content and is about the same item. A page that cannot be read is not retried; an unreachable one is
+ * retried the next time the item opens. `row` must have a link.
  */
 function fetchArticle(row: ListedRow) {
   if (!fetching.has(row.uid)) {
@@ -848,7 +823,7 @@ function fetchArticle(row: ListedRow) {
       try {
         const page = await get((row.link as string), { accept: ACCEPT_PAGE, own: hostOf(row.feed_url) })
         const article = readArticle(page.body, page.url)
-        // What a page that is not the item's own has as its article is something else, and the feed's item stays.
+        // An article from a page that is not the item's own is something else; keep the feed's content.
         const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsPictures(article, row)
         const now = new Date().toISOString()
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
@@ -866,9 +841,7 @@ function fetchArticle(row: ListedRow) {
   return (fetching.get(row.uid) as Promise<void>)
 }
 
-/**
- * Sets `seen` or `starred` on items; an item read is kept from `now`, unless it was read already.
- */
+/** Sets `seen` or `starred` on items. Marking an item read starts its KEEP period at `now`, unless it was already read. */
 export function setFlag(uids: (number | string)[], flag: string, value: boolean, now = new Date()) {
   const column = ({ seen: 'seen', starred: 'starred' } as Record<string, string | undefined>)[flag]
   if (!column) throw new Error(t('Feeds have no such flag.'))
@@ -880,8 +853,8 @@ export function setFlag(uids: (number | string)[], flag: string, value: boolean,
 }
 
 /**
- * Deletes items, the only move there is: an item stays in its feed, read or not, and Starred and Unread are views of them.
- * Returns how to undo it, as mail.move does; their UIDs stay as they are.
+ * Deletes items; the only move feeds support, since Starred and Unread are views and not folders. Returns the undo data
+ * in the shape of `mail.move`; item UIDs do not change.
  */
 export function move(path: string, items: { uid: number; messageId?: string | null }[], to: import('../mail/outbox.ts').To): import('../api/mail.js').Moved {
   if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
@@ -890,14 +863,14 @@ export function move(path: string, items: { uid: number; messageId?: string | nu
   return { accountId: ID, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
 }
 
-/** Undoes a deletion: the items are back where they were. */
+/** Undoes `move`. */
 export function restore({ messages }: import('../api/mail.js').Moved) {
   const update = data().prepare('UPDATE items SET forgotten = 0 WHERE uid = ?')
   inTransaction(() => messages.forEach((m) => update.run(Number(m.was))))
   return messages.map((m) => ({ was: m.was, uid: m.was }))
 }
 
-/** Marks everything a folder shows read: all feeds, Today, Starred, a folder of feeds or a feed. Returns the items it marked. */
+/** Marks everything the folder at `path` shows as read. Returns the UIDs it marked. */
 export function markRead(path: string) {
   const where = inFolder(path)
   const uids = (data().prepare(`SELECT uid FROM items WHERE ${where.sql} AND seen = 0`).all(...where.params) as Pick<ItemRow, 'uid'>[]).map((r) => r.uid)
@@ -905,10 +878,7 @@ export function markRead(path: string) {
   return uids
 }
 
-/**
- * How many items are unread, in all feeds (INBOX), in what came today, in each folder of feeds by its path, and in each
- * feed by its ID.
- */
+/** Unread counts by folder path: INBOX (all feeds), today, each feed folder, and each feed by ID. */
 export function unread(now = new Date()) {
   const rows = (data().prepare('SELECT feed, folder, count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE forgotten = 0 AND seen = 0 GROUP BY feed').all() as { feed: string, folder: string | null, n: number }[])
   const todays = (data().prepare('SELECT count(*) AS n FROM items WHERE forgotten = 0 AND seen = 0 AND date >= ? AND date < ?').get(today(now), today(now, 1)) as { n: number })

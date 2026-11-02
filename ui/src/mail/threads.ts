@@ -1,6 +1,6 @@
 import type { Person, Summary } from '../api'
 
-/** A conversation as the list shows it: the messages of one folder that belong together, oldest first. */
+/** A conversation: the messages of one folder that belong together, oldest first. */
 export type Thread = {
   id: string
   accountId: string
@@ -14,8 +14,8 @@ export type Thread = {
 }
 
 /**
- * Groups messages into conversations, newest first: by the host's thread ID where it has one (Gmail does),
- * otherwise by the Message-IDs they answer, as References and In-Reply-To name them.
+ * Groups messages into conversations, newest first: by the provider's thread ID when it has one (Gmail does),
+ * otherwise by the Message-IDs named in References and In-Reply-To.
  */
 export function threadsOf(messages: Summary[]): Thread[] {
   const root = new Map<string, string>()
@@ -42,14 +42,14 @@ export function threadsOf(messages: Summary[]): Thread[] {
       const first = list[0]
       const latest = list.at(-1)!
       return {
-        // The conversation's first message names it, so it keeps its ID as more of it loads or arrives.
+        // Derived from the first message so the ID stays stable as more messages load or arrive.
         id: `${first.accountId}:${first.folder}:${first.threadId ?? first.parents[0] ?? first.messageId ?? first.id}`,
         accountId: first.accountId,
         folder: first.folder,
         messages: list,
         latest,
         subject: first.subject,
-        // A conversation back from snoozing is as new as when it came back.
+        // A conversation back from snooze is dated by when it woke.
         date: list.map((m) => m.woke ?? m.date).reduce((a, b) => (a > b ? a : b)),
         seen: list.every((m) => m.seen),
         starred: list.some((m) => m.starred),
@@ -59,9 +59,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
 }
 
 /**
- * The conversations picked (by `id`) of the list as it was (`before`), as the list now (`after`) has them: a conversation
- * whose ID changed, as an older message of it loaded that names it otherwise, is picked still, by the messages it had.
- * One that has left the list is no longer picked.
+ * Carries a selection of conversation IDs from the list `before` to the list `after`. A conversation whose ID changed
+ * (an older message loaded and renamed it) stays picked, matched by its messages; one that left the list is dropped.
  */
 export function pickedAfter(picked: Set<string>, before: Thread[], after: Thread[]): Set<string> {
   const now = new Set(after.map((t) => t.id))
@@ -78,7 +77,7 @@ export function pickedAfter(picked: Set<string>, before: Thread[], after: Thread
   return next
 }
 
-/** The address of whoever else wrote in a conversation last. */
+/** The address of the most recent non-draft sender who isn't the user. */
 export function senderOf(thread: Thread, isOwn: (p: Person) => boolean = () => false) {
   return thread.messages.findLast((m) => !m.draft && !isOwn(m.from))?.from.address?.toLowerCase()
 }

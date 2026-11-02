@@ -11,7 +11,7 @@ import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
 
-/** Follows a calendar by its address: an .ics file's, or a webcal:// link's. */
+/** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,13 +72,12 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
   )
 }
 
-/** A calendar's color: its own, else its account's, else the calendars' blue. */
+/** A calendar's color: its own, else its account's, else the accent. */
 export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
 
 /**
- * The calendars shown: those of Google and Microsoft accounts, and of IMAP accounts, which Dispatch finds on their host's
- * CalDAV server, once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
- * unfollow.
+ * Settings list of calendars: Google and Microsoft accounts', IMAP accounts' (found on the host's CalDAV server on request)
+ * and subscriptions. Each can be renamed, recolored, hidden, refetched or, for subscriptions, unfollowed.
  */
 export function CalendarSettings({
   accounts,
@@ -92,13 +91,13 @@ export function CalendarSettings({
   onChanged,
 }: {
   accounts: Account[]
-  /** The second time zone the week's hours show, '' for none, and what sets it. */
+  /** Second time zone shown beside the week's hours; '' for none. */
   zone?: string
   onZone: (zone: string) => void
-  /** Whether tasks done are left off their days, and the switch for it, while Tasks are on. */
+  /** Whether done tasks are hidden from their days; shown while Tasks are on. */
   doneHidden?: boolean
   onDoneHidden?: (hidden: boolean) => void
-  /** Whether events you declined are left out, and the switch for it. */
+  /** Whether declined events are hidden. */
   declinedHidden?: boolean
   onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
@@ -108,9 +107,9 @@ export function CalendarSettings({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
-  // The account whose calendar server is being asked for, and the address typed for it.
+  // The account whose CalDAV server address is being entered, and the typed address.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
-  // The Google or Microsoft account that has to sign in again before its calendars show.
+  // Google or Microsoft account that must sign in again (to grant calendar access) before its calendars show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
 
@@ -251,7 +250,7 @@ export function CalendarSettings({
             ) : (
               <Offer text={t('Not shown')}>{access(account)}</Offer>
             )}
-            {/* A shared mailbox's calendar is allowed by the account it opens through. */}
+            {/* A shared mailbox's calendar access comes from the account it is opened through. */}
             {needsAccess === account.id && (
               <AllowAccess
                 account={(account.via && accounts.find((a) => a.id === account.via)) || account}

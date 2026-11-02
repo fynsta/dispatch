@@ -8,7 +8,7 @@ const mac = process.platform === 'darwin'
 export type Failure = { subject: string; error: string }
 export type MailAction = { text: () => string; action: string; failed: (words: Failure) => string }
 
-// A mail notification's buttons, in order, and what each does to its message (see the server's `mailAction`).
+// Buttons of a mail notification, in order, with the action each applies to its message (see the server's `mailAction`).
 const MAIL_ACTIONS: MailAction[] = [
   { text: () => t('Done'), action: 'done', failed: (words) => t('“{subject}” could not be marked done: {error}', words) },
   { text: () => t('Snooze'), action: 'snooze', failed: (words) => t('“{subject}” could not be snoozed: {error}', words) },
@@ -17,42 +17,42 @@ const MAIL_ACTIONS: MailAction[] = [
 
 const keyOf = (item: { accountId: string; uid: number }) => `${item.accountId}/${item.uid}`
 
-// The first three of some names, and how many more there are.
+// The first three names, plus how many more there are.
 const listed = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? t(' and {n} more', { n: names.length - 3 }) : '')
 
-// Nobody has used the keyboard or the mouse for this long, in seconds, as with the Mac asleep, its lid shut.
+// Idle time in seconds after which nobody counts as present, such as a Mac that woke with its lid shut.
 const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
-/** A message that came, as the server tells of it: with the start of its text, and whether its sender is a VIP. */
+/** A newly arrived message as the server reports it, with a text preview and whether the sender is a VIP. */
 type Arrived = import('../server/api/mail.js').Summary & { preview?: string; vip?: boolean; split?: string }
 /** An event about to start, with its calendar's color and the link to join it online, if any. */
 type Reminded = import('../server/api/calendar.js').Occurrence & { meeting?: string | null; color?: string | null }
 type RemindedTask = import('../server/api/tasks.js').Task & { color?: string | null }
 
 /**
- * The notifications of new mail, events, tasks and alerts. `show` brings Dispatch forward with what to open, `server()`
- * is the server running, and `open` opens a meeting's link as a link in mail would.
+ * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
+ * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
  */
 export function notifier({ show, server, open }: { show: (event?: import('../server/events.js').ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
-  // Notifications are kept until they close: one that is collected takes its buttons' handlers with it.
+  // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
-  // The notification shown for each message, by account and UID, to take back once it is read.
+  // The notification shown for each message, keyed by account and UID, withdrawn once the message is read.
   const mailNotifications: Map<string, Notification> = new Map()
-  // Messages whose notification waits for its icon, by the same key, which reading them takes out.
+  // Messages whose notification is waiting for its icon (same key); reading one removes it.
   const coming: Set<string> = new Set()
   const drawn = iconMaker()
-  // Reminders that came while nobody was at the computer, by occurrence, and the loop that waits for someone to be.
+  // Reminders that fired while nobody was at the computer, keyed by occurrence; `waiting` is the loop that waits for someone to return.
   const missed: Map<string, { notification: Notification; occurrence: Reminded; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
 
   /**
-   * A notification per new message while Dispatch is in the background; one for all of them when many come at once, which
-   * names who they are from. A message's shows its sender's picture or initials, its subject and the start of its text (on
-   * macOS the subject as its subtitle), the account it came to where there are several, and has Done, Snooze and Delete,
-   * and Reply, which writes the reply into a reply in the window and sends it as the composer does, after the delay in
-   * which Z takes it back. Those of one conversation stack together. It goes once the message is read or leaves the inbox
-   * (`withdraw`). Without `sound` it comes quietly, and with `tone` with that sound, as Settings → Notifications may say.
+   * Notifies of new messages while Dispatch is in the background: one notification per message, or a single one naming
+   * the senders when more than three arrive. A message's notification shows the sender's picture or initials, the
+   * subject and a preview (on macOS the subject is the subtitle), the account when there are several, and the buttons
+   * Done, Snooze, Delete and Reply. Reply writes a reply in the window and sends it like the composer does, after the
+   * delay in which Z undoes it. Notifications of one conversation stack. A notification goes once the message is read or
+   * leaves the inbox (`withdraw`). `sound: false` makes it silent; `tone` picks the sound (Settings → Notifications).
    */
   async function notify(account: import('../server/api/accounts.js').Account, messages: Arrived[], { sound = true, tone }: Sound = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
@@ -79,7 +79,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
     const icons = await Promise.all(shown.map(({ message }) => (message?.from.name || message?.from.address) && drawn.person(message.from)))
     shown.forEach(({ title, subtitle, body, message, group }, i) => {
       const item = items[i]
-      // Read while its icon was drawn, it no longer needs telling.
+      // Skip it if the message was read while its icon was being drawn.
       if (item && !coming.delete(keyOf(item))) return
       const notification = new Notification({
         ...(item && { id: keyOf(item) }),
@@ -93,7 +93,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
         ...(sound && tone && { sound: tone }),
         ...(message && { actions: MAIL_ACTIONS.map(({ text }) => ({ type: ('button' as const), text: text() })), hasReply: true, replyPlaceholder: t('Reply') }),
       })
-      // Clicking brings Dispatch forward and opens the message, in the split of the inbox it went to if any.
+      // Clicking brings Dispatch forward and opens the message, in the inbox split it went to, if any.
       notification.on('click', () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }))
       notification.on('close', () => (notifications.delete(notification), item && mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item))))
       if (message && item) {
@@ -107,9 +107,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
     })
   }
 
-  /**
-   * Takes back the notification of a message read, here or anywhere else, or gone from the inbox.
-   */
+  /** Withdraws a message's notification once it is read (here or elsewhere) or leaves the inbox. */
   function withdraw(accountId: string, uid: number) {
     coming.delete(keyOf({ accountId, uid }))
     const notification = mailNotifications.get(keyOf({ accountId, uid }))
@@ -118,9 +116,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
     notification.close()
   }
 
-  /**
-   * Done, Snooze or Delete from a notification: without the window, which then shows the inbox without the message.
-   */
+  /** Runs Done, Snooze or Delete from a notification without the window; the window then shows the inbox without the message. */
   async function mailAction(item: import('../server/events.js').Item & { threadId: string | null }, { action, failed }: MailAction, subject: string) {
     try {
       await server().mailAction(item, action)
@@ -130,20 +126,20 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
   }
 
   /**
-   * A reminder of an event about to start, even with the window in front, as a meeting is worth looking up for. One held
-   * online has Join, which opens its link, and each has Snooze, which reminds again five minutes on; clicking it shows the
-   * event in the calendar. One that came while nobody was at the computer, as when it woke for a moment with its lid
-   * shut, comes again once someone is, if the event hasn't ended. One starting now stays until it is dismissed, where the
-   * system lets a notification say so (Windows and Linux; on macOS that is the user's choice of alerts or banners).
+   * Reminds of an event about to start, even when the window is in front. An online meeting gets a Join button that
+   * opens its link; every reminder has Snooze (remind again in five minutes), and clicking shows the event in the
+   * calendar. A reminder that fired while nobody was at the computer (such as a Mac that woke with its lid shut) is
+   * shown again once someone returns, if the event hasn't ended. An event starting now stays until dismissed where the
+   * system allows it (Windows and Linux; on macOS it depends on the user's alert or banner choice).
    */
   async function remind(occurrence: Reminded, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     missed.get(occurrence.id)?.notification.close()
     missed.delete(occurrence.id)
     const icon = await drawn.event(occurrence)
-    const at = new Date(occurrence.start)
-    const minutes = Math.round((at.getTime() - Date.now()) / 60_000)
-    const time = at.toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' })
+    const startDate = new Date(occurrence.start)
+    const minutes = Math.round((startDate.getTime() - Date.now()) / 60_000)
+    const time = startDate.toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' })
     const when = occurrence.allDay
       ? t('Today')
       : minutes <= 0
@@ -184,10 +180,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
     }, 10_000)
   }
 
-  /**
-   * A task whose time to remind of it came, with Done and Tomorrow, which mark it done or move it a day on without the
-   * window; clicking it shows it in Tasks.
-   */
+  /** Reminds of a task, with Done and Tomorrow buttons (mark it done, or move it a day on, without the window); clicking shows it in Tasks. */
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' }) : null
@@ -215,9 +208,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
     notification.show()
   }
 
-  /**
-   * Each morning, what is due today and what is overdue, which a click shows in Tasks' Today.
-   */
+  /** The morning digest of tasks due today and overdue; a click shows Tasks' Today. */
   async function tasksDue(due: RemindedTask[], { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
     const icon = await drawn.task({})
@@ -235,8 +226,8 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
   }
 
   /**
-   * News that cannot wait for the window, such as mail that was not sent; in the window the UI shows it itself. On macOS
-   * the app's name heads every notification already, so the news is all it says.
+   * Urgent news that can't wait for the window, such as mail that was not sent; when the window is focused the UI
+   * shows it itself. macOS already heads every notification with the app name, so the title is empty there.
    */
   function alert(text: string) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return

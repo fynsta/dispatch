@@ -2,14 +2,14 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { composingKey } from '../keys'
 
-/** The editor’s field for where an event is, suggesting places as one is typed; ↵ or Tab takes the one marked. */
+/** The editor's place field, with place suggestions while typing; ↵ or Tab accepts the highlighted one. */
 export function PlaceInput({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder: string }) {
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [found, setFound] = useState<{ term: string; places: string[] }>({ term: '', places: [] })
   const term = value.trim()
 
-  // Asked once typing pauses.
+  // Debounced: fetch once typing pauses.
   useEffect(() => {
     if (!open || !term || found.term === term) return
     let current = true

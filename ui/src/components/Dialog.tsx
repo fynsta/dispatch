@@ -3,9 +3,9 @@ import { useEffect, useRef, type FormHTMLAttributes, type KeyboardEvent, type Re
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
 
 /**
- * A dialog over the window, on a scrim that a click closes it by (`high` over the composer and other sheets). It takes
- * focus unless something in it already has, and Tab and ⇧Tab go round what is in it; focus goes back where it was as it
- * closes (focusBack.ts). `alert` for a question to answer, `as="form"` for one that is submitted.
+ * Modal dialog on a scrim that closes on click (`high` stacks it over the composer and other sheets). Takes focus
+ * unless something inside already has it, traps Tab, and returns focus on close (focusBack.ts). `alert` is for
+ * questions that need an answer, `as="form"` for submitted ones.
  */
 export function Dialog({
   as: Tag = 'div',

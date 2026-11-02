@@ -10,10 +10,9 @@ import { escapeText, fold as foldLine } from './ical.ts'
 import { phrase, t } from '../words.ts'
 
 /*
- * The Birthdays calendar: one for every account and address book, of the birthdays their saved contacts keep, each person
- * once however many contacts they have, and the account's own as Google keeps it. It is a source of calendars.ts's, as an
- * account's calendars are, but made here from the contacts rather than fetched; Google's own birthday events are left out
- * of its calendars (gcal.ts), as they are the same birthdays.
+ * The Birthdays calendar, generated from the birthdays of saved contacts across all accounts and address books, with
+ * each person once however many contacts they have. It is a calendar source for calendars.ts but built locally instead
+ * of fetched. Google's own birthday calendar is skipped (gcal.ts) because it holds the same birthdays.
  */
 
 export const BIRTHDAYS = 'birthdays'
@@ -21,9 +20,7 @@ const NAME = phrase('Birthdays')
 
 type Birthday = { name: string; birthday: string; address: string | null }
 
-/**
- * Everyone whose birthday is known, each { name, birthday, address }, `address` null for someone known without one.
- */
+/** Everyone with a known birthday; `address` is null for contacts without one. */
 export async function birthdays(): Promise<Birthday[]> {
   const own = new Set((await Promise.all(listAccounts().map((a) => identities(a)))).flat().map((i) => i.email))
   const saved = await savedContacts()
@@ -33,7 +30,7 @@ export async function birthdays(): Promise<Birthday[]> {
     const birthday = profile?.details?.birthday
     if (profile && birthday) found.push({ name: profile.name || addresses[0], birthday, address: addresses[0] })
   }
-  // Someone without an address is the same person as one with it by their name and birthday.
+  // A contact without an address counts as the same person as one with an address when name and birthday day match.
   const known = new Set(found.map((b) => `${fold(b.name)} ${b.birthday.slice(-5)}`))
   for (const { name, details } of await unaddressed()) {
     if (!name || !details.birthday) continue
@@ -45,16 +42,12 @@ export async function birthdays(): Promise<Birthday[]> {
   return found
 }
 
-/**
- * The source's one calendar, while anyone's birthday is known; none, else.
- */
+/** The source's single calendar, or none when no birthday is known. */
 export async function calendars() {
   return (await birthdays()).length ? [{ remote: BIRTHDAYS, name: t(NAME), color: null, writable: false }] : []
 }
 
-/**
- * The birthdays as calendars.ts keeps a calendar's resources, one for each person, all of them each time.
- */
+/** Every birthday as one resource per person, in the shape calendars.ts stores; always the full set. */
 export async function changes() {
   const all = (await birthdays()).map((b) => {
     const href = `birthday-${createHash('sha1').update(b.address ?? `${fold(b.name)} ${b.birthday}`).digest('hex').slice(0, 16)}`
@@ -65,8 +58,8 @@ export async function changes() {
 }
 
 /**
- * A birthday as a day each year from the year they were born, or from 2000 where it isn't known; born on the 29th of
- * February, on the last day of February. It takes up no time and reminds of nothing.
+ * A yearly all-day event starting in the birth year (2000 when unknown). A 29 February birthday falls on the last day of
+ * February in other years. It is transparent and has no alarm.
  */
 function eventOf(uid: string, { name, birthday, address }: Birthday) {
   const { year, month, day } = birthdayParts(birthday)

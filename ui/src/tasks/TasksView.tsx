@@ -13,55 +13,49 @@ import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskP
 import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, repeatText, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 
 /*
- * Tasks (see TASKS.md and design/tasks.html): the view that takes the list's and the reader's place, the task picked on
- * its page, the line that makes one, the picker for its day, and the strip above a conversation that has one.
- * `useTaskActions` holds what changes them, for the view, the reader and the palette to share.
+ * Tasks (see TASKS.md and design/tasks.html): the view that replaces the list and reader, the selected task's page, the
+ * quick-entry line, the due-date picker, and the strip above a conversation that has a task. `useTaskActions` holds the
+ * operations, shared by the view, the reader and the palette.
  */
 
 export type TaskData = { lists: TaskList[]; tasks: Task[] }
 
-/**
- * What a new task starts from: a line already typed, the conversation it is made from, the list, what ⌘↵ does too, and
- * as a link gives them, when it is due (unless the line says) and its notes.
- */
+/** Prefill for a new task: typed text, the source conversation, the list, what ⌘↵ also does (`andDone`), and, from a link, the due date (unless the text sets one) and notes. */
 export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void }; due?: string | null; notes?: string }
 
 export type TaskActions = {
-  /** Opens the line that makes a task. */
+  /** Opens the quick-entry line. */
   create: (from?: NewTask) => void
   change: (task: Task, patch: TaskFields) => Promise<Task | null>
-  /** Done, or not done where all of them are. */
+  /** Marks tasks done, or not done when all are already done. */
   toggleDone: (tasks: Task | Task[]) => void
   remove: (tasks: Task | Task[]) => void
-  /** Stars tasks, or takes their stars off. */
+  /** Stars tasks, or removes their stars. */
   star: (tasks: Task[], on: boolean) => void
-  /** Gives tasks another day, as the picker does, at once. */
+  /** Sets the due date immediately, without the picker. */
   setDue: (tasks: Task[], due: string | null) => void
-  /** Opens the picker for when tasks are due. */
+  /** Opens the due-date picker. */
   pickDue: (tasks: Task | Task[]) => void
-  /** Opens the picker for when to remind of a task. */
+  /** Opens the reminder picker. */
   pickRemind: (task: Task) => void
-  /** Opens the picker for how a task repeats. */
+  /** Opens the repeat picker. */
   pickRepeat: (task: Task) => void
-  /** Makes a step of a task at once, from its page. */
+  /** Creates a step from the task's page. */
   addStep: (task: Task, title: string) => Promise<void>
-  /** Adds files to a task, from its page, and takes one away. */
+  /** Adds or removes a file on a task's page. */
   attach: (task: Task, files: File[]) => Promise<void>
   detach: (task: Task, file: TaskFile) => Promise<void>
-  /** Makes a task at once, in the list of the account `mail` came from or the one last used, as a suggestion is made. */
+  /** Creates a task immediately, in the list of the account `mail` came from or else the last used list (used for suggestions). */
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
-  /** Puts tasks in the order `ids` gives among themselves, as reordered in tasks.ts says, and Z puts them back. */
+  /** Reorders `ids` among themselves (see `reordered` in tasks.ts); Z undoes it. */
   order: (ids: string[], undoable?: boolean) => Promise<void>
-  /** Picks another list for tasks, where the app offers it. */
+  /** Opens the list picker, where the app offers it. */
   pickList?: (tasks: Task[]) => void
   /** Opens the conversation a task came from, where the app offers it. */
   openMail?: (mail: TaskMail) => void
 }
 
-/**
- * What can be done with a task, as a right-click on it, or `.`, shows it: wherever it shows, in Tasks, the calendar, the
- * day beside the mail and the strip above its conversation, each with its key. `onOpen` shows it in Tasks, from elsewhere.
- */
+/** Task context menu (right-click or `.`) wherever a task appears (Tasks, calendar, day panel, conversation strip), each item with its key. `onOpen` shows the task in Tasks from elsewhere. */
 export function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task: Task; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
@@ -82,13 +76,10 @@ export function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task
   return <ContextMenu x={x} y={y} items={items} withKeys onClose={onClose} />
 }
 
-/** What dragging a row to put it in another order takes, and where a task dragged over it would go. */
+/** Drag-to-reorder state of a row: its drag handlers, and where a task dragged over it would land. */
 type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
 
-/**
- * A task as a row: its ring, its title and star, the first line of its notes, and under it when it is due, its list, its
- * steps and the mail it came from. A click picks it alone, ⌘ adds it to those picked, ⇧ those up to it.
- */
+/** A task row: tick ring, title and star, the first line of the notes, and below it the due date, list, steps and source mail. A click selects it alone, ⌘ adds it to the selection, ⇧ extends the selection to it. */
 function TaskRow({
   task,
   steps,
@@ -191,7 +182,7 @@ function TaskRow({
   )
 }
 
-/** What the view does with keys, by shortcut, as keys.ts names them; and a task to pick and show. */
+/** Imperative handle: `act` runs a shortcut by its keys.ts ID; `show` selects a task; `setMode` and `showList` switch the view. */
 export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void; showList: (id: string | null) => void }
 
 const EMPTY: Record<TaskMode, string> = {
@@ -203,47 +194,43 @@ const EMPTY: Record<TaskMode, string> = {
   done: phrase('No task is done yet.'),
 }
 
-/**
- * The Tasks view: in the window's head its title, what is done to the tasks picked and the search by their words; the
- * tasks shown in groups on the left, and on the right the one picked on its page. Which way they show, and in Lists the
- * list shown alone, Tasks' sidebar picks.
- */
+/** The Tasks view: title, actions for the selected tasks and a search in the window head; grouped tasks on the left, the selected task's page on the right. The sidebar picks the mode and, in Lists, the list shown alone. */
 export const TasksView = forwardRef<
   TasksHandle,
   {
     data: TaskData | null
-    /** The IDs tasks had until their server made them, and those they have now, for the one picked to follow. */
+    /** Maps the temporary IDs of just-created tasks to their server IDs, so the selection follows the change. */
     renamed?: Record<string, string>
     accounts: Account[]
     actions: TaskActions
     mode: TaskMode
     onMode: (mode: TaskMode) => void
-    /** In Lists, the list shown alone; null for all of them. */
+    /** In Lists mode, the list shown alone; null for all. */
     focus: string | null
     onFocus: (id: string | null) => void
-    /** The tasks being dragged, which a list in the sidebar takes; null once they are let go. */
+    /** Tasks being dragged, which a sidebar list accepts; null once released. */
     onDragging: (tasks: Task[] | null) => void
     onOpenMail: (mail: TaskMail) => void
     onPickList: (tasks: Task[]) => void
-    /** What a right-click on a list's heading offers, as a folder's does in the sidebar. */
+    /** Commands for a right-click on a list heading, as for a folder in the sidebar. */
     listMenu: (list: TaskList) => Command[]
-    /** What sizes the list by its edge (see `sash` in App). */
+    /** Resizes the task list by its edge (see `sash` in App). */
     sash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
-    /** The words searched for in all mail and events, from the search, with ⌘↵. */
+    /** Searches all mail and events for the typed text (⌘↵ in the search). */
     onSearchAll?: (text: string) => void
-    /** Whom a task's mail is from, shown in People. */
+    /** Shows a task's mail sender in People. */
     onPerson?: (address: string) => void
   }
 >(function TasksView({ data, renamed, accounts, actions, mode, onMode, focus, onFocus, onDragging, onOpenMail, onPickList, listMenu, sash, onSearchAll, onPerson }, ref) {
   const key = useKey()
   const [selected, setSelected] = useState<string | null>(null)
-  // Tasks picked beside the one the keys are at, with X, ⇧J and ⇧K, ⌘A, or a click with ⌘ or ⇧.
+  // Tasks selected besides the focused one: with X, ⇧J, ⇧K, ⌘A, or a ⌘/⇧-click.
   const [marked, setMarked] = useState<Set<string>>(new Set())
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
   const [listAt, setListAt] = useState<{ list: TaskList; x: number; y: number } | null>(null)
-  // The task dragged to put it in another order, in its group, and the task it is over.
+  // The task being dragged to reorder within its group, and the task it is over.
   const [dragging, setDragging] = useState<{ id: string; group: string; over: string | null } | null>(null)
   const titleField = useRef<HTMLInputElement | null>(null)
   const findField = useRef<HTMLInputElement | null>(null)
@@ -257,17 +244,16 @@ export const TasksView = forwardRef<
     if (!finding?.trim()) return shown
     return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding)), done: g.done?.filter((t) => matches(t, finding)) })).filter((g) => g.tasks.length || g.done?.length)
   }, [mode, all, lists, finding, focus])
-  // The rows the keys go through: each group's tasks, and its done ones while unfolded.
+  // Keyboard-navigable rows: each group's tasks, plus its later and done tasks while unfolded.
   const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
-  // A task picked as it was made stays picked once its server made it, under the ID it has there: as the tasks come with
-  // the new IDs, so the screen never shows them with none picked.
+  // A just-created task stays selected under its server ID (`renamed`), so no render shows tasks with nothing selected.
   const pickedId = (selected && renamed?.[selected]) || selected
   const at = rows.findIndex((t) => t.id === pickedId)
   const picked = at >= 0 ? rows[at] : null
   useEffect(() => {
     if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
   }, [renamed])
-  // A task that leaves what is shown, done or moved, leaves the one after it picked, where it was.
+  // When the selected task leaves the list (done or moved), select the one that takes its place.
   const lastAt = useRef(0)
   useEffect(() => {
     if (at >= 0) lastAt.current = at
@@ -276,11 +262,11 @@ export const TasksView = forwardRef<
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  // The page of the task picked, closed with Esc or its Close until another is picked or it is opened.
+  // The selected task's page was closed (Esc or Close); it stays closed until another task is selected or it is reopened.
   const [shut, setShut] = useState(false)
   useEffect(() => setShut(false), [pickedId])
 
-  // What the keys and buttons act on: the tasks picked, in their order, else the one the keys are at.
+  // What keys and buttons act on: the marked tasks in row order, else the focused task.
   const chosen = marked.size ? rows.filter((r) => marked.has(r.id)) : picked ? [picked] : []
   useEffect(() => {
     if ([...marked].some((id) => !rows.some((r) => r.id === id))) setMarked((m) => new Set([...m].filter((id) => rows.some((r) => r.id === id))))
@@ -289,7 +275,7 @@ export const TasksView = forwardRef<
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
   const switchTo = (next: TaskMode) => (onMode(next), setFinding(null), (lastAt.current = 0), setSelected(null), setMarked(new Set()))
 
-  /** A click on a row: it alone; with ⌘ added to those picked or taken from them; with ⇧ every row from the one at to it. */
+  /** Click on a row: selects it alone; with ⌘ toggles it in the selection; with ⇧ selects every row from the focused one to it. */
   function pick(id: string, how: 'one' | 'add' | 'range') {
     if (how === 'one') return setMarked(new Set()), setSelected(id)
     const base = new Set(marked.size ? marked : picked ? [picked.id] : [])
@@ -302,7 +288,7 @@ export const TasksView = forwardRef<
     setSelected(id)
   }
 
-  /** ⇧J and ⇧K: the task at picked too, and the next or previous with it. */
+  /** ⇧J and ⇧K: marks the focused task and moves to the next or previous one, marking it too. */
   function pickOn(by: number) {
     if (!picked) return move(by)
     const next = rows[Math.max(0, Math.min(rows.length - 1, at + by))]
@@ -310,19 +296,19 @@ export const TasksView = forwardRef<
     setSelected(next.id)
   }
 
-  /** The tasks dragged: those picked, where the row dragged is one, else the row alone. */
+  /** The tasks being dragged: the marked ones if the dragged row is marked, else just that row. */
   const draggedTasks = dragging ? (marked.has(dragging.id) ? chosen : all.filter((t) => t.id === dragging.id)) : null
   const draggedIds = draggedTasks?.map((t) => t.id).join() ?? ''
   useEffect(() => onDragging(draggedTasks), [draggedIds])
 
-  /** ⌥↑ and ⌥↓: the task picked goes up or down its group, but past a task of another day where tasks go by their day. */
+  /** ⌥↑ and ⌥↓: moves the task up or down its group, but not past a task of another day in day-ordered modes. */
   function shift(task: Task, by: number) {
     const group = !finding?.trim() && groups.find((g) => g.tasks.some((t) => t.id === task.id))
     const ids = group && reordered(group.tasks, task.id, { by }, mode)
     if (ids) actions.order(ids)
   }
 
-  /** What a row needs to be dragged to another place in its group, and to have one dropped on it. */
+  /** Drag handlers for a row, for dragging it to another place in its group and dropping a task on it. */
   function dragFor(group: TaskGroup, task: Task): RowDrag {
     if (finding?.trim() || task.done) return {}
     const target = dragging && dragging.group === group.key && dragging.id !== task.id ? reordered(group.tasks, dragging.id, { to: task.id }, mode) : null
@@ -355,7 +341,7 @@ export const TasksView = forwardRef<
     }
   }
 
-  /** Tab: the task picked becomes a step of the task above it, in its list, where the list keeps steps. */
+  /** Tab: makes the selected task a step of the task above it, where its list supports steps. */
   function makeStep(task: Task): boolean {
     if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return false
     const above = rows.slice(0, at).findLast((t) => !t.parent && t.list === task.list && t.id !== task.id)
@@ -411,7 +397,7 @@ export const TasksView = forwardRef<
           if (task?.mail) onOpenMail(task.mail)
           return Boolean(task?.mail)
         case 'task-menu': {
-          // At the task picked, below its title, as a right-click on it would be.
+          // Below the selected task's title, where a right-click would open it.
           const at = list.current?.querySelector('[data-selected] .task-title')?.getBoundingClientRect()
           if (task) setMenu({ task, x: at ? at.left : 0, y: at ? at.bottom : 0 })
           return Boolean(task)
@@ -429,7 +415,7 @@ export const TasksView = forwardRef<
           setFinding((f) => f ?? '')
           setTimeout(() => findField.current?.focus())
           return true
-        // Esc: the tasks picked let go, then the search closed, then the task's page.
+        // Esc clears the selection first, then closes the search, then the task's page.
         case 'task-close':
           if (marked.size) return setMarked(new Set()), true
           if (finding !== null) return setFinding(null), true
@@ -461,7 +447,7 @@ export const TasksView = forwardRef<
   }))
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
-  // A list shown alone is headed by its name, as the sidebar picked it.
+  // A list shown alone is headed by its name.
   const alone = mode === 'lists' && focus ? lists.find((l) => l.id === focus) : undefined
   const heading = finding?.trim() ? t('Tasks') : alone ? listName(alone, accounts) : t(TASK_MODES.find((m) => m.mode === mode)!.label)
   const subtitle =
@@ -594,7 +580,7 @@ export const TasksView = forwardRef<
   )
 })
 
-/** Above a conversation with a task: a ring to tick it off, the task and when it is due, and the way to it in Tasks. */
+/** Strip above a conversation that has a task: tick ring, the task with its due date, and a link to it in Tasks. */
 export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
   const key = useKey()
   const now = new Date()
@@ -615,10 +601,10 @@ export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists:
 }
 
 
-/** What a task dragged carries, its ID, for a day to take it. */
+/** Drag data type carrying a task's ID, for a calendar day to accept the drop. */
 const TASK_DRAGGED = 'application/x-dispatch-task'
 
-/** What a day in the calendar takes a task dropped on it by: it is due that day then, at the time it had. */
+/** Drop handlers for a calendar day: a dropped task becomes due that day, keeping its time of day. */
 export function takesTasks(day: Date, data: TaskData | null, actions: TaskActions): Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'> {
   return {
     onDragOver: (e) => e.dataTransfer.types.includes(TASK_DRAGGED) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move')),
@@ -634,10 +620,7 @@ export function takesTasks(day: Date, data: TaskData | null, actions: TaskAction
   }
 }
 
-/**
- * A day's tasks in the calendar or the day beside the mail, above its hours with the events of the whole day: each with
- * its ring to tick it off, and a click shows it in Tasks. Dragged to another day (see `takesTasks`), it is due then.
- */
+/** A day's tasks in the calendar or the day panel, above the hours next to the all-day events: each has a tick ring, a click shows it in Tasks, and dragging it to another day (see `takesTasks`) makes it due then. */
 export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; data: TaskData | null; accounts: Account[]; actions: TaskActions; onOpen: (task: Task) => void }) {
   const now = new Date()
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)

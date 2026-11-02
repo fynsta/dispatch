@@ -1,6 +1,6 @@
 import { languagesOf, wordsFor, patternsFor } from './languages.ts'
 
-// Shared by the reader, saved drafts and text sent to AI. Provider markup is stronger evidence than translated prose.
+// Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 export const QUOTES =
   '.gmail_quote_container, .gmail_quote, #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .yahoo_quoted, blockquote[type="cite"]'
 export const TO_THE_END = '#appendonsend, #divRplyFwdMsg'
@@ -26,7 +26,7 @@ export const isAttribution = (element: Element): boolean => {
   )
 }
 
-/** The first quote marker in document order, including Outlook's unmarked header, in a document or an element. */
+/** The first quote marker in document order (including Outlook's unmarked header block) in a document or element. */
 export function quoteIn(root: Document | Element): Element | null {
   return (
     [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, div[style]`)].find(
@@ -36,7 +36,7 @@ export function quoteIn(root: Document | Element): Element | null {
 }
 
 const isElement = (node: Node): node is Element => node.nodeType === 1
-const says = (node: Node) =>
+const hasContent = (node: Node) =>
   Boolean(node.textContent?.trim()) || (isElement(node) && Boolean(node.matches('img') || node.querySelector('img')))
 const textWithBreaks = (element: Element) => {
   const copy = element.cloneNode(true) as Element
@@ -44,7 +44,7 @@ const textWithBreaks = (element: Element) => {
   return copy.textContent ?? ''
 }
 
-/** Remove a trailing HTML quote in place. Works with the browser's DOM and the server's DOM alike. */
+/** Removes a trailing HTML quote in place; works with both the browser's and the server's DOM. */
 export function trimQuoteDocument(document: Document, subject = ''): boolean {
   if (forwardSubject(subject)) return false
   const quote = quoteIn(document)
@@ -58,15 +58,15 @@ export function trimQuoteDocument(document: Document, subject = ''): boolean {
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
       if (isElement(sibling) && (sibling.matches(QUOTES) || sibling.querySelector(QUOTES))) return false
-      above ||= says(sibling)
+      above ||= hasContent(sibling)
     }
   }
   if (!above) return false
   if (!toEnd)
     for (let node: Node | null = quote; node && node !== document.body; node = node.parentNode) {
-      // iPhone Mail cites its attribution and the quoted message in separate blockquotes, side by side.
+      // iPhone Mail puts the attribution and the quoted message in separate sibling blockquotes.
       for (let sibling = node.nextSibling; sibling; sibling = sibling.nextSibling)
-        if (says(sibling) && !(isElement(sibling) && sibling.matches(QUOTES))) return false
+        if (hasContent(sibling) && !(isElement(sibling) && sibling.matches(QUOTES))) return false
     }
   for (
     let from: ChildNode | null = start, parent: ParentNode | null = start.parentNode;
@@ -82,7 +82,7 @@ export function trimQuoteDocument(document: Document, subject = ''): boolean {
   return true
 }
 
-/** A forward's subject prefixes are useful even when the subject alone is too short to detect its language. */
+/** Whether the subject has a forward prefix (checked in all languages, since a short subject can't be language-detected). */
 export const forwardSubject = (subject: string): boolean => patternsFor('forwardSubject').some((p) => p.test(subject))
 
 export function forwardedStart(text: string, languages: string[] = languagesOf({ text })): number {
@@ -97,7 +97,7 @@ export function forwardedStart(text: string, languages: string[] = languagesOf({
   return -1
 }
 
-/** The character offset where earlier mail begins; a forward's contents are kept. */
+/** Character offset where the quoted earlier mail begins, or -1; a forward's contents don't count as quote. */
 export function quotedStart(text: string, languages: string[] = languagesOf({ text })): number {
   const lines = text.split('\n')
   const forwarded = forwardedStart(text, languages)
@@ -105,7 +105,7 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   for (let i = 0; i < lines.length && (forwarded < 0 || at < forwarded); i++) {
     const line = lines[i].trim()
     const next = lines[i + 1]?.trim() ?? ''
-    // Four labelled fields, with an address in the first, identify a mail header regardless of its language.
+    // Four labelled lines with an address in the first identify a mail header in any language.
     const fields = lines.slice(i, i + 4)
     const header =
       fields.length === 4 &&
@@ -122,7 +122,7 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   return -1
 }
 
-/** Plain text with only a trailing quote removed; null for forwards, all-quote mail and answers between quoted lines. */
+/** Plain text without its trailing quote; null for forwards, all-quote mail and replies interleaved with quoted lines. */
 export function trimTextQuote(text: string, subject = ''): string | null {
   if (forwardSubject(subject)) return null
   const languages = languagesOf({ text, subject })

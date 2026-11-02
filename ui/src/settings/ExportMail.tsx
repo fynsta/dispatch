@@ -5,7 +5,7 @@ import { phrase, t, tn } from '../i18n'
 
 type Line = import('../../../server/api/files.js').ExportLine
 
-/** What an export can hold, each ticked on its own. */
+/** The parts an export can include, each ticked separately. */
 const INCLUDED = [
   ['mail', phrase('Mail')],
   ['contacts', phrase('Contacts')],
@@ -13,17 +13,17 @@ const INCLUDED = [
 ] as const
 type Done = Extract<Line, { done: unknown }>['done']
 
-/** What the export is doing, or has done: the folder and account it is on, the messages written so far, and how it ended. */
+/** Export progress: current account and folder, messages written so far, and the final result once done. */
 type Going = { account?: string; folder?: string; messages: number; done?: Done }
 
 /**
- * Settings → Advanced → Export mail, a page of its own: a copy of what is kept on the servers, which Dispatch can't be the only keeper of,
- * each ticked on its own: the mail, as .eml files in folders or one .mbox file for each folder, for one account or all; the
- * contacts; the calendars. Into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it, and Back waits for it to end with
- * what was written kept, so that no export goes on where nothing shows it.
+ * Settings → Advanced → Export mail: writes a local copy of mail (as .eml files in folders or one .mbox file per
+ * folder, for one account or all), contacts and calendars into a new folder inside one the user picks. Shows
+ * progress; Cancel or closing Settings stops it, keeping what was written. Back is disabled while it runs, so an
+ * export never continues unseen.
  */
 export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: () => void }) {
-  const [which, setWhich] = useState('')
+  const [accountId, setAccountId] = useState('')
   const [format, setFormat] = useState<'eml' | 'mbox'>('eml')
   const [include, setInclude] = useState({ mail: true, contacts: true, calendars: true })
   const [going, setGoing] = useState<Going | null>(null)
@@ -40,7 +40,7 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
     setWorking(true)
     setGoing({ messages: 0 })
     try {
-      await apiLines('POST /api/export', { format, ...include, ...(which && include.mail && { accounts: [which] }) }, controller.signal, (line) => {
+      await apiLines('POST /api/export', { format, ...include, ...(accountId && include.mail && { accounts: [accountId] }) }, controller.signal, (line) => {
         if ('declined' in line) setGoing(null)
         else if ('error' in line) setError(line.error)
         else if ('done' in line) setGoing((g) => ({ ...g, messages: line.done.messages, done: line.done }))
@@ -73,7 +73,7 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
         </span>
       </div>
       {include.mail && accounts.length > 1 && (
-        <Choice label={t('Accounts')} value={which} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setWhich} />
+        <Choice label={t('Accounts')} value={accountId} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setAccountId} />
       )}
       {include.mail && (
         <Choice
@@ -126,7 +126,7 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
   )
 }
 
-/** What an export wrote, leaving out what it held none of: "Exported to “…”: 4 messages in 6 folders, 2 contacts." */
+/** Summarises a finished export, omitting empty parts: "Exported to “…”: 4 messages in 6 folders, 2 contacts." */
 function finished(done: Done) {
   const parts = [
     done.messages ? `${tn(done.messages, '{n} message', '{n} messages')} ${tn(done.folders, 'in {n} folder', 'in {n} folders')}` : '',

@@ -1,9 +1,9 @@
 /*
- * The names of shared documents, for their links pasted alone into the composer, which shows the name in the link's place,
- * as Outlook does: Google Docs, Sheets, Slides and Drive files through the Drive API, OneDrive and SharePoint files through
- * Graph's shares. Each takes the `files` permission signing in asks for (oauth.js); without it, or for a document none
- * of the accounts may see, the link stays as it was pasted. With the same permission, who may open them, so that sending
- * one to people who may not asks first.
+ * Document names for links pasted alone into the composer, which shows the name in place of the link (like Outlook):
+ * Google Docs, Sheets, Slides and Drive files via the Drive API; OneDrive and SharePoint files via Graph shares. Needs
+ * the `files` permission requested at sign-in (accounts/oauth.ts); without it, or for a document none of the accounts
+ * can see, the link stays as pasted. The same permission gives who may open a document, so sending a link to people
+ * who can't open it can ask first.
  */
 import { FILES_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
@@ -19,9 +19,7 @@ export type Readers = { anyone: boolean; domains: string[]; people: string[]; un
 
 const known: Map<string, { name: string; at: number }> = new Map() // link → { name, at }
 
-/**
- * Whose document a link is, Google's with the file's ID; null for any other link.
- */
+/** The provider of the document a link points to (with the file ID for Google); null for other links. */
 export function documentOf(link: string): Document | null {
   let url
   try {
@@ -48,22 +46,20 @@ async function ask(url: string, token: string): Promise<string | null> {
   return (await response.json()).name ?? null
 }
 
-/**
- * The name `account` sees the document by, or null where it may not see it, or has not allowed Dispatch to look.
- */
+/** The document's name as `account` sees it; null if the account can't see it or hasn't granted the permission. */
 async function nameAs(account: Account, document: Document, link: string) {
   if (document.provider === 'google') {
     if (!(await hasScope(account, GOOGLE_DRIVE_SCOPE))) return null
     return ask(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(document.id)}?fields=name&supportsAllDrives=true`, await accessToken(account))
   }
-  // Microsoft refuses a token for a scope the account hasn't allowed.
+  // Microsoft refuses to issue a token for a scope the account hasn't granted.
   const token = await accessToken(account, FILES_SCOPE).catch(() => null)
   return token && ask(`https://graph.microsoft.com/v1.0/shares/${shareId(link)}/driveItem?$select=name`, token)
 }
 
 /**
- * The name of the document `link` is to, as the first of `accounts` that may see it sees it: the one the message is from
- * first, then the others of the same provider. Null for a link to anything else.
+ * The name of the linked document as seen by the first of `accounts` that can see it (callers put the message's own
+ * account first; other accounts of the same provider follow). Null for any other link.
  */
 export async function documentName(link: string, accounts: Account[]) {
   const document = documentOf(link)
@@ -83,9 +79,9 @@ export async function documentName(link: string, accounts: Account[]) {
 }
 
 /**
- * Who may open the document, as `account` sees it: `{ name, anyone, domains, people, unsure }`, where `domains` are the
- * organisations whose people all may and `people` addresses, and `unsure` that some may whom an address can't be told by,
- * such as a group's members. Null where the account may not see who may.
+ * Who may open the document as `account` sees it: `{ name, anyone, domains, people, unsure }`. `domains` are
+ * organisations whose members all may open it, `people` individual addresses, and `unsure` means some readers (e.g.
+ * group members) can't be identified by address. Null if the account can't see the permissions.
  */
 async function openersAs(account: Account, document: Document, link: string): Promise<(Readers & { name?: string }) | null> {
   const domain = (account.email.split('@').pop() as string).toLowerCase()
@@ -98,7 +94,7 @@ async function openersAs(account: Account, document: Document, link: string): Pr
     )
     if (!response.ok) return null
     const { name, permissions } = await response.json()
-    // Drive shows who may only to those who may share it.
+    // Drive reveals permissions only to users who can share the file.
     if (!permissions) return null
     for (const p of permissions) {
       if (p.type === 'anyone') readers.anyone = true
@@ -119,7 +115,7 @@ async function openersAs(account: Account, document: Document, link: string): Pr
   if (!permissions) return null
   for (const p of permissions) {
     if (p.link?.scope === 'anonymous') readers.anyone = true
-    // The organisation's people: by the account's own domain, as the document is most likely its organisation's.
+    // Organization-wide link: assume the account's own domain, as the document most likely belongs to its organization.
     else if (p.link?.scope === 'organization') readers.domains.push(domain)
     for (const granted of [p.grantedToV2, ...(p.grantedToIdentitiesV2 ?? [])].filter(Boolean)) {
       const email = granted.user?.email ?? granted.siteUser?.email
@@ -131,9 +127,9 @@ async function openersAs(account: Account, document: Document, link: string): Pr
 }
 
 /**
- * The documents among `links` that some of `recipients` may not open, as the first of `accounts` able to tell sees them:
- * `[{ link, name, people }]`, `people` those recipients. A document whose readers can't all be told by address, or that
- * none of the accounts may see who may open, says nothing.
+ * The linked documents that some `recipients` can't open, judged by the first of `accounts` that can see the permissions:
+ * `[{ link, name, people }]` where `people` are those recipients. Documents whose readers can't all be identified by
+ * address, or whose permissions no account can see, are left out.
  */
 export async function closedTo(links: string[], recipients: string[], accounts: Account[]) {
   const closed: { link: string; name: string | null; people: string[] }[] = []

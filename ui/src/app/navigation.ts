@@ -12,20 +12,20 @@ import { useMailList } from './useMailList'
 import { useTasks } from './useTasks'
 import type * as React from 'react'
 
-/** Going places: Go to, the inboxes in turn, labels, and searching, typed, said or found by Ask, and leaving it. */
+/** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
 export function appNavigation(scope: AppNavigationScope) {
   const {
     together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings
   } = scope
-  /** A label clicked in the list or the reader: its list, as the sidebar shows it. */
+  /** Shows a label's list, as when it is picked in the sidebar. */
   function showLabel(accountId: string, path: string) {
     setReading(false)
     show({ account: accountId, folder: path })
   }
 
-  /** A message's warning dismissed for good: for it alone, by its Message-ID, or for its sender's mail, by their address. */
+  /** Dismisses a warning permanently: for one message (by Message-ID) or for all mail from a sender (by address). */
   function dismissWarning(how: { messageId: string } | { sender: string }) {
     const changes =
       'sender' in how
@@ -35,17 +35,14 @@ export function appNavigation(scope: AppNavigationScope) {
     call('POST /api/settings', changes).catch((e) => notify(e.message))
   }
 
-  /**
-   * A section picked in the rail: Mail, the feeds or People where they were left, under the calendar or Tasks; else where
-   * G and its key go.
-   */
+  /** A section picked in the rail: when it is the one under the calendar or Tasks, returns to its view; otherwise like G plus its key. */
   function openSection(section: Section) {
     const under = sectionOf(false, false, view)
     if (under === section.id && (calendar.calendarOpen || tasks.tasksOpen)) return show(view)
     goTo(section.shortcut)
   }
 
-  /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
+  /** G plus a key: goes to the section or folder role. When several accounts have one, the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return calendar.openCalendar()
     if (role === 'tasks') return tasks.openTasks()
@@ -53,20 +50,20 @@ export function appNavigation(scope: AppNavigationScope) {
     if (role === 'contacts') return showsPeople(settings) && show({ account: CONTACTS })
     if (role === 'feeds') return showsFeeds(settings) && show({ account: FEEDS })
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
-    // Gmail's Done is no folder but its mail out of the inbox, listed by its role.
+    // Gmail's Done is not a folder but all mail outside the inbox, listed by role.
     const found = candidates.flatMap((id): View[] =>
       roleSearch(accounts?.find((a) => a.id === id)?.kind, role) ? [{ account: id, role }] : (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })),
     )
-    // Starred of several accounts, where some have no folder for it, is all their starred mail together: Gmail's folder
-    // and the others' starred mail wherever it is.
+    // Starred across several accounts, some without a starred folder: show all starred mail together (Gmail's folder
+    // plus the others' starred mail wherever it is).
     if (role === 'starred' && !inFeeds && candidates.length > 1 && found.length < candidates.length) show({ role })
     else if (found.length === 1) show(found[0])
-    // From All accounts, theirs together, where it has it.
+    // From All accounts, show the role's folders of every account together, where supported.
     else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
-    // The palette finds folders by the names it shows them by.
+    // The palette matches folders by the names it displays.
     else if (found.length > 1) setOverlay({ name: 'palette', text: roleName(role) })
-    // Starred, where the host has no folder for it, is the account's starred mail wherever it is; Snoozed, before the first
-    // snooze makes it, is empty.
+    // Starred without a host folder is the account's starred mail wherever it is; Snoozed is empty until the first
+    // snooze creates it.
     else if (!inFeeds && ['starred', 'snoozed'].includes(role)) show(candidates.length === 1 ? { account: candidates[0], role } : { role })
     else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
   }
@@ -76,24 +73,24 @@ export function appNavigation(scope: AppNavigationScope) {
     setSearchText(search)
   }
 
-  /** A message Ask your mail answered from: its conversation, found by the search that found it, so U goes back to that; an event, in the calendar. */
+  /** Opens a result of Ask your mail: a message's conversation via the search that found it (so U returns to that search), or an event in the calendar. */
   function openFound(found: Found) {
     setOverlay(null)
     if ('event' in found) return openEvent(found.event)
     openFrom(found.summary, found.query)
   }
 
-  /** An event a search found, open in the calendar on its day. */
+  /** Shows a found event in the calendar on its day. */
   const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
 
-  /** Search as you'd say it: `?` and words become one search in Dispatch's words, which the field then shows. */
+  /** Turns a question in plain words (typed after `?`) into a Dispatch search query, which the field then shows. */
   async function searchAsSaid(text: string) {
     setAsking(true)
     try {
       const { query } = await call('POST /api/ai/query', { text })
       leaveContacts()
       searchFor(query)
-      // As after ↵ on a search typed: the keys go to what it found, and / changes it.
+      // Blur the field like ↵ does on a typed search, so keys act on the results and / edits the search.
       ;(document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur()
     } catch (e) {
       notify((e as Error).message)
@@ -103,8 +100,8 @@ export function appNavigation(scope: AppNavigationScope) {
   }
 
   /**
-   * Ends the search, back to the list it searched. A conversation read from what it found stays open: with the list
-   * beside it, if that list has it too; otherwise the search ends as the conversation is left.
+   * Ends the search and returns to the list it searched. An open conversation stays open when the list beside it also
+   * holds it; otherwise the search ends once the conversation is closed.
    */
   function closeSearch() {
     setSearchText(null)
@@ -114,12 +111,12 @@ export function appNavigation(scope: AppNavigationScope) {
     setSearch('')
   }
 
-  /** People lists people, not mail: a search from there looks through all mail, as one from the calendar or Tasks does. */
+  /** People lists people, not mail, so a search from there leaves it and searches all mail. */
   function leaveContacts() {
     if (inContacts) setView({})
   }
 
-  /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
+  /** Runs a typed or recent search and records it as the newest recent search. */
   function searchTyped(query: string) {
     setLeavingSearch(false)
     leaveContacts()
@@ -127,7 +124,7 @@ export function appNavigation(scope: AppNavigationScope) {
     if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
   }
 
-  /** ⌘↵ in a section's own search: the words searched for in all mail and events, shown in the field there. */
+  /** ⌘↵ in a section's own search: searches all mail and events for the words, shown in the field. */
   function searchAll(query: string) {
     setSearchText(query)
     searchTyped(query)
@@ -135,7 +132,7 @@ export function appNavigation(scope: AppNavigationScope) {
 
   const short = (a: Account) => shortName(a, accounts ?? [])
 
-  /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. Says whether there was one to go to. */
+  /** Tab and ⇧Tab: cycles through the all-accounts inbox and each account's inbox. Returns false when there is nothing to cycle to. */
   function cycleInbox(delta: number): boolean {
     if (view.folder || view.role || search || !accounts || accounts.length < 2) return false
     const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]

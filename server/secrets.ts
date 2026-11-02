@@ -2,8 +2,8 @@ import { readData, writeData } from './files.ts'
 import { secrets } from './platform.ts'
 import { t } from './words.ts'
 
-// Passwords, OAuth refresh tokens and API keys, by the ID of what they are for: an account's, or another's, such as an AI
-// provider's (see ai.ts). Each is sealed with what the platform gives, a key macOS keeps in the Keychain in the app.
+// Passwords, OAuth refresh tokens and API keys, keyed by the ID of what they belong to: an account, or e.g. an AI
+// provider (ai.ts). Each is sealed with the platform's `secrets` (in the app, a key macOS keeps in the Keychain).
 
 export const seal = (text: string) => secrets().encryptString(text).toString('base64')
 export const unseal = (sealed: string) => secrets().decryptString(Buffer.from(sealed, 'base64'))
@@ -20,9 +20,7 @@ export function setSecret(id: string, secret: string) {
   writeData('secrets.json', { ...sealed(), [id]: seal(secret) })
 }
 
-/**
- * Sets a secret already sealed, so that sealing, which may fail, comes before anything is saved.
- */
+/** Stores an already sealed secret, so the sealing step (which may fail) happens before anything is saved. */
 export function setSealed(id: string, kept: string) {
   writeData('secrets.json', { ...sealed(), [id]: kept })
 }

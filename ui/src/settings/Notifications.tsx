@@ -10,13 +10,13 @@ import { mac } from '../platform'
 import { TONES, toneFile } from '../../../server/tones.ts'
 
 /**
- * Notifications, in two parts. Mail: which new mail notifies while Dispatch is in the background, on or off, from
- * everyone or only people you’ve written to, with which sound, and in which accounts. Reminders: of events, of the
- * morning's tasks, and their sound, apart from mail's. How they look is the system's. Saved as each changes.
+ * Notification settings, saved on each change. Mail: whether new mail notifies while Dispatch is in the background,
+ * from whom (everyone, people written to, VIPs), with which sound, and for which accounts. Reminders: event reminders,
+ * the morning task digest, and their own sound. The notification's look is up to the system.
  */
 export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void }) {
   const notifications = settings.notifications ?? {}
-  const left = notifications.left ?? []
+  const leftOut = notifications.left ?? []
   const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
   const on = notifications.on !== false
   const reminders = settings.calendar !== false || settings.tasks !== false
@@ -57,7 +57,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
               {accounts.map((a) => (
                 <div key={a.id} className="feed-row">
                   <span className="feed-about">{a.email}</span>
-                  <LineSwitch label={a.email} checked={!left.includes(a.id)} onChange={(on) => set({ left: on ? left.filter((id) => id !== a.id) : [...left, a.id] })} />
+                  <LineSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
                 </div>
               ))}
             </Connection>
@@ -95,8 +95,8 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
 }
 
 /**
- * Which sound notifications make: none, which keeps the tone picked for when the sound comes back, the system's, or one
- * of Dispatch's, which plays as it is picked. Only macOS lets a notification have a sound of its own.
+ * Sound picker: none (the chosen tone is kept for when sound is turned back on), the system sound, or one of
+ * Dispatch's tones, previewed when picked. Only macOS lets a notification carry its own sound.
  */
 function Sound({ label, sound, tone, onChange }: { label: string; sound?: boolean; tone?: string; onChange: (sound: boolean, tone: string | undefined) => void }) {
   const options: [string, string][] = [
@@ -118,7 +118,7 @@ function Sound({ label, sound, tone, onChange }: { label: string; sound?: boolea
   )
 }
 
-/** The VIPs, whose mail always notifies, as a card: each with their picture and a bin, and a last line that adds one. */
+/** Card listing the VIPs, whose mail always notifies: avatar and remove button per VIP, then an add line. */
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
   const [adding, setAdding] = useState(false)
   const [typed, setTyped] = useState('')

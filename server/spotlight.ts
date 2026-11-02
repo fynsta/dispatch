@@ -13,43 +13,42 @@ import { keptSince } from './mail/sync.ts'
 import { t } from './words.ts'
 
 /*
- * Mail in Spotlight, on a Mac, once Settings → General turns it on: the mail Dispatch keeps on this Mac, as long as
- * Settings → Advanced keeps it, goes into Core Spotlight through native/spotlight.swift, built into the app as
- * dispatch-spotlight, by its subject, whom it is from and to, its date and its plain text. Drafts, Spam and Trash stay
- * out. Each item is the dispatch: link that opens its conversation, which Spotlight hands the app when a result is
- * opened (main.ts). Spotlight is brought in step with the copy after syncs change it: what came is added, what went is
- * removed; turned off, everything goes.
+ * Mail in Spotlight (macOS, when Settings → General turns it on): the mail kept on this Mac (for as long as Settings →
+ * Advanced keeps it) is indexed in Core Spotlight through native/spotlight.swift, built as dispatch-spotlight, by
+ * subject, sender, recipients, date and plain text. Drafts, Spam and Trash are skipped. Each item is the dispatch: link
+ * that opens its conversation, which Spotlight passes to the app when a result is opened (main.ts). After syncs change
+ * the copy, Spotlight is updated: new mail is added, removed mail is deleted; turning it off removes everything.
  *
- * What is in Spotlight is kept in spotlight.json in the data folder, by link, with what it was indexed as, so only what
- * changed is sent again. DISPATCH_SPOTLIGHT_HELPER runs another helper in its place, as tests and demos do
- * (test/fake-spotlight.ts), or with 'none' none.
+ * What is indexed is recorded in spotlight.json in the data folder, by link with its indexed signature, so only changes
+ * are sent again. DISPATCH_SPOTLIGHT_HELPER substitutes another helper (tests and demos use test/fake-spotlight.ts), or
+ * 'none' for no helper.
  */
 
 type Account = import('./accounts/accounts.ts').Account
 type Item = { id: string; domain: string; subject: string; from: { name: string; address: string }; to: string[]; date: string; text: string }
 
 const TIMEOUT = 60_000
-// The most Spotlight is given, the newest; and how many go to the helper at once.
+// Spotlight gets at most the newest MOST items; BATCH is how many go to the helper per call.
 const MOST = 20_000
 const BATCH = 500
 const SKIPPED = ['drafts', 'spam', 'trash']
 
 const helper = () => process.env.DISPATCH_SPOTLIGHT_HELPER || helperPath('dispatch-spotlight')
 
-/** Whether mail can go into Spotlight here: on a Mac, with the helper there. */
+/** Whether Spotlight indexing is possible here: on a Mac with the helper present (or a substitute helper configured). */
 export const available = () => (process.env.DISPATCH_SPOTLIGHT_HELPER ? process.env.DISPATCH_SPOTLIGHT_HELPER !== 'none' : process.platform === 'darwin' && existsSync(helper()))
 
-/** Whether it does: on in Settings, and available. */
+/** Whether indexing is active: enabled in Settings and available. */
 export const on = () => settings().spotlight === true && available()
 
-/** Starts the helper for `command`. A stand-in written in JavaScript runs through Node, as reminders.ts runs its own. */
+/** Starts the helper for `command`. A script substitute runs through Node, like reminders.ts's. */
 function launch(command: string, options: SpawnOptionsWithStdioTuple<StdioPipe, StdioPipe, StdioPipe>) {
   const path = helper()
   if (!path.endsWith('.ts')) return spawn(path, [command], options)
   return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
 }
 
-/** Runs the helper for `command` with `given` on its stdin; its answer, or its refusal thrown. */
+/** Runs the helper for `command` with `given` as JSON on stdin; resolves to its answer or rejects with its error. */
 export function run(command: string, given?: unknown): Promise<any> {
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof launch>
@@ -78,7 +77,7 @@ export function run(command: string, given?: unknown): Promise<any> {
 
 const stateFile = () => join(dataDir(), 'spotlight.json')
 
-/** What is in Spotlight: link → what it was indexed as. */
+/** What is indexed: link → its signature when indexed. */
 function indexed() {
   try {
     return new Map(Object.entries(JSON.parse(readFileSync(stateFile(), 'utf8'))))
@@ -89,27 +88,27 @@ function indexed() {
 
 const save = (state: Map<string, unknown>) => (state.size ? writeFileSync(stateFile(), JSON.stringify(Object.fromEntries(state))) : rmSync(stateFile(), { force: true }))
 
-/** The items Spotlight is to have, by link: the mail kept of `accounts` since `since`, as the helper takes it. */
+/** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
 export function itemsOf(accounts: Account[], since = keptSince()) {
-  const byId = new Map(accounts.map((a) => [a.id, a]))
-  const skip = accounts.flatMap((a) => (cache.folderList(a.id) ?? []).filter((f) => SKIPPED.includes(f.role ?? '')).map((f) => ({ account: a.id, path: f.path })))
+  const byId = new Map(accounts.map((account) => [account.id, account]))
+  const skip = accounts.flatMap((account) => (cache.folderList(account.id) ?? []).filter((folder) => SKIPPED.includes(folder.role ?? '')).map((folder) => ({ account: account.id, path: folder.path })))
   const items: Map<string, Item> = new Map()
-  for (const m of cache.forSpotlight(since, skip, MOST)) {
-    const account = byId.get(m.accountId)
-    if (!account || !m.messageId) continue
-    const id = linkOf(m.messageId, account.email)
-    const from = { name: m.from?.name ?? '', address: m.from?.address ?? '' }
-    items.set(id, { id, domain: account.id, subject: m.subject, from, to: (m.to ?? []).map((p: { address: string }) => p.address).filter(Boolean), date: new Date(m.date).toISOString(), text: m.text ?? '' })
+  for (const message of cache.forSpotlight(since, skip, MOST)) {
+    const account = byId.get(message.accountId)
+    if (!account || !message.messageId) continue
+    const id = linkOf(message.messageId, account.email)
+    const from = { name: message.from?.name ?? '', address: message.from?.address ?? '' }
+    items.set(id, { id, domain: account.id, subject: message.subject, from, to: (message.to ?? []).map((recipient: { address: string }) => recipient.address).filter(Boolean), date: new Date(message.date).toISOString(), text: message.text ?? '' })
   }
   return items
 }
 
-/** What an item was indexed as: it goes again when this changes, as when its text was fetched after it came. */
+/** What an item was indexed as; the item is sent again when this changes (e.g. its text was fetched after it arrived). */
 const signature = (item: Item) => `${item.date} ${item.subject.length} ${item.text.length}`
 
 const chunks = <T>(list: T[]) => Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH))
 
-/** Brings Spotlight in step with the copy, or empties it when off; resolves to what was added and removed. */
+/** Syncs Spotlight with the copy, or empties it when off; resolves to the counts added and removed. */
 async function step() {
   const state = indexed()
   if (!on()) {
@@ -121,7 +120,7 @@ async function step() {
   const wanted = itemsOf(listAccounts())
   const gone = [...state.keys()].filter((id) => !wanted.has(id))
   const changed = [...wanted.values()].filter((item) => state.get(item.id) !== signature(item))
-  // Saved after each batch, so a run cut short leaves what was done known.
+  // State is saved after each batch so an interrupted run keeps its progress.
   for (const ids of chunks(gone)) {
     await run('remove', { ids })
     ids.forEach((id) => state.delete(id))
@@ -136,11 +135,11 @@ async function step() {
   return { added: changed.length, removed: gone.length }
 }
 
-// One run at a time; asked again while one runs, it runs once more after.
+// One run at a time; a request during a run triggers one more run afterwards.
 let running: Promise<{ added: number; removed: number } | null> | null = null
 let again = false
 
-/** Brings Spotlight in step with the copy, after the run under way; resolves once done, and never fails. */
+/** Syncs Spotlight with the copy once the current run ends; resolves when done and never rejects. */
 export function update() {
   if (running) {
     again = true
@@ -160,7 +159,7 @@ export function update() {
 
 let timer: NodeJS.Timeout | undefined
 
-/** After a sync changed the copy: in step once the syncs that follow it have settled. */
+/** Schedules an update after a sync changed the copy, waiting `wait` ms for following syncs to settle. */
 export function soon(wait = 20_000) {
   if (!on() && !indexed().size) return
   clearTimeout(timer)
@@ -168,7 +167,7 @@ export function soon(wait = 20_000) {
   timer.unref?.()
 }
 
-/** Removes everything Dispatch put in Spotlight, as when the copy of mail is removed. */
+/** Removes everything Dispatch indexed in Spotlight, e.g. when the mail copy is removed. */
 export async function clear() {
   clearTimeout(timer)
   if (indexed().size && available()) await run('clear').catch((error) => log.warn('spotlight: could not clear', { error }))

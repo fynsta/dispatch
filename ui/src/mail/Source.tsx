@@ -4,10 +4,10 @@ import { call, type Summary } from '../api'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 
-// More than this is cut short on screen; Copy takes all of it.
+// Characters shown on screen; longer sources are truncated there, but Copy copies everything.
 const SHOWN = 500_000
 
-/** "Show original": a message as it came, headers and all. */
+/** "Show original": the raw message with headers. */
 export function Source({ summary, onClose }: { summary: Summary; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState('')

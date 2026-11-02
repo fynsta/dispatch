@@ -11,10 +11,10 @@ import { inboxOf, noisyOf, splitsOf } from './splits.ts'
 
 type Account = import('../accounts/accounts.ts').Account
 
-/** A shared mailbox left out of notifications is left out of the Dock's count too, and the menu bar's: its mail is the team's. */
+/** Shared mailboxes excluded from notifications; they are also excluded from the Dock and menu bar counts. */
 export const quietAccounts = (): Account[] => listAccounts().filter((a: Account) => a.via && settings().notifications?.left?.includes(a.id))
 
-/** What is unread in each folder others share with the account, as the copy has it, the folders with none left out. */
+/** Unread counts per shared folder from the cache; folders with none are omitted. */
 const sharedUnseen = (account: Account) =>
   Object.fromEntries(
     (cache.folderList(account.id) ?? [])
@@ -24,17 +24,16 @@ const sharedUnseen = (account: Account) =>
   )
 
 /**
- * What the sidebar, the Dock and Shortcuts count: unread mail per account and per split, Drafts and the conversations
- * they answer, and the feeds apart. `withSplitMail(searches)` gives the saved searches their task mail; the Dock's text
- * goes to `onBadge`, and `withdrawRead()` takes back the notifications of mail read since.
+ * The counts behind the sidebar, the Dock and Shortcuts: unread per account and split, drafts and the conversations they
+ * answer, and feeds separately. `withSplitMail(searches)` adds task mail to the saved searches, `onBadge` receives the
+ * Dock badge text, and `withdrawRead()` removes notifications of mail read since.
  */
 export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches?: any[]) => Promise<any[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<import('../api/desktop.js').Unread> {
   const searches = await withSplitMail(settings().searches)
-  // An account that failed counts none.
+  // An account that fails counts as zero.
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
     const unread = await mail.unread(account)
-    // Once the inbox is all in the copy, each split of it counts its own (splits.js), '' the inbox's own list, and
-    // the Dock leaves out the quiet splits'.
+    // Splits are counted only once the whole inbox is cached ('' is the inbox's own list); the Dock count skips quiet splits.
     if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
     const splits = Object.fromEntries(
       [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
@@ -46,11 +45,11 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
   const total = counts.reduce((sum, c) => sum + (quiet.has(c.accountId) ? 0 : (c.loud ?? 0)), 0)
   onBadge?.(badgeOf(settings(), total))
   withdrawRead()
-  // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
+  // Drafts per account, shown beside Drafts in the sidebar (drafts are never unread).
   const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mail.draftCount(a).catch(() => 0)])))
-  // The conversations a draft answers, which the list marks as Gmail does.
+  // Conversations that have a reply draft, which the list marks.
   const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mail.draftReplies(a).catch(() => [])])))
-  // The feeds count apart, in all of them and in each: the Dock's count is mail's.
+  // Feeds are counted separately (total and per feed); the Dock count is mail only.
   return {
     total,
     accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),

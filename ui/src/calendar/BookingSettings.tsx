@@ -5,9 +5,9 @@ import { locale, t, tn } from '../i18n'
 import { Choice, Hint, Switch } from '../components/Controls'
 
 /**
- * Settings → Booking, once Dispatch is linked to a server with a public address (see AVAILABILITY.md): the user's own
- * booking link, when they may be booked, for how long, which calendars count and which one a booking goes into, and what
- * the page says. Saved as each changes; the server is handed it at once.
+ * Settings → Booking, available once Dispatch is linked to a server with a public address (see AVAILABILITY.md):
+ * the booking link, bookable hours and lengths, which calendars count as busy, the calendar bookings go into, and the
+ * page text. Every change is saved and sent to the server immediately.
  */
 export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
@@ -55,7 +55,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
 
   const setHours = (day: number, ranges: [string, string][]) => save({ hours: { ...s.hours, [day]: ranges } })
   const lengths = [15, 20, 30, 45, 60, 90, 120]
-  // Kept only where it differs from the default, a calendar shown counting and a hidden one not, so one added later follows it.
+  // Stored only where it differs from the default (shown calendars count, hidden ones don't), so calendars added later follow the default.
   const counts = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
   function setCounts(c: CalendarInfo, on: boolean) {
     const busy = { ...s.busy }
@@ -258,10 +258,9 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
   )
 }
 
-// Monday first, as the calendar's week is.
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const weekdayName = (day: number) => new Date(Date.UTC(2026, 0, 4 + day)).toLocaleDateString(locale(), { weekday: 'long', timeZone: 'UTC' })
 const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
-/** A meeting's length: 30 min, 1 h, 1½ h. */
+/** Formats minutes: "30 min", "1 h", "1.5 h". */
 export const lengthText = (n: number) => (n < 60 ? t('{n} min', { n }) : n % 60 ? t('{n} h', { n: (n / 60).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('{n} h', { n: n / 60 }))

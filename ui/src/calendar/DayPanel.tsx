@@ -13,10 +13,7 @@ import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
 
-/**
- * A day of the calendars beside the mail, where the person panel otherwise is: today, or the day of the invitation being
- * read, with its time drawn over what is already there.
- */
+/** A day's calendar beside the mail, in place of the person panel: today, or the day of the invitation being read, with its proposed time drawn over existing events. */
 export function DayPanel({
   day,
   proposed,
@@ -39,9 +36,9 @@ export function DayPanel({
   calendars: CalendarInfo[]
   accounts: Account[]
   version: number
-  /** The IDs events made had while their server made them, and those they have now (`renamed` in CalendarView). */
+  /** See `renamed` in CalendarView. */
   renamed?: Record<string, string>
-  /** Whether events you declined are left out (`declinedHidden` in CalendarView). */
+  /** See `declinedHidden` in CalendarView. */
   declinedHidden?: boolean
   actions: EventActions
   pending?: Pending | null
@@ -50,9 +47,9 @@ export function DayPanel({
   onClose: () => void
   /** The day's tasks, shown above its hours. */
   tasks?: CalendarTasks
-  /** A guest of an event, shown in People. */
+  /** Shows an event guest in People. */
   onPerson?: (address: string) => void
-  /** The mail an event came from, opened. */
+  /** Opens the mail an event came from. */
   onOpenMail?: (mail: TaskMail) => void
 }) {
   const key = useKey()
@@ -69,7 +66,7 @@ export function DayPanel({
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   useSettled(list, pending, onSettled)
 
-  // Opens at the invitation's time, or the hour before now.
+  // Scroll to the invitation's time, or the hour before now (8:00 on other days).
   useLayoutEffect(() => {
     const at = proposed ? new Date(proposed.start) : sameDay(day, new Date()) ? new Date() : new Date(from.getTime() + 8 * 3600_000)
     if (hours.current) hours.current.scrollTop = Math.max(0, at.getHours() - 1) * HOUR

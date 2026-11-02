@@ -4,10 +4,7 @@ import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { mac } from '../platform'
 
-/**
- * What a saved contact holds besides, as lines of the person panel's facts: phone numbers, each copied by a click; postal
- * addresses, each shown in Maps; their birthday and how soon it is; websites; and their note.
- */
+/** A saved contact's extra details as fact lines in the person panel: phone numbers (click to copy), postal addresses (open in Maps), birthday, websites and note. */
 export function ContactFacts({ details, onCopy }: { details: ContactDetails; onCopy: (text: string) => void }) {
   return (
     <>
@@ -68,7 +65,7 @@ export function ContactFacts({ details, onCopy }: { details: ContactDetails; onC
   )
 }
 
-/** Their birthday, the year where it is known, and when the next is while it is a month away or less. */
+/** The birthday, with the year if known, and the time until the next one when it is within a month. */
 function Birthday({ birthday }: { birthday: string }) {
   const { year, month, day } = birthdayParts(birthday)
   const date = new Date(year ?? 2000, month - 1, day).toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }) })

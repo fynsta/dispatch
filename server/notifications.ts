@@ -1,7 +1,7 @@
 /*
- * Settings → Notifications and the Dock, kept in settings.json as `notifications` ({ on, sound, tone, from, left, preview, vips,
- * and reminders' reminderSound and reminderTone }) and `badge`. Mail notifies, with a sound and a preview, for everyone's
- * mail in every account, unless set otherwise; `vips` are the addresses whose mail always notifies. `on` is mail's alone.
+ * Settings → Notifications and the Dock badge, stored in settings.json as `notifications` ({ on, sound, tone, from, left,
+ * preview, vips, reminderSound, reminderTone }) and `badge`. By default mail from anyone in any account notifies with a
+ * sound and a preview; `vips` are addresses that always notify. `on` applies to mail only.
  */
 
 import { splitOf } from './mail/splits.ts'
@@ -11,17 +11,13 @@ export type Settings = import('./api/settings.js').Settings
 type SavedSearch = import('./api/settings.js').SavedSearch
 type Matched = import('./mail/query.ts').Matched
 
-/**
- * Whether an address is one of the user's VIPs.
- */
 export const isVip = ({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
 
 /**
- * The new messages of an account that notify, and whether with a sound: none when notifications are off; VIPs' always;
- * others' none when the account is `left` out, and with `from` 'people' only those from someone the user has written to,
- * by the addresses `writtenTo` gives, or with 'vips' none. Mail a split of the inbox takes notifies only when the split is
- * set to (see splits.js), but a VIP's, and says which, as `split`, so that clicking it opens it there; `own` is the
- * account's addresses, which `me` in a split means.
+ * Selects the new messages that notify, and whether with a sound. None when notifications are off; VIPs always; others
+ * not when the account is in `left`, with `from` 'people' only from addresses in `writtenTo()`, and with 'vips' never.
+ * Mail that an inbox split takes notifies only if the split is set to (splits.js), VIPs excepted. Each message gets its
+ * `split` id so clicking the notification opens it there. `own` is the account's addresses, which `me` in a split means.
  */
 export function toNotify<M extends Matched>(
   settings: Settings,
@@ -49,26 +45,21 @@ export function toNotify<M extends Matched>(
   }
 }
 
-/**
- * Whether notifications make a sound, and which file of server/tones.ts for mail's or, with `reminder`, events' and
- * tasks'; without one, the system's.
- */
+/** Whether notifications make a sound, and the tone file from tones.ts for mail or, with `reminder`, events and tasks; without a tone, the system sound. */
 export function soundOf({ notifications = {} }: Settings, { reminder = false }: { reminder?: boolean } = {}) {
   const sound = reminder ? notifications.reminderSound !== false : notifications.on !== false && notifications.sound !== false
   const tone = sound ? toneFile(reminder ? notifications.reminderTone : notifications.tone) : undefined
   return { sound, ...(tone && { tone }) }
 }
 
-/**
- * The line a notification shows of a message's text, unless Settings → Notifications hides it.
- */
+/** The text preview line of a notification; empty when Settings → Notifications hides previews. */
 export function previewOf({ notifications = {} }: Settings, message: { snippet?: string }) {
   if (notifications.preview === false) return ''
   const text = (message.snippet ?? '').replace(/\s+/g, ' ').trim()
   return text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text
 }
 
-/** Until when Snooze in a notification snoozes: three hours on while the day lasts, as Later today, else tomorrow at eight. */
+/** When a notification's Snooze ends: three hours later if that is still today (by 21:00), like Later today; else tomorrow at 08:00. */
 export function snoozeUntil(now = new Date()) {
   const later = new Date(now)
   later.setHours(now.getHours() + 3, 0, 0, 0)
@@ -79,5 +70,5 @@ export function snoozeUntil(now = new Date()) {
   return tomorrow
 }
 
-/** What the Dock shows of the unread mail in the inboxes: the count, unless `badge` is 'dot' or 'none'. */
+/** The Dock badge text: the unread count, or a dot / nothing when `badge` is 'dot' / 'none'. */
 export const badgeOf = ({ badge }: Settings, unread: number) => (!unread || badge === 'none' ? '' : badge === 'dot' ? '•' : String(unread))

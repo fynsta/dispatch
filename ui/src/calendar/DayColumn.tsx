@@ -4,12 +4,12 @@ import type { Pending } from './eventDrafts'
 import { EventName } from './EventName'
 import { t } from '../i18n'
 
-// Events move and change length by quarter hours.
+// Dragging snaps to this many minutes.
 export const SNAP = 15
 
 export const DRAGS_AFTER = 4
 
-/** An event dragged: by its bottom edge to change how long it is, or to move it, or with ⌥ to copy it. */
+/** An event drag in progress: resizing by the bottom edge, moving, or copying (with ⌥). */
 export type Drag = {
   id: string
   resize: boolean
@@ -20,12 +20,12 @@ export type Drag = {
   minutes: number
   days: number
   moved: boolean
-  // Let go, it stays where it was dragged to until the calendar has it there (`done`), or goes back if it is not.
+  // After release, the event stays at the drop position until the calendar shows it there (`done`), or snaps back if the save failed.
   settling?: boolean
   done?: boolean
 }
 
-/** Empty time dragged over for a new event, as minutes of the day where it began and where the pointer is. */
+/** A drag over empty time to create an event: minutes of the day where it began and where the pointer is. */
 export type Making = { from: number; to: number; moved: boolean }
 
 export const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
@@ -36,7 +36,7 @@ export const clockOf = (d: Date) =>
     minute: '2-digit',
   }).format(d)
 
-/** When an event dragged would be, moved or made longer or shorter as `drag` says. */
+/** The start and end an event would have after `drag`. */
 export function dragged(o: Occurrence, drag: Drag): [Date, Date] {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
   if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
@@ -49,11 +49,10 @@ export function dragged(o: Occurrence, drag: Drag): [Date, Date] {
 }
 
 /**
- * A day as a column of hours, its events where they happen, the time now across it today, and `proposed` drawn over it.
- * With `onMove`, an event that `movable` allows is dragged to another time, or another day of the week beside it, its
- * bottom edge changes how long it is, and with ⌥ held it is copied there (`onCopy`); the time it would have shows as it
- * goes, and Esc calls the drag off. Dragging over empty time asks `onRange` for a new event then, and double-clicking an
- * empty hour `onSlot`; a right-click on an event `onMenu`.
+ * One day as a column of hours: events at their times, a now line today, and `proposed` drawn over it.
+ * With `onMove`, an event `movable` allows can be dragged to another time or day (in a week), resized by its bottom
+ * edge, or copied with ⌥ held (`onCopy`); the resulting time shows during the drag and Esc cancels it. Dragging over
+ * empty time calls `onRange`, double-clicking an empty hour `onSlot`, right-clicking an event `onMenu`.
  */
 export function DayColumn({
   day,
@@ -110,16 +109,16 @@ export function DayColumn({
     )[0]
   const [drag, setDrag] = useState<Drag | null>(null)
   const [making, setMaking] = useState<Making | null>(null)
-  // The events as they were, to know when they have loaded again after a move.
+  // Previous occurrences, to detect when they reload after a move.
   const shown = useRef(occurrences)
   useEffect(() => {
     shown.current = occurrences
     if (drag?.settling && drag.done) setDrag(null)
   }, [occurrences])
-  // A drag ends in a click, which is not to open the event.
+  // The click that ends a drag must not open the event.
   const justDragged = useRef(false)
   const swallowClick = () => {
-    // The click that follows letting go comes before this.
+    // The click after release fires before the timeout resets the flag.
     justDragged.current = true
     setTimeout(() => (justDragged.current = false))
   }
@@ -129,7 +128,7 @@ export function DayColumn({
     return d
   }
 
-  // Esc calls a drag off, before it reaches the calendar's own Esc, which closes the event open.
+  // Esc cancels a drag before it reaches the calendar's own Esc handler, which closes the open event.
   useEffect(() => {
     if ((!drag?.moved || drag.settling) && !making?.moved) return
     const cancel = (e: KeyboardEvent) => {
@@ -148,12 +147,12 @@ export function DayColumn({
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
-      // A pointer that is not the Mac's own, as a script's, cannot be captured, and moves over the element anyway.
+      // Synthetic pointers (scripts) can't be captured; they still move over the element.
     }
   }
 
   function down(e: ReactPointerEvent, o: Occurrence) {
-    // An event that cannot be moved can still be copied, with ⌥; a stay's check-in or check-out is neither.
+    // An immovable event can still be copied with ⌥; stay check-in/check-out parts can do neither.
     if (o.part || drag?.settling || e.button !== 0 || !onMove || !(movable?.(o) || (e.altKey && onCopy))) return
     e.stopPropagation()
     capture(e)
@@ -175,7 +174,7 @@ export function DayColumn({
     const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
     if (!drag.moved && Math.hypot(dx, dy) < DRAGS_AFTER) return
     const minutes = Math.round(((dy / HOUR) * 60) / SNAP) * SNAP
-    // The day under the pointer, in a week; a day alone keeps its day.
+    // Day column under the pointer (week view); a single-day view keeps its day.
     const column = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('day-column')) as HTMLElement | undefined
     const over = column?.dataset.day ? Math.round((new Date(column.dataset.day).getTime() - startOfDay(day).getTime()) / 86_400_000) : drag.days
     const width = (e.currentTarget.closest('.day-column') as HTMLElement | null)?.clientWidth ?? 0
@@ -198,13 +197,13 @@ export function DayColumn({
     const before = shown.current
     setDrag({ ...drag, settling: true })
     Promise.resolve(copying ? onCopy(o, start, end) : onMove!(o, start, end)).then((ok) => {
-      // Not moved, or the calendar already loaded again with it moved.
+      // The move failed, or the calendar already reloaded with the event moved.
       if (!ok || shown.current !== before) setDrag(null)
       else setDrag((d) => d && { ...d, done: true })
     })
   }
 
-  // Dragging over empty time: from the quarter hour it began at to the one the pointer is at, either way.
+  // Dragging over empty time spans from the quarter hour it began at to the pointer's, in either direction.
   const minutesAt = (e: ReactPointerEvent) => ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60
   function makeFrom(e: ReactPointerEvent<HTMLDivElement>) {
     if (!onRange || e.button !== 0 || e.target !== e.currentTarget) return
@@ -229,7 +228,7 @@ export function DayColumn({
     const [from, to] = [Math.min(making.from, making.to), Math.max(making.from, making.to)]
     onRange!(at(from), at(Math.max(to, from + SNAP)))
   }
-  // What is dragged over, or else the time of a new event in the editor, or just made, until it shows.
+  // Time range to highlight: the drag-over range, else the time of a new event being edited or just created, until it loads.
   const pendingSpan = (() => {
     if (!pending) return null
     const [from, to] = [minuteOn(day, msOf(pending.start)), minuteOn(day, msOf(pending.end))]
@@ -293,7 +292,7 @@ export function DayColumn({
               {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
             </button>
             {moving && !moving.resize && when && (
-              // Where it goes, and when that is, while the event stays where it was until let go.
+              // Ghost at the drop target; the real event stays put until release.
               <div
                 className={moving.copy ? 'event ghost copying' : 'event ghost'}
                 aria-hidden

@@ -13,14 +13,10 @@ const SHOWN: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: Luc
   { shown: 'birthdays', label: phrase('Birthdays'), icon: Cake, title: phrase('Saved contacts by their next birthday') },
 ]
 
-/** The Groups heading's, among the sidebar's folded away. */
+/** Key of the Groups heading in `collapsed`. */
 const GROUPS = 'people-groups'
 
-/**
- * People's sidebar: everyone you have mail with, those waiting for your answer, your saved contacts or those whose
- * birthday is known, each with how many, then under Groups each group by its name; at its foot, a new group and the
- * address books' settings.
- */
+/** People sidebar: lists (everyone, awaiting your answer, saved, birthdays) with counts, then groups by name; the foot has New group and address book settings. */
 export function PeopleSidebar({
   shown,
   counts,
@@ -37,12 +33,12 @@ export function PeopleSidebar({
   shown: ContactsShown
   counts: Partial<Record<Exclude<ContactsShown, 'groups'>, number>>
   groups: ContactGroup[]
-  /** The group shown, by its ID. */
+  /** ID of the group shown. */
   groupShown: string | null
   collapsed: string[]
   onCollapse: (id: string) => void
   onShow: (shown: ContactsShown, group?: string) => void
-  /** A right-click on a group: what can be done with it. */
+  /** Right-click on a group: opens its menu. */
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onNewGroup: () => void
   onManage: () => void

@@ -15,14 +15,14 @@ import { phrase, t } from '../words.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 
 /*
- * The calendars of Microsoft accounts, through Microsoft Graph with a token for CALENDAR_SCOPE of their own, so that the
- * sign-in organisations approve for mail asks for no more than it did. An account consents to it in a sign-in that asks
- * for it; in many organisations only an admin may, until when Microsoft refuses the token.
+ * Calendars of Microsoft accounts through Microsoft Graph, with a separate token for CALENDAR_SCOPE so the mail sign-in
+ * that organizations approve doesn't ask for more. An account consents to it in a sign-in that requests it; in many
+ * organizations only an admin may consent, and until then Microsoft refuses the token.
  *
- * Graph lists a calendar's occurrences itself, repeating events worked out, over a span of time, and its delta link then
- * says what changed in that span. calendars.js keeps iCalendar, so each occurrence is a resource of its own, named by its
- * ID in Graph, with the time its series would have it start as its RECURRENCE-ID. The span is half a year back to a year
- * and a half ahead, and moves on, all of it fetched again, once a month has passed.
+ * Graph expands a calendar's repeating events into occurrences over a time span, and its delta link reports changes in
+ * that span. calendars.ts stores iCalendar, so each occurrence is its own resource, named by its Graph ID, with the time
+ * its series would start it as RECURRENCE-ID. The span runs from six months back to eighteen months ahead and moves
+ * forward (with a full re-fetch) once a month has passed.
  */
 
 let GRAPH = 'https://graph.microsoft.com/v1.0'
@@ -30,16 +30,14 @@ const TIMEOUT = 30_000
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
-// The lines that name, in an occurrence's iCalendar, the series it is one of, and how that series repeats, as an RRULE.
+// Properties in an occurrence's iCalendar naming its series, and the series' RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
 // The line that marks an occurrence changed apart from its series, which Exchange answers apart from it.
 const APART = 'X-DISPATCH-APART'
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
-/**
- * Microsoft Graph's JSON, as it gives and takes it.
- */
+/** Microsoft Graph API JSON, untyped. */
 export type Json = any
 
 export type CalendarAccount = import('./caldav.ts').CalendarAccount
@@ -62,18 +60,18 @@ export type EventFile = import('../api/calendar.js').EventFile
 
 export type LinkedFile = EventFile & { id: string }
 
-// Whom Dispatch asks to allow a calendar: a shared mailbox's, the account it opens through, for its own permission.
+// The access error to raise: for a shared mailbox, the account it is opened through must grant the shared-calendar permission.
 const refused = (account: CalendarAccount) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars') : needsAccess('microsoft', NO_ACCESS, 'calendars'))
 
-/** Where Graph is asked, for the tests' stand-in. */
+/** Points the Graph base URL at a stand-in server (tests and demos). */
 export const useGraph = (url: string) => (GRAPH = url)
 
-/** Whether an account's calendars come from here: a Microsoft account whose calendars are shown. */
+/** Whether the account's calendars come from here: a Microsoft account with calendars enabled. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'microsoft' && Boolean(account.calendar?.url)
 
 /**
- * A token for the calendars; Microsoft refuses it, with an AADSTS error, until the account or its admin has consented. A
- * shared mailbox's comes through the account it was added through, for Calendars.ReadWrite.Shared.
+ * An access token for the calendars; Microsoft refuses it with an AADSTS error until the account or its admin has
+ * consented. A shared mailbox's token comes through the account it was added through, with Calendars.ReadWrite.Shared.
  */
 async function token(account: CalendarAccount) {
   return accessToken(account, account.via ? SHARED_CALENDAR_SCOPE : CALENDAR_SCOPE).catch((error) => {
@@ -81,20 +79,18 @@ async function token(account: CalendarAccount) {
   })
 }
 
-/** Graph's path for the account: a shared mailbox's own, `users/<its address>/`, in place of the member's `me/`. */
+/** The Graph path for the account: a shared mailbox uses `users/<its address>/` instead of `me/`. */
 const pathFor = (account: CalendarAccount, url: string) => (account.via && url.startsWith('me/') ? `users/${encodeURIComponent(account.email).replace('%40', '@')}/${url.slice(3)}` : url)
 
-/**
- * Throws, for the UI to offer to sign in again, unless Microsoft gives the account a token for its calendars.
- */
+/** Throws unless Microsoft gives the account a calendar token, so the UI can offer to sign in again. */
 export async function checkAccess(account: CalendarAccount) {
   await token(account)
   return GRAPH
 }
 
 /**
- * Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text,
- * or with `html` as Outlook keeps them.
+ * A Graph request to `url` (a path or a link Graph returned). Asks for UTC so times come as instants, and for event
+ * notes as plain text, or as HTML (as Outlook stores them) with `html`.
  */
 async function graph(account: CalendarAccount, url: string, { method = 'GET', body, html = false } = ({} as { method?: string, body?: object, html?: boolean })): Promise<Json> {
   const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${pathFor(account, url)}`, {
@@ -114,9 +110,7 @@ async function graph(account: CalendarAccount, url: string, { method = 'GET', bo
   throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
 }
 
-/**
- * The account's calendars: [{ remote, name, color, writable }].
- */
+/** The account's calendars as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
   const found: Json[] = []
   for (let url = 'me/calendars?$top=200'; url; ) {
@@ -127,14 +121,15 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
   return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false }))
 }
 
-// What Outlook counts as taking up someone's time; 'free' and 'workingElsewhere' don't.
+// Free/busy statuses that count as busy; 'free' and 'workingElsewhere' don't.
 const TAKEN = new Set(['busy', 'tentative', 'oof'])
+// Schedules requested per getSchedule call.
 const SCHEDULES = 20
 
 /**
- * When each of `addresses` is busy from `from` to `to` (ISO instants): { [address]: [{ start, end }] }, or null for
- * someone whose calendar Exchange won't show, as anyone's outside the organisation. A personal account sees no one's.
- * The zone each one's working hours are in is kept, for where they are (zones.js).
+ * Busy times of each of `addresses` from `from` to `to` (ISO instants) as { [address]: [{ start, end }] }; null for
+ * anyone whose calendar Exchange won't show, such as people outside the organization. A personal account sees no one's.
+ * Each person's working-hours zone is remembered as a hint of where they are (zones.ts).
  */
 export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, import('../api/calendar.js').Span[] | null>> {
   if (isPersonalMicrosoft(account.email)) return Object.fromEntries(addresses.map((a) => [a, null]))
@@ -144,21 +139,21 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
       method: 'POST',
       body: { schedules: addresses.slice(i, i + SCHEDULES), startTime: toGraph(from), endTime: toGraph(to) },
     })
-    for (const s of value) {
-      // The zone their working hours are in, which their mailbox is set to: where they are, as Exchange knows it.
-      const zone = ianaZone(s.workingHours?.timeZone?.name)
-      if (zone && !s.error) learnZone(s.scheduleId, 'outlook', zone)
-      found[s.scheduleId.toLowerCase()] = s.error
+    for (const schedule of value) {
+      // The zone of their working hours (their mailbox setting) is where they likely are.
+      const zone = ianaZone(schedule.workingHours?.timeZone?.name)
+      if (zone && !schedule.error) learnZone(schedule.scheduleId, 'outlook', zone)
+      found[schedule.scheduleId.toLowerCase()] = schedule.error
         ? null
-        : (s.scheduleItems ?? []).filter((item: Json) => TAKEN.has(item.status)).map((item: Json) => ({ start: fromGraph(item.start), end: fromGraph(item.end) }))
+        : (schedule.scheduleItems ?? []).filter((item: Json) => TAKEN.has(item.status)).map((item: Json) => ({ start: fromGraph(item.start), end: fromGraph(item.end) }))
     }
   }
   return Object.fromEntries(addresses.map((a) => [a, found[a.toLowerCase()] ?? null]))
 }
 
 /**
- * What changed in a calendar since its cursor, { deltaLink, from }: all of it the first time, when the span has moved on,
- * or when Graph no longer knows the link (410, or a sync state it has lost).
+ * What changed in a calendar since its cursor ({ deltaLink, from }); a full fetch the first time, when the span has moved
+ * on, or when Graph no longer knows the link (410, or a lost sync state).
  */
 export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
   const cursor = parse(calendar.cursor)
@@ -193,7 +188,7 @@ async function sync(account: CalendarAccount, start: string, from: number, every
   for (let url: string | undefined = start; url; ) {
     const page = await graph(account, url)
     for (const event of page.value ?? []) {
-      // A meeting its organizer called off stays in a guest's calendar, as Outlook keeps it, until they remove it.
+      // A meeting its organizer cancelled stays in a guest's calendar (marked cancelled) until the guest removes it.
       if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
       else {
         const filled = await filledIn(account, event, series)
@@ -207,14 +202,14 @@ async function sync(account: CalendarAccount, start: string, from: number, every
   return everything ? { cursor, all: changed } : { cursor, changed, removed }
 }
 
-// What an occurrence takes from its series: all of it but what is the series' alone, and what the occurrence has itself.
+// Series fields an occurrence must not inherit; it takes every other field from its series unless it has its own.
 const SERIES_ONLY = new Set(['id', 'type', 'start', 'end', 'recurrence', 'seriesMasterId', 'originalStart', 'originalStartTimeZone', 'originalEndTimeZone', '@odata.etag'])
 
 /**
- * An event as the delta gives it, with what it leaves out of an occurrence of a series: no more than its ID, times, type
- * and series, without a title. A plain occurrence takes the rest from its series, fetched once a sync (`series`); one
- * changed alone, an exception, is fetched itself, as its title or place may be its own. A series gone since keeps it as it
- * came. Each takes how its series repeats, as `seriesRecurrence`.
+ * Completes an event from the delta, which for an occurrence of a series gives only its ID, times, type and series, with
+ * no title. A plain occurrence takes the rest from its series, fetched once per sync (`series`); an exception (an
+ * occurrence changed on its own) is fetched itself, as its title or place may differ. If the series is gone, the event
+ * is kept as received. Each gets the series' recurrence as `seriesRecurrence`.
  */
 async function filledIn(account: CalendarAccount, event: Json, series: Map<string, Promise<Json>>): Promise<Json> {
   if (!event.seriesMasterId) return event
@@ -230,15 +225,13 @@ async function filledIn(account: CalendarAccount, event: Json, series: Map<strin
 
 // --- Files
 //
-// Outlook links an event to files on OneDrive or SharePoint as reference attachments, whose address only Graph's beta
-// gives, and takes.
+// Outlook links an event to OneDrive or SharePoint files as reference attachments; only Graph's beta API returns and
+// accepts their addresses.
 
 const beta = (account: CalendarAccount, path: string) => `${GRAPH.replace(/\/v1\.0$/, '')}/beta/${pathFor(account, path)}`
 const attachmentsOf = (account: CalendarAccount, id: string) => beta(account, `me/events/${encodeURIComponent(id)}/attachments`)
 
-/**
- * The files an event `id` links to: [{ id, name, url, type }]. Files held in it, as mail holds them, are not among them.
- */
+/** The files event `id` links to as [{ id, name, url, type }]; files embedded in the event, as in mail, are not included. */
 async function linkedFiles(account: CalendarAccount, id: string): Promise<LinkedFile[]> {
   const { value = [] }: { value?: Json[] } = await graph(account, `${attachmentsOf(account, id)}?$select=id,name`)
   const linked = value.filter((a) => a['@odata.type'] === '#microsoft.graph.referenceAttachment')
@@ -247,8 +240,8 @@ async function linkedFiles(account: CalendarAccount, id: string): Promise<Linked
 }
 
 /**
- * The files an event links to, asked once a sync for each event (`asked`): a plain occurrence's are its series'. None
- * where Graph won't say, which needn't keep the rest of the calendar from coming.
+ * The files an event links to, requested once per sync per event (cached in `asked`); a plain occurrence's are its
+ * series'. Returns none when Graph refuses, so one event can't block the rest of the calendar.
  */
 function filesOn(account: CalendarAccount, event: Json, asked: Map<string, Promise<LinkedFile[]>>): LinkedFile[] | Promise<LinkedFile[]> {
   if (!event.hasAttachments) return []
@@ -257,15 +250,13 @@ function filesOn(account: CalendarAccount, event: Json, asked: Map<string, Promi
   return (asked.get(id) as Promise<LinkedFile[]>)
 }
 
-/** What a link's file is kept on, as Graph names it. */
+/** Graph's providerType for the service hosting a linked file. */
 const providerOf = (url: string) => {
   const host = new URL(url).hostname
   return host.endsWith('.sharepoint.com') ? 'oneDriveBusiness' : host === '1drv.ms' || host.endsWith('onedrive.live.com') ? 'oneDriveConsumer' : 'other'
 }
 
-/**
- * Has the event `id` link to `files` ({ name, url }) and no others.
- */
+/** Makes event `id` link to exactly `files` ({ name, url }): removes other links and adds missing ones. */
 async function linkFiles(account: CalendarAccount, id: string, files: EventFile[]) {
   const had = await linkedFiles(account, id)
   for (const old of had.filter((h) => !files.some((f) => f.url === h.url))) await graph(account, `${attachmentsOf(account, id)}/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
@@ -277,14 +268,12 @@ async function linkFiles(account: CalendarAccount, id: string, files: EventFile[
 
 const PARTSTAT: Record<string, string> = { accepted: 'ACCEPTED', tentativelyAccepted: 'TENTATIVE', declined: 'DECLINED', organizer: 'ACCEPTED' }
 
-/** A time as Graph gives it in UTC, asked for so ({ dateTime: "2026-10-22T08:00:00.0000000" }), as an ISO instant. */
+/** A Graph UTC time ({ dateTime: "2026-10-22T08:00:00.0000000" }, as requested) as an ISO instant. */
 const fromGraph = (time: { dateTime: string }) => new Date(`${time.dateTime.replace(/\.\d+$/, '')}Z`).toISOString()
-/** An instant (ISO) as Graph takes one in UTC. */
+/** An ISO instant or ms as a Graph UTC time. */
 const toGraph = (at: string | number) => ({ dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' })
 
-/**
- * A time as Graph gives it in UTC, as an iCalendar value: an instant, or a day alone.
- */
+/** A Graph UTC time as an iCalendar value: a UTC instant, or a date for all-day events. */
 function valueOf(time: Json, allDay: boolean) {
   if (!time?.dateTime) return null
   const at = fromGraph(time)
@@ -293,9 +282,7 @@ function valueOf(time: Json, allDay: boolean) {
 }
 
 
-/**
- * An occurrence from Graph as a calendar of one VEVENT; one of a series names, as its RECURRENCE-ID, when it would have started.
- */
+/** A Graph occurrence as a VCALENDAR with one VEVENT; an occurrence of a series gets a RECURRENCE-ID with the time its series would start it. */
 function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   const start = valueOf(event.start, event.isAllDay)
   const end = valueOf(event.end, event.isAllDay)
@@ -315,21 +302,21 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   if (event.showAs === 'free') lines.push('TRANSP:TRANSPARENT')
   if (event.isCancelled) lines.push('STATUS:CANCELLED')
   if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${cn(event.organizer.emailAddress.name)}:mailto:${event.organizer.emailAddress.address}`)
-  const me = account.email.toLowerCase()
-  const mine = addressesOf(account)
+  const accountAddress = account.email.toLowerCase()
+  const ownAddresses = addressesOf(account)
   for (const a of event.attendees ?? []) {
     const address = a.emailAddress?.address
-    if (!address || mine.includes(address.toLowerCase())) continue
+    if (!address || ownAddresses.includes(address.toLowerCase())) continue
     lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.status?.response] ?? 'NEEDS-ACTION'}${cn(a.emailAddress.name)}:mailto:${address}`)
   }
-  // How the account answered is Graph's own, as its attendee line says it for others.
+  // The account's own answer comes from `responseStatus` and is written as an ATTENDEE line for the account.
   if (event.responseStatus?.response && event.responseStatus.response !== 'none' && !event.isOrganizer) {
-    lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[event.responseStatus.response] ?? 'NEEDS-ACTION'}:mailto:${me}`)
+    lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[event.responseStatus.response] ?? 'NEEDS-ACTION'}:mailto:${accountAddress}`)
   }
   const meeting = event.onlineMeeting?.joinUrl ?? event.onlineMeetingUrl
   if (meeting) lines.push(`URL:${meeting}`)
   for (const file of files) lines.push(attachLine(file))
-  // An occurrence names its series, which changes all of them; and whether, and when, it reminds.
+  // An occurrence names its series (to change all occurrences) and carries its reminder setting.
   if (event.seriesMasterId) lines.push(`${SERIES}:${event.seriesMasterId}`)
   if (event.type === 'exception') lines.push(`${APART}:TRUE`)
   const rule = event.seriesRecurrence && ruleFrom(event.seriesRecurrence)
@@ -341,8 +328,9 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
 }
 
 /**
- * An event's notes, all of them, as text: its body, which Graph gives as text when asked to, or else as HTML. Its
- * bodyPreview has only the first 255 characters, which sent back as the notes would lose the rest, and a meeting's join link.
+ * The event's full notes as text: its body (text as requested, else HTML converted). bodyPreview is not used when a body
+ * exists, since it holds only the first 255 characters and sending it back as the notes would lose the rest and a
+ * meeting's join link.
  */
 function notesOf(event: Json): string {
   const { content, contentType } = event.body ?? {}
@@ -359,15 +347,15 @@ const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 
 /**
- * A rule (see events.js) as Graph's recurrence, for a series whose first occurrence is on `startDate` (YYYY-MM-DD) on the
- * clock in `zone`: its pattern and its range, which ends on a day, after a number of times, or never.
+ * An RRULE (see events.ts) as a Graph recurrence for a series whose first occurrence is on `startDate` (YYYY-MM-DD) in
+ * `zone`: a pattern plus a range that ends on a date, after a count, or never.
  */
 export function recurrenceOf(rule: string, startDate: string, zone: string | null | undefined): Json {
   const parts = ruleParts(rule)
   const interval = Number(parts.INTERVAL ?? 1)
   const byDay = ((parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean) as RegExpMatchArray[])
   const daysOfWeek = byDay.length ? byDay.map(([, , d]) => WEEKDAYS[CODES.indexOf(d)]) : [WEEKDAYS[weekdayOf(startDate)]]
-  // The last day of the month, which Graph has no day number for, is the last of any day of the week.
+  // Graph has no day number for the last day of the month; it is the "last" of any weekday.
   const lastDay = !byDay.length && parts.BYMONTHDAY === '-1'
   const index = lastDay ? 'last' : INDEXES[byDay[0]?.[1] ?? parts.BYSETPOS ?? '']
   if (lastDay) daysOfWeek.splice(0, daysOfWeek.length, ...WEEKDAYS)
@@ -386,9 +374,7 @@ export function recurrenceOf(rule: string, startDate: string, zone: string | nul
   return { pattern, range: { type: 'endDate', startDate, endDate: dateOf((utc && knownZone(zone) && wallIn(utc, (zone as string))) || parts.UNTIL), ...timeZone } }
 }
 
-/**
- * Graph's recurrence as a rule (see events.js), without what its first day says already; null for none.
- */
+/** A Graph recurrence as an RRULE (see events.ts), omitting parts the first day already implies; null when there is none. */
 export function ruleFrom({ pattern, range }: Json = ({} as Json)): string | null {
   if (!pattern) return null
   const start = range?.startDate
@@ -408,28 +394,26 @@ export function ruleFrom({ pattern, range }: Json = ({} as Json)): string | null
   } as Record<string, string[]>)[pattern.type]
   if (!parts) return null
   if (pattern.interval > 1) parts.splice(1, 0, `INTERVAL=${pattern.interval}`)
-  // The first day of the week only tells which weeks count, as every other week does.
-  const first = CODES[WEEKDAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
-  if (pattern.type === 'weekly' && pattern.interval > 1 && first) parts.push(`WKST=${first}`)
+  // The first day of the week matters only for deciding which weeks count, as with every other week.
+  const weekStart = CODES[WEEKDAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
+  if (pattern.type === 'weekly' && pattern.interval > 1 && weekStart) parts.push(`WKST=${weekStart}`)
   if (range?.type === 'numbered') parts.push(`COUNT=${range.numberOfOccurrences}`)
   if (range?.type === 'endDate' && range.endDate) parts.push(`UNTIL=${range.endDate.replace(/-/g, '')}`)
   return parts.join(';')
 }
 
-/** A pattern for a series moved from the day `from` to `to`: the days it picks move by as many days (movedPattern). */
-const moved = (pattern: Json, from: string, to: string) => movedPattern(pattern, Date.parse(from), Date.parse(to))
+/** A pattern for a series moved from day `from` to day `to` (YYYY-MM-DD): the days it picks move with it (see movedPattern). */
+const shiftPattern = (pattern: Json, from: string, to: string) => movedPattern(pattern, Date.parse(from), Date.parse(to))
 
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
 
-/** When an instant is, as a wall time (YYYYMMDDTHHMMSS), in a zone the system knows (see knownZone). */
+/** An instant's YYYYMMDDTHHMMSS wall time in a zone known to the runtime (see knownZone). */
 const wallOf = (at: number, zone: string) => (wallIn(at, zone) as string)
 
-/** The day an occurrence of a series would start on, by its key (see recur.js), on the clock in the series' zone. */
+/** The day (YYYY-MM-DD) an occurrence of a series would start on, from its key (see recur.ts), in the series' zone. */
 const dayOfKey = (key: string, zone: string | null | undefined) => (key.length === 10 ? key : dateOf(wallOf(Date.parse(key), knownZone(zone) ? (zone as string) : here())))
 
-/**
- * How many times a series happens before the occurrence `key`, as a range that counts them does.
- */
+/** How many occurrences a series has before occurrence `key`, counted as a numbered range counts them. */
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
   const before = key.length === 10 ? `${key}T00:00:00Z` : key
   const span = new URLSearchParams({ startDateTime: `${dayBefore(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
@@ -442,9 +426,7 @@ async function countBefore(account: CalendarAccount, series: string, startDate: 
   return count
 }
 
-/**
- * What a new series takes of the one it carries on from: all it says, but what Graph gives it of its own.
- */
+/** The fields of a series that a continuing series inherits: its content, but not Graph-assigned ones like id. */
 function carried(master: Json): Json {
   const kept = ['subject', 'body', 'location', 'locations', 'showAs', 'sensitivity', 'importance', 'categories', 'isReminderOn', 'reminderMinutesBeforeStart', 'isOnlineMeeting', 'onlineMeetingProvider', 'responseRequested']
   const body = Object.fromEntries(kept.filter((k) => master[k] !== undefined && master[k] !== null).map((k) => [k, master[k]]))
@@ -456,9 +438,7 @@ function carried(master: Json): Json {
 
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-/**
- * A draft's time as Graph takes one: a wall time and its zone; a day's midnight here, all day.
- */
+/** A draft's time in Graph's form: a wall time with its zone, or local midnight for all-day events. */
 function timeOf(at: string, allDay: boolean | undefined, zone?: string | null): { dateTime: string; timeZone: string } {
   if (allDay) return { dateTime: `${at.slice(0, 10)}T00:00:00`, timeZone: here() }
   const wall = zone && wallIn(Date.parse(at), zone)
@@ -466,9 +446,7 @@ function timeOf(at: string, allDay: boolean | undefined, zone?: string | null): 
   return { dateTime: wall.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, '$1-$2-$3T$4:$5:$6'), timeZone: (zone as string) }
 }
 
-/**
- * A draft (see events.js) as the fields of a Graph event, those it gives.
- */
+/** The Graph event fields for the parts a draft (see events.ts) specifies. */
 function bodyOf(draft: Draft, account: CalendarAccount) {
   const body: Json = {}
   if (typeof draft.summary === 'string') body.subject = draft.summary.trim()
@@ -484,13 +462,13 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
       .filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase())
       .map((g) => ({ emailAddress: { address: g.address, ...(g.name && { name: g.name }) }, type: 'required' }))
   }
-  // Microsoft keeps one reminder, before it starts: the one nearest the start.
+  // Microsoft stores a single reminder before the start: the one nearest it.
   if (Array.isArray(draft.reminders)) {
     const nearest = draft.reminders.filter((m) => m >= 0).sort((a, b) => a - b)[0]
     Object.assign(body, nearest === undefined ? { isReminderOn: false } : { isReminderOn: true, reminderMinutesBeforeStart: nearest })
   }
   if (draft.meeting) body.isOnlineMeeting = true
-  // A series starts on the day its first occurrence is on, on the clock its times are given in.
+  // A series starts on the date of its first occurrence in the zone its times are given in.
   if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)
   else if (draft.repeat === null) body.recurrence = null
   return body
@@ -503,8 +481,8 @@ const INDEX: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4
 const FREQS: Record<string, string> = { daily: 'DAILY', weekly: 'WEEKLY', absoluteMonthly: 'MONTHLY', relativeMonthly: 'MONTHLY', absoluteYearly: 'YEARLY', relativeYearly: 'YEARLY' }
 
 /**
- * A Graph recurrence pattern for a series whose first occurrence moves from the day `from` to the day `to` (UTC midnights):
- * its days of the week, day of the month, week of the month and month move with it, as an RRULE's do (see movedRule).
+ * Moves a Graph recurrence pattern for a series whose first occurrence shifts from day `from` to day `to` (UTC
+ * midnights): its weekdays, day of month, week of month and month shift with it, as an RRULE's do (see movedRule).
  */
 function movedPattern(pattern: Json, from: number, to: number): Json {
   const relative = /^relative/.test(pattern.type)
@@ -518,78 +496,77 @@ function movedPattern(pattern: Json, from: number, to: number): Json {
     ...(icalDay(pattern.firstDayOfWeek) ? [`WKST=${icalDay(pattern.firstDayOfWeek)}`] : []),
   ].join(';')
   const moved = parseRule(movedRule(rule, from, to))
-  const out = { ...pattern }
-  if (pattern.daysOfWeek && pattern.type !== 'daily') out.daysOfWeek = moved.byDay.map((b) => DAYS[b.weekday])
-  if (relative && moved.byDay[0]?.nth) out.index = Object.keys(INDEX).find((k) => INDEX[k] === moved.byDay[0].nth) ?? 'last'
-  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth) out.dayOfMonth = moved.byMonthDay[0]
-  if (/Yearly$/.test(pattern.type) && pattern.month) out.month = moved.byMonth[0] + 1
-  if (pattern.firstDayOfWeek) out.firstDayOfWeek = DAYS[moved.wkst]
-  return out
+  const result = { ...pattern }
+  if (pattern.daysOfWeek && pattern.type !== 'daily') result.daysOfWeek = moved.byDay.map((b) => DAYS[b.weekday])
+  if (relative && moved.byDay[0]?.nth) result.index = Object.keys(INDEX).find((k) => INDEX[k] === moved.byDay[0].nth) ?? 'last'
+  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth) result.dayOfMonth = moved.byMonthDay[0]
+  if (/Yearly$/.test(pattern.type) && pattern.month) result.month = moved.byMonth[0] + 1
+  if (pattern.firstDayOfWeek) result.firstDayOfWeek = DAYS[moved.wkst]
+  return result
 }
 
-/** Whether an occurrence kept as `ics` was changed apart from its series, such as moved: Exchange answers it alone. */
+/** Whether the stored occurrence `ics` was changed separately from its series (e.g. moved); Exchange answers it on its own. */
 export function apart(ics: string) {
   const event = calendarOf(ics)?.events[0]
   return Boolean(event && text(event, APART))
 }
 
-/** The series an occurrence kept as `ics` is one of, or the event itself. */
+/** The ID of the series the stored occurrence `ics` belongs to, or its own href if it isn't part of one. */
 function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
   const event = ics && calendarOf(ics)?.events[0]
   return (event && text(event, SERIES)) || href
 }
 
-/**
- * Makes an event in a calendar from a draft; Graph invites its guests itself.
- */
+/** Creates an event from a draft; Graph invites the guests itself. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<{ href: string }> {
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf(draft, account) })
-  // Made, it stays made, or doing it again would make it twice: its files may be added in Outlook.
+  // Don't fail (and retry) after the event exists, or it would be created twice; files can still be added in Outlook.
   if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
   return { href: made.id }
 }
 
-/** The day an instant or a day (YYYY-MM-DD) is on, on the clock in `zone`. */
+/** The YYYY-MM-DD day of an instant (or of a date, unchanged) in `zone`. */
 const dayIn = (at: string, zone: string | undefined) => (at.length === 10 ? at : dateOf(wallOf(Date.parse(at), knownZone(zone) ? (zone as string) : here())))
 
 const VOID = new Set(['br', 'hr', 'img', 'meta', 'link', 'input', 'col', 'wbr', 'area', 'base', 'source'])
 
 /**
- * The block Teams puts in an online meeting's notes in HTML, to join it, which Outlook must be given back as it was or the
- * meeting stops working: from the outermost element it begins, at its line or its join link, to the end. Null if there is none.
+ * The HTML block Teams adds to an online meeting's notes for joining it. Outlook must get it back unchanged or the
+ * meeting stops working. It runs from the outermost element that starts at its separator line or join link, to the end.
+ * Null when there is none.
  */
 function meetingBlock(html: string) {
   const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html
-  const at = Math.min(...([/_{10,}/.exec(body)?.index, body.search(/meetup-join/i)].filter((i) => i != null && i >= 0) as number[]))
-  if (!Number.isFinite(at)) return null
-  // The elements it is in, outermost first; those that hold nothing to read before it begin with it.
+  const joinAt = Math.min(...([/_{10,}/.exec(body)?.index, body.search(/meetup-join/i)].filter((i) => i != null && i >= 0) as number[]))
+  if (!Number.isFinite(joinAt)) return null
+  // The elements enclosing it, outermost first; those with no readable text before it are part of the block.
   const open: number[] = []
   for (const tag of body.matchAll(/<(\/?)([a-z][\w:-]*)[^>]*>/gi)) {
-    if (tag.index > at) break
+    if (tag.index > joinAt) break
     if (tag[1]) open.pop()
-    else if (tag.index + tag[0].length > at || !(VOID.has(tag[2].toLowerCase()) || tag[0].endsWith('/>'))) open.push(tag.index)
+    else if (tag.index + tag[0].length > joinAt || !(VOID.has(tag[2].toLowerCase()) || tag[0].endsWith('/>'))) open.push(tag.index)
   }
-  const start = open.find((i) => !htmlToText(body.slice(i, at).replace(/<[^>]*$/, '')).trim())
+  const start = open.find((i) => !htmlToText(body.slice(i, joinAt).replace(/<[^>]*$/, '')).trim())
   return start === undefined ? null : body.slice(start)
 }
 
 /**
- * New notes for an online meeting `id`, as HTML that keeps its join block (meetingBlock), less the text of the block
- * where they end with it as they were shown (`was`). Null when it has no block.
+ * New notes for online meeting `id` as HTML that keeps its join block (see meetingBlock). When `notes` end with the
+ * block's text as it was shown (`was`), that text is removed first. Null when the event has no block.
  */
 async function meetingNotes(account: CalendarAccount, id: string, notes: string, was: string) {
   const event = await graph(account, `me/events/${encodeURIComponent(id)}?$select=body,isOnlineMeeting`, { html: true })
   const block = event.isOnlineMeeting && event.body?.contentType?.toLowerCase() === 'html' && meetingBlock(event.body.content ?? '')
   if (!block) return null
   const shown = was?.match(/^_{10,}[\s\S]*/m)?.[0].trim()
-  const own = shown && notes.endsWith(shown) ? notes.slice(0, -shown.length).trim() : notes
-  const text = own ? `<div>${escapeHtml(own).replace(/\n/g, '<br>')}</div>` : ''
-  return { contentType: 'html', content: `<html><body>${text}${block}</body></html>` }
+  const userNotes = shown && notes.endsWith(shown) ? notes.slice(0, -shown.length).trim() : notes
+  const userHtml = userNotes ? `<div>${escapeHtml(userNotes).replace(/\n/g, '<br>')}</div>` : ''
+  return { contentType: 'html', content: `<html><body>${userHtml}${block}</body></html>` }
 }
 
 /**
- * Changes an occurrence (a resource of its own here); or with `which` 'all' its series, moved by as much as this one is
- * from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
+ * Changes an occurrence (its own resource here). With `which` 'all', changes its series and moves it by the same shift
+ * as this occurrence from `was` ({ start, end }); with 'following', this and later occurrences (see `following`).
  */
 export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<{ made: { href: string } } | undefined> {
   const { href, was, repeats } = resource
@@ -598,13 +575,13 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     if (made) return { made }
   }
   const body = bodyOf(draft, account)
-  // Notes as they were stay as Outlook has them, in HTML with a meeting's join block, rather than as their text.
+  // Unchanged notes are left as Outlook has them (HTML with a meeting's join block) instead of being overwritten with their text.
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
   if (body.body && event && body.body.content === text(event, 'DESCRIPTION')) delete body.body
-  // Changed, an online meeting's keep the block to join it.
+  // Changed notes of an online meeting keep the join block.
   const target = !repeats || which === 'one' ? href : seriesOf(resource)
   if (body.body) body.body = (await meetingNotes(account, target, body.body.content, event ? text(event, 'DESCRIPTION') : '')) ?? body.body
-  // How it repeats is the series', not an occurrence's; an event made to repeat does from its own day.
+  // The recurrence belongs to the series, not to one occurrence; an event made to repeat starts repeating on its own day.
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? here())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
@@ -616,26 +593,25 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const from = Date.parse(fromGraph(master.start))
-    // A time moves by as much on the clock of its zone, not by as many hours as lie between, which a change of summer time
-    // in between would make one more or less.
+    // Shift by wall-clock difference in the zone, not by elapsed hours, which differ by one across a daylight saving change.
     const zone: string | false | undefined = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)
     const wall = zone ? wallMs(wallOf(Date.parse(draft.start), zone)) - wallMs(wallOf(Date.parse(was.start), zone)) : by
     const begins = zone ? instantOf(wallMs(wallOf(from, zone)) + wall, zone) : from + by
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
-    // The series starts on the day its first occurrence now does, on the clock its start is given in, and the days its
-    // pattern picks move by as many days.
+    // The series starts on the date of its first occurrence's new start (in the start's zone), and the days its pattern
+    // picks move by as many days.
     const startDate = body.start.dateTime.slice(0, 10)
-    if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: moved(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
+    if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: shiftPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
   } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
   await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
 }
 
 /**
- * Changes an occurrence of a series and those after it, as Outlook does: the series ends the day before, and a new one
- * repeats from it on as the rest did, changed as `draft` says. Returns the new series ({ href }), or false when it is the
- * series' first, where changing all of them is the same.
+ * Changes an occurrence of a series and all later ones the way Outlook does: the series ends the day before, and a new
+ * series with the same pattern continues from it, modified by `draft`. Returns the new series ({ href }), or false for
+ * the series' first occurrence, where changing all occurrences is equivalent.
  */
 async function following(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft) {
   const { key, was } = resource
@@ -654,9 +630,9 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   body.end = timeOf(draft.end ?? was.end, allDay, given)
   const startDate = body.start.dateTime.slice(0, 10)
   if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
-  else if (draft.repeat !== null) body.recurrence = { pattern: moved(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
+  else if (draft.repeat !== null) body.recurrence = { pattern: shiftPattern(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
   else delete body.recurrence
-  // The new series is made before the old one ends, and goes again if it can't, so that a failure loses no occurrence.
+  // Create the new series before ending the old one, and delete it if that fails, so a failure never loses an occurrence.
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })
   try {
     const files = draft.files ?? (master.hasAttachments ? await linkedFiles(account, series) : [])
@@ -669,9 +645,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   return { href: made.id }
 }
 
-/**
- * Deletes an occurrence, or its series, or with `which` 'following' it and those after it; Graph tells the guests.
- */
+/** Deletes an occurrence or its series, or with `which` 'following' this and later occurrences; Graph notifies the guests. */
 export async function remove(account: CalendarAccount, calendar: Calendar, resource: Target, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<void> {
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
@@ -687,10 +661,10 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
 }
 
 /**
- * Answers an invitation in the calendar: all of a series, or with `which` 'one' this occurrence alone, which Exchange then
- * keeps apart from the series (see `apart`); telling the organizer if they requested responses and `tell`.
- * With a `proposal` of another time ({ start, end, comment }), Exchange keeps it with the meeting for the organizer, for
- * this occurrence alone; it goes with a Maybe or a No, as in Outlook.
+ * Answers an invitation for a whole series, or with `which` 'one' for this occurrence only, which Exchange then keeps
+ * separate from the series (see `apart`). Notifies the organizer if they requested responses and `tell` is set. A
+ * `proposal` of another time ({ start, end, comment }) is stored by Exchange with the meeting for the organizer, for
+ * this occurrence only; it goes along with a Maybe or a No, as in Outlook.
  */
 export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
   if (proposal) {

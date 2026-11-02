@@ -1,4 +1,4 @@
-// What each key does, by the shortcut’s ID (server/keys.ts), in the part of the window it is pressed in, as App hands it its state.
+// Runs a shortcut by its ID (server/keys.ts) for the part of the window it was pressed in.
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Person, Settings } from '../api'
 import type { CalendarHandle } from '../calendar/CalendarView'
@@ -20,7 +20,7 @@ import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 
-// The folders the Go to shortcuts go to, by their role.
+// Maps each Go to shortcut ID to the folder role (or section) it opens.
 const GO_TO: Record<string, string> = {
   calendar: 'calendar',
   tasks: 'tasks',
@@ -37,7 +37,7 @@ const GO_TO: Record<string, string> = {
   'go-trash': 'trash',
 }
 
-/** Does what the shortcut `id` does where it is pressed, and says whether it did anything. */
+/** Runs shortcut `id` in the current place; returns whether it did anything. */
 export function shortcut(id: string, scope: ShortcutScope): boolean {
   const {
     calendarOpen, calendarView, tasksOpen, tasksView, goTo, besideList, open, closeSearch, undoLast, answering,
@@ -52,13 +52,13 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
   if (id.startsWith('people-')) return people.actContacts(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
-  // ⌘1 on: the rail's sections, in its order.
+  // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
     const section = sections[Number(id.slice('section-'.length)) - 1]
     if (section) openSection(section)
     return Boolean(section)
   }
-  // ⌘1 the inbox's own list, ⌘2 on its splits, while the list of an inbox they split shows.
+  // While a split inbox's list shows: ⌘1 is the inbox's own list, ⌘2 and up its splits.
   if (id.startsWith('split-')) {
     const n = Number(id.slice('split-'.length))
     if (!splits.length || search || openThread || (n > 1 && !splits[n - 2])) return false
@@ -85,14 +85,14 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       open(index)
       return true
     case 'back':
-      // Esc closes find in the conversation before it leaves it.
+      // Esc closes find-in-conversation before leaving the conversation.
       if (openThread && reader.current?.act('close-find')) return true
       if (lone) window.close()
       else if (openThread) setReading(false)
       else if (search || searchText !== null) closeSearch()
       else return false
       return true
-    // Esc in the calendar, once no event is open: the search field open over it.
+    // Esc in the calendar with no event open: closes the search field shown over it.
     case 'close-search':
       if (!search && searchText === null) return false
       closeSearch()
@@ -157,7 +157,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'forward-all':
       forwardAll()
       return true
-    // C in the feeds subscribes to one, as their head's button does.
+    // C in the feeds subscribes to a feed (same as the head's button).
     case 'compose':
       if (inFeeds && !openThread) setOverlay({ name: 'subscribe' })
       else compose()
@@ -167,7 +167,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       if ((openThread && !besideList) || (appearance.listing ?? 'row') !== 'messages' || !threads[index]) return false
       openedOut.toggle(threads[index], id === 'open-out')
       return true
-    // ⌘D, reading: a reply, already listening.
+    // ⌘D while reading: starts a reply and dictation together.
     case 'dictate-reply':
       if (!openThread || !dictating || isFeed(openThread)) return false
       reply('reply', true, answering())
@@ -182,9 +182,9 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       if (settings.people === false) return false
       people.newContact()
       return true
-    // .: the menu of the conversation picked or read, under its row, else under the head.
+    // .: opens the menu of the selected or open conversation under its row, else under the head.
     case 'menu': {
-      const at = openThread ? threads.findIndex((t) => t.id === openThread.id) : index
+      const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index
       if (!threads[at]) return false
       const box = (document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
       openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
@@ -228,12 +228,12 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'print':
       if (openThread && desktop.print) print('print')
       return Boolean(openThread && desktop.print)
-    // ⌘S, while searching: also when the search is saved already, to say so.
+    // ⌘S while searching; also runs when the search is already saved, to say so.
     case 'save-search':
       if (searchText === null && !search) return false
       saveSearch()
       return true
-    // ⌘J: AI about the conversation read, or from the list, a question to all the mail; nothing while AI is off.
+    // ⌘J: AI on the open conversation, or from the list a question about all mail; does nothing while AI is off.
     case 'ai':
       if (!settings.ai?.ready) return false
       if (openThread) return Boolean(reader.current?.act('ai'))
@@ -245,7 +245,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   return Boolean(command)
 }
 
-/** What the shortcuts take of App: what its hooks give, as they give it, and its own state and doings. */
+/** What `shortcut` needs from App: hook results as returned, plus App's own state and actions. */
 export type ShortcutScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'> &
   Pick<ReturnType<typeof useMailList>, 'openThread' | 'targets' | 'pickAll' | 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'> &
   Pick<ReturnType<typeof useTriage>, 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe' | 'toggleMute' | 'spam' | 'openInBrowser' | 'openRowMenu'> &

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { Note } from '../components/Note'
 
-/** Puts a message's one-time code on the clipboard; whether it went. */
+/** Copies the code to the clipboard; resolves to whether that worked. */
 export function copyCode(code: string) {
   return navigator.clipboard?.writeText(code).then(
     () => true,
@@ -11,7 +11,7 @@ export function copyCode(code: string) {
   ) ?? Promise.resolve(false)
 }
 
-/** The one-time code a message brings (see server/mail/codes.ts), a character to a box, with Copy code. */
+/** A message's one-time code (see server/mail/codes.ts), one character per box, with a Copy code button. */
 export function CodeCard({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => setCopied(false), [code])

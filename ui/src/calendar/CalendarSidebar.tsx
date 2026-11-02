@@ -9,13 +9,12 @@ import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './Calendars'
 
-/** Subscriptions' group among what `collapsed` keeps folded away; each account's is its ID. */
+/** Key of the subscriptions group in `collapsed`; account groups use the account ID. */
 const SUBSCRIPTIONS = 'calendar:subscriptions'
 
 /**
- * The calendar's sidebar: a month to go to a day in, then the calendars by account and the subscriptions, and the task
- * lists as calendars of their tasks, round where a calendar is square; each shown or hidden by a click. At its foot,
- * booking links and the calendars' settings.
+ * Calendar sidebar: a month picker, then calendars by account, subscriptions and task lists (drawn round, as calendars
+ * of their tasks), each toggled by a click. The foot has booking links and calendar settings.
  */
 export function CalendarSidebar({
   calendars,
@@ -33,14 +32,13 @@ export function CalendarSidebar({
 }: {
   calendars: CalendarInfo[]
   accounts: Account[]
-  /** Tasks' lists, while Tasks are on, and those whose tasks the calendar leaves out, by ID. */
+  /** Task lists (while Tasks are on) and the IDs of those hidden from the calendar. */
   taskLists?: TaskList[]
   tasksHidden?: string[]
   onTasksShown: (list: TaskList, shown: boolean) => void
   collapsed: string[]
   onCollapse: (id: string) => void
   onDay: (day: Date) => void
-  /** A calendar shown, or hidden. */
   onShown: (calendar: CalendarInfo, shown: boolean) => void
   onBookingLink?: () => void
   onManage: () => void
@@ -59,7 +57,6 @@ export function CalendarSidebar({
       onClick={() => onShown(calendar, Boolean(calendar.hidden))}
     />
   )
-  // A task list is a calendar of its tasks, each on its day.
   const taskRow = (list: TaskList) => {
     const on = !tasksHidden.includes(list.id)
     const name = ownName(list)
@@ -97,7 +94,7 @@ export function CalendarSidebar({
       <MonthGrid className="sidebar-month" chosen={chosen} focus={focus} onFocus={setFocus} onPick={(day) => (setChosen(day), setFocus(day), onDay(day))} />
       {accounts.map((a) => group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id)))}
       {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'))}
-      {/* The contacts' birthdays, of every account, a section of its own. */}
+      {/* Birthdays from every account's contacts, in their own section. */}
       {calendars
         .filter((c) => c.source === 'birthdays')
         .map((c) => (

@@ -11,19 +11,19 @@ import { listColor, listName } from './tasks'
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 
 /**
- * The task lists: those on this Mac, which Tasks and ⌘K make, rename, color and delete as folders, an IMAP account's, which come with its calendars, and a Google or Microsoft
- * account's, once asked to show them, which asks Google or Microsoft first if they haven't allowed it; and on a Mac, Apple's
- * Reminders, once asked to show them, which macOS asks the user about the first time. Each list to show or hide in the
- * views, and all of them to fetch again.
+ * Settings list of task lists: local lists (created, renamed, recolored and deleted from Tasks and ⌘K like folders),
+ * IMAP accounts' lists (found with their calendars), Google and Microsoft lists (on request; asks the account to
+ * sign in again first if access isn't granted), and on a Mac Apple's Reminders (on request; macOS asks for permission
+ * the first time). Each list can be shown or hidden in the views; all can be refetched.
  */
 export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { accounts: Account[]; onChanged: () => void; onManageCalendars: () => void }) {
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  // The Google or Microsoft account that has to sign in again before its tasks show.
+  // Google or Microsoft account that must sign in again (to grant task access) before its tasks show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
-  // Whether Reminders can be shown here, and are; and whether macOS refused them, which only System Settings undoes.
+  // Whether Reminders is available here and shown; and whether macOS refused access (only System Settings can undo that).
   const [reminders, setReminders] = useState({ here: false, shown: false })
   const [refused, setRefused] = useState(false)
 
@@ -56,7 +56,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: saved.tasks } : a)))
         setNeedsAccess(null)
       } catch (e) {
-        // What lacks a permission offers to sign in again, which says why; anything else is said as it is.
+        // A missing permission offers signing in again; any other error is shown as is.
         if (!(e as { access?: string }).access) throw e
         setNeedsAccess(account.id)
       }

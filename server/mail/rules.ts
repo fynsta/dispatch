@@ -4,9 +4,9 @@ import * as log from '../log.ts'
 import * as mail from './mail.ts'
 
 /*
- * Filters Dispatch runs itself, for hosts that keep none (see mailbox.js): on mail as it arrives in the inbox, and once
- * per start on what came while Dispatch was closed. How far into the inbox they have run is kept per account, so mail
- * the user puts back in the inbox later is left there.
+ * Client-side filters, for hosts without server-side rules (see mailbox.ts). They run on mail as it arrives in the
+ * inbox and once at startup on mail that arrived while Dispatch was closed. A per-account high-water mark records how
+ * far they have run, so mail the user later moves back into the inbox isn't filtered again.
  */
 
 export type Account = import('../accounts/accounts.ts').Account
@@ -15,8 +15,8 @@ export type Person = import('../api/mail.js').Person
 export type Message = import('../api/mail.js').Summary & { cc?: Person[]; attachment?: boolean }
 export type Marks = { [accountId: string]: { uidvalidity: string; uid: number } }
 
-// The filters: { [account id]: [filter] }, as mailbox.js describes them; and how far into each account's inbox they have
-// run: { [account id]: { uidvalidity, uid } }.
+// Filters per account id (Rule is defined in mailbox.ts), and per account the inbox position they have run up to
+// ({ uidvalidity, uid }).
 export const localRules = (): { [accountId: string]: Rule[] } => readData('rules.json', {})
 export const saveLocalRules = (rules: { [accountId: string]: Rule[] }) => writeData('rules.json', rules)
 export const rulesRun = (): Marks => readData('rules-run.json', {})
@@ -25,9 +25,7 @@ export const saveRulesRun = (marks: Marks) => writeData('rules-run.json', marks)
 const has = (text: string, part: string) => hasText(text, part)
 const person = (p: Person | undefined) => `${p?.name ?? ''} <${p?.address ?? ''}>`
 
-/**
- * Whether a message, as the list shows it, is one the filter is for.
- */
+/** Whether the filter's conditions all match a list summary. */
 export function matches({ when }: Pick<Rule, 'when'>, m: Message) {
   return (
     (!when.from || has(person(m.from), when.from)) &&
@@ -35,21 +33,21 @@ export function matches({ when }: Pick<Rule, 'when'>, m: Message) {
     (!when.senders || when.senders.includes((m.from?.address ?? '').toLowerCase())) &&
     (!when.to || [...(m.to ?? []), ...(m.cc ?? [])].some((p) => has(person(p), (when.to as string)))) &&
     (!when.subject || has(m.subject, when.subject)) &&
-    // Of a message's text only its start is there, as the list shows it.
+    // Only the snippet is available, not the full text.
     (!when.words || has(`${m.subject} ${m.snippet}`, when.words)) &&
     (!when.attachment || Boolean(m.attachment))
   )
 }
 
-/** Whether one of the account's filters takes a message out of the inbox, as `apply` would. */
+/** Whether one of the account's filters would move the message out of the inbox (what `apply` would do). */
 export const movesOut = (account: Account, m: Message) => (localRules()[account.id] ?? []).some((r) => matches(r, m) && mover(r))
 
-/** Whether a filter moves the mail it is for out of the inbox. */
+/** Whether a filter's action moves mail out of the inbox. */
 const mover = ({ then }: Rule) => Boolean(then.folder || then.archive || then.trash || then.spam)
 
 /**
- * Runs the account's filters on `messages`, new in its inbox, and returns those left there. Each message is marked as every
- * filter for it says, and moves where the first that moves it says.
+ * Runs the account's filters on `messages` (new in its inbox) and returns those still in the inbox. Every matching filter
+ * applies its flags; the first matching filter that moves the message decides where it goes.
  */
 export async function apply<M extends Message>(account: Account, messages: M[]) {
   const rules = localRules()[account.id] ?? []
@@ -85,9 +83,7 @@ export async function apply<M extends Message>(account: Account, messages: M[]) 
   return messages.filter((m) => !moved.has(m))
 }
 
-/**
- * Marks how far into the inbox filters have run, from messages that arrived there.
- */
+/** Records the highest UID the filters have run on, from the messages that arrived. */
 export function ran(account: Account, uidvalidity: string, messages: { uid: number }[]) {
   const uid = Math.max(0, ...messages.map((m) => m.uid))
   const marks = rulesRun()
@@ -97,8 +93,9 @@ export function ran(account: Account, uidvalidity: string, messages: { uid: numb
 }
 
 /**
- * Runs the account's filters on what reached its inbox since they last ran, as after Dispatch was closed; returns how many
- * messages left the inbox. The first time, and after the inbox's UIDs change, they start from what arrives next.
+ * Runs the account's filters on mail that reached the inbox since they last ran (e.g. while Dispatch was closed); returns
+ * how many messages left the inbox. On the first run, or after UIDVALIDITY changes, it only records the position and
+ * filters from the next arrival on.
  */
 export async function sweep(account: Account) {
   if (!(localRules()[account.id] ?? []).length) return 0

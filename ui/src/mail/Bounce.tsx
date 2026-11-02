@@ -5,7 +5,7 @@ import { phrase, t, tn } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 
-// Why it couldn't go, as bounce.ts reads it from the report's code.
+// Delivery failure reasons, keyed by the codes bounce.ts derives from the report.
 const WHY: Record<string, string> = {
   address: phrase('There is no such address.'),
   domain: phrase('{domain} takes no mail, or doesn’t exist.'),
@@ -18,18 +18,19 @@ const WHY: Record<string, string> = {
   refused: phrase('Their server refused it.'),
   unproven: phrase('Their server refused it, as it couldn’t tell the message came from you.'),
 }
-// An address mistyped is worth checking: one the user typed, not one someone gave when booking.
+// Reasons that suggest a typo, which is worth mentioning only for an address the user typed (not one given when booking).
 const TYPO = new Set(['address', 'domain'])
 
-/** Why one address couldn't be delivered to, in words, and whether it is still being tried. */
+/** Why delivery to one address failed, in words, and whether it is still being retried. */
 function reasonFor({ address, action, reason }: Bounce['recipients'][number], typed: boolean) {
   const why = reason && WHY[reason] ? t(WHY[reason], { domain: address.split('@').pop() ?? '' }) : action === 'delayed' ? '' : t('It couldn’t be delivered.')
   return [why, typed && reason && TYPO.has(reason) && t('Check the address for typos.'), action === 'delayed' && t('It is still being tried.')].filter(Boolean).join(' ')
 }
 
 /**
- * The event whose invitation came back, as the calendars have it now: what came with the message, then asked again, as
- * the message may have been read ahead of the calendar having the event, as when a booking's invitation bounces at once.
+ * The event whose invitation bounced, as the calendars have it now: starts with what came with the message, then
+ * asks again, since the message may have been read before the calendar had the event (e.g. a booking's invitation
+ * that bounces immediately).
  */
 function useInvitation(bounce: Bounce, at?: string) {
   const [invitation, setInvitation] = useState(bounce.invitation)
@@ -48,18 +49,19 @@ function useInvitation(bounce: Bounce, at?: string) {
 
 type Props = {
   bounce: Bounce
-  /** When it came back, which the event nearest after is taken for. */
+  /** When it came back; the nearest event after that time is taken as the invitation's. */
   at?: string
-  /** Find message clicked: the message it was, by its Message-ID. */
+  /** Called by Find message with the original message's Message-ID. */
   onFind?: (messageId: string) => void
-  /** Show in calendar clicked: the event whose invitation it was. */
+  /** Called by Show in calendar with the event the invitation was for. */
   onShowEvent?: (start: string, id: string) => void
 }
 
 /**
- * Mail that came back, above the report that says so: to whom it couldn't go and why, in words; what their server said;
- * and what it was. A message of the user's own, Find message looks for in the mail; a calendar's invitation names its
- * event, to show, and one a booking through their link sent, which they never wrote, says so and cancels it at a click.
+ * A bounce card shown above the delivery report: who it couldn't go to and why, what their server said, and what
+ * the original was. For the user's own message it offers Find message; for a calendar invitation it names the
+ * event and offers Show in calendar; for one sent by a booking through their link (which they never wrote) it says
+ * so and can cancel the booking.
  */
 export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
   const [cancelling, setCancelling] = useState(false)

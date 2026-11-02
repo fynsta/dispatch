@@ -4,7 +4,7 @@ import { More } from '../components/More'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 
-/** A button in the toolbar: an icon, named with its key in the tooltip; `label` comes in the language shown. */
+/** An icon button in the toolbar; the tooltip shows the label and shortcut. */
 export function Action({
   icon,
   label,
@@ -27,7 +27,7 @@ export function Action({
   )
 }
 
-/** The box that picks every conversation in the list, or with some picked clears them, as Gmail's does. */
+/** Checkbox that selects every conversation in the list, or clears the selection when some are selected. */
 export function PickAll({ picked, total, onPick, onClear }: { picked: number; total: number; onPick: () => void; onClear: () => void }) {
   const all = total > 0 && picked === total
   const key = useKey()
@@ -46,26 +46,26 @@ export function PickAll({ picked, total, onPick, onClear }: { picked: number; to
   )
 }
 
-// What the toolbar leaves out as room runs short, in turn: the replies, which have their place below the conversation;
-// what has a place of its own besides (the position, the person panel, Commands, Compose's word); then what is done
-// now and then. Keys, ⌘K and the ⋯ still do them all.
+// Button groups the toolbar drops, in order, as room runs short: the reply buttons (which also appear below the
+// conversation); then buttons available elsewhere (position, person panel, Commands, Compose's label); then
+// occasional ones. Shortcuts, ⌘K and the ⋯ menu still reach all of them.
 const LEAVING = ['optional', 'dispensable', 'occasional']
-// The search field keeps this much before buttons give way to it.
+// Minimum width in px kept for the search field before buttons are dropped.
 const SEARCH_ROOM = 240
 
-/** The toolbar's ref, which fits it in its width: `data-crowded` on it says how many of LEAVING's groups to leave out. */
+/** Ref callback that fits the toolbar to its width: it sets `data-crowded` to how many LEAVING groups to hide. */
 export function fitting(top: HTMLElement | null) {
   if (!top || typeof ResizeObserver === 'undefined') return
   const overflows = () => {
     const search = top.querySelector<HTMLElement>(':scope > .search-field, .section-head-search > .search-field')
     return (
       top.scrollWidth > top.clientWidth ||
-      // A section's title cut short, or its controls, count as the buttons do.
+      // A truncated section title or its controls count as overflow like the buttons.
       [...top.querySelectorAll<HTMLElement>('.actions, .section-head-heading, .section-head-controls')].some((a) => a.scrollWidth > a.clientWidth) ||
       Boolean(search && search.clientWidth < SEARCH_ROOM)
     )
   }
-  // The ⋯ shows only while it has something in it, and takes its room as the buttons it holds give theirs up.
+  // The ⋯ shows only while it holds something, taking the room freed by the hidden buttons.
   const crowd = (crowded: number) => {
     top.dataset.crowded = String(crowded)
     top.toggleAttribute('data-more', leftOut(top).length > 0)
@@ -78,13 +78,13 @@ export function fitting(top: HTMLElement | null) {
   fit()
   const resized = new ResizeObserver(fit)
   resized.observe(top)
-  // Buttons coming and going, and the position's numbers, change what fits as much as the width does.
+  // Buttons appearing or disappearing and the position counter change what fits, just as width changes do.
   const changed = new MutationObserver(fit)
   changed.observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] })
   return () => (resized.disconnect(), changed.disconnect())
 }
 
-/** The buttons the toolbar leaves out now, but those that do nothing now and the views that a menu of their own holds. */
+/** Buttons currently hidden by the toolbar, excluding disabled ones and the segmented view switcher (which has its own menu). */
 function leftOut(top: HTMLElement) {
   const leaving = LEAVING.slice(0, Number(top.dataset.crowded ?? 0)).map((name) => `.${name}`).join(', ')
   if (!leaving) return []
@@ -93,6 +93,6 @@ function leftOut(top: HTMLElement) {
   )
 }
 
-/** The ⋯ at the toolbar's end, once it is short of room, with what it left out. */
+/** The ⋯ menu at the toolbar's end, listing the buttons hidden for lack of room. */
 export const HeadMore = () => <More className="top-more" size={18} of={(more) => leftOut(more.closest<HTMLElement>('.top')!)} />
 

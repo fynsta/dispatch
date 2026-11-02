@@ -16,13 +16,12 @@ import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/
 import { DayColumn } from './DayColumn'
 import { EventDetail, EventMenu } from './EventDetail'
 
-// The grid opens at the hour before now, or at eight.
+// The grid scrolls to the hour before now, but no later than this hour.
 const OPENS_AT = 8
 
-// The views' names, by their modes.
 const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
 
-/** The occurrences of the calendars shown in a span, loaded again when `version` says something changed. */
+/** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. */
 export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
   const [found, setFound] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +35,7 @@ export function useOccurrences(from: Date, to: Date, version: number, renamed?: 
       current = false
     }
   }, [span, version])
-  // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
+  // Until the reload finishes, list events under the IDs the server has since assigned.
   const occurrences = useMemo(
     () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
     [found, renamed, declinedHidden],
@@ -44,7 +43,7 @@ export function useOccurrences(from: Date, to: Date, version: number, renamed?: 
   return { occurrences, error }
 }
 
-/** Has what a view holds of an event (`follow`) take the IDs its server gave events, in the render they come in, so it never closes. */
+/** Applies server-assigned IDs (`renamed`) to the view's event state (`follow`) in the same render, so an open event never closes. */
 export function useFollow(renamed: Record<string, string> | undefined, follow: (renamed: Record<string, string>) => void) {
   const [followed, setFollowed] = useState(renamed)
   if (followed !== renamed) {
@@ -53,14 +52,14 @@ export function useFollow(renamed: Record<string, string> | undefined, follow: (
   }
 }
 
-/** Says, once a new event just made has loaded at its time, that the time drawn for it can go. */
+/** Calls `onSettled` once the new event has loaded at its time, so its placeholder can be removed. */
 export function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
   useEffect(() => {
     if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
   }, [list, pending?.made])
 }
 
-/** The hours down the side of the grid, with what the clock in the second zone (Settings → Calendars) shows at each, if one is set. */
+/** The hour labels down the side of the grid, with the second time zone's clock (Settings → Calendars) when one is set. */
 export function Hours({ day = new Date() }: { day?: Date }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   const second = useGutterZone()
@@ -76,16 +75,16 @@ export function Hours({ day = new Date() }: { day?: Date }) {
   )
 }
 
-/** Opens the grid near now, or at eight. */
+/** Scrolls the grid to the hour before now, or to 8:00 if that is earlier. */
 function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
   useLayoutEffect(() => {
     const hour = new Date().getHours()
-    // A little above that hour's line, so its label, which is centred on the line, isn't cut off by the header.
+    // Slightly above the hour line so its label, centred on the line, isn't clipped by the header.
     if (ref.current) ref.current.scrollTop = Math.max(0, Math.min(hour - 1, OPENS_AT) * HOUR - HOUR / 4)
   }, [key])
 }
 
-/** All-day events above a day's hours. */
+/** The all-day row above a day's hours. */
 export function AllDay({
   day,
   occurrences,
@@ -101,7 +100,7 @@ export function AllDay({
   selected: string | null
   onOpen: (o: Occurrence) => void
   onNew?: (day: Date) => void
-  /** What else the day has above its hours, such as its tasks. */
+  /** Extra content for the row, such as the day's tasks. */
   extra?: ReactNode
 }) {
   return (
@@ -118,15 +117,15 @@ export function AllDay({
   )
 }
 
-// A month's day holds as many rows of what is on it as its height has room for, each this tall, under its date.
+// Heights in pixels of one item row and of the date header in a month cell; the rest of the cell's height fits whole rows.
 const MONTH_ROW = 20
 const MONTH_DATE = 28
 const DRAGGED = 'application/x-dispatch-event'
 
 /**
- * A month as its weeks, the days that begin and end them from the months beside it: on each day what is on it, all-day
- * events and tasks first, as many as fit, and how many more, which open the day as its date does. An event is dragged to
- * another day, at the same time; double-clicking a day makes an event on it.
+ * The month grid: whole weeks, including days of the neighbouring months. Each day lists as many items as fit (all-day
+ * events and tasks first) and a "more" row that opens the day. Dragging an event moves it to another day at the same
+ * time; double-clicking a day creates an event on it.
  */
 function MonthGrid({
   days,
@@ -160,13 +159,13 @@ function MonthGrid({
   const grid = useRef<HTMLDivElement>(null)
   const [rows, setRows] = useState(3)
   const [over, setOver] = useState<number | null>(null)
-  // The day an event was taken from, which says how many days on it goes.
+  // The day a dragged event started on, to work out how many days it moves.
   const from = useRef<{ id: string; day: Date } | null>(null)
   const weeks = days.length / 7
   useLayoutEffect(() => {
     const element = grid.current
     if (!element) return
-    // Before it is laid out it has no height, and keeps the rows it had.
+    // Not laid out yet (no height): keep the current rows.
     const fit = () => element.clientHeight && setRows(Math.max(1, Math.floor((element.clientHeight / weeks - MONTH_DATE) / MONTH_ROW)))
     fit()
     if (typeof ResizeObserver === 'undefined') return
@@ -204,7 +203,7 @@ function MonthGrid({
         {days.map((day, i) => {
           const events = occurrences.filter((o) => onDay(o, day)).sort((a, b) => Number(isAllDay(b, day)) - Number(isAllDay(a, day)))
           const dayTasks = tasks ? tasksOnDay(tasks.data?.tasks ?? [], day, now).length : 0
-          // With more than fit, the last row says how many more.
+          // When items overflow, the last row becomes the "more" row.
           const room = Math.max(0, rows - dayTasks)
           const shown = events.length > room ? events.slice(0, Math.max(0, room - 1)) : events
           return (
@@ -272,47 +271,41 @@ function MonthGrid({
 }
 
 export type CalendarHandle = {
-  /** Runs one of the calendar's shortcuts, by its ID (see keys.ts); returns whether it did anything. */
+  /** Runs a calendar shortcut by ID (see keys.ts); returns whether it did anything. */
   act: (id: string) => boolean
   setMode: (mode: Mode) => void
   today: () => void
-  /**
-   * Shows a day, and opens an event in it, as a reminder or a link asks: by its occurrence's `id`, or by its `uid`, as an
-   * invitation in a message knows it, once it is in a calendar.
-   */
+  /** Shows a day and opens an event in it, found by occurrence `id` or by iCalendar `uid` (which an invitation message carries). */
   show: (day: Date, id?: string, uid?: string) => void
 }
 
-/**
- * The calendar: a week, a day, a month or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
- * to move back and ahead from, and the event opened beside it.
- */
-/** Tasks as the calendar shows them on their days: all of them, what changes them, and showing one in Tasks. */
+/** Tasks drawn on their days in the calendar: the data, the actions that change them, and opening one in Tasks. */
 export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
 
+/** The calendar: a day, week, month or agenda of the visible calendars, with the selected event open beside it. */
 export const CalendarView = forwardRef<
   CalendarHandle,
   {
     calendars: CalendarInfo[]
     accounts: Account[]
     version: number
-    /** The IDs events made had until their server made them, and those they have now, which one open or picked follows. */
+    /** Maps the temporary IDs of just-created events to their server IDs, so an open or selected event follows the change. */
     renamed?: Record<string, string>
-    /** Whether events you declined are left out, as Settings has it. */
+    /** Whether declined events are hidden (Settings). */
     declinedHidden?: boolean
     actions: EventActions
-    /** A new event's time, drawn until it shows (see useEventActions), which `onSettled` says. */
+    /** Time drawn for a new event until it loads (see useEventActions); `onSettled` reports that it has. */
     pending?: Pending | null
     onSettled?: () => void
-    /** Adds a calendar, where there is none yet. */
+    /** Opens the calendar settings to add a calendar when there is none. */
     onManage: () => void
-    /** The tasks shown on their days, unless Settings leaves them out. */
+    /** Tasks drawn on their days, unless Settings hides them. */
     tasks?: CalendarTasks
-    /** What sizes the event opened beside the calendar by its edge (see `sash` in App). */
+    /** Resizes the event pane beside the calendar (see `sash` in App). */
     eventSash?: Pick<ComponentProps<typeof Sash>, 'min' | 'max' | 'onSize' | 'onDone'>
-    /** A guest of an event, shown in People. */
+    /** Shows an event guest in People. */
     onPerson?: (address: string) => void
-    /** The mail an event came from, opened. */
+    /** Opens the mail an event came from. */
     onOpenMail?: (mail: TaskMail) => void
   }
 >(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
@@ -325,7 +318,7 @@ export const CalendarView = forwardRef<
   })
   const gutterZone = useGutterZone()
   const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
-  // The day of the month the view was put on, which stepping through months comes back to after a short one.
+  // Day of month the user last chose; month stepping returns to it after a shorter month.
   const began = useRef(anchor.getDate())
   const setAnchor = (to: Date) => {
     began.current = to.getDate()
@@ -346,14 +339,14 @@ export const CalendarView = forwardRef<
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
   const { from, to } = spanOf(days)
   const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
-  // An event asked for by its uid (`show`), opened once its day has come: the occurrence on that day, if it repeats.
+  // Event requested by uid (`show`), opened once its day has loaded; for a repeating event, the occurrence on that day.
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
     if (!wanted || !occurrences) return
     const found = occurrences.find((o) => o.uid === wanted.uid && startOfDay(new Date(o.start)).getTime() <= wanted.day && wanted.day < Date.parse(o.end))
     if (found) (setSelected(found.id), setOpen(found.id), setWanted(null))
   }, [occurrences, wanted])
-  // One not in any calendar, such as an invitation not answered yet, leaves only its day shown.
+  // An event in no calendar (such as an unanswered invitation) only shows its day.
   useEffect(() => {
     if (!wanted) return
     const timer = setTimeout(() => setWanted(null), 5000)
@@ -366,7 +359,7 @@ export const CalendarView = forwardRef<
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
   const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
-  // Only its organizer changes an event, as in Google and Outlook; an invitation is answered, or copied with ⌥.
+  // Only the organizer can move an event; an invitation can only be answered, or copied with ⌥.
   const movable = movableIn(writable)
   const chosen = list.find((o) => o.id === (open ?? selected))
   useSettled(list, pending, onSettled)
@@ -376,11 +369,11 @@ export const CalendarView = forwardRef<
     try {
       localStorage.setItem('calendar-mode', next)
     } catch {
-      // Remembering the view is a convenience only.
+      // Storage unavailable; the mode just isn't remembered.
     }
   }
 
-  // J and K go from event to event, in the order they happen, from the first that has not ended.
+  // J and K step through events in chronological order, starting from the first that hasn't ended.
   function move(by: number) {
     if (!list.length) return
     const at = list.findIndex((o) => o.id === selected)
@@ -445,7 +438,7 @@ export const CalendarView = forwardRef<
         case 'calendar-yes-quietly':
         case 'calendar-maybe-quietly':
         case 'calendar-no-quietly': {
-          // Only an invitation is answered.
+          // Only invitations have an answer.
           if (!chosen?.answer) return false
           const [, which, quietly] = id.match(/^calendar-(yes|maybe|no)(-quietly)?$/)!
           actions.answer(chosen, which === 'yes' ? 'accepted' : which === 'maybe' ? 'tentative' : 'declined', !quietly)
@@ -490,7 +483,7 @@ export const CalendarView = forwardRef<
             </button>
           ))}
         </div>
-        {/* Where the head has no room for the row of views, the one shown, as a menu. */}
+        {/* Collapses the row of view buttons into a menu when the head is too narrow. */}
         <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
           {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
             <option key={m} value={m}>

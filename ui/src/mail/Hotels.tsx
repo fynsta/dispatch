@@ -3,28 +3,24 @@ import { t, tx } from '../i18n'
 import { at, BookedCard, BookedMail, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
 
-/** How many nights between the day in and the day out. */
 const nightsOf = (stay: Hotel) => Math.round((dayOf(stay.checkOut).getTime() - dayOf(stay.checkIn).getTime()) / 86_400_000)
 
-/** What an event of a stay says: the hotel, its days and the booking. */
+/** The calendar event description for a stay: hotel details, check-in and check-out, and the booking reference. */
 export const stayText = (stay: Hotel) =>
   said([stay.name, stay.address, stay.phone], [`${t('Check-in')}: ${whenIn(stay.checkIn)}`, `${t('Check-out')}: ${whenIn(stay.checkOut)}`, stay.reference && t('Booking {codes}', { codes: stay.reference })])
 
-/** A stay's event, titled as Gmail titles them, which is how it is found again. */
+/** A stay's calendar event. The title matches Gmail's, which is how an existing event is found again. */
 const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   summary: t('Stay at {hotel}', { hotel: stay.name }),
   location: stay.address ?? '',
   description: stayText(stay),
-  // Its nights, ending on the day out, as Gmail's do.
+  // All-day span ending on the check-out day, like Gmail's events.
   start: stay.checkIn.slice(0, 10),
   end: stay.checkOut.slice(0, 10),
   allDay: true,
 })
 
-/**
- * One stay: the hotel and where it is, the days in and out either side of how many nights, and the booking's number; and
- * where it is called off, that it is, with the mail since that called it off.
- */
+/** One stay: hotel and address, check-in and check-out around the night count, the booking number; when cancelled, says so and links the cancelling mail. */
 function Stay({ stay, gmailAdds, onShowEvent, onAddEvent, onOpenMail }: { stay: Hotel; gmailAdds?: string; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
   const nights = nightsOf(stay)
   return (
@@ -50,10 +46,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvent, onOpenMail }: { stay: 
   )
 }
 
-/**
- * The hotel stays a message books or calls off, a card each above it, as Gmail shows them, with Show in calendar for those
- * it put there.
- */
+/** A card above the message for each hotel stay it books or cancels, with Show in calendar for stays already added. */
 export function HotelsCard({ message, summary, version, onShowEvent, onAddEvent, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
   const hotels = useBooked('hotels', message, summary, version)
   if (!hotels.length) return null

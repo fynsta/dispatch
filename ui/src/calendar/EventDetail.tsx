@@ -16,7 +16,7 @@ import { linkify } from '../mail/links'
 import { Action } from '../mail/Toolbar'
 import { mac } from '../platform'
 
-/** An event's place: web addresses in it as links; else the place itself, which shows in Maps, or off the Mac on Google Maps, when clicked. */
+/** Renders an event's place: URLs become links, a place naming the meeting service links to the meeting, otherwise it opens in the map app. */
 function placeOf(place: string, meeting: string | null) {
   const parts = linkify(place)
   if (parts.some((part) => typeof part !== 'string')) return parts
@@ -34,18 +34,15 @@ function placeOf(place: string, meeting: string | null) {
 
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
-/**
- * One occurrence in full, beside the calendar or in the day panel, what is done to it in the window's head where it has
- * one; a guest clicked shows in People.
- */
+/** One occurrence in full, beside the calendar or in the day panel. Clicking a guest shows them in People. */
 export function EventDetail({ id, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // The mail that booked it, as Gmail puts flights and stays in the calendar without what the mail says.
+  // The booking mail behind the event; Gmail adds flights and stays to the calendar without the mail's details.
   const [booking, setBooking] = useState<Booking | null>(null)
   const mail = booking?.mail
   const key = useKey()
-  // Another event starts blank; this one under the ID its server gave it (`renamed`) stays as it is while it loads again.
+  // A different event starts blank; the same event under its new server ID (`renamed`) stays shown while reloading.
   const [shown, setShown] = useState(id)
   if (shown !== id) {
     setShown(id)
@@ -71,10 +68,10 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
   }, [id, version])
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const at = event && new Date(msOf(event.start))
-  // The user's own line comes first.
+  // The user's own entry first.
   const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address).sort((a, b) => Number(!!b.me) - Number(!!a.me)) ?? []
   const going = guests.filter((a) => a.status === 'accepted').length
-  // The link given on a Join line is the Join button already.
+  // A "Join:" line is dropped from the notes; the Join button shows that link.
   const notes = (event?.description || (booking ? bookingText(booking) : ''))
     .split(/\r?\n/)
     .filter((line) => !(event?.meeting && line.trim() === `Join: ${event.meeting}`))
@@ -113,7 +110,7 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
               <span className="dot" /> {event.calendarName}
             </p>
           </header>
-          {/* Called off, it is no meeting to join but one to remove, at once, as Outlook does. */}
+          {/* A cancelled event can't be joined; offer to remove it immediately (matches Outlook). */}
           {actions && event.cancelled && event.writable && (
             <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>
               <Trash2 size={15} /> {t('Remove from calendar')}
@@ -248,10 +245,7 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
   )
 }
 
-/**
- * What to do with an event, as a right-click on it offers: open it, edit, duplicate or delete it, join its meeting, and
- * answer it when it is an invitation. What it offers waits for the event, which says whether it is one's own.
- */
+/** Right-click menu of an event: open, edit, duplicate, delete, join, and answer (for invitations). Items depend on the loaded event, which says whether it is the user's own. */
 export function EventMenu({
   occurrence,
   x,

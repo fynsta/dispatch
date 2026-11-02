@@ -21,17 +21,13 @@ export async function subscriptionChanges(subscription: import('./choices.ts').S
   return { ...fromFile(fetched, read), cursor: fetched.etag }
 }
 
-/**
- * A subscription's calendar is one resource, whose own name and color it may give.
- */
+/** A subscription's calendar is a single resource; the file may carry its own name and color. */
 export function fromFile(fetched: Fetched, { calendar }: { calendar: import('./ical.ts').Component }) {
   const color = text(calendar, 'X-APPLE-CALENDAR-COLOR').match(/^#[0-9a-f]{6}/i)?.[0] ?? null
   return { name: text(calendar, 'X-WR-CALNAME') || null, color, all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }
 
-/**
- * An address as typed: webcal:// is https://, and one without a scheme is https too.
- */
+/** Normalizes a typed address: webcal:// and a missing scheme both become https://. */
 export function addressOf(address: unknown) {
   const typed = String(address ?? '').trim().replace(/^webcals?:\/\//i, 'https://')
   let url
@@ -53,9 +49,7 @@ export const hostOf = (url: string) => {
   }
 }
 
-/**
- * Fetches a calendar as text; with the ETag it last had, `unchanged` when it has not changed.
- */
+/** Fetches a calendar as text. With the previous `etag`, returns `unchanged` on a 304. */
 export async function get(url: string, { etag } = ({} as { etag?: string | null })): Promise<{ unchanged: true } | (Fetched & { unchanged?: false })> {
   const res = await fetch(url, {
     headers: { 'user-agent': AGENT, accept: 'text/calendar, */*;q=0.1', ...(etag && { 'if-none-match': etag }) },

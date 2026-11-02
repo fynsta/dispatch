@@ -3,11 +3,11 @@ import { onForget } from '../forget.ts'
 import { seal, unseal } from '../secrets.ts'
 import { t } from '../words.ts'
 
-// The accounts' own certificates and PGP keys, at most one of each per account, which their mail is signed and opened with.
+// Each account's own S/MIME certificate and PGP key (at most one of each), used to sign its mail and to decrypt mail sent to it.
 
-// S/MIME certificates, as smime.js reads them from a .p12 file: { [account id]: { certificates: [base64 DER, its own first],
-// addresses, name, issuer, expires, sign (whether new mail from it is signed), key: its private key, sealed as the passwords
-// are; or, for a certificate whose key stays in the macOS Keychain, keychain: true and no key) } }.
+// smime.json maps account id to the certificate read from a .p12 file (see smime.ts): `certificates` (base64 DER, the
+// account's own first), addresses, name, issuer, expires, `sign` (whether new mail is signed) and `key`, the private key
+// sealed like passwords. A certificate whose key stays in the macOS Keychain has `keychain: true` and no key.
 export type Certificate = import('../api/accounts.js').Certificate
 
 export type PgpKey = import('../api/accounts.js').PgpKey
@@ -19,9 +19,7 @@ export type SmimeIdentity = Omit<SavedCertificate, 'certificates' | 'key'> & { c
 export type PgpIdentity = PgpKey & { publicKey: string; key: string }
 const certificates = (): Record<string, SavedCertificate> => readData('smime.json', {})
 
-/**
- * What the account's certificate says, and whether its mail is signed, without the certificate and key; null without one.
- */
+/** The account's certificate details and signing setting, without the certificate itself or the key; null when it has none. */
 export function smimeInfo(id: string): Certificate | null {
   const saved = certificates()[id]
   if (!saved) return null
@@ -29,9 +27,7 @@ export function smimeInfo(id: string): Certificate | null {
   return { ...info, keychain: Boolean(saved.keychain) }
 }
 
-/**
- * The account's certificates and private key, as smime.js signs and decrypts with them, or null.
- */
+/** The account's certificates and unsealed private key for smime.ts, or null. */
 export function smimeIdentity(id: string): SmimeIdentity | null {
   const saved = certificates()[id]
   if (!saved) return null
@@ -42,16 +38,13 @@ export function smimeIdentity(id: string): SmimeIdentity | null {
   }
 }
 
-/** Every account's identity, which mail encrypted to any of them opens with. */
+/** Every account's S/MIME identity, tried when decrypting mail. */
 export const smimeIdentities = () => Object.keys(certificates()).flatMap((id) => smimeIdentity(id) ?? [])
 
-/**
- * Keeps the identity, its key sealed here, or left in the Keychain where `key` is null.
- */
+/** Saves the identity with its key sealed, or with no key when `key` is null (it stays in the Keychain). */
 export function saveSmime(id: string, { certificates: certs, key, addresses, name, issuer, expires }: Omit<SmimeIdentity, 'sign' | 'keychain'>) {
   const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), ...(key ? { key: seal(key.toString('base64')) } : { keychain: true }) }
   writeData('smime.json', { ...certificates(), [id]: saved })
-  // Just saved, it is there.
   return (smimeInfo(id) as Certificate)
 }
 
@@ -67,14 +60,11 @@ export function removeSmime(id: string) {
   writeData('smime.json', rest)
 }
 
-// PGP keys, as pgp.js makes or reads them: { [account id]: { fingerprint, addresses, name, created, expires, sign (whether
-// new mail from it is signed), publicKey: armoured, key: the private key, armoured and unlocked, sealed as the passwords are } }.
+// pgp.json maps account id to a key made or read by pgp.ts: fingerprint, addresses, name, created, expires, `sign` (whether
+// new mail is signed), `publicKey` (armored) and `key`, the unlocked armored private key sealed like passwords.
 const pgpKeys = (): Record<string, PgpIdentity> => readData('pgp.json', {})
 
-/**
- * What the account's PGP key says, and whether its mail is signed, as Settings shows it: without the private key, nor the
- * public one, which /api/accounts/:id/pgp/public gives; null without one.
- */
+/** The account's PGP key details and signing setting as Settings shows them, without the private or public key (the public key is served by /api/accounts/:id/pgp/public); null when it has none. */
 export function pgpInfo(id: string): PgpKey | null {
   const saved = pgpKeys()[id]
   if (!saved) return null
@@ -82,21 +72,18 @@ export function pgpInfo(id: string): PgpKey | null {
   return info
 }
 
-/**
- * The account's PGP key, with its private key unsealed, as pgp.js signs and decrypts with it, or null.
- */
+/** The account's PGP key with the private key unsealed, for pgp.ts, or null. */
 export function pgpIdentity(id: string): PgpIdentity | null {
   const saved = pgpKeys()[id]
   return saved ? { ...saved, key: unseal(saved.key) } : null
 }
 
-/** Every account's PGP key, which mail encrypted to any of them opens with. */
+/** Every account's PGP key, tried when decrypting mail. */
 export const pgpIdentities = () => Object.keys(pgpKeys()).flatMap((id) => pgpIdentity(id) ?? [])
 
 export function savePgp(id: string, { fingerprint, addresses, name, created, expires, publicKey, key }: Omit<PgpIdentity, 'sign'>) {
   const saved = { fingerprint, addresses, name, created, expires, sign: true, publicKey, key: seal(key) }
   writeData('pgp.json', { ...pgpKeys(), [id]: saved })
-  // Just saved, it is there.
   return (pgpInfo(id) as PgpKey)
 }
 

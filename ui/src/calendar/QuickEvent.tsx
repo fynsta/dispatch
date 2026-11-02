@@ -8,7 +8,7 @@ import { dayKey, msOf, ruleText, whenOf } from './calendar'
 import { colorOf } from './Calendars'
 import { defaultCalendar } from './eventDrafts'
 
-/** A line read as a draft: an hour, or the day, from its start, and how it repeats. */
+/** Converts a parsed line to a draft: one hour (or all day) from its start, plus its repeat rule. */
 function draftOf(line: EventLine): Partial<EventDraft> {
   if (!line.start || !line.end) return { summary: line.summary, location: line.location }
   return {
@@ -21,11 +21,10 @@ function draftOf(line: EventLine): Partial<EventDraft> {
   }
 }
 
-/** When a draft is, as the views say it. */
 const whenText = (draft: Pick<EventDraft, 'start' | 'end' | 'allDay'>) =>
   `${new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(msOf(draft.start)))}, ${whenOf(draft, new Date(msOf(draft.start)))}`
 
-/** A new event in one line, read as it is typed; ↵ makes it, Tab opens the editor with it. */
+/** Quick entry of a new event as one line, parsed while typing; ↵ creates it, Tab opens the editor with it. */
 export function QuickEvent({
   calendars,
   accounts,

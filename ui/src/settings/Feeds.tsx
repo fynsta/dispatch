@@ -5,7 +5,7 @@ import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { Choice, Hint, Switch } from '../components/Controls'
 
-/** A feed's site's icon, or the feeds' own where it has none. */
+/** The feed's site icon, or the generic feed icon when it has none or fails to load. */
 export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false)
   if (!icon || failed) return <Rss size={size} />
@@ -13,9 +13,9 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 }
 
 /**
- * Settings → Feeds, once Sections has turned them on: the order items list in, what a click on one does, where their
- * pages open, and following feeds, or bringing them from another reader's OPML file and taking them to one. Each feed is
- * renamed, moved, fetched or unsubscribed from with a right-click in the sidebar.
+ * Settings → Feeds (once Sections turns feeds on): item order, what a click on an item does, where item pages open,
+ * and subscribing, including OPML import and export. Individual feeds are renamed, moved, fetched or unsubscribed
+ * with a right-click in the sidebar.
  */
 export function FeedSettings({
   on,
@@ -30,18 +30,17 @@ export function FeedSettings({
   onSubscribe,
   onChanged,
 }: {
-  /** Whether there are feeds, which Settings → Sections turns on with the other sections. */
+  /** Whether feeds are on (Settings → Sections). */
   on: boolean
   onSections: () => void
-  /** Whether items' pages open behind Dispatch; without `onBehind`, as outside the Mac app, there is no choosing. */
+  /** Whether item pages open behind Dispatch; without `onBehind` (outside the Mac app) the choice isn't offered. */
   behind: boolean
   onBehind?: (behind: boolean) => void
-  /** The default browser's name: Chrome comes forward with each page whatever it is asked, which is said here. */
+  /** The default browser's name; Chrome always comes to the front, which the settings say. */
   browser?: string | null
-  /** The order items list in. */
   order: ListOrder
   onOrder: (order: ListOrder) => void
-  /** What a click on an item in the list does: read it here, or open its page. */
+  /** What a click on an item does: read it in Dispatch or open its page. */
   click: FeedClick
   onClick: (click: FeedClick) => void
   onSubscribe: () => void
@@ -96,10 +95,7 @@ export function FeedSettings({
   )
 }
 
-/**
- * Following feeds: one by its address, or those of another reader's OPML file; and taking those followed to one.
- * `onChanged` hears of feeds brought.
- */
+/** Subscribing to a feed or importing an OPML file, and exporting the subscriptions. `onChanged` runs after an import. */
 function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

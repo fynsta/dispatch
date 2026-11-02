@@ -1,27 +1,25 @@
 /*
- * The accounts' contacts read whole once, then only what changed since (pictures.ts reads them through these): Google's
- * People API by a sync token, Microsoft Graph by a delta link per contact folder. What was read is kept here with its
- * token, by account and list; a token the provider no longer knows, Google's after a week, starts the list again from
- * whole. Forgotten with the account, or after Dispatch writes to it: Google says a change can take minutes to show by a
- * token, so the read after a write is a whole one.
+ * Incremental reads of an account's contacts (used by pictures.ts): Google's People API with a sync token, Microsoft Graph
+ * with a delta link per contact folder. The items and token are cached per account and list. A token the provider no longer
+ * accepts (Google's expire after a week) restarts the list from scratch. The cache is dropped with the account and after
+ * Dispatch writes to it, because Google can take minutes to show a change through a sync token.
  */
 
 type Kept = { token: string; items: Map<string, any> }
-const kept: Map<string, Kept> = new Map() // `${account id} ${list}` → what it held, and the token for what changed since
+const kept: Map<string, Kept> = new Map() // `${account id} ${list}` → cached items and the token for changes since
 
-/** Forgets what was read of the account's lists, so each is read whole next. */
+/** Drops the cached lists of the account, so the next read is complete. */
 export function forgetChanges(accountId: string) {
   for (const key of kept.keys()) if (key.split(' ')[0] === accountId) kept.delete(key)
 }
 
-/** An error Google answers a sync token with that it no longer knows. */
+/** Whether a Google error body says the sync token is expired. */
 export const expired = (body: { error?: { message?: string; details?: { reason?: string }[] } }) =>
   Boolean(body.error?.details?.some((d) => d.reason === 'EXPIRED_SYNC_TOKEN') || /sync token/i.test(body.error?.message ?? ''))
 
 /**
- * A People API list (`people/me/connections`, `otherContacts`), by `get(params)` for a page: all of it, kept up to date
- * by its sync token, the people Google says were deleted taken out. `get` throws with `expired` set for a token Google no
- * longer knows.
+ * A complete People API list (`people/me/connections`, `otherContacts`), fetched page by page with `get(params)` and kept
+ * current via the sync token; deleted people are removed. `get` throws with `expired` set when Google rejects the token.
  */
 export async function googleList(accountId: string, list: string, field: string, get: (params: string[][]) => Promise<any>): Promise<any[]> {
   const key = `${accountId} ${list}`
@@ -52,9 +50,8 @@ export async function googleList(accountId: string, list: string, field: string,
 }
 
 /**
- * A contact folder's contacts by Graph's delta, `first` the delta query to begin with and `get(url)` a page: all of
- * them, kept up to date by the delta link, those Graph says were removed taken out. `get` throws with the `status`
- * Graph answered; a delta link Graph no longer knows (410) starts again from whole.
+ * A complete contact folder via Graph's delta query: starts at `first`, fetches pages with `get(url)` and keeps current
+ * via the delta link; removed contacts are dropped. `get` throws with the response `status`; 410 restarts from scratch.
  */
 export async function graphDelta(accountId: string, folder: string, first: string, get: (url: string) => Promise<any>): Promise<any[]> {
   const key = `${accountId} ${folder}`

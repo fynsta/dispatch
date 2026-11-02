@@ -4,18 +4,18 @@ import { addressOf, first, itemsOf, wall } from './markup.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 
 /*
- * The tables at restaurants, the tickets to games and concerts and the appointments a message books, to show as Gmail
- * does in a card: from the schema.org markup senders hide in their HTML (FoodEstablishmentReservation, EventReservation,
- * a plain Reservation), else from its text, as OpenTable, TheFork, Ticketmaster, Eventim or a shop's booking page write
- * them: what is booked named in the subject or a line ("Your reservation at Bellavista is confirmed", "Deine Tickets für …",
- * "Your appointment with Swapfiets"), and the day and time on a line of their own. From the text, a table is only one with
- * how many it is for, and a ticket one with its order's number, so that other mail that names a place and a time shows
- * none.
+ * Reads restaurant tables, tickets to games and concerts, and appointments that a message books, for display in a card
+ * like Gmail's. They come from the schema.org markup senders embed in HTML (FoodEstablishmentReservation,
+ * EventReservation, a plain Reservation), else from the text as OpenTable, TheFork, Ticketmaster, Eventim or a shop's
+ * booking page write it: the booked thing named in the subject or a line ("Your reservation at Bellavista is confirmed",
+ * "Deine Tickets für …", "Your appointment with Swapfiets"), and the date and time on a line of their own. From text,
+ * a table counts only with its party size and a ticket only with its order number, so other mail that merely names a
+ * place and time yields nothing.
  *
- * Times are the clock where it happens: '2026-11-14T19:30'.
+ * Times are the local clock where it happens: '2026-11-14T19:30'.
  */
 
-// How many lines from the top a name in the text may be, as a footer's "Your appointment with us" is no booking.
+// How many lines from the top a name in the text may be; a footer's "Your appointment with us" is no booking.
 const TOP = 30
 const LARGEST_PARTY = 40
 
@@ -24,16 +24,12 @@ export type Item = import('./markup.ts').Item
 export type Restaurant = import('../api/mail.js').Restaurant
 export type Ticket = import('../api/mail.js').Ticket
 export type Appointment = import('../api/mail.js').Appointment
-/**
- * What is booked as the markup or the text gives it, before it is checked.
- */
+/** A booking as read from markup or text, before validation. */
 export type Found = { name?: any; start?: any; end?: any; party?: any; venue?: any; address?: any; section?: any; row?: any; seats?: any; phone?: any; reference?: any }
-/**
- * A table, a ticket or an appointment, checked, with what each of them gives.
- */
+/** A validated table, ticket or appointment. */
 export type Booking = { name: string; start: string; end?: string; party?: number; venue?: string; address?: string; section?: string; row?: string; seats?: string; phone?: string; reference?: string }
 
-/** The tables `html` and `text` book at restaurants, with `subject`, sent at `date`; [] for none. */
+/** The restaurant tables the mail books (from its html, text and subject); [] when none. */
 export const restaurantsOf = (mail: Mail) =>
   read(mail, 'FoodEstablishmentReservation', table, (lines, languages, subject, sent) => {
     const found = named(lines, subject, 'bookedTable', languages)
@@ -47,7 +43,7 @@ export const restaurantsOf = (mail: Mail) =>
     }
   })
 
-/** The tickets `html` and `text` book to games, concerts and the like; [] for none. */
+/** The tickets the mail books to games, concerts and the like; [] when none. */
 export const ticketsOf = (mail: Mail) =>
   read(mail, 'EventReservation', ticket, (lines, languages, subject, sent) => {
     const found = named(lines, subject, 'bookedTickets', languages)
@@ -63,7 +59,7 @@ export const ticketsOf = (mail: Mail) =>
     }
   })
 
-/** The appointments `html` and `text` book with a shop, a doctor or the like; [] for none. */
+/** The appointments the mail books with a shop, doctor or the like; [] when none. */
 export const appointmentsOf = (mail: Mail) =>
   read(mail, 'Reservation', appointment, (lines, languages, subject, sent) => {
     const found = named(lines, subject, 'bookedAppointment', languages)
@@ -72,10 +68,10 @@ export const appointmentsOf = (mail: Mail) =>
   })
 
 /**
- * Each a message books, with its event in the user's calendars where there is one (`event`), as Gmail puts them there:
- * `eventsFor(from, to, booked)` gives the events that start between `from` and `to`, each with the name its title gives
- * ("Reservation at Bellavista", "Appointment with Swapfiets") or, as Gmail titles a game or a concert by its own name, the
- * title (see calendars.bookedEvents). An event is one's that starts when it does, by its name.
+ * The bookings of a message, each with its calendar event (`event`) when one exists, since Gmail adds them there.
+ * `eventsFor(from, to, booked)` returns events starting between `from` and `to`, each with the name its title carries
+ * ("Reservation at Bellavista", "Appointment with Swapfiets"), or the whole title for a game or concert, which Gmail titles
+ * by its own name (see calendars.bookedEvents). An event matches a booking when it starts at the same time and has the same name.
  */
 export type EventsFor<B> =import('./bookings.ts').EventsFor<B>
 export const restaurantsIn = (mail: Mail, eventsFor: EventsFor<Restaurant> = () => []) => linked(restaurantsOf(mail), mail.date, eventsFor, matches)
@@ -85,8 +81,8 @@ export const appointmentsIn = (mail: Mail, eventsFor: EventsFor<Appointment> = (
 export const matches = (booked: { name: string; start: string }, name: string, event: import('./bookings.ts').BookingEvent) => sameName(booked.name, name) && startsAt(booked.start, event)
 
 /**
- * What a message books of one kind: from its markup's items of `type`, each read by `marked`, or else from its text, read
- * by `fromText`; each checked by `clean`. None where the mail calls it off.
+ * The bookings of one kind in a message: from its markup items of `type` (each read by `marked`), else from its text
+ * (read by `fromText`); each is validated by `clean`. Returns none when the mail cancels them.
  */
 function read({ html, text, subject, date }: Mail, type: string, marked: (item: Item) => Found, fromText: (lines: readonly string[], languages: string[], subject: string, sent: Date) => Found | null): Booking[] {
   const items = html && new RegExp(type, 'i').test(html) ? itemsOf(html, type) : []
@@ -98,15 +94,13 @@ function read({ html, text, subject, date }: Mail, type: string, marked: (item: 
   return [fromText(lines, languages, String(subject ?? ''), sent)].map((found) => found && clean(found)).filter((b) => b !== null)
 }
 
-/**
- * A booking as found, checked and in one shape, or null where what it is or when isn't clear.
- */
+/** Validates and normalizes a found booking; null when the name or time is unclear. */
 function clean(found: Found): Booking | null {
   const name = short(found.name, 100)
   const start = found.start && wall(found.start)
   if (!name || !start || (found.party != null && !(found.party >= 1 && found.party <= LARGEST_PARTY))) return null
   const end = found.end && wall(found.end)
-  const out: Booking = {
+  const booking: Booking = {
     name,
     start,
     ...(end && end > start && { end }),
@@ -119,10 +113,10 @@ function clean(found: Found): Booking | null {
     phone: short(found.phone, 30),
     reference: short(found.reference, 30),
   }
-  if (!A_PHONE.test(out.phone ?? '')) delete out.phone
-  if (!A_REFERENCE.test(out.reference ?? '')) delete out.reference
-  if (out.venue && out.venue === name) delete out.venue
-  return (Object.fromEntries(Object.entries(out).filter(([, v]) => v !== '' && v != null)) as Booking)
+  if (!A_PHONE.test(booking.phone ?? '')) delete booking.phone
+  if (!A_REFERENCE.test(booking.reference ?? '')) delete booking.reference
+  if (booking.venue && booking.venue === name) delete booking.venue
+  return (Object.fromEntries(Object.entries(booking).filter(([, v]) => v !== '' && v != null)) as Booking)
 }
 
 // --- Markup
@@ -130,9 +124,7 @@ function clean(found: Found): Booking | null {
 const nameOf = (thing: any) => (thing && typeof thing === 'object' ? first(thing.name) : thing)
 const referenceOf = (item: Item) => first(item.reservationNumber) || first(item.reservationId)
 
-/**
- * A FoodEstablishmentReservation as a table.
- */
+/** A FoodEstablishmentReservation as a table. */
 function table(item: Item) {
   const place = first(item.reservationFor) ?? {}
   return {
@@ -146,9 +138,7 @@ function table(item: Item) {
   }
 }
 
-/**
- * An EventReservation as a ticket: a game without a name is its teams', as Gmail calls it.
- */
+/** An EventReservation as a ticket; a game without a name is named after its teams, as Gmail does. */
 function ticket(item: Item) {
   const event = first(item.reservationFor) ?? {}
   const venue = first(event.location) ?? {}
@@ -170,9 +160,7 @@ function ticket(item: Item) {
   }
 }
 
-/**
- * A plain Reservation as an appointment, with whom it is: the business, or the service it is for.
- */
+/** A plain Reservation as an appointment, named after the provider (the business) or else the service. */
 function appointment(item: Item) {
   const what = first(item.reservationFor) ?? {}
   const provider = first(item.provider) ?? first(what.provider)
@@ -188,9 +176,7 @@ function appointment(item: Item) {
 
 // --- Text
 
-/**
- * What is booked as the subject or a line near the top names it (`feature`), and that line's index (-1 for the subject).
- */
+/** The booked thing's name from the subject or a line near the top matching a `feature` pattern, with that line's index (the subject counts as line 0). */
 function named(lines: readonly string[], subject: string, feature: string, languages: string[]) {
   for (const [i, line] of ([[-1, subject.replace(/^(?:re|fwd?|wg|aw)\s*:\s*/i, '')], ...lines.slice(0, TOP).entries()] as [number, string][]))
     for (const pattern of patternsFor(feature, languages)) {
@@ -200,13 +186,13 @@ function named(lines: readonly string[], subject: string, feature: string, langu
   return null
 }
 
-/** Where one sits, as a ticket's line gives it: "Section 112, Row 10, Seats 5–6", "Block 37, Reihe 12, Platz 8". */
+/** The seat from a ticket's line: "Section 112, Row 10, Seats 5–6", "Block 37, Reihe 12, Platz 8". */
 function seatedIn(lines: readonly string[], languages: string[]) {
-  const m = lines.map((l) => l.match(wordsFor('seated', languages))).find(Boolean)
-  return m ? { section: m[1], row: m[2], seats: m[3] } : {}
+  const match = lines.map((l) => l.match(wordsFor('seated', languages))).find(Boolean)
+  return match ? { section: match[1], row: match[2], seats: match[3] } : {}
 }
 
-/** The address, phone and booking's number the text gives after their labels. */
+/** The address, phone and booking reference that follow their labels in the text. */
 const details = (lines: readonly string[], languages: string[]) => ({
   address: valueAfter(lines, wordsFor('address', languages)),
   phone: valueAfter(lines, wordsFor('phone', languages), A_PHONE),

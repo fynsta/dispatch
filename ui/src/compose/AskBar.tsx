@@ -5,14 +5,14 @@ type Props = {
   label: string
   icon: ReactNode
   text: ReactNode
-  /** Whether the message goes now or at a time still to be picked. */
+  /** Whether the message is sent now or at a time still to be picked. */
   then: 'send' | 'later'
   onAnyway: () => void
-  /** What puts it right, beside sending anyway. */
+  /** Buttons that fix the problem, beside "send anyway". */
   children?: ReactNode
 }
 
-/** A question the composer asks before a message goes, above its foot: Esc goes back to writing, ↵ sends anyway. */
+/** Confirmation bar above the composer's foot, shown before a message goes: Esc returns to writing, ↵ sends anyway. */
 export function AskBar({ label, icon, text, then, onAnyway, children }: Props) {
   return (
     <div className="ask" role="alertdialog" aria-label={label}>

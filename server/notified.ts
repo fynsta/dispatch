@@ -1,37 +1,35 @@
 /*
- * The notifications of new mail shown, by account and UID in the inbox, so that each is taken back once its message is
- * read or leaves the inbox, in Dispatch or anywhere else. Kept for two days at most: one older has gone from view anyway.
+ * Tracks shown new-mail notifications by account and inbox UID, so each can be withdrawn once its message is read or
+ * leaves the inbox, in Dispatch or elsewhere. Entries older than two days are dropped; they are long out of view.
  */
 
 const KEPT = 2 * 86_400_000
 const shown: Map<string, { accountId: string; uid: number; at: number }> = new Map()
 const keyOf = (accountId: string, uid: number) => `${accountId}/${uid}`
 
-/** A message by where it is, its UID as a number or as an address's query has it. */
+/** A message by location; the UID may be a number or a string from a URL query. */
 export type Named = { accountId: string; folder: string; uid: number | string }
 
-/**
- * Notes the messages of an account a notification was shown for.
- */
+/** Records that notifications were shown for these messages. */
 export function add(accountId: string, messages: { uid: number }[], now = Date.now()) {
-  for (const [key, n] of shown) if (now - n.at > KEPT) shown.delete(key)
-  for (const m of messages) shown.set(keyOf(accountId, m.uid), { accountId, uid: m.uid, at: now })
+  for (const [key, notification] of shown) if (now - notification.at > KEPT) shown.delete(key)
+  for (const message of messages) shown.set(keyOf(accountId, message.uid), { accountId, uid: message.uid, at: now })
 }
 
 /**
- * Lets go of the notifications whose messages `done` says are read or gone ({ accountId, uid } → boolean), or that are
- * among `items` ({ accountId, folder, uid }), and answers with them, to take back.
+ * Removes and returns the notifications to withdraw: those whose messages `done` reports read or gone, and those among
+ * `items` (inbox messages only).
  */
-export function withdraw({ done = () => false, items = [] }: { done?: (n: { accountId: string; uid: number; at: number }) => boolean; items?: Named[] } = {}) {
-  const named = new Set(items.filter((i) => String(i.folder).toUpperCase() === 'INBOX').map((i) => keyOf(i.accountId, Number(i.uid))))
+export function withdraw({ done = () => false, items = [] }: { done?: (notification: { accountId: string; uid: number; at: number }) => boolean; items?: Named[] } = {}) {
+  const named = new Set(items.filter((item) => String(item.folder).toUpperCase() === 'INBOX').map((item) => keyOf(item.accountId, Number(item.uid))))
   const gone = []
-  for (const [key, n] of shown) {
-    if (!named.has(key) && !done(n)) continue
+  for (const [key, notification] of shown) {
+    if (!named.has(key) && !done(notification)) continue
     shown.delete(key)
-    gone.push({ accountId: n.accountId, uid: n.uid })
+    gone.push({ accountId: notification.accountId, uid: notification.uid })
   }
   return gone
 }
 
-/** Forgets every notification, as tests start again. */
+/** Forgets every notification (tests use it to start over). */
 export const clear = () => shown.clear()

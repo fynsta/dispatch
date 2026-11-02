@@ -5,9 +5,9 @@ import * as log from './log.ts'
 import { dataDir } from './platform.ts'
 
 /*
- * The JSON files of the app data folder (accounts.json, settings.json, …), each read and written by the module it belongs
- * to. A file is parsed once and kept until it changes: by `writeData`, or on disk, which its size, time and inode tell.
- * What is read is frozen, as it is shared by every caller: change a copy and write that.
+ * Reads and writes the JSON files in the app data folder (accounts.json, settings.json, …). A parsed file is cached until
+ * `writeData` replaces it or the file changes on disk (detected by inode, size and mtime). Cached values are frozen
+ * because every caller shares them: modify a copy and write that.
  */
 
 const file = (name: string) => join(dataDir(), name)
@@ -25,9 +25,9 @@ function frozen<T>(value: T): T {
 }
 
 /**
- * A file of the app data, parsed; `fallback` when there is none yet. One that does not parse is moved aside, to
- * `<name>.broken-<time>`, so that the next write, starting from the fallback, does not take the only copy of what was in
- * it; any other failure to read it throws, rather than passing for an empty store that a write would then make so.
+ * Returns the parsed file, or `fallback` when it doesn't exist. A file that fails to parse is renamed to
+ * `<name>.broken-<time>` so the next write doesn't destroy the only copy. Any other read failure throws, because
+ * returning an empty store would let a later write overwrite real data.
  */
 export function readData(name: string, fallback: any): any {
   const path = file(name)
@@ -53,7 +53,7 @@ export function readData(name: string, fallback: any): any {
       renameSync(path, file(aside))
       log.warn('files: a file did not read, and is kept aside', { file: name, kept: aside })
     } catch (error) {
-      // Not kept aside, writing over it would lose it: better to fail than to start empty.
+      // Failing is better than starting empty: the next write would overwrite the unreadable file.
       log.error('files: a file did not read, nor could it be kept aside', { file: name, error })
       throw error
     }
@@ -61,9 +61,7 @@ export function readData(name: string, fallback: any): any {
   }
 }
 
-/**
- * Writes a file of the app data whole or not at all: to another file beside it, the user's alone, then renamed over it.
- */
+/** Writes atomically: to a temporary file (mode 0600) beside it, then renames it over the target. */
 export function writeData(name: string, value: unknown) {
   mkdirSync(dataDir(), { recursive: true })
   const path = file(name)

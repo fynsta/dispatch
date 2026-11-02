@@ -5,18 +5,15 @@ import { t } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 
-/**
- * Messages whose request for a read receipt was answered while Dispatch runs, by ID, and how: the bodies kept in memory
- * still say they ask, until fetched again.
- */
+/** Read-receipt requests answered during this run, by message ID (cached message bodies still say they ask until refetched). */
 const answered = new Map<string, 'sent' | 'refused'>()
-// Those sent without asking, so a message shown twice at once sends one.
+// Receipts sent automatically, so a message shown twice at once sends only one.
 const sentAlone = new Set<string>()
 
 /**
- * Where a message asks to know it was opened: a line saying who asks, with Send receipt and Don’t send; either way it
- * isn't asked again (see server/mail/receipts.ts). With receipts set to Always, one the server says may go without asking
- * (`auto`) is sent as it shows. Once sent, the line says so.
+ * The line shown when a message asks for a read receipt: who asks, with Send receipt and Don’t send; either answer
+ * is final (see server/mail/receipts.ts). With receipts set to Always, a request the server marks `auto` is sent
+ * as soon as it shows. Once sent, the line says so.
  */
 export function ReceiptAsk({ summary, message }: { summary: Summary; message: Message }) {
   const asks = message.asksReceipt!
@@ -76,7 +73,7 @@ export function ReceiptAsk({ summary, message }: { summary: Summary; message: Me
   )
 }
 
-/** A read receipt that came back: who opened, or deleted unopened, which of the user's messages, to find at a click. */
+/** A read receipt that came back: who opened or deleted unopened which of the user's messages, with a button to find it. */
 export function ReceiptCard({ receipt, onFind }: { receipt: Receipt; onFind?: (messageId: string) => void }) {
   const { by, disposition, original } = receipt
   const label = disposition === 'displayed' ? t('Opened') : disposition === 'deleted' ? t('Deleted unopened') : t('Received')

@@ -11,12 +11,9 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
 
-const isFeed = (t: Thread) => t.accountId === FEEDS
+const isFeed = (thread: Thread) => thread.accountId === FEEDS
 
-/**
- * Mail as files: Quick Look, printing and Save as PDF, .eml and mbox, Save all of a message's attachments, and importing
- * files of mail into the folder shown.
- */
+/** Mail as files: Quick Look, print and Save as PDF, .eml and mbox export, Save all attachments, and importing mail files into the shown folder. */
 export function useMailFiles({
   reader,
   images,
@@ -24,15 +21,15 @@ export function useMailFiles({
 }: {
   reader: RefObject<ReaderControl | null>
   images: Images
-  /** A view picked, which ends a search. */
+  /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
 }) {
   const { openThread, openConversation, latestLoad } = useList()
-  /** Loads the list again, keeping what is below its newest page. */
+  /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
   const { notify, bodies, desktop, folders, refreshFolders, setToast } = useData()
   const { view } = useView()
-  /** Whether the Mac app saves all of a message's attachments into one folder it asks for. */
+  /** Whether the app can save all attachments into one folder it asks for (desktop only). */
   const canSaveAll = desktop.saveAll
   const clearToast = () => setToast(null)
   async function quickLook(summary: Summary, index: number) {
@@ -44,9 +41,9 @@ export function useMailFiles({
   }
 
   /**
-   * ⌘P prints the conversation being read, and Save as PDF saves it, as a page of its own: every message, folded or
-   * not, or with `one` only the one N and P are on. The Mac app renders it out of sight and shows the print dialog, or
-   * makes the PDF, which is downloaded as attachments are, and so saved where the save dialog says.
+   * ⌘P prints the open conversation and Save as PDF saves it, as one document with every message (folded or not), or
+   * with `one` only the message N and P are on. The desktop app renders it out of sight, then shows the print dialog or
+   * produces a PDF that is downloaded like an attachment.
    */
   async function print(as: 'print' | 'pdf', one = false) {
     const printable = openThread && reader.current?.printable(one)
@@ -68,16 +65,16 @@ export function useMailFiles({
     }
   }
 
-  // Mail to keep, or to take to another app, is downloaded as a PDF is, and saved where the save dialog says.
+  // Downloads a file from the server like a PDF.
   function download(url: string) {
     const link = document.createElement('a')
     link.href = url
-    // Empty, it takes the name the server gives: the subject's, or the folder's.
+    // Empty: the browser uses the file name the server sends (the subject or folder name).
     link.download = ''
     link.click()
   }
 
-  /** Saves the message N and P are on as an .eml file, which every mail app opens. */
+  /** Saves the message N and P are on as an .eml file. */
   async function saveEml() {
     const [message] = reader.current?.printable(true).messages ?? []
     if (!message || message.accountId === FEEDS) return
@@ -93,18 +90,15 @@ export function useMailFiles({
     }
   }
 
-  /** Saves conversations as one mbox file: every message of the one open, from whatever folder, or of those picked. */
+  /** Saves conversations as one mbox file; the open conversation contributes all its messages, from any folder. */
   function saveMbox(list: Thread[]) {
-    const messages = list.filter((t) => !isFeed(t)).flatMap((t) => (t === openThread ? (openConversation ?? t.messages) : t.messages))
+    const messages = list.filter((thread) => !isFeed(thread)).flatMap((thread) => (thread === openThread ? (openConversation ?? thread.messages) : thread.messages))
     if (!messages.length) return
     const { url, ready } = handOver(messages, list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }))
     ready.then(() => download(url), (e) => notify((e as Error).message))
   }
 
-  /**
-   * The message whose attachments Save all saves: the one N and P are on, or else the latest of the conversation that
-   * has any, as far as the bodies fetched show.
-   */
+  /** The message Save all applies to: the one N and P are on, else the latest in the conversation with attachments (among fetched bodies). */
   function withFiles() {
     const focused = reader.current?.focused()
     const has = (m?: Summary) => Boolean(m && m.accountId !== FEEDS && bodies.ready(m)?.attachments.length)
@@ -112,9 +106,8 @@ export function useMailFiles({
   }
 
   /**
-   * Save all: every attachment of a message into one folder, as Apple Mail's Save All… does. The app asks which,
-   * Downloads to begin with, and gives a file the folder has already a number rather than writing over it. A browser
-   * downloads each one, as clicking it would.
+   * Save all: saves every attachment of a message into one folder. The desktop app asks for the folder (starting at
+   * Downloads) and numbers files that already exist instead of overwriting them. In a browser each attachment is downloaded separately.
    */
   async function saveAttachments(summary = withFiles()) {
     if (!summary) return
@@ -136,18 +129,18 @@ export function useMailFiles({
     }
   }
 
-  /** The folder shown, where mail is imported to: one account's, not All accounts' or a feed's. */
+  /** The shown folder as an import target; undefined for All accounts, feeds and role views other than the inbox. */
   function importFolder() {
     if (!view.account || view.account === FEEDS || (!view.folder && view.role && view.role !== 'inbox')) return undefined
-    // An account's view without a folder is its inbox.
+    // An account view without a folder is its inbox.
     const folder = folders[view.account]?.find((f) => (view.folder ? f.path === view.folder : f.role === 'inbox'))
     return folder && { account: view.account, folder, name: folderName(folder) }
   }
 
   /**
-   * Imports files of mail, .eml, .emlx and mbox, as other mail apps export it, into the folder shown, one file after
-   * another. Mail the folder has already is left out, so a file imported again adds only what is new. Outlook's archives,
-   * .pst and .olm, go into a folder named after the file, with their own folders in it; the one that took the most shows.
+   * Imports .eml, .emlx and mbox files into the shown folder, one file at a time. Mail already in the folder is
+   * skipped, so re-importing adds only what is new. Outlook archives (.pst, .olm) go into a new folder named after the
+   * file, keeping their own folders; the one that received the most mail is shown afterwards.
    */
   async function importFiles(files: File[]) {
     const into = importFolder()

@@ -1,13 +1,12 @@
 /*
- * The earlier messages a reply quotes below what it says, hidden behind ••• as Gmail hides them: the reader shows them
- * on asking. Only a quote at the end is hidden, after something said; a reply written between the lines of its quote,
- * or below it, shows whole, and so does a forwarded message, which is what is being sent.
+ * Hides the quoted earlier messages of a reply behind •••; the reader shows them on request. Only a trailing quote
+ * after new text is hidden. A reply written between the quote's lines or below it shows whole, as does a forwarded message.
  */
 
 import { trimQuoteDocument } from '../../../server/mail/quoting.ts'
 export { trimTextQuote } from '../../../server/mail/quoting.ts'
 
-/** HTML mail without the quote at its end, or null where it has none to hide. */
+/** The HTML without its trailing quote, or null when there is no quote to hide. */
 export function trimQuote(html: string, subject = ''): string | null {
   if (!/gmail_quote|appendonsend|divRplyFwdMsg|moz-cite-prefix|yahoo_quoted|type=["']?cite|border-top\s*:/i.test(html))
     return null

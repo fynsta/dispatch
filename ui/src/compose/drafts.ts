@@ -4,30 +4,30 @@ import { formatPerson, type Account, type Draft, type Identity, type Message, ty
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
 
-/** `list` answers the mailing list a message came through, at its List-Post address. */
+/** `list` replies to the mailing list's List-Post address. */
 export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'
 
-/** A signature below what is written, after the line that marks it as one. */
+/** A signature block: the `-- ` delimiter line followed by the signature. */
 export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n-- \n${signature.trim()}` : '')
 
-/** Puts the signature of the account a draft is now from in place of the one before, if the draft still has it. */
+/** Replaces the old signature with the new one after the draft's sender changes, if the draft still contains the old one. */
 export function swapSignature(text: string, before?: string, after?: string) {
-  const old = signatureBlock(before)
-  // Nothing written yet takes the new one, though the one before had none.
+  const oldBlock = signatureBlock(before)
+  // An empty draft gets the new signature even if the old one had none.
   if (!text.trim()) return signatureBlock(after)
-  // A reply or forward with nothing written above what it quotes takes the new one there, as it would have had it.
-  if (!old) return text.startsWith('\n\n') ? signatureBlock(after) + text : text
-  // The new one goes in as it is: a replacement string would read a $ in it.
-  return text.includes(old) ? text.replace(old, () => signatureBlock(after)) : text
+  // A reply or forward with nothing written above the quote gets the new signature there.
+  if (!oldBlock) return text.startsWith('\n\n') ? signatureBlock(after) + text : text
+  // The replacer function keeps a `$` in the signature from being read as a replacement pattern.
+  return text.includes(oldBlock) ? text.replace(oldBlock, () => signatureBlock(after)) : text
 }
 
-/** The signature of the identity a draft goes from, or, without one of its own, its account's. */
+/** The signature of the identity a draft is sent from, falling back to the account's. */
 export const signatureOf = (signatures: Record<string, string>, accountId: string, from?: string) =>
   (from && signatures[`${accountId} ${from}`]?.trim()) || signatures[accountId]
 
 /**
- * The identity to answer `message` from, by address: the one it was from, if it is the user's, or else the first it was
- * addressed to. Undefined for the account's own address, or when it went to none of them, as through a list.
+ * The identity's address to answer `message` from: the sender if it is one of the user's identities, else the first
+ * identity among the recipients. Undefined for the account's own address, or when no identity was addressed (e.g. via a list).
  */
 export function identityFor(message: Message, account: Account, identities: Identity[]) {
   const people = [message.from, ...message.to, ...message.cc]
@@ -35,7 +35,7 @@ export function identityFor(message: Message, account: Account, identities: Iden
   return found && found.email !== account.email.toLowerCase() ? found.email : undefined
 }
 
-/** A recipient cut after its <address> where more follows with no comma, as in Jonas <j@example.com> Anna <a@example.com>: one each. */
+/** Splits a recipient part after an `<address>` that is followed by more text without a comma: "Jonas <j@x.com> Anna <a@x.com>". */
 function afterAddress(part: string): string[] {
   let quoted = false
   for (let i = 0; i < part.length; i++) {
@@ -46,10 +46,7 @@ function afterAddress(part: string): string[] {
   return [part]
 }
 
-/**
- * The recipients in a To, Cc or Bcc line, as typed: split at commas and semicolons, but not those in quotes, nor one in a
- * name before its <address>, as in Weber, Jonas <jonas@example.com>.
- */
+/** The recipients of a To, Cc or Bcc line, split at commas and semicolons outside quotes and outside a "Weber, Jonas <…>" name. */
 export function recipients(line: string) {
   const parts = (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
   const found: string[] = []
@@ -64,28 +61,28 @@ export function recipients(line: string) {
 /** The addresses in a To, Cc or Bcc line, in lower case. */
 export const addressesIn = (line: string) => recipients(line).map(addressIn)
 
-/** An address nobody reads, as noreply@github.com or do-not-reply@shop.example (as `NO_REPLY` in server/contacts/together.ts). */
+/** Whether an address is a no-reply one (noreply@github.com, do-not-reply@shop.example); same rule as `NO_REPLY` in server/contacts/together.ts. */
 export const takesNoReplies = (address: string) => /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i.test(address)
 
-/** An address alone, or a name and its <address>. */
+/** Whether an entry is a bare address or a name with an <address>. */
 export const isRecipient = (entry: string) => isAddress(addressIn(entry))
 
 const TITLE = /^(?:dr|prof|mag|dipl|ing|med|herr|frau|mr|mrs|ms|mx|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
 
-/** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
+/** The first recipient's first name, from their display name or else their address, for a snippet's {first_name}. */
 export function firstName(to: string) {
   const first = recipients(to)[0] ?? ''
   const named = first.match(/^"?([^"<]+?)"?\s*</)?.[1]
-  // "Weber, Jonas" is written surname first.
+  // "Weber, Jonas" has the surname first.
   const name = named ? (named.split(',')[1] ?? named) : first.split('@')[0].split(/[._-]/)[0]
-  // Titles before a name are no first name: "Dr. Anna Müller" is Anna.
+  // Skip titles: "Dr. Anna Müller" gives Anna.
   const words = name.trim().split(/\s+/)
   while (words.length > 1 && TITLE.test(words[0])) words.shift()
   const word = words[0] ?? ''
   return word && word[0].toUpperCase() + word.slice(1)
 }
 
-/** `text` with each {first_name} in it the first name of the first recipient in `to`, as it is. */
+/** `text` with each {first_name} replaced by the first name of the first recipient in `to`. */
 export const withFirstName = (text: string, to: string) => text.replace(/\{first_name\}/g, () => firstName(to))
 
 export const blankDraft =(accountId: string, signature?: string): Draft => ({
@@ -99,43 +96,40 @@ export const blankDraft =(accountId: string, signature?: string): Draft => ({
 })
 
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
-// What mail apps put before the subject of a reply or a forward, in English, German and a few others, which another is not put before.
+// Subject prefixes mail apps use for replies and forwards (English, German and a few others); a subject already starting with one isn't prefixed again.
 const PREFIXES = { 'Re:': 'Re|AW|Antw|Antwort|SV|R', 'Fwd:': 'Fwd|Fw|WG|TR' }
 const prefixed = (prefix: keyof typeof PREFIXES, subject: string) =>
   new RegExp(`^\\s*(?:${PREFIXES[prefix]})\\s*(?:\\[\\d+\\])?\\s*:`, 'i').test(subject) ? subject : `${prefix} ${subject}`
 const when = (message: Message) => new Date(message.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
-/** What is inside a message's <body>, without the <head> whose styles would reach beyond the quote. */
+/** A message's <body> contents without <head> (its styles would leak outside the quote) or scripts. */
 const bodyOf = (html: string) => (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')).replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, '')
 const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 
-/** What a reply or forward quotes: the original's HTML, where it is formatted mail, and its text. */
+/** The quoted original of a reply or forward: its text, and its HTML if it is formatted mail. */
 type Original = { html?: string; text: string }
 
 /**
- * The original below `text`: formatted mail as its HTML, after the lines that introduce it, which keeps its formatting;
- * plain text in the text itself, as Markdown that reads as it was written, where `quote` marks each of its lines.
+ * Appends the original below `text` after the intro lines. Formatted mail goes in as HTML (keeping its formatting);
+ * plain text goes into the text as Markdown, with each line prefixed by `>` when `quote` is set.
  */
 function withOriginal(text: string, intro: string[], original: Original, quote: boolean) {
   if (original.html) {
     return { text, quote: `<p>${intro.map(escape).join('<br>')}</p>${quote ? `<blockquote type="cite" style="${QUOTE_STYLE}">${original.html}</blockquote>` : original.html}` }
   }
-  // As it was written: a line that starts 2. or #, or a word between stars, is no list, heading or italics in a reply.
+  // Escape Markdown so a line starting with "2." or "#", or a word in stars, isn't rendered as a list, heading or italics.
   const plain = plainAsMarkdown(original.text)
   const lines = quote ? plain.split('\n').map((line) => `> ${line}`).join('\n') : `\n${plain}`
   return { text: `${text}\n\n${plainAsMarkdown(intro.join('\n'))}\n${lines}` }
 }
 
-/** Text as HTML that keeps its lines. */
+/** Plain text as HTML that preserves line breaks. */
 const asHtml = (text: string) => `<div style="white-space:pre-wrap">${escape(text)}</div>`
 
-/**
- * What of `message` is quoted: all of it, or only `part`, the text chosen in it, which in formatted mail keeps its lines
- * as HTML rather than taking the formatting of the page it was chosen on.
- */
+/** The quoted content: all of `message`, or only the selected `part`, which in formatted mail becomes line-preserving HTML. */
 const originalOf = (message: Message, part?: string): Original =>
   part ? { text: part, ...(message.html && { html: asHtml(part) }) } : { text: message.text, ...(message.html && { html: bodyOf(message.html) }) }
 
-/** The lines above a forwarded message: who it was from and to, when, and its subject. In the language shown, as Mail writes them in the user's. */
+/** The header lines above a forwarded message (From, Date, Subject, To), in the UI language. */
 const forwardedHeader = (message: Message) => [
   t('From: {from}', { from: formatPerson(message.from) }),
   t('Date: {date}', { date: when(message) }),
@@ -144,12 +138,12 @@ const forwardedHeader = (message: Message) => [
 ]
 
 /**
- * A reply, reply to all or forward of `message`, from the identity `from` if given, the signature above what it quotes:
- * the whole message, or only `part` of its text, as chosen in it; `addresses` are the account's others, which a reply
- * to all copies no more than the account's own.
- * What answers or passes on encrypted mail starts encrypted, where the account can encrypt, so its text doesn't go out readable.
- * `group` is the group address it came through, which a reply to the list goes to where no list takes replies; `members`
- * are those known to be in a group address it went to, whom Reply all leaves out, as the group reaches them.
+ * A reply, reply to all or forward of `message`, with the signature above the quote. Quotes all of the message or
+ * only the selected `part`. `from` is the identity to send from.
+ * `addresses` are the account's other addresses; Reply all leaves them out like the account's own.
+ * Replies to or forwards of encrypted mail start encrypted when the account can encrypt, so the text doesn't go out readable.
+ * `group` is the group address the message came through; a list reply goes there when no list takes replies.
+ * `members` are known members of a group address it went to; Reply all leaves them out since the group reaches them.
  */
 export function replyDraft(
   kind: ReplyKind,
@@ -163,7 +157,7 @@ export function replyDraft(
 ): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
-    // Plain text goes as HTML that keeps its lines too, so that the composer shows it below what is written, as it does formatted mail.
+    // Plain text is also turned into line-preserving HTML so the composer shows it below the text like formatted mail.
     const original = originalOf(message, part)
     return {
       ...draft,
@@ -175,7 +169,7 @@ export function replyDraft(
   }
   const mine = new Set([account.email, from, ...addresses].filter((a): a is string => !!a).map((a) => a.toLowerCase()))
   const own = (p: Person) => mine.has(p.address?.toLowerCase() ?? '')
-  // Answering your own message writes again to the people it went to.
+  // Replying to your own message goes to its original recipients.
   const sender =
     kind === 'list' && message.list?.post
       ? [{ name: message.list.name, address: message.list.post }]
@@ -186,7 +180,7 @@ export function replyDraft(
           : message.replyTo.length
             ? message.replyTo
             : [message.from]
-  // Everyone else, each once, as the first of their lines names them, but for those a group it goes to reaches.
+  // Everyone else, deduplicated by address, except members of a group address that already reaches them.
   const seen = new Set(sender.map((p) => p.address?.toLowerCase()))
   const inGroup = (p: Person) => Boolean(p.address && members?.has(p.address.toLowerCase()))
   const others = [...message.to, ...message.cc].filter((p) => p.address && !own(p) && !inGroup(p) && !seen.has(p.address?.toLowerCase()) && seen.add(p.address?.toLowerCase()))
@@ -203,13 +197,13 @@ export function replyDraft(
 }
 
 /**
- * Whom `message` was between, for the questions before its reply goes: the sender is whom Reply goes to, or its From
- * where that is the list, and none where the list sends as itself. A reply to the list was asked for; any other may
- * reach it where the list takes replies.
+ * Who `message` was between, for the nudges shown before the reply goes. `sender` is who a plain Reply goes to
+ * (the From address if that is the list; empty if the list sends as itself). A list reply targets the list on purpose;
+ * any other reply may reach it where the list takes replies.
  */
 function answeringOf(kind: ReplyKind, message: Message, own: (p: Person) => boolean): NonNullable<Draft['answering']> {
   const lower = (people: Person[]) => [...new Set(people.map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))]
-  // A list that takes replies sets Reply-To to itself; one set to the author is theirs.
+  // A list that takes replies sets Reply-To to itself; a Reply-To that is the author's address is the author's own.
   const author = message.from.address?.toLowerCase()
   const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === message.list?.post?.toLowerCase()) : []
   const onList = (p: Person) => listed.includes(p.address?.toLowerCase() ?? '')
@@ -223,8 +217,8 @@ function answeringOf(kind: ReplyKind, message: Message, own: (p: Person) => bool
 }
 
 /**
- * A forward of a whole conversation, `messages` oldest first, each below its own header, as Gmail forwards one. Formatted
- * as HTML if any of them is, with the plain ones keeping their lines. Encrypted, as a forward of one is, where any was.
+ * A forward of a whole conversation: `messages` oldest first, each below its own header. HTML if any message is
+ * formatted (plain ones keep their lines); encrypted if any was and the account can encrypt.
  */
 export function forwardAllDraft(messages: Message[], account: Account, signature?: string, from?: string): Draft {
   const newest = messages.at(-1)!
@@ -232,13 +226,13 @@ export function forwardAllDraft(messages: Message[], account: Account, signature
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(encrypted && { encrypt: true }) }
   const intro = [t('---------- Forwarded conversation ----------'), t('Subject: {subject}', { subject: newest.subject })]
   const formatted = messages.some((m) => m.html)
-  const each = messages.map((m) => {
+  const blocks = messages.map((m) => {
     const header = forwardedHeader(m)
     return formatted
       ? `<p>${header.map(escape).join('<br>')}</p>${m.html ? bodyOf(m.html) : asHtml(m.text)}`
       : `${header.join('\n')}\n\n${m.text}`
   })
-  const original = formatted ? { text: '', html: each.join('<hr>') } : { text: each.join('\n\n') }
+  const original = formatted ? { text: '', html: blocks.join('<hr>') } : { text: blocks.join('\n\n') }
   return {
     ...draft,
     subject: prefixed('Fwd:', newest.subject),
@@ -248,7 +242,7 @@ export function forwardAllDraft(messages: Message[], account: Account, signature
   }
 }
 
-/** A reply, reply to all or forward of `message` (or only `part` of its text) from the identity it went to, with that identity's signature. */
+/** `replyDraft` from the identity the message was addressed to (or the shared mailbox), with that identity's signature. */
 export function replyAs(
   kind: ReplyKind,
   message: Message,
@@ -259,7 +253,7 @@ export function replyAs(
   groups: { group?: Person; members?: Set<string> } = {},
   sharedBy?: string,
 ) {
-  // Mail in a folder another mailbox shares is answered as that mailbox, unless it was sent to one of the user's others.
+  // Mail in a shared folder is answered as the sharing mailbox, unless it was sent to one of the user's identities.
   const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === sharedBy?.toLowerCase())?.email
   return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, identities.map((i) => i.email), groups)
 }

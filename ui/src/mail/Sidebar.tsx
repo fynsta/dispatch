@@ -11,15 +11,15 @@ import { shown, useKey } from '../keys'
 import { mac } from '../platform'
 
 /**
- * An account's folder; without a folder, the inbox of one account or, without an account, of all of them, or with `role`
- * every account's folder with that role, such as all their Sent.
+ * A list of mail: an account's folder; without `folder`, one account's inbox (or all accounts' inbox without
+ * `account`); with `role` and no account, every account's folder with that role (all Sent, say). `split` selects one
+ * of an inbox's splits.
  */
-/** A list of mail: an account's, a folder of one, or of all of them with `role`; in an inbox, one of its splits. */
 export type View = { account?: string; folder?: string; role?: string; split?: string }
 
-/** The folders All accounts has, in this order, of the roles any account has a folder for: the inbox always. */
+/** The roles shown under All accounts, in order, for roles any account has a folder for; the inbox is always shown. */
 export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
-/** All accounts' key among the folded-away accounts. */
+/** All accounts' key in the list of collapsed accounts. */
 export const ALL_ACCOUNTS = 'all-accounts'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -35,21 +35,21 @@ const ICONS: Record<string, LucideIcon> = {
   trash: Trash2,
   history: MessagesSquare,
 }
-// Until an account's folders are listed, its inbox is there to go to.
+// Placeholder shown until an account's folders are loaded.
 const INBOX_ONLY: Folder[] = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]
 
-/** What is being dragged: an account, or a folder among the others in the same one. */
+/** What is dragged: an account, or a folder among its siblings in the same account. */
 type Drag = { account: string; folder?: string; parent?: string | null }
-/** Where it would go: before or after an account, or a folder. */
+/** The drop position: before or after an account or folder. */
 type Drop = Drag & { after: boolean }
 
-// An account goes among the accounts; a folder among those beside it, in the same folder of the same account.
+// An account can only be dropped among accounts; a folder only among its siblings (same parent, same account).
 const fits = (drag: Drag, to: Drag) =>
   drag.folder === undefined ? to.folder === undefined : to.folder !== undefined && drag.account === to.account && drag.parent === to.parent
 
 const same = (a: Drag, b: Drag) => a.account === b.account && a.folder === b.folder
 
-// Below the middle of what the pointer is over, what is dragged goes after it.
+// Dropping in the lower half of the hovered row puts the dragged item after it.
 const isAfter = (e: DragEvent<HTMLElement>) => {
   const box = e.currentTarget.getBoundingClientRect()
   return e.clientY > box.top + box.height / 2
@@ -59,49 +59,46 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
-  /** How many drafts each account has, by account ID, counted beside Drafts. */
+  /** Draft count per account ID, shown beside Drafts. */
   drafts?: Record<string, number>
-  /** What is unread in each folder others share, by account ID and folder path, counted beside it. */
+  /** Unread count per shared folder (account ID, then folder path), shown beside the folder. */
   sharedUnread?: Record<string, Record<string, number>>
-  /** The accounts whose servers can't be reached, and those with something done offline still waiting to be done. */
+  /** IDs of accounts whose servers can't be reached (`offline`) and of accounts with queued offline actions (`waiting`). */
   offline: string[]
   waiting: string[]
-  /** Lists what waits for an account, to call it off, or tries it again. */
+  /** Lists the account's queued actions, to cancel them or retry. */
   onOffline: (accountId: string) => void
   view: View
-  /** Whether All accounts shows, above the accounts: with more than one, unless Settings → Appearance says not. */
+  /** Whether All accounts shows above the accounts: with several accounts, unless Settings → Appearance hides it. */
   together: boolean
-  /** The accounts whose folders are folded away. */
+  /** IDs of accounts whose folders are collapsed. */
   collapsed: string[]
-  /** The order folders were dragged into, by account ID. */
+  /** User-defined folder order (folder paths) per account ID. */
   folderOrder: Record<string, string[]>
   onView: (view: View) => void
   onCollapse: (accountId: string) => void
   onOrderAccounts: (ids: string[]) => void
   onOrderFolders: (accountId: string, paths: string[]) => void
   onSettings: (accountId: string) => void
-  /** What a right-click on an account's folder, or with no path on the account, offers. */
+  /** Commands for the right-click menu of an account's folder (or of the account when there is no path). */
   folderMenu?: (accountId: string, path?: string) => Command[]
   onAdd: () => void
-  /** The accounts' settings, from the sidebar's foot. */
+  /** Opens the accounts' settings, from the sidebar's foot. */
   onManage: () => void
   onHide: () => void
-  /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
+  /** Drop support for conversations dragged from the list: whether a folder accepts them, and the drop handler. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
-  /**
-   * In the app, what opens a row in a new window, which a right-click offers and a ⌘-click does; undefined for a row
-   * that can't be.
-   */
+  /** In the app: returns the action that opens a row in a new window (right-click menu or ⌘-click); undefined for rows that can't. */
   newWindow?: (to: View) => (() => void) | undefined
-  /** The splits of an inbox to list under it, where Settings → Searches shows them in the sidebar, with what is unread in each. */
+  /** The splits to list under an inbox (when Settings → Searches shows them in the sidebar), with their unread counts. */
   splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
-  /** What is unread in an inbox's own list once splits take theirs out of it; undefined for an inbox nothing splits. */
+  /** Unread count of an inbox's own list once splits take theirs out of it; undefined for an inbox with no splits. */
   inboxUnread?: (inbox: View) => number | undefined
 }
 
 /**
- * Mail's sidebar, the accounts as in Outlook: All accounts, their inboxes and other folders together, then each account
- * with its folders, both in the order they are dragged into; at its foot, adding an account and the accounts' settings.
+ * The mail sidebar, laid out like Outlook's: All accounts (inboxes and other folders together), then each account
+ * with its folders, both in user-dragged order; the foot has Add account and Manage accounts.
  */
 export function Sidebar({
   accounts,
@@ -132,7 +129,7 @@ export function Sidebar({
 }: Props) {
   const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  /** A row's right-click menu: what folderMenu has for an account or folder, and opening it in a new window. */
+  /** Opens a row's right-click menu: `folderMenu`'s commands for the account or folder plus Open in a new window. */
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
     const items = [
@@ -144,7 +141,7 @@ export function Sidebar({
     e.stopPropagation()
     setMenu({ x: e.clientX, y: e.clientY, items })
   }
-  // Shown from state, but read from the ref: the events of a drag can come before it renders again.
+  // Rendered from state but read from the ref: drag events can arrive before the next render.
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragging = useRef<Drag | null>(null)
   const [drop, setDrop] = useState<Drop | null>(null)
@@ -161,7 +158,7 @@ export function Sidebar({
     setDrag(what)
   }
   const listed = (a: Account) => sidebarFolders(folders[a.id] ?? INBOX_ONLY, folderOrder[a.id])
-  /** Where an account, or a folder beside the one dragged, takes it. */
+  /** Drop handlers for an account, or a folder beside the dragged one, that reorder it. */
   const target = (to: Drag) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!dragging.current || !fits(dragging.current, to)) return
@@ -185,8 +182,8 @@ export function Sidebar({
       end()
     },
   })
-  // Over what it doesn't go among, or out of the sidebar, the line goes and the pointer says no, so a drop there isn't
-  // taken for one that moves it.
+  // Over anything the item can't be dropped among, or outside the sidebar, the drop line disappears and the pointer
+  // shows "not allowed", so a drop there isn't mistaken for a move.
   const nowhere = {
     onDragOver: (e: DragEvent<HTMLElement>) => {
       setInto(null)
@@ -199,7 +196,7 @@ export function Sidebar({
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) (setDrop(null), setInto(null))
     },
   }
-  // The folder conversations from the list would be dropped into, lit up.
+  // The folder that dragged conversations would be dropped into, highlighted.
   const [into, setInto] = useState<View | null>(null)
   const takes = (to: View) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
@@ -221,19 +218,19 @@ export function Sidebar({
     [base, drop && same(drop, at) && (drop.after ? 'drop-after' : 'drop-before'), drag && same(drag, at) && 'dragged'].filter(Boolean).join(' ')
 
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
-  // With one account, the inbox of all of them is its inbox.
+  // With one account, All accounts' inbox is that account's inbox.
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
-  // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
-  /** A ⌘-click, which opens the row in a new window where it can be: whether it did. */
+  /** Opens the row in a new window on ⌘-click (Ctrl off the Mac) where possible; returns whether it did. */
   const opensWindow = (e: MouseEvent, to: View) => {
     const opening = (mac ? e.metaKey : e.ctrlKey) && newWindow?.(to)
     if (opening) opening()
     return Boolean(opening)
   }
-  // `own`: a folder of the user's own, not one the server keeps such as Inbox, which can be renamed and colored.
+  // A row's icon is a lucide icon or a custom element (such as a feed's site icon).
+  // `own`: a folder of the user's own rather than one the server keeps (Inbox, say); it can be renamed and colored.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string, own?: boolean) => {
     const on = to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
-    // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
+    // Only while conversations are dragged over it; with nothing dragged, an All accounts row (no account) would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [own && 'own', lit && 'drop-into'].filter(Boolean).join(' ')
     const reorder = dragged && target(dragged)
@@ -261,7 +258,7 @@ export function Sidebar({
     )
   }
 
-  // An inbox, counting what its own list has once splits take theirs, and the splits under it where they show here.
+  // An inbox row counting only its own list's unread mail (after splits take theirs), with its splits under it where shown.
   const inbox = (to: View, count: number, title?: string, dragged?: Drag) => {
     const row = item(to, roleName('inbox'), Inbox, inboxUnread?.(to) ?? count, 0, title, dragged)
     const under = splits?.(to) ?? []
@@ -334,7 +331,7 @@ export function Sidebar({
               {listed(a).map(({ folder: f, depth, parent }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, dragged)
-                  // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
+                  // Gmail's own folders are labels: shown with a tag in the label's color under their own heading.
                   const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path) && !f.shared
                   const row = item(
                     { account: a.id, folder: f.path },
@@ -350,7 +347,7 @@ export function Sidebar({
                   )
                   const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !folder.shared && !GMAIL_OWN.test(folder.path))
                   if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
-                  // Folders others share with the user, under a heading of their own.
+                  // Folders shared with the user go under their own heading.
                   if (f.shared && !all[i - 1]?.folder.shared) return [<div key="shared" className="sidebar-heading">{t('Shared')}</div>, row]
                   return row
                 })}
@@ -362,16 +359,13 @@ export function Sidebar({
   )
 }
 
-/** On hover over a folder another user shares: whose it is, and that it can only be read, if it can only be read. */
+/** Tooltip for a folder another user shares: the owner, plus "Read only" if the user can't move mail out of it. */
 function sharedTitle(f: Folder) {
   const whose = f.shared?.owner ? t('Shared by {owner}', { owner: f.shared.owner }) : t('Public folder')
   return mayIn(f, 'move') ? whose : `${whose} · ${t('Read only')}`
 }
 
-/**
- * By an account whose server can't be reached, or that is still doing what was done offline, with on hover what that
- * means. Clicking it lists what waits, to call off, and tries again.
- */
+/** Indicator beside an account whose server is unreachable or that is still catching up on offline actions; its tooltip explains which. Clicking lists the queued actions to cancel or retry. */
 function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
   const title = offline ? t('Offline: Dispatch can’t reach this account’s server. What you do waits until it can.') : t('Catching up on what you did offline.')
   return (
@@ -381,7 +375,7 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
   )
 }
 
-/** The account's initial on its color: its label's, else its domain's, which tells a person's accounts apart better than their name. */
+/** The account's initial on its color: from its label, else its domain (which tells one person's accounts apart better than their name). */
 export function AccountBadge({ account, large }: { account: Account; large?: boolean }) {
   const letter = (account.label || account.email.split('@')[1] || account.email).trim()[0]?.toUpperCase()
   return (

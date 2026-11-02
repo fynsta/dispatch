@@ -1,17 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { shown } from '../keys'
 
-/** How long the pointer rests on a control before its tip shows; the browser's own waits about a second. */
+/** Hover time before a tip shows (the browser's own takes about a second). */
 const DELAY = 300
-/** Moving on to the next control this soon after a tip closes shows its tip at once. */
+/** Within this time after a tip closes, the next control's tip shows at once. */
 const WARM = 400
 
 type Tip = { text: string; keys?: string; box: DOMRect }
 
 /**
- * Shows every `title` in the app as a quick tip of its own instead of the browser's slow one: "Done  E"
- * becomes "Done" and the key. The hovered element lends its title to the tip and gets it back once the
- * pointer leaves, so the markup React wrote is as it was whenever nothing is hovered.
+ * Replaces the browser's slow `title` tooltip with a fast one; a title of "Done  E" (two spaces) shows "Done" and the
+ * key. The hovered element's title is removed while the tip is up and restored when the pointer leaves.
  */
 export function Tooltip() {
   const [tip, setTip] = useState<Tip | null>(null)
@@ -23,7 +22,7 @@ export function Tooltip() {
     let shown = false
     let closed = 0
     let timer = 0
-    // React may set the title again while it is lent out, as when a star button turns into unstar.
+    // React can set the title again while it is removed (e.g. a star button turning into unstar).
     const watch = new MutationObserver(() => {
       borrow()
       if (shown) show()
@@ -91,7 +90,7 @@ export function Tooltip() {
     }
   }, [])
 
-  // Below the control and centred on it; above it where there is no room below; always inside the window.
+  // Below the control, centred; above it when there is no room below; always inside the window.
   useLayoutEffect(() => {
     const el = ref.current
     if (!tip || !el) return

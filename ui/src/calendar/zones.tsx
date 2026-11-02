@@ -3,20 +3,20 @@ import type { Settings, Whereabouts } from '../api'
 import { phrase, t } from '../i18n'
 import { hereZone } from './calendar'
 
-/** The zones the user has set: the week's second one, and the one picked for each person, by lowercased address. */
+/** The user's zone settings: the week view's second zone, and the zone picked per person (keyed by lowercased address). */
 type Zones = { gutter: string | null; picked: Record<string, string>; pick: (address: string, zone: string | null) => void }
 
 const ZonesContext = createContext<Zones>({ gutter: null, picked: {}, pick: () => {} })
 
 export const useZones = () => useContext(ZonesContext)
 
-/** The week's second zone, where one is set and it isn't this Mac's. */
+/** The week's second zone, if set and different from the local zone. */
 export function useGutterZone() {
   const { gutter } = useZones()
   return gutter && gutter !== hereZone() ? gutter : null
 }
 
-/** Where someone is: the zone picked for them, else where Dispatch guessed they are (`guessed`), else nowhere known. */
+/** A person's location: the picked zone, else Dispatch's guess (`guessed`), else null. */
 export const placed = (picked: Record<string, string>, address: string, guessed?: Whereabouts | null): Whereabouts | null => {
   const zone = picked[address.toLowerCase()]
   return zone ? { zone, by: 'you' } : (guessed ?? null)
@@ -28,10 +28,10 @@ const WHY: Record<Whereabouts['by'], string> = {
   meetings: phrase('By the meetings they organize'),
   mail: phrase('By when their mail was sent'),
 }
-/** What says someone is where they are, as their time's tooltip gives it. */
+/** The reason for a person's location, for the time tooltip. */
 export const whyThere = (where: Whereabouts) => t(WHY[where.by])
 
-/** Gives the calendar's views, the editor, a proposed time and the person panel the zones in `settings`, and saves a person's. */
+/** Provides the zones in `settings` to the calendar views, editor, proposed times and person panel, and saves a person's pick. */
 export function ZonesProvider({ settings, onSave, children }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; children: ReactNode }) {
   const value = useMemo<Zones>(
     () => ({

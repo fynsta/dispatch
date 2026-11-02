@@ -6,8 +6,8 @@ import { useData } from './data'
 import { useScreen } from './screen'
 
 /**
- * Booking time, once Dispatch has a server people book through (see AVAILABILITY.md); nothing of it shows before.
- * `bookable` is the state while booking is available; `shareRequest` counts ⌘K → Share availability, for the composer.
+ * Booking state and commands; nothing shows until Dispatch has a server people book through (see AVAILABILITY.md).
+ * `bookable` is the state while booking is available; `shareRequest` counts ⌘K → Share availability for the composer.
  */
 export function useBooking() {
   const { notify } = useData()
@@ -31,7 +31,7 @@ export function useBooking() {
       .catch((e) => notify(e.message))
   }
 
-  /** ⌘K → Booking links: the open links made from messages, whom they went to and until when, each to close. */
+  /** ⌘K → Booking links: lists the open links made from messages (recipients, expiry) so each can be closed. */
   async function showBookingLinks() {
     let links: BookingLink[]
     try {
@@ -56,7 +56,7 @@ export function useBooking() {
     })
   }
 
-  /** ⌘K's booking commands, while booking is available; Share availability while a message is being written. */
+  /** ⌘K booking commands while booking is available; Share availability only while composing. */
   const bookingCommands = (composing: boolean): Command[] =>
     bookable
       ? [

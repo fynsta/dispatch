@@ -8,8 +8,8 @@ type Component = import('./ical.ts').Component
 const placeless = (zone: string) => zone === 'UTC' || zone.startsWith('Etc/')
 
 /**
- * Who organizes an event and the zone its start is given in, with when it starts: as the organizer's calendar set it, so
- * most likely where they are. Null where it names no organizer, or no zone of a place the system knows (Outlook's too).
+ * The organizer's address, the IANA zone of the event's DTSTART (most likely where the organizer is) and its start in ms.
+ * Null without an organizer or without a known place zone (Outlook's zone names are mapped too).
  */
 export function organizerZone(event: Component, zones: Component[] = []) {
   const organizer = first(event, 'ORGANIZER')?.value.replace(/^mailto:/i, '').toLowerCase()
@@ -20,8 +20,8 @@ export function organizerZone(event: Component, zones: Component[] = []) {
 }
 
 /**
- * The zone each of `addresses` seems to be in by the events they organize in the calendars' copy, by lowercased address:
- * their latest event's, with when it starts. Those who organize none in a zone of a place are left out.
+ * Guesses where each of `addresses` is from the zone of the latest event they organize in the local calendar copy,
+ * keyed by lowercased address, with that event's start. Addresses without such an event are left out.
  */
 export function organizersZones(addresses: string[]): Record<string, { zone: string; at: number }> {
   const latest: Record<string, { zone: string; at: number }> = {}

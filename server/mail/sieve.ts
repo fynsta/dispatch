@@ -7,27 +7,26 @@ import { isDown, unreachable } from '../reach.ts'
 import { t } from '../words.ts'
 
 /*
- * ManageSieve (RFC 5804), through which hosts that filter mail with Sieve, as Dovecot's do, take scripts of filters and
- * auto-replies. It listens on the IMAP host, on port 4190, and takes the account's IMAP login. A connection is opened for
- * each change and closed after it.
+ * ManageSieve (RFC 5804): how hosts that filter with Sieve (e.g. Dovecot) accept filter and auto-reply scripts. It runs
+ * on the IMAP host at port 4190 and accepts the account's IMAP login. A connection is opened per change and closed after.
  */
 
 const PORT = 4190
 const TIMEOUT = 10_000
-const RETRY = 3600_000 // how long a host without ManageSieve is taken to have none
-const FRESH = 10 * 60_000 // how long what a host with it can do is kept
+const RETRY = 3600_000 // how long a host without ManageSieve is assumed to have none
+const FRESH = 10 * 60_000 // how long a host's reported capabilities are cached
 
 export type SieveAccount = import('./imap.ts').MailAccount & { sieve?: import('../api/accounts.js').Server }
 export type Socket = import('node:net').Socket
 
 const probes: Map<string, { extensions: string[] | null; at: number }> = new Map() // account id → { extensions: string[] | null, at }
 
-/** Where the account's host takes Sieve scripts, if it does: { host, port }, or the IMAP host on 4190. */
+/** Where the account's host accepts Sieve scripts: { host, port } (the IMAP host on 4190). */
 const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.imap as import('../api/accounts.js').Server).host, port: PORT }
 
 /**
- * Whether the account's host takes Sieve scripts; a password account's host only, as Google and Microsoft have APIs of
- * their own. Asked once an hour at most: { extensions } of Sieve it knows, or null.
+ * Probes whether the account's host accepts Sieve scripts (password accounts only; Google and Microsoft have their own
+ * APIs). Asked at most once an hour. Returns { extensions } (the Sieve extensions supported) or null.
  */
 export async function available(account: SieveAccount): Promise<{ extensions: string[] } | null> {
   if (account.kind !== 'password') return null
@@ -38,7 +37,7 @@ export async function available(account: SieveAccount): Promise<{ extensions: st
     probes.set(account.id, { extensions, at: Date.now() })
     return { extensions }
   } catch (error) {
-    // While the account can't be reached at all, its host isn't one without Sieve: asked later, it may well have it.
+    // If the host is unreachable we learn nothing about Sieve support, so don't cache a "no".
     if (isDown(account.id) && unreachable(error)) throw error
     probes.set(account.id, { extensions: null, at: Date.now() })
     log.info('sieve: the host takes no Sieve scripts', { account: account.id, host: serverOf(account).host, error })
@@ -46,7 +45,7 @@ export async function available(account: SieveAccount): Promise<{ extensions: st
   }
 }
 
-/** Forgets what was found of the account's host, as when it is added again. */
+/** Clears the cached probe result for the account (e.g. when it is re-added). */
 export const forget = (accountId: string) => probes.delete(accountId)
 
 /** The scripts on the server: [{ name, active }]. */
@@ -56,8 +55,8 @@ export const scripts = (account: SieveAccount) => session(account, (s) => s.list
 export const script = (account: SieveAccount, name: string) => session(account, (s) => s.get(name))
 
 /**
- * Saves a script and makes it the active one; the server checks it first and refuses it with its errors.
- * `build(active)` makes the text from the name of the script active before, if another one is.
+ * Saves a script and activates it; the server validates it first and refuses with its errors. `build(active)` produces
+ * the text from the name of the previously active script, if any.
  */
 export const putActive = (account: SieveAccount, name: string, build: (active: string | null) => string) =>
   session(account, async (s) => {
@@ -75,7 +74,7 @@ async function session<T>(account: SieveAccount, work: (s: Session) => Promise<T
   }
 }
 
-/** One connection: the commands it sends one at a time, and the responses it reads. */
+/** One ManageSieve connection: sends commands one at a time and reads their responses. */
 class Session {
   account: SieveAccount
   buffer: Buffer
@@ -88,7 +87,7 @@ class Session {
     const { host, port } = serverOf(account)
     const s = new Session(account, await connected(tcp({ host, port })))
     let capabilities = await s.response()
-    // Any host but this Mac must upgrade to TLS before the password goes.
+    // Any host other than the local machine must upgrade to TLS before the password is sent.
     if (!isLocal(host)) {
       if (!capabilities.lines.some(([name]) => name.toUpperCase() === 'STARTTLS')) throw new Error(t('{host} offers no TLS for Sieve.', { host }))
       await s.command('STARTTLS')
@@ -123,7 +122,7 @@ class Session {
     socket.on('close', () => (this.failed ??= new Error(t('The Sieve server closed the connection.')), this.waiting?.()))
   }
 
-  /** The next whole response: the lines before it and how it ends, OK, NO or BYE, with its text. */
+  /** The next complete response: the lines before it, how it ends (OK, NO or BYE) and its text. */
   async response() {
     for (;;) {
       const parsed = parseResponse(this.buffer)
@@ -137,9 +136,7 @@ class Session {
     }
   }
 
-  /**
-   * Sends a command and its literal, if any; fails with what the server says if it refuses.
-   */
+  /** Sends a command with its optional literal; throws the server's message if it refuses. */
   async command(line: string, literal?: string) {
     this.socket.write(literal === undefined ? `${line}\r\n` : `${line} {${Buffer.byteLength(literal)}+}\r\n${literal}\r\n`)
     const answer = await this.response()
@@ -173,12 +170,12 @@ function connected<S extends Socket>(socket: S, event = 'connect'): Promise<S> {
   })
 }
 
-/** A string as ManageSieve quotes it. */
+/** Quotes a string for ManageSieve. */
 const quote = (text: string) => `"${text.replace(/[\\"]/g, '\\$&')}"`
 
 /**
- * A response at the start of `buffer`, once all of it is there: lines of strings and atoms, the last of which is OK, NO or BYE,
- * with its response code, if any, and text. Literals ({n} and n bytes) are strings too. Returns null for an incomplete one.
+ * Parses a response from the start of `buffer` once it is complete: lines of strings and atoms ending in OK, NO or BYE,
+ * with the optional response code and text. Literals ({n} followed by n bytes) count as strings. Null if incomplete.
  */
 export function parseResponse(buffer: Buffer) {
   const lines: string[][] = []
@@ -194,7 +191,7 @@ export function parseResponse(buffer: Buffer) {
       }
       if (buffer[at] === 0x0d) return null
       if (buffer[at] === 0x22) {
-        // A quoted string, with \\ and \" escaped.
+        // A quoted string; `\\` and `\"` are escapes.
         let text = ''
         let i = at + 1
         for (; i < buffer.length && buffer[i] !== 0x22; i++) {
@@ -222,7 +219,7 @@ export function parseResponse(buffer: Buffer) {
     }
     const status = words[0]?.toUpperCase()
     if (['OK', 'NO', 'BYE'].includes(status)) {
-      // The text is the last string; a response code in parentheses may come before it, as (NONEXISTENT).
+      // The text is the last string; a parenthesized response code such as (NONEXISTENT) may precede it.
       const last = words.at(-1) ?? ''
       const text = words.length > 1 && !last.startsWith('(') ? last : ''
       const code = words[1]?.startsWith('(') ? words[1].replace(/^\(|\)$/g, '').toUpperCase() : null

@@ -6,9 +6,8 @@ import { ariaKey, shown } from '../keys'
 import type { Command } from './Palette'
 
 /**
- * A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. With
- * `withKeys`, an item's key, where it has one, shows at its end, as a Mac's menus show them; else `keys` may be what the
- * palette shows beside it, such as a search. A line comes between one group's items and the next's.
+ * Context menu at the pointer: ↑ ↓ move, ↵ picks, Esc or a click outside closes. `withKeys` shows each item's key at its
+ * end; otherwise `keys` is only what the palette would show. A separator divides groups.
  */
 export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: number; y: number; items: Command[]; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -18,7 +17,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
       if (menu) fadeAway(menu)
     }
   }, [])
-  // Callers pass a new onClose each time they draw, which must not take focus back to the first item.
+  // Callers pass a new onClose every render; a ref keeps the effect below from re-running and refocusing the first item.
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -36,26 +35,26 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
   }
-  // Where one item can be on, every item keeps the tick's room, so their names line up.
+  // If any item is checkable, all reserve room for the tick so names line up.
   const ticks = items.some((item) => item.checked !== undefined)
   const left = Math.min(x, window.innerWidth - 260)
   const top = Math.max(0, Math.min(y, window.innerHeight - items.length * 32 - 24))
-  // On the page itself, so no ancestor's transform or animation moves it away from the pointer.
+  // Portalled to body so no ancestor's transform or animation displaces it from the pointer.
   return createPortal(
     <div
       ref={ref}
       className="context-menu"
       role="menu"
-      // Events of a portal still reach the components it was opened from, whose rows a click in the menu must not press.
+      // React portal events bubble to the opener's ancestors, whose row handlers must not fire on a menu click.
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())}
-      // It grows out of the pointer, wherever the window's edge put the menu.
+      // The open animation grows from the pointer even when the menu was shifted to fit the window.
       style={{ left, top, transformOrigin: `${x - left}px ${y - top}px` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
         else if (e.key === 'ArrowDown') step(1)
         else if (e.key === 'ArrowUp') step(-1)
-        // Other keys are the menu's, not the app's shortcuts; ↵ presses the focused item.
+        // Other keys never reach the app's shortcuts; ↵ is left to the focused button.
         else return e.stopPropagation()
         e.preventDefault()
         e.stopPropagation()
@@ -83,10 +82,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
   )
 }
 
-/**
- * A closed menu fades where it was, as a Mac's do, the item picked still lit: a copy of it that nothing can reach, gone
- * when it has faded. Not where motion is to be reduced, or where nothing says (the tests).
- */
+/** Fades out a non-interactive copy of the closed menu, the picked item still lit. Skipped unless the browser reports no reduced-motion preference (so also in tests). */
 function fadeAway(menu: HTMLElement) {
   if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
   const ghost = menu.cloneNode(true) as HTMLElement

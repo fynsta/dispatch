@@ -28,11 +28,11 @@ import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 
 /**
- * What App hands the builders of the window (`appCommands`, `appOverlays`, `appLayout`): its hooks' results, each as the
- * hook gave it, and what App works out of them itself. A builder takes what it needs of it.
+ * Everything App passes to `appCommands`, `appOverlays` and `appLayout`: its hooks' results as returned, plus values
+ * App derives itself. Each builder picks what it needs.
  */
 export type AppScope = {
-  // What the hooks and helpers of App's parts give.
+  // Results of the hooks and helpers.
   data: ReturnType<typeof useData>
   screen: ReturnType<typeof useScreen>
   looking: ReturnType<typeof useView>
@@ -51,8 +51,8 @@ export type AppScope = {
   booking: ReturnType<typeof useBooking>
   feedOps: ReturnType<typeof feedActions>
   folderOps: ReturnType<typeof folderActions>
-  // What App works out itself.
-  // The accounts, once listed: App shows nothing before.
+  // Derived by App.
+  // Accounts once loaded; App renders nothing before.
   accounts: Account[]
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined
@@ -72,7 +72,7 @@ export type AppScope = {
   fresh: { label: string; key: string; icon: JSX.Element; run: () => void }
   inContacts: boolean
   inFeeds: boolean
-  /** The section shown, and those turned on, in the rail's order. */
+  /** The section shown, and all enabled sections in rail order. */
   section: SectionId
   sections: Section[]
   isFeed: (t: Thread) => boolean

@@ -1,30 +1,27 @@
 import { parseHTML } from 'linkedom'
 
 /*
- * The schema.org items senders hide in their HTML for Gmail to read, as JSON-LD or as microdata: a FlightReservation
- * (flights.js), a LodgingReservation (hotels.js), a TrainReservation (trains.js), a table, a ticket or an
- * appointment (reservations.js). Microdata is given as JSON-LD would give it, so that both read alike.
+ * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: FlightReservation
+ * (flights.ts), LodgingReservation (hotels.ts), TrainReservation (trains.ts), and table, ticket or appointment
+ * reservations (reservations.ts). Microdata is converted to the JSON-LD shape so both read alike.
  */
 
-/** A schema.org item as the sender wrote it, its properties by name.
- */
+/** A schema.org item as the sender wrote it, properties by name. */
 export type Item = Record<string, any>
 
-/**
- * The items of a type `type` matches ('FlightReservation', with or without 'schema.org/' before it) in `html`.
- */
+/** The items in `html` whose @type matches `type` ('FlightReservation', with or without a 'schema.org/' prefix). */
 export function itemsOf(html: string, type: string) {
-  const is = new RegExp(`^(?:https?:\\/\\/)?(?:schema\\.org\\/)?${type}$`, 'i')
+  const isType = new RegExp(`^(?:https?:\\/\\/)?(?:schema\\.org\\/)?${type}$`, 'i')
   const { document } = parseHTML(html)
   const found: Item[] = []
   const visit = (item: any) => {
     if (Array.isArray(item)) return item.forEach(visit)
     if (!item || typeof item !== 'object') return
-    if ([item['@type']].flat().some((t) => is.test(String(t)))) found.push(item)
+    if ([item['@type']].flat().some((t) => isType.test(String(t)))) found.push(item)
     else for (const value of Object.values(item)) if (value && typeof value === 'object') visit(value)
   }
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-    // Booking.com's has line breaks inside its strings, which JSON doesn't allow; Airbnb's is escaped as HTML ("&quot;").
+    // Booking.com's JSON-LD has raw line breaks inside strings, which JSON forbids; Airbnb's is HTML-escaped ("&quot;").
     const text = script.textContent
     const unescaped = text.replace(/&(quot|amp|lt|gt|apos|#39);/g, (_, e: 'quot' | 'amp' | 'lt' | 'gt' | 'apos' | '#39') => ({ quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", '#39': "'" })[e])
     for (const json of [text, text.replace(/[\u0000-\u001f]+/g, ' '), unescaped.replace(/[\u0000-\u001f]+/g, ' ')]) {
@@ -32,7 +29,7 @@ export function itemsOf(html: string, type: string) {
         visit(JSON.parse(json))
         break
       } catch {
-        // Markup that isn't JSON says nothing.
+        // Not valid JSON in this form; try the next variant.
       }
     }
   }
@@ -43,17 +40,17 @@ export function itemsOf(html: string, type: string) {
   return found
 }
 
-/** A property's value, the first where it has several. */
+/** A property's value; the first when it has several. */
 export const first = (value: any) => (Array.isArray(value) ? value[0] : value)
 
 /**
- * A time as the clock where it happens gives it, '2026-04-03T10:40', or its day alone, '2026-04-03'; null for one that is
- * no date. An offset after it is dropped, as the clock it gives is that place's already.
+ * A time as the local clock where it happens, '2026-04-03T10:40', or a date alone, '2026-04-03'; null when it isn't a
+ * date. A trailing UTC offset is dropped, because the clock reading is already that place's.
  */
 export function wall(value: unknown): string | null {
-  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)
-  if (!m) return null
-  const [, y, mo, d, h, mi] = m
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)
+  if (!match) return null
+  const [, y, mo, d, h, mi] = match
   const day = new Date(Date.UTC(+y, +mo - 1, +d))
   if (day.getUTCMonth() !== +mo - 1 || day.getUTCDate() !== +d) return null
   if (h == null) return `${y}-${mo}-${d}`
@@ -61,8 +58,8 @@ export function wall(value: unknown): string | null {
 }
 
 /**
- * A PostalAddress in one line, as a letter would give it: "Los Angeles, CA 90301" where it has a region, else
- * "8001 Zürich". The address as given where it is a line already.
+ * A PostalAddress as one line: "Los Angeles, CA 90301" when it has a region, else "8001 Zürich". Returned unchanged
+ * when it is already a string.
  */
 export function addressOf(address: any) {
   if (!address || typeof address !== 'object') return address
@@ -80,8 +77,8 @@ export function addressOf(address: any) {
 }
 
 /**
- * A microdata item as JSON-LD would give it: its type, and each property within it but not within an item inside it, as
- * the item, or the value its element gives (content, datetime, href, or its text).
+ * A microdata item in JSON-LD form: its type and each of its own properties (not those of nested items), valued as a
+ * nested item or as its element's content, datetime, href or text.
  */
 function itemOf(element: Element): Item {
   const item: Item = { '@type': (element.getAttribute('itemtype') ?? '').trim() }

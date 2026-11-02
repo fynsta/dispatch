@@ -27,10 +27,9 @@ import type { Asking, Offer, Queued, Typing } from './Composer'
 import type { Writing } from './useWriteWithAi'
 
 
-/** A snippet's or template's name, as the line offering it shows it. */
 const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
 
-/** A button below the message, its icon alone; resting on it shows `tip`, or its name, with its key. Short of room, it goes into the ⋯. */
+/** An icon-only button below the message; its tooltip is `tip` (default: the label) plus the shortcut. Moves into the ⋯ menu when space runs out. */
 function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode; label: string; tip?: string; keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button className="icon action spills" aria-label={label} title={titled(tip, keys && shown(keys))} {...button}>
@@ -39,7 +38,7 @@ function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode
   )
 }
 
-/** What the composer shows: its head, the fields, the text, the files, the notices before it goes, and its buttons. */
+/** Renders the composer: head, fields, text, attachments, notices, and the button row. */
 export function composerLayout(scope: ComposerLayoutScope) {
   const {
     noReply, removeNoReply, windowed, dropping, filesOver, onKeyDown, draft, onPopOut, popOut, close, senders, senderKey, setSender,
@@ -57,7 +56,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding
   } = scope
 
-  /** What the composer says of what it asks about other than the recipients, and what it offers to put it right. */
+  /** The ask bar's content for pre-send questions other than recipients, with the buttons that fix them. */
   const askedAbout = (about: Asking['about']): { label: string; icon: ReactNode; text: ReactNode; children?: ReactNode } =>
     about === 'refused'
       ? { label: t('Sending was refused'), icon: <ShieldOff size={15} />, text: t('Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.', { address: refused?.email ?? '' }) }
@@ -150,7 +149,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
                   {s.name ? `${s.name} <${s.email}>` : s.email}
                 </option>
               ))}
-              {/* A draft from an address no longer listed keeps it until another is picked. */}
+              {/* Keeps a draft's from address that is no longer a sender until another is picked. */}
               {draft.from && !senders.some((s) => s.account.id === draft.accountId && s.email === draft.from) && (
                 <option value={senderKey(draft.accountId, draft.from)}>{draft.from}</option>
               )}
@@ -241,7 +240,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             onBlur={() => setTyping(null)}
             onMouseDown={(e, area) => {
               if (placed.current) return
-              // The first click lands above the signature too, wherever in the body it was.
+              // The first click focuses at the top (above the signature), wherever in the body it landed.
               e.preventDefault()
               area.focus()
             }}
@@ -634,7 +633,7 @@ export type ComposerLayoutScope = {
   ai: boolean
   setShowQuote: React.Dispatch<React.SetStateAction<boolean>>
   showQuote: boolean
-  /** A forward's mail as it shows, open, in place of the quote behind its button. */
+  /** The forwarded mail's HTML, shown open instead of the collapsed quote. */
   forwarded: string | null
   dark: ReturnType<typeof useDarkScheme>
   offered: Offer[]
@@ -681,7 +680,7 @@ export type ComposerLayoutScope = {
   removeLargest: () => void
   backTo: (where: 'body' | 'subject' | 'files') => void
   anyway: () => void
-  /** Does what the nudge asked offers; undefined where it offers nothing. */
+  /** Applies the current nudge's fix; undefined when it has none. */
   fixNudge?: () => void
   afterword: { words: number; start: number; end: number; } | null
   tidy: (done?: { start: number; end: number; } | null) => void

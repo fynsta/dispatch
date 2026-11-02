@@ -10,12 +10,10 @@ import { draftOf } from './events.ts'
 const ownerOfCalendar = (id: string) =>
   listAccounts().find((a: import('../accounts/accounts.ts').Account) => a.id === calendars.list().find((c) => c.id === id)?.source) ?? null
 
-/**
- * Booking time with the user, on a server of their own (booking.ts): what it reads and writes of the calendars.
- */
+/** Connects the booking server (booking.ts) to the calendars: busy times, event creation and removal, notices, owner mail. */
 export function startBooking({ broadcast }: { broadcast: import('../events.js').Broadcast }) {
   booking.start({
-    // Settings → Booking's Busy in keeps only what differs from this: a calendar shown counts, a hidden one doesn't.
+    // Default for Settings → Booking's "Busy in": visible calendars count, hidden ones don't. Settings stores only overrides.
     counting: (busy) =>
       calendars
         .list()
@@ -30,8 +28,8 @@ export function startBooking({ broadcast }: { broadcast: import('../events.js').
       for (const id of ids) await calendars.fetchNow(id)
       return ids.every(calendars.fetched)
     },
-    // Booked once its server has made the event, whose UID the booking keeps; the invitation goes from the queue, which
-    // tells the Mac if it couldn't.
+    // Booked once the server has created the event; the booking stores its UID. The queue sends the invitation and
+    // notifies the app if that fails.
     create: async (calendar, draft) => {
       const { uid } = await (await calendars.create(calendar, draftOf(draft))).done
       return { uid }
@@ -42,7 +40,7 @@ export function startBooking({ broadcast }: { broadcast: import('../events.js').
       if (occurrence) await (await calendars.remove(occurrence.id, { untold })).done
     },
     notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
-    // A booking stands whether or not its mail goes; the Mac's news has said so already.
+    // The booking stands even if this mail fails; the notice above has already told the user.
     mailOwner: async (calendar, { subject, text, replyTo }) => {
       const owner = ownerOfCalendar(calendar)
       if (!owner) return
@@ -55,18 +53,16 @@ export function startBooking({ broadcast }: { broadcast: import('../events.js').
   })
 }
 
-/**
- * A page's handler, given Express's request and response, which have no types of their own.
- */
+/** A page handler; Express's request and response are left untyped. */
 export type Page = (req: any, res: any, next: () => void) => unknown
 
 /**
- * The booking pages (booking.ts, bookpage.js), the only ones without the token, on a server of its own alone: people
- * outside see the free times of a link that is open, book one, and cancel what they booked. Nothing else.
+ * The public booking pages (booking.ts, bookpage.ts), the only routes served without the token, and only on the
+ * booking server: visitors see a link's free times, book one and cancel their booking. Nothing else.
  */
 export function bookingPages(app: { set(name: string, value: unknown): void; use(path: string, page: Page): void; get(path: string, page: Page): void; post(path: string, ...pages: Page[]): void }, { trustProxy }: { trustProxy?: unknown }) {
-  // Behind a reverse proxy at `trustProxy` (addresses, subnets or Express's names for them), who asks is who the proxy
-  // says; the limits go by that. Without one, X-Forwarded-For is anyone's to write, so who asks is who connects.
+  // Behind a reverse proxy at `trustProxy` (addresses, subnets or Express's names for them), the client IP is the one
+  // the proxy reports, and rate limits use it. Without one, X-Forwarded-For is forgeable, so the connecting IP is used.
   if (trustProxy) app.set('trust proxy', trustProxy)
   const lang = (req: any) => languageOf(req.get('accept-language'))
   const form = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 })
@@ -97,7 +93,7 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
       res.status(error.refused ? 404 : 503).send(cancelPage({ lang: lang(req), booking: null }))
     }
   })
-  // The free times alone, start and end, as JSON.
+  // Free times as JSON ({ start, end }).
   app.get('/book/:link/times', (req, res) => {
     const about = booking.about(req.params.link)
     if (!about) return res.status(404).json({ error: 'This link is closed.' })
@@ -119,10 +115,10 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
   }
   app.get('/book/:link', (req, res) => showLink(req, res))
   app.post('/book/:link', form, async (req, res) => {
-    // Only a form is read: any other kind of body leaves none, which is a form with nothing in it.
+    // Only form bodies are parsed; any other body leaves req.body unset, which counts as an empty form.
     const body = req.body ?? {}
     const given = { ...body, guests: [].concat(body.guests ?? []).filter(Boolean) }
-    // Asked first, as a link for one message closes once booked.
+    // Looked up before booking, because a single-use link closes once booked.
     const about = booking.about(req.params.link)
     try {
       const made = await booking.book(req.params.link, given)

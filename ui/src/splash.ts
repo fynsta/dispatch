@@ -1,17 +1,17 @@
 /**
- * The splash is drawn by index.html, so it shows from the window's first frame, before this code has loaded. It leaves
- * once the app has something to show, though not before its own intro has played out, so a quick start does not cut it short.
+ * index.html draws the splash so it shows from the window's first frame, before this code loads. It leaves once the app
+ * has something to show, but not before its intro animation finishes.
  */
 
-// However long the first page of mail takes, the app shows by then, with a spinner of its own.
+// Upper bound on how long the splash stays: after this the app shows with its own spinner, however slow the first mail page is.
 export const LONGEST = 3000
 
 let hiding: Promise<void> | undefined
 
-/** Once those of the element's animations that end have ended, or were cut short; the waiting light runs on for ever. */
+/** Resolves when the element's finite animations have finished or been cancelled; infinite ones (the waiting light) are ignored. */
 function played(element: Element, subtree = false) {
-  const finite = (element.getAnimations?.({ subtree }) ?? []).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
-  return Promise.allSettled(finite.map((a) => a.finished))
+  const finite = (element.getAnimations?.({ subtree }) ?? []).filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+  return Promise.allSettled(finite.map((animation) => animation.finished))
 }
 
 async function leave() {
@@ -23,7 +23,7 @@ async function leave() {
   splash.remove()
 }
 
-/** Takes the splash away, the app showing through it as it fades; later calls wait on the first. */
+/** Fades the splash out and removes it; later calls return the same promise. */
 export function hideSplash() {
   hiding ??= leave()
   return hiding

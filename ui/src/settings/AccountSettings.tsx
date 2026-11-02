@@ -8,14 +8,14 @@ import { t } from '../i18n'
 import { AccountBadge } from '../mail/Sidebar'
 
 type Fields = { label: string; name: string; color: number; signature: string }
-/** What changed, for the account and for its signature. */
+/** Changed account fields, and the new signature if it changed. */
 export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' | 'color'>>; signature?: string }
 
 const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /**
- * A Microsoft account's shared mailboxes, each an account of its own that opens through this one, and a field to add one
- * by its address. Where Microsoft hasn't allowed shared mailboxes yet, it offers to sign in again for them, then adds it.
+ * A Microsoft account's shared mailboxes (each an account of its own, opened through this one) and a field to add one
+ * by address. If Microsoft hasn't granted the shared-mailbox permission yet, offers to sign in again, then adds it.
  */
 function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Account; accounts: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
   const [address, setAddress] = useState('')
@@ -86,9 +86,9 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
 }
 
 /**
- * What Dispatch calls an account and its color, the name its mail is sent with, its signature, and for Google and
- * Microsoft, what they allow it, and its S/MIME certificate; for a Microsoft account, its shared mailboxes.
- * Saved as the page closes, however it closes; `onSave` hears only what changed.
+ * Settings page for one account: display name and color, sender name, signature, the permissions Google or Microsoft
+ * granted it, and for a Microsoft account its shared mailboxes. Saved when the page unmounts; `onSave` receives only
+ * what changed.
  */
 export function AccountSettings({
   account,
@@ -107,9 +107,9 @@ export function AccountSettings({
   /** Opens the account's auto-reply or filters, which are kept with its mail. */
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
-  /** The accounts changed, as when a shared mailbox was added. */
+  /** Called after the account list changed, such as a shared mailbox being added. */
   onChanged?: () => void
-  /** Opens another account's settings, as a shared mailbox's from its account's. */
+  /** Opens another account's settings, such as a shared mailbox from its parent account. */
   onOpen?: (id: string) => void
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
@@ -207,7 +207,7 @@ export function AccountSettings({
               {t('Filters…')}
             </button>
           </div>
-          {/* What Microsoft lets no app but its own change in a shared mailbox, and where it can be changed. */}
+          {/* Microsoft allows only its own apps to change these in a shared mailbox. */}
           {account.via && (
             <p className="muted small hint">
               {t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}

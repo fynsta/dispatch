@@ -1,11 +1,11 @@
 import type { Profile } from './pictures.ts'
 
-// Addresses nobody reads, as GitHub's rubocop@noreply.github.com: no one's other address worth showing.
+// No-reply addresses such as rubocop@noreply.github.com, which aren't worth showing as a person's other address.
 export const NO_REPLY = /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i
 
 /**
- * The saved contacts' addresses, those of one person together: a contact's addresses are one person's, and two contacts
- * that share an address are one person too. Never the user's own.
+ * Groups saved contacts' addresses by person: a contact's addresses belong together, and contacts sharing an address are
+ * one person. Excludes the user's own and no-reply addresses.
  */
 export function together(saved: Map<string, Profile>, own: Set<string | undefined> = new Set()) {
   const groupOf = new Map<string, string[]>()

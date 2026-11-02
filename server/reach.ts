@@ -1,44 +1,38 @@
 /*
- * Which accounts' servers cannot be reached: no network, or the host not answering. The mail, calendar, task and contact
- * servers' clients mark an account so when a connection fails that way and clear it when one succeeds; outbox.js and
- * queue.js keep what the user does meanwhile. A refused
- * password or sign-in is not this: trying again later would not help.
+ * Tracks which accounts' servers are unreachable (no network, or the host not answering). The mail, calendar, task and
+ * contact clients mark an account down when a connection fails that way and clear it on success; outbox.js and queue.js
+ * hold the user's changes meanwhile. A rejected password or sign-in is not unreachability: retrying wouldn't help.
  */
 
 import { t } from './words.ts'
 
-// What Node, ImapFlow and Nodemailer call a connection that never came, or broke.
+// Error codes that Node, ImapFlow, Nodemailer and fetch use for a connection that failed or dropped.
 const CODES = new Set(
   ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN', 'EPIPE', 'ECONNABORTED']
-    // ImapFlow's, Nodemailer's, and fetch's.
+    // ImapFlow, Nodemailer and fetch.
     .concat(['NoConnection', 'ETIMEOUT', 'CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT', 'ECONNECTION', 'EDNS', 'ESOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']),
 )
 
-/** An error as servers' clients throw it, with what they add. */
+/** The fields the mail, DAV and HTTP clients add to the errors they throw. */
 type Failure = { code?: string; errors?: unknown[]; cause?: unknown; message?: string; name?: string; serverResponseCode?: string; responseText?: string }
 
-/**
- * Whether `error` says the server could not be reached, rather than that it refused.
- */
+/** Whether `error` means the server could not be reached, as opposed to refusing. */
 export function unreachable(error: unknown): boolean {
   if (!error) return false
   const e = (error as Failure)
   if (CODES.has(e.code ?? '')) return true
-  // A connection refused on every address the host has comes as an AggregateError; fetch puts the cause under `cause`.
+  // A connection refused on every address of a host is an AggregateError; fetch puts the cause under `cause`.
   if (e.errors?.length) return e.errors.every(unreachable)
   if (e.cause && e.cause !== error) return unreachable(e.cause)
   return /^(Connection not available|Socket closed unexpectedly|Unexpected close|fetch failed)/i.test(e.message ?? '')
 }
 
-/** For a fetch's `.catch`: throws that `host` could not be reached, or took too long, keeping why for `unreachable`. */
+/** For a fetch's `.catch`: throws "could not reach" or "took too long", keeping the original as `cause` for `unreachable`. */
 export const notReached = (host: string) => (error: Error) => {
   throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Could not reach {host}.', { host }), { cause: error })
 }
 
-/**
- * Whether `error` says the server could not do it just now, though it answered: too many connections open, a passing
- * problem. Asked again a little later it would do it, unlike what it refuses.
- */
+/** Whether `error` means the server answered but couldn't do it just now (e.g. too many connections); a retry later would succeed, unlike a refusal. */
 export function passing(error: unknown) {
   if (!error || unreachable(error)) return false
   const e = (error as Failure)
@@ -49,36 +43,28 @@ export function passing(error: unknown) {
 const down: Set<string> = new Set() // account ids
 const listeners: Set<(accountId: string, up: boolean) => void> = new Set()
 
-/** Whether the account's server could not be reached the last time Dispatch tried. */
+/** Whether the account's server was unreachable at the last attempt. */
 export const isDown = (accountId: string) => down.has(accountId)
 
-/** The accounts whose servers cannot be reached now. */
+/** The accounts currently unreachable. */
 export const downList = () => [...down]
 
-/**
- * Hears `(accountId, up)` whenever an account goes offline or comes back.
- */
+/** Calls `listener(accountId, up)` whenever an account goes offline or comes back. */
 export function onChange(listener: (accountId: string, up: boolean) => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-/**
- * Marks the account unreachable.
- */
 export function wentDown(accountId: string) {
   if (down.has(accountId)) return
   down.add(accountId)
-  listeners.forEach((l) => l(accountId, false))
+  listeners.forEach((listener) => listener(accountId, false))
 }
 
-/**
- * Marks the account reachable again.
- */
 export function cameBack(accountId: string) {
   if (!down.delete(accountId)) return
-  listeners.forEach((l) => l(accountId, true))
+  listeners.forEach((listener) => listener(accountId, true))
 }
 
-/** For tests: forgets which accounts were down. */
+/** For tests: clears the down accounts. */
 export const reset = () => down.clear()

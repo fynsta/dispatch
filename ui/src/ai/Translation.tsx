@@ -3,12 +3,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { apiStream, type Summary } from '../api'
 import { languageName, readingLanguage, t } from '../i18n'
 
-// Translations made while Dispatch is open, by message and language, so showing one again asks nothing.
+// In-memory cache keyed by message and language, so showing a translation again makes no request.
 const translations = new Map<string, string>()
 
 /**
- * ⌘K → Translate this message: its text, without what it quotes, in the language the user reads, in place of the message
- * as it came, with Show original above it. `children` shows the text, as the message's own plain text shows.
+ * ⌘K → Translate this message: replaces the message body (without quoted text) with its translation into the reading
+ * language, under a Show original link. `children` renders the translated text.
  */
 export function Translation({ summary, onOriginal, children }: { summary: Summary; onOriginal: () => void; children: (text: string) => ReactNode }) {
   const language = readingLanguage()

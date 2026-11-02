@@ -5,33 +5,30 @@ import type { View } from '../mail/Sidebar'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
 
-/**
- * What a section shows on its place in the rail: how many things there want looking at, or a dot where it is no number,
- * red where something is wrong, and what that is in words, for the tip and for VoiceOver.
- */
+/** Rail badge: `count` of items needing attention, or a `dot` when there is no number; `alert` draws it red; `label` is the tooltip and VoiceOver text. */
 export type Badge = { count?: number; dot?: boolean; alert?: boolean; label: string }
 
-/** A hint at the window's foot: what its keys do, and the shortcuts they are, by their IDs in server/keys.ts, or a key as it is pressed. */
+/** A hint in the window's key bar: a label with shortcut IDs from server/keys.ts, or a fixed key (`pressed`). */
 export type Hint = { label: string; ids?: string[]; pressed?: string }
 
 export type Section = {
   id: SectionId
   label: string
   icon: LucideIcon
-  /** The shortcut that goes to it, G and a key, which `goTo` takes by the same name. */
+  /** ID of the "go to" shortcut (G plus a key), as `goTo` names it. */
   shortcut: string
-  /** The palette's command for it in a new window; none where it has no link of its own. */
+  /** Label of the palette command that opens it in a new window; absent when it has no link of its own. */
   inWindow?: string
   hints: Hint[]
 }
 
 const hint = (label: string, ...ids: string[]): Hint => ({ label, ids })
 const pressed = (label: string, key: string): Hint => ({ label, pressed: key })
-// Every section's key bar starts with the palette and ends with the shortcuts.
+// Every key bar starts with the palette and ends with the shortcuts sheet.
 const COMMANDS = hint(phrase('Commands'), 'palette')
 const SHORTCUTS = hint(phrase('Shortcuts'), 'shortcuts')
 
-/** The parts of the window, in the rail's order: each with its own sidebar, head and keys. */
+/** All sections in rail order. */
 export const SECTIONS: Section[] = [
   {
     id: 'mail',
@@ -89,12 +86,12 @@ export const SECTIONS: Section[] = [
     icon: Rss,
     shortcut: 'feeds',
     inWindow: phrase('Feeds in a new window'),
-    // Feeds go by Mail's keys; Done marks an item read.
+    // Feeds use Mail's keys; Done marks an item read.
     hints: [COMMANDS, hint(phrase('Subscribe'), 'compose'), hint(phrase('Mark read'), 'done'), hint(phrase('Star'), 'star'), hint(phrase('Open its page'), 'browser'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
 ]
 
-/** The section shown: the calendar or Tasks, which show over the list, or else the list's own. */
+/** The section shown. The calendar and Tasks replace the list; otherwise the view's account decides. */
 export function sectionOf(calendarOpen: boolean, tasksOpen: boolean, view: View): SectionId {
   if (calendarOpen) return 'calendar'
   if (tasksOpen) return 'tasks'
@@ -103,7 +100,7 @@ export function sectionOf(calendarOpen: boolean, tasksOpen: boolean, view: View)
   return 'mail'
 }
 
-/** Where a section opens, as its link names it. */
+/** The view a section opens at, in the form `linkOf` takes. */
 export const placeOf = (id: SectionId): View | 'calendar' | 'tasks' =>
   id === 'calendar' || id === 'tasks' ? id : id === 'people' ? { account: CONTACTS } : id === 'feeds' ? { account: FEEDS } : {}
 
@@ -111,7 +108,7 @@ export const placeOf = (id: SectionId): View | 'calendar' | 'tasks' =>
 export const showsPeople = (settings: Settings) => settings.people !== false
 export const showsFeeds = (settings: Settings) => settings.feeds === true
 
-/** The sections turned on: Mail always, the others as Settings say; the calendar and Tasks once there is one to show. */
+/** Sections that are on: Mail always, People and Feeds per Settings, the calendar and Tasks once they have something to show. */
 export function sectionsOn(settings: Settings, calendar: boolean, tasks: boolean): Section[] {
   const shown: Record<SectionId, boolean> = { mail: true, calendar, tasks, people: showsPeople(settings), feeds: showsFeeds(settings) }
   return SECTIONS.filter((s) => shown[s.id])

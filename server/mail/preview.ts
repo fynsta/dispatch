@@ -1,16 +1,16 @@
-// The line the list shows under a message's subject.
+// The preview line the list shows under a message's subject.
 import { convert } from 'html-to-text'
 import { shownFirst } from './forwarded.ts'
 
-// What senders pad the hidden line with, so that a mail client does not go on with the message's own text, and put in numbers.
+// Invisible characters senders pad the hidden preheader with, so clients don't continue into the body text.
 const INVISIBLE = /[͏­​-‏⁠﻿]/g
 
 const HIDDEN = /<(div|span|p|td)\b[^>]*(?:display\s*:\s*none|class\s*=\s*["']?[^"'>]*preheader)[^>]*>([\s\S]*?)<\/\1>/gi
 
-// Newsletters' plain text often holds a tag or two their HTML left behind; an address in angle brackets is no tag.
+// Newsletters' plain text often contains stray HTML tags; `<name@host>` addresses don't match.
 const TAG = /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi
 
-// The most of the HTML read for its text: a message's styles can run to far more than the line is made of.
+// How much HTML is read for text; inline styles can be far larger than the preview needs.
 const READ_MOST = 200 * 1024
 
 const SELECTORS = [
@@ -22,17 +22,17 @@ const SELECTORS = [
 const oneLine = (text: string) => text.replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
 
 /**
- * A message's preview, as Outlook shows it: from its HTML, the line a newsletter hides at the top of it for mail
- * clients, else the first of what it shows; from its plain text where it has no HTML or nothing in it. The list's
- * summaries have only the start of the text, which in HTML-only mail is its styles; the HTML comes later. A forward's
- * is what its forwarder wrote, or the mail it passes on, without the header between them (`subject` says Outlook's is one).
+ * A message's preview: the hidden preheader of its HTML if there is one, else the first visible HTML text, else the plain
+ * text. List summaries carry only the start of the text, which in HTML-only mail is its styles, so the HTML is preferred.
+ * For a forward it is what the forwarder wrote, or the forwarded mail without the header block (`subject` tells whether
+ * Outlook made it).
  */
 export const previewOf: (text: string, html?: string, subject?: string) => string = (text, html = '', subject = ''): string =>
   (preheaderOf(html) || shownIn(html, subject) || oneLine(shownFirst(text, subject).replace(TAG, ' '))).slice(0, 240)
 
 /**
- * The first hidden element of the HTML with any text, without its padding; '' for mail without one. It opens the
- * message, so only the start is read: an element left open would have the rest searched for its end, again for each.
+ * The text of the first hidden element that has any, without padding; '' if none. The preheader opens the message, so only
+ * the start is read: an unclosed element would otherwise make each match scan the rest for its end.
  */
 export function preheaderOf(html: string) {
   for (const [, , inner] of html.slice(0, READ_MOST).matchAll(HIDDEN)) {
@@ -42,7 +42,4 @@ export function preheaderOf(html: string) {
   return ''
 }
 
-/**
- * What the HTML shows, from its start, on one line.
- */
 const shownIn: (html: string, subject: string) => string = (html, subject): string => oneLine(shownFirst(convert(html.slice(0, READ_MOST), { wordwrap: false, selectors: SELECTORS }), subject))

@@ -14,7 +14,7 @@ import { computer, mac, system } from '../platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
-/** The sections, in groups under a heading each, the first group's with none; then one group for each of the rail's sections. */
+/** The sections grouped under headings (the first group has none), one group per rail section. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
   {
     sections: [
@@ -56,8 +56,8 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
 const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
 /**
- * What the search field finds: each setting by the words it shows, in the section it is in, and `also` the words people
- * look for it by that it doesn't show. `label` is the text to scroll to in the section, as shown.
+ * The search index: each setting with its section, matched by its label and by `also` (search words the label
+ * doesn't show). `label` is also the text scrolled to in the section.
  */
 const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Language'), section: 'general', also: 'english german deutsch' },
@@ -131,16 +131,17 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
 type Entry = (typeof INDEX)[number]
 const sectionLabel = (entry: Entry) => t(SECTIONS.find((s) => s.id === entry.section)!.label)
 
-/** The settings whose words, in the language shown or in English, or what they mean (`meaning.ts`), fit each word of `query`; those named by it first. */
+/** The settings that match every word of `query` by label (translated or English) or meaning (`meaning.ts`); best matches first. */
 export function findSettings(query: string): Entry[] {
   if (!query.trim()) return []
   return rank(INDEX, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
 }
 
 /**
- * Settings, a window of sections: the sections down the side, under the search field, ↑ and ↓ going through them, and
- * the one picked, `children`, beside them, with × in the window's corner however far it scrolls. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
- * Those `hidden` don't show, as Booking without a server people can reach.
+ * The Settings window: sections listed down the side under the search field (↑/↓ move between them), the selected
+ * section's `children` beside them, and × in the corner however far it scrolls. A section saves when it closes or as
+ * it changes, so switching sections or closing loses nothing. `hidden` sections aren't shown (Booking, for example,
+ * without a server people can reach).
  */
 export function SettingsWindow({
   section,
@@ -162,7 +163,7 @@ export function SettingsWindow({
   const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
   const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !hidden.includes(s.id)) }))
 
-  /** Opens the section a result is in and shows its setting there. */
+  /** Opens the result's section and scrolls to and highlights its setting. */
   function open(entry: Entry) {
     setQuery('')
     onSection(entry.section)
@@ -176,7 +177,7 @@ export function SettingsWindow({
     }, 50)
   }
 
-  // The keys go to the sections first, unless the section opened on a field of its own.
+  // Focus the sections list so arrow keys work, unless the opened section already focused a field.
   useEffect(() => {
     if (!panel.current?.contains(document.activeElement)) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
   }, [])
@@ -186,16 +187,16 @@ export function SettingsWindow({
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    // Among the results of a search, the keys go through those, and up from the first to the field.
+    // While search results show, the arrows move through them, and up from the first result returns to the field.
     const results = [...(tabs.current?.querySelectorAll<HTMLElement>('.settings-results button') ?? [])]
     if (results.length || (e.target as Element).closest('.settings-results')) {
-      const at = results.indexOf(e.target as HTMLElement)
-      if (at + step < 0) tabs.current?.querySelector<HTMLElement>('[role="searchbox"]')?.focus()
-      else results[Math.min(at + step, results.length - 1)]?.focus()
+      const index = results.indexOf(e.target as HTMLElement)
+      if (index + step < 0) tabs.current?.querySelector<HTMLElement>('[role="searchbox"]')?.focus()
+      else results[Math.min(index + step, results.length - 1)]?.focus()
       return
     }
-    const here = sections.findIndex((s) => s.id === section)
-    const next = sections[(here + step + sections.length) % sections.length].id
+    const currentIndex = sections.findIndex((s) => s.id === section)
+    const next = sections[(currentIndex + step + sections.length) % sections.length].id
     onSection(next)
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`#settings-${next}`)?.focus())
   }
@@ -232,7 +233,7 @@ export function SettingsWindow({
               </button>
             )}
           </div>
-          {/* Only the sections are tabs: not the field above them, nor the results that take their place. */}
+          {/* Only the sections are tabs, not the search field above them or the results that replace them. */}
           <div className="settings-sections" {...(query.trim() ? { role: 'presentation' } : { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings') })}>
             {query.trim() ? (
               <div className="settings-results" role="presentation">
@@ -287,8 +288,8 @@ export function SettingsWindow({
 }
 
 /**
- * How Dispatch works for every account: mail links, opening at login, mail in Spotlight, the Dock's badge, when mail is
- * marked read and how long Undo has for a send. Saved as each changes.
+ * Settings that apply to every account: mail links, opening at login, mail in Spotlight, the unread badge, when mail is
+ * marked read and how long Undo send waits. Saved on each change.
  */
 export function GeneralSettings({
   settings,
@@ -304,24 +305,24 @@ export function GeneralSettings({
   onSave,
 }: {
   settings: Settings
-  /** Whether Dispatch opens mail links on this computer; null where it cannot, outside the app. */
+  /** Whether Dispatch handles mail links on this computer; null outside the app. */
   mailApp: 'default' | 'other' | null
-  /** Whether Dispatch opens as you log in; null where it cannot, outside the app. */
+  /** Whether Dispatch opens at login; null outside the app. */
   login: boolean | null
-  /** How Dispatch's updating of itself stands; null where it cannot, which is outside the app and on a Mac for now. */
+  /** The self-update state; null where updating isn't available (outside the app, and on a Mac for now). */
   updates: Updates | null
-  /** Whether a keyring keeps the key passwords are encrypted with; on Linux there may be none. */
+  /** Whether a keyring holds the key that passwords are encrypted with; Linux may have none. */
   keyring?: boolean
-  /** Whether mail can go into Spotlight: in the app, on a Mac. */
+  /** Whether mail can be indexed in Spotlight: in the app, on a Mac. */
   spotlight?: boolean
-  /** Whether the app has a menu bar icon or tray to list unread mail from: in the app. */
+  /** Whether the app has a menu bar icon or tray that can list unread mail: in the app. */
   menuBar?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
   onSave: (changes: Partial<Settings>) => void
 }) {
-  // The key Mark read / unread has now, which Settings → Shortcuts may have changed.
+  // The current key for Mark read / unread, which Settings → Shortcuts may have changed.
   const readKey = useKey()('read')
   return (
     <div className="general">
@@ -454,35 +455,35 @@ export function GeneralSettings({
   )
 }
 
-/** How long the text and HTML of mail are kept in the copy on this Mac, in days; 0 is all of it. */
+/** How long the text and HTML of mail stay in the local copy, in days; 0 keeps everything. */
 const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
 const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 month')], [90, phrase('3 months')], [365, phrase('12 months')]]
 
 /**
- * Advanced: what the copy of mail on this Mac keeps, which costs disk space for reading and searching mail offline; and
- * each account's S/MIME certificate and PGP key, which sign its mail and open mail encrypted to it. `onCertificate` once
- * one is added or removed, or signing with it turned on or off.
+ * Advanced: how much mail the local copy keeps (disk space in exchange for offline reading and search), settings file
+ * import/export, link safety, mail export, and each account's S/MIME certificate and PGP key. `onCertificate` runs
+ * when a certificate or key is added or removed, or signing is switched on or off.
  */
 export function AdvancedSettings({
   settings,
   accounts,
   onSave,
   canExport = false,
-  exporting: exportingFirst = false,
+  exporting: openAtExport = false,
   onCertificate,
   onImported,
 }: {
   settings: Settings
   accounts: Account[]
   onSave: (changes: Partial<Settings>) => void
-  /** Whether the app can ask for a folder to export into: in the app. */
+  /** Whether the app can ask for an export folder: in the app. */
   canExport?: boolean
-  /** Whether it opens at Export mail, as ⌘K's Export mail and backup does. */
+  /** Whether to open directly at Export mail (⌘K → Export mail and backup). */
   exporting?: boolean
   onCertificate?: () => void
   onImported?: (shown: Settings) => void
 }) {
-  const [exporting, setExporting] = useState(exportingFirst && canExport)
+  const [exporting, setExporting] = useState(openAtExport && canExport)
   if (exporting)
     return (
       <div className="advanced">
@@ -558,8 +559,8 @@ function LinkSafety({ enabled, onSave }: { enabled: boolean; onSave: (changes: P
 }
 
 /**
- * Settings as a file, to take to another Mac: exported as it is saved, and imported from one, which says what it took and
- * which accounts it names that aren't here, whose part was left out until they are added and it is imported again.
+ * Export and import of the settings as a file, for moving to another Mac. An import reports what it took and which
+ * accounts it names that aren't here; their part is skipped until they are added and the file is imported again.
  */
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
   const [busy, setBusy] = useState(false)
@@ -627,7 +628,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
   )
 }
 
-/** What to say of an update, as a line under the version. */
+/** The status line shown under the version. */
 export function updateStatus(updates: Updates): string {
   if (updates.status === 'checking') return t('Looking for a new version…')
   if (updates.status === 'downloading') return t('Downloading {version}… {percent}%', { version: updates.next ?? '', percent: updates.percent ?? 0 })
@@ -637,14 +638,14 @@ export function updateStatus(updates: Updates): string {
   return ''
 }
 
-/** Where Dispatch's icon shows unread mail. */
+/** Where each system shows the unread badge. */
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
-/** The switch for the list of unread mail from the menu bar's icon, which off the Mac is the tray's. */
+/** Label of the switch for the unread-mail popover from the menu bar icon (the tray off the Mac). */
 const MENU_BAR_PLACE = { mac: phrase('Show unread mail in the menu bar'), windows: phrase('Open unread mail from the tray'), linux: phrase('Open unread mail from the tray') }
 
 /**
- * The theme, HTML mail in the dark, the size of text, how close the list's rows are, where mail opens and whether the
- * sidebar has All accounts, which `single`, with one account, it can't. Shown and saved as each changes.
+ * Theme, dark HTML mail, text size, list density, where mail opens, conversation layout, and whether the sidebar has
+ * All accounts (unavailable when `single`, with one account). Applied and saved on each change.
  */
 export function AppearanceSettings({ appearance, single, onChange }: { appearance: Appearance; single: boolean; onChange: (appearance: Appearance) => void }) {
   const set = (change: Appearance) => onChange({ ...appearance, ...change })
@@ -728,9 +729,9 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 }
 
 /**
- * The sections beside Mail, each turned on or off as the rail shows them: off, a section leaves the rail, the palette
- * and its keys, and calendars, tasks and feeds are not fetched. Feeds are off until turned on; what they brought is
- * kept for when they are on again.
+ * Switches for the sections beside Mail. Turned off, a section leaves the rail, the palette and its keys, and its
+ * calendars, tasks or feeds are no longer fetched. Feeds start off; what they fetched is kept for when they are
+ * turned on again.
  */
 export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; onFeeds: (on: boolean) => void }) {
   return (
@@ -744,7 +745,7 @@ export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings
   )
 }
 
-/** Who is blocked, to unblock. */
+/** Lists blocked addresses with an Unblock button; renders nothing when none are blocked. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
   const blocked = Object.keys(settings.blocked ?? {}).sort()
   if (!blocked.length) return null

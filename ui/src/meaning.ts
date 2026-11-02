@@ -1,19 +1,19 @@
 /**
- * Finding something by what it means rather than by its exact name, for the palette and Settings' search: "export"
- * finds Save as .eml, "trash" Delete, "snoze" Snooze. Each word typed must match, in the order of how well:
+ * Search by meaning rather than exact name, for the palette and Settings search: "export" finds Save as .eml, "trash"
+ * finds Delete, "snoze" finds Snooze. Every typed word must match, ranked best to worst by:
  *
- * 1. a word of the name starting with it, or the name holding it;
- * 2. the group it is in, such as an account or a section;
- * 3. its meaning: a word of `also`, the words people look for it by that it doesn't show, or a word of the same group of
- *    `WORDS` (in English and German alike, so either finds it in the language shown);
+ * 1. a name word that starts with it, or a name containing it;
+ * 2. the item's group (an account, a section);
+ * 3. its meaning: a word in `also` (search words the name doesn't show), or a synonym from the same group in `WORDS`
+ *    (English and German alike, so either finds it in the language shown);
  * 4. a word of five letters or more with one letter wrong, missing, extra or swapped, in the name, group or `also`.
  *
- * A name that starts with all that is typed comes first, the name itself before a longer one.
+ * A name that starts with the whole query ranks first, and an exact name before a longer one.
  */
 
 import { fold, variants } from '../../server/fold.ts'
 
-/** Words that mean the same to someone looking for a command, in English and German. A word typed finds the others. */
+/** Synonym groups (English and German): typing one word finds the others in its group. */
 export const WORDS: string[][] = [
   ['export', 'save', 'download', 'backup', 'exportieren', 'sichern', 'speichern', 'herunterladen', 'export'],
   ['import', 'upload', 'importieren', 'hochladen'],
@@ -68,39 +68,39 @@ export const WORDS: string[][] = [
   ['encryption', 'encrypt', 'encrypted', 'verschlüsselung', 'verschlüsseln', 'verschlüsselt'],
 ]
 
-/** Lower case, without accents, as words are compared: "Löschen" is "loschen", "Straße" "strasse" (see server/fold.ts). */
+/** Lower-cases and strips accents for comparison: "Löschen" becomes "loschen", "Straße" "strasse" (see server/fold.ts). */
 export const plain = (s: string) => fold(s)
 
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 const GROUPS = WORDS.map((group) => group.map(plain))
-// A word that means something is not taken for a hidden word with a letter wrong: "print" is not "paint".
+// A known word is never fuzzy-matched against hidden words: "print" must not match "paint".
 const KNOWN = new Set(GROUPS.flat())
 
-/** The words that mean what `word` does: those of each group that has it, or a word of three letters or more it starts. */
+/** Synonyms of `word`: the other words of each group that has it (or has a word it prefixes, from three letters). */
 function matesOf(word: string): string[] {
   const named = GROUPS.filter((group) => group.some((w) => w === word || (word.length >= 3 && w.startsWith(word))))
   return [...new Set(named.flat())].filter((w) => w !== word)
 }
 
-/** Whether `a` is `b` with at most one letter wrong, missing, extra, or two swapped. */
+/** Whether `a` equals `b` with at most one letter wrong, missing or extra, or two swapped. */
 function near(a: string, b: string): boolean {
   if (a === b) return true
   if (Math.abs(a.length - b.length) > 1) return false
   let i = 0
   while (i < a.length && i < b.length && a[i] === b[i]) i++
-  const [x, y] = [a.slice(i), b.slice(i)]
-  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2))
+  const [restA, restB] = [a.slice(i), b.slice(i)]
+  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1) || (restA[0] === restB[1] && restA[1] === restB[0] && restA.slice(2) === restB.slice(2))
 }
 
-/** Whether a word typed is a word of the name with one letter off, whole or as far as it has been typed. */
+/** Returns a word of `words` that `word` is one letter off from, whole or as far as it has been typed. */
 const nearIn = (word: string, words: string[]) =>
   word.length >= 5 && words.find((w) => [w, w.slice(0, word.length - 1), w.slice(0, word.length), w.slice(0, word.length + 1)].some((part) => near(word, part)))
 
 export type Fields = { name: string; group?: string; also?: string }
 type Fit = { score: number; via?: string }
 
-/** How well one word typed fits: lower is better, null not at all; `via` is the hidden word it was found by. */
+/** Score of one typed word: lower is better, null means no match; `via` is the hidden word that matched. */
 function fit(word: string, name: string, nameWords: string[], group: string, groupWords: string[], alsoWords: string[]): Fit | null {
   if (nameWords.some((w) => w.startsWith(word))) return { score: 0 }
   if (name.includes(word)) return { score: 1 }
@@ -109,7 +109,7 @@ function fit(word: string, name: string, nameWords: string[], group: string, gro
   if (also) return { score: 3, via: also }
   const mates = matesOf(word)
   if (mates.some((m) => nameWords.includes(m) || groupWords.includes(m))) return { score: 3 }
-  // What the name says in other words fits better than what it is also looked for by: "dark" is Appearance before Search.
+  // A synonym of a name word ranks above a synonym of an `also` word: "dark" finds Appearance before Search.
   const mate = mates.find((m) => alsoWords.includes(m))
   if (mate) return { score: 3.5, via: mate }
   if (nearIn(word, nameWords) || nearIn(word, groupWords)) return { score: 4 }
@@ -119,9 +119,9 @@ function fit(word: string, name: string, nameWords: string[], group: string, gro
 
 export type Found<T> = { item: T; score: number; via?: string }
 
-/** The items every word of `query` fits, best first, each with the hidden word it was found by, if any. */
+/** The items that every word of `query` matches, best first, each with the hidden word that matched (if any). */
 export function rank<T>(items: T[], query: string, fields: (item: T) => Fields): Found<T>[] {
-  // Split where it is spaced only, so "b@example" stays whole and fits an address.
+  // Split on whitespace only, so "b@example" stays whole and can match an address.
   const typed = plain(query).split(/\s+/).filter(Boolean)
   if (!typed.length) return items.map((item) => ({ item, score: 0 }))
   const whole = typed.join(' ')
@@ -131,14 +131,14 @@ export function rank<T>(items: T[], query: string, fields: (item: T) => Fields):
     const name = plain(f.name)
     const group = plain(f.group ?? '')
     const [nameWords, groupWords, alsoWords] = [f.name, f.group ?? '', f.also ?? ''].map(wordsOf)
-    // A word typed with ae, oe or ue for ä, ö or ü fits as the other spelling does, as in the mail search.
+    // ae, oe and ue match ä, ö and ü, as in the mail search.
     const fits = typed.map((w) =>
       variants(w)
         .map((v) => fit(v, name, nameWords, group, groupWords, alsoWords))
         .reduce<Fit | null>((best, x) => (x && (!best || x.score < best.score) ? x : best), null),
     )
     if (!fits.every(Boolean)) continue
-    // A name that is what is typed comes before a longer one that starts with it.
+    // An exact name ranks before a longer name that starts with the query.
     const score = fits.reduce((sum, x) => sum + x!.score, 0) - (name.startsWith(whole) ? 10 : 0) - (name === whole ? 5 : 0)
     found.push({ item, score, via: fits.find((x) => x!.via)?.via })
   }

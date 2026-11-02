@@ -8,7 +8,7 @@ import type { Edit } from './rich'
 import type * as React from 'react'
 import type { Offer, Typing } from './Composer'
 
-/** Snippets and templates: `;` and the start of a name, at the start of a word, offers those with that name. */
+/** Snippets and templates: typing `;` and the start of a name at the start of a word offers matching ones. */
 export function composerSnippets(scope: ComposerSnippetsScope) {
   const {
     typing, snippets, templates, setTyping, setChoice, draft, setDraft, d, caret, setError, latest, setCopies,
@@ -22,7 +22,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
   }
   const offered = offersFor(typing)
 
-  /** The `;` and start of a name typed before the caret in `area`, if any. */
+  /** The `;name` being typed just before the caret in `area`, if any. */
   function typedIn(area: RichText): Typing | null {
     const at = area.selectionStart
     const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
@@ -38,17 +38,14 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
   function insert(offer: Offer, at = typing) {
     if (!at) return
     if ('template' in offer) return applyTemplate(offer.template.id, at)
-    // {first_name} waits for a recipient, if there is none yet, as a template's does.
+    // {first_name} stays unfilled until there is a recipient.
     const text = draft.to ? withFirstName(offer.snippet.text, draft.to) : offer.snippet.text
     setDraft((d) => ({ ...d, text: d.text.slice(0, at.start) + text + d.text.slice(at.end) }))
     caret.current = [at.start + text.length, at.start + text.length]
     setTyping(null)
   }
 
-  /**
-   * A template in place of the `;` typed: its text there, its files added, and its recipients and subject where the
-   * draft has none yet. {first_name} waits for a recipient, if there is none yet.
-   */
+  /** Replaces the typed `;name` with a template's text, adds its files, and fills recipients and subject if still empty. */
   async function applyTemplate(id: string, at: Typing) {
     setTyping(null)
     let template: Template
@@ -72,7 +69,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     caret.current = [at.start + text.length, at.start + text.length]
   }
 
-  /** Saves what is written as a template, without the signature, which a message from it gets as any other does. */
+  /** Saves the draft as a template, without the signature (a message made from it gets one as usual). */
   async function saveTemplate(name: string) {
     if (!onSaveTemplate || !name.trim()) return
     setNaming(null)
@@ -86,7 +83,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     }
   }
 
-  /** Makes an edit as typing would, so ⌘Z takes it back. */
+  /** Applies an edit through the editor so ⌘Z undoes it. */
   function apply(edit: Edit) {
     const area = body.current
     if (!area) return

@@ -10,41 +10,41 @@ import { useMailList } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
-/** What keys act on conversations with, which a held key doesn't repeat. */
+/** Shortcuts that act on conversations and must not auto-repeat while a key is held. */
 const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe', 'star', 'read', 'undo'])
-// How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
+// After the selection moves on its own (the selected conversation left the list), ONCE keys are ignored for this long.
 const SETTLING = 600
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
-/** The keys pressed in the window, each to its shortcut where it is pressed, and sequences such as G I. */
+/** Window-wide key handling: maps key presses (and sequences like G I) to shortcuts for the current place. */
 export function useKeyboard(scope: UseKeyboardScope) {
   const {
     sequence, calendarOpen, tasksOpen, openThread, keymap, besideList, composing, runShortcut, accounts, overlay,
     calendar, tasks, setOverlay, tasksView, cycleInbox, calendarView, personThread, people, inContacts, checked,
     setChecked, movedUnder
   } = scope
-  // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
+  // Layout effect, so the handler is replaced before paint and a key pressed as new mail appears acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (composingKey(e)) return
       const pressed = keyOf(e)
       if (!pressed) return
-      // The second key of a sequence, such as I after G, finishes it, whatever it is.
+      // The second key of a sequence (I after G) completes it, whatever it is.
       const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
       sequence.current = null
       const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : inContacts ? 'people' : 'list'
       const ctrl = asCommand(key)
-      // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) work too, after those of reading.
+      // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) also work, after the reading keys.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
       const found = keyIn(place) ?? (place === 'reading' && besideList ? keyIn('list') : undefined)
       const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
-      // With ⌘ or ⌃, the palette opens over anything, settings over anything but the composer, and the sidebar from a field too.
+      // With ⌘ or ⌃: the palette opens over anything, settings over anything but the composer, the sidebar toggles from a field too.
       if (found === 'palette' && (commanded(key) || !(composing || inField))) {
         e.preventDefault()
         runShortcut(found)
         return
       }
-      // The composer and dialogs handle their own keys.
+      // The composer and dialogs handle their own keys (also nothing to do before accounts exist).
       if (composing || !accounts?.length) return
       if (found === 'settings' && commanded(key)) {
         e.preventDefault()
@@ -55,15 +55,15 @@ export function useKeyboard(scope: UseKeyboardScope) {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
-      // ⌘S saves the search typed, from its field too.
+      // ⌘S saves the typed search, even from its field.
       if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
-      // A control the keyboard went to, rather than one clicked, takes the keys that press it or move on from it.
+      // A control focused by keyboard (not click) keeps the keys that press it or move on from it.
       const target = e.target as HTMLElement
       if (['Tab', '⇧Tab', '↵', 'Space'].includes(key) && target?.matches?.(':focus-visible') && target.closest(CONTROLS)) return
-      // Where Tab does nothing of Dispatch's, as in an open conversation or a folder, it moves the focus as anywhere else.
+      // Where Dispatch has no use for Tab (an open conversation, a folder), it moves focus as usual.
       if (key === 'Tab' || key === '⇧Tab') {
-        const took = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
-        if (took) e.preventDefault()
+        const handled = tasksOpen ? key === 'Tab' && tasksView.current?.act('task-step') : !openThread && !calendarOpen && cycleInbox(e.shiftKey ? -1 : 1)
+        if (handled) e.preventDefault()
         return
       }
       if (found === 'sequence') {
@@ -89,7 +89,7 @@ export function useKeyboard(scope: UseKeyboardScope) {
         if (key === 'Esc' ? people.actContacts('people-close') || runShortcut('back') : found && runShortcut(found)) e.preventDefault()
         return
       }
-      // In the person panel, after ⇧I, its keys come first.
+      // With the person panel open (⇧I), its keys take precedence.
       const typed = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
       if (personThread && people.personRow !== null && people.onPersonKey(typed)) {
         e.preventDefault()

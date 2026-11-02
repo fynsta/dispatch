@@ -11,25 +11,25 @@ import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
 
 type Contact = DuplicateGroup['records'][number]
-/** What went wrong merging; `accountId`, an account that hasn't allowed Dispatch to change its contacts. */
+/** A merge error; `accountId` is set when that account hasn't allowed Dispatch to change its contacts. */
 type Failure = { text: string; accountId?: string }
 
 /**
- * Merge duplicate contacts: the saved contacts that are probably one person, a group at a time. ↑ and ↓ pick the one kept,
- * Space leaves the one picked out, ↵ merges, → goes on to the next, D says they are different people. Each row says what
- * the merge does with it: copies in one account or address book are merged into one there, and those in others are kept
- * in sync. Below, the contact as the merge leaves it, and what it gains.
+ * Merge duplicate contacts: one group of saved contacts that are probably the same person at a time. ↑ and ↓ pick the
+ * one to keep, Space excludes the picked one, ↵ merges, → skips to the next group, D marks them as different people.
+ * Each row says what the merge does with it: copies in one account or address book merge into one there; copies in other
+ * accounts stay in sync. Below is the merged contact and what it gains.
  */
 export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   accounts: Account[]
-  /** Changes as the contacts do, to look again. */
+  /** Changes with the contacts, to trigger a reload. */
   version: number
-  /** Merged: who, and what takes it back. */
+  /** Called after a merge with the merged name and an ID used to undo it. */
   onMerged: (name: string, id: string) => void
   onClose: () => void
 }) {
   const [groups, setGroups] = useState<DuplicateGroup[] | null>(null)
-  // Those gone past with →, for as long as the sheet is open.
+  // Groups skipped with →, until the sheet closes.
   const [skipped, setSkipped] = useState<string[]>([])
   const [keep, setKeep] = useState<string | null>(null)
   const [left, setLeft] = useState<string[]>([])
@@ -54,7 +54,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
   const synced = plan.map((p) => p.stays).filter((r) => r !== kept)
   const asking = failure?.accountId ? accounts.find((a) => a.id === failure.accountId) : undefined
 
-  /** Runs `work` for the sheet, showing what went wrong. */
+  /** Runs `work`, showing any error in the sheet. */
   async function act(work: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
@@ -204,7 +204,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
     )
   }
 
-  /** What the one kept gains from the others, said in a line. */
+  /** One-line summary of what the kept contact gains from the others. */
   function gained() {
     if (!kept || !merged) return null
     const g = gains(kept, merged)

@@ -2,13 +2,13 @@ import { useState, type CSSProperties } from 'react'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { displayName, pictureUrl, type Person } from '../api'
 
-// Addresses the server had no picture for, and when: most people have none, and every list that shows them would ask again.
+// Address -> time the server had no picture for it. Most people have none, and every list would ask again.
 const noPicture = new Map<string, number>()
 const NO_PICTURE_FOR = 10 * 60_000
-/** Asks for every picture again, as after signing in lets the server know more. */
+/** Retries every missing picture, e.g. after signing in gives the server more to look through. */
 export const forgetMissingPictures = () => noPicture.clear()
 
-/** The person's initials on their colour, covered by their picture once it has loaded, if they have one. */
+/** Initials on the person's color, covered by their picture once it has loaded. */
 export function Avatar({ person, small, large }: { person: Person; small?: boolean; large?: boolean }) {
   const name = displayName(person)
   const initials = initialsOf(name)

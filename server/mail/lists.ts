@@ -1,26 +1,20 @@
 /*
- * Mailing lists, by the headers their mail carries: List-Id (RFC 2919) names the list, List-Post (RFC 2369) says where
- * mail to it goes, or NO for a list that takes none, as an announcement list.
+ * Mailing lists, read from message headers: List-Id (RFC 2919) identifies the list, List-Post (RFC 2369) gives the
+ * posting address, or NO for lists that take no mail (announcements).
  */
 
-/**
- * A header's value in raw header text, its folded lines joined.
- */
+/** A header's value from raw header text, with folded lines joined. */
 const valueIn: (headers: string, name: string) => string = (headers, name): string => headers.replace(/\r?\n[ \t]+/g, ' ').match(new RegExp(`^${name}:(.*)$`, 'im'))?.[1].trim() ?? ''
 
-/**
- * The list a message came through, by its List-Id's identifier: what is in its <>, or all of it where a list leaves them out.
- */
+/** The lower-cased List-Id identifier: the text in <>, or the whole value when the list leaves out the brackets. */
 export function listIdOf(headers: string) {
   const value = valueIn(headers, 'list-id')
-  // The identifier is the last <> of the value; a name before it may hold <> too, and a <> with nothing in it names none.
+  // The identifier is the last <> of the value; the name before it may hold <> too, and an empty <> identifies nothing.
   const bracketed = value.match(/<([^<>]*)>\s*$/)
   return (bracketed ? bracketed[1] : value.includes('<') ? '' : value).trim().toLowerCase() || null
 }
 
-/**
- * The list a message came through, from its raw headers: its ID, its name, and the address that writes to it, if it takes mail.
- */
+/** The list a message came through (id, name, posting address if it takes mail), or null. */
 export function listOf(headers: string): import('../api/mail.js').MailingList | null {
   const id = listIdOf(headers)
   if (!id) return null

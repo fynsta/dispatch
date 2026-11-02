@@ -1,20 +1,20 @@
 import type { Summary } from '../api'
 
-/**
- * How the messages of a conversation answer each other, by the Message-IDs each names in References and In-Reply-To
- * (`parents`, the one it answers last). A reply answers the nearest of them that is there, so a conversation with some
- * of its messages elsewhere, as the inbox has it without Sent, still hangs together.
+/*
+ * Reply structure of a conversation, from the Message-IDs each message names in References and In-Reply-To
+ * (`parents`, ending with the one it answers). A reply attaches to the nearest named parent that is present, so a
+ * conversation with some messages elsewhere (the inbox without Sent, say) still forms a tree.
  */
 
-/** What each message answers, of `list`, by its ID: none for the first, or one whose messages answered are all elsewhere. */
+/** Maps each message ID in `list` to the message it answers; first messages and ones whose parents are all missing have no entry. */
 export function answeredBy(list: Summary[]) {
   const byMessageId = new Map(list.flatMap((m) => (m.messageId ? [[m.messageId, m] as const] : [])))
   const answers = new Map<string, Summary>()
   for (const m of list) {
     const parent = m.parents.findLast((id) => id !== m.messageId && byMessageId.has(id))
     if (!parent) continue
-    // Mail that names a later message as its parent, or whose Message-ID another has, would answer itself through the
-    // others and be in no tree: the link that closes such a loop is left out.
+    // A message naming a later message as parent, or sharing a Message-ID with another, would be its own ancestor and
+    // end up in no tree; the link that closes such a loop is skipped.
     let up: Summary | undefined = byMessageId.get(parent)
     for (let steps = 0; up && up.id !== m.id && steps <= list.length; steps++) up = answers.get(up.id)
     if (!up) answers.set(m.id, byMessageId.get(parent)!)
@@ -22,15 +22,15 @@ export function answeredBy(list: Summary[]) {
   return answers
 }
 
-/** Whether a conversation branches: some message is answered more than once. */
+/** Whether the conversation branches, i.e. some message has more than one reply. */
 export function branches(list: Summary[]) {
   const answered = [...answeredBy(list).values()].map((m) => m.id)
   return new Set(answered).size < answered.length
 }
 
 /**
- * The messages as a tree, `list` oldest first: each with the replies to it below it, oldest first, and how deep it is;
- * a message answering none that is there starts a tree of its own, in the order they came.
+ * Flattens the conversation (`list`, oldest first) into depth-first tree order with each message's depth; replies
+ * follow their parent oldest first, and a message answering none that is present starts its own tree.
  */
 export function asTree(list: Summary[]) {
   const answers = answeredBy(list)
@@ -48,8 +48,8 @@ export function asTree(list: Summary[]) {
 }
 
 /**
- * Which lane each message is in, by its ID, `list` oldest first: a reply keeps to the lane of the message it answers,
- * unless that has been answered already, when it starts a lane of its own, the next.
+ * Lane number per message ID (`list` oldest first): a reply stays in its parent's lane unless the parent already has
+ * a reply, in which case it starts the next new lane.
  */
 export function lanesOf(list: Summary[]) {
   const answers = answeredBy(list)
@@ -65,9 +65,9 @@ export function lanesOf(list: Summary[]) {
   return lanes
 }
 
-/** The newest message of each branch, `list` oldest first: those nothing there answers, newest first. */
+/** The newest message of each branch (messages nothing answers), newest first; `list` is oldest first. */
 export function tipsOf(list: Summary[]) {
-  // A draft answers a message without ending its branch: that message is still the newest of it.
+  // A draft's parent still counts as the tip of its branch.
   const sent = list.filter((m) => !m.draft)
   const answered = new Set([...answeredBy(sent).values()].map((m) => m.id))
   return sent.filter((m) => !answered.has(m.id)).reverse()

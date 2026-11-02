@@ -14,7 +14,7 @@ import {
 } from '../../../server/contacts/details.ts'
 import { locale, t } from '../i18n'
 
-/** Edit contact's details as typed: the birthday in its parts, the year left empty where it isn't known. */
+/** Contact details as typed in the form: the birthday as day/month/year strings, year empty if unknown. */
 export type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
 
 export const draftOf = (details: ContactDetails | null): DetailsDraft => {
@@ -28,7 +28,7 @@ export const draftOf = (details: ContactDetails | null): DetailsDraft => {
   }
 }
 
-/** The details a draft makes, or why the server would refuse them, said; checked by the server's own rules. */
+/** Converts a draft to details, or returns the refusal message the server's own validation would give. */
 export function detailsOf(draft: DetailsDraft): { details: ContactDetails } | { refusal: string } {
   const { day, month, year } = draft.birthday
   const given = Boolean(day.trim() || month || year.trim())
@@ -41,9 +41,9 @@ export function detailsOf(draft: DetailsDraft): { details: ContactDetails } | { 
 
 const blankPlace = (): Place => ({ kind: 'home', street: '', city: '', region: '', postalCode: '', country: '' })
 
-/** The fields of what a contact holds besides, in Edit contact: phone numbers, postal addresses, birthday, websites, note. */
+/** Edit contact's detail fields: phone numbers, postal addresses, birthday, websites, note. */
 export function EditDetails({ draft, onChange }: { draft: DetailsDraft; onChange: (draft: DetailsDraft) => void }) {
-  // The line just added, which takes the focus.
+  // The just-added line, which gets focus.
   const [added, setAdded] = useState<string | null>(null)
   const set = (change: Partial<DetailsDraft>) => onChange({ ...draft, ...change })
   const at = <T,>(list: T[], i: number, value: T) => list.map((v, j) => (j === i ? value : v))

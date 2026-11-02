@@ -2,8 +2,8 @@ import { languagesOf, wordsFor } from '../../../server/mail/languages.ts'
 import { forwardedStart } from '../../../server/mail/quoting.ts'
 
 /**
- * What the user wrote themselves: the text above the signature (after `-- `) and above a forwarded message, without
- * lines quoted with `>` or the line that introduces them, and without the Markdown of images put in the text.
+ * The text the user wrote: everything above the signature (`-- `) and a forwarded message, minus `>` quotes, the line
+ * introducing them, and inline image Markdown.
  */
 export function ownText(text: string) {
   const lines = text.split('\n')
@@ -21,7 +21,7 @@ export function ownText(text: string) {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
 }
 
-/** Whether what the user wrote says something is attached. */
+/** Whether the user's own text says something is attached. */
 export const mentionsAttachment = (text: string) => {
   const own = ownText(text)
   return wordsFor('attachment', languagesOf({ text: own })).test(own)

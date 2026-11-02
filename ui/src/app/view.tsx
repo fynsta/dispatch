@@ -3,24 +3,24 @@ import type { View } from '../mail/Sidebar'
 import { useData } from './data'
 
 /*
- * Which list the window shows: the view picked in the sidebar and the search typed, which end each other. Every part of
- * the screen that loads, moves or counts mail reads them here (`useView`).
+ * Which list the window shows: the view picked in the sidebar and the search typed, which cancel each other.
+ * Read through `useView`.
  */
 
 export type Looking = {
   view: View
   setView: Dispatch<SetStateAction<View>>
-  /** What was typed in the search box, as the box shows it; null while it is closed. */
+  /** Contents of the search box; null while it is closed. */
   searchText: string | null
   setSearchText: Dispatch<SetStateAction<string | null>>
   /** The search whose results the list shows; '' for none. */
   search: string
   setSearch: Dispatch<SetStateAction<string>>
-  /** The folder role the view is of: the inbox, a folder's role, or null for one without. */
+  /** The view's folder role: 'inbox', the folder's role, or null for a folder without one. */
   viewRole: string | null
-  /** The view and search as one string, which changes whenever the list shown does. */
+  /** View and search as one string; changes whenever the shown list does. */
   viewKey: string
-  /** The same, as it is now, for what finishes after the screen has changed. */
+  /** Always the current viewKey, for async work that finishes after the view changed. */
   latestView: RefObject<string>
 }
 

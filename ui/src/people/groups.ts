@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { call, type GroupAddress, type Person } from '../api'
 import { t } from '../i18n'
 
-// The group addresses the server knows (see groups.js), fetched once and again after ten minutes, by address, or as new
-// mail may have taught it more (`askGroupAddressesAgain`).
+// Cache of the server's known group addresses (see groups.js), keyed by address. Refetched after ten minutes or on
+// `askGroupAddressesAgain` (new mail may reveal more).
 let known: { at: number; list: Promise<Map<string, GroupAddress>> } | null = null
 const hearing = new Set<(groups: Map<string, GroupAddress>) => void>()
 
-/** Asks the server for the group addresses again, as mail came, and tells those who show them. */
+/** Refetches the group addresses (new mail arrived) and notifies subscribers. */
 export function askGroupAddressesAgain() {
   known = null
   loadGroupAddresses().then((found) => hearing.forEach((hear) => hear(found)))
@@ -24,7 +24,7 @@ export function loadGroupAddresses() {
   return known.list
 }
 
-/** The group addresses known, by address: none until they come. */
+/** The known group addresses by address; empty until loaded. */
 export function useGroupAddresses() {
   const [groups, setGroups] = useState<Map<string, GroupAddress>>(new Map())
   useEffect(() => {
@@ -39,7 +39,7 @@ export function useGroupAddresses() {
   return groups
 }
 
-/** The group a message came to you through: a group address among whom it went to, where none of them is you. */
+/** The group a message reached you through: a group address among the recipients when none of the recipients is you. */
 export function groupOf(to: Person[], isOwn: (p: Person) => boolean, groups: Map<string, GroupAddress>) {
   if (!groups.size || to.some(isOwn)) return undefined
   for (const p of to) {
@@ -48,5 +48,5 @@ export function groupOf(to: Person[], isOwn: (p: Person) => boolean, groups: Map
   }
 }
 
-/** What a group address is, in a word or two. */
+/** Display name of a group address kind. */
 export const groupKind = (kind: GroupAddress['kind']) => (kind === 'microsoft365' ? t('Microsoft 365 group') : kind === 'distribution' ? t('Distribution list') : t('Group'))

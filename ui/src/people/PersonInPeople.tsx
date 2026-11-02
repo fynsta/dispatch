@@ -4,15 +4,12 @@ import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
 import type { CalendarInfo, ContactGroup, PersonInfo } from '../api'
 import { locale, t } from '../i18n'
 
-/**
- * What People's panel shows of someone above their conversations besides what the reader's does: their meetings in the
- * calendars, those coming and those past, and a card to save them where they aren't saved.
- */
+/** What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and past) and a card to save the person if unsaved. */
 export function PersonInPeople({ info, calendars, onEvent, onSave }: {
   info: PersonInfo
   calendars: CalendarInfo[]
   onEvent: (event: Occurrence) => void
-  /** Save to contacts, where they aren't saved and can be. */
+  /** Save to contacts; set only when the person is unsaved and can be saved. */
   onSave?: () => void
 }) {
   const first = info.name.split(/\s+/)[0] || info.address
@@ -53,16 +50,13 @@ export function PersonInPeople({ info, calendars, onEvent, onSave }: {
   )
 }
 
-/**
- * The foot of People's panel: the contact groups someone is in, with Add to group where groups can be kept, and where
- * their contact is kept, in every account it is kept in sync in.
- */
+/** Foot of the People panel: the groups the person is in (with Add to group where groups are supported) and where their contact is stored and synced. */
 export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing }: {
   info: PersonInfo
   groups: ContactGroup[]
   onGroup: (group: ContactGroup) => void
   onAddToGroup?: () => void
-  /** Stops keeping their contact's copies in other accounts in sync. */
+  /** Stops syncing the contact's copies across accounts. */
   onStopSyncing?: () => void
 }) {
   return (
@@ -89,10 +83,7 @@ export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing 
   )
 }
 
-/**
- * Where their contact is kept: every account and address book its copies are kept in sync in, one line, as they are
- * equals; with Stop syncing where there are several.
- */
+/** One line listing every account and address book holding a synced copy of the contact, all treated as equals; Stop syncing appears when there are several. */
 function SavedIn({ info, onStopSyncing }: { info: PersonInfo; onStopSyncing?: () => void }) {
   const places = [info.savedIn as string, ...info.syncedWith]
   const synced = places.length > 1

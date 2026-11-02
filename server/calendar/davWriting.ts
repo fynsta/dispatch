@@ -1,4 +1,4 @@
-// Writing to CalDAV calendars: an event's resource written whole, and its guests mailed unless the server tells them itself.
+// Writes to CalDAV calendars: stores the whole event resource and returns mail for the guests unless the server schedules itself.
 import * as caldav from './caldav.ts'
 import { addressesOf, identities } from '../accounts/identities.ts'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, withoutOccurrence } from './events.ts'
@@ -23,8 +23,8 @@ export const meOf = (account: CalendarAccount) => ({ name: account.name ?? '', a
 export const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
 
 /*
- * Each returns what the queue (writing.ts) goes on with: the mail for guests, the event made, `{ uid, href }`, and the ETag
- * the resource changed has now, which what waits to change it next is put with.
+ * Each writer returns what the queue (writing.ts) continues with: the mail for guests, the created event `{ uid, href }`,
+ * and the changed resource's new ETag, which the next queued change to it is sent with.
  */
 
 export async function davCreate(account: CalendarAccount, calendar: Calendar, draft: Draft, { uid } = ({} as { uid?: string })) {
@@ -35,7 +35,7 @@ export async function davCreate(account: CalendarAccount, calendar: Calendar, dr
 }
 
 export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: import('../api/calendar.js').Which }) {
-  // From an occurrence on, the event ends before it and another takes over, made beside it, whose guests are asked to it.
+  // "This and following" ends the event before the occurrence and creates a new event that takes over; its guests are invited to the new one.
   const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
   if (split) {
     const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
@@ -60,12 +60,12 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
   const guests = guestsOf(ics, resource.uid, account.email)
   const gone = before.filter((b) => !guests.some((g) => g.address === b.address))
   const added = guests.filter((g) => !before.some((b) => b.address === g.address))
-  const told = moved || Array.isArray(patch.guests) || typeof patch.summary === 'string' ? guests : added
-  return { etag, mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: told })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
+  const notified = moved || Array.isArray(patch.guests) || typeof patch.summary === 'string' ? guests : added
+  return { etag, mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: notified })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
 }
 
 export async function davRemove(account: CalendarAccount, calendar: Calendar, resource: Target, { which, untold = [] }: { which: import('../api/calendar.js').Which; untold?: string[] }) {
-  // From an occurrence on, the event ends before it; guests hear of it as a change to the event, as it is.
+  // "This and following" shortens the event to end before the occurrence; guests get that as an update, not a cancellation.
   const ended = which === 'following' && endingBefore(resource.ics, resource)
   if (ended) {
     const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ended, { etag: resource.etag, create: false })
@@ -92,17 +92,15 @@ export async function davRespond(account: CalendarAccount, calendar: Calendar, r
   const read = readEvent((answered.events.find((e) => text(e, 'UID') === resource.uid) as import('./ical.ts').Component), answered.zones)
   const organizer = read?.organizer
   if (!read || !tell || !organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [], etag }
-  // The answer is from the address invited, which may be another of the account's than its own.
+  // The reply comes from the address that was invited, which may be one of the account's aliases.
   const invited = read.attendees.find((a) => mine.has(a.address ?? ''))
   const alias = invited && invited.address !== account.email.toLowerCase() && invited
-  const named = alias && (await identities(account as unknown as import('../accounts/accounts.ts').Account).catch(() => [])).find((i) => i.email === alias.address)?.name
-  const me = alias ? { name: named || alias.name || account.name || '', address: alias.address } : meOf(account)
+  const aliasName = alias && (await identities(account as unknown as import('../accounts/accounts.ts').Account).catch(() => [])).find((i) => i.email === alias.address)?.name
+  const me = alias ? { name: aliasName || alias.name || account.name || '', address: alias.address } : meOf(account)
   return { etag, mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer, new Date(), alone ? resource.key : null), to: [organizer], summary: text(answered.events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
 }
 
-/**
- * What to mail `guests` of an event of one's own: its invitation, or that it is called off, unless the server mails them.
- */
+/** The invitation (or CANCEL) mail for `guests` of an event the user organizes; empty when the server schedules itself. */
 export async function invitations(account: CalendarAccount, calendar: Calendar, ics: string, uid: string, { guests, method = 'REQUEST', key = null }: { guests: Person[]; method?: string; key?: string | null }): Promise<Mail[]> {
   if (!guests.length || (await caldav.schedules(account, calendar.remote))) return []
   const read = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)

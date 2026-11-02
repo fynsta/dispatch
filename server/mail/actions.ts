@@ -2,19 +2,17 @@ import { parseHTML } from 'linkedom'
 import { getDomain } from 'tldts'
 
 /*
- * The page a message points to, as Gmail shows it in a button: GitHub's "View Pull Request", a shop's "Track package".
- * Senders say so in schema.org markup hidden in their HTML, a ViewAction, as JSON-LD or as microdata. Gmail shows it only
- * for senders Google approved; here it shows only when the page is on the sender's own site, so mail can't put a button
- * of the app's to somewhere else. Actions that do something by themselves (ConfirmAction, RsvpAction) are left to the mail.
+ * Button for the page a message points to ("View Pull Request", "Track package"). Senders declare it as a schema.org
+ * ViewAction in hidden JSON-LD or microdata. Unlike Gmail, which restricts it to senders Google approved, this is shown
+ * only when the page is on the sender's own domain, so mail can't aim an app button at a third-party site. Actions that
+ * change state (ConfirmAction, RsvpAction) are ignored.
  */
 
 const VIEW = /^(?:https?:\/\/)?schema\.org\/ViewAction$/i
-// A sender's name for its action is shown as it comes, kept short.
+// Maximum length of the sender's action name.
 const LONGEST = 40
 
-/**
- * The page `html` points to, `{ name, url }` (a name only where the sender gives one), when `from` (an address) is on the page's site; else null.
- */
+/** The first ViewAction in `html` as `{ name, url }` (name is '' if the sender gave none) whose site matches `from`'s domain; else null. */
 export function actionOf(html: string | null | undefined, from: string | null | undefined) {
   if (!html || !/schema\.org/i.test(html)) return null
   const site = getDomain(from?.split('@').pop() ?? '')
@@ -26,12 +24,8 @@ export function actionOf(html: string | null | undefined, from: string | null | 
 
 export type Action = { name: string; url: URL | null }
 
-/**
- * The ViewActions of the JSON-LD scripts in `document`.
- */
 function fromJson(document: Document) {
   const found: Action[] = []
-  // JSON as the sender wrote it.
   const visit = (item: any) => {
     if (Array.isArray(item)) return item.forEach(visit)
     if (!item || typeof item !== 'object') return
@@ -42,15 +36,13 @@ function fromJson(document: Document) {
     try {
       visit(JSON.parse(script.textContent ?? ''))
     } catch {
-      // Markup that isn't JSON says nothing.
+      // Not valid JSON: ignore.
     }
   }
   return found
 }
 
-/**
- * The ViewActions of the microdata in `document`: an element of that itemtype with its url (or target) and name inside.
- */
+/** ViewActions from microdata: elements of that itemtype with `url` (or `target`) and `name` properties inside. */
 function fromMicrodata(document: Document) {
   return [...document.querySelectorAll('[itemtype]')]
     .filter((element) => VIEW.test((element.getAttribute('itemtype') as string).trim()))
@@ -63,9 +55,7 @@ function fromMicrodata(document: Document) {
     })
 }
 
-/**
- * A web address, from a string, an EntryPoint's urlTemplate or the first of several; only http and https.
- */
+/** A URL from a string, an EntryPoint's urlTemplate or the first of an array; only http and https. */
 function urlOf(value: any): URL | null {
   if (Array.isArray(value)) return urlOf(value[0])
   if (value && typeof value === 'object') return urlOf(value.url ?? value.urlTemplate)

@@ -6,8 +6,8 @@ import { Action } from '../mail/Toolbar'
 import { HeadSearch } from './SectionHead'
 
 /**
- * A section's search, in the window's head where Mail's is: it narrows what the section lists as it is typed. ⌘↵, or
- * the button after the words, searches all mail and events for them instead. Esc closes it.
+ * A section's search field in the window head. It narrows the section's list as you type; ⌘↵ or the button
+ * searches all mail and events instead. Esc closes it.
  */
 export function FindField({
   text,
@@ -24,7 +24,7 @@ export function FindField({
   label: string
   placeholder: string
   field?: RefObject<HTMLInputElement | null>
-  /** The section's own keys in the field, as ↑ and ↓ through what it lists; true where it took the key. */
+  /** The section's own keys in the field (e.g. ↑ ↓ through its list); returns true when it handled the key. */
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => boolean
   onClose: () => void
   onSearchAll?: (text: string) => void
@@ -63,7 +63,7 @@ export function FindField({
   )
 }
 
-/** Where a section's search is closed: the button that opens it, in the same place. */
+/** The button that opens the search, in the field's place. */
 export function FindButton({ keys, onOpen }: { keys?: string; onOpen: () => void }) {
   return (
     <HeadSearch>

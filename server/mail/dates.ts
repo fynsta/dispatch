@@ -1,5 +1,5 @@
 /* Month names come from the runtime's locale data, including the form used beside a day (Russian and Polish inflect it).
- * English abbreviations also occur unchanged in international tickets. Numeric date order is never guessed from language.
+ * English abbreviations also appear in international tickets. Numeric date order is never guessed from the language.
  */
 const cache: Map<string, Map<string, number>> = new Map()
 export const monthKey = (name: string) =>
@@ -26,7 +26,7 @@ export function monthsFor(languages: string[]): Map<string, number> {
             if (name) months.set(monthKey(name), m + 1)
           }
         }
-    // Common ticket abbreviations longer than Intl's English short form.
+    // Common ticket abbreviation that Intl's English short form ("Sep") doesn't cover.
     months.set('sept', 9)
     if (cache.size > 128) cache.clear()
     cache.set(key, months)

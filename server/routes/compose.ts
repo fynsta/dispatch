@@ -15,47 +15,45 @@ import * as templates from '../mail/templates.ts'
 import { t } from '../words.ts'
 import { isTime, newestCopy, saveDraft } from './shared.ts'
 
-/**
- * Writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files.
- */
+/** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
 export function composeRoutes(app: import('../api/compose.js').App, { broadcast, held, sendNow }: import('./shared.ts').Context) {
-  // The name of the shared document a link pasted into the composer is to, as the message's account, or another, sees it.
+  // The name of the shared document a link pasted into the composer points to, looked up through the message's account first, then the others.
   app.get('/api/links/name', async (req, res) => {
     const first = String(req.query.account ?? '')
     const accounts = listAccounts()
-    res.json({ name: await documentName(String(req.query.url ?? ''), [...accounts.filter((a) => a.id === first), ...accounts.filter((a) => a.id !== first)]) })
+    res.json({ name: await documentName(String(req.query.url ?? ''), [...accounts.filter((account) => account.id === first), ...accounts.filter((account) => account.id !== first)]) })
   })
 
-  // The documents linked to in a message that some of its recipients may not open, as its account, or another, sees them.
+  // Documents linked in a message that some recipients may not be able to open, checked through the message's account first, then the others.
   app.post('/api/links/access', async (req, res) => {
     const first = String(req.body.account ?? '')
     const accounts = listAccounts()
     const links = (req.body.links ?? []).map(String)
     const recipients = (req.body.recipients ?? []).map(String)
-    res.json({ closed: await closedTo(links, recipients, [...accounts.filter((a) => a.id === first), ...accounts.filter((a) => a.id !== first)]) })
+    res.json({ closed: await closedTo(links, recipients, [...accounts.filter((account) => account.id === first), ...accounts.filter((account) => account.id !== first)]) })
   })
 
-  // A file too large to send, put in the account's Drive or OneDrive, for a link to it to go in its place.
+  // Uploads a file too large to send to the account's Drive or OneDrive, so a link can replace it.
   app.post('/api/cloud/upload', async (req, res) => {
     const { filename, contentType, content } = req.body
     res.json(await upload(getAccount(String(req.body.account)), { filename: String(filename), contentType: String(contentType || 'application/octet-stream'), content: Buffer.from(String(content), 'base64') }))
   })
 
-  // A saved draft, to carry on writing it.
+  // A saved draft, to continue writing it.
   app.get('/api/draft', async (req, res) => {
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
-    // The UID is the copy's, of the folder as it was then: in one made anew, it is another message's.
+    // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
     const uidvalidity = cache.folder(account, folder)?.uidvalidity
-    // As people type them: Carla <carla@example.com>, with the name in quotes only where it needs them, as "Weber, Jonas".
+    // Formats an address as typed: Carla <carla@example.com>, quoting the name only when needed ("Weber, Jonas").
     const person = ({ name, address }: import('mailparser').EmailAddress) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
-    const list = (field: import('mailparser').AddressObject | import('mailparser').AddressObject[] | undefined) => [field ?? []].flat().flatMap((a) => a.value).flatMap((v) => v.group ?? [v]).filter((v) => v.address).map(person).join(', ')
+    const list = (field: import('mailparser').AddressObject | import('mailparser').AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(person).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
-    // One Gmail or another program wrote on is read from its HTML; see format.js.
+    // A draft written in Gmail or another program is read from its HTML (format.ts).
     const elsewhere = draftOfHtml(parsed.html)
     res.json({
       accountId: account,
-      // Written from another of the account's identities, it stays from that one.
+      // A draft written from another of the account's identities keeps that sender.
       ...(from && from !== getAccount(account).email && { from }),
       to: list(parsed.to),
       cc: list(parsed.cc),
@@ -64,59 +62,59 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
       text: elsewhere ? elsewhere.text : (parsed.text ?? '').replace(/\n$/, ''),
       inReplyTo: parsed.inReplyTo,
       references: [parsed.references].flat().filter((id): id is string => Boolean(id)),
-      // A forward says which message it passes on, as Apple Mail's do.
+      // A forward records which message it forwards (X-Forwarded-Message-ID, as Apple Mail does).
       ...(parsed.headers?.get('x-forwarded-message-id') && { forwarding: String(parsed.headers.get('x-forwarded-message-id')) }),
-      // A read receipt asked for, as it was written.
+      // The read receipt request, as written.
       ...(parsed.headers?.get('disposition-notification-to') && { receipt: true }),
-      // Being reminded if nobody answers, and signed or not, as it was chosen.
+      // The chosen reminder-if-no-reply time and whether to sign.
       ...(isTime(String(parsed.headers?.get('x-dispatch-remind') ?? '')) && { remind: String(parsed.headers.get('x-dispatch-remind')) }),
       ...(parsed.headers?.get('x-dispatch-sign') && { sign: parsed.headers.get('x-dispatch-sign') === 'yes' }),
-      // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
+      // Include the images its Markdown shows; images of the quoted original are already in the quote.
       attachments: parsed.attachments
-        .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))
-        .map((a) => ({
-          filename: a.filename ?? 'attachment',
-          contentType: a.contentType,
-          size: a.size,
-          content: a.content.toString('base64'),
-          ...(a.related && { cid: a.cid }),
+        .filter((attachment) => !attachment.related || (attachment.cid && parsed.text?.includes(`cid:${attachment.cid}`)))
+        .map((attachment) => ({
+          filename: attachment.filename ?? 'attachment',
+          contentType: attachment.contentType,
+          size: attachment.size,
+          content: attachment.content.toString('base64'),
+          ...(attachment.related && { cid: attachment.cid }),
         })),
       ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
       ...(elsewhere?.quote && { quote: elsewhere.quote }),
-      // Encrypted when it was saved, it goes on being so.
+      // A draft saved encrypted stays encrypted.
       ...(parsed.security?.encrypted?.ok && { encrypt: true }),
       saved: { accountId: account, folder, uid: Number(uid), ...(uidvalidity && { uidvalidity }) },
     })
   })
 
-  // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now. Every
-  // window counts it beside Drafts at once, and marks the conversation it answers.
+  // Saves a draft in its account's Drafts folder, replacing the previously saved version, and returns where it is now.
+  // Every window updates its Drafts count at once and marks the conversation the draft answers.
   app.post('/api/drafts', async (req, res) => {
     const location = await saveDraft(req.body)
     for (const accountId of new Set(([location.accountId, req.body.saved?.accountId].filter(Boolean) as string[]))) broadcast({ type: 'mail', accountId })
     res.json(location)
   })
 
-  // Drafts kept on this Mac while they are written, and until Drafts takes them; see kept.js.
+  // Drafts kept on this Mac while being written, until Drafts takes them (kept.ts).
   app.get('/api/kept', (req, res) =>
     res.json(
       kept
         .list()
-        .filter((k) => !k.open)
+        .filter((entry) => !entry.open)
         .map(({ id, draft, at, error }) => ({ id, accountId: draft.accountId, to: draft.to ?? '', subject: draft.subject ?? '', at, error: error ?? null })),
     ),
   )
   app.post('/api/kept', (req, res) => {
     const { id, draft, open } = req.body
-    // Sent meanwhile, it is the schedule's until Undo's seconds are up: kept here too, it would go to Drafts after a quit.
-    if (jobs().some((j) => j.kind === 'send' && j.held && j.draft.kept === id)) return res.json({})
+    // If it was already sent, the schedule holds it until the undo delay ends; keeping it here too would put it in Drafts after a quit.
+    if (jobs().some((job) => job.kind === 'send' && job.held && job.draft.kept === id)) return res.json({})
     kept.keep(id, { ...draft, kept: id }, { open: open !== false })
     if (open === false) broadcast({ type: 'kept' })
     res.json({})
   })
-  // Opened again in a composer, which saves it from then on.
+  // Reopens it in a composer, which saves it from then on.
   app.post('/api/kept/:id/open', (req, res) => {
-    const found = kept.list().find((k) => k.id === req.params.id)
+    const found = kept.list().find((entry) => entry.id === req.params.id)
     if (!found) return res.status(404).json({ error: t('That draft is in Drafts by now.') })
     kept.keep(found.id, found.draft)
     broadcast({ type: 'kept' })
@@ -128,7 +126,7 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
     res.json({})
   })
 
-  // At once, as the composer closes; the copy goes once a save of it under way has made the newest.
+  // Called when the composer closes; the copy is deleted after any in-flight save has produced the newest one.
   app.post('/api/drafts/discard', (req, res) => {
     const { kept: id, ...saved } = req.body
     newestCopy(id, saved.accountId ? (saved as import('../api/compose.js').Saved) : null)
@@ -137,34 +135,34 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
     res.json({})
   })
 
-  // Drafts deleted go for good, not to Trash, as Gmail discards them; each as it was is held here a while, for Undo to
-  // save to Drafts again: as the copy kept it, else as read at the server just before it goes. Until then, Undo calls
-  // its delete off.
+  // Deleted drafts are removed permanently, not moved to Trash (as Gmail discards them). Each is held here for a while so
+  // Undo can save it to Drafts again: from the local copy, else as read from the server just before deletion. Until the
+  // deletion reaches the server, Undo simply cancels it.
   const discarded: Map<string, { accountId: string; raw: Buffer | null; queued: string | null }[]> = new Map() // undo token → [{ accountId, raw, queued }]
   outbox.onDiscarded((id, raw) => {
     for (const list of discarded.values()) for (const one of list) if (one.queued === id) one.raw = raw
   })
   app.post('/api/drafts/delete', async (req, res) => {
-    const held: { accountId: string; raw: Buffer | null; queued: string | null }[] = []
+    const deleted: { accountId: string; raw: Buffer | null; queued: string | null }[] = []
     for (const item of req.body.items ?? []) {
       const account = getAccount(item.accountId)
-      // As bytes: a draft of another app may be 8-bit text in a charset of its own, which text would change.
+      // Keep the raw bytes: a draft from another app may be 8-bit text in its own charset, which a string would alter.
       const raw = cache.keptSource(account.id, item.folder, Number(item.uid))
       const queued = await outbox.discard(account, item, { read: !raw })
-      if (raw || queued) held.push({ accountId: account.id, raw, queued })
+      if (raw || queued) deleted.push({ accountId: account.id, raw, queued })
     }
-    const undo = held.length ? randomUUID() : null
-    if (undo) discarded.set(undo, held)
+    const undo = deleted.length ? randomUUID() : null
+    if (undo) discarded.set(undo, deleted)
     if (discarded.size > 20) discarded.delete((discarded.keys().next().value as string))
     res.json({ undo })
   })
   app.post('/api/drafts/undelete', async (req, res) => {
-    const held = discarded.get(req.body.undo)
-    if (!held) return res.status(404).json({ error: t('That can’t be undone.') })
+    const deleted = discarded.get(req.body.undo)
+    if (!deleted) return res.status(404).json({ error: t('That can’t be undone.') })
     discarded.delete(req.body.undo)
     const restored = []
-    for (const { accountId, raw, queued } of held) {
-      // One still waiting to go is called off, and is back in Drafts as it was; one gone that wasn't read is lost.
+    for (const { accountId, raw, queued } of deleted) {
+      // A deletion still queued is cancelled, leaving the draft in Drafts as it was; one already executed without a read copy is lost.
       if (queued && outbox.cancel(queued)) continue
       if (!raw) continue
       const account = getAccount(accountId)
@@ -172,11 +170,11 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
       sync.soon(account, at.folder)
       restored.push({ accountId, ...at })
     }
-    for (const accountId of new Set(restored.map((r) => r.accountId))) broadcast({ type: 'mail', accountId })
+    for (const accountId of new Set(restored.map((draft) => draft.accountId))) broadcast({ type: 'mail', accountId })
     res.json({ restored })
   })
 
-  // Messages to start from, with their files; see templates.js. The list leaves out what the files hold.
+  // Templates (messages to start from), with their files (templates.ts). The list omits the file contents.
   app.get('/api/templates', (req, res) => res.json(templates.list()))
   app.get('/api/templates/:id', (req, res) => {
     const template = templates.get(req.params.id)
@@ -187,37 +185,37 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
   app.patch('/api/templates/:id', (req, res) => (templates.rename(req.params.id, req.body.name), res.json(templates.list())))
   app.delete('/api/templates/:id', (req, res) => (templates.remove(req.params.id), res.json(templates.list())))
 
-  // Sends a message; with `after`, once Undo's seconds are up, so many milliseconds on, held by the schedule under `id`,
-  // which /api/unschedule takes back, so that it goes though Dispatch quits meanwhile. Answers once it went, or is waiting
-  // for its server.
+  // Sends a message. With `after` (milliseconds) it is held by the schedule under `id` for the undo delay, which
+  // /api/unschedule can cancel, and still goes if Dispatch quits meanwhile. Responds once it was sent or is queued for
+  // its server.
   app.post('/api/send', async (req, res) => {
     const { id, after, ...draft } = req.body
     if (draft.remind && !isTime(draft.remind)) return res.status(400).json({ error: t('That is not a time.') })
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
     if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) return res.status(400).json({ error: t('That is not a time.') })
-    // A demo's page runs DISPATCH_TIME_SCALE times as fast as this clock (scripts/demo/run.sh), and its seconds are the page's.
+    // A demo's page runs DISPATCH_TIME_SCALE times faster than this clock (scripts/demo/run.sh); `after` is in page time.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
-    // The schedule has it now: what this Mac kept of it would only go to Drafts beside it, after a quit.
+    // The schedule owns it now; the local kept copy would only end up in Drafts beside it after a quit.
     if (draft.kept) kept.forget(draft.kept)
     const going = schedule.hold(id, draft, at)
     res.on('close', () => res.writableFinished || schedule.release(id))
     res.json(await going)
   })
 
-  // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
+  // What is queued for unreachable servers, and which accounts are offline (outbox.ts).
   app.get('/api/outbox', (req, res) => res.json(outbox.list()))
 
-  // Calls off something that waits; the copy goes back to how it was before it.
+  // Cancels a queued action; the copy returns to how it was before.
   app.post('/api/outbox/cancel', (req, res) => {
     if (!outbox.cancel(req.body.id)) return res.status(404).json({ error: t('That is done already.') })
     res.json({})
   })
 
-  // Tries the offline accounts again now, rather than within half a minute.
+  // Retries the offline accounts now instead of waiting for the next half-minute retry.
   app.post('/api/outbox/retry', async (req, res) => {
-    const accounts = listAccounts().filter((a) => outbox.holding(a.id))
-    const results = await Promise.allSettled(accounts.map((a) => (outbox.waits(a.id) ? outbox.flush(a.id) : mail.reconnect(a))))
-    res.json({ offline: accounts.filter((a, i) => results[i].status === 'rejected').map((a) => a.id) })
+    const accounts = listAccounts().filter((account) => outbox.holding(account.id))
+    const results = await Promise.allSettled(accounts.map((account) => (outbox.waits(account.id) ? outbox.flush(account.id) : mail.reconnect(account))))
+    res.json({ offline: accounts.filter((account, index) => results[index].status === 'rejected').map((account) => account.id) })
   })
 }

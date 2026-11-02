@@ -2,7 +2,7 @@ import { BedDouble, Cake, CalendarCheck, Plane, Ticket, TrainFront, UtensilsCros
 import type { EventKind } from '../api'
 import { phrase, t } from '../i18n'
 
-/** Each kind of event's icon and name, alike on its event in the calendar and on a booking's card in a message. */
+/** Icon and name per event kind, shared by calendar events and booking cards. */
 const KINDS: Record<EventKind, { icon: LucideIcon; name: string }> = {
   birthday: { icon: Cake, name: phrase('Birthday') },
   flights: { icon: Plane, name: phrase('Flight') },

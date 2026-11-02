@@ -1,16 +1,13 @@
 /*
- * Every loop that runs while Dispatch does (syncing, the outbox, reminders, feeds, updates…) is started here, so closing
- * the server stops them all with one call to `stopAll`. A loop never keeps the process alive.
+ * Every recurring loop (syncing, outbox, reminders, feeds, updates…) is started here, so closing the server stops them
+ * all with one `stopAll`. A loop never keeps the process alive.
  */
 
 export type Loop = { stop: () => void; readonly running: boolean }
 
 const running: Set<Loop> = new Set()
 
-/**
- * Calls `fn` every `ms`. `stop` ends the loop, and can be called again without harm; `running` says whether it still
- * goes, which `stopAll` ends too.
- */
+/** Calls `fn` every `ms`. `stop` ends the loop and is idempotent; `running` says whether it is still active (`stopAll` ends it too). */
 export function every(ms: number, fn: () => void): Loop {
   const timer = setInterval(fn, ms)
   timer.unref?.()
@@ -28,9 +25,9 @@ export function every(ms: number, fn: () => void): Loop {
 }
 
 /**
- * A loop that says how long to wait each time, as one that connects again after longer waits does: `fn(again, signal)`
- * runs now, and `again(ms)` has it run once more `ms` later. `stop` ends it, aborting `signal`, so that what it has
- * under way, such as a fetch, ends too, and asks for no more.
+ * A loop where `fn` chooses the delay, e.g. reconnecting with growing waits: `fn(again, signal)` runs now, and
+ * `again(ms)` schedules another run `ms` later. `stop` ends the loop and aborts `signal`, cancelling in-flight work such
+ * as a fetch.
  */
 export function retrying(fn: (again: (ms: number) => void, signal: AbortSignal) => unknown): Loop {
   const controller = new AbortController()

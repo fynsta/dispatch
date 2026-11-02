@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
 /**
- * The system Dispatch runs on, which the keys and a few words follow: ⌘ on a Mac is Ctrl on Windows and Linux, and
- * "this Mac" is "this computer" there. In a browser it is the browser's system.
+ * The operating system Dispatch runs on (the browser's, in a browser). It decides key labels (⌘ is Ctrl off the Mac)
+ * and wording ("this Mac" becomes "this computer").
  */
 export type System = 'mac' | 'windows' | 'linux'
 
@@ -18,9 +18,8 @@ const offMac = (text: string) =>
   text.replace(/\b([Tt]his|another) Mac\b/g, '$1 computer').replace(/\b([Dd]iese[mnrs]?|[Ii]hre[mnrs]?|Ihr|andere[mnrs]?) Mac(s?)\b/g, '$1 Computer$2')
 
 /**
- * Text that names this Mac, in English or German, naming this computer off the Mac: "this Mac" is "this computer",
- * "another Mac" "another computer", and "diesem Mac" "diesem Computer", whose article is the same. Takes what `tx`
- * gives too, a text with elements in it.
+ * Off the Mac, replaces "this Mac" / "another Mac" (English) and "diesem Mac" etc. (German, article unchanged) with
+ * "computer". Also accepts the pieces `tx` returns, which may contain elements.
  */
 export function computer(text: string): string
 export function computer(pieces: ReactNode[]): ReactNode[]

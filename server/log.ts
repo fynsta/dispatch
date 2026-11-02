@@ -6,20 +6,20 @@ import { builtFrom } from './build.ts'
 import { dataDir, packaged, version } from './platform.ts'
 
 /*
- * What Dispatch does in the background and what goes wrong there, a line each, in logs/dispatch.log in the app data folder:
+ * Background activity and errors, one line each, in logs/dispatch.log in the app data folder:
  *   2026-10-21T17:20:03.120Z WARN  watcher: could not connect account=3f2a… host=imap.example.com retry=60s error="…"
- * Lines name an account by its ID and server, never by its address, and never say what mail says. ERROR lines, and errors
- * that are bugs, carry their stack. DISPATCH_DEBUG=imap,smtp adds the conversation with those servers, which names folders,
- * addresses and search terms, but still leaves out passwords, tokens and the mail itself.
+ * Lines identify an account by ID and server, never by address, and never contain mail content. ERROR lines and errors
+ * that are bugs include their stack. DISPATCH_DEBUG=imap,smtp adds the protocol conversation, which includes folder
+ * names, addresses and search terms but never passwords, tokens or mail content.
  */
 
-const LIMIT = 5 * 1024 * 1024 // bytes, after which the log starts again and the old one is kept as dispatch.old.log
+const LIMIT = 5 * 1024 * 1024 // bytes; past this the log restarts and the old one is kept as dispatch.old.log
 let file: string | null = null
 let size = 0
 
 export type Fields = Record<string, unknown>
 
-/** Starts writing the log, in `dir` or the app data folder; until it is open, as in tests, lines go nowhere. */
+/** Starts writing the log in `dir` (default: the app data folder). Until it is open (e.g. in tests) lines are dropped. */
 export function openLog(dir = join(dataDir(), 'logs')) {
   const first = !file
   mkdirSync(dir, { recursive: true })
@@ -30,18 +30,18 @@ export function openLog(dir = join(dataDir(), 'logs')) {
     size = 0
   }
   if (first) {
-    // Lines go to the terminal too, when there is one; a terminal closed under Dispatch must not end it.
+    // Lines also go to the terminal; a terminal closed under Dispatch must not kill it.
     process.stderr.on('error', () => {})
-    // Written before the process ends, as it then would anyway.
+    // The monitor hook runs before the process dies from the exception anyway.
     process.on('uncaughtExceptionMonitor', (error, origin) => write('ERROR', 'uncaught exception', { origin, error }))
-    // A promise rejected with nobody to hear it fails what made it alone: plain Node would end the whole server on it,
-    // where Electron only warns.
+    // Handling the rejection stops plain Node from ending the whole server on it (Electron only warns); only the
+    // operation that rejected fails.
     process.on('unhandledRejection', (error) => write('ERROR', 'unhandled rejection', { error }))
   }
   info('Dispatch started', { version: version(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
 }
 
-/** The file the log is written to, once it is open. */
+/** The log file path, once the log is open. */
 export const logFile = () => file
 
 export type Logger = (text: string, fields?: Fields) => void
@@ -50,11 +50,11 @@ export const info: Logger = (text, fields) => write('INFO', text, fields)
 export const warn: Logger = (text, fields) => write('WARN', text, fields)
 export const error: Logger = (text, fields) => write('ERROR', text, fields)
 
-const failures: Map<string, string | undefined> = new Map() // key → the error last logged for it
+const failures: Map<string, string | undefined> = new Map() // key → the error message last logged for it
 
 /**
- * A warning about something tried again and again, such as a server that is down while the UI asks every minute:
- * logged when `key` starts failing and when it fails differently, not every time.
+ * Warns about something that is retried repeatedly (e.g. a down server the UI polls every minute): logs when `key`
+ * starts failing or fails with a different message, not on every attempt.
  */
 export function failing(key: string, text: string, fields: Fields) {
   const reason = (fields.error as Error | undefined)?.message
@@ -63,7 +63,7 @@ export function failing(key: string, text: string, fields: Fields) {
   warn(text, fields)
 }
 
-/** Ends what `failing` said about `key`; true if it was failing. */
+/** Clears the `failing` state for `key`; returns true if it was failing. */
 export const recovered = (key: string) => failures.delete(key)
 
 function write(level: string, text: string, fields: Fields = {}) {
@@ -72,7 +72,7 @@ function write(level: string, text: string, fields: Fields = {}) {
     .filter((v) => v instanceof Error && (level === 'ERROR' || isBug(v)))
     .flatMap((e) => e.stack?.split('\n').slice(1) ?? [])
   const pairs = Object.entries(fields).filter(([, v]) => v != null && v !== '')
-  // Text of several lines, such as a server's answer, goes on indented like a stack, so that every entry starts a line.
+  // Continuation lines of multi-line text (e.g. a server's answer) are indented so every entry starts its own line.
   const head = `${new Date().toISOString()} ${level.padEnd(5)} ${text.replace(/\r?\n/g, '\n    ')}${pairs.map(([k, v]) => ` ${k}=${value(v)}`).join('')}`
   const line = [head, ...stacks].join('\n') + '\n'
   process.stderr.write(line)
@@ -85,7 +85,7 @@ function write(level: string, text: string, fields: Fields = {}) {
     appendFileSync(file, line, { mode: 0o600 })
     size += bytes
   } catch {
-    // A log that cannot be written must not stop what it describes.
+    // A failing log must not break the code that logs.
   }
 }
 
@@ -96,11 +96,9 @@ function value(v: unknown) {
   return /^[^\s"=]+$/.test(text) ? text : JSON.stringify(text)
 }
 
-/**
- * An error in a few words, with what the server answered: ImapFlow puts that in response*, nodemailer in code and response.
- */
+/** Describes an error briefly, with the server's answer: ImapFlow puts it in response*, nodemailer in code and response. */
 function describe(e: Error & { errors?: Error[]; code?: unknown; responseStatus?: unknown; serverResponseCode?: unknown; responseText?: unknown; response?: unknown }): string {
-  // A connection refused on every address the host has comes as an AggregateError, whose own message is empty.
+  // A connection refused on every address of a host is an AggregateError with an empty message.
   const text = e.message || e.errors?.map(describe).join('; ') || e.name
   const details = [e.code, e.responseStatus, e.serverResponseCode, e.responseText ?? e.response].filter((d) => d && !text.includes(String(d)))
   return details.length ? `${text} (${details.join(', ')})` : text
@@ -109,31 +107,27 @@ function describe(e: Error & { errors?: Error[]; code?: unknown; responseStatus?
 const traced = (what: string) => (process.env.DISPATCH_DEBUG ?? '').split(',').some((name) => name.trim() === what)
 
 /**
- * With DISPATCH_DEBUG=ai, and always in a build that isn't packaged, a line of what AI search did: what was asked and the
- * searches it tried and kept, with how much each found, but nothing of what the mail found says.
+ * Traces AI search (with DISPATCH_DEBUG=ai, and always when not packaged): the question, the searches tried and kept and
+ * how many results each found, but no mail content.
  */
 export function aiTrace(text: string, fields?: Fields) {
   if (traced('ai') || !packaged()) write('TRACE', `ai: ${text}`, fields)
 }
 
-/**
- * ImapFlow's logger option: false, or with DISPATCH_DEBUG=imap a logger that writes the account's IMAP conversation.
- */
+/** ImapFlow's logger option: off, or with DISPATCH_DEBUG=imap a logger that writes the account's IMAP conversation. */
 export function imapTrace(account: { id: string }) {
   if (!traced('imap')) return { logger: false as const }
   const line = ({ src, msg, cid, err }: { src?: string; msg?: string; cid?: string; err?: unknown }) =>
     write('TRACE', `imap: ${src === 'c' ? 'C: ' : src === 's' ? 'S: ' : ''}${msg ?? ''}`, { account: account.id, cid, error: err })
-  // FETCH answers, which carry what mail says, come at ImapFlow's trace level, which this logger leaves out.
+  // FETCH responses contain mail content and arrive at ImapFlow's trace level, which this logger skips.
   return { logger: { debug: line, info: line, warn: line, error: line, fatal: line, isLevelEnabled: (level: string) => level !== 'trace' } }
 }
 
-/**
- * Options for nodemailer that, with DISPATCH_DEBUG=smtp, write the account's SMTP conversation.
- */
+/** Nodemailer options that, with DISPATCH_DEBUG=smtp, write the account's SMTP conversation. */
 export function smtpTrace(account: { id: string }) {
   if (!traced('smtp')) return {}
   const line = ({ tnx, cid }: { tnx?: string; cid?: string } = {}, message = '', ...args: unknown[]) =>
     write('TRACE', `smtp: ${tnx === 'client' ? 'C: ' : tnx === 'server' ? 'S: ' : ''}${format(message, ...args)}`, { account: account.id, cid })
-  // transactionLog logs commands and answers; nodemailer's debug option would log the message itself as well.
+  // transactionLog logs commands and replies only; nodemailer's debug option would log the message body too.
   return { transactionLog: true, logger: Object.fromEntries(['trace', 'debug', 'info', 'warn', 'error', 'fatal'].map((level) => [level, line])) }
 }

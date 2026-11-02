@@ -3,7 +3,7 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { call, type Feed } from '../api'
 import { t } from '../i18n'
 
-/** Follows a feed: its address, or a site's, which Dispatch looks for its feed on. */
+/** Follows a feed by its URL, or by a site's URL, from which Dispatch discovers the feed. */
 export function Subscribe({ onDone, onClose }: { onDone: (feed: Feed) => void; onClose: () => void }) {
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)

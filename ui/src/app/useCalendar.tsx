@@ -11,10 +11,10 @@ import { useScreen } from './screen'
 import { useView } from './view'
 
 /**
- * The calendar, shown in place of the list; the calendars, loaded again with `calendarVersion` when the server says they
- * changed; the day shown beside the mail with 0, or null; and the invitation last read, whose time that day shows. Events
- * are made, changed and answered here, from the calendar, the day beside the mail or the palette. `leave` makes way for
- * the calendar: the conversation read, and Tasks.
+ * Calendar state: the calendar shown in place of the list, the calendars (reloaded, with `calendarVersion` bumped, when
+ * the server reports a change), the day panel beside the mail (`dayShown`, null when hidden), and the invitation last
+ * read, whose time that panel marks. Events are created, changed and answered here, from the calendar, the day panel
+ * or the palette. `leave` closes the open conversation and Tasks to make way for the calendar.
  */
 export function useCalendar({ leave }: { leave: () => void }) {
   const { viewKey } = useView()
@@ -26,12 +26,12 @@ export function useCalendar({ leave }: { leave: () => void }) {
   const calendarView = useRef<CalendarHandle | null>(null)
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
-  // Calendar is on unless turned off in Settings → Views.
+  // On unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
-  // As Outlook and Apple's Calendar do, events you declined are left out unless Settings → Calendars shows them.
+  // Declined events are hidden (like Outlook and Apple Calendar) unless Settings → Calendars shows them.
   const declinedHidden = settings.calendarDeclinedHidden !== false
 
-  // The events a stand-in's ID became once their server made them (server/calendar/writing.ts), for the one open to follow.
+  // Maps a placeholder event ID to the real ID once the server created the event (server/calendar/writing.ts), so an open event can follow.
   const [renamed, setRenamed] = useState<Record<string, string>>({})
   const refreshCalendars = (moved?: Record<string, string>) => {
     if (moved) setRenamed(moved)
@@ -43,15 +43,14 @@ export function useCalendar({ leave }: { leave: () => void }) {
     refreshCalendars()
   }, [])
 
-  // Turned off in Settings, the calendar leaves the screen, and the day beside the mail with it.
+  // Turning the calendar off in Settings closes it and the day panel.
   useEffect(() => {
     if (!calendarOn) (setCalendarOpen(false), setDayShown(null))
   }, [calendarOn])
-  // Another view, picked anywhere, takes the calendar's place.
+  // Picking any other view closes the calendar.
   useEffect(() => setCalendarOpen(false), [viewKey])
 
-  // Events made, changed and answered, from the calendar, the day beside the mail or the palette; and the day and event
-  // a reminder or a link shows, once the calendar is there to show it.
+  // Event actions, plus the day and event a reminder or link asks to show, applied once the calendar is open.
   const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
   const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
   useEffect(() => {
@@ -73,19 +72,19 @@ export function useCalendar({ leave }: { leave: () => void }) {
     openCalendar()
     setShowInCalendar({ day, id, mode, uid })
   }
-  /** An invitation in a message, in the calendar: its day, with the event open once it is in one. */
+  /** Shows an invitation's day in the calendar, opening its event once it is in one. */
   const showInvite = (invite: Invite) => showEvent(new Date(invite.allDay ? `${invite.start.slice(0, 10)}T00:00:00` : invite.start), undefined, undefined, invite.uid)
 
-  /** An invitation read in the conversation `threadId`: its time shows in the day beside the mail, and the day goes to it. */
+  /** Records an invitation read in conversation `threadId`: its time is marked in the day panel, which moves to its day. */
   function inviteRead(threadId: string, invite: Message['invite']) {
     if (!invite || invite.allDay || !invite.end || invite.cancelled) return
     setInvited({ threadId, start: invite.start, end: invite.end, summary: invite.summary })
     if (dayShown) setDayShown(startOfDay(new Date(invite.start)))
   }
-  /** The invitation read in the conversation `threadId`, whose time the day beside the mail shows. */
+  /** The invitation read in conversation `threadId`, if any. */
   const invitedIn = (threadId?: string) => (invited && threadId === invited.threadId ? invited : null)
 
-  /** Shows the day beside the mail, or hides it: today's, or that of the invitation being read in `threadId`. */
+  /** Toggles the day panel, at today or at the day of the invitation being read in `threadId`. */
   function toggleDay(threadId?: string) {
     if (dayShown) return setDayShown(null)
     if (!calendarOn) return
@@ -93,15 +92,15 @@ export function useCalendar({ leave }: { leave: () => void }) {
     setDayShown(startOfDay(invite ? new Date(invite.start) : new Date()))
   }
 
-  /** A dispatch: link to the calendar: a new event, or a day on one of its views. */
-  function openLink(asked: Extract<AppLink, { action: 'calendar' | 'event' }>) {
-    if (asked.action === 'event') return eventDialogs.actions.create(asked.draft, true)
-    return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
+  /** Handles a dispatch: link to the calendar: a new event, or a day in one of its modes. */
+  function openLink(link: Extract<AppLink, { action: 'calendar' | 'event' }>) {
+    if (link.action === 'event') return eventDialogs.actions.create(link.draft, true)
+    return showEvent(link.date ?? new Date(), undefined, link.view ?? undefined)
   }
 
   /**
-   * The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise;
-   * `doneHidden`, while Tasks are on, whether done tasks are left off their days.
+   * Palette commands: navigation while the calendar shows, otherwise the day panel toggle. `doneHidden` (passed while
+   * Tasks are on) says whether done tasks are hidden from their days.
    */
   const calendarCommands = (threadId?: string, doneHidden?: boolean): Command[] => [
     ...(calendarOpen

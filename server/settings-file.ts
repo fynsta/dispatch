@@ -8,17 +8,17 @@ import { t } from './words.ts'
 type Account = import('./accounts/accounts.ts').Account
 
 /*
- * Settings to take to another Mac, as a file: Settings → Advanced → Export settings and Import settings. The file holds
- * what is about the user, not this Mac: the settings in `PORTABLE`, the templates, Dispatch's own filters, the calendars as
- * they are kept, each account's label, colour and name, and the feeds followed, as OPML. Never a password, key or sign-in,
- * so it is safe to keep; nor what belongs to this Mac, such as the panels' sizes, Spotlight or how long mail is kept.
+ * Settings → Advanced → Export settings / Import settings: a file to move settings to another Mac. It holds user-level
+ * data, not machine-level: the settings in `PORTABLE`, templates, Dispatch's own filters, calendar choices, each account's
+ * label, colour and name, and the followed feeds as OPML. It never holds a password, key or sign-in, so it is safe to
+ * keep, nor machine-specific settings such as panel sizes, Spotlight or mail retention.
  *
- * Settings name accounts by their IDs, which another Mac gives its own. The file names them by address in their place,
- * `[account:<address>]`, and importing names them by the ID of the account with that address here. What is of an account
- * that isn't here is left out, and the import says which, to add and import again.
+ * Settings refer to accounts by ID, which differs per Mac. The file uses `[account:<address>]` instead, and import maps
+ * the address to the local account's ID. Data for accounts that aren't present is skipped and the import reports them, so
+ * the user can add the account and import again.
  */
 
-/** The settings that travel. A new setting about the user, rather than this Mac, goes here. */
+/** The settings that travel. Add new user-level (not machine-level) settings here. */
 export const PORTABLE = [
   'imagesFrom',
   'dismissedWarnings',
@@ -64,10 +64,10 @@ export const PORTABLE = [
 
 const KIND = 'dispatch-settings'
 const VERSION = 1
-// Brackets, which no address has, end it where an ID runs on, as a calendar's does (`<account id>:<hash>`).
+// The brackets, which no address contains, end the placeholder where an ID continues (a calendar's is `<account id>:<hash>`).
 const PLACEHOLDER = /\[account:[^\]]+\]/
 
-/** The file's content, with `opml` the feeds followed. */
+/** The file's content; `opml` is the followed feeds. */
 export function exportSettings({ opml = '' } = {}) {
   const accounts: Account[] = listAccounts()
   const kept = settings()
@@ -88,10 +88,9 @@ export function exportSettings({ opml = '' } = {}) {
 }
 
 /**
- * Takes the settings of a file `exportSettings` made: they replace this Mac's, the file's templates and filters are added,
- * one of the same name or account replaced, and its calendars' names, colours and hidden ones are added to these.
- * Returns what came, with `missing` the addresses of accounts the file has and this Mac doesn't, and `opml` the feeds to
- * follow.
+ * Imports a file made by `exportSettings`: its settings replace this Mac's; its templates and filters are added (same
+ * name or account replaces); its calendar names, colours and hidden calendars are merged. Returns counts, `missing` (the
+ * addresses of accounts in the file that this Mac lacks) and `opml` (the feeds to follow).
  */
 export function importSettings(text: string) {
   let file
@@ -104,60 +103,60 @@ export function importSettings(text: string) {
   if (file.version > VERSION) throw new Error(t('This file is from a newer Dispatch. Update Dispatch to import it.'))
 
   const accounts: Account[] = listAccounts()
-  const here = new Map(accounts.map((a) => [a.email.toLowerCase(), a.id]))
-  const named = [...new Set(JSON.stringify(file).match(new RegExp(PLACEHOLDER, 'g')) ?? [])].map((p) => p.slice('[account:'.length, -1))
-  const missing = [...new Set(named.map((email) => email.toLowerCase()).filter((email) => !here.has(email)))]
+  const idByEmail = new Map(accounts.map((account) => [account.email.toLowerCase(), account.id]))
+  const placeholderEmails = [...new Set(JSON.stringify(file).match(new RegExp(PLACEHOLDER, 'g')) ?? [])].map((placeholder) => placeholder.slice('[account:'.length, -1))
+  const missing = [...new Set(placeholderEmails.map((email) => email.toLowerCase()).filter((email) => !idByEmail.has(email)))]
   let json = JSON.stringify(file)
-  for (const email of named) {
-    const id = here.get(email.toLowerCase())
+  for (const email of placeholderEmails) {
+    const id = idByEmail.get(email.toLowerCase())
     if (id) json = json.replaceAll(`[account:${email}]`, () => id)
   }
   const given = JSON.parse(json)
-  // A file written or mended by hand may hold the wrong kind of thing anywhere: what is not of the kind is left out, before anything is taken.
+  // A hand-edited file may hold the wrong type anywhere; anything of the wrong type is dropped before anything is applied.
   const objectOf = (value: unknown): Record<string, any> => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
   const listOf = (value: unknown): any[] => (Array.isArray(value) ? value : [])
-  const theirs = listOf(given.accounts).filter((a) => a && typeof a === 'object')
-  const brought = objectOf(given.settings)
-  const kept = listOf(given.templates).filter((x) => x && typeof x === 'object' && typeof x.name === 'string')
+  const fileAccounts = listOf(given.accounts).filter((account) => account && typeof account === 'object')
+  const fileSettings = objectOf(given.settings)
+  const fileTemplates = listOf(given.templates).filter((template) => template && typeof template === 'object' && typeof template.name === 'string')
   const filters = objectOf(given.filters)
   const calendars = objectOf(given.calendars)
   const { feeds } = given
 
-  const changes = Object.fromEntries(Object.entries(brought).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
-  // The link people were given is this Mac's, and whether it is open: the file's booking settings come, its link doesn't
-  // replace one that is here. Without one, as on a new Mac, the file's is taken, so the link goes on working.
-  const mine = settings().booking?.personal
-  if (mine && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: mine }
+  const changes = Object.fromEntries(Object.entries(fileSettings).filter(([key]) => PORTABLE.includes(key)).map(([key, value]) => [key, prune(value)]))
+  // The booking link already given to people belongs to this Mac: the file's booking settings are imported but its link
+  // doesn't replace an existing one. Without one (a new Mac) the file's link is taken so it keeps working.
+  const ownBooking = settings().booking?.personal
+  if (ownBooking && changes.booking && typeof changes.booking === 'object') changes.booking = { ...changes.booking, personal: ownBooking }
   updateSettings(changes)
 
-  for (const { email, label, color, name } of theirs) {
-    const id = here.get(String(email).toLowerCase())
+  for (const { email, label, color, name } of fileAccounts) {
+    const id = idByEmail.get(String(email).toLowerCase())
     if (id) updateAccount(id, { label, color, name })
   }
 
-  // A template from an account not here is kept, sent from the account the composer starts with.
-  const fresh = kept.map((t) => (unmatched(t.accountId) ? (({ accountId: _, from: __, ...rest }) => rest)(t) : t))
-  const names = new Set(fresh.map((t) => t.name.toLowerCase()))
-  saveTemplates([...templates().filter((t) => !names.has(t.name.toLowerCase())), ...fresh])
+  // A template from an account that isn't here is kept, without its account, so it uses the composer's starting account.
+  const imported = fileTemplates.map((template) => (unmatched(template.accountId) ? (({ accountId: _, from: __, ...rest }) => rest)(template) : template))
+  const importedNames = new Set(imported.map((template) => template.name.toLowerCase()))
+  saveTemplates([...templates().filter((template) => !importedNames.has(template.name.toLowerCase())), ...imported])
 
   saveLocalRules({ ...localRules(), ...prune(filters) })
 
   const choices = prune(calendars)
-  const now = calendarChoices()
-  const urls = new Set(now.subscriptions.map((s) => s.url))
+  const current = calendarChoices()
+  const urls = new Set(current.subscriptions.map((subscription) => subscription.url))
   saveCalendarChoices({
-    subscriptions: [...now.subscriptions, ...listOf(choices.subscriptions).filter((s) => s && typeof s.url === 'string' && !urls.has(s.url))],
-    names: { ...now.names, ...objectOf(choices.names) },
-    colors: { ...now.colors, ...objectOf(choices.colors) },
-    hidden: [...new Set([...now.hidden, ...listOf(choices.hidden)])],
+    subscriptions: [...current.subscriptions, ...listOf(choices.subscriptions).filter((subscription) => subscription && typeof subscription.url === 'string' && !urls.has(subscription.url))],
+    names: { ...current.names, ...objectOf(choices.names) },
+    colors: { ...current.colors, ...objectOf(choices.colors) },
+    hidden: [...new Set([...current.hidden, ...listOf(choices.hidden)])],
   })
 
-  return { settings: Object.keys(changes).length, templates: fresh.length, missing, opml: typeof feeds === 'string' ? feeds : '' }
+  return { settings: Object.keys(changes).length, templates: imported.length, missing, opml: typeof feeds === 'string' ? feeds : '' }
 }
 
 const unmatched = (value: unknown) => typeof value === 'string' && PLACEHOLDER.test(value)
 
-/** `value` without what is of an account that isn't here: entries named by it, items naming it, fields that are it. */
+/** `value` without anything belonging to an account that isn't here: keys, array items and fields containing its placeholder. */
 function prune(value: any): any {
   if (Array.isArray(value)) return value.filter((item) => !JSON.stringify(item ?? null).match(PLACEHOLDER)).map(prune)
   if (value && typeof value === 'object')

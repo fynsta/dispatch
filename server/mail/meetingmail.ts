@@ -2,22 +2,20 @@ import { graph } from '../accounts/apis.ts'
 import * as log from '../log.ts'
 
 /*
- * What Exchange knows of a message about a meeting. Outlook mails its own accounts a meeting's invitation or cancelling
- * with no iCalendar in it, only a link to the item; Exchange keeps the message as a meeting message, which says what it
- * does and the meeting's time and place even once the meeting has left the calendar. Graph gives it with Mail.ReadBasic,
- * which signing in asks for (graph.js), found by its Message-ID.
+ * Meeting details Exchange holds for a meeting message. Outlook sends invitations and cancellations between its own
+ * accounts without an iCalendar part, only a link to the item. Exchange keeps the message as a meeting message with its
+ * type, time and place, even after the meeting has left the calendar. Graph returns it (found by Message-ID) with
+ * Mail.ReadBasic, which sign-in requests (see accounts/graph.ts).
  */
 
 export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null; alone?: boolean };
 
 const kept: Map<string, { meeting: Meeting | null; until: number }> = new Map() // `${account id} ${Message-ID}` → { meeting, until }
-// What Exchange said stays true of a message; that it couldn't say is asked again after a while.
+// A successful answer stays valid; a failure is retried after this long.
 const FAILED_FOR = 10 * 60_000
 const LARGEST = 500
 
-/**
- * A time as Graph gives it in UTC ("2026-10-23T09:30:00.0000000"): an instant, or for an all-day meeting its day.
- */
+/** Converts a Graph UTC time ("2026-10-23T09:30:00.0000000") to an ISO instant, or to a date for all-day meetings. */
 const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => {
   const at = time?.dateTime?.replace(/\.\d+$/, '')
   if (!at) return null
@@ -25,9 +23,9 @@ const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => {
 }
 
 /**
- * The meeting a Microsoft account's message is about, as Exchange has it: { type, subject, start, end, allDay, location, eventId, alone },
- * `type` being Graph's meetingMessageType ('meetingCancelled' for a cancelling, 'meetingRequest', …, or 'none' for a
- * message not about a meeting); null when Graph can't say, as when the account's admin hasn't allowed Mail.ReadBasic.
+ * The meeting a Microsoft account's message is about, from Exchange. `type` is Graph's meetingMessageType
+ * ('meetingRequest', 'meetingCancelled', …) or 'none' for a message that isn't about a meeting. Null when Graph can't
+ * answer, e.g. the account's admin hasn't allowed Mail.ReadBasic.
  */
 export async function meetingOf(account: import('./imap.ts').MailAccount, messageId: string): Promise<Meeting | null> {
   const key = `${account.id} ${messageId}`
@@ -69,5 +67,5 @@ export async function meetingOf(account: import('./imap.ts').MailAccount, messag
   return meeting
 }
 
-/** Forgets what Exchange said, for tests. */
+/** Clears the cache (for tests). */
 export const forget = () => kept.clear()

@@ -1,8 +1,8 @@
 /*
- * Files too large to send, put in the account's own Drive or OneDrive, in a folder named Dispatch, and linked to from the
- * message in their place, as Gmail and Outlook offer. Each takes the `uploads` permission signing in asks for (oauth.js):
- * Google's lets Dispatch see only the files it put there itself. The link opens for anyone who has it, or where the
- * organisation allows no such links, for the people in it alone, which `scope` says.
+ * Attachments too large to send are uploaded to the account's Drive or OneDrive, in a folder named Dispatch, and linked
+ * in the message instead. Needs the `uploads` permission requested at sign-in (accounts/oauth.ts); Google's grants access
+ * only to files Dispatch created. The link works for anyone who has it, or only for the organisation's members where
+ * the organisation disallows public links (`scope`).
  */
 import { needsAccess } from '../accounts/apis.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
@@ -14,12 +14,12 @@ import { phrase, t } from '../words.ts'
 const FOLDER = 'Dispatch'
 const DRIVE = 'https://www.googleapis.com/drive/v3/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
-// OneDrive takes a file in pieces of a multiple of 320 KiB, up to 60 MiB each.
+// OneDrive upload sessions take chunks that are a multiple of 320 KiB, at most 60 MiB.
 export const PIECE = 320 * 1024 * 32
 
 const NO_DRIVE = phrase('Google hasn’t allowed Dispatch to put files in this account’s Drive.')
 const NO_ONEDRIVE = phrase('Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.')
-// Gmail's own addresses, which belong to no organisation a link could be kept to.
+// Consumer Gmail domains, which have no organisation to restrict a link to.
 const FREE = new Set(['gmail.com', 'googlemail.com'])
 
 export type Account = import('../accounts/accounts.ts').Account
@@ -40,9 +40,7 @@ const scopeShort = (error: Refused) =>
   error.status === 403 &&
   (error.body?.error?.details ?? error.body?.error?.errors ?? []).some((d: { reason?: string }) => ['ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions'].includes(d.reason ?? ''))
 
-/**
- * Google's: into the Dispatch folder Dispatch made, which drive.file lets it find again; made where there is none.
- */
+/** Uploads to Drive, into the Dispatch folder (created if missing; the drive.file scope lets Dispatch find its own folder again). */
 async function toDrive(account: Account, { filename, contentType, content }: File): Promise<import('../api/compose.js').Shared> {
   if (!(await hasScope(account, GOOGLE_UPLOAD_SCOPE))) throw needsAccess('google', NO_DRIVE, 'uploads')
   const token = await accessToken(account)
@@ -55,7 +53,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
     const q = `name = '${FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and 'root' in parents and trashed = false`
     const { files } = await ask(`files?${new URLSearchParams({ q, fields: 'files(id)', spaces: 'drive' })}`)
     const folder = files?.[0]?.id ?? (await ask('files?fields=id', { method: 'POST', body: JSON.stringify({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder' }) })).id
-    // A resumable upload, as Drive asks for files of any size: where to put it, then the whole of it there.
+    // Resumable upload (works for any size): first get the session location, then PUT the whole content there.
     const started = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': contentType, 'x-upload-content-length': String(content.length) },
@@ -68,7 +66,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
     try {
       await share({ type: 'anyone' })
     } catch (error) {
-      // A Workspace that allows no links for anyone: the organisation's people, where it is one.
+      // A Workspace that disallows "anyone" links: fall back to sharing with the organisation's domain.
       const domain = domainOf(account.email)
       if ((error as Refused).status !== 403 || FREE.has(domain)) throw error
       await share({ type: 'domain', domain })
@@ -81,9 +79,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
   }
 }
 
-/**
- * Microsoft's: into OneDrive's Dispatch folder, which the path makes where there is none, under a name of its own.
- */
+/** Uploads to OneDrive's Dispatch folder (the path creates it if missing); a name clash gets a renamed file. */
 async function toOneDrive(account: Account, { filename, content }: File): Promise<import('../api/compose.js').Shared> {
   const token = await accessToken(account, UPLOAD_SCOPE).catch((error: Error) => {
     if (/AADSTS\d+/.test(error.message)) throw needsAccess('microsoft', NO_ONEDRIVE, 'uploads')
@@ -97,7 +93,7 @@ async function toOneDrive(account: Account, { filename, content }: File): Promis
     const path = `me/drive/root:/${FOLDER}/${encodeURIComponent(filename.replace(/[\\/:*?"<>|]/g, '_'))}:/createUploadSession`
     const { uploadUrl } = await ask(path, { item: { '@microsoft.graph.conflictBehavior': 'rename' } })
     let item: any
-    // The upload's own address carries what it may do; the token goes with none of its pieces.
+    // The upload URL is pre-authorized, so no bearer token is sent with the chunks.
     for (let at = 0; at < content.length; at += PIECE) {
       const piece = content.subarray(at, at + PIECE)
       const response = await fetch(uploadUrl, {
@@ -111,7 +107,7 @@ async function toOneDrive(account: Account, { filename, content }: File): Promis
     try {
       return { link: (await link('anonymous')).link.webUrl, scope: 'anyone' }
     } catch (error) {
-      // An organisation that allows no links for anyone: its people's.
+      // An organisation that disallows anonymous links: fall back to an organization-only link.
       if (isPersonalMicrosoft(account.email) || ![400, 403].includes((error as Refused).status ?? 0)) throw error
       return { link: (await link('organization')).link.webUrl, scope: 'organization' }
     }
@@ -122,10 +118,7 @@ async function toOneDrive(account: Account, { filename, content }: File): Promis
   }
 }
 
-/**
- * Puts `file` ({ filename, contentType, content: a Buffer }) in the account's Drive or OneDrive and gives a link to it:
- * `{ link, scope }`, `scope` 'anyone' or 'organization'. Fails with `access` set where the account hasn't allowed it.
- */
+/** Uploads `file` to the account's Drive or OneDrive; returns `{ link, scope }` with scope 'anyone' or 'organization'. Fails with `access` set if the account hasn't granted permission. */
 export async function upload(account: Account, file: File) {
   if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts can share files as links.'))
   const put = account.kind === 'google' ? toDrive : toOneDrive

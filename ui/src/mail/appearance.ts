@@ -6,7 +6,7 @@ export type { Appearance }
 let current: Appearance = {}
 const listeners = new Set<() => void>()
 
-/** Shows the app as `appearance` says: styles.css reads the root's data attributes, and the hooks below hear of it. */
+/** Applies `appearance` by setting data attributes on the root element (read by styles.css) and notifying the hooks below. */
 export function applyAppearance(appearance: Appearance = {}) {
   current = appearance
   const root = document.documentElement.dataset
@@ -22,10 +22,9 @@ export function applyAppearance(appearance: Appearance = {}) {
 
 const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
 
-/** The appearance set, which changes as Settings changes it. */
 export const useAppearance = () => useSyncExternalStore(subscribe, () => current)
 
-/** Whether the app shows in the dark scheme: as set, or following the system's as it changes. */
+/** Whether the app is in the dark scheme: as set, or following the system when the theme is "system". */
 export function useDarkScheme() {
   const { theme = 'system' } = useAppearance()
   const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'))

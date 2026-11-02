@@ -5,7 +5,7 @@ import { locale, t } from '../i18n'
 
 const dateOf = (key: string) => new Date(`${key}T00:00:00`)
 
-/** A day, 'YYYY-MM-DD', shown as words and picked from a month: arrows move by a day or a week, Page Up and Down by a month. */
+/** Picks a day ('YYYY-MM-DD') from a month grid; arrows move by day or week, Page Up/Down by month. */
 export function DatePicker({ label, value, min, onChange }: { label: string; value: string; min?: string; onChange: (day: string) => void }) {
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(() => dateOf(value))
@@ -58,7 +58,7 @@ export function DatePicker({ label, value, min, onChange }: { label: string; val
   )
 }
 
-/** A month to pick a day from, with the months before and after: arrows move by a day or a week, Page Up and Down by a month. */
+/** Month grid with the same keys as DatePicker; also shows days of the neighbouring months. */
 export function MonthGrid({
   chosen,
   focus,
@@ -70,9 +70,9 @@ export function MonthGrid({
   className,
   ...rest
 }: {
-  /** The day picked, which shows filled. */
+  /** The picked day, drawn filled. */
   chosen: Date
-  /** The day the keys are at, whose month shows. */
+  /** The keyboard cursor; its month is shown. */
   focus: Date
   onFocus: (day: Date) => void
   onPick: (day: Date) => void
@@ -138,7 +138,7 @@ export function MonthGrid({
   )
 }
 
-/** The same day of the month `by` months on, or its last day where that month is shorter. */
+/** The date `by` months away, clamped to the last day of a shorter month. */
 function month(d: Date, by: number) {
   const moved = new Date(d.getFullYear(), d.getMonth() + by, 1)
   return new Date(moved.getFullYear(), moved.getMonth(), Math.min(d.getDate(), new Date(moved.getFullYear(), moved.getMonth() + 1, 0).getDate()))

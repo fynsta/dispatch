@@ -1,4 +1,4 @@
-// A task's files (see FILES in db.js): added, taken away and fetched to open.
+// A task's files (see FILES in db.ts): adding, removing and fetching them.
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
@@ -7,18 +7,16 @@ import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
 import { current, reaching, unwait, wait, waitingIn, writeTodo } from './waiting.ts'
 
-/** The most a task can be given in one file, in bytes; a source may take less. */
+/** Largest file in bytes; a source may allow less. */
 export const LARGEST = 25_000_000
 
 const megabytes = (bytes: number) => `${Math.round(bytes / 100_000) / 10} MB`
 
-/** A task's file to open or save, with its bytes.
- */
 export type Opened = { name: string; type: string; content: Buffer }
 
 /**
- * Adds a file to a task: { filename, contentType, content }, its bytes in base64. This Mac's tasks keep it here, CalDAV's
- * as an ATTACH line, To Do's as a file attachment; Google's and Reminders' keep none, and say so. Returns the task.
+ * Adds a file ({ filename, contentType, content as base64 }) to a task and returns the task. Local tasks store it in
+ * the database, CalDAV as an ATTACH line, To Do as a file attachment. Google and Reminders keep no files and throw.
  */
 export async function attach(id: string, given: import('../api/tasks.js').TaskUpload) {
   id = current(id)
@@ -34,7 +32,7 @@ export async function attach(id: string, given: import('../api/tasks.js').TaskUp
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
   if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
   const file = { name, type, content, size }
-  // Kept here, and for an account's list as being added, until its server has it (see waiting.js).
+  // Stored locally; for source lists, also queued as an attach until the server has it (see waiting.ts).
   if (source || !account) {
     const fileId = source ? `w${randomUUID()}` : randomUUID()
     data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(fileId, id, name, type, size, Buffer.from(content, 'base64'))
@@ -46,9 +44,6 @@ export async function attach(id: string, given: import('../api/tasks.js').TaskUp
   return task(id)
 }
 
-/**
- * Takes a file away from a task; returns the task.
- */
 export async function detach(id: string, fileId: string) {
   id = current(id)
   const before = row(id)
@@ -57,7 +52,7 @@ export async function detach(id: string, fileId: string) {
   const { list, account, source } = writerFor(before.list)
   if (source || !account) data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
   if (source) {
-    // One still being added is never added.
+    // An attach still queued is cancelled instead of being sent.
     const adding = waitingIn(list).find((w) => w.action.kind === 'attach' && w.action.file === fileId)
     if (adding) unwait(adding.seq)
     else await reaching(list, null, () => wait(list, { kind: 'detach', task: id, file: fileId, remote: file.remote, name: file.name, title: before.title }))
@@ -68,14 +63,10 @@ export async function detach(id: string, fileId: string) {
   return task(id)
 }
 
-/**
- * A file, as `file` gives it, attached to the task `id` as a copy of its own.
- */
-export const attachCopy = (id: string, f: Opened) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
+/** Attaches a copy of an opened file to the task. */
+export const attachCopy = (id: string, file: Opened) => attach(id, { filename: file.name, contentType: file.type, content: file.content.toString('base64') })
 
-/**
- * A task's file, to open or save: { name, type, content }, its bytes; null once it has gone.
- */
+/** A task's file with its bytes, downloading it when not stored locally; null when it is gone. */
 export async function file(fileId: string): Promise<Opened | null> {
   const found = (data().prepare('SELECT * FROM files WHERE id = ?').get(fileId) as import('./db.ts').FileRow | undefined)
   if (!found) return null

@@ -4,8 +4,8 @@ import type { Account } from '../api'
 import { t } from '../i18n'
 
 /*
- * Save to contacts asks here for what the account hasn't allowed yet (see server/contacts/save-contact.ts): signing in to Google or
- * Microsoft again for the `save-contacts` permission, after which it saves them. Esc leaves it.
+ * Prompt shown by Save to contacts when the account lacks permission (see server/contacts/save-contact.ts): the user
+ * signs in to Google or Microsoft again to grant `save-contacts`, then the contact is saved. Esc closes it.
  */
 export function SaveContactAccess({ account, name, error, onAllowed, onClose }: { account: Account; name: string; error: string; onAllowed: () => void; onClose: () => void }) {
   const sheet = useRef<HTMLDivElement>(null)

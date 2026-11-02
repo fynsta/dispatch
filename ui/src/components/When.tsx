@@ -5,7 +5,7 @@ import { t } from '../i18n'
 import { composingKey } from '../keys'
 import { describe, parse, type Choice } from '../times'
 
-/** Picks a time: one of the usual choices, or whatever the user types, shown as it is read before it is taken. */
+/** Picks a time from `choices` or from typed text, which is previewed as parsed before it is taken. */
 export function When({ title, choices, onPick, onClose }: { title: string; choices: Choice[]; onPick: (at: Date) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)

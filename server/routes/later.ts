@@ -8,23 +8,21 @@ import { sourceOf } from '../mail/sources.ts'
 import { t } from '../words.ts'
 import { couldNotDiscard, isTime, misfit, newestCopy, withRest } from './shared.ts'
 
-/**
- * What happens later: snoozing, sending later, reminders, and putting back what was done.
- */
+/** Routes for deferred actions: snoozing, sending later, reminders, and undoing moves. */
 export function laterRoutes(app: import('../api/later.js').App, { move }: import('./shared.ts').Context) {
-  // This Mac's jobs, and those of the Dispatch server it is linked to.
+  // This Mac's jobs plus those of the linked Dispatch server.
   const allJobs = () => [...link.remoteJobs(), ...jobs()]
   app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))
 
   app.get('/api/reminders', (req, res) => res.json(schedule.reminders(allJobs())))
 
-  // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
+  // Snoozes conversations ({ items, ids, threadId } each) until `at`; the response is like /api/move's.
   app.post('/api/snooze', async (req, res) => {
     if (!isTime(req.body.at)) return res.status(400).json({ error: t('That is not a time.') })
     res.json({ undo: await schedule.snooze(await withRest(req.body.threads), req.body.at) })
   })
 
-  // Sends a message at `at` instead of now; the draft it was saved as goes, as when it is sent.
+  // Schedules a message for `at`; the draft it was saved as is deleted, as when sending immediately.
   app.post('/api/schedule', async (req, res) => {
     const { draft, at } = req.body
     if (!isTime(at)) return res.status(400).json({ error: t('That is not a time.') })
@@ -37,28 +35,28 @@ export function laterRoutes(app: import('../api/later.js').App, { move }: import
     res.json({ id })
   })
 
-  // Takes a message off the schedule and returns it as a draft to write on.
+  // Removes a message from the schedule and returns it as a draft to keep editing.
   app.post('/api/unschedule', async (req, res) => {
     const draft = schedule.unschedule(req.body.id) ?? (await link.take(req.body.id))?.draft
     if (!draft) return res.status(404).json({ error: t('That message has been sent already.') })
     res.json(draft)
   })
 
-  // Undoes moves: returns, for each message, its folder and its new UID there.
+  // Undoes moves; returns each message's folder and its new UID there.
   app.post('/api/restore', async (req, res) => {
     if (!Array.isArray(req.body.moves)) throw misfit()
     const restored: import('../api/mail.js').Restored[] = []
     for (const move of req.body.moves) {
-      // A snooze for the user alone moved nothing: calling it off brings the messages back where they are.
+      // A snooze local to Dispatch moved nothing on the server; cancelling it just returns the messages in place.
       if (move.here) {
         schedule.unsnoozeHere(move.here)
-        restored.push(...move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: m.uid })))
+        restored.push(...move.messages.map((message) => ({ accountId: move.accountId, folder: move.to, was: message.was, uid: message.uid })))
         continue
       }
       const messages = await sourceOf(move.accountId).restore(move)
       schedule.forget(move.accountId, move.from, move.messages)
       link.forget(move.accountId, move.from, move.messages)
-      restored.push(...(messages ?? []).map((m) => ({ accountId: move.accountId, folder: move.to, ...m })))
+      restored.push(...(messages ?? []).map((message) => ({ accountId: move.accountId, folder: move.to, ...message })))
     }
     res.json({ restored })
   })

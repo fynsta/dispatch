@@ -8,8 +8,8 @@ import { named, type Command } from '../components/Palette'
 import type { Overlay } from './shared'
 
 /**
- * The contact groups, Google's labels and CardDAV books' groups (see GROUPS.md): People's Groups and what changes them,
- * making one, renaming it, deleting it, and putting people in or taking them out.
+ * Contact groups (Google labels and CardDAV groups, see GROUPS.md): the list shown in People, plus creating, renaming
+ * and deleting groups and adding or removing members.
  */
 export function useGroups({
   accounts,
@@ -25,7 +25,7 @@ export function useGroups({
   // Null until /api/groups answers.
   const [groups, setGroups] = useState<ContactGroup[] | null>(null)
 
-  /** The contact groups changed: suggestions and People's Groups ask for them again. */
+  /** Call after groups changed: refetches them for address suggestions and People's Groups. */
   const groupsChanged = useCallback(() => {
     forgetGroups()
     call('GET /api/groups')
@@ -33,13 +33,13 @@ export function useGroups({
       .catch(() => setGroups((known) => known ?? []))
   }, [])
 
-  /** Where a contact group may be kept: Google accounts' labels and the CardDAV books that may be written to. */
+  /** Places a group can live: Google accounts (as labels) and writable CardDAV books. */
   const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind === 'google'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
   const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
   const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
   const who = (people: Person[]) => (people.length === 1 ? displayName(people[0]) : tn(people.length, '{n} person', '{n} people'))
 
-  /** Where to keep a new group, where there is a choice, then `then` with the place. */
+  /** Asks where to keep a new group when there is a choice, then calls `then` with the place. */
   function choosePlace(then: (place: ContactPlace) => void) {
     const places = groupPlaces()
     if (!places.length) return notify(t('Groups are kept in Google accounts and CardDAV address books, and you have neither.'))
@@ -47,7 +47,7 @@ export function useGroups({
     setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => then(p) })), placeholder: t('Keep the new group in…') })
   }
 
-  /** ⌘K New group: where to keep it, then its name; `people` go in it. */
+  /** ⌘K → New group: asks for the place, then the name; `people` become its first members. */
   function newGroup(people: Person[] = []) {
     choosePlace((place) =>
       setOverlay({
@@ -70,7 +70,7 @@ export function useGroups({
     groupsChanged()
   }
 
-  /** Add to group…: the groups to put `people` in, those all of them are in left out, or a new one by the name typed. */
+  /** Add to group…: lists groups that don't yet hold all of `people`, plus a new group by the typed name. */
   async function addToGroup(people: Person[]) {
     const known = await loadGroups()
     const hasAll = (g: ContactGroup) => people.every((p) => g.members.some((m) => m.address === p.address?.toLowerCase()))
@@ -104,7 +104,7 @@ export function useGroups({
     groupsChanged()
   }
 
-  /** Add people to a group: whom you know and it hasn't, found as typed, or the address typed. */
+  /** Adds people to a group: known people not yet in it, or a typed address. */
   function addPeople(group: ContactGroup, known: Person[]) {
     const inIt = new Set(group.members.map((m) => m.address))
     setOverlay({
@@ -115,7 +115,7 @@ export function useGroups({
     })
   }
 
-  /** Rename group: its new name, typed. */
+  /** Rename group: asks for the new name in the palette. */
   function renameGroup(group: ContactGroup) {
     setOverlay({
       name: 'palette',
@@ -137,7 +137,7 @@ export function useGroups({
     })
   }
 
-  /** Delete group, once asked: whoever is in it stays a contact. */
+  /** Delete group, after confirming; its members stay contacts. */
   function deleteGroup(group: ContactGroup) {
     setOverlay({
       name: 'confirm-bulk',
@@ -151,7 +151,7 @@ export function useGroups({
     })
   }
 
-  /** What can be done with a group, as its menu offers it; `shown` when People shows it alone, where its keys work. */
+  /** A group's menu commands; `shown` is true when People shows the group alone, which is where its keys work. */
   function groupCommands(group: ContactGroup, known: Person[], write: () => void, shown: boolean): Command[] {
     const area = group.name
     return [

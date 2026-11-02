@@ -1,10 +1,10 @@
 /*
- * Mail as files, as other mail apps keep and exchange it: a message as an .eml file, Apple Mail's own .emlx, and mbox,
- * many messages in one file, which Apple Mail, Thunderbird and Google Takeout export and import. Dispatch writes .eml and
- * mbox, and reads all three into a folder (see `importInto` in mail.ts).
+ * Mail as files, as exchanged with other mail apps: .eml (one message), Apple Mail's .emlx, and mbox (many messages in
+ * one file, exported and imported by Apple Mail, Thunderbird and Google Takeout). Dispatch writes .eml and mbox and
+ * reads all three into a folder (see `importInto` in mail.ts).
  *
- * mbox is read and written as mboxrd: each message starts with a "From " line, and a line of its own that starts with
- * "From ", after any number of ">", gets one more ">" in front, which reading takes away again.
+ * mbox uses the mboxrd variant: each message starts with a "From " line, and any body line starting with "From " (after
+ * any number of ">") gets one more ">" prefix, which reading removes.
  */
 
 import { createWriteStream } from 'node:fs'
@@ -17,22 +17,18 @@ import { t } from '../words.ts'
 
 const NL = 10
 
-/**
- * A message read from a file of mail; `folders`, for one from Outlook's archives, the folders it was in.
- */
+/** A message read from a mail file; `folders` (Outlook archives only) are the folders it was in. */
 export type FileMessage = { raw: Buffer; messageId: string | null; seen: boolean; flagged: boolean; deleted?: boolean; date?: Date; folders?: string[] }
 
-/**
- * A name for a file of mail, which the file system takes: the subject, without slashes or colons, and `ext`.
- */
+/** A file name for a message: the subject without slashes or colons, plus `ext`. */
 export function fileName(subject: string | null | undefined, ext: string) {
   const name = String(subject ?? '').replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
   return `${name || 'Message'}.${ext}`
 }
 
 /**
- * A message as it goes into an mbox file: its "From " line with `date`, then, with `flags` (IMAP's, as a Set), Status and
- * X-Status saying whether it was read and flagged, as mbox files keep it, then its lines ending in LF, escaped, and a blank line.
+ * A message as an mbox entry: the "From " line with `date`, Status and X-Status headers from `flags` (IMAP flags as a
+ * Set) recording read and flagged, then the message with LF line endings and mboxrd escaping, and a blank line.
  */
 export function mboxEntry(raw: Buffer | string, date: Date | string = new Date(), flags?: Set<string>) {
   const text = Buffer.isBuffer(raw) ? raw.toString('latin1') : Buffer.from(raw).toString('latin1')
@@ -41,7 +37,7 @@ export function mboxEntry(raw: Buffer | string, date: Date | string = new Date()
   return Buffer.from(`From MAILER-DAEMON ${asctime(date)}\n${status}${body}${body.endsWith('\n') ? '' : '\n'}\n`, 'latin1')
 }
 
-// The date as a "From " line has it, in UTC: Thu Jan  1 00:00:00 2026.
+// The date in "From " line format, in UTC: Thu Jan  1 00:00:00 2026.
 function asctime(date: Date | string) {
   const given = new Date(date)
   const d = Number.isNaN(given.getTime()) ? new Date() : given
@@ -51,16 +47,16 @@ function asctime(date: Date | string) {
 }
 
 /**
- * Each message in a file of mail, from its content's `chunks` (Buffers, as a request's body comes): one for an .eml file,
- * one for an .emlx, every one in an mbox file, read as it comes so that one of gigabytes need not be held at once, and
- * every one in Outlook's archives, .pst and .olm, with the folders each was in (see archives.js). Each is
- * `{ raw, messageId, seen, flagged, date }`: its lines end in CRLF, as IMAP takes them; whether it was read and flagged as
- * the file says, else read; its date for the folder to sort it by. Messages Thunderbird deleted but kept in the file are left out.
+ * Yields each message in a mail file, reading from `chunks` (Buffers, like a request body): the one message of an .eml or
+ * .emlx, every message of an mbox (streamed, so gigabyte files needn't fit in memory), or every message of an Outlook
+ * archive (.pst, .olm) with the folders it was in (see archives.ts). Each is `{ raw, messageId, seen, flagged, date }`:
+ * CRLF line endings as IMAP expects; seen and flagged as the file records them (seen by default); `date` for sorting in
+ * the folder. Messages Thunderbird marked deleted but left in the file are skipped.
  */
 export async function* messagesIn(chunks: AsyncIterable<Uint8Array>): AsyncGenerator<FileMessage> {
   let head = Buffer.alloc(0)
   const iterator = chunks[Symbol.asyncIterator]()
-  // Enough of the start to tell what kind of file it is.
+  // Enough of the start to identify the file type.
   let ended = false
   while (head.length < 64 && !ended) {
     const { value, done } = await iterator.next()
@@ -68,7 +64,7 @@ export async function* messagesIn(chunks: AsyncIterable<Uint8Array>): AsyncGener
     else head = Buffer.concat([head, Buffer.from(value)])
   }
   const rest = { [Symbol.asyncIterator]: () => iterator }
-  // Outlook's archives are read from a file, as they are not read from start to end: written to one of their own first.
+  // Outlook archives need random access, not a stream, so the content is written to a temporary file first.
   const archive = archiveKind(head)
   if (archive) {
     const folder = await mkdtemp(join(tmpdir(), 'dispatch-import-'))
@@ -98,21 +94,21 @@ export async function* messagesIn(chunks: AsyncIterable<Uint8Array>): AsyncGener
     const start = emlx[0].length
     const raw = all.subarray(start, start + Number(emlx[1]))
     const message = described(crlf(raw))
-    // After the message, a property list whose flags say whether it was read (1) and flagged (16).
+    // After the message comes a property list whose flags record read (1) and flagged (16).
     const flags = /<key>flags<\/key>\s*<integer>(\d+)<\/integer>/.exec(all.subarray(start + raw.length).toString('latin1'))
     if (flags) Object.assign(message, { seen: Boolean(Number(flags[1]) & 1), flagged: Boolean(Number(flags[1]) & 16) })
     yield message
     return
   }
   if (!all.toString('latin1').trim()) return
-  // A message starts with a header, a name and a colon; a byte order mark and blank lines before it, as some apps write, are not part of it.
+  // A message starts with a header line (`Name:`); a byte order mark and blank lines before it, written by some apps, are skipped.
   all = all.subarray((all.toString('latin1').match(/^(?:\xef\xbb\xbf)?(?:[ \t]*\r?\n)*/) as RegExpMatchArray)[0].length)
   if (!/^[\x21-\x39\x3b-\x7e]+:/.test(all.toString('latin1', 0, 200))) throw Object.assign(new Error(t('This isn’t a file of mail: Dispatch imports .eml, .emlx, mbox, .pst and .olm files.')), { status: 400 })
   yield described(crlf(all))
 }
 
-// The messages of an mbox file, a line at a time. A "From " line starts one at the file's start or after a blank line,
-// as long as it has a year in it, as each written by an app does; another stays in the message.
+// Splits an mbox file into messages line by line. A "From " line starts a message at the start of the file or after a
+// blank line, provided it contains a year (as app-written ones do); any other "From " line stays in the message body.
 async function* mbox(head: Buffer, rest: AsyncIterable<Uint8Array> | Uint8Array[]) {
   let lines: Buffer[] | null = null
   let fromLine = ''
@@ -126,7 +122,7 @@ async function* mbox(head: Buffer, rest: AsyncIterable<Uint8Array> | Uint8Array[
   }
   const line = (bytes: Buffer) => {
     const text = bytes.toString('latin1')
-    // Some writers leave the date off: a line of just "From MAILER-DAEMON" or "From someone@example.com", or whatever the file starts with.
+    // Some writers omit the date ("From MAILER-DAEMON", "From someone@example.com"); the first line of the file also counts.
     if (blank && (/^From \S*.*\b\d{4}\b/.test(text) || (!lines && /^From /.test(text)) || /^From (?:MAILER-DAEMON|\S+@\S+)\s*$/.test(text))) {
       finish()
       lines = []
@@ -160,20 +156,17 @@ async function* mbox(head: Buffer, rest: AsyncIterable<Uint8Array> | Uint8Array[
 const CRLF = Buffer.from('\r\n')
 const eolLength = (bytes: Buffer) => (bytes.at(-1) !== NL ? 0 : bytes.at(-2) === 13 ? 2 : 1)
 
-/**
- * The message with every line ending in CRLF, as IMAP takes it.
- */
+/** The message with all line endings converted to CRLF, as IMAP expects. */
 export function crlf(raw: Buffer) {
   return Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
 }
 
-// Gmail's own labels as Google Takeout names them.
+// Gmail's system labels under the names Google Takeout uses.
 const TAKEOUT_NAMES: Record<string, string> = { '\\Inbox': 'Inbox', '\\Sent': 'Sent', '\\Important': 'Important', '\\Starred': 'Starred', '\\Draft': 'Drafts', '\\Drafts': 'Drafts' }
 
 /**
- * A Gmail message's labels as Google Takeout writes them, which other apps and Dispatch's import read: its own labels by
- * name, Gmail's own as Takeout names them, Spam or Trash for one in `role`'s folder, Starred for one flagged, and Opened
- * or Unread.
+ * A Gmail message's labels in Google Takeout's format (read by other apps and by Dispatch's import): user labels by name,
+ * system labels under Takeout's names, Spam or Trash for the `role` folder, Starred if flagged, and Opened or Unread.
  */
 export function takeoutLabels({ labels = [], flags = new Set(), role }: { labels?: Iterable<string>; flags?: Set<string>; role?: string | null }) {
   const named = [...labels].map((l) => TAKEOUT_NAMES[l] ?? (l.startsWith('\\') ? null : l)).filter((l): l is string => Boolean(l))
@@ -184,16 +177,16 @@ export function takeoutLabels({ labels = [], flags = new Set(), role }: { labels
   return [...new Set(named)]
 }
 
-/** A message with an X-Gmail-Labels header first, as Takeout writes it; a label with a comma or quote is quoted. */
+/** The message with an X-Gmail-Labels header prepended, as Takeout writes it; labels containing a comma or quote are quoted. */
 export function withTakeoutLabels(raw: Buffer, labels: string[]) {
   const value = labels.map((l) => (/[",]/.test(l) ? `"${l.replace(/"/g, '\\"')}"` : l)).join(',')
   return Buffer.concat([Buffer.from(`X-Gmail-Labels: ${value}\r\n`, 'utf8'), raw])
 }
 
 /**
- * A message with what its headers say of it: its Message-ID, and whether it was read and flagged, as the app that wrote
- * the file marks it: Status and X-Status (Apple Mail, mutt), X-Mozilla-Status (Thunderbird, which also marks those it
- * deleted) or X-Gmail-Labels (Google Takeout). Mail that says nothing of it was read, as mail kept is.
+ * A message with the metadata its headers carry: Message-ID, and read/flagged state as marked by the writing app:
+ * Status and X-Status (Apple Mail, mutt), X-Mozilla-Status (Thunderbird, which also marks deleted messages) or
+ * X-Gmail-Labels (Google Takeout). A message with no such marks counts as read.
  */
 function described(raw: Buffer, fromLine = ''): FileMessage {
   const end = raw.indexOf('\r\n\r\n')
@@ -219,8 +212,8 @@ function described(raw: Buffer, fromLine = ''): FileMessage {
   return { raw: unkept(raw, end), messageId: header('Message-ID') || null, seen, flagged, deleted, date: (date as Date | undefined) ?? undefined }
 }
 
-// The headers a file keeps flags in (Google's labels among them) are the file's, not the mail's: once read, they go, so
-// that a message exported again says only what its flags are then.
+// Headers that hold flags (including Google's labels) belong to the file, not the mail: they are removed after reading,
+// so a message exported again carries only its current flags.
 const KEPT = /^(?:status|x-status|x-mozilla-[\w-]+|x-gmail-labels):/i
 function unkept(raw: Buffer, end: number) {
   if (end === -1) return raw

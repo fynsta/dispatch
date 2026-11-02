@@ -1,4 +1,4 @@
-// Where a list's tasks come from: the account it is in, the source that reads and writes it, and whether it can be written.
+// Resolves where a list's tasks come from: its account, the source that reads and writes it, and whether it is writable.
 import { listAccounts } from '../accounts/accounts.ts'
 import * as caldav from '../calendar/caldav.ts'
 import { t } from '../words.ts'
@@ -7,7 +7,7 @@ import * as gtasks from './gtasks.ts'
 import * as mstodo from './mstodo.ts'
 import * as reminders from './reminders.ts'
 
-/** The source of Reminders' lists, which tasks.js takes as an account's. */
+/** Source ID of Reminders' lists; tasks treat it like an account ID. */
 export const REMINDERS = 'reminders'
 
 export type Account = import('../calendar/caldav.ts').CalendarAccount
@@ -15,21 +15,14 @@ export type RemindersAccount = { id: string; kind: 'reminders'; tasks: boolean }
 export type TaskAccount = Account | RemindersAccount
 export type ListRow = import('./db.ts').ListRow
 export type FoundList = { remote: string; name: string; color: string | null; writable: boolean }
-/** A task's file as a source lists it, `content` its bytes in base64 where it gives them.
- */
+/** A file as a source lists it; `content` is base64 when the source includes the bytes. */
 export type FoundFile = { remote?: string | null; name: string; type: string; size: number; content?: string }
-/**
- * A task as a source gives it (see tasks.js).
- */
 export type FoundTask = { remote: string; parent: string | null; title: string; notes?: string; due?: string | null; important?: boolean; done?: string | null; created?: string; remind?: string | null; repeat?: string | null; messageId?: string | null; subject?: string | null; assigned?: boolean; attachments?: FoundFile[]; steps?: FoundTask[] }
 export type Changes = { cursor?: string | null; all?: FoundTask[]; changed?: FoundTask[]; removed?: string[] }
-/** What a source makes a task of or changes it by: `parent` its parent's ID there.
- */
+/** Fields a source creates or updates a task from; `parent` is the parent's remote ID. */
 export type SourceFields = import('./tasks.ts').Fields & { messageId?: string | null; subject?: string | null }
 export type SourceTask = { remote: string; parent?: string | null }
-/**
- * Google's, Microsoft's or Reminders' tasks (see tasks.js); To Do's alone keep files.
- */
+/** The interface of the Google, Microsoft and Reminders task sources; only To Do keeps files. */
 export type Source = {
 KEEPS: import('../api/tasks.js').TaskList['keeps']
 LARGEST?: number
@@ -46,26 +39,17 @@ detach?(account: TaskAccount,list: ListRow,task: SourceTask,remote: string): Pro
 download?(account: TaskAccount,list: ListRow,task: SourceTask,remote: string): Promise<string>
 }
 
-/**
- * Google's, Microsoft's and Reminders' sources, by the kind of account.
- */
+/** Sources by account kind. */
 export const SOURCES: Record<string, Source> = { google: gtasks, microsoft: mstodo, reminders }
 
 let remindersShown = false
-/**
- * Shows Reminders' tasks, as an account's, or no longer (see showReminders in syncing.js).
- */
+/** Sets whether Reminders' tasks are shown (see showReminders in syncing.ts). */
 export const setRemindersShown = (shown: unknown) => (remindersShown = Boolean(shown))
-/**
- * Reminders as an account, which shows its tasks while Settings says so.
- */
+/** Reminders as a stand-in account; it shows tasks while Settings enables it. */
 export const remindersAccount = (): RemindersAccount => ({ id: REMINDERS, kind: 'reminders', tasks: remindersShown })
 export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a: Account) => a.id === source) ?? null))
 
-/**
- * Where a list's tasks come from: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null for an account that no
- * longer shows them.
- */
+/** A list's kind: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null when its account no longer shows tasks. */
 export function kindOf(list: Pick<ListRow, 'source'>): import('../api/tasks.js').TaskList['kind'] | null {
   if (list.source === LOCAL) return LOCAL
   const account = accountOf(list.source)
@@ -75,8 +59,8 @@ export function kindOf(list: Pick<ListRow, 'source'>): import('../api/tasks.js')
 }
 
 /**
- * A list that tasks can be written to, with the account it is in and the source that writes it (null for this Mac's and
- * CalDAV's, which are written here); throws for one that can't be.
+ * A writable list with its account and the source that writes it (source is null for local and CalDAV lists, which
+ * tasks.ts writes itself). Throws when the list is missing or not writable.
  */
 export function writerFor(id: string): { list: ListRow; account: null; source: null } | { list: ListRow; account: TaskAccount; source: Source | null } {
   const list = listRow(id)

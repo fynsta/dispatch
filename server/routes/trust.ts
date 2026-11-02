@@ -10,9 +10,7 @@ import * as keychain from '../trust/keychain.ts'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from '../trust/smime.ts'
 import { t } from '../words.ts'
 
-/**
- * S/MIME and PGP: an account's certificate and key, the Keychain's identities, others' keys, and links' safety.
- */
+/** Routes for S/MIME and PGP (an account's certificate and key, Keychain identities, others' keys) and link safety. */
 export function trustRoutes(app: import('../api/trust.js').App) {
   app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/smime', async (req, res) => {
@@ -22,8 +20,8 @@ export function trustRoutes(app: import('../api/trust.js').App) {
     log.info('smime: added', { account: account.id, expires: identity.expires })
     res.json(saveSmime(account.id, identity))
   })
-  // The identities in the macOS Keychain that can sign and open mail, which an account may use in place of a .p12 file:
-  // the certificate stays with its key there. `here` is whether the Keychain can be asked at all.
+  // The macOS Keychain identities that can sign and open mail; an account may use one instead of a .p12 file, so the
+  // key stays in the Keychain. `here` says whether the Keychain is available at all.
   app.get('/api/keychain/identities', async (req, res) => {
     if (!keychain.available()) return res.json({ here: false, identities: [] })
     const found = await keychain.identities()
@@ -33,8 +31,8 @@ export function trustRoutes(app: import('../api/trust.js').App) {
     })
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
-  // The account's PGP key, which signs its mail and opens mail encrypted to it: made here for its address, or brought
-  // from another app with its passphrase; signing new mail or not by default; its public key, to give people; removed.
+  // The account's PGP key, which signs its mail and decrypts mail sent to it: generated here for its address or imported
+  // with its passphrase; whether new mail is signed by default; its public key; removal.
   app.get('/api/accounts/:id/pgp', (req, res) => res.json(pgpInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/pgp', async (req, res) => {
     const account = getAccount(req.params.id)
@@ -51,8 +49,8 @@ export function trustRoutes(app: import('../api/trust.js').App) {
     res.json({})
   })
 
-  // Whether mail from the account to `addresses` can be encrypted, which the composer says before sending: how, who it
-  // can't be for, and why.
+  // Whether mail from the account to `addresses` can be encrypted, which the composer shows before sending: the method,
+  // the recipients it can't cover, and why.
   app.get('/api/encryption', async (req, res) => {
     const account = getAccount(String(req.query.account))
     const own = { smime: Boolean(smimeInfo(account.id)), pgp: Boolean(pgpInfo(account.id)) }
@@ -60,7 +58,7 @@ export function trustRoutes(app: import('../api/trust.js').App) {
     res.json({ method, missing, problem })
   })
 
-  // Looks for the PGP keys of `addresses` in their domains' Web Key Directories and at keys.openpgp.org, as the user asks.
+  // Looks up PGP keys for `addresses` in their domains' Web Key Directories and at keys.openpgp.org, on user request.
   app.post('/api/keys/lookup', async (req, res) => res.json({ found: await lookUpKeys(req.body.addresses ?? []) }))
   app.delete('/api/accounts/:id/smime', (req, res) => {
     removeSmime(getAccount(req.params.id).id)
@@ -75,7 +73,7 @@ export function trustRoutes(app: import('../api/trust.js').App) {
   })
 }
 
-/** The Keychain's identity with the certificate whose SHA-256 is `id`, with the chain its certificates make, as smime.js takes it. */
+/** The Keychain identity whose certificate has SHA-256 `id`, with its certificate chain, in the form smime.ts takes. */
 async function keychainIdentity(id: string) {
   const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
   const leaf = found.find((der: Buffer) => createHash('sha256').update(der).digest('hex') === id)

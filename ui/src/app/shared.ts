@@ -6,12 +6,12 @@ import type { Section } from '../settings/Settings'
 import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
 
-// What App.tsx keeps for the whole screen, and the parts of it in this folder: each part's state and actions are a
-// hook of their own (useCalendar, useTasks, …). What they share they read from four providers, not from arguments:
-// `useData` (data.tsx: what the server keeps, the settings, the toast), `useScreen` (screen.tsx: the overlay, Z's undos),
-// `useView` (view.tsx: the view and the search) and `useList` (listing.tsx: the list and the conversation read). A part that is not a hook is given `useShared()`'s `Shared`.
+// Each part of App has its own hook (useCalendar, useTasks, …). They share state through four providers instead of
+// arguments: `useData` (data.tsx: server data, settings, toast), `useScreen` (screen.tsx: overlay, undos), `useView`
+// (view.tsx: view and search) and `useList` (listing.tsx: the list and open conversation). Parts that aren't hooks
+// are given `useShared()`'s `Shared`.
 
-/** What the app offers beyond the browser, as GET /api/desktop answers. */
+/** Desktop-only features, from GET /api/desktop. */
 export type { Desktop } from '../api'
 
 export type Overlay =
@@ -38,16 +38,16 @@ export type Overlay =
   | { name: 'new-contact'; start: string }
   | { name: 'duplicates' }
   | null
-/** Something Z takes back, newest last. */
+/** Something Z can undo. */
 export type Undo = { run: () => Promise<void> | void }
-/** An account's Trash, to clear, with how much is in it once counted. */
+/** An account's Trash folder to clear; `size` is set once counted. */
 export type Trash = { account: Account; folder: Folder; size?: FolderSize }
 
 export const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
-/** What every part of the screen is handed: the accounts, the settings, and how to say, ask and undo. */
+/** What most screen parts need: accounts, settings, notify, overlay and undo helpers. */
 export type Shared = {
-  /** The accounts in the sidebar's order; null until they are listed. */
+  /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
   settings: Settings
   setSettings: Dispatch<SetStateAction<Settings>>
@@ -56,24 +56,24 @@ export type Shared = {
   setOverlay: Dispatch<SetStateAction<Overlay>>
   openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) => void
   remember: (undo: Undo) => void
-  /** A shortcut's first key, for the hints beside what it does. */
+  /** A shortcut's first key, for hints. */
   k: (id: string) => string | undefined
 }
 
 export const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
-// A conversation reads in the order it was written, whenever part of it came back from snoozing.
+// Date order, ignoring snooze wake times, so a message that woke from snoozing keeps its place in the conversation.
 export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
-/** A time as it reads in a sentence: "snoozed until tomorrow, 08:00", today and tomorrow in small letters in any language. */
+/** A time for use in a sentence ("snoozed until tomorrow, 08:00"): today and tomorrow are lowercased in any language. */
 export const timeOf = (at: Date) => {
-  const said = describe(at)
+  const label = describe(at)
   const days = Math.round((startOfDay(at).getTime() - startOfDay(new Date()).getTime()) / 86_400_000)
-  return days === 0 || days === 1 ? said.charAt(0).toLowerCase() + said.slice(1) : said
+  return days === 0 || days === 1 ? label.charAt(0).toLowerCase() + label.slice(1) : label
 }
-/** What a conversation's size is asked and kept by: it, and how many of its messages the list has. */
+/** Cache key for a conversation's size: its ID plus how many messages the list has. */
 export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
-/** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
+/** Every Message-ID a conversation's messages have or reference, used to find its other messages. */
 export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
-/** The labels of the user's own a conversation's messages have, by their folders' paths. */
+/** User labels on a conversation's messages, as folder paths. */
 export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
-/** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
+/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
 export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })

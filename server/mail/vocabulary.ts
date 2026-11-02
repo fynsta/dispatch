@@ -1,5 +1,6 @@
-/* Mail's words, grouped by language rather than by feature. Patterns keep their own boundaries and capture the value,
- * where there is one. These are fallbacks for prose: schema.org, time attributes, airport codes and quote markup come first.
+/* Words used in mail, grouped by language rather than by feature. Each pattern carries its own boundaries and captures
+ * the value where there is one. They are fallbacks for prose: schema.org, time attributes, airport codes and quote
+ * markup take precedence.
  */
 export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   en: {
@@ -15,7 +16,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     phone: /^(?:phone|telephone|call)\b\s*:?\s*/iu,
     reference:
       /^(?:(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|code|no\.?)|reservation number|reference number|order (?:number|no\.?))\b\s*#?|order\s*#)\s*:?\s*/iu,
-    // What labels a flight's booking code, its PNR, besides `reference`'s words.
+    // Labels for a flight's booking code (PNR), in addition to the `reference` words.
     airlineReference: /^(?:airline (?:reference|confirmation|booking reference)|record locator|reservation code|booking ref\.?)(?!\p{L})\s*:?\s*/iu,
     bookedAt: /\b(?:confirmed|booking|reservation|stay) at (.+?)[.!]?$/iu,
     cancelledFor: /\b(?:booking|reservation|stay) cancell?ed (?:for|at) (.+?)[.!]?$/iu,
@@ -341,12 +342,12 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   },
 }
 
-// Standard abbreviations and labels used unchanged in mail of many languages.
+// Standard abbreviations and labels used unchanged across many languages.
 export const SHARED: Record<string, RegExp> = {
   code: /\b(?:otp|totp|pin|tan|mtan)\b|\bcode\s*[:：]/iu,
-  // A code listed under a number belongs to it, as a meeting's under its ID ("Meeting ID: 665 6355 2181 Passcode: 102488").
+  // A code listed after a number belongs to that number, e.g. a meeting's passcode after its ID ("Meeting ID: 665 6355 2181 Passcode: 102488").
   notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code)\s*:?\s*$/iu,
-  // A meeting's passcode, as Zoom's and Webex's invitations give it below the meeting's link and ID.
+  // A meeting passcode, as Zoom and Webex invitations list it below the meeting link and ID.
   otherCode: /(?<=\b(?:meeting|zoom|webex)\b[^]{0,400})\b(?:pass-?code|kenncode)\b/iu,
   checkIn: VOCABULARY.en.checkIn,
   checkOut: VOCABULARY.en.checkOut,

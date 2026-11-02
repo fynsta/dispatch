@@ -7,11 +7,11 @@ import { computer } from '../platform'
 import { clock, type TaskLine } from '../times'
 
 /*
- * Tasks as the Tasks view shows them (see TASKS.md): what each of its four ways shows, grouped, and how a task's day,
- * list and color read. The view and the mail side share these.
+ * Task grouping and display helpers (see TASKS.md): which tasks each view mode shows and how, and how a task's due day,
+ * list and color are presented. Shared by the Tasks view and the mail side.
  */
 
-/** The ways the Tasks view shows them, ⌘1 to ⌘6. */
+/** The Tasks view modes, ⌘1 to ⌘6. */
 export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'lists' | 'starred' | 'done'
 export const TASK_MODES: { mode: TaskMode; label: string }[] = [
   { mode: 'today', label: phrase('Today') },
@@ -22,14 +22,14 @@ export const TASK_MODES: { mode: TaskMode; label: string }[] = [
   { mode: 'done', label: phrase('Done') },
 ]
 
-/** A group of tasks under its heading: `late` for those overdue. Done tasks fold away under `done`, those to plan in under `later`. */
+/** A heading with its tasks: `late` marks the overdue group, `done` holds completed tasks folded away, `later` those without a day to plan in. */
 export type TaskGroup = { key: string; label: string; detail?: string; late?: boolean; list?: TaskList; tasks: Task[]; done?: Task[]; later?: Task[] }
 
-/** The day a task is due, at its start, or null. */
+/** Midnight of the due day, or null. */
 export const dueDay = (task: Pick<Task, 'due'>) => (task.due ? startOfDay(new Date(msOf(task.due))) : null)
-/** Whether a task is due at a time of day, rather than on a day. */
+/** Whether the task is due at a time of day rather than on a day. */
 export const timed = (task: Pick<Task, 'due'>) => Boolean(task.due && task.due.length > 10)
-/** Whether a task is overdue: its time has passed, or the day it was due. */
+/** Whether a task is overdue: past its time, or past its due day. */
 export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
   if (!task.due || task.done) return false
   return timed(task) ? msOf(task.due) < now.getTime() : dueDay(task)! < startOfDay(now)
@@ -38,9 +38,9 @@ export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
 const short = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(date)
 
 /**
- * When a task is due, as a row says it: "10:00" today, "Today", "Tomorrow", "Fri" within the week, "Tue 20 Oct" otherwise,
- * with its time when it has one. `full` says "Today, 10:00" for one today too; `inSentence` "today" and "tomorrow", as
- * they read inside one, in English and in German alike.
+ * A task's due date as a row shows it: "10:00" today, "Today", "Tomorrow", "Fri" within the week, "Tue 20 Oct"
+ * otherwise, plus its time when it has one. `full` gives "Today, 10:00" for today too; `inSentence` uses lowercase "today"
+ * and "tomorrow" for use inside a sentence.
  */
 export function dueText(due: string, now = new Date(), { full = false, inSentence = false } = {}) {
   const at = new Date(msOf(due))
@@ -52,7 +52,7 @@ export function dueText(due: string, now = new Date(), { full = false, inSentenc
   return time ? t('{day}, {time}', { day, time }) : day
 }
 
-/** The days a task is given at once: today, tomorrow, the weekend coming, next week's Monday. */
+/** Quick due-day choices: today, tomorrow, the coming weekend, next Monday. */
 export function snoozes(now: Date) {
   const today = startOfDay(now)
   return [
@@ -63,28 +63,21 @@ export function snoozes(now: Date) {
   ]
 }
 
-/** A day or time as a task keeps it: a day as YYYY-MM-DD, a time as an instant. */
+/** A task's stored `due`: YYYY-MM-DD for a day, an ISO instant for a time. */
 export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? null : line.timed ? line.due.toISOString() : dayKey(line.due))
 
-/**
- * A list as the views name it: its account's short name and its own, Reminders and its own, or one on this Mac by its
- * name, the first "On this Mac" until it is given another.
- */
+/** Display name of a list: "account · list", "Reminders · list", or a local list's own name (the first is "On this Mac" until renamed). */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return t('No list')
-  // The first list on this Mac is named by Dispatch, in the language shown, and as Windows and Linux say it; what it is
-  // stored as stays.
+  // The default local list is stored as "On this Mac" but displayed translated (and as "this computer" on Windows and Linux).
   if (list.source === 'local') return list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name
-  // Reminders' own list, which Reminders names so, is named once.
+  // Apple's default list is already called Reminders; don't repeat the word.
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
   return account ? `${shortName(account, accounts)} · ${list.name}` : list.name
 }
 
-/**
- * The lists as the sidebars show them, under a head each as calendars are: an account's, those on this Mac, and those
- * of Reminders; each list by its own name under it. `id` is what `collapsed` keeps for a group folded away.
- */
+/** Lists grouped for the sidebars, as calendars are: per account, local, and Reminders, each list under its own name. `id` is the key in `collapsed`. */
 export function listGroups(lists: TaskList[], accounts: Account[]): { id: string; name: string; account?: Account; lists: TaskList[] }[] {
   return [
     ...accounts.map((account) => ({ id: `tasks:${account.id}`, name: shortName(account, accounts), account, lists: lists.filter((l) => l.source === account.id) })),
@@ -93,73 +86,73 @@ export function listGroups(lists: TaskList[], accounts: Account[]): { id: string
   ].filter((g) => g.lists.length > 0)
 }
 
-/** A list's name under its group's head: the list on this Mac named in the language shown, any other as it is. */
+/** A list's own name under its group heading; the default local list is translated. */
 export const ownName = (list: TaskList) => (list.source === 'local' && list.id === 'local' && list.name === 'On this Mac' ? computer(t('On this Mac')) : list.name)
 
-/** Whether a group holds only a list of its own name, as "On this Mac" alone on this Mac, which shows as that row without a head. */
+/** Whether a group holds a single list with the group's own name (the lone "On this Mac" list), shown as one row without a heading. */
 export const soleList = (group: { name: string; account?: Account; lists: TaskList[] }) => !group.account && group.lists.length === 1 && ownName(group.lists[0]) === group.name
 
-/** A list's color: the server's, else its account's, else the accent for the list on this Mac. */
+/** A list's color: the server's, else its account's, else the accent. */
 export const listColor = (list: TaskList | undefined, accounts: Account[]) => colorOfList(list, accounts) ?? 'var(--accent)'
 
-/** The list a new task goes in: the account's own for mail from it, else the one last used, else the first. */
+/** The list for a new task: the mail account's own list, else the last used, else the first writable. */
 export function listFor(lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) {
   const writable = lists.filter((l) => l.writable && !l.hidden)
   return (accountId && writable.find((l) => l.source === accountId)) || writable.find((l) => l.id === last) || writable[0] || null
 }
 
-/** In the order the user gave them, those never put in order after, as they were made. */
+/** User-defined order; tasks never reordered come last, by creation time. */
 export const byOrder = (a: Task, b: Task) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)
 
-/** The steps of a task, in their order. */
+/** A task's steps (subtasks), in order. */
 export const stepsOf = (tasks: Task[], id: string) => tasks.filter((t) => t.parent === id).sort(byOrder)
 
-/** Tasks that are steps of no task there is: those that stand alone in the lists, by when they are due, then made. */
+/** Tasks that aren't steps of another task, ordered by due date, then creation. */
 export function topLevel(tasks: Task[]) {
   const ids = new Set(tasks.map((t) => t.id))
   return tasks.filter((t) => !t.parent || !ids.has(t.parent))
 }
 
-/** By the day each is due, those without last; on a day, those due at a time first, by it; then in their order. */
+/** Sort by due day (undated last); within a day, timed tasks first by time; then by user order. */
 const byDue = (a: Task, b: Task) => (a.due && b.due ? dueDay(a)!.getTime() - dueDay(b)!.getTime() || Number(timed(b)) - Number(timed(a)) || msOf(a.due) - msOf(b.due) : a.due ? -1 : b.due ? 1 : 0) || byOrder(a, b)
 
-/** Where a task's day puts it among others: tasks with the same can be put in another order where tasks go by their day. */
+/** Key of a task's due slot: tasks with the same slot can be reordered among themselves in day-ordered views. */
 export const slotOf = (task: Pick<Task, 'due'>) => (!task.due ? '' : timed(task) ? task.due : dayKey(dueDay(task)!))
 
-/** Whether the views show `mode`'s groups by when their tasks are due, so that only tasks of the same day change places. */
+/** Whether `mode` orders tasks by due day, so only tasks in the same slot can swap places. */
 export const byDay = (mode: TaskMode) => mode === 'today' || mode === 'upcoming'
 
 /**
- * The tasks a task moved `by` places in its group puts in another order, in their new order, for the server to give
- * their places among themselves; null where it can't go, at either end, or past a task of another day where tasks go by
- * their day. `to` moves it to that task's place instead, as dropping it there does.
+ * IDs of the tasks affected by moving task `id` `by` places in its group, in their new order, for the server to reassign
+ * their positions among themselves. null when the move is impossible: past either end, or past a task of another day in
+ * day-ordered modes. `to` moves it to that task's place instead (a drop).
  */
 export function reordered(group: Task[], id: string, { by, to }: { by?: number; to?: string }, mode: TaskMode): string[] | null {
-  const from = group.findIndex((t) => t.id === id)
-  const target = to ? group.findIndex((t) => t.id === to) : from + (by ?? 0)
+  const from = group.findIndex((task) => task.id === id)
+  const target = to ? group.findIndex((task) => task.id === to) : from + (by ?? 0)
   if (from < 0 || target < 0 || target >= group.length || target === from) return null
   const [low, high] = [Math.min(from, target), Math.max(from, target)]
-  if (byDay(mode) && group.slice(low, high + 1).some((t) => slotOf(t) !== slotOf(group[from]))) return null
-  const moved = group.slice(low, high + 1).filter((t) => t.id !== id)
-  // Down, it goes after the task it passes; dropped on a task, before it, where that is above.
+  if (byDay(mode) && group.slice(low, high + 1).some((task) => slotOf(task) !== slotOf(group[from]))) return null
+  const moved = group.slice(low, high + 1).filter((task) => task.id !== id)
+  // Moving down puts it after the task it passes; moving up (or dropping on a task above) puts it first.
   moved.splice(target < from ? 0 : moved.length, 0, group[from])
-  return moved.map((t) => t.id)
+  return moved.map((task) => task.id)
 }
 
 /**
- * The tasks with `ids` put in that order among themselves, as the server does it: every task given a place first, those
- * never put in order after the rest as they were made, then these taking the places they had in the new order.
+ * Applies a new order for `ids` among themselves, mirroring the server: first every task gets a position (unordered ones
+ * after the rest, by creation), then `ids` take the positions they held, in the new order.
  */
 export function withOrder(tasks: Task[], ids: string[]) {
-  let last = Math.max(0, ...tasks.map((t) => t.position ?? 0))
-  const placed = new Map(tasks.filter((t) => t.position != null).map((t) => [t.id, t.position!]))
-  for (const t of tasks.filter((t) => t.position == null).sort(byOrder)) placed.set(t.id, ++last)
+  let last = Math.max(0, ...tasks.map((task) => task.position ?? 0))
+  const placed = new Map(tasks.filter((task) => task.position != null).map((task) => [task.id, task.position!]))
+  for (const task of tasks.filter((task) => task.position == null).sort(byOrder)) placed.set(task.id, ++last)
   const places = ids.map((id) => placed.get(id)!).sort((a, b) => a - b)
   ids.forEach((id, i) => placed.set(id, places[i]))
-  return tasks.map((t) => ({ ...t, position: placed.get(t.id)! }))
+  return tasks.map((task) => ({ ...task, position: placed.get(task.id)! }))
 }
 
-/** The first line of a task's notes, as it reads without its Markdown, for its row. */
+/** The first line of a task's notes with the Markdown stripped, for its row. */
 export const notesLine = (notes: string) =>
   notes
     .split('\n')
@@ -172,7 +165,7 @@ export const notesLine = (notes: string) =>
     )
     .find(Boolean) ?? ''
 
-/** Whether a task matches what is typed to find it: every word in its title or notes. */
+/** Whether every word of `text` appears in the task's title or notes. */
 export function matches(task: Task, text: string) {
   const words = text.split(/\s+/).filter(Boolean)
   const said = `${task.title} ${task.notes}`
@@ -180,10 +173,9 @@ export function matches(task: Task, text: string) {
 }
 
 /**
- * The groups a way of showing tasks has. Today: those overdue, then today's, and those done today and those without a
- * day, to plan in, folded under them.
- * Upcoming: from tomorrow, by day for a week, then by month. Anytime: those without a day. Lists: each list's, in the
- * order the user gave them, those done folded at its foot. Steps are in their task, not here.
+ * The groups of each view mode. Today: overdue, then today's, with tasks done today and undated tasks (to plan) folded
+ * under them. Upcoming: from tomorrow, by day for a week, then by month. Anytime: undated tasks. Lists: each list's
+ * tasks in user order, done ones folded at the foot. Steps belong to their task and aren't listed separately.
  */
 export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = new Date()): TaskGroup[] {
   const tasks = topLevel(all)
@@ -228,33 +220,33 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     key: list.id,
     label: list.name,
     list,
-    // From the tasks as the server gives them, not by their day, so that those made at once keep the order the server's places have.
+    // Sorted by position, not by day, so tasks created together keep the server's order.
     tasks: tasks.filter((t) => !t.done && t.list === list.id).sort(byOrder),
     done: tasks.filter((t) => t.done && t.list === list.id).sort((a, b) => b.done!.localeCompare(a.done!)),
   }))
 }
 
-/** How many tasks are overdue or due today, for the sidebar. */
+/** Count of overdue and due-today open tasks, for the sidebar. */
 export const dueCount = (tasks: Task[], now = new Date()) => topLevel(tasks).filter((t) => !t.done && t.due && dueDay(t)! < addDays(startOfDay(now), 1)).length
 
-/** The open tasks made from mail, by the Message-ID of the mail, for the list's mark and the reader's strip. */
+/** Open tasks created from mail, keyed by the mail's Message-ID, for the list mark and the reader strip. */
 export function tasksByMail(tasks: Task[]) {
   const found = new Map<string, Task>()
   for (const task of tasks) if (task.mail && !task.done && !found.has(task.mail.messageId)) found.set(task.mail.messageId, task)
   return found
 }
 
-// iCalendar's weekdays, Sunday first as Date's are.
+// iCalendar weekday codes, Sunday first like Date.getDay().
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const WORKDAYS = 'FR,MO,TH,TU,WE'
 
-/** A weekday by its iCalendar name, as the language shown writes it: "Monday", or "Mon" short ("Mo" in German). */
+/** Localized weekday for an iCalendar code: "Monday", or "Mon" when short ("Mo" in German). */
 function weekdayName(day: string, short = false) {
   const at = new Date(2026, 0, 4 + WEEKDAYS.indexOf(day))
   return at.toLocaleDateString(language(), { weekday: short ? 'short' : 'long' }).replace(/\.$/, '')
 }
 
-/** A day of the month counted, "15th" or "15." in German; or from its end, "last". */
+/** A day of the month as an ordinal: "15th", "15." in German, or "last" for -1. */
 const ordinal = (n: number) => {
   if (n === -1) return t('last')
   if (language() === 'de') return `${n}.`
@@ -263,7 +255,7 @@ const ordinal = (n: number) => {
 }
 
 /**
- * How a task repeats, as people say it, its whole rule: "Every week", "Every 2 days", "Every Mon, Wed, Fri", "Every
+ * Describes a repeat rule in words, including its end: "Every week", "Every 2 days", "Every Mon, Wed, Fri", "Every
  * weekday, 20 times", "Every month on the last day", "Every month on the 1st Monday", "Every year on March 15, until Dec 31".
  */
 export function repeatText(rule: string, now = new Date()) {
@@ -277,20 +269,20 @@ export function repeatText(rule: string, now = new Date()) {
     : n > 1 ? t('Every {n} years', { n }) : t('Every year')
   const byday = (parts.BYDAY ?? '').split(',').filter(Boolean).map((d) => d.match(/^([+-]?\d+)?([A-Z]{2})$/)).filter((m) => m && WEEKDAYS.includes(m[2])) as RegExpMatchArray[]
   const days = byday.map((m) => m[2])
-  // Where in the month or year its days fall: "1MO" or BYSETPOS=1, the first; -1 the last.
+  // Position of the days in the month or year: "1MO" or BYSETPOS=1 is the first, -1 the last.
   const position = byday.find((m) => m[1])?.[1] ?? (parts.BYSETPOS && !parts.BYSETPOS.includes(',') ? parts.BYSETPOS : undefined)
   const sorted = [...new Set(days)].sort().join(',')
-  // The days a position counts: any day, a weekday, or one day by its name.
+  // What the position counts: any day, a weekday, or a single named weekday.
   const kind = sorted === [...WEEKDAYS].sort().join(',') ? t('day') : sorted === WORKDAYS ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
   const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
   let monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
-  // A task due on the 29th or 30th (or 29 February) repeats by the last of the days from the 28th to it, which keeps it in
-  // a month too short (server/tasks/tasks.ts, anchored): that is the plain "every month" (or year) it was, said as before.
+  // A task due on the 29th or 30th (or 29 February) repeats on the last of the days from the 28th up to it, which clamps
+  // it in short months (server/tasks/tasks.ts, anchored). That is just a plain "every month" (or year), described as such.
   const keeps = parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)
   if (keeps) monthDays = []
 
   if (freq === 'YEARLY' && keeps) {
-    // Said as the plain "every year", whatever its month.
+    // Plain "every year", whatever the month.
   } else if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
     how = t('{how} on {date}', { how, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(language(), { month: 'long', day: 'numeric' }) })
   } else {
@@ -320,13 +312,10 @@ export function repeatText(rule: string, now = new Date()) {
   return how
 }
 
-/** What a conversation's task is, for its mark in the list. */
+/** Label of a conversation's task, for its mark in the list. */
 export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}', { title: task.title, when: dueText(task.due, new Date(), { full: true, inSentence: true }) }) : t('Task: {title}', { title: task.title }))
 
-/**
- * The tasks a day shows in the calendar: those due that day, but steps, those due at a time first. Those overdue and not
- * done show on today, not on the day gone.
- */
+/** Tasks the calendar shows on a day: those due that day, excluding steps, timed ones first. Overdue open tasks show on today, not on their due day. */
 export function tasksOnDay(tasks: Task[], day: Date, now = new Date()) {
   const today = startOfDay(now)
   const overdue = (t: Task) => !t.done && dueDay(t)! < today

@@ -35,7 +35,7 @@ import { useScreen } from './screen'
 import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
 
-/** Someone a directory has, as People lists them: no mail with them yet, and no saved contact. */
+/** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
 const fromDirectory = (p: DirectoryPerson): Correspondent => ({
   address: p.addresses[0],
   name: p.name,
@@ -51,11 +51,11 @@ const fromDirectory = (p: DirectoryPerson): Correspondent => ({
 })
 
 /**
- * The person panel (see PERSON.md) and People (Contacts in the code): whom a conversation is with, what is known of them,
- * and what can be done with them, from the panel, a right-click, . and ⌘K; everyone there is, filtered, with whom the
- * company directories have; the address books Save to contacts may add to; and blocking.
+ * The person panel (see PERSON.md) and People (called Contacts in the code): who a conversation is with, what is known
+ * about them, and actions on them (panel, context menu, . and ⌘K); the filtered list of everyone, including company
+ * directory entries; the address books that Save to contacts can write to; and blocking.
  *
- * `openThread` is the conversation read, `listThread` the one selected where the list leaves the panel room beside it.
+ * `listThread` is the selected conversation, used when the list leaves room for the panel beside it.
  */
 export function usePeople({
   inContacts,
@@ -80,65 +80,64 @@ export function usePeople({
   writingAccount: () => string | undefined
   showDraft: (shown: { draft: Draft }) => void
   searchFor: (text: string) => void
-  /** Shows All accounts' inbox, where a search for someone looks. */
+  /** Shows the All accounts inbox, where a search for someone runs. */
   showView: () => void
-  /** Shows People, from wherever this is. */
+  /** Shows People from anywhere. */
   showPeople: () => void
-  /** A message's conversation, found by the search `query` from All accounts, so U goes back to that. */
+  /** Opens a message's conversation, found by the search `query` from All accounts, so U returns to that search. */
   openFrom: (m: Summary, query: string) => void
   quickLook: (summary: Summary, index: number) => void
   trust: (address: string) => void
 }) {
   const { openThread, openConversation, setMessages, setReading, latestLoad } = useList()
-  /** Takes messages out of the list, and the reader off a conversation with any of them. */
+  /** Removes messages from the list and closes the reader if the open conversation contains any. */
   const dropMail = (ids: Set<string>) => {
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
     if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
   }
-  /** Loads the list again, keeping what is below its newest page. */
+  /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
   const { accounts, settings, setSettings, saveSettings, notify, identities, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
-  /** Which accounts there are, as a string that changes as they do; null before they are listed. */
+  /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   const canQuickLook = desktop.quickLook
-  // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
-  // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
+  // Person panel state: the message N and P are on (whose people it shows); a person chosen with [ ] or a click instead;
+  // known info by address; whether it overlays the conversation; and the keyboard row within it.
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
   const [personPicked, setPersonPicked] = useState<string | null>(null)
-  // Someone clicked in a conversation who is in none of its headers, as the sender of mail forwarded in it.
+  // A person clicked in the conversation who isn't in any header (e.g. the sender of mail forwarded inside it).
   const [clickedIn, setClickedIn] = useState<{ person: Person; threadId: string } | null>(null)
   const [people, setPeople] = useState<Record<string, PersonInfo>>({})
   const [personOver, setPersonOver] = useState(false)
   const [personRow, setPersonRow] = useState<number | null>(null)
-  // Whom messages were copied to, which only their bodies say, by message ID, as the reader loads them.
+  // Who messages were copied to, known only from their bodies, by message ID as the reader loads them.
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
-  // People (Contacts in the code): everyone there is, once /api/people answers, what they are filtered by, and the one picked, shown in the panel.
+  // People (Contacts in the code): everyone (once /api/people answers), the filter text, and the picked one shown in the panel.
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
   const [contactFinding, setContactFinding] = useState(false)
   const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
-  // The group picked in the sidebar, by its ID, while `contactsShown` is 'groups'.
+  // ID of the group selected in the sidebar while `contactsShown` is 'groups'.
   const [groupShown, setGroupShown] = useState<string | null>(null)
-  // Whom the company directories have for what People is filtered by, and the address books, which Save to contacts may add to.
+  // Directory entries matching People's filter, and the address books that Save to contacts may add to.
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
   const { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
   const [contactIndex, setContactIndex] = useState(0)
-  // People picked beside the one the keys are at, by address, with X, ⇧J and ⇧K, ⌘A, or a click on their box.
+  // Addresses checked in addition to the row the keys are on (X, ⇧J, ⇧K, ⌘A, or a click on the checkbox).
   const [marked, setMarked] = useState<Set<string>>(new Set())
-  // The saved contact whose panel is being edited, by address.
+  // Address of the saved contact being edited in the panel.
   const [editing, setEditing] = useState<string | null>(null)
   const contactField = useRef<HTMLInputElement>(null)
-  // Someone to show once People opens, as a guest of an event clicked.
+  // Someone to show once People opens, e.g. a guest of a clicked event.
   const wanted = useRef<string | null>(null)
-  // What can be done with someone, as a click on their profile or a right-click on them opens it.
-  // The person whose menu is open, with the group their row is under in People's Groups.
+  // The person whose menu is open (opened by clicking their profile or right-clicking), plus the group their row is under in People's Groups.
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
-  // The group whose menu is open: a right-click on it, or its … in the head.
+  // The group whose menu is open (right-click on it, or its … in the head).
   const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
 
-  // Contacts are looked up each time they are shown, as mail with someone new may have come since, and start unfiltered.
+  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets.
   useEffect(() => {
     if (!inContacts || !accountIds) return
     setContactFilter(wanted.current ?? '')
@@ -157,7 +156,7 @@ export function usePeople({
     }
   }, [inContacts, accountIds, notify])
 
-  // Filtering People also asks the directories, once typing pauses; whoever they have that People doesn't list follows.
+  // Filtering People also queries the directories once typing pauses; entries People doesn't already list are appended.
   useEffect(() => {
     const text = contactFilter.trim()
     if (!inContacts || text.length < 2 || !addressBooks.some((b) => b.kind === 'ldap')) return setDirectory([])
@@ -180,7 +179,7 @@ export function usePeople({
   }, [])
   useEffect(refreshAddressBooks, [refreshAddressBooks])
 
-  /** The address books changed: what People and the panel knew of people may have changed with them. */
+  /** Call after address books changed: People and the panel's cached person info may be outdated. */
   function addressBooksChanged() {
     refreshAddressBooks()
     setPeople({})
@@ -193,11 +192,10 @@ export function usePeople({
   const personSettings = settings.person ?? {}
   const ownAddresses = new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)])
   const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
-  // In a list of mail, the panel shows the people of the selected conversation, where the list keeps its room beside it.
-  // A feed's item has nobody to show.
+  // In the mail list the panel shows the selected conversation's people, when the list leaves room for it. Feed items have nobody to show.
   const personThread = openThread ? (openThread.accountId === FEEDS ? null : openThread) : listThread
   const readList = openThread && openThread.accountId !== FEEDS ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
-  /** Whose a message is: its sender, or for one of yours, the first person it went to. */
+  /** The person a message is about: its sender, or for the user's own message the first other recipient. */
   const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
   const peopleHere = [
     ...new Map(
@@ -209,7 +207,6 @@ export function usePeople({
     ).values(),
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
-  // In Contacts, the panel shows the contact picked, always.
   const order = settings.peopleOrder ?? 'recent'
   const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
   const shownContacts = useMemo((): ContactRow[] => {
@@ -223,12 +220,12 @@ export function usePeople({
     const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
     return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
   }, [contacts, contactFilter, contactsShown, directory, shownGroup, order])
-  // A group deleted or gone elsewhere leaves everyone shown.
+  // If the shown group was deleted (here or elsewhere), fall back to everyone.
   useEffect(() => {
     if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
   }, [contactsShown, groups, shownGroup])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
-  // Someone just saved as a new contact, picked once People lists them.
+  // A just-saved new contact is selected once People lists them.
   const pickWhenListed = useRef<string | null>(null)
   useEffect(() => {
     const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
@@ -242,22 +239,22 @@ export function usePeople({
       personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
-  // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always. Elsewhere it
-  // shows beside what is read where it fits, and over it on I where it doesn't.
+  // The day panel takes the person panel's place. In People the panel always shows the picked contact; elsewhere it
+  // shows beside the conversation when there is room, and over it on I when there isn't.
   const personVisible =
     Boolean(pickedContact && !dayShown) ||
     Boolean(personThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
   const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
-  // Each conversation starts with the person it names, and the keys in it; in the list, as each is selected.
+  // Each conversation (or each selection in the list) resets the panel to its default person and clears the key row.
   useEffect(() => {
     setPersonPicked(null)
     setPersonRow(null)
     if (!personThread) setPersonOver(false)
   }, [personThread?.id])
 
-  // What is known shows at once, and is asked again each time someone is shown, as mail with them may have come since, or
-  // once access was allowed that shows more of them (`askedAgain`).
+  // Cached info shows at once and is refetched whenever someone is shown, since new mail may have arrived or newly
+  // granted access may reveal more (`askedAgain`).
   const [askedAgain, setAskedAgain] = useState(0)
   useEffect(() => {
     if (!personVisible || !shownAddress) return
@@ -270,7 +267,7 @@ export function usePeople({
     }
   }, [personVisible, shownAddress, askedAgain])
 
-  // How many people are saved more than once, which People offers to merge over its list.
+  // Number of people saved more than once; People offers to merge them above its list.
   const [duplicates, setDuplicates] = useState(0)
   useEffect(() => {
     if (inContacts)
@@ -285,20 +282,20 @@ export function usePeople({
     call('POST /api/settings', { person: next }).catch((e) => notify(e.message))
   }
 
-  /** I: hides or shows the panel where it fits beside the conversation, and shows it over a conversation it doesn't. */
+  /** I: hides or shows the panel when it fits beside the conversation; otherwise toggles it over the conversation. */
   function togglePerson() {
     if (personOver) return (setPersonOver(false), setPersonRow(null))
     if (roomForPerson()) savePerson({ hidden: !personSettings.hidden })
     else setPersonOver(true)
   }
 
-  /** The panel's own close: hides it, wherever it shows. */
+  /** The panel's close button: hides it, whether beside or over the conversation. */
   function hidePerson() {
     if (personOver) return (setPersonOver(false), setPersonRow(null))
     savePerson({ hidden: true })
   }
 
-  /** [ and ]: the previous or next person in the conversation. */
+  /** [ and ]: shows the previous or next person in the conversation. */
   function stepPerson(delta: number) {
     if (peopleHere.length < 2) return
     const at = peopleHere.findIndex((p) => p.address!.toLowerCase() === shownAddress)
@@ -306,7 +303,7 @@ export function usePeople({
     setPersonRow(null)
   }
 
-  /** ⇧I: into the panel, its first row, showing it over the conversation where it doesn't show beside it. */
+  /** ⇧I: moves into the panel's first row, showing it over the conversation if it doesn't fit beside it. */
   function intoPerson() {
     if (!personThread || !shownPerson) return false
     if (!personVisible || !roomForPerson()) setPersonOver(true)
@@ -314,7 +311,7 @@ export function usePeople({
     return true
   }
 
-  /** A new message to someone, from the account the conversation shown is in, else the one a new message would be from. */
+  /** Writes to someone, from the shown conversation's account, else the account a new message would use. */
   function writeToPerson(person = shownPerson) {
     const id = personThread ? personThread.accountId : openThread && openThread.accountId !== FEEDS ? openThread.accountId : writingAccount()
     if (!person?.address || !id) return
@@ -322,14 +319,14 @@ export function usePeople({
     showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
   }
 
-  /** A new message to every member of a group, from the account it is kept in where it is kept in one. */
+  /** Writes to every member of a group, from the account that holds it when it lives in one. */
   function writeToGroup(group: ContactGroup) {
     const id = accounts?.find((a) => a.email === group.where)?.id ?? writingAccount()
     if (!id) return
     showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: group.members.map(formatPerson).join(', ') } })
   }
 
-  /** Searches all accounts for mail with someone, from wherever this is, the panel going with it. */
+  /** Searches all accounts for mail with someone, from anywhere; the person panel closes its overlay and key row. */
   function searchWith(query: string) {
     setPersonOver(false)
     setPersonRow(null)
@@ -338,8 +335,8 @@ export function usePeople({
   }
 
   /**
-   * What can be done with someone: what a click on their profile, a right-click on them, . and ⌘K offer. ⌘K's say whom
-   * (`named`); a menu opened on them, `inMenu`, doesn't, since it is plain whom it is for.
+   * Actions on a person, offered by their profile, the context menu, . and ⌘K. In ⌘K the labels name the person
+   * (`named`); in a menu opened on them (`inMenu`) they don't, since it is clear who it is for.
    */
   function personCommands(person: Person & { inGroup?: string }, inMenu = false): Command[] {
     const address = person.address?.toLowerCase()
@@ -348,10 +345,10 @@ export function usePeople({
     const first = name.split(/\s+/)[0]
     const group = t('People')
     const says = (short: string, long: ReturnType<typeof named>) => (inMenu ? { label: short } : long)
-    // On a member's row in People's Groups: the group it is under.
+    // For a member's row in People's Groups: the group that row is under.
     const inGroup = (groups ?? []).find((g) => g.id === person.inGroup)
     return [
-      // C writes to them except in People, where it makes a new contact.
+      // C writes to them, except in People where C creates a contact.
       { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(withAll({ address, addresses: people[address]?.addresses })) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
@@ -380,7 +377,7 @@ export function usePeople({
 
   const vips = settings.notifications?.vips ?? []
 
-  /** Makes someone a VIP, whose mail always notifies (see Settings → Notifications), or no longer one. */
+  /** Adds or removes a VIP; VIP mail always notifies (see Settings → Notifications). */
   function setVip(address: string, name: string, on: boolean) {
     const notifications = { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) }
     setSettings((s) => ({ ...s, notifications }))
@@ -388,29 +385,26 @@ export function usePeople({
     notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
-  /**
-   * Where Save to contacts may add someone: Google and Microsoft accounts and the CardDAV address books that may be written
-   * to, while they are known to be saved in none, and aren't a list or a machine.
-   */
+  /** Places Save to contacts can add someone to (see `contactPlaces`); none when they are already saved or are a mailing list or automated sender. */
   function savable(address: string): ContactPlace[] {
     if (isSaved(address) !== false || people[address]?.bulk) return []
     return contactPlaces()
   }
 
-  /** Whether someone is known to be saved, or not; undefined where nothing says yet. */
+  /** Whether someone is saved as a contact; undefined while unknown. */
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
 
-  /** Edit contact: the panel shows their contact's fields, over the conversation where it doesn't show beside it. */
+  /** Edit contact: shows the contact's fields in the panel, over the conversation if it doesn't fit beside it. */
   function editPerson(address: string) {
     if (!inContacts) setPersonPicked(address)
     if (!personVisible) setPersonOver(true)
     setEditing(address)
   }
 
-  /** Where a contact can be saved at all: Google and Microsoft accounts, and the CardDAV address books that may be written to. */
+  /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
   const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
 
-  /** Edit contact, in the panel: what is written goes to where it is kept, and People and the panel read it again. */
+  /** Saves the panel's contact edits to where the contact is stored, then refreshes People and the panel. */
   async function saveEdits(address: string, fields: ContactFields) {
     await call('PATCH /api/contacts', { address, ...fields })
     setEditing(null)
@@ -418,7 +412,7 @@ export function usePeople({
     contactsChanged()
   }
 
-  /** People and the panel read what they show again, as a contact changed. */
+  /** Call after a contact changed: People and the panel refetch what they show. */
   function contactsChanged() {
     setPeople({})
     setAskedAgain((n) => n + 1)
@@ -428,7 +422,7 @@ export function usePeople({
         .catch(() => {})
   }
 
-  /** Same person as…: an address no contact has, added to the saved contact picked, whose other address it becomes. */
+  /** Same person as…: adds an address no contact has as another address of a saved contact chosen in the palette. */
   function sameAs(person: Person) {
     const address = person.address!.toLowerCase()
     const saved = (contacts ?? []).filter((c) => c.saved && c.address !== address)
@@ -460,10 +454,7 @@ export function usePeople({
     })
   }
 
-  /**
-   * Done, for their newest message that waits for an answer: marked as needing none where it is, or archived as E is in
-   * Mail, as Settings says; Z takes it back.
-   */
+  /** Done for the newest message awaiting an answer: marks it as needing none, or archives it like E does (per Settings); Z undoes it. */
   async function doneWith(summary: Summary) {
     try {
       if (settings.answerDone === 'archive') {
@@ -481,12 +472,12 @@ export function usePeople({
     contactsChanged()
   }
 
-  /** New contact, typed in: in People, what its find field holds starts it. */
+  /** Opens the new-contact sheet; in People it starts with the find field's text. */
   function newContact() {
     setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
   }
 
-  /** Their contact is no longer kept in sync with its copies in other accounts; each stays as it is. */
+  /** Stops syncing the contact with its copies in other accounts; each copy stays as it is. */
   async function stopSyncing(address: string, name: string) {
     try {
       await call('POST /api/contacts/unlink', { address })
@@ -496,16 +487,13 @@ export function usePeople({
     }
   }
 
-  /** Duplicate contacts merged into one, which Z calls off until the server begins on it. */
+  /** Called after duplicates were merged; Z undoes the merge until the server starts on it. */
   function merged(name: string, id: string) {
     notify(t('Merged {name}', { name }), true)
     remember({ run: () => call('POST /api/contacts/merge/undo', { id }).then(() => notify(t('Undone'))) })
   }
 
-  /**
-   * Saves a new contact where it was asked to, and picks them in People. What went wrong throws, for the sheet to show,
-   * except a permission the account hasn't given, which is asked for as Save to contacts asks.
-   */
+  /** Saves a new contact to `place` and selects them in People. Errors are thrown for the sheet to show, except a missing account permission, which is requested like Save to contacts does. */
   async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
     address = address.toLowerCase()
     try {
@@ -519,10 +507,7 @@ export function usePeople({
     saved(place, { name, address, organization }, true)
   }
 
-  /**
-   * Someone saved to a place: People and the panel know they're saved, and it says so. A new contact is listed in People
-   * too, unfiltered, and picked.
-   */
+  /** Marks someone saved in People and the panel and notifies. A new contact (`added`) is also listed in People, unfiltered, and selected. */
   function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
     setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
     setContacts((list) =>
@@ -536,7 +521,7 @@ export function usePeople({
     notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
   }
 
-  /** Asks where to save someone, when there is more than one place, then saves them there. */
+  /** Saves someone, first asking where when there is more than one place. */
   function chooseWhereToSave(person: Person) {
     const among = savable(person.address!.toLowerCase())
     if (among.length === 1) return saveToContacts(person, among[0])
@@ -551,7 +536,7 @@ export function usePeople({
     })
   }
 
-  /** Adds someone to an account's contacts or an address book, asking for the permission first where the account hasn't given it. */
+  /** Adds someone to an account's contacts or an address book, asking for permission first if the account hasn't granted it. */
   async function saveToContacts(person: Person, place: ContactPlace, given?: string) {
     const address = person.address!.toLowerCase()
     const info = people[address]
@@ -573,16 +558,13 @@ export function usePeople({
     setSettings((s) => ({ ...s, blocked }))
   }
 
-  /**
-   * Blocks someone: a filter in every account sends their mail to Spam from now on, and what is in the inbox from them goes
-   * there now. Z takes both back.
-   */
+  /** Blocks someone: a filter in every account sends their future mail to Spam, and their existing mail moves there now. Z undoes both. */
   async function blockPerson(address: string, name: string) {
     try {
-      // An account that won't take the filter says so in a notice, from the server, a moment later.
+      // An account that rejects the filter reports it shortly after through a server notice.
       await call('POST /api/block', { address })
       await refreshBlocked()
-      // All of what they sent, not only the first page of it.
+      // Collect all their mail, not only the first page.
       const found: Summary[] = []
       let at: Cursor | null = null
       do {
@@ -619,7 +601,7 @@ export function usePeople({
     }
   }
 
-  /** The menu of what can be done with someone, at `at`, or with . under their name in the panel, else the contact picked. */
+  /** Opens a person's menu at `at`, else under their name in the panel (for .), else under the picked contact. */
   function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at?: { x: number; y: number }) {
     if (!person?.address) return
     const under = document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2')
@@ -627,12 +609,12 @@ export function usePeople({
     setPersonMenu({ person, ...(at ?? (box ? { x: box.left, y: box.bottom + 4 } : { x: 200, y: 120 })) })
   }
 
-  // The people picked with X and the rest, who the panel shows together, by their rows; the one the keys are at with them.
+  // Rows of the people checked with X, which the panel shows together with the row the keys are on.
   const markedRows = shownContacts.filter((c) => marked.has(c.address))
   const chosen = markedRows.length ? markedRows : pickedContact ? [pickedContact] : []
   const asPeople = (rows: ContactRow[]): Person[] => rows.map((c) => ({ name: c.name, address: c.address }))
 
-  /** Picks someone beside those picked, or no longer. */
+  /** Checks or unchecks someone in addition to the others checked. */
   const mark = (address: string, on = !marked.has(address)) =>
     setMarked((m) => {
       const next = new Set(m)
@@ -648,14 +630,14 @@ export function usePeople({
     setContactIndex(at)
   }
 
-  /** A message to everyone picked, from the account a new message would be from. */
+  /** Writes to everyone in `list`, from the account a new message would use. */
   function writeToPeople(list: Person[]) {
     const id = writingAccount()
     if (!id || !list.length) return
     showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: list.map((p) => formatPerson({ name: people[p.address!]?.name || p.name, address: p.address! })).join(', ') } })
   }
 
-  /** People's shortcuts, by their IDs in server/keys.ts: up and down the list, what to do with the one picked, and its search. */
+  /** Runs a People shortcut by its ID in server/keys.ts: list navigation, actions on the picked person, and search. */
   function actContacts(id: string): boolean {
     switch (id) {
       case 'people-next':
@@ -679,7 +661,7 @@ export function usePeople({
         else if (pickedContact) searchWith(withAll(pickedContact))
         return true
       case 'people-new':
-        // With people picked, C writes to them all; in a group, to the group.
+        // C writes to everyone checked, else to the shown group, else creates a contact.
         if (markedRows.length) writeToPeople(asPeople(markedRows))
         else if (shownGroup) writeToGroup(shownGroup)
         else newContact()
@@ -716,14 +698,14 @@ export function usePeople({
         showContacts(id.slice('people-'.length) as ContactsShown)
         return true
       case 'people-groups': {
-        // One group after another, from the first.
+        // Cycles through the groups, starting with the first.
         const at = groups?.findIndex((g) => g === shownGroup) ?? -1
         const next = groups?.[(at + 1) % groups.length]
         if (next) showContacts('groups', next.id)
         return Boolean(next)
       }
       case 'people-close':
-        // Esc lets go of what is picked, then the edit, then the search.
+        // Esc clears the checked people first, then the edit, then the search.
         if (marked.size) setMarked(new Set())
         else if (editing) setEditing(null)
         else if (contactFinding) findContacts(false)
@@ -735,7 +717,7 @@ export function usePeople({
 
   const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0), setMarked(new Set()))
 
-  /** Someone by their address, in People, found among everyone. */
+  /** Shows someone in People, found by address among everyone. */
   function showPerson(address: string) {
     if (settings.people === false) return
     setContactsShown('all')
@@ -744,13 +726,13 @@ export function usePeople({
     showPeople()
   }
 
-  /** People's search opened, or closed and emptied. */
+  /** Opens People's search, or closes it and clears the filter. */
   function findContacts(open: boolean) {
     setContactFinding(open)
     if (!open) (setContactFilter(''), setContactIndex(0))
   }
 
-  /** A conversation or file in the panel: its conversation, found among all mail with them, so U goes back to that. */
+  /** Opens the conversation of a panel row (conversation or file), found by searching all mail with the person, so U returns to that search. */
   function openPersonRow(row: PersonRow) {
     const m = row.kind === 'conversation' ? row.summary : row.file.message
     setPersonRow(null)
@@ -776,7 +758,7 @@ export function usePeople({
       .catch(() => {})
   }
 
-  /** Keys while they are in the panel, after ⇧I: up and down its rows, and what to do with the one they are on. */
+  /** Keys while the keyboard is in the panel (after ⇧I): move between rows and act on the current one. */
   function onPersonKey(key: string): boolean {
     const row = personRow === null ? undefined : personRows[personRow]
     switch (key) {
@@ -827,7 +809,7 @@ export function usePeople({
     personOver,
     setPersonOver,
     pick: (address: string) => (setPersonPicked(address.toLowerCase()), setPersonRow(null)),
-    /** The reader's: the message N and P are on, whose people the panel shows; someone clicked in it. */
+    /** Reader hooks: `focus` sets the message N and P are on (whose people the panel shows); `clicked` handles a person clicked in the message. */
     focus: (m: Summary) => (setFocusedMessage(m), setPersonPicked(null)),
     clicked: (p: Person) => {
       if (!p.address || isMe(p)) return
@@ -835,7 +817,7 @@ export function usePeople({
       if (openThread) setClickedIn({ person: p, threadId: openThread.id })
       if (!personVisible) setPersonOver(true)
     },
-    /** Whom a message was copied to, as its body says. */
+    /** Records who a message was copied to, as stated in its body. */
     copied: (summary: Summary, cc: Person[]) => void (cc.length && setCopiedTo((known) => ({ ...known, [summary.id]: cc }))),
     savePerson,
     askAgain: () => setAskedAgain((n) => n + 1),
@@ -855,7 +837,7 @@ export function usePeople({
     stopSyncing,
     duplicates,
     merged,
-    /** Changes each time what shows of people is read again. */
+    /** Bumped each time person info is refetched. */
     peopleVersion: askedAgain,
     unblockPerson,
     openPersonMenu,
@@ -867,7 +849,7 @@ export function usePeople({
     quickLookPersonFile,
     copyAddress,
     addressBooksChanged,
-    /** Someone was blocked, saved or put in a group, here or in another window: what shows of people is read again. */
+    /** Call after someone was blocked, saved or put in a group (here or in another window): refetches what shows of people. */
     peopleChanged: () => {
       refreshBlocked().catch(() => {})
       groupsChanged()
@@ -878,7 +860,7 @@ export function usePeople({
           .catch(() => {})
     },
     contacts: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
-    /** Everyone, unfiltered, for the sidebar's counts; null until /api/people answers. */
+    /** Everyone, unfiltered, for the sidebar counts; null until /api/people answers. */
     everyone: contacts,
     writeToGroup,
     contactFilter,

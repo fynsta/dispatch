@@ -6,15 +6,16 @@ import { composingKey, shown } from '../keys'
 import { plain, rank } from '../meaning'
 
 /**
- * `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. `also`: words it is looked for by that it doesn't show.
- * `shown`: the label as drawn, where it differs from its text, as `named` makes it.
+ * `swatch` draws a color before the label (null draws a ring, meaning no color). `checked` shows whether the thing is
+ * on (true, 'some' or false), e.g. a label on all, some or none of the selected conversations. `also` holds extra search
+ * words that aren't shown. `shown` is the drawn label when it differs from `label`, as `named` makes it.
  */
 export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
 
 /**
- * A command's label in the language shown, with the names it holds filled in (a list's, a feed's, a person's, a name
- * typed for something new): in italics where it is drawn, plain in the text it is found and read by. `rest` fills in
- * what is no name, such as a time, as it is. Every label that names something is made so.
+ * Builds a translated command label with names (a list, feed, person or typed name) filled in: italic in `shown`,
+ * plain in `label`, which is what search and screen readers use. `rest` fills in values that aren't names, such as
+ * a time. Every label that contains a name is made with this.
  */
 export function named(text: string, names: Record<string, string>, rest: Record<string, string> = {}): Pick<Command, 'label' | 'shown'> {
   const parts = { ...rest, ...Object.fromEntries(Object.entries(names).map(([key, name]) => [key, <em key={key}>{name}</em>])) }
@@ -23,7 +24,7 @@ export function named(text: string, names: Record<string, string>, rest: Record<
 
 const PICKS = 'dispatch.palette.picks'
 
-/** What was run after what was typed, last last, in each palette by its placeholder: [palette, typed, command ID]. */
+/** Remembered runs, oldest first, as [palette (its English placeholder), typed text, command ID]. */
 function picks(): [string, string, string][] {
   try {
     const kept = JSON.parse(localStorage.getItem(PICKS) ?? '[]')
@@ -38,18 +39,17 @@ function remember(palette: string, typed: string, id: string) {
   try {
     localStorage.setItem(PICKS, JSON.stringify([...kept, [palette, typed, id]].slice(-200)))
   } catch {
-    // Without storage, the palette doesn't learn.
+    // Storage unavailable: the palette just doesn't learn.
   }
 }
 
 /**
- * ⌘K: every action and folder, found by typing a few letters of its name, or a word for what it does (`meaning.ts`):
- * "export" finds Save as .eml. V uses it to pick a folder to move to.
- * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches; or,
- * as a string, why it can't be, shown in its place, which ↵ doesn't run.
- * Labels and groups come in the language shown, and typing matches them as they show, or in English.
- * What was run after typing something comes first the next time it is typed, or the start of it.
- * VoiceOver hears a dialog whose field is a combobox, and in its list the option ↑ and ↓ are on, with how far down it is.
+ * ⌘K: every action and folder, matched by name or by a word for what it does (`meaning.ts`; "export" finds Save as
+ * .eml). V reuses it to pick a folder to move to.
+ * `typed` turns the typed text into one more command after the matches (e.g. a new folder of that name), or into a
+ * string saying why it can't, shown in its place and not runnable.
+ * Labels match as shown or in English. The command last run for some typed text (or a prefix of it) ranks first.
+ * Accessibility: a dialog whose field is a combobox, with aria-activedescendant on the highlighted option.
  */
 export function Palette({
   commands,
@@ -73,23 +73,23 @@ export function Palette({
   const asTyped = typed && text.trim() ? typed(text.trim()) : null
   const own = typeof asTyped === 'string' ? null : asTyped
   const refused = typeof asTyped === 'string' ? asTyped : null
-  // Told apart by its placeholder in English, so a language switched to doesn't forget what it learned.
+  // Keyed by the English placeholder so switching language keeps what was learned.
   const [palette] = useState(() => english(placeholder))
   const [learned] = useState(picks)
-  // The command last run after this, or after what this starts, of three letters or more.
+  // The command last run for this text, or for a text it starts when that has three or more letters.
   const pickedFor = (q: string) =>
     q && (learned.findLast(([p, typed]) => p === palette && typed === q) ?? (q.length >= 3 ? learned.findLast(([p, typed]) => p === palette && typed.startsWith(q)) : undefined))?.[2]
   const picked = pickedFor(query)
   const found = rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked))
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
-  // The one chosen, kept in the list as it shrinks under it.
+  // Clamped so the selection stays in range as the list shrinks.
   const index = Math.min(chosen, Math.max(0, matches.length - 1))
   const via = new Map(found.map((f) => [f.item.id, f.via]))
 
   useEffect(() => {
     setIndex(0)
   }, [text])
-  // A name asked for starts as it was, picked, so typing replaces it.
+  // When asking for a name, select the prefilled text so typing replaces it.
   useEffect(() => {
     if (typed) input.current?.select()
   }, [])

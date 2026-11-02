@@ -1,4 +1,4 @@
-// yauzl comes without types: only what Dispatch uses, which is reading the entries of a ZIP one by one.
+// Minimal typings for yauzl, which ships none: only reading ZIP entries one by one.
 declare module 'yauzl' {
   import type { EventEmitter } from 'node:events'
   export type ZipFile = EventEmitter & {

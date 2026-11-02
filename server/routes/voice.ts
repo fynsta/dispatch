@@ -5,19 +5,17 @@ import * as whisper from '../voice/whisper.ts'
 import { t } from '../words.ts'
 import { linesOf } from './shared.ts'
 
-/**
- * Dictation: its settings, engines and models, and listening.
- */
+/** Routes for dictation: settings, engines and models, and listening sessions. */
 export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: import('./shared.ts').Context) {
-  // Dictation, ⌘D: Settings → Writing → Dictation, what it needs first, and the sessions that hear the page's audio; see
-  // voice.ts. GET asks Apple's recognition, where there is the helper for it, how it stands.
+  // Dictation (⌘D): Settings → Writing → Dictation, its prerequisites and the sessions that transcribe the page's audio
+  // (voice.ts). GET first refreshes Apple's recognition status where the helper exists.
   app.get('/api/voice', async (req, res) => {
     await voice.appleStatus()
     res.json(voice.state())
   })
   app.put('/api/voice', (req, res) => res.json(voice.change(req.body)))
 
-  // The speech provider's models, which shows that the key works.
+  // The speech provider's models; a successful listing shows the key works.
   app.post('/api/voice/check', async (req, res) => {
     try {
       res.json({ models: await voice.providerModels() })
@@ -26,9 +24,9 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
     }
   })
 
-  // The microphone, which the system asks for the first time, where it asks; then, for Apple's recognition before
-  // macOS 26 (SFSpeechRecognizer), speech recognition, which macOS asks for once too; SpeechAnalyzer needs no such
-  // permission. Each 'granted', 'denied', 'restricted' or 'not-determined'.
+  // Requests microphone access (the system prompts the first time where it prompts), then, for Apple's recognition before
+  // macOS 26 (SFSpeechRecognizer), speech-recognition access, which macOS also asks once; SpeechAnalyzer needs neither.
+  // Each result is 'granted', 'denied', 'restricted' or 'not-determined'.
   app.post('/api/voice/microphone', async (req, res) => {
     const microphone = desktop?.microphone ? await desktop.microphone() : 'granted'
     let recognition = null
@@ -39,19 +37,19 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
     res.json({ microphone, recognition })
   })
 
-  // The system's settings for the microphone, or on a Mac for speech recognition, where it was refused.
+  // Opens the system settings for the microphone, or (on a Mac) for speech recognition, after access was refused.
   app.post('/api/voice/system-settings', (req, res) => {
     desktop?.microphoneSettings?.(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
     res.json({})
   })
 
-  // Removes one of Whisper's models from this computer, as Settings does.
+  // Removes one of Whisper's models from this computer.
   app.delete('/api/voice/models/:model', (req, res) => {
     whisper.remove(req.params.model)
     res.json(voice.state())
   })
 
-  // Downloads Whisper's model ({ model }) or Apple's for a language ({ language }): { progress } lines, then { done }.
+  // Downloads Whisper's model ({ model }) or Apple's model for a language ({ language }); streams { progress } lines, then { done }.
   app.post('/api/voice/download', async (req, res) => {
     const stop = new AbortController()
     res.on('close', () => stop.abort())
@@ -67,9 +65,9 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
     res.end()
   })
 
-  // A session: { id, engine, language }, then what is heard, a line each ({ volatile }, { final }, { notice }, { error }),
-  // and { stopped } once it ends. The page posts its audio to /api/voice/:id/audio as it comes, and /stop when it stops;
-  // dropping this request drops the session.
+  // A session streams { id, engine, language }, then one line per result ({ volatile }, { final }, { notice }, { error }),
+  // and { stopped } at the end. The page posts audio to /api/voice/:id/audio as it records and calls /stop when done;
+  // dropping this request ends the session.
   app.post('/api/voice/listen', async (req, res) => {
     const say = linesOf(res)
     let started
@@ -87,7 +85,7 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
     res.end()
   })
 
-  // Express's body reader is typed for Express's own request, which the route's `Req` stands in for.
+  // Express's body parser is typed for Express's own request type, so cast it to the route's handler type.
   const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as import('../api/routes.js').Handler<'/api/voice/:id/audio', import('../api/voice.js').Routes['POST /api/voice/:id/audio']>
   app.post('/api/voice/:id/audio', audioBody, (req, res) => {
     const session = voice.sessionOf(req.params.id)

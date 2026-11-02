@@ -5,9 +5,7 @@ import type { Assertion } from './identity.ts'
 
 type Ownership = { assertions: Map<string, Assertion[]>; source: { observed: string; url: string } }
 
-/**
- * Opt-in operator-supplied file, with rights and entity mappings reviewed outside the app. No network calls.
- */
+/** Reads the optional operator-supplied ownership file (rights and entity mappings reviewed outside the app); null when missing or invalid. Makes no network calls. */
 export function readOwnership(file: string | undefined, now = Date.now()): Ownership | null {
   try {
     if (!file || statSync(file).size > 10_000_000) return null
@@ -37,7 +35,7 @@ export function ownershipAssertions(id: string): Assertion[] {
     checked = Date.now()
     cached = readOwnership(file)
   }
-  // Expiry is checked on every use, even if the file cache has not been reread yet.
+  // Check expiry on every call, since the cached file is only reread once a minute.
   if (!cached || Date.now() - Date.parse(cached.source.observed) > 90 * 86400_000) return []
   return cached.assertions.get(id) ?? []
 }

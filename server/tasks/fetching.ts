@@ -1,4 +1,4 @@
-// Fetching an account's task lists, and Reminders', and taking what they hold into the copy (see tasks.js).
+// Fetches task lists (accounts' and Reminders') and merges what they hold into the local copy.
 import { createHash, randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
 import * as caldav from '../calendar/caldav.ts'
@@ -15,14 +15,10 @@ export type Resource = import('../calendar/copy.ts').Resource
 
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 16)
 const listIdFor = (source: string, remote: string) => `${source}:${hash(remote)}`
-/**
- * A CalDAV task's ID: the same for as long as it is in its list.
- */
+/** A CalDAV task's local ID, stable while the task stays in its list. */
 export const taskIdFor = (list: string, uid: string) => `t${hash(`${list}\n${uid}`)}`
 
-/**
- * Keeps a row for each list an account has, and drops those it no longer has; returns whether any came or went.
- */
+/** Upserts a row per list the account has and drops the rest; returns whether any list was added or removed. */
 function ensureRows(source: string, found: import('./sources.ts').FoundList[]) {
   const before = new Set((data().prepare('SELECT id FROM lists WHERE source = ?').all(source) as Pick<ListRow, 'id'>[]).map((l) => l.id))
   const ids = new Set(found.map((l) => listIdFor(source, l.remote)))
@@ -40,8 +36,8 @@ function ensureRows(source: string, found: import('./sources.ts').FoundList[]) {
 }
 
 /**
- * Asks each account whose tasks are shown, or the one `source` names, which task lists it has; returns whether any came
- * or went. An account whose tasks are no longer shown loses its lists.
+ * Asks each account that shows tasks (or only `source`) for its task lists; returns whether any were added or removed.
+ * An account that no longer shows tasks loses its lists.
  */
 export async function discover(source?: string) {
   let changed = false
@@ -60,9 +56,7 @@ export async function discover(source?: string) {
   return changed
 }
 
-/**
- * Takes what the server says changed into a list: its resources, their tasks, and its cursor for next time.
- */
+/** Applies a CalDAV sync result to a list: resources, their tasks and the new sync cursor. */
 function apply(list: ListRow, { cursor, all, changed = [], removed = [] }: import('../calendar/caldav.ts').Changes) {
   inTransaction(() => {
     if (all) {
@@ -80,18 +74,16 @@ function apply(list: ListRow, { cursor, all, changed = [], removed = [] }: impor
   return Boolean(all || changed.length || removed.length)
 }
 
-/**
- * Keeps a resource and the tasks in it, which take the place of those it had.
- */
+/** Stores a CalDAV resource and replaces the tasks it held before with the ones it holds now. */
 export function store(list: Pick<ListRow, 'id'>, { href, etag, ics }: Resource) {
   const read = calendarOf(ics)
   const todos = (read?.todos ?? []).map((t) => readTodo(t, read?.zones)).filter((t) => t.uid && !t.cancelled)
   data().prepare('INSERT OR REPLACE INTO resources (list, href, etag, ics) VALUES (?, ?, ?, ?)').run(list.id, href, etag ?? null, todos.length ? ics : null)
   const kept = new Set(todos.map((t) => taskIdFor(list.id, t.uid)))
-  // A task that says not when it was made keeps when it was first seen, so that those never put in order keep theirs.
-  const seen: Map<string, string> = new Map()
+  // A task without a creation time keeps the time it was first seen, which orders tasks never moved by hand.
+  const firstSeen: Map<string, string> = new Map()
   for (const { id, created } of (data().prepare('SELECT id, created FROM tasks WHERE list = ? AND href = ?').all(list.id, href) as Pick<TaskRow, 'id' | 'created'>[])) {
-    seen.set(id, created)
+    firstSeen.set(id, created)
     if (!kept.has(id)) data().prepare('DELETE FROM links WHERE task = ?').run(id)
   }
   data().prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
@@ -108,38 +100,33 @@ export function store(list: Pick<ListRow, 'id'>, { href, etag, ics }: Resource) 
       todo.due,
       todo.important ? 1 : 0,
       todo.done,
-      todo.created ?? seen.get(id) ?? new Date().toISOString(),
+      todo.created ?? firstSeen.get(id) ?? new Date().toISOString(),
       todo.remind,
       todo.repeat,
     )
-    setFiles(id, todo.attachments.map((a) => ({ ...a, remote: a.id })))
-    // The mail a task came from, as the server keeps it, where this Mac knows no more of it.
+    setFiles(id, todo.attachments.map((attachment) => ({ ...attachment, remote: attachment.id })))
+    // The source mail's Message-ID as the server stores it; no other details are known locally.
     if (todo.messageId) data().prepare('INSERT OR IGNORE INTO links (task, message_id) VALUES (?, ?)').run(id, todo.messageId)
   }
 }
 
-/**
- * Takes the files a source says a task has in the place of those it had: [{ remote, name, type, size, content? }], `content` base64.
- */
+/** Replaces a task's files with the ones the source reports; `content` is base64 when present. */
 export function setFiles(task: string, found: import('./sources.ts').FoundFile[]) {
   data().prepare('DELETE FROM files WHERE task = ?').run(task)
-  for (const f of found) {
+  for (const file of found) {
     data().prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      `f${hash(`${task}\n${f.remote ?? randomUUID()}`)}`,
+      `f${hash(`${task}\n${file.remote ?? randomUUID()}`)}`,
       task,
-      f.remote ?? null,
-      f.name,
-      f.type,
-      f.size,
-      f.content ? Buffer.from(f.content, 'base64') : null,
+      file.remote ?? null,
+      file.name,
+      file.type,
+      file.size,
+      file.content ? Buffer.from(file.content, 'base64') : null,
     )
   }
 }
 
-/**
- * Takes what Google or Microsoft says changed into a list: each task, and a task's steps where it gives them, in the
- * place of those it had.
- */
+/** Applies a Google or Microsoft sync result to a list, replacing each task and, where given, its steps. */
 function applyTasks(list: ListRow, { cursor, all, changed = [], removed = [] }: import('./sources.ts').Changes) {
   const idOf = (remote: string) => taskIdFor(list.id, remote)
   inTransaction(() => {
@@ -152,31 +139,31 @@ function applyTasks(list: ListRow, { cursor, all, changed = [], removed = [] }: 
       for (const { id } of (data().prepare('SELECT id FROM tasks WHERE list = ?').all(list.id) as Pick<TaskRow, 'id'>[])) if (!kept.has(id)) drop(id)
     }
     for (const remote of removed) drop(idOf(remote))
-    const put = (t: FoundTask) => {
-      const id = idOf(t.remote)
-      // Where it stands among tasks never put in order is by when it was first seen: Google says only when a task last changed.
+    const put = (found: FoundTask) => {
+      const id = idOf(found.remote)
+      // Tasks never moved by hand are ordered by first-seen time because Google reports only the last-changed time.
       const first = (data().prepare('SELECT created FROM tasks WHERE id = ?').get(id) as Pick<TaskRow, 'created'> | undefined)?.created
       data().prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat, assigned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id,
         list.id,
-        t.remote,
-        t.parent ? idOf(t.parent) : null,
-        t.title,
-        t.notes ?? '',
-        t.due ?? null,
-        t.important ? 1 : 0,
-        t.done ?? null,
-        first ?? t.created ?? new Date().toISOString(),
-        t.remind ?? null,
-        t.repeat ?? null,
-        t.assigned ? 1 : 0,
+        found.remote,
+        found.parent ? idOf(found.parent) : null,
+        found.title,
+        found.notes ?? '',
+        found.due ?? null,
+        found.important ? 1 : 0,
+        found.done ?? null,
+        first ?? found.created ?? new Date().toISOString(),
+        found.remind ?? null,
+        found.repeat ?? null,
+        found.assigned ? 1 : 0,
       )
-      if (t.messageId) data().prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
-      if (t.attachments) setFiles(id, t.attachments)
-      if (!t.steps) return
-      const steps = new Set(t.steps.map((s) => idOf(s.remote)))
+      if (found.messageId) data().prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, found.messageId, found.subject ?? null)
+      if (found.attachments) setFiles(id, found.attachments)
+      if (!found.steps) return
+      const steps = new Set(found.steps.map((s) => idOf(s.remote)))
       for (const { id: step } of (data().prepare('SELECT id FROM tasks WHERE parent = ?').all(id) as Pick<TaskRow, 'id'>[])) if (!steps.has(step)) drop(step)
-      t.steps.forEach(put)
+      found.steps.forEach(put)
     }
     given.forEach(put)
     data().prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
@@ -184,27 +171,25 @@ function applyTasks(list: ListRow, { cursor, all, changed = [], removed = [] }: 
   return Boolean(all || changed.length || removed.length)
 }
 
-/**
- * Fetches what changed in one of an account's lists; returns whether anything did.
- */
+/** Fetches what changed in one of an account's lists; returns whether anything did. */
 export async function refresh(id: string) {
   const list = listRow(id)
   const kind = list && kindOf(list)
   const account = kind && kind !== LOCAL && accountOf(list.source)
-  // What waits for the account would be taken back by what its server has now.
+  // Skips lists with queued changes, which the server's current state would overwrite.
   if (!list || !account || waitsFor(list.source)) return false
   const key = `tasks ${id}`
   try {
     const etags = Object.fromEntries((data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]))
     const changes = kind === 'caldav' ? await caldav.changes((account as import('./sources.ts').Account), ({ ...list, etags } as import('../calendar/caldav.ts').Synced)) : await SOURCES[kind].changes(account, list)
-    // Changed meanwhile, it waits for the fetch done once that change is.
+    // A change was queued during the fetch; skip applying and fetch again after it is sent.
     if (waitsFor(list.source)) return false
     const changed = kind === 'caldav' ? apply(list, (changes as import('../calendar/caldav.ts').Changes)) : applyTasks(list, (changes as import('./sources.ts').Changes))
     if (log.recovered(key)) log.info('tasks: working again', { list: id })
     return changed
   } catch (error) {
     const { status, message } = (error as Error & { status?: number })
-    // Access withdrawn says so on the list; a list deleted at the account's host goes once the account says which it has.
+    // On 404/410 the list may have been deleted remotely: rediscover, and drop it if it is gone. Otherwise record the error on the list.
     if ((status === 404 || status === 410) &&(await discover(list.source)) && !listRow(id)) return true
     data().prepare('UPDATE lists SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), message, id)
     log.failing(key, 'tasks: could not fetch', { list: id, error })

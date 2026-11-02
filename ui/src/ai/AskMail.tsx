@@ -7,11 +7,11 @@ import { locale, t, tn, tx } from '../i18n'
 import { composingKey } from '../keys'
 import { computer } from '../platform'
 
-/** A line of an answer, its **bold** and `code` as they format, and the [1]s it names messages by as buttons that open them. */
+/** Renders one answer line: **bold** and `code` formatted, [1]-style citations as buttons that open that message. */
 function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
   return (
     <>
-      {/* Bold still being written, its closing ** yet to come, is bold already. */}
+      {/* Streamed bold without its closing ** already renders bold. */}
       {text.split(/(\[\d+\]|\*\*[^*\n]+(?:\*\*|$)|`[^`\n]+`)/).map((piece, i) => {
         const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
         if (n >= 1 && n <= count)
@@ -28,7 +28,7 @@ function Cited({ text, count, onCite }: { text: string; count: number; onCite: (
   )
 }
 
-/** An answer as the Markdown models write it: paragraphs, lists, a heading as a bold line, each line `Cited`. */
+/** Renders model Markdown: paragraphs and lists, with headings shown as bold lines; each line goes through `Cited`. */
 function Answer({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
   const blocks: { list?: 'ul' | 'ol'; lines: string[] }[] = []
   for (const line of text.split('\n')) {
@@ -72,13 +72,13 @@ function Answer({ text, count, onCite }: { text: string; count: number; onCite: 
   )
 }
 
-/** What Ask your mail says while the answer is written: the messages it reads, or the events where it found no mail. */
+/** Status text while the answer is being written: counts the messages being read, or the events when there is no mail. */
 function reading(sources: Found[]) {
   const messages = sources.filter((s) => 'summary' in s).length
   return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
 }
 
-/** Searches, each as code, a dot between them. */
+/** Renders search queries as `code`, separated by dots. */
 const searchList = (queries: string[]) =>
   queries.map((q, i) => (
     <code key={q}>
@@ -88,15 +88,15 @@ const searchList = (queries: string[]) =>
   ))
 
 /**
- * ⌘J from the list: a question to all the mail, answered from what its searches find, with the messages it read below,
- * numbered as the answer names them. ↑ and ↓ go through them and ↵ opens one, or a click on it or on its number.
+ * ⌘J from the list: asks a question of all mail, answered from the searches it runs, with the sources below numbered
+ * to match the citations. ↑/↓ move through them, ↵ or a click on a source or its number opens it.
  */
 export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => void; onClose: () => void; voice?: VoiceState }) {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
   const [queries, setQueries] = useState<string[] | null>(null)
-  // The searches made again for what the mail it read points to.
+  // Follow-up searches run for leads found in the mail it read.
   const [followed, setFollowed] = useState<string[]>([])
   const [sources, setSources] = useState<Found[]>([])
   const [picked, setPicked] = useState(-1)
@@ -105,7 +105,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
   const stopper = useRef<AbortController | null>(null)
 
   useEffect(() => () => stopper.current?.abort(), [])
-  const d = useSpokenLine({ voice, value: question, setValue: (said) => (setQuestion(said), setPicked(-1)), onAsk: (said) => ask(said) })
+  const dictation = useSpokenLine({ voice, value: question, setValue: (said) => (setQuestion(said), setPicked(-1)), onAsk: (said) => ask(said) })
 
   async function ask(said = question) {
     stopper.current?.abort()
@@ -132,8 +132,8 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
-    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
     else if (step && sources.length) setPicked((p) => Math.max(-1, Math.min(sources.length - 1, p + step)))
     else if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
     else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
@@ -150,7 +150,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           <Sparkles size={16} />
           <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
         </label>
-        <DictationStrip d={d} voice={voice} onVoice={() => {}} />
+        <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
         <div className="palette-list">
           {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
           {asked && queries === null && !error && (
@@ -160,7 +160,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           )}
           {queries && (
             <div className="palette-item muted small">
-              {/* One span, so the row's flex gap doesn't come between its words and searches. */}
+              {/* A single span keeps the row's flex gap from splitting the text and queries. */}
               <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
             </div>
           )}

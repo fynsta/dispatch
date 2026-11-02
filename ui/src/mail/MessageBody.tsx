@@ -30,10 +30,7 @@ function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }
   return <img className="page-icon" src={feedPageIconUrl(uid)} alt="" onError={() => setFailed(true)} />
 }
 
-/**
- * That a message was encrypted, in a quiet line while that holds; what doesn't hold, a signature or what couldn't be
- * decrypted, as a caution.
- */
+/** Notes on a message's security: a quiet "Encrypted" line when it was encrypted, and a caution for a failed signature or a message that couldn't be decrypted. */
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
   const problems = [
     signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
@@ -62,7 +59,7 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
   )
 }
 
-/** One message's body and attachments, shown at once where it was fetched ahead, else fetched as it opens. */
+/** One message's body and attachments; shown immediately if prefetched, otherwise fetched when opened. */
 export function MessageBody({
   summary,
   bodies,
@@ -99,7 +96,7 @@ export function MessageBody({
   dismissed: string[]
   trustedSenders: string[]
   onDismiss: Props['onDismiss']
-  /** Whether it shows translated, and what goes back to the message as it came. */
+  /** Whether the message is shown translated; `onOriginal` switches back to the original. */
   translated: boolean
   onOriginal: () => void
   isOwn: (p: Person) => boolean
@@ -117,31 +114,31 @@ export function MessageBody({
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
   onAddEvent: Props['onAddEvent']
-  /** Who sent the mail a forward passes on, clicked or right-clicked. */
+  /** The original sender of a forwarded mail was clicked (`onPerson`) or right-clicked (`onPersonMenu`). */
   onPerson?: Props['onPerson']
   onPersonMenu?: Props['onPersonMenu']
-  /** The mail in a frame is in, for find to look in it. */
+  /** The frame's mail has loaded, so find can search it. */
   onShown?: () => void
 }) {
   const key = useKey()
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
   const dark = useDarkScheme()
-  // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
+  // In the dark scheme, HTML mail is shown with dark colors, or as sent (original) when the user chose that or Settings do.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
-  // Its trackers, which never load, its HTML without them, and its images shown one at a time; see images.ts.
+  // The trackers (never loaded), the HTML without them, and the images shown one at a time; see images.ts.
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html)
-  // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
+  // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
-  // The mail a forward passes on, as a card; see forwards.tsx.
+  // Forwarded mail turned into a card; see forwards.tsx.
   const shownHtml = useMemo(() => {
-    const shown = (!whole && trimmed) || html
-    return shown && (markForwards(shown, message?.subject ?? '', isOwn) ?? shown)
+    const visible = (!whole && trimmed) || html
+    return visible && (markForwards(visible, message?.subject ?? '', isOwn) ?? visible)
   }, [html, trimmed, whole])
-  // The right-click menu of a file or a link in the message, at the pointer.
+  // The right-click menu of a file or link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  // The link the pointer is on, whose address shows at the reader's foot, and one clicked that asks before it opens.
+  // The link under the pointer (its URL shows at the reader's foot), and a clicked link that asks before opening.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
   const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
@@ -159,20 +156,20 @@ export function MessageBody({
   const reputationReason = (link: NonNullable<Message['unsafeLinks']>[number]) => t('{source} lists {url} as a phishing link.', { source: link.source, url: link.url })
 
   /**
-   * What makes a web link worth asking about before it opens: its text being an address on another site, and the message's
-   * reasons to doubt where it came from. Asks, and says whether it did.
+   * Asks for confirmation before opening a web link when there is a reason to doubt it: its text shows an address on
+   * another site, or the message itself looks suspicious. Returns whether it asked.
    */
   function askFirst(url: string, onOpen?: () => void) {
     if (!message || !/^https?:/i.test(url)) return false
-    const said = deceptive.find((d) => sameUrl(d.href, url))
+    const deceptiveLink = deceptive.find((d) => sameUrl(d.href, url))
     const listed = unsafeLinks.filter((link) => link.expires > Date.now() && sameUrl(link.href, url)).map(reputationReason)
-    const reasons = [...listed, ...(said ? [t('The link says {says}, but goes to {goes}.', { says: said.says, goes: said.goes })] : []), ...hints]
+    const reasons = [...listed, ...(deceptiveLink ? [t('The link says {says}, but goes to {goes}.', { says: deceptiveLink.says, goes: deceptiveLink.goes })] : []), ...hints]
     if (!reasons.length) return false
     setAsking({ url, reasons, onOpen })
     return true
   }
 
-  /** A file: Quick Look, Save…, and Save all where the message has more files. */
+  /** File menu: Quick Look, Save…, and Save all when the message has more files. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
     const group = t('File')
     const href = attachmentUrl(summary, a.index)
@@ -199,7 +196,7 @@ export function MessageBody({
     setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open)) })
   }
 
-  /** An image left off: show it alone, or copy its address; and the link it is in, if it is in one. */
+  /** Menu for a blocked image: show just it, copy its URL, plus the commands of the link it sits in, if any. */
   function imageMenu(src: string, x: number, y: number, link?: string) {
     const group = t('Image')
     setMenu({
@@ -215,7 +212,7 @@ export function MessageBody({
 
   useEffect(() => {
     let current = true
-    // What a feed sent shows while its article is fetched, and the article once it is.
+    // Shows what the feed sent while its article is fetched, then the article.
     const show = (m: Message): void => {
       if (!current) return
       setMessage(m)
@@ -241,10 +238,10 @@ export function MessageBody({
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = images.shows(summary, message)
   const domain = domainOf(sender)
-  // A post about a page elsewhere leads there, by a card as wide as the post, as that page is what it is about; its
-  // title leads to the post.
+  // A post about an external page links there with a full-width card (the page is what the post is about); the post's
+  // title links to the post.
   const page = message.external ?? message.link
-  const where = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
+  const externalAddress = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
   return (
     <>
       {message.external ? (
@@ -260,7 +257,7 @@ export function MessageBody({
           <PageIcon uid={summary.uid} fallback />
           <span className="linked-page-text">
             <span className="host">{hostOf(message.external)}</span>
-            {where !== hostOf(message.external) && <span className="address">{where}</span>}
+            {externalAddress !== hostOf(message.external) && <span className="address">{externalAddress}</span>}
           </span>
           <ArrowUpRight size={18} />
         </a>
@@ -388,7 +385,7 @@ export function MessageBody({
         <div className="files">
           {message.attachments.map((a) => (
             <span key={a.index} className="attachment" onContextMenu={(e) => (e.preventDefault(), fileMenu(a, e.clientX, e.clientY))}>
-              {/* Space on a file, as in the Finder, shows it in Quick Look. */}
+              {/* Space on a file shows it in Quick Look, like in the Finder. */}
               <a
                 className="file"
                 href={attachmentUrl(summary, a.index)}
@@ -419,7 +416,7 @@ export function MessageBody({
   )
 }
 
-/** Whether two links are the same address, as the browser writes them. */
+/** Whether two links are the same URL after normalization; falls back to string equality if either is unparseable. */
 export function sameUrl(a: string, b: string) {
   try {
     return new URL(a).href === new URL(b).href
@@ -428,10 +425,7 @@ export function sameUrl(a: string, b: string) {
   }
 }
 
-/**
- * Dismissing a message's warning for good: for this message alone, or for all its sender's mail (`sender`, '' where it is
- * trusted already). Keeping it is what ↵ and Esc do.
- */
+/** Dialog to dismiss a message's warning for good: for this message only, or for all of its sender's mail (`sender` is '' when already trusted). ↵ and Esc keep the warning. */
 export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
   const keep = useRef<HTMLButtonElement>(null)
   useEffect(() => keep.current?.focus(), [])
@@ -473,7 +467,7 @@ export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { s
   )
 }
 
-/** Where the link under the pointer goes, beside the pointer, kept inside the window. */
+/** Tooltip near the pointer showing where the hovered link goes, kept inside the window. */
 export function LinkTip({ url, x, y, note }: { url: string; x: number; y: number; note?: boolean }) {
   const tip = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x + 14, top: y + 20 })
@@ -493,7 +487,7 @@ export function LinkTip({ url, x, y, note }: { url: string; x: number; y: number
   )
 }
 
-/** A web address with its site in bold and the rest of it quieter, as a browser shows where a link goes. */
+/** A URL with its host in bold and the rest (path, query, hash) muted. */
 export function LinkAddress({ url, className }: { url: string; className: string }) {
   let site = url
   let rest = ''
@@ -502,7 +496,7 @@ export function LinkAddress({ url, className }: { url: string; className: string
     site = parsed.hostname
     rest = `${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
   } catch {
-    // Not an address the browser reads: shown as it is.
+    // Not a parseable URL: shown as is.
   }
   return (
     <p className={className} title={url}>
@@ -512,10 +506,7 @@ export function LinkAddress({ url, className }: { url: string; className: string
   )
 }
 
-/**
- * Asked before a link in a message with reasons to doubt it opens: where it goes, its site large, and why to doubt it.
- * Not opening is what ↵ and Esc do; opening takes a click, or Tab and ↵.
- */
+/** Confirmation before opening a link in a suspicious message: shows where it goes (host large) and why to doubt it. ↵ and Esc don't open; opening needs a click, or Tab then ↵. */
 export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
   const no = useRef<HTMLButtonElement>(null)
   useEffect(() => no.current?.focus(), [])
@@ -551,7 +542,7 @@ export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reason
   )
 }
 
-/** How many trackers mail had, which never load, with who they count opened mail for when pointed at. */
+/** The number of blocked trackers; the tooltip names the companies. */
 export function Trackers({ trackers }: { trackers: Parameters<typeof trackersBy>[0] }) {
   const by = trackersBy(trackers)
   return (
@@ -561,18 +552,18 @@ export function Trackers({ trackers }: { trackers: Parameters<typeof trackersBy>
   )
 }
 
-/** Whether mail would load anything from the web: images, backgrounds, styles or fonts, any of which can tell the sender it was opened. */
+/** Whether the mail would load anything from the web (images, backgrounds, styles, fonts), any of which can tell the sender it was opened. */
 export const hasRemoteContent = (html: string) =>
-  // Blanks and a quote are each matched one way only, so that long runs of blanks cost no more than their length.
+  // Whitespace and quotes are each matched in only one way, so long runs of whitespace take linear time.
   /\b(?:src|srcset|background|poster)\s*=\s*(?:["']\s*)?(?:https?:)?\/\/|url\(\s*(?:["']\s*)?(?:https?:)?\/\/|<link\b[^<>]*\bhref\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i.test(html)
 
-// Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
-// The frame cannot read the app's tokens, so its colours repeat those of styles.css, light and dark.
+// Mail is shown with its own styles in a script-free frame; links open in a new window, which the app hands to the browser.
+// The frame can't read the app's CSS tokens, so its colors repeat those of styles.css, light and dark.
 export const frameStyle = (dark: boolean, size: number) => {
   const [scheme, ink, page, link, line, muted] = dark
     ? ['dark', '#e6ebee', '#12171b', '#8cadf8', '#283038', '#a3aeb5']
     : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
-  // No referrer: images the user allows must not learn the local server's origin and port.
+  // No referrer: allowed remote images mustn't learn the local server's origin and port.
   return `<base target="_blank"><meta name="referrer" content="no-referrer"><style>
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
@@ -627,23 +618,23 @@ export const frameStyle = (dark: boolean, size: number) => {
 </style>`
 }
 
-// Lucide's image-off, in a colour of the frame's, for the box of an image left off.
+// Lucide's image-off icon in a frame color, for the placeholder box of a blocked image.
 export const IMAGE_OFF = (colour: string) =>
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" x2="6" y1="13.5" y2="21"/><line x1="18" x2="21" y1="12" y2="15"/><path d="M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/></svg>`,
   )
 
-// The size of mail's text, with the app's.
+// Mail text size in px for each app text size.
 export const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
 
-// Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
-// Images shown one at a time are let through by their addresses.
+// Until images are allowed the frame loads nothing from the web; images the message carries as data: URIs still show.
+// Images shown one at a time are allowed by their URLs.
 export const nothingRemote = (allowed: string[] = []) =>
   `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:">`
 
 /**
- * Mail in its frame. With images off, those from the web stay as boxes (images.ts), and `shown` are let through one by
- * one: a click on a box not in a link shows it (`onShowImage`), a right-click offers to (`onImage`).
+ * Renders mail in its iframe. With images off, remote images stay as boxes (images.ts) and the URLs in `shown` are
+ * let through: clicking a box that isn't in a link shows it (`onShowImage`); right-click offers to (`onImage`).
  */
 export function MailFrame({
   html,
@@ -666,28 +657,28 @@ export function MailFrame({
   onLink?: (url: string, x: number, y: number) => void
   onImage?: (src: string, x: number, y: number, link?: string) => void
   onShowImage?: (src: string) => void
-  /** A link clicked, before it opens; true keeps it from opening, as the reader asks about it first. */
+  /** A link was clicked, before it opens; returning true prevents opening because the reader asks first. */
   onOpen?: (url: string) => boolean
-  /** The link the pointer is on, and where the pointer is in the window, or null when it leaves it. */
+  /** The link under the pointer and the pointer's window position; null when the pointer leaves it. */
   onHover?: (url: string | null, x?: number, y?: number, note?: boolean) => void
-  /** The sender of a mail forwarded in it (forwards.tsx), clicked or right-clicked. */
+  /** The sender of a forwarded mail (forwards.tsx) was clicked (`onPerson`) or right-clicked (`onPersonMenu`). */
   onPerson?: Props['onPerson']
   onPersonMenu?: Props['onPersonMenu']
-  /** The mail is in the frame, to be looked in. */
+  /** The mail has loaded in the frame, so find can search it. */
   onReady?: () => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const off = useMemo(() => (remote ? null : imagesOff(html, shown)), [html, remote, shown])
-  // The frame sends no referrer (frameStyle); the mail may not say otherwise, as the last such tag in a page wins.
+  // The frame sends no referrer (frameStyle); strip the mail's own referrer meta tags, since the last one in a page wins.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
   const srcDoc = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
-  // The documents the frame's size already follows.
+  // Documents whose size the frame already follows.
   const fitted = useRef(new WeakSet<Document>())
 
-  // The frame's load waits for every image, which from a slow site comes long after the text: its size follows the mail
-  // as soon as the mail is read, and the images grow it as they arrive.
+  // The frame's load event waits for every image, which can take long from a slow site. So the size starts following
+  // the mail as soon as its document is parsed, and grows as images arrive.
   useEffect(() => {
     const before = frame.current?.contentDocument
     let next = requestAnimationFrame(function check() {
@@ -698,8 +689,8 @@ export function MailFrame({
     return () => cancelAnimationFrame(next)
   }, [srcDoc])
 
-  /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box,
-   * rounded up, as a fraction of a pixel short would scroll. */
+  /** Sets the frame height to the mail's. A page is never shorter than its frame, so mail shorter than the frame is
+   * measured by its own box, rounded up (a fraction of a pixel short would scroll). */
   function measure() {
     const doc = frame.current?.contentDocument
     if (!doc) return
@@ -716,20 +707,19 @@ export function MailFrame({
     backArrows(doc)
     linkText(doc)
     opensOutside(doc)
-    // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
+    // Re-measure whenever the mail changes size: an image or font arrives, or the frame narrows and text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
     else measure()
-    // Keys typed while the mail has focus still reach the app's shortcuts, but not those typed into a field in it (a
-    // survey's): the window would see them from no field. Caps Lock goes along, as the event's own init has no place for it.
+    // Forwards keys typed while the mail has focus to the app's shortcuts, except keys typed into a field in the mail
+    // (a survey's), which the window would otherwise see as coming from no field. Caps Lock is passed as `modifierCapsLock`.
     doc.onkeydown = (e) => {
       if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return
       const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable } = e
       const modifierCapsLock = e.getModifierState?.('CapsLock')
       window.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable, modifierCapsLock }))
     }
-    // A right-click on an image left off or a link in the mail shows its menu, at the pointer's place in the window;
-    // elsewhere it shows none.
+    // Right-clicking a blocked image or a link shows its menu at the pointer's window position; elsewhere no menu.
     doc.oncontextmenu = (e) => {
       const target = e.target as Element | null
       const link = target?.closest?.('a[href]:not([href^="#"])') as HTMLAnchorElement | null
@@ -739,11 +729,11 @@ export function MailFrame({
       else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
       else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
     }
-    // A click on an image left off shows it, unless it is a link, which opens as it would with the image there.
+    // Clicking a blocked image shows it, unless it is inside a link, which opens as it would with the image loaded.
     doc.onclick = (e) => {
       const target = e.target as Element | null
-      // A link to a place in the mail, as a footnote and the way back from it are, goes there; in the frame it would load
-      // the app's own page.
+      // A link to a place in the mail (a footnote, or the way back from it) scrolls there; left alone it would load the
+      // app's own page in the frame.
       const place = target?.closest?.('a[href^="#"]')
       if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
       const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
@@ -752,12 +742,12 @@ export function MailFrame({
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage && !link) (e.preventDefault(), onShowImage(image))
     }
-    // A middle click on a link opens it in a window of its own, with no click to ask first; the reader asks for it as well.
+    // A middle click opens a link in a new window without a click event, so the reader's confirmation is applied here too.
     doc.onauxclick = (e) => {
       const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       if (link && e.button === 1 && onOpen?.(link.href)) e.preventDefault()
     }
-    // Where the link under the pointer goes, for the reader to show.
+    // Reports the link under the pointer (or a footnote's text) for the reader to show.
     doc.onmousemove = (e) => {
       const at = frame.current!.getBoundingClientRect()
       const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
@@ -789,8 +779,7 @@ export function MailFrame({
   )
 }
 
-/** The place in the mail a link to `#id` names, scrolled to the middle of the reader, and shown there for a moment: a
- * footnote as a whole, rather than its number. */
+/** Scrolls to the element a `#id` link names (centered in the reader) and highlights it briefly: a whole footnote rather than just its number. */
 export function goTo(doc: Document, id: string) {
   let name = id
   try {
@@ -798,21 +787,21 @@ export function goTo(doc: Document, id: string) {
   } catch {}
   const place = name ? (doc.getElementById(name) ?? doc.getElementsByName(name)[0]) : null
   if (!place) return
-  const still = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  place.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' })
-  const shown = place.closest('.footnote') ?? place
-  shown.classList.remove('dispatch-arrived')
-  void (shown as HTMLElement).offsetWidth
-  shown.classList.add('dispatch-arrived')
+  const reducedMotion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  place.scrollIntoView?.({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+  const highlighted = place.closest('.footnote') ?? place
+  highlighted.classList.remove('dispatch-arrived')
+  void (highlighted as HTMLElement).offsetWidth
+  highlighted.classList.add('dispatch-arrived')
 }
 
-/** Every link of the mail opens in a window of its own, which the app hands to the browser, whatever target the mail names:
- * `_self` or a frame's name would load the page inside the reader instead. */
+/** Makes every link in the mail open in a new window (which the app hands to the browser), whatever target the mail names:
+ * `_self` or a frame name would load the page inside the reader. */
 export function opensOutside(doc: Document) {
   for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
 }
 
-/** Substack's notes go back to the text only from their numbers: each gets a ↩ at its end too, as Markdown's notes have. */
+/** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */
 export function backArrows(doc: Document) {
   for (const note of doc.querySelectorAll('.footnote')) {
     const number = note.querySelector(':scope > a.footnote-number[href^="#"]')
@@ -827,11 +816,11 @@ export function backArrows(doc: Document) {
   }
 }
 
-// Mail wider than this shrinks no further, and scrolls sideways instead, as its text would be too small to read.
+// Minimum zoom: mail wider than this shrinks no further and scrolls sideways, since smaller text would be unreadable.
 export const SMALLEST = 0.5
 
-/** Mail laid out wider than its frame, as newsletters' tables of fixed width are, shrunk to fit it as Gmail's apps do,
- * rather than scrolled sideways. Measured at its own size each time, with the margin on its right that overflow leaves out. */
+/** Shrinks mail laid out wider than its frame (newsletters' fixed-width tables) to fit, like Gmail's apps, instead of
+ * scrolling sideways. Measured at natural size each time, adding the right padding that overflow leaves out. */
 export function fitWidth(doc: Document) {
   const root = doc.documentElement
   doc.body.style.zoom = ''
@@ -839,8 +828,8 @@ export function fitWidth(doc: Document) {
   if (root.scrollWidth > root.clientWidth + 1) doc.body.style.zoom = String(Math.max(root.clientWidth / wide, SMALLEST))
 }
 
-/** Images sized by their height alone, as GitHub's avatars are (`height="60"` with `width: auto`), keep that height: the
- * frame's `height: auto`, there so a shrunk image keeps its shape, would otherwise show them as large as the files are. */
+/** Keeps the height of images sized by height alone (GitHub's avatars: `height="60"` with `width: auto`). The frame's
+ * `height: auto`, which keeps shrunk images in proportion, would otherwise show them at their file size. */
 export function keepHeights(doc: Document) {
   for (const img of doc.images) {
     const height = img.getAttribute('height')?.trim()

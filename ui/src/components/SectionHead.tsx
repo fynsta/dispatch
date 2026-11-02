@@ -6,25 +6,20 @@ type Slots = Record<Place, HTMLElement | null> & { set: (place: Place, el: HTMLE
 
 const Slots = createContext<Slots | null>(null)
 
-/**
- * The window's head and the section under it: the section shown puts its title, what is done to what is picked in it,
- * the ways to show it and its search field in the head, beside what every section has (the palette, the button that
- * makes something new).
- */
+/** Provides the window head's slots; the visible section portals its title, actions, controls and search into them. */
 export function SectionHeads({ children }: { children: ReactNode }) {
   const [slots, setSlots] = useState<Record<Place, HTMLElement | null>>({ title: null, actions: null, controls: null, search: null })
   const set = useCallback((place: Place, el: HTMLElement | null) => setSlots((s) => (s[place] === el ? s : { ...s, [place]: el })), [])
   return <Slots.Provider value={{ ...slots, set }}>{children}</Slots.Provider>
 }
 
-/** Where in the window's head a section's title, its actions, its controls or its search field go. */
 export function HeadSlot({ place }: { place: Place }) {
   const set = useContext(Slots)?.set
   const ref = useCallback((el: HTMLDivElement | null) => set?.(place, el), [set, place])
   return <div className={`section-head-${place}`} ref={ref} />
 }
 
-/** A section's title, with what it shows in muted words after it, and its controls; in the window's head where there is one. */
+/** A section's title with a muted subtitle, plus its controls. Portals into the window head when there is one. */
 export function SectionHead({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
   const slots = useContext(Slots)
   const heading = (
@@ -42,10 +37,7 @@ export function SectionHead({ title, subtitle, children }: { title: ReactNode; s
   )
 }
 
-/**
- * What is done to the thing picked in a section, a task, an event or a person, in the window's head after the title, as
- * Mail's are for the conversation read; where there is no head, where it stands.
- */
+/** Toolbar of actions on the selected task, event or person; portals into the window head, else renders in place. */
 export function HeadActions({ label, children }: { label: string; children: ReactNode }) {
   const slot = useContext(Slots)?.actions
   const actions = (
@@ -56,7 +48,7 @@ export function HeadActions({ label, children }: { label: string; children: Reac
   return slot ? createPortal(actions, slot) : actions
 }
 
-/** A section's search field, in the window's head where Mail's is; where there is no head, where it stands. */
+/** Portals a section's search field into the window head, else renders in place. */
 export function HeadSearch({ children }: { children: ReactNode }) {
   const slot = useContext(Slots)?.search
   return slot ? createPortal(children, slot) : <>{children}</>

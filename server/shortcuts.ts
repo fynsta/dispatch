@@ -1,9 +1,9 @@
 /*
- * What Dispatch's actions in Shortcuts read (native/shortcuts/): the accounts, how many are unread, and the messages a
- * search finds. They ask with a key of their own, which the server takes under /api/shortcuts/ alone and only to read
- * (index.js); the app writes it, with the server's address, to shortcuts.json in its data folder while it runs (main.ts),
- * where the actions, sandboxed, may read that file and nothing else. The `dispatch` command (cli.ts) names accounts as
- * they do, through `accountNamed`; it runs this module outside the app's asar, so it imports nothing but types.
+ * Data for Dispatch's Shortcuts actions (native/shortcuts/): the accounts, the unread count, and search results. The
+ * actions authenticate with their own read-only key, accepted only under /api/shortcuts/ (index.ts); while the app runs
+ * it writes the key and the server address to shortcuts.json in its data folder, the one file the sandboxed actions may
+ * read. The `dispatch` command (cli.ts) resolves account names with `accountNamed`; it runs this module outside the
+ * app's asar, so only types may be imported.
  */
 
 type Account = import('./accounts/accounts.ts').Account
@@ -11,21 +11,18 @@ type Summary = import('./api/mail.js').Summary
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-/** An account by its address, the name it is shown by, or its label, as dispatch: links name them (ui/src/links.ts). */
+/** Finds an account by address, then by label or name; the same names dispatch: links use (ui/src/links.ts). */
 export function accountNamed<A extends Pick<Account, 'email' | 'label' | 'name'>>(accounts: A[], name: string) {
-  return accounts.find((a) => same(a.email, name)) ?? accounts.find((a) => same(a.label ?? '', name) || same(a.name ?? '', name))
+  return accounts.find((account) => same(account.email, name)) ?? accounts.find((account) => same(account.label ?? '', name) || same(account.name ?? '', name))
 }
 
-/** The accounts as Shortcuts lists them, by address, which the actions pass back. */
-export const accountsOf = (accounts: Account[]) => accounts.map((a) => ({ id: a.email, name: a.label || a.name || a.email }))
+/** The accounts as Shortcuts lists them; the address is the id the actions pass back. */
+export const accountsOf = (accounts: Account[]) => accounts.map((account) => ({ id: account.email, name: account.label || account.name || account.email }))
 
 /** The dispatch: link that opens the conversation of the message with `messageId` in the account with `address`. */
 export const linkOf = (messageId: string, address: string) => `dispatch://message?id=${encodeURIComponent(messageId)}&account=${encodeURIComponent(address)}`
 
-/**
- * A message as the actions give it, from what the list shows of it (cache.js summary); null for one without a
- * Message-ID, which no link could open again.
- */
+/** A message in the shape the actions get, built from the list summary (cache.js); null without a Message-ID, since no link could reopen it. */
 export function messageOf(summary: Summary, account: Account) {
   if (!summary.messageId) return null
   const from: Partial<Summary['from']> = summary.from ?? {}
@@ -45,10 +42,10 @@ export function messageOf(summary: Summary, account: Account) {
   }
 }
 
-/** The newest `limit` of what each account found ([{ account, messages }]), as the actions give them. */
+/** The newest `limit` messages across the accounts' results ([{ account, messages }]), in the shape the actions get. */
 export function found(results: { account: Account; messages: Summary[] }[], limit: number) {
   return results
-    .flatMap(({ account, messages }) => messages.map((m) => messageOf(m, account)).filter((m) => m !== null))
+    .flatMap(({ account, messages }) => messages.map((message) => messageOf(message, account)).filter((message) => message !== null))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, limit)
 }

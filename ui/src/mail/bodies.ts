@@ -1,40 +1,40 @@
 import { call, type Booked, type Message, type Summary } from '../api'
 
 /**
- * Message bodies, kept once fetched, and fetched ahead of being opened so that opening one shows it at once.
- * What is fetched ahead is not marked read; the reader marks a message read as it shows it.
+ * A cache of message bodies, plus background prefetching so opening a message shows it at once.
+ * Prefetched messages aren't marked read; the reader does that when it shows one.
  */
 export type Bodies = {
-  /** The body, if it is here already. */
+  /** The body if already cached. */
   ready: (m: Summary) => Message | undefined
-  /** The body, from what is kept or else fetched now, ahead of anything waiting to be fetched in the background. */
+  /** The body from the cache or fetched now, ahead of any queued background fetches. */
   get: (m: Summary) => Promise<Message>
-  /** For a feed's item that `get` gave `fetching`, the item with its article, once that has come; else what `get` gives. */
+  /** For a feed item that `get` returned as `fetching`: the item with its article once that has arrived; otherwise what `get` returns. */
   whole: (m: Summary) => Promise<Message>
-  /** Fetches bodies in the background, one at a time and in this order, in place of those asked for before and not begun yet. */
+  /** Prefetches bodies one at a time in this order, replacing any earlier queue that hasn't started. */
   ahead: (ms: Summary[]) => void
-  /** Lets go of mail signed or encrypted with S/MIME, which reads otherwise once a certificate is added or removed. */
+  /** Drops cached S/MIME signed or encrypted mail, which renders differently once a certificate is added or removed. */
   forgetSecured: () => void
-  /** Lets go of a feed's items, which show otherwise once it shows whole articles or stops. */
+  /** Drops a feed's cached items, which render differently once it switches to whole articles or back. */
   forgetFeed: (feed: string) => void
-  /** Recompute mail's security evidence after a reputation update or configuration change. */
+  /** Drops cached non-feed mail so its security evidence is recomputed after a reputation or configuration change. */
   forgetSafety: () => void
-  /** Lets go of mail that books something, whose events the calendars may have now, as Gmail puts them there. */
+  /** Drops cached mail that contains bookings, whose calendar events may exist now (Gmail adds them itself). */
   forgetBooked: () => void
 }
 
-// The kinds of booking a message may give, each of which may have its event.
+// The booking kinds a message can contain, each of which may have a calendar event.
 const BOOKED = { flights: true, hotels: true, trains: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
 
-// A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it and a feed's
-// setting for whole articles; past this many characters the least recently used go.
+// A body never changes under its UID, so a cached one stays valid except for S/MIME handling and a feed's whole-article
+// setting. Beyond this many characters in total, the least recently used are dropped.
 const LIMIT = 20_000_000
 
-// A body kept, or being fetched; with the feed a feed's item is of, and its article while that is still coming.
+// A cached or in-flight body, with the feed it belongs to (for feed items) and its full article while that is still arriving.
 type Entry = { loading: Promise<Message>; message?: Message; size: number; feed?: string; whole?: Promise<Message> }
 
 export function bodyStore(limit = LIMIT): Bodies {
-  // By message ID, the least recently used first.
+  // Keyed by message ID, least recently used first.
   const kept = new Map<string, Entry>()
   let used = 0
   let waiting: Summary[] = []
@@ -53,10 +53,10 @@ export function bodyStore(limit = LIMIT): Bodies {
     loading.then(
       (message) => {
         if (kept.get(m.id) !== fresh) return
-        // Read from the copy while offline, it is fetched in full once its server answers.
+        // An offline copy isn't cached; the full message is fetched once the server answers.
         if (message.offline) return void (kept.get(m.id) === fresh && kept.delete(m.id))
         fresh.message = message
-        // A feed's item whose article is still coming is asked for again, to wait for it; that takes its place once it has.
+        // A feed item whose article is still being fetched is requested again with `whole`; the article replaces the entry when it arrives.
         if (message.fetching) {
           fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1', whole: '1' }).then(
             (article) => {
@@ -82,7 +82,7 @@ export function bodyStore(limit = LIMIT): Bodies {
           used -= e.size
         }
       },
-      // One that failed is fetched again when it is next asked for.
+      // A failed fetch is dropped and retried on the next request.
       () => kept.get(m.id) === fresh && kept.delete(m.id),
     )
     return loading

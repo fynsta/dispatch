@@ -5,16 +5,15 @@ import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details
 import type { ContactDetails, Phone, Place } from './details.ts'
 
 /*
- * vCard (RFC 2426 and 6350), as CardDAV address books keep contacts: read for who someone is, and written for Save to
- * contacts. Its lines are iCalendar's, so ical.js reads them; a property may come in a group (`item1.EMAIL`), as Apple
- * writes them, which is left off.
+ * vCard (RFC 2426 and 6350) as CardDAV address books store contacts: read to identify people, written for Save to
+ * contacts. The line syntax is iCalendar's, so ical.ts parses it. Properties may carry a group prefix (`item1.EMAIL`),
+ * as Apple writes them; the prefix is ignored.
  */
 
 /**
- * The contacts in vCard text, each as { uid, name, addresses, organization, department, title, photo, details }: `addresses`
- * lowercased, the preferred first; `photo` { type, data } when the card carries it, { url } when it points to it; `details`
- * as details.ts has them. Cards without an address are left out, as Dispatch knows people by their address, but for those
- * with a birthday, which the Birthdays calendar shows.
+ * The contacts in vCard text. `addresses` are lowercased, preferred first; `photo` is { type, data } for an embedded
+ * picture or { url } for a linked one. Cards without an address are dropped, since Dispatch knows people by address,
+ * unless they have a birthday, which the Birthdays calendar shows.
  */
 export function readCards(text: string) {
   return components(text)
@@ -26,22 +25,20 @@ export function readCards(text: string) {
 export type Line = import('../calendar/ical.ts').Line
 export type Component = import('../calendar/ical.ts').Component
 export type Photo = { type: string; data: Buffer } | { url: string }
-/** A contact's picture as a queued merge keeps it: its bytes in base64. */
+/** A contact's picture as queued writes store it: bytes in base64. */
 export type Picture = { type: string; data: string }
 
-/** A picture as an answer gives it, or null where there is none. */
+/** The picture in an HTTP response, or null for a failed response. */
 export async function pictureFrom(response: Response): Promise<Picture | null> {
   if (!response.ok) return null
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()).toString('base64') }
 }
-/** `updated`, when the card last changed, as its REV says, an ISO time. */
+/** `updated` is the card's REV as an ISO time. */
 export type Card = { uid: string | null; name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
 
 const isGroup = (lines: Line[]) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group')
 
-/**
- * A card's lines without their groups, and with vCard 2.1's QUOTED-PRINTABLE values read.
- */
+/** A card's lines with group prefixes removed and vCard 2.1 QUOTED-PRINTABLE values decoded. */
 const linesOf = (card: Component): Line[] =>
   card.lines.map((l) => {
     const encoded = /^QUOTED-PRINTABLE$/i.test(l.params.ENCODING ?? '') || /\bQUOTED-PRINTABLE\b/i.test(l.params.TYPE ?? '')
@@ -52,7 +49,7 @@ function readCard(card: Component): Card {
   const lines = linesOf(card)
   const all = (name: string) => lines.filter((l) => l.name === name)
   const value = (name: string) => unescape(all(name)[0]?.value ?? '').trim()
-  // N is family;given;additional;prefixes;suffixes, for a card without FN.
+  // N is family;given;additional;prefixes;suffixes; used when FN is missing.
   const [family = '', given = ''] = parts(all('N')[0]?.value ?? '')
   const preferred = (l: Line) => /\bpref\b/i.test(l.params.TYPE ?? '') || l.params.PREF === '1'
   const emails = all('EMAIL').toSorted((a, b) => Number(preferred(b)) - Number(preferred(a)))
@@ -60,7 +57,7 @@ function readCard(card: Component): Card {
   const [organization = '', department = ''] = parts(all('ORG')[0]?.value ?? '')
   return {
     uid: value('UID') || null,
-    // A card of a company may have its organisation for a name only.
+    // A company's card may have only an organisation as its name.
     name: value('FN') || [given, family].filter(Boolean).join(' ') || organization,
     addresses,
     organization: organization || null,
@@ -78,16 +75,16 @@ function readCard(card: Component): Card {
   }
 }
 
-/** A REV as an ISO time, written in vCard's basic form (20261101T120000Z) or the extended one; null where it isn't a time. */
+/** A REV (basic form 20261101T120000Z or extended) as an ISO time; null when it isn't a time. */
 function revOf(rev: string): string | null {
-  const m = rev.match(/^(\d{4})-?(\d{2})-?(\d{2})(?:T(\d{2}):?(\d{2}):?(\d{2})?)?/)
-  if (!m) return null
-  const [, y, mo, d, h = '00', mi = '00', s = '00'] = m
-  const time = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}${/Z$/i.test(rev) || !m[4] ? 'Z' : ''}`)
+  const match = rev.match(/^(\d{4})-?(\d{2})-?(\d{2})(?:T(\d{2}):?(\d{2}):?(\d{2})?)?/)
+  if (!match) return null
+  const [, year, month, day, hour = '00', minute = '00', second = '00'] = match
+  const time = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}${/Z$/i.test(rev) || !match[4] ? 'Z' : ''}`)
   return Number.isNaN(time.getTime()) ? null : time.toISOString()
 }
 
-/** The kind a TEL or ADR line's TYPE says, of `kinds`; `other` for none of them. */
+/** The kind (one of `kinds`) a TEL or ADR line's TYPE names; `other` when none matches. */
 const kindOf = <K extends string>(line: Line, kinds: K[]): K => {
   const types = String(line.params.TYPE ?? '').toLowerCase().split(/[,\s]+/)
   if ((kinds as string[]).includes('mobile') && types.some((t) => t === 'cell' || t === 'iphone' || t === 'mobile')) return 'mobile' as K
@@ -101,9 +98,9 @@ const placeOf = (line: Line): Place => {
 }
 
 /**
- * The groups in vCard text, each as { uid, name, members }: vCard 4's KIND:group with MEMBER, or Apple's
- * X-ADDRESSBOOKSERVER-KIND:group with X-ADDRESSBOOKSERVER-MEMBER, as iCloud keeps them. A member is the UID of another
- * card (`urn:uuid:…`) or an address (`mailto:…`): `members` keeps each as { uid } or { address }.
+ * The groups in vCard text: vCard 4's KIND:group with MEMBER, or iCloud's X-ADDRESSBOOKSERVER-KIND:group with
+ * X-ADDRESSBOOKSERVER-MEMBER. A member is another card's UID (`urn:uuid:…`) or an address (`mailto:…`), returned as
+ * { uid } or { address }.
  */
 export function readGroups(text: string) {
   return components(text)
@@ -124,9 +121,7 @@ export function readGroups(text: string) {
 /** A structured value's parts, split at unescaped semicolons. */
 const parts = (value: string) => value.split(/(?<!\\);/).map((p) => unescape(p).trim())
 
-/**
- * A picture as vCard 3 gives it, base64 with its TYPE, or as vCard 4 does, a data: URI or another address.
- */
+/** A PHOTO as vCard 3 (base64 with TYPE) or vCard 4 (data: URI or URL). */
 function photoOf(line: Line | undefined): Photo | null {
   if (!line?.value) return null
   const data = line.value.match(/^data:([^;,]+)?(;base64)?,(.*)$/s)
@@ -138,10 +133,7 @@ function photoOf(line: Line | undefined): Photo | null {
   return /^https?:\/\//i.test(line.value) ? { url: line.value } : null
 }
 
-/**
- * A new contact's vCard: their name, as Outlook and Apple show it split into given name and family name too, their address
- * and their organisation. Version 3.0, which every server takes, iCloud's among them.
- */
+/** A new contact's vCard 3.0 (accepted by every server, iCloud included) with FN, N, address and organisation. */
 export function writeCard({ uid = randomUUID(), name = '', address, organization = '' }: { uid?: string; name?: string; address: string; organization?: string }) {
   const [, n] = nameLines(name)
   const lines = [
@@ -158,21 +150,16 @@ export function writeCard({ uid = randomUUID(), name = '', address, organization
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 
-/**
- * A new group's vCard, as iCloud and Apple's Contacts make them (version 3.0 with X-ADDRESSBOOKSERVER-KIND), which other
- * apps read too; its members come later, by `withMember`.
- */
+/** A new empty group's vCard 3.0 with X-ADDRESSBOOKSERVER-KIND, the form iCloud and Apple Contacts use; members are added by `withMember`. */
 export function writeGroup({ uid = randomUUID(), name }: { uid?: string; name: string }) {
   const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'PRODID:-//Dispatch//Dispatch//EN', `UID:${uid}`, `FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', 'END:VCARD']
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 
-/** A property's name, without its group (`item1.`) or parameters, upper-cased. */
+/** A property's upper-cased name without group prefix (`item1.`) or parameters. */
 const local = (line: string) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
 
-/**
- * vCard `text`'s lines, unfolded, without those `drop` names, with `add` put in before its END:VCARD.
- */
+/** The unfolded lines of vCard `text` without the properties named in `drop`, with `add` inserted before END:VCARD. */
 function withLines(text: string, drop: string[], add: string[]) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
   const kept = lines.filter((l) => !drop.includes(local(l)))
@@ -181,26 +168,23 @@ function withLines(text: string, drop: string[], add: string[]) {
   return kept.map(fold).join('\r\n') + '\r\n'
 }
 
-/**
- * A name typed whole, split as Outlook and Apple show it: the first word the given name, the rest the family name. A guess
- * that fits few names outside the West, so a name that didn't change keeps the parts it has.
- */
+/** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
 export const nameParts = (name: string) => {
   const [given = '', ...rest] = name.split(/\s+/).filter(Boolean)
   return { given, family: rest.join(' ') }
 }
 
-/** A name as FN and N give it: whole, and split into family name and given name. */
+/** The FN and N lines for a name. */
 const nameLines = (name: string) => {
   const { given, family } = nameParts(name)
   return [`FN:${escapeText(name)}`, `N:${escapeText(family)};${escapeText(given)};;;`]
 }
 
 /**
- * A contact's vCard `text` with its name, organisation, title and addresses as given, the first address preferred, and its
- * `details` (details.ts), where given. An address, a phone number, a postal address or a website it had keeps its line,
- * with its type and Apple's label; the rest of the card, its department and the parts of a name that stays the same too,
- * stays as it was.
+ * A contact's vCard `text` rewritten with the given name, organisation, title and addresses (first preferred), and
+ * `details` (details.ts) when given. Addresses, phones, postal addresses and websites the card already had keep their
+ * original line, with type and Apple label. Everything else stays: the rest of the card, the department, and the name
+ * parts when the name is unchanged.
  */
 export function withContact(text: string, { name, organization = '', title = '', addresses, details }: { name: string; organization?: string; title?: string; addresses: string[]; details?: ContactDetails }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
@@ -222,19 +206,17 @@ export function withContact(text: string, { name, organization = '', title = '',
 const DETAIL_LINES = ['TEL', 'ADR', 'BDAY', 'URL', 'NOTE']
 const TEL_TYPES = { mobile: 'CELL', home: 'HOME', work: 'WORK', other: 'VOICE' }
 
-/**
- * The lines of `details`, each the card's own (of `lines`) where it had it as it is.
- */
+/** The property lines for `details`, reusing the card's own line (from `lines`) where it already says the same. */
 function detailLines(lines: string[], { phones, places, birthday, websites, notes }: ContactDetails, four: boolean) {
-  // A line of the card as it reads alone, to see whether it says the same.
+  // Parses a single line on its own, to compare its meaning with the wanted value.
   const read = (line: string) => linesOf(components(`BEGIN:VCARD\r\n${line}\r\nEND:VCARD`)[0])[0]
   const had = lines.filter((l) => DETAIL_LINES.includes(local(l)))
-  const same = (name: string, wanted: unknown, of: (line: Line) => unknown) => had.find((l) => local(l) === name && JSON.stringify(of(read(l))) === JSON.stringify(wanted))
+  const same = (name: string, wanted: unknown, parse: (line: Line) => unknown) => had.find((l) => local(l) === name && JSON.stringify(parse(read(l))) === JSON.stringify(wanted))
   const adr = (p: Place) => `;${[p.street.split('\n')[1] ?? '', p.street.split('\n')[0], p.city, p.region, p.postalCode, p.country].map(escapeText).join(';')}`
   const { year, month, day } = birthday ? birthdayParts(birthday) : { year: null, month: 0, day: 0 }
   const mm = String(month).padStart(2, '0')
   const dd = String(day).padStart(2, '0')
-  // vCard 3 has no birthday without a year: Apple writes 1604, and says so.
+  // vCard 3 can't express a birthday without a year; Apple writes 1604 with X-APPLE-OMIT-YEAR.
   const bday = !birthday ? null : year ? `BDAY:${birthday}` : four ? `BDAY:--${mm}${dd}` : `BDAY;X-APPLE-OMIT-YEAR=1604:1604-${mm}-${dd}`
   return [
     ...phones.map((p) => same('TEL', p, phoneOf) ?? `TEL;TYPE=${TEL_TYPES[p.kind]}:${p.value}`),
@@ -245,21 +227,18 @@ function detailLines(lines: string[], { phones, places, birthday, websites, note
   ]
 }
 
-/** A card's vCard `text` with `picture` for its PHOTO: a data: URI in vCard 4, base64 with its TYPE in vCard 3. */
+/** The card `text` with `picture` as its PHOTO: a data: URI in vCard 4, base64 with TYPE in vCard 3. */
 export function withPhoto(text: string, { type, data }: Picture) {
   const four = /^VERSION:4/im.test(text)
   return withLines(text, ['PHOTO'], [four ? `PHOTO:data:${type};base64,${data}` : `PHOTO;ENCODING=b;TYPE=${type.replace(/^image\//, '').toUpperCase()}:${data}`])
 }
 
-/**
- * A group's vCard `text` named `name`.
- */
+/** A group's vCard `text` renamed to `name`. */
 export const withName = (text: string, name: string) => withLines(text, ['FN', 'N'], [`FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`])
 
 /**
- * A group's vCard `text` with a member put in (`add`, `urn:uuid:<uid>` or `mailto:<address>`) or taken out (`remove`, any
- * of those values), each as the card already names its members: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
- * The rest of the card stays as it was.
+ * A group's vCard `text` with a member added (`urn:uuid:<uid>` or `mailto:<address>`) and members removed (any such
+ * values), using the card's own member property: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
  */
 export function withMember(text: string, { add = null, remove = [] }: { add?: string | null; remove?: string[] }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)

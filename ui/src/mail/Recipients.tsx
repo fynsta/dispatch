@@ -9,7 +9,7 @@ export const FIELDS: Field[] = ['to', 'cc', 'bcc']
 
 type PersonActions = { own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
-/** A name in a message's header, which shows its person in the panel, and their menu on a right-click. */
+/** A name in a message header: clicking opens the person panel, right-click their menu. */
 export function Named({ person, onPerson, onMenu, title, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; title?: string; children: ReactNode }) {
   if (!onPerson || !person.address) return <>{children}</>
   return (
@@ -31,10 +31,7 @@ export function Named({ person, onPerson, onMenu, title, children }: { person: P
   )
 }
 
-/**
- * A message's To, Cc and Bcc, a line each. Cc and Bcc show once its header is loaded. `unfolded` holds the fields whose
- * line shows everyone; `onToggle` folds or unfolds one.
- */
+/** A message's To, Cc and Bcc, one line each; Cc and Bcc appear once the full header has loaded. `unfolded` says which lines show everyone; `onToggle` folds or unfolds one. */
 export function Recipients({ summary, bodies, version, unfolded, onToggle, ...actions }: PersonActions & { summary: Summary; bodies: Bodies; version?: unknown; unfolded: (field: Field) => boolean; onToggle: (field: Field) => void }) {
   const [copied, setCopied] = useState(() => {
     const m = bodies.ready(summary)
@@ -57,19 +54,16 @@ export function Recipients({ summary, bodies, version, unfolded, onToggle, ...ac
 }
 
 const LABELS: Record<Field, string> = { to: phrase('to {people}'), cc: phrase('cc {people}'), bcc: phrase('bcc {people}') }
-// Room kept for the count until it has been measured, and between names.
+// Width in px reserved for the "+n" count until it is measured, and the gap between names.
 const COUNT_WIDTH = 32
 const SPACE = 4
 
-/**
- * One field's people on one line: as many whole names as fit, then how many more there are, which unfolds the line to
- * show everyone and folds it again.
- */
+/** One field's people on one line: as many whole names as fit, then a "+n" count that unfolds the line to show everyone (and folds it again). */
 function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonMenu }: PersonActions & { field: Field; people: Person[]; open: boolean; onToggle: () => void }) {
   const line = useRef<HTMLDivElement>(null)
   const names = useRef<HTMLSpanElement>(null)
   const count = useRef<HTMLButtonElement>(null)
-  // How many names fit folded, and how wide they are, or all of them with no width.
+  // How many names fit when folded and their total width; all names and no width when everything fits.
   const [fit, setFit] = useState<{ shown: number; width?: number }>({ shown: people.length })
   const [over, setOver] = useState(false)
 
@@ -77,9 +71,9 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
     const box = line.current
     const list = names.current
     if (!box || !list) return
-    // Each name keeps its width, folded or wrapped, so the line measures the same either way.
+    // Each name keeps its width whether folded or wrapped, so the measurement is the same either way.
     function measure() {
-      // Not laid out, as while hidden: nothing to fit.
+      // Not laid out (for instance while hidden): nothing to fit.
       if (!box!.clientWidth) return
       const persons = [...list!.querySelectorAll<HTMLElement>('.recipients-person')]
       const room = box!.clientWidth - list!.offsetLeft
@@ -117,7 +111,7 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
             {i < people.length - 1 && <span className={folded && i === fit.shown - 1 ? 'recipients-comma' : undefined}>,</span>}
           </span>
         )
-        // Unfolded, Fewer stays on the line of the last name.
+        // When unfolded, the "Fewer" button stays on the last name's line.
         return (
           <span key={`${p.address}${i}`}>
             {i > 0 && ' '}

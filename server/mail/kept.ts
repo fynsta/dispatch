@@ -8,14 +8,14 @@ import * as scheduler from '../scheduler.ts'
 import { t } from '../words.ts'
 
 /*
- * Drafts kept on this Mac: what is being written, a moment after each change, in a file of its own per draft
- * (`kept/<id>.json`, { id, draft, open, at, version, error?, quit? }, `version` new with each write of the draft, and `quit`
- * when it was open as Dispatch quit), beside the copy the composer saves to the account's Drafts folder
- * every few seconds. What is typed then outlives a quit, a crash, and a Drafts folder that cannot be reached.
+ * Local draft store: each draft is written shortly after every change to `kept/<id>.json` as
+ * { id, draft, open, at, version, error?, quit? } (`version` changes on every write; `quit` marks a draft that was open
+ * when Dispatch quit). This is separate from the copy the composer saves to the account's Drafts folder every few
+ * seconds, so typed text survives a quit, a crash, or an unreachable Drafts folder.
  *
- * A draft stays here while its composer is open (`open`), and goes once it is sent, discarded, or saved to Drafts as it
- * was last written. One closed while Drafts could not take it, or left open when Dispatch quit, is saved to Drafts from
- * here: at once, every half minute, and as soon as its account answers again. Until then ⌘K offers to open it.
+ * A draft stays here while its composer is open (`open`) and is removed once sent, discarded, or saved to Drafts exactly
+ * as last written. A draft closed while Drafts couldn't take it, or left open at quit, is saved to Drafts from here:
+ * immediately, every 30 seconds, and as soon as its account is reachable again. Until then ⌘K offers to reopen it.
  */
 
 export type Draft = import('../api/compose.js').Draft
@@ -27,9 +27,7 @@ const dir = () => join(dataDir(), 'kept')
 const file = (id: string) => join(dir(), `${id}.json`)
 const valid = (id: unknown) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)
 
-/**
- * Writes the file whole or not at all: to a file beside it first, which then takes its place.
- */
+/** Atomic write: writes a temporary file, fsyncs it, then renames it over `path`. */
 function writeWhole(path: string, text: string) {
   mkdirSync(dir(), { recursive: true, mode: 0o700 })
   const temporary = `${path}.${process.pid}.tmp`
@@ -51,9 +49,7 @@ function read(id: string): Kept | null {
   }
 }
 
-/**
- * Every draft kept, newest first; a file that cannot be read is left where it is.
- */
+/** Every kept draft, newest first; unreadable files are skipped and left in place. */
 export function list(): Kept[] {
   let names: string[] = []
   try {
@@ -67,18 +63,14 @@ export function list(): Kept[] {
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
-/**
- * Keeps `draft` as it is now, while its composer is open or, with `open` false, until Drafts takes it.
- */
+/** Stores `draft` while its composer is open or, with `open` false, until Drafts takes it. */
 export function keep(id: string, draft: Draft, { open = true } = {}) {
   if (!valid(id)) throw new Error(t('A kept draft needs an ID.'))
   writeWhole(file(id), JSON.stringify({ id, draft, open, at: new Date().toISOString(), version: randomUUID() }))
   if (!open) settleSoon()
 }
 
-/**
- * Lets a draft go: sent, discarded, or in Drafts as it was last written.
- */
+/** Removes a draft that was sent, discarded, or saved to Drafts as last written. */
 export function forget(id: string) {
   if (valid(id)) rmSync(file(id), { force: true })
 }
@@ -91,8 +83,8 @@ let timer: ReturnType<typeof scheduler.every> | null = null
 let running: Promise<void> | null = null
 
 /**
- * Starts saving to Drafts what is kept and closed; `save(draft)` saves one as POST /api/drafts does, and `saved(kept)`
- * hears of each that went. What a quit or crash left open was open in a window that is gone, so it is closed now.
+ * Starts saving closed kept drafts to Drafts. `save(draft)` does what POST /api/drafts does; `saved(kept)` is called
+ * for each draft saved. Drafts left open by a quit or crash belong to a window that no longer exists, so they are marked closed.
  */
 export function start(save: Save, saved?: (kept: Kept) => void) {
   store = save
@@ -114,14 +106,14 @@ function settleSoon() {
   if (store) setTimeout(settle, 0).unref?.()
 }
 
-/** Saves each closed draft to its account's Drafts, one at a time; what cannot be saved yet stays, with why. */
+/** Saves each closed draft to its account's Drafts, one at a time; drafts that fail stay, with the error recorded. */
 export function settle() {
   if (!store || running) return running
   running = (async () => {
     for (const kept of list().filter((k) => !k.open)) {
       try {
         const saved = await (store as Save)(kept.draft)
-        // Opened again meanwhile: the composer has it now, and saves it itself.
+        // Reopened in the meantime: the composer owns it and saves it itself.
         if (read(kept.id)?.version !== kept.version) continue
         forget(kept.id)
         log.info('kept: saved a draft to Drafts', { account: kept.draft.accountId })

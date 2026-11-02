@@ -1,4 +1,4 @@
-// tasks.db (see tasks.js): its tables, opening it, and the rows every part of the tasks reads and writes.
+// tasks.db: tables, opening it, and the row accessors shared by the rest of server/tasks.
 import { join } from 'node:path'
 import { onForget } from '../forget.ts'
 import { dataDir } from '../platform.ts'
@@ -35,7 +35,7 @@ const SCHEMA = `
   CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT, address TEXT);
   CREATE INDEX links_by_message ON links (message_id);
 `
-// A task's files: on this Mac and on CalDAV they are kept whole (`content`), as CalDAV's ATTACH lines are read; To Do's are fetched when one is opened.
+// A task's files. Local and CalDAV files are stored whole in `content` (CalDAV reads them from ATTACH lines); To Do files are fetched when opened.
 const FILES = `
   CREATE TABLE IF NOT EXISTS files (
     id TEXT PRIMARY KEY, task TEXT NOT NULL,
@@ -45,35 +45,36 @@ const FILES = `
   CREATE INDEX IF NOT EXISTS files_by_task ON files (task);
   CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON tasks BEGIN DELETE FROM files WHERE task = old.id; END;
 `
-// What waits for an account's server, in the order it was done: a CalDAV resource to put or delete, { kind: 'put', href,
-// ics, etag, create } or { kind: 'delete', href, etag }; or a task of Google's or Microsoft's to make, change or delete,
-// { kind: 'create', task, fields, parent, mail }, { kind: 'update', task, was, patch }, { kind: 'remove', task, remote, parent },
-// naming tasks by their IDs here; or a file of To Do's to add or take away, { kind: 'attach', task, file } or { kind:
-// 'detach', task, file, remote }. Each with the `title` of its task, to say what it was.
+// Changes queued for an account's server, in the order they were made. `action` is JSON, one of:
+//   CalDAV resource: { kind: 'put', href, ics, etag, create } | { kind: 'delete', href, etag }
+//   Google/Microsoft task (tasks named by local ID): { kind: 'create', task, fields, parent, mail }
+//     | { kind: 'update', task, was, patch } | { kind: 'remove', task, remote, parent }
+//   To Do file: { kind: 'attach', task, file } | { kind: 'detach', task, file, remote }
+// Each also carries the `title` of its task.
 const WAITING = `
   CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, list TEXT NOT NULL, action TEXT NOT NULL);
 `
-// The order the user gave tasks, Dispatch's own for every list, apart from the tasks a sync makes again: lower first, and
-// a task never moved after every one that was, as they were made.
+// The user's manual task order, kept locally for every list and dropped for tasks a sync recreates. Lower sorts first;
+// a task never moved sorts after every moved one, in creation order.
 const POSITIONS = `
   CREATE TABLE IF NOT EXISTS positions (task TEXT PRIMARY KEY, position REAL NOT NULL);
 `
-// A repeating task's due time or reminder as its rule gave it, a wall time here (YYYY-MM-DDTHH:MM:SS), where that time
-// isn't one that day, as 02:30 the night the clocks go forward, and the instant kept is an hour later: so that the next
-// comes back to 02:30. Apart from the tasks a sync makes again, and only read while the instant is still the one it gives.
+// A repeating task's due time or reminder as a wall time (YYYY-MM-DDTHH:MM:SS), kept when the stored instant differs
+// because that time doesn't exist that day (02:30 on the night the clocks go forward). The next occurrence then
+// returns to 02:30. Dropped for tasks a sync recreates; read only while the instant still matches.
 const TYPED = `
   CREATE TABLE IF NOT EXISTS typed (task TEXT PRIMARY KEY, due TEXT, remind TEXT);
 `
-// A Google task assigned to the account in Docs or Chat, which is deleted there too and has no steps.
+// Marks a Google task assigned to the account in Docs or Chat; it is also deleted remotely and has no steps.
 const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
-// The changes to a database of an older version, by the version each makes (see store.js).
+// Migrations keyed by the version each produces (see store.ts).
 const MIGRATIONS: Record<number, string | ((db: Database) => void)> = {
-  // 2: what version 1 took up as it was opened, which a file of it may have some of already.
+  // 2: adds what version 1 created while opening, some of which an existing file may already have.
   2: (db) => {
     db.exec(`${FILES}${WAITING}${POSITIONS}${TYPED}`)
     if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'assigned')) db.exec(ASSIGNED)
   },
-  // 3: the address of whom the mail is from, beside their name.
+  // 3: sender address beside the name.
   3: 'ALTER TABLE links ADD COLUMN address TEXT',
 }
 export const LOCAL = 'local'
@@ -90,15 +91,15 @@ export type TypedRow = { task: string; due: string | null; remind: string | null
 
 let db: Database | null = null
 
-/** Opens tasks.db, in `dir` or the app data folder, with the list on this Mac in it. */
+/** Opens tasks.db in `dir` (default: the app data folder) and ensures the local list exists. */
 export function open(dir = dataDir()) {
   if (db) return db
-  // The Mac's own tasks and the changes waiting for servers are in here, so it is never made again.
+  // Holds local tasks and queued server changes, so the store is never recreated.
   const opened: Database = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
   db = opened
   opened.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   opened.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
-  // The first list on this Mac, unless there is another: one that was deleted stays so.
+  // Creates the first local list only when none exists, so a deleted one stays deleted.
   opened.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'On this Mac', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
   return opened
 }
@@ -137,9 +138,6 @@ export function deleteRow(id: string) {
   data().prepare('DELETE FROM tasks WHERE id = ?').run(id)
 }
 
-/**
- * Forgets a list and its tasks here.
- */
 export function dropList(id: string) {
   inTransaction(() => {
     for (const table of ['links', 'positions']) data().prepare(`DELETE FROM ${table} WHERE task IN (SELECT id FROM tasks WHERE list = ?)`).run(id)
@@ -148,16 +146,12 @@ export function dropList(id: string) {
   })
 }
 
-/**
- * Forgets the lists of an account that is removed, or whose calendars are no longer shown.
- */
+/** Drops the lists and queued changes of an account that was removed or no longer shows tasks. */
 export function forget(accountId: string) {
   for (const { id } of (data().prepare('SELECT id FROM lists WHERE source = ?').all(accountId) as Pick<ListRow, 'id'>[])) dropList(id)
   data().prepare('DELETE FROM waiting WHERE source = ?').run(accountId)
 }
 onForget(forget)
 
-/**
- * Whether changes in an account's lists wait for its server (see waiting.js).
- */
+/** Whether changes to the account's lists are queued for its server (see waiting.ts). */
 export const waitsFor = (source: string) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE source = ?').get(source))

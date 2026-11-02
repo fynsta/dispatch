@@ -9,24 +9,21 @@ type Change = NonNullable<Flight['change']>
 type Was = NonNullable<Flight['was']>
 
 /*
- * What became of the flights a message books, as mail of the same booking that came after says: a new time, number or
- * day, or that it is cancelled (`change`); and what they were before, as the mail of it that came before says (`was`).
- * The card still shows what its message says, with the other beside it and the mail that says so. What each message says
- * is kept with the copy of mail (cacheBookings.ts); mail that names the same flights is read from the copy the first time
- * it is asked for.
+ * Tracks what became of the flights a message books, from later mail about the same booking: a new time, number or day,
+ * or a cancellation (`change`); and from earlier mail, what they were before (`was`). The card still shows what its own
+ * message says, with the other version beside it and the mail that says so. What each message says is stored in the
+ * mail cache (cacheBookings.ts); mail naming the same flights is read from the cache the first time it is needed.
  *
- * Mail is of the same booking where it gives the same booking code, or comes from the same sender's domain, or where
- * mail from one's sender names the flight with the other's code, as Booking.com's mail does the code of the one it
- * booked through, which writes as Gotogate.
+ * Two mails are about the same booking when they give the same booking code or come from the same sender domain, or when
+ * mail from one sender names the flight with the other's code (Booking.com's mail gives the code of the airline booking
+ * it made through Gotogate, whose mail uses that code).
  */
 
 const DAY_MS = 86_400_000
-// How many rounds of looking for other mail: a flight given a new number is looked for again by that one.
+// Maximum rounds of searching for other mail; a flight that gets a new number is searched again by that number.
 const ROUNDS = 3
 
-/**
- * What a message says of flights, as cacheBookings.ts keeps it, `booked` those it books as flightsIn reads them.
- */
+/** What a message says of flights, as cacheBookings.ts stores it; `booked` are the flights it books, as flightsIn reads them. */
 export function saidOf({ html, text, subject, date }: Mail, booked: Flight[] = flightsOf({ html, text, subject, date })): Said {
   return {
     booked: booked.map(bare),
@@ -36,12 +33,12 @@ export function saidOf({ html, text, subject, date }: Mail, booked: Flight[] = f
   }
 }
 
-/** A flight as a message says it, without what is worked out for its card. */
+/** A flight as the message states it, without the fields derived for its card. */
 const bare = ({ event, span, change, was, ...flight }: Flight): Flight => flight
 
 /**
- * `flights`, those the message `mail` books ({ messageId, sent, address, html, text, subject }), each with what became of
- * it since and what it was before, where other mail of the same booking says other than it does; keeping what it says.
+ * Stores what the message `mail` ({ messageId, sent, address, html, text, subject }) says about `flights`, and returns
+ * them with `change` and `was` set where other mail about the same booking says something different.
  */
 export function withChanges(accountId: string, mail: Mail & { messageId?: string | null; sent?: Date | string | null; address?: string }, flights: Flight[]): Flight[] {
   const said = saidOf({ ...mail, date: mail.sent }, flights)
@@ -59,44 +56,44 @@ export function withChanges(accountId: string, mail: Mail & { messageId?: string
   return changesFor(flights, { ...said, address: mail.address ?? '', sent: new Date(mail.sent ?? Date.now()).toISOString() }, flightsBesides(accountId, mail.messageId))
 }
 
-/** A message's flights as `changesFor` weighs them: what it says, who sent it and when. */
+/** A message's flights as `changesFor` compares them: what it says, who sent it and when. */
 type Mine = Omit<Besides, 'mail'>
 
 /**
- * `flights`, those `mail` books, each with what the other mail of its booking says (`others`, oldest first, as
- * flightsBesides gives them) where that is other than `mail` says: since, `change`, `{ mail, cancelled }` or `{ mail }`
- * with what is new of its `number`, `departs` and `arrives`, `mail` the last that changed it; before, `was`, `{ mail }`
- * with what its `number`, `departs` and `arrives` were, `mail` the last before it.
+ * Adds to each booked flight of `mail` what the other mail of its booking says (`others`, oldest first, as flightsBesides
+ * returns them) when that differs. `change` is later news: `{ mail, cancelled }` or `{ mail }` with the new `number`,
+ * `departs` and `arrives`, where `mail` is the last one that changed it. `was` is earlier state: `{ mail }` with the
+ * previous `number`, `departs` and `arrives`, where `mail` is the last one before.
  */
 export function changesFor(flights: Flight[], mail: Mine, others: Besides[]): Flight[] {
   return flights.map((flight) => {
-    const ours = others.filter((o) => sameBooking(mail, o, others, flight))
-    const change = since(flight, ours.filter((o) => o.sent > mail.sent))
-    const was = before(flight, ours.filter((o) => o.sent < mail.sent))
+    const ofBooking = others.filter((o) => sameBooking(mail, o, others, flight))
+    const change = since(flight, ofBooking.filter((o) => o.sent > mail.sent))
+    const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent))
     return { ...flight, ...(change && { change }), ...(was && { was }) }
   })
 }
 
-/** What the mail after a flight's says became of it; null where that is what its own says. */
+/** What later mail says became of the flight; null when it matches what the flight's own mail says. */
 function since(flight: Flight, later: Besides[]): Change | null {
-  let now: { mail: Besides; cancelled?: true } | null = null
+  let latest: { mail: Besides; cancelled?: true } | null = null
   let current = flight
   for (const mail of later) {
-    if (mail.cancelled.some((c) => cancels(c, current, mail.sent))) now = { mail, cancelled: true }
+    if (mail.cancelled.some((c) => cancels(c, current, mail.sent))) latest = { mail, cancelled: true }
     const found = mail.booked.find((f) => sameFlight(current, f))
     if (!found) continue
     const next = { ...found, departs: closer(current.departs, found.departs), arrives: closer(current.arrives, found.arrives) }
-    // A mail that says no more than what holds, as a reminder does, changes nothing, nor says so.
-    if (now?.cancelled || Object.keys(changedOf(current, next)).length) now = { mail }
+    // A mail that restates what already holds (a reminder, say) is neither a change nor reported as one.
+    if (latest?.cancelled || Object.keys(changedOf(current, next)).length) latest = { mail }
     current = next
   }
-  if (!now) return null
-  if (now.cancelled) return { mail: now.mail.mail, cancelled: true }
+  if (!latest) return null
+  if (latest.cancelled) return { mail: latest.mail.mail, cancelled: true }
   const changed = changedOf(flight, current)
-  return Object.keys(changed).length ? { mail: now.mail.mail, ...changed } : null
+  return Object.keys(changed).length ? { mail: latest.mail.mail, ...changed } : null
 }
 
-/** What the last mail before a flight's said of it, where that is other than its own says; null else. */
+/** What the last earlier mail said of the flight, when that differs from the flight's own mail; else null. */
 function before(flight: Flight, earlier: Besides[]): Was | null {
   for (const mail of [...earlier].reverse()) {
     const found = mail.booked.find((f) => sameFlight(f, flight))
@@ -107,10 +104,10 @@ function before(flight: Flight, earlier: Besides[]): Was | null {
   return null
 }
 
-/** Of what two mails say of a time, the later's, but where it gives only the same day, as a reminder does. */
+/** Of two mails' statements of a time, the later one, unless it is only the day of the earlier one's full time (as a reminder gives). */
 const closer = <T extends string | undefined>(was: T, now: string | undefined): T | string => (!now ? was : was && now.length < was.length && was.startsWith(now) ? was : now)
 
-/** What `other` says of a flight other than `flight` does: its number, and its times where both give them as closely. */
+/** The fields in which `other` differs from `flight`: its number, and its times when both give them to the same precision. */
 function changedOf(flight: Flight, other: Flight) {
   const differ = (a: string | undefined, b: string | undefined) => a && b && a !== b && (a.length === b.length || a.slice(0, 10) !== b.slice(0, 10))
   return {
@@ -121,23 +118,24 @@ function changedOf(flight: Flight, other: Flight) {
 }
 
 /**
- * Whether two mails are of the same booking of `flight`: they give the same code, or come from the same sender's domain,
- * or mail from one's sender that names the flight gives the other's code. Mail that gives another code is another booking's.
+ * Whether two mails are about the same booking of `flight`: they give the same booking code, or come from the same
+ * sender domain, or mail from one's sender that names the flight gives the other's code. Mail with a different code is
+ * another booking's.
  */
-export function sameBooking(a: Mine, b: Mine, all: Mine[], flight: Flight) {
-  const shared = (x: string[], y: string[]) => x.some((code) => y.includes(code))
-  if (a.codes.length && b.codes.length) return shared(a.codes, b.codes)
-  if (related(domainOf(a.address), domainOf(b.address))) return true
+export function sameBooking(mailA: Mine, mailB: Mine, all: Mine[], flight: Flight) {
+  const shared = (codesA: string[], codesB: string[]) => codesA.some((code) => codesB.includes(code))
+  if (mailA.codes.length && mailB.codes.length) return shared(mailA.codes, mailB.codes)
+  if (related(domainOf(mailA.address), domainOf(mailB.address))) return true
   const names = (m: Mine) => m.named.includes(`${flight.airline}${flight.number}`) || m.booked.some((f) => sameFlight(flight, f))
-  const vouches = (x: Mine, y: Mine) => all.some((c) => c.codes.length && names(c) && related(domainOf(c.address), domainOf(x.address)) && shared(c.codes, y.codes))
-  return vouches(a, b) || vouches(b, a)
+  const vouches = (voucher: Mine, other: Mine) => all.some((c) => c.codes.length && names(c) && related(domainOf(c.address), domainOf(voucher.address)) && shared(c.codes, other.codes))
+  return vouches(mailA, mailB) || vouches(mailB, mailA)
 }
 
 const domainOf = (address: string | undefined) => String(address ?? '').split('@').pop()?.toLowerCase() ?? ''
 
 /**
- * Whether a flight a later mail books is `flight`, perhaps moved: the same airline's flight of the same number leaving on
- * the same day or the next or the one before, or of another number between the same airports on the same day.
+ * Whether a flight booked by a later mail is `flight`, possibly moved: the same airline and number leaving on the same
+ * day or a day either side, or another number between the same airports on the same day.
  */
 export function sameFlight(flight: Flight, later: Flight) {
   if (flight.airline !== later.airline) return false
@@ -147,7 +145,7 @@ export function sameFlight(flight: Flight, later: Flight) {
   return apart === 0 && Boolean(flight.from.code) && flight.from.code === later.from.code && Boolean(flight.to.code) && flight.to.code === later.to.code
 }
 
-/** Whether a flight a mail sent at `sent` cancels is `flight`: the same number, on its day, or leaving after the mail came where it gives none. */
+/** Whether the cancellation in a mail sent at `sent` is for `flight`: same number on its day, or, when no day is given, leaving after the mail was sent. */
 function cancels(cancelled: Said['cancelled'][number], flight: Flight, sent: string) {
   if (cancelled.airline !== flight.airline || cancelled.number !== flight.number) return false
   return cancelled.departs ? cancelled.departs.slice(0, 10) === flight.departs.slice(0, 10) : flight.departs.slice(0, 10) >= String(sent).slice(0, 10)

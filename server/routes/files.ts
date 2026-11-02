@@ -15,16 +15,14 @@ import { inert, linesOf, misfit } from './shared.ts'
 
 type MessageAt = import('../api/files.js').MessageAt
 
-/**
- * Mail as files: a message’s source, .eml, mbox, importing, attachments, printing and PDFs.
- */
+/** Routes for mail as files: a message's source, .eml, mbox, importing, attachments, printing and PDFs. */
 export function filesRoutes(app: import('../api/files.js').App, { broadcast, desktop, handed, page }: import('./shared.ts').Context) {
-  // The files a message lists, with their content, for a forward of it to carry.
+  // The files a message lists, with their content, for a forward to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
     const files = await listedFiles(getAccount(account), parsed)
-    res.json(files.map((a) => ({ filename: a.filename, contentType: a.contentType, size: a.size, content: a.content.toString('base64') })))
+    res.json(files.map((file) => ({ filename: file.filename, contentType: file.contentType, size: file.size, content: file.content.toString('base64') })))
   })
 
   // The raw message, for "Show original".
@@ -33,12 +31,12 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     res.json({ source: await mail.source(getAccount(account), folder, uid) })
   })
 
-  // A message to keep or take to another app, as an .eml file named after its subject.
+  // A message as an .eml file named after its subject, to keep or open in another app.
   app.get('/api/eml', async (req, res) => {
     const chosen = req.query.selection && taken(req.query.selection)?.[0]
     if (req.query.selection && !chosen) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : (req.query as MessageAt)
-    // While the server can't be reached, as the copy on this Mac keeps recent mail as it came.
+    // Falls back to the local copy, which keeps recent mail in its original form, while the server is unreachable.
     const copy = () => cache.keptSource(account, folder, Number(uid))
     let source: Buffer | null = reach.isDown(account) ? copy() : null
     try {
@@ -47,14 +45,14 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
       if (!reach.unreachable(error) || !(source = copy())) throw error
     }
     if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
-    // The subject from the headers alone, which may be in another charset or encoded.
+    // Parse only the headers for the subject; it may be encoded or in another charset.
     const end = source.indexOf('\r\n\r\n')
     const headers = end === -1 ? source : source.subarray(0, end + 4)
     inert(res).attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
   })
 
-  // Messages chosen to save as a file, [{ accountId, folder, uid }], by the ID the window gave them: there may be more than
-  // an address can carry. Kept an hour, for the download, or the Finder, to fetch once by `selection`.
+  // Registers messages chosen to save as a file ([{ accountId, folder, uid }]) under an ID from the window, since there may
+  // be more than a URL can carry. Kept for an hour so the download, or the Finder, can fetch them once by `selection`.
   app.post('/api/mbox', (req, res) => {
     const id = String(req.body.selection)
     handed.set(id, req.body.items)
@@ -67,34 +65,34 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     return items
   }
 
-  // Mail as an mbox file, which other mail apps import: a whole folder, or the messages of a `selection`, named `name`.
-  // It is written as it is read, so that a large folder is never held at once.
+  // Mail as an mbox file for other mail apps to import: a whole folder, or the messages of a `selection`, named `name`.
+  // It is streamed as it is read, so a large folder is never held in memory at once.
   app.get('/api/mbox', async (req, res) => {
     const items: { accountId?: string; folder?: string; uid?: number }[] | undefined = req.query.selection ? taken(req.query.selection) : [{ accountId: req.query.account, folder: req.query.folder }]
     if (!items) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
-    const groups = Map.groupBy(items, (i) => JSON.stringify([i.accountId, i.folder]))
+    const groups = Map.groupBy(items, (item) => JSON.stringify([item.accountId, item.folder]))
     inert(res).attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
     try {
       for (const [key, group] of groups) {
         const [accountId, folder] = JSON.parse(key)
-        const uids = group.some((i) => i.uid === undefined) ? undefined : group.map((i) => Number(i.uid))
-        for await (const m of mail.sources(getAccount(accountId), folder, uids)) {
-          if (!m.source) continue
-          if (!res.write(mboxEntry(m.source, m.internalDate, m.flags))) await once((res as any), 'drain')
+        const uids = group.some((item) => item.uid === undefined) ? undefined : group.map((item) => Number(item.uid))
+        for await (const message of mail.sources(getAccount(accountId), folder, uids)) {
+          if (!message.source) continue
+          if (!res.write(mboxEntry(message.source, message.internalDate, message.flags))) await once((res as any), 'drain')
           if (res.destroyed) return
         }
       }
       res.end()
     } catch (error) {
       log.warn('export: could not write mbox', { error })
-      // Once the file has begun, the download can only stop short, which says it did not finish.
+      // Once the file has begun, the download can only be cut short, which signals it didn't finish.
       if (res.headersSent) res.destroy(error)
       else throw error
     }
   })
 
-  // Mail from another app: an .eml, .emlx or mbox file, or Outlook's .pst or .olm named `name`, its content the request's
-  // body, into `folder` (see importInto). What is taking long says how far it got, every 250 messages.
+  // Imports mail from another app into `folder`: an .eml, .emlx or mbox file, or Outlook's .pst or .olm named `name`, with
+  // the file content as the request body (importInto). Long imports report progress every 250 messages.
   app.post('/api/import', async (req, res) => {
     const { account: accountId, folder, name } = req.query
     const account = getAccount(accountId)
@@ -105,7 +103,7 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
       })
       res.json(counts)
     } catch (error) {
-      // A file that is not mail is the user's to change, not a failure.
+      // A file that isn't mail is a user error, not a failure.
       const refused = (error as Error & { status?: number })
       if (refused.status !== 400) throw error
       res.status(400).json({ error: refused.message })
@@ -114,17 +112,17 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     }
   })
 
-  // A backup: the mail of the accounts asked for, or of all, the contacts and the calendars, as asked, into a new folder in
-  // the one the user picks. A mailbox is written as it is read, so one of any size fits; the answer says how far it is.
+  // A backup of the requested accounts' (default: all) mail, contacts and calendars, as selected, into a new folder inside
+  // the one the user picks. Mailboxes are streamed as read, so any size fits; the response streams progress.
   app.post('/api/export', async (req, res) => {
     if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Exporting is only in the app.') })
     const { format } = req.body
     const include = { mail: req.body.mail === true, contacts: req.body.contacts === true, calendars: req.body.calendars === true }
     if ((format !== 'eml' && format !== 'mbox') || !Object.values(include).some(Boolean)) throw misfit()
-    const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((a) => !a.via)
+    const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((account) => !account.via)
     res.type('application/x-ndjson')
     const say = linesOf(res)
-    // Dropped while the folder is asked for, it is not begun once one is picked.
+    // If the request is dropped while the folder is being asked for, don't start once one is picked.
     const stop = new AbortController()
     res.on('close', () => stop.abort())
     const into = await desktop.chooseFolder(t('Export Mail'))
@@ -156,12 +154,12 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     inert(res).attachment(attachmentName(attachment, Number(index))).type(attachment.contentType).send(attachment.content)
   })
 
-  // Save all: every attachment of a message, written into the folder the Mac app asks the user for, with names that
-  // clash numbered rather than written over. Cancelled, nothing is saved and `files` is empty.
+  // Save all: writes every attachment of a message into the folder the app asks the user for, numbering clashing names
+  // instead of overwriting. If cancelled, nothing is saved and `files` is empty.
   app.post('/api/attachments/save', async (req, res) => {
     if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Saving all attachments at once is only in the app.') })
     const { account, folder, uid } = req.body
-    // The files the reader lists, not the inline images of its HTML or an invitation's or a report's own parts.
+    // The files the reader lists, not inline HTML images or an invitation's or report's own parts.
     const attachments = await listedFiles(getAccount(account), await mail.message(getAccount(account), folder, uid))
     if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
     const into = await desktop.chooseFolder(t('Save All Attachments'))

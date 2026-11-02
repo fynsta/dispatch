@@ -2,7 +2,7 @@ import { readData, writeData } from '../files.ts'
 
 export type Woken = { accountId: string; folder: string; messageId: string; at: string }
 
-// When snoozed messages came back, kept two weeks, so the list shows them at the top.
+// Snoozed messages that have come back, kept for two weeks so the list can show them at the top.
 export const woken: () => Woken[] = (): Woken[] => readData('woken.json', [])
 
 export function addWoken(entry: Woken) {

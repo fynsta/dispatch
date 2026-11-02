@@ -5,18 +5,18 @@ import { useData } from './data'
 import type { Overlay, Shared, Undo } from './shared'
 
 /*
- * What sits over the screen, and what Z takes back: the dialog, menu or palette open (`overlay`), and the undos, newest
- * last. Every part of the screen opens an overlay or remembers an undo here (`useScreen`).
+ * The open dialog, menu or palette (`overlay`) and the undo stack (newest last) that Z pops.
+ * Read through `useScreen`.
  */
 
 export type Screen = {
   overlay: Overlay
   setOverlay: Dispatch<SetStateAction<Overlay>>
-  /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
+  /** Opens Settings on a section; `start` picks the Accounts page for adding an account or one account's settings. */
   openSettings: (section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) => void
-  /** Notes something Z can take back. */
+  /** Pushes an undo for Z. */
   remember: (undo: Undo) => void
-  /** Drops an undo that can no longer be run, as for a message that was sent. */
+  /** Drops an undo that can no longer run, e.g. for a message that was sent. */
   forget: (undo: Undo) => void
   undoLast: () => Promise<void>
 }
@@ -29,7 +29,7 @@ export function useScreen(): Screen {
   return screen
 }
 
-/** What every part of the screen is handed: the accounts, the settings, and how to say, ask and undo. */
+/** The accounts, settings, notify, overlay and undo helpers that most screen parts need. */
 export function useShared(): Shared {
   const { accounts, settings, setSettings, saveSettings, notify, k } = useData()
   const { setOverlay, openSettings, remember } = useScreen()

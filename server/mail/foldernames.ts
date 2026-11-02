@@ -1,39 +1,36 @@
-// The names a folder of the user's own may have: what the server checks before a folder is made or renamed (folders.ts),
-// and what the window checks as the name is typed (ui/src/app/folders.tsx), so that ↵ never takes a name the server would
-// refuse. The rules are here alone. Their words are English, marked with `phrase` for both sides' translation tests, and
-// each side says them in the language shown from its own table (server/words.ts, ui/src/locales).
+// Rules for folder names, checked by the server before creating or renaming a folder (folders.ts) and by the window while
+// typing (ui/src/app/folders.tsx), so the window never accepts a name the server refuses. The messages are English,
+// marked with `phrase` for the translation tests; each side translates them from its own table (server/words.ts,
+// ui/src/locales).
 
 const phrase = (text: string) => text
 
-/**
- * Whether Delete takes mail in the folder with this role away for good rather than to Trash: Trash's, and Spam's, as Gmail's
- * Delete forever does. The server deletes it (folders.destinationFor); the window asks first.
- */
+/** Whether Delete in the folder with this role removes mail permanently instead of moving it to Trash (Trash and Spam). */
 export const deletesForGood = (role: string | null | undefined): boolean => role === 'trash' || role === 'spam'
 
 /**
- * The search that lists an account's folder with `role` where the account (of `kind`) has none: Gmail's Done, which is
- * its mail out of the inbox. The server lists it so (sources.roleView); the window shows Done for it.
+ * The search that stands in for a role folder the account kind lacks: on Gmail, Done is mail outside the inbox
+ * (`in:done`). Used by sources.roleView on the server and by the window to show Done.
  */
 export const roleSearch = (kind: string | undefined, role: string): string | null => (kind === 'google' && role === 'archive' ? 'in:done' : null)
 
-/** Gmail's longest label, in characters, with the labels it is in. */
+/** Gmail's maximum label length in characters, counting parent labels. */
 export const GMAIL_LONGEST = 225
 
-/** Gmail's folders of its own, such as [Gmail]/Important, and [Gmail] they are in: no labels to put on mail. */
+/** Gmail's system folders (`[Gmail]` and its children such as [Gmail]/Important), which can't be used as labels. */
 export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\](?:\/|$)/
 
-/** A name as typed, as the server gets it: a tab is a space, as Gmail makes it, and spaces at either end go. */
+/** A typed name normalized the way Gmail does: tabs become spaces, outer whitespace is trimmed. */
 export const cleaned = (name: string | null | undefined): string =>
   String(name ?? '')
     .replace(/\t/g, ' ')
     .trim()
 
 /**
- * Why a folder named `name` in the folder `parent` (a path, or null for the top) would be refused, as { text, values }, or
- * null if it would not: it needs a name, without the server's `delimiter` in it (null where it isn't known), and no other
- * folder of `list` ([{ path }]) may have its path, in any case, but `itself`, the folder renamed. On Gmail (`kind`), whose
- * labels these are, no two spaces in a row, and the path no longer than GMAIL_LONGEST.
+ * Why a folder called `name` under `parent` (a path, null for top level) would be refused, as { text, values }; null if
+ * it is fine. Rules: the name is non-empty and doesn't contain the server's `delimiter` (when known); no other folder in
+ * `list` has the same path, case-insensitively, except `itself` (the folder being renamed). On Gmail: no double spaces,
+ * and the path is at most GMAIL_LONGEST characters.
  */
 export function refusal({
   kind,

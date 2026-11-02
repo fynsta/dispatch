@@ -8,28 +8,28 @@ import { applyAppearance } from '../mail/appearance'
 
 type Mail = import('../../../server/api/desktop.js').MenuBarMail
 
-/** While the popover is open, how often it asks again, in milliseconds: mail that came, or was read elsewhere. */
+/** Reload interval in milliseconds while the popover is open, to pick up mail that arrived or was read elsewhere. */
 const AGAIN = 20_000
-/** How long after a message is marked done the list is asked for again. */
+/** Delay in milliseconds before reloading after a message is marked done, so the mail copy has caught up. */
 const CAUGHT_UP = 1500
 
 /**
- * The popover of the menu bar's icon: how many are unread, and the newest unread conversations, each with its sender,
- * subject and the start of its text. J and K move (the keys Settings → Shortcuts gives Next and Previous), E marks it
- * done, O or ↵ opens it in the window, and R writes a reply, which ↵ sends as a notification's reply does. Esc closes it.
+ * The menu bar icon's popover: the unread count and the newest unread conversations with sender, subject and
+ * preview. J/K move (the keys Settings → Shortcuts gives Next and Previous), E marks done, O or ↵ opens in the window,
+ * R starts a reply that ↵ sends, and Esc closes.
  */
 export function MenuBar() {
   const [data, setData] = useState<{ unread: number; mail: Mail[] } | null>(null)
   const [settings, setSettings] = useState<Settings>({})
   const [failed, setFailed] = useState('')
-  const [at, setAt] = useState(0)
+  const [selected, setSelected] = useState(0)
   const [replying, setReplying] = useState(false)
   const [text, setText] = useState('')
   const reply = useRef<HTMLInputElement>(null)
 
   const load = useCallback(() => {
     call('GET /api/menubar', {})
-      .then((answer) => (setData(answer), setAt((i) => Math.min(i, Math.max(answer.mail.length - 1, 0))), setFailed('')))
+      .then((answer) => (setData(answer), setSelected((i) => Math.min(i, Math.max(answer.mail.length - 1, 0))), setFailed('')))
       .catch((e) => setFailed((e as Error).message))
   }, [])
 
@@ -37,7 +37,7 @@ export function MenuBar() {
   useEffect(() => {
     call('GET /api/settings').then(setSettings, () => {})
     load()
-    // Shown again, by the icon: what came meanwhile.
+    // Reload when the popover is shown again by the icon.
     window.addEventListener('focus', load)
     const timer = setInterval(() => document.hasFocus() && load(), AGAIN)
     return () => (window.removeEventListener('focus', load), clearInterval(timer))
@@ -49,16 +49,16 @@ export function MenuBar() {
   }, [replying])
 
   const mail = data?.mail ?? []
-  const current = mail[at]
+  const current = mail[selected]
 
   async function done(m: Mail) {
     try {
-      // The whole conversation, as the window's Done moves it, not its newest message alone.
+      // Archives the whole conversation, not just its newest message, like Done in the main window.
       const item = { accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId }
       await call('POST /api/move', { items: [item], conversations: [{ items: [item], ids: idsOf([m]), threadId: m.threadId }], to: 'archive' })
-      // Gone at once; what the next newest are, and how many are left, once the copy of mail has caught up.
+      // Remove it from the list immediately; the reload after CAUGHT_UP brings in the next newest and the true count.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
-      setAt((i) => Math.min(i, Math.max(mail.length - 2, 0)))
+      setSelected((i) => Math.min(i, Math.max(mail.length - 2, 0)))
       setTimeout(load, CAUGHT_UP)
     } catch (e) {
       setFailed((e as Error).message)
@@ -74,7 +74,7 @@ export function MenuBar() {
     }
   }
 
-  // The keys Settings → Shortcuts gives Next, Previous, Done, Open and Reply, which the window has too.
+  // The main window's keys for Next, Previous, Done, Open and Reply (Settings → Shortcuts).
   const keys = keymapOf(settings.keys)
   const hint = (id: string) => shown(keys[id]?.[0] ?? '')
 
@@ -88,8 +88,8 @@ export function MenuBar() {
         return
       }
       if (key === 'Esc') return window.close()
-      if (key === '↓' || on('next', key)) setAt((i) => Math.min(i + 1, mail.length - 1))
-      else if (key === '↑' || on('previous', key)) setAt((i) => Math.max(i - 1, 0))
+      if (key === '↓' || on('next', key)) setSelected((i) => Math.min(i + 1, mail.length - 1))
+      else if (key === '↑' || on('previous', key)) setSelected((i) => Math.max(i - 1, 0))
       else if (!current) return
       else if (on('done', key)) done(current)
       else if (key === '↵' || on('open', key)) act('open', current)
@@ -109,7 +109,7 @@ export function MenuBar() {
       {failed && <p className="menubar-note">{failed}</p>}
       <ul className="menubar-list">
         {mail.map((m, i) => (
-          <li key={m.id} className={`menubar-row${i === at ? ' current' : ''}`} onMouseMove={() => i !== at && !replying && setAt(i)}>
+          <li key={m.id} className={`menubar-row${i === selected ? ' current' : ''}`} onMouseMove={() => i !== selected && !replying && setSelected(i)}>
             <button className="menubar-open" onClick={() => act('open', m)}>
               <Avatar person={{ name: m.from, address: m.from.includes('@') ? m.from : undefined }} />
               <span className="menubar-text">
@@ -121,7 +121,7 @@ export function MenuBar() {
                 {m.preview && <span className="menubar-preview">{m.preview}</span>}
               </span>
             </button>
-            {i === at && replying && (
+            {i === selected && replying && (
               <input
                 ref={reply}
                 className="menubar-reply"
@@ -132,7 +132,7 @@ export function MenuBar() {
                 onBlur={() => (setReplying(false), setText(''))}
               />
             )}
-            {i === at && !replying && (
+            {i === selected && !replying && (
               <span className="menubar-actions">
                 <button onClick={() => done(m)}>
                   {t('Done')} <kbd>{hint('done')}</kbd>

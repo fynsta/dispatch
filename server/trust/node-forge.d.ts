@@ -1,7 +1,6 @@
-// What server/trust/smime.ts uses of node-forge, which ships no types: reading .p12 files, RSA PKCS#1 v1.5 decryption and
-// building enveloped-data messages.
+// Types for the parts of node-forge (which ships none) that smime.ts uses: reading .p12 files, RSA PKCS#1 v1.5
+// decryption and building enveloped-data messages.
 declare module 'node-forge' {
-  /** An ASN.1 value, as it is read from or written to DER. */
   export type Asn1 = { readonly type: number; readonly value: unknown }
   export type ByteBuffer = { getBytes(): string }
   export type PrivateKey = { decrypt(data: string, scheme: string): string }

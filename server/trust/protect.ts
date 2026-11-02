@@ -5,13 +5,13 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
 import { t } from '../words.ts'
 
 /**
- * Password-protected files: telling them apart in mail that comes, as the provider's virus check can't look inside them,
- * and making them for mail that goes to people encryption can't reach.
+ * Password-protected files: detects them in incoming mail (the provider's virus check can't look inside) and creates
+ * them for outgoing mail to recipients that encryption can't reach.
  *
- * What goes is put where its recipient can open it with what their computer has: the message's text, its PDFs and its
- * pictures into PDFs with AES-256, which Preview, Acrobat, browsers and phones open with the password; any other file
- * into one ZIP with AES-256, which needs 7-Zip or The Unarchiver, as the Mac's and Windows' own can't open that kind,
- * and the kind they can open is broken.
+ * Outgoing content is packaged so recipients can open it with common tools: the message text, PDFs and pictures become
+ * AES-256 PDFs (Preview, Acrobat, browsers and phones open them with the password); all other files go into one
+ * AES-256 ZIP, which needs 7-Zip or The Unarchiver because macOS's and Windows' built-in tools can't open AES ZIPs and
+ * the legacy ZipCrypto format they do open is broken.
  */
 
 const ZIP = Buffer.from('PK\x03\x04', 'latin1')
@@ -19,25 +19,23 @@ const CFB = Buffer.from('d0cf11e0a1b11ae1', 'hex')
 
 export type File = { filename: string; contentType: string; content: Buffer }
 
-/**
- * Whether the file `content` (bytes) is protected with a password: an encrypted ZIP, PDF or Office document.
- */
+/** Whether the file is password-protected: an encrypted ZIP, PDF or Office document. */
 export function isLocked(content: Buffer | null | undefined, filename = '') {
   if (!content?.length) return false
   if (content.subarray(0, 4).equals(ZIP)) {
-    // Bit 0 of each entry's flags says it is encrypted; the first entries say it for the archive.
+    // Bit 0 of an entry's general purpose flags marks it encrypted; checking the first entries is enough.
     for (let at = 0, seen = 0; at !== -1 && seen < 20; at = content.indexOf(ZIP, at + 4), seen++) if (content.readUInt16LE(at + 6) & 1) return true
     return false
   }
   if (content.subarray(0, 5).toString('latin1') === '%PDF-') return /\/Encrypt\s*\d+\s+\d+\s+R|\/Encrypt\s*<</.test(content.toString('latin1'))
-  // Word, Excel and PowerPoint put an encrypted document in an old-style compound file, which a new one never is otherwise.
+  // Office stores an encrypted .docx/.xlsx/.pptx as an old-style compound file (CFB); an unencrypted one is a ZIP.
   return content.subarray(0, 8).equals(CFB) && /\.(docx|xlsx|pptx|docm|xlsm|pptm)$/i.test(filename)
 }
 
-/** Whether `text` gives a password, as mail that sends a protected file with it in the same message does. */
+/** Whether `text` states a password, as when a protected file's password is sent in the same message. */
 export const givesPassword = (text = '') => /\b(password|passwort|passcode|kennwort|pw|mot de passe|contraseña)\b\s*(is|ist|:|=|-)\s*\S{3,}/i.test(text)
 
-// A font with most of the world's letters, such as the one this Mac has, or Windows' or Linux's; else Helvetica, which writes only Western European ones.
+// Candidate system fonts covering most scripts (macOS, Windows, Linux). Without one the PDF falls back to Helvetica, which covers only Western European letters.
 const UNICODE_FONTS = [
   '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
   'C:\\Windows\\Fonts\\arialuni.ttf',
@@ -54,17 +52,13 @@ const MARGIN = 56
 const SIZE = 11
 const LEADING = 15
 
-/**
- * Encrypts `doc` with `password`, which opens it and allows everything, and gives its bytes.
- */
+/** Saves `doc` encrypted with `password` (as both user and owner password, all permissions allowed). */
 async function sealed(doc: PDFDocument, password: string) {
   doc.encrypt({ userPassword: password, ownerPassword: password, permissions: { printing: 'highResolution', modifying: true, copying: true, annotating: true, fillingForms: true, contentAccessibility: true, documentAssembly: true } })
   return Buffer.from(await doc.save({ useObjectStreams: false }))
 }
 
-/**
- * `text` as the pages of a PDF, with `title` at their head, sealed with `password`.
- */
+/** Renders `text` as a word-wrapped PDF titled `title`, encrypted with `password`. */
 export async function textPdf(title: string, text: string, password: string) {
   const doc = await PDFDocument.create()
   doc.setTitle(title)
@@ -80,7 +74,7 @@ export async function textPdf(title: string, text: string, password: string) {
       return true
     }
   }
-  // What the font can't write would stop the whole PDF; it shows as ? instead.
+  // A character the font lacks would make the whole PDF fail, so it is replaced with ?.
   const known = new Set(font.getCharacterSet())
   const writable = (line: string) => [...line].map((c) => (known.has((c.codePointAt(0) as number)) ? c : '?')).join('')
   const lines: string[] = []
@@ -88,7 +82,7 @@ export async function textPdf(title: string, text: string, password: string) {
     let line = ''
     for (const word of writable(paragraph.replace(/\t/g, '    ')).split(/(?<= )/)) {
       if (line && !fits(line + word)) (lines.push(line.trimEnd()), (line = ''))
-      // A word wider than the page is cut where it must be.
+      // Break a word that is wider than the page.
       let rest = word
       while (!fits(rest) && rest.length > 1) {
         let cut = rest.length - 1
@@ -108,9 +102,7 @@ export async function textPdf(title: string, text: string, password: string) {
   return sealed(doc, password)
 }
 
-/**
- * The PDF `content` sealed with `password`, or null if it can't be read or is sealed already.
- */
+/** The PDF `content` re-saved encrypted with `password`; null if it can't be read or is already encrypted. */
 async function lockedPdf(content: Buffer, password: string) {
   try {
     return await sealed(await PDFDocument.load(content), password)
@@ -119,9 +111,7 @@ async function lockedPdf(content: Buffer, password: string) {
   }
 }
 
-/**
- * The picture `content` (JPEG or PNG) as a page of its own size in a PDF sealed with `password`, or null.
- */
+/** The JPEG or PNG `content` as a single image-sized page in a PDF encrypted with `password`; null on failure. */
 async function picturePdf(content: Buffer, contentType: string, password: string) {
   try {
     const doc = await PDFDocument.create()
@@ -135,22 +125,20 @@ async function picturePdf(content: Buffer, contentType: string, password: string
 
 const stem = (filename: string) => filename.replace(/\.[^./]+$/, '') || filename
 
-/**
- * Names made unique within a list, as "notes.pdf" twice becomes "notes.pdf" and "notes 2.pdf".
- */
+/** Makes names unique case-insensitively: "notes.pdf" twice becomes "notes.pdf" and "notes 2.pdf". */
 function unique(names: string[]) {
   const taken = new Map()
   return names.map((name) => {
-    const n = (taken.get(name.toLowerCase()) ?? 0) + 1
-    taken.set(name.toLowerCase(), n)
-    return n === 1 ? name : `${stem(name)} ${n}${name.slice(stem(name).length)}`
+    const count = (taken.get(name.toLowerCase()) ?? 0) + 1
+    taken.set(name.toLowerCase(), count)
+    return count === 1 ? name : `${stem(name)} ${count}${name.slice(stem(name).length)}`
   })
 }
 
 /**
- * The message `text` and its `files` ({ filename, contentType, content: bytes }) protected with `password`, as files to
- * attach in their place: Message.pdf, a PDF for each PDF and picture, and Files.zip for the rest, if there are any.
- * Says which went into the ZIP, for the line that tells the recipient what opens it.
+ * Protects the message `text` and its `files` with `password`, returning the files to attach instead: Message.pdf, one
+ * PDF per PDF or picture, and Files.zip for the rest (if any). Also returns the names of the files that went into the
+ * ZIP, so the cover note can say what opens it.
  */
 export async function protect({ text, files }: { text: string; files: File[] }, password: string) {
   const out: File[] = [{ filename: 'Message.pdf', contentType: 'application/pdf', content: await textPdf('Message', text, password) }]
@@ -174,9 +162,7 @@ export async function protect({ text, files }: { text: string; files: File[] }, 
   return { files: out.map((f, i) => ({ ...f, filename: named[i] })), zipped: zipped.map((f) => f.filename) }
 }
 
-/**
- * The line that goes in the clear in place of the message, saying where it is and what opens it.
- */
+/** The unencrypted text sent in place of the message, saying where the content is and what opens it. */
 export function coverNote({ files, zipped }: { files: File[]; zipped: string[] }) {
   const others = files.length > 1
   const where = others ? t('The message is in the attached Message.pdf, and the files with it.') : t('The message is in the attached Message.pdf.')

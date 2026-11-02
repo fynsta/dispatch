@@ -11,9 +11,9 @@ import { useScreen } from './screen'
 import { useView } from './view'
 
 /**
- * Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K. Those that split an inbox take what they
- * find there into lists of their own (server/mail/splits.ts), which count apart; `splits` are those of the inbox shown, and
- * `splitShown` the one whose list shows.
+ * Saved searches, stored in settings and listed under Searches in the sidebar and in ⌘K. A search that splits an inbox
+ * moves its matches into a list of their own with separate counts (server/mail/splits.ts). `splits` are the splits of
+ * the shown inbox; `splitShown` is the one currently displayed.
  */
 export function useSearches({
   show,
@@ -21,9 +21,9 @@ export function useSearches({
   searchFor,
   markDone,
 }: {
-  /** A view picked, which ends a search. */
+  /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
-  /** Makes way for a list: the conversation read, and the calendar. */
+  /** Closes the open conversation and the calendar to make way for a list. */
   leave: () => void
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
@@ -42,7 +42,7 @@ export function useSearches({
       .catch((e) => notify(e.message))
   }
 
-  // The splits of the inbox shown, and the one whose list shows; an inbox without the split asked for shows its own list.
+  // Splits of the shown inbox and the displayed one; if the requested split doesn't exist, the inbox's own list shows.
   const inboxView: View = { account: view.account, folder: view.folder, role: view.role }
   const splits = splitsIn(searches, inboxView)
   const splitShown = splits.find((s) => s.id === view.split)
@@ -51,16 +51,16 @@ export function useSearches({
     if (settingsLoaded && view.split && !splitShown) setView(({ split, ...rest }) => rest)
   }, [settingsLoaded, view.split, splitShown])
 
-  /** ⌘1 to ⌘9, a tab or the sidebar: the inbox's own list, or a split of it. */
+  /** Shows the inbox's own list, or one of its splits (⌘1 to ⌘9, tabs, sidebar). */
   function showSplit(id?: string) {
     leave()
     show({ ...inboxView, ...(id && { split: id }) })
   }
 
-  /** The split-off sheet: a search to take out of the inbox shown into a split, what is searched for to begin with. */
+  /** Opens the split-off sheet, prefilled with `query`. */
   const splitOff = (query = '') => setOverlay({ name: 'split', query })
 
-  /** Splits the inbox by a search: a saved one with these words here, or a new one, which then shows. */
+  /** Splits the inbox by a search: converts an existing saved search with this query here, or makes a new one, then shows it. */
   function makeSplit({ name, query, notify: loud }: { name: string; query: string; notify: boolean }) {
     const known = searches.find((s) => s.query.trim() === query && splittable(viewOf(s)) && (s.account ?? '') === (inboxView.account ?? ''))
     const split = known ? { ...known, name: name || known.name, split: true, notify: loud } : { ...savedOf(searches, name || query, query, inboxView), split: true, notify: loud }
@@ -70,7 +70,7 @@ export function useSearches({
     notify(t('Split off {name}', { name: split.name }))
   }
 
-  /** Done with all of a split: every conversation of it, not only those loaded, marked done at once, as E would. */
+  /** Marks every conversation of the split done (up to 5000 messages), not only the loaded ones. */
   async function doneWithAll() {
     const all: Summary[] = []
     let at: Cursor | null = null
@@ -83,7 +83,7 @@ export function useSearches({
     if (list.length) markDone(list)
   }
 
-  /** ⌘S, or ⌘K → Save this search: what the field says, or what was searched for, by a name typed in the palette. */
+  /** ⌘S / ⌘K → Save this search: saves the field's text (or the current search) under a name typed in the palette. */
   function saveSearch() {
     const query = (searchText ?? search).trim()
     if (!query) return notify(t('Search for something first, then save it.'))
@@ -108,25 +108,25 @@ export function useSearches({
   }
 
   /**
-   * A saved search, picked in the sidebar or ⌘K: its words, in the list it was saved in, or all accounts' if that list has
-   * gone; one that splits the inbox, its split.
+   * Opens a saved search from the sidebar or ⌘K: runs its query in the view it was saved in (all accounts if that
+   * account is gone); a split search shows its split instead.
    */
   function openSaved(saved: SavedSearch) {
-    const there = viewOf(saved)
-    const gone = there.account && there.account !== FEEDS && !accounts?.some((a) => a.id === there.account)
+    const savedView = viewOf(saved)
+    const accountGone = savedView.account && savedView.account !== FEEDS && !accounts?.some((a) => a.id === savedView.account)
     leave()
-    if (saved.split && !gone && splitsIn(searches, there).includes(saved)) return show({ ...there, split: saved.id })
-    setView(gone ? {} : there)
+    if (saved.split && !accountGone && splitsIn(searches, savedView).includes(saved)) return show({ ...savedView, split: saved.id })
+    setView(accountGone ? {} : savedView)
     searchFor(saved.query)
   }
 
-  /** Make a filter from a search: a new filter for the accounts it searches, for what of it a filter can be for. */
+  /** Opens the new-filter sheet for the accounts a search covers, prefilled with its query. */
   function filterIn(where: { account?: string; query: string }) {
     const accountIds = where.account && where.account !== FEEDS && where.account !== CONTACTS ? [where.account] : (accounts ?? []).map((a) => a.id)
     setOverlay({ name: 'new-filter', accountIds, query: where.query })
   }
 
-  /** Where a saved search searches, in words, as Settings → Searches lists it. */
+  /** Describes where a saved search looks, as listed in Settings → Searches. */
   function whereOf(saved: SavedSearch) {
     const account = accounts?.find((a) => a.id === saved.account)
     if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
@@ -134,7 +134,7 @@ export function useSearches({
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 
-  /** ⌘K's saved searches: each to open, saving the search shown, a filter from it, and the saved ones in Settings. */
+  /** ⌘K commands: open each saved search, save the current one, make a filter or split from it, and clear recent searches. */
   const searchCommands = (): Command[] => [
     ...(search && !inFeeds && !inContacts
       ? [

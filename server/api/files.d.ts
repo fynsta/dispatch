@@ -1,26 +1,26 @@
-// Mail as files' routes (server/routes/files.js): a message's source, .eml, mbox, importing, attachments, printing and PDFs.
+// Mail-as-files routes (server/routes/files.ts): a message's source, .eml, mbox, import, attachments, printing and PDFs.
 import type { Attachment } from './compose.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 
-/** A message, as an address asks for it: its account, its folder and its UID there. */
+/** A message addressed by account, folder and UID in it. */
 export type MessageAt = { account: string; folder: string; uid: string }
-/** A conversation as a page of its own, to print or save as a PDF: its HTML, and the addresses of the images it may load. */
+/** A conversation rendered as a standalone page for printing or saving as PDF: its HTML and the image URLs it may load. */
 export type Printable = { html: string; allowed: string[] }
 /**
- * What a file of mail brought: the messages that went in, were there already or were refused; for Outlook's, the folder
- * made for it, and the one in it that took the most mail.
+ * The result of importing a mail file: messages imported, already present (`skipped`) or refused (`failed`). For an
+ * Outlook file, `folder` is the folder created for it and `shown` the subfolder that received the most mail.
  */
 export type ImportedMail = { imported: number; skipped: number; failed: number; folder?: string; shown?: string }
 
 /**
- * What to export, at least one of them: the `mail` of `accounts` by their IDs (all of them, unless given), as `eml` files in
- * folders or `mbox` files; the address books, `contacts`, as vCards; the `calendars` as iCalendar files.
+ * What to export (at least one): the `mail` of `accounts` (account IDs; all if omitted) as `eml` files in folders or
+ * `mbox` files; the address books (`contacts`) as vCards; the `calendars` as iCalendar files.
  */
 export type ExportRequest = { accounts?: string[]; format: 'eml' | 'mbox'; mail: boolean; contacts: boolean; calendars: boolean }
 /**
- * How an export goes, a line each: `declined` once the user picks no folder; `folder` before each is read, then
- * `messages`, how many have been written in all; and `done`, with the folder it made, named, what went into it and what
- * couldn't (`folder` empty for an account that could not be reached), or `error`.
+ * One line of export progress: `declined` when the user picks no folder; `folder` before each folder is read, then
+ * `messages` (the running total written); then `done` with the new folder's name, what it holds and what failed
+ * (`folder` empty for an unreachable account), or `error`.
  */
 export type ExportLine =
   | { declined: true }
@@ -30,22 +30,22 @@ export type ExportLine =
   | { error: string }
 
 export type Routes = {
-  // The files a message lists, with their content, for a forward of it to carry.
+  // The files a message lists, with their content, for a forward to carry.
   'GET /api/attachments': { query: MessageAt; answer: Omit<Attachment, 'cid'>[] }
   'GET /api/source': { query: MessageAt; answer: { source: string } }
-  // A message, or the one of a `selection`, which needs no token and is fetched once.
+  // A message, or the one in a `selection` (fetched once, without a token).
   'GET /api/eml': { query: Partial<MessageAt> & { selection?: string }; answer: Elsewhere }
-  // Messages to save as a file, by `selection`, which GET /api/mbox, or /api/eml for one, then fetches.
+  // Registers messages to save as a file under `selection`, which GET /api/mbox (or /api/eml for one) then fetches.
   'POST /api/mbox': { body: { selection: string; items: { accountId: string; folder: string; uid: number }[] }; answer: {} }
-  // A whole folder, or the messages of a `selection`, which needs no token and is fetched once.
+  // A whole folder, or the messages in a `selection` (fetched once, without a token).
   'GET /api/mbox': { query: { selection?: string; account?: string; folder?: string; name: string }; answer: Elsewhere }
-  // Everything kept elsewhere, into a new folder in the one the app asks the user for (as Save all does), as lines; dropping
-  // the request cancels it, with what was written kept.
+  // Backs up data into a new folder inside the one the app asks the user for (like Save all), streaming progress lines;
+  // dropping the request cancels it and keeps what was written.
   'POST /api/export': { body: ExportRequest; answer: Elsewhere; lines: ExportLine }
-  // Its body is the file itself.
+  // The request body is the file itself.
   'POST /api/import': { query: { account: string; folder: string; name: string }; answer: ImportedMail }
   'GET /api/attachment': { query: MessageAt & { index: string }; answer: Elsewhere }
-  // `folder`, where they went, unless the user cancelled.
+  // `folder` is where they were saved, absent if the user cancelled.
   'POST /api/attachments/save': { body: { account: string; folder: string; uid: number }; answer: { folder?: string; files: string[] } }
   'POST /api/print': { body: Printable & { title?: string }; answer: {} }
   'POST /api/pdf': { body: Printable; answer: Elsewhere }

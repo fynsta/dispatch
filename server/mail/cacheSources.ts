@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 
 /*
- * Messages as they came, attachments and all, that the copy keeps of recent mail (see cache.js's
- * `source` column, which names each): a gzipped file apiece in cache/sources, beside the database rather than in it, as
- * they come to gigabytes, which a database doesn't give back once they are let go of. Several rows may name the same
- * file, as a message moved keeps it; a file no row names any more goes with sweepSources.
+ * Raw message source (attachments included) for recent mail, named by the `source` column in cache.ts. Each is a gzipped
+ * file in cache/sources rather than a database blob: they add up to gigabytes, which SQLite doesn't give back to the disk
+ * when rows are deleted. Several rows may name the same file (a moved message keeps it); sweepSources removes files no
+ * row names.
  */
 
 let dir: string | null = null
@@ -19,9 +19,7 @@ export function openSources(cacheDir: string) {
 
 export const closeSources = () => (dir = null)
 
-/**
- * Keeps a message's bytes; gives the name its row keeps and the bytes it takes.
- */
+/** Stores the bytes gzipped; returns the file name for the row and the compressed size. */
 export function writeSource(bytes: Buffer) {
   const name = `${randomUUID()}.eml.gz`
   const data = gzipSync(bytes)
@@ -29,9 +27,7 @@ export function writeSource(bytes: Buffer) {
   return { name, bytes: data.length }
 }
 
-/**
- * A message's bytes as kept under `name`; null if the file is gone.
- */
+/** The raw message stored under `name`; null if the file is gone. */
 export function readSource(name: string) {
   try {
     return gunzipSync(readFileSync(join((dir as string), name)))
@@ -40,9 +36,7 @@ export function readSource(name: string) {
   }
 }
 
-/**
- * Lets go of the files not in `names`; returns how many.
- */
+/** Deletes the files not in `names`; returns how many. */
 export function sweepSources(names: Set<string>) {
   if (!dir) return 0
   let gone = 0

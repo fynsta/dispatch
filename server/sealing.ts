@@ -1,13 +1,10 @@
-// Secrets sealed when the server runs on a server of its own, in plain Node (standalone.js): with a key the server is given,
-// as the Keychain's key seals them on the Mac.
+// Seals secrets on a standalone server (plain Node, standalone.ts) with a key given to the server; on the Mac the
+// Keychain's key does this.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { t } from './words.ts'
 
-/**
- * The key, 32 bytes in base64, from DISPATCH_KEY_FILE (as Docker's secrets give it) or DISPATCH_KEY. Kept apart from the
- * data, so that a copy of the data alone doesn't open the accounts.
- */
+/** The 32-byte base64 key from DISPATCH_KEY_FILE (e.g. a Docker secret) or DISPATCH_KEY. It lives apart from the data, so a copy of the data alone doesn't open the accounts. */
 export function keyOf(env = process.env) {
   const text = env.DISPATCH_KEY_FILE ? readFileSync(env.DISPATCH_KEY_FILE, 'utf8') : env.DISPATCH_KEY
   if (!text?.trim()) throw new Error('No key to seal passwords with: set DISPATCH_KEY or DISPATCH_KEY_FILE to 32 random bytes in base64, as `openssl rand -base64 32` makes.')
@@ -16,12 +13,10 @@ export function keyOf(env = process.env) {
   return bytes
 }
 
-// AES-256-GCM: a version byte, the IV, the tag and the text, so a sealed secret that was changed doesn't open.
+// AES-256-GCM. Layout: version byte, IV, auth tag, ciphertext; the tag makes a tampered secret fail to open.
 const VERSION = 1
 
-/**
- * The platform's `secrets` (platform.ts), sealing with `key`.
- */
+/** The platform's `secrets` (platform.ts), sealing with `key`. */
 export const sealer = (key: Buffer): import('./platform.ts').Secrets => ({
   encryptString(text) {
     const iv = randomBytes(12)

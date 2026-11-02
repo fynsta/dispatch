@@ -4,33 +4,30 @@ import { helperPath } from '../platform.ts'
 import { t } from '../words.ts'
 
 /*
- * S/MIME identities in the macOS Keychain, where Apple's Mail finds them, through the Security framework:
- * native/keychain.swift, built into the app as dispatch-keychain, which this runs for each thing it asks. Dispatch holds
- * only the certificate; the private key stays in the Keychain and is asked, for each signature and each message
- * opened, to sign and to unwrap the key the message came with, so macOS decides whether Dispatch may use it, and asks
- * the user, once, with "Always Allow".
+ * S/MIME identities in the macOS Keychain (where Apple Mail keeps them), accessed through the Security framework by
+ * the dispatch-keychain helper (native/keychain.swift), which is run once per request. Dispatch stores only the
+ * certificate; the private key stays in the Keychain and is asked to sign or to unwrap a message's content key each
+ * time, so macOS decides whether Dispatch may use it and prompts the user once ("Always Allow").
  *
- * DISPATCH_KEYCHAIN_HELPER runs another helper in its place, as tests and demos do (test/fake-keychain.ts).
+ * DISPATCH_KEYCHAIN_HELPER replaces the helper, as tests and demos do (test/fake-keychain.ts).
  */
 
 const TIMEOUT = 120_000
 
 const helper = () => process.env.DISPATCH_KEYCHAIN_HELPER || helperPath('dispatch-keychain')
 
-/** Whether the Keychain's identities can be used here: on a Mac, with the helper there. */
+/** Whether the Keychain can be used: on a Mac with the helper installed. */
 export const available = () => Boolean(process.env.DISPATCH_KEYCHAIN_HELPER) || (process.platform === 'darwin' && existsSync(helper()))
 
-/**
- * Runs the helper for `command` with `given` on its stdin; its answer, or its refusal thrown, `denied` for one macOS makes.
- */
-function run(command: string, given?: object): Promise<any> {
+/** Runs the helper for `command` with `input` as JSON on stdin. Resolves with its JSON answer; rejects with its error, tagged `keychain` with the helper's code (`denied` when macOS refuses). */
+function run(command: string, input?: object): Promise<any> {
   return new Promise((resolve, reject) => {
     let child: import('node:child_process').ChildProcessWithoutNullStreams
     try {
       const path = helper()
-      // A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang.
+      // Test stand-ins are TypeScript scripts, run through Node because Windows can't run a script by its shebang.
       const script = path.endsWith('.ts')
-      // The time allows for the Keychain's own question, which waits for the user.
+      // The long timeout covers the Keychain's access prompt, which waits for the user.
       child = spawn(script ? process.execPath : path, script ? [path, command] : [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT, env: script ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env })
     } catch (error) {
       return reject(new Error(t('Could not ask the Keychain: {error}', { error: (error as Error).message })))
@@ -49,32 +46,28 @@ function run(command: string, given?: object): Promise<any> {
       reject(Object.assign(new Error(answer.error ?? t('The Keychain refused.')), { keychain: answer.code ?? 'failed' }))
     })
     child.stdin.on('error', () => {})
-    child.stdin.end(given === undefined ? '' : JSON.stringify(given))
+    child.stdin.end(input === undefined ? '' : JSON.stringify(input))
   })
 }
 
 export type Listed = { certificate: string }
 
-/** The certificates (DER) of the Keychain's identities, those with a private key. */
+/** DER certificates of the Keychain's identities (certificates that have a private key). */
 export async function identities() {
   return (await run('identities')).map((i: Listed) => Buffer.from(i.certificate, 'base64'))
 }
 
-/**
- * The signature, as bytes, of `data` with the private key of the identity whose certificate is `certificate` (DER), as `algorithm` says: rsa-sha256, rsa-sha384, rsa-sha512 or ecdsa-sha256.
- */
+/** Signs `data` with the private key of the identity for `certificate` (DER). `algorithm` is rsa-sha256, rsa-sha384, rsa-sha512 or ecdsa-sha256. */
 export async function sign(certificate: Buffer, data: Buffer, algorithm: string) {
   return Buffer.from((await run('sign', { certificate: certificate.toString('base64'), data: data.toString('base64'), algorithm })).signature, 'base64')
 }
 
-/**
- * `data` opened with the private key of the identity whose certificate is `certificate` (DER), as `algorithm` says: pkcs1, oaep-sha1 or oaep-sha256.
- */
+/** Decrypts `data` with the private key of the identity for `certificate` (DER). `algorithm` is pkcs1, oaep-sha1 or oaep-sha256. */
 export async function decrypt(certificate: Buffer, data: Buffer, algorithm: string) {
   return Buffer.from((await run('decrypt', { certificate: certificate.toString('base64'), data: data.toString('base64'), algorithm })).data, 'base64')
 }
 
-/** Every certificate (DER) the Keychain holds, with or without a key, which an identity's chain is made of. */
+/** Every DER certificate in the Keychain, with or without a key; used to build identity chains. */
 export async function certificates() {
   return (await run('certificates')).map((i: Listed) => Buffer.from(i.certificate, 'base64'))
 }

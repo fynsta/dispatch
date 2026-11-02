@@ -1,15 +1,13 @@
-// A search as the copy of mail reads it: the words, phrases and operators of a query as SQL over the index and the columns.
+// Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
 import { fold as folded, variants } from '../fold.ts'
 import { ago, clauses, day } from './query.ts'
 
 export type Condition = { sql: string; params: string[] }
 
-// Text is compared as fold.js folds it; SQL's LIKE and lower() fold only ASCII.
+// Text is compared in fold.ts's folded form because SQL's LIKE and lower() only fold ASCII.
 export const like = (value: string) => `%${folded(value).replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
-/**
- * The messages a query finds, without its `in:` terms, as SQL on `messages`: every group of its terms, each of them one that OR joins.
- */
+/** SQL condition on `messages` for a query, ignoring its `in:` terms: AND across groups, OR within a group. */
 export function matching(text: string, now: Date, own: string[] = []): Condition {
   const groups = clauses(text).map((group) => {
     const conditions = group.map((token) => {
@@ -21,9 +19,7 @@ export function matching(text: string, now: Date, own: string[] = []): Condition
   return { sql: groups.map((g) => g.sql).join(' AND ') || '1', params: groups.flatMap((g) => g.params) }
 }
 
-/**
- * SQL for `expression` (folded text) holding `value`, or what ae, oe and ue stand for in it.
- */
+/** SQL for folded text `expression` containing `value`, or its ae/oe/ue transliteration variants. */
 export const likeAny: (expression: string, value: string) => Condition = (expression, value): Condition => {
   const found = variants(value).map((v) => like(v))
   return { sql: `(${found.map(() => `${expression} LIKE ? ESCAPE '\\'`).join(' OR ')})`, params: found }
@@ -31,13 +27,11 @@ export const likeAny: (expression: string, value: string) => Condition = (expres
 
 export const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
 
-/**
- * Words, or a phrase, as FTS5 reads them: each quoted, so that nothing in them is FTS syntax; with `prefix` each may go on.
- */
+/** FTS5 match for words or a phrase. Each word is quoted so none is read as FTS syntax; with `prefix` each matches as a prefix. */
 export function words(text: string, prefix: boolean): Condition {
-  // The index holds folded text, so what is looked for is folded as it was, and again as typed with ae, oe and ue for ä, ö and ü.
+  // The index holds folded text, so the query is folded too, including the ae/oe/ue spellings of ä/ö/ü.
   const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
-  // Nothing to look for, as in a query of punctuation, finds nothing.
+  // A query of only punctuation matches nothing.
   if (!lists[0].length) return { sql: '0', params: [] }
   const found = lists.map((list) => (prefix ? list.map((w: string) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`))
   const match = found.length > 1 ? found.map((f) => `(${f})`).join(' OR ') : found[0]
@@ -45,8 +39,8 @@ export function words(text: string, prefix: boolean): Condition {
 }
 
 /**
- * Whom a message is from or to, in its `columns`, as from: and to: name them: anyone with `value` in their name or address,
- * or for `me` one of the account's addresses `own`, by the whole address.
+ * Matches people in the given address `columns`: anyone with `value` in their name or address; for `me`, any of the
+ * account's addresses `own` as a whole address.
  */
 export function whom(columns: string[], value: string, own: string[]): Condition {
   const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
@@ -54,9 +48,7 @@ export function whom(columns: string[], value: string, own: string[]): Condition
   return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
 }
 
-/**
- * One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words); `own` the account's addresses, which `me` means.
- */
+/** SQL for one query.ts token, or null when it isn't a recognized term (it is then searched as words). `own` is what `me` means. */
 export function term({ key, value, raw }: import('./query.ts').Token, now: Date, own: string[] = []): Condition | null {
   if (!value) return null
   switch (key) {
@@ -70,27 +62,27 @@ export function term({ key, value, raw }: import('./query.ts').Token, now: Date,
       return whom(['bcc_text'], value, own)
     case 'subject':
       return contains('subject', value)
-    // As in Gmail, whom a message is to includes its Cc and Bcc.
+    // `to:` also matches Cc and Bcc, like Gmail.
     case 'to':
       return whom(['to_text', 'cc_text', 'bcc_text'], value, own)
-    // Mail with someone: from them, or to or copied to them.
+    // Mail with someone: from, to or cc them.
     case 'with':
       return whom(['from_text', 'to_text', 'cc_text'], value, own)
-    // Gmail's labels, by their folders' paths, whatever their case; as in Gmail, a - may stand for a / or a space.
+    // Labels match folder paths case-insensitively; like Gmail, `-` also matches `/` or a space.
     case 'label':
       return {
         sql: "EXISTS (SELECT 1 FROM json_each(messages.labels) WHERE fold(value) = ? OR replace(replace(fold(value), '/', '-'), ' ', '-') = ?)",
         params: [folded(value), folded(value).replace(/[\s/]/g, '-')],
       }
-    // An attachment by its name, or part of it, as filename:pdf finds PDFs.
+    // Attachment name or part of it (filename:pdf finds PDFs).
     case 'filename': {
       const name = likeAny("fold(json_extract(value, '$.name'))", value)
       return { sql: `EXISTS (SELECT 1 FROM json_each(messages.files) WHERE ${name.sql})`, params: name.params }
     }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
-    // Gmail's own: the message with that Message-ID, with or without its angle brackets. IS, so that a message without
-    // one is not it, rather than neither it nor not it.
+    // Gmail's operator: the message with that Message-ID, with or without angle brackets. `IS` rather than `=` so a
+    // message without a Message-ID counts as not matching instead of yielding NULL (which `-rfc822msgid:` would drop).
     case 'rfc822msgid':
       return { sql: 'message_id IS ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
     case 'is': {

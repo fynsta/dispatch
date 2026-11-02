@@ -7,7 +7,7 @@ import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
 import type { AppScope } from './scope'
 
-/** The sidebar of the section shown: Mail's accounts and folders, the calendar's month and calendars, Tasks' ways and lists, People's, or the feeds. */
+/** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
 export function sectionSidebar(scope: AppScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
   const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, notify, settings, saveSettings } = scope.data

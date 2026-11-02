@@ -19,31 +19,31 @@ type Props = {
   checked: (thread: Thread) => boolean
   selecting: boolean
   isOwn: (person: Person) => boolean
-  /** In All accounts, the account each conversation is in, by the name and color it has in Dispatch. */
+  /** In All accounts: the account tag (name and hue, as in Dispatch) for each conversation. */
   accountTag?: (accountId: string) => { label: string; hue: number } | undefined
-  /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
+  /** In search results: the folder a conversation was found in, when it isn't the one being viewed. */
   folderLabel?: (thread: Thread) => string | undefined
-  /** On Gmail, the labels a conversation has but the one being looked at, by name, each with its color if it has one. */
+  /** On Gmail: the conversation's labels other than the one being viewed, each with its color if it has one. */
   labels?: (thread: Thread) => { name: string; color?: string }[]
-  /** A label clicked, to show its list; by its folder's path, which is its name. */
+  /** A label was clicked; `path` is its folder path, which equals its name. */
   onLabel?: (thread: Thread, path: string) => void
-  /** For a feed's item, the version of its site's icon, which comfortable rows show in place of the sender's picture; none for a feed without one. */
+  /** For a feed item, the version of its site's icon, shown in comfortable rows instead of the sender's picture; none if the feed has no icon. */
   feedIcon?: (thread: Thread) => string | null | undefined
-  /** In Snoozed, when each conversation comes back, shown in place of its date. */
+  /** In Snoozed: when each conversation comes back, shown instead of its date. */
   wake?: (thread: Thread) => string | undefined
-  /** A conversation one of the user's drafts answers, marked Draft after who is in it, as Gmail does. */
+  /** Whether one of the user's drafts answers this conversation; it gets a Draft tag after the names. */
   drafted?: (thread: Thread) => boolean
-  /** A conversation the user has answered the newest message of, marked with an arrow before who is in it, as Apple Mail does. */
+  /** Whether the user has answered the newest message of the conversation; marked with an arrow before the names. */
   answered?: (thread: Thread) => boolean
-  /** One whose newest message from someone else the user has forwarded, marked with an arrow the other way. */
+  /** Whether the user has forwarded the newest message from someone else; marked with an arrow the other way. */
   forwarded?: (thread: Thread) => boolean
-  /** How many messages a conversation has, its answers in Sent and the like too, where that is known; else those listed. */
+  /** Message count of a conversation, including replies in Sent and the like when known; otherwise the listed ones. */
   size?: (thread: Thread) => number | undefined
-  /** A conversation with an open task made from it: what the task is, for its mark. */
+  /** The title of an open task made from the conversation, if any (shown as its mark). */
   task?: (thread: Thread) => string | undefined
   /**
-   * With Settings → Appearance listing conversations with their messages: whether one is opened out, its messages, oldest
-   * first, opening or folding it, and opening it at one of them.
+   * With Settings → Appearance set to list conversations with their messages: whether a conversation is opened out,
+   * its messages oldest first, how to open or fold it, and how to open the conversation at one message.
    */
   openedOut?: {
     isOpen: (thread: Thread) => boolean
@@ -54,36 +54,36 @@ type Props = {
   loading: boolean
   hasMore: boolean
   empty: string
-  /** What the list is empty of, which picks the drawing over the line; a folder's if not said. */
+  /** What the list is empty of; picks the illustration above the message (a folder's by default). */
   emptyKind?: EmptyKind
-  /** A line over the rows, such as Trash's Clear Trash. */
+  /** A line above the rows, such as Trash's Clear Trash. */
   banner?: ReactNode
-  /** What a search found beside the mail, such as events: over the rows, and over the line saying none were found. */
+  /** Non-mail search results (such as events), shown above the rows and above the "nothing found" message. */
   found?: ReactNode
   onOpen: (index: number) => void
-  /** A right-click on a conversation, at the pointer's place. */
+  /** Right-click on a conversation, with the pointer position. */
   onMenu?: (index: number, x: number, y: number) => void
-  /** The pointer is on a conversation, which may be opened next. */
+  /** The pointer is over a conversation, which may be opened next. */
   onHover?: (thread: Thread) => void
   onCheck: (index: number, event: MouseEvent) => void
-  /** A conversation dragged, to drop on a folder in the sidebar; and the drag over, dropped or not. */
+  /** A conversation drag started, for dropping on a sidebar folder; `onDragEnd` fires when the drag ends, dropped or not. */
   onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
   onDragEnd?: () => void
   onMore: () => void
   onDone: (thread: Thread) => void
-  /** Whether a conversation is never marked done, as a draft or one in Sent, Done, Spam or Trash, so its row offers no Done. */
+  /** Whether a conversation can never be marked done (a draft, or in Sent, Done, Spam or Trash); its row then has no Done button. */
   doneless?: (thread: Thread) => boolean
   onStar: (thread: Thread) => void
   onDelete: (thread: Thread) => void
 }
 
-/** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
+/** The action (page link) named by the newest message that has one; shown beside the row like Gmail's. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
 export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
-  // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
+  // Comfortable rows show the sender's picture, with the subject and snippet of the newest message.
   const { density = 'comfortable', listing = 'row' } = useAppearance()
   const roomy = density === 'comfortable'
   const list = useRef<HTMLDivElement>(null)
@@ -93,8 +93,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
 
-  // The next older page loads while the end is still three screens down, so scrolling never waits for it. Measured from
-  // what the list scrolls in, `main`: a margin on the window would stop at main's edge.
+  // Loads the next older page while the end is still three screens away, so scrolling never waits. The root is the
+  // scrolling element (`main`): a margin on the window would stop at main's edge.
   useEffect(() => {
     if (!end.current || !hasMore) return
     const root = scrollerOf(end.current)
@@ -114,7 +114,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
       <Empty kind={emptyKind}>{empty}</Empty>
     )
 
-  // What VoiceOver says of a row, its words in the order they show, as the keys stay on the page and never on the row.
+  // What a screen reader says for a row, in display order; focus stays on the page, never on the row.
   const spokenOf = (thread: Thread) =>
     spoken(thread, {
       isOwn,
@@ -139,8 +139,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const action = actionOf(thread)
           const tasked = task?.(thread)
           const count = Math.max(size?.(thread) ?? 0, thread.messages.length)
-          // With their messages, a conversation of several opens out; as a row, one where more than one branch has
-          // something unread shows the newest of each, which the snippet alone would hide.
+          // In the messages listing, a conversation of several messages can open out; in the row listing, one with
+          // unread mail on more than one branch shows each branch's newest message, which the snippet alone would hide.
           const opens = listing === 'messages' && !!openedOut && count > 1
           const open = opens && openedOut.isOpen(thread)
           const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
@@ -154,7 +154,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               aria-checked={selecting ? checked(thread) : undefined}
               data-selected={i === index || undefined}
               data-checked={checked(thread) || undefined}
-              // ⌘-click, Ctrl-click off the Mac, picks a conversation, ⇧-click every one from the last picked.
+              // ⌘-click (Ctrl-click off the Mac) picks a conversation; ⇧-click picks every one since the last picked.
               onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
               onMouseEnter={() => onHover?.(thread)}
               onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
@@ -227,8 +227,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   ))}
                 </span>
               )}
-              {/* The end of the row: labels, task, date and star, which the buttons take the place of on hover. Its star
-                  is last, where the Star button shows, so it stays put; a row without one keeps its place. */}
+              {/* The row's end: labels, task, date and star; the hover buttons replace it. The star slot is last, where the
+                  Star button appears, so it stays put (and is reserved in rows without a star). */}
               <span className="row-end">
                 {(tag || folderLabel || labelled.length > 0) && (
                   <span className="tags">
@@ -254,7 +254,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
               </span>
               <span className="quick" onClick={(e) => e.stopPropagation()}>
-                {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, All mail, Done, Spam and Trash are never done: greyed out there. */}
+                {/* Feed items are only marked read, never done. Drafts are sent or deleted, and nothing in Sent, All mail, Done, Spam or Trash is done, so Done is disabled there. */}
                 {thread.accountId !== FEEDS ? (
                   <button title={titled(t('Done'), key('done'))} aria-label={t('Done')} disabled={thread.messages.every((m) => m.draft) || doneless?.(thread)} onClick={() => onDone(thread)}>
                     <Check size={15} />
@@ -276,7 +276,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             </div>
             {open && (
               <div className="row-messages" role="group" aria-label={t('Messages of {subject}', { subject: thread.subject || t('(no subject)') })}>
-                {/* Newest first, as Outlook lists them; a click opens the conversation at that one. */}
+                {/* Newest first, like Outlook; clicking opens the conversation at that message. */}
                 {openedOut.messagesOf(thread).toReversed().map((m) => (
                   <button key={m.id} className={`row-message${m.seen || m.draft ? '' : ' unread'}`} role="option" aria-selected={false} onClick={() => openedOut.onOpenAt(i, m)}>
                     <span className="row-message-who">{m.draft ? <span className="draft-tag">{t('Draft')}</span> : isOwn(m.from) ? t('me') : displayName(m.from)}</span>
@@ -290,23 +290,23 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           )
         })}
       </div>
-      {/* J and K move the selection while focus stays on the page, so the row they land on is read out from here. */}
+      {/* J and K move the selection while focus stays on the page, so the new row is announced from here. */}
       <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">{current ? spokenOf(current) : ''}</div>
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>
     </div>
   )
 }
 
-/** The nearest element around `element` that scrolls, or null for the window. */
+/** The nearest scrolling ancestor of `element`; null means the window. */
 function scrollerOf(element: Element): Element | null {
   for (let at = element.parentElement; at; at = at.parentElement) if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at
   return null
 }
 
-/** Someone a row names alone, as whom the mail a forward passes on is from: the user as Me. */
+/** A person's name for a row, with the user shown as Me (used for the original sender of a forward). */
 const nameOf = (person: Person, isOwn: (person: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
 
-/** Who is in a conversation, each once, by first name where there are several messages, the user as me. */
+/** The distinct senders in a conversation, by first name when there are several messages, the user as "me". */
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
   const names: string[] = []
   for (const m of thread.messages) {
@@ -318,7 +318,7 @@ function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
 
 type Marks = { isOwn: (person: Person) => boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
 
-/** A row in words, for a screen reader: unread, who (all of them, as … says nothing aloud), how many, the subject, its marks, and when. */
+/** A row's screen-reader text: unread, all the senders (an ellipsis isn't read aloud), message count, subject, marks, and date. */
 export function spoken(thread: Thread, { isOwn, size, drafted, answered, forwarded, wakes, task }: Marks) {
   const count = Math.max(size ?? 0, thread.messages.length)
   return [
@@ -338,7 +338,7 @@ export function spoken(thread: Thread, { isOwn, size, drafted, answered, forward
     .join(', ')
 }
 
-/** Who is in a conversation: one name, two, or the first and the last with how many messages; a draft shows whom it is to. */
+/** The names shown for a conversation: one, two, or the first and last with the message count; a draft shows its recipients. */
 function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (person: Person) => boolean; size?: number; groups: Map<string, GroupAddress> }) {
   if (thread.latest.draft) {
     return (
@@ -350,7 +350,7 @@ function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (perso
   const count = Math.max(size ?? 0, thread.messages.length)
   const names = namesOf(thread, isOwn)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
-  // Mail that came to you through a group says which, as Gmail's lists say "via".
+  // Mail received through a group says which group.
   const group = groupOf(thread.latest.to, isOwn, groups)
   return (
     <>
@@ -361,13 +361,13 @@ function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (perso
   )
 }
 
-/** Whom a row's picture shows: the last other person to write, or for a draft whom it is to. */
+/** The person a row's picture shows: the last sender who isn't the user, or a draft's first recipient. */
 function face(thread: Thread, isOwn: (person: Person) => boolean): Person {
   if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
   return thread.messages.findLast((m) => !isOwn(m.from))?.from ?? thread.latest.from
 }
 
-/** Time for today, day and month for this year, the date before. */
+/** The time for today, day and month for this year, otherwise the short numeric date. */
 export function shortDate(iso: string) {
   const date = new Date(iso)
   const now = new Date()
@@ -376,7 +376,7 @@ export function shortDate(iso: string) {
   return date.toLocaleDateString(locale(), { day: 'numeric', month: 'numeric', year: '2-digit' })
 }
 
-/** A Gmail label on a conversation, in its color, as Gmail shows it; with `onClick`, a button that shows the label's list. */
+/** A Gmail label on a conversation, in its color; with `onClick` it is a button that shows the label's list. */
 export function Label({ name, color, onClick }: { name: string; color?: string; onClick?: () => void }) {
   const style = color ? ({ '--label': color } as CSSProperties) : undefined
   if (!onClick) return <span className="tag label" style={style}>{name}</span>
@@ -385,7 +385,7 @@ export function Label({ name, color, onClick }: { name: string; color?: string; 
       className="tag label"
       style={style}
       title={t('Show {name}', { name })}
-      // A click on a row opens its conversation; on its label, the label's list instead.
+      // Clicking the row opens its conversation; clicking the label opens the label's list instead.
       onClick={(e) => (e.stopPropagation(), onClick())}
     >
       {name}

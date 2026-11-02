@@ -12,25 +12,21 @@ import { exportSettings, importSettings, PORTABLE } from '../settings-file.ts'
 import * as voice from '../voice/voice.ts'
 import { t } from '../words.ts'
 
-/**
- * Settings: reading and changing them, and settings as a file.
- */
+/** Routes for reading and changing settings, and for exporting and importing them as a file. */
 export function settingsRoutes(app: import('../api/settings.js').App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }: import('./shared.ts').Context) {
-  // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
+  // `feeds` is feedsOn(), which also covers it never having been set.
   // `calendar`, `tasks` and `people` are on unless turned off.
-  // `ai` is Settings → AI as ai.ts shows it, without the key.
+  // `ai` is Settings → AI from ai.ts, without the key.
   const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state(), voice: voice.state() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
-  /**
-   * What follows from settings that `changes` changed, once they are saved.
-   */
+  /** Applies the side effects of the settings in `changes`, once saved. */
   function settingsChanged(changes: Partial<import('../api/settings.js').Settings>) {
     if (changes.appearance) desktop?.theme?.(changes.appearance.theme)
     if ('keys' in changes) desktop?.keys?.(changes.keys)
     if ('menuBar' in changes) desktop?.menuBar?.(changes.menuBar === true)
     if ('language' in changes) speak(changes.language)
-    // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
+    // Keeping mail longer fetches the text and HTML of older mail on the next syncs; shorter deletes the older mail.
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
     if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
@@ -38,20 +34,20 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
     if ('linkSafety' in changes) fetchReputation()
     if ('calendar' in changes) fetchCalendars()
     if ('tasks' in changes || 'reminders' in changes) fetchTasks()
-    // The splits of the inbox, which saved searches are, count apart, and the Dock leaves out the quiet ones'.
+    // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones.
     if ('badge' in changes || 'searches' in changes) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
   }
 
-  // Settings as a file to take to another Mac, and taking those of one, given as { text }; see settings-file.ts. The feeds
-  // in it, when any are followed (an OPML file without any isn't one), are followed as an OPML file's are, and the
-  // calendars read again with the names and colours it gave them.
+  // Exports settings as a file for another Mac, and imports one given as { text } (settings-file.ts). Feeds in the file
+  // (when any are followed; an OPML file without feeds is omitted) are imported like an OPML import, and calendars are
+  // refreshed to pick up the names and colours it sets.
   app.get('/api/settings/file', (req, res) => {
     res.attachment('Dispatch settings.json').type('application/json').send(exportSettings({ opml: feeds.list().length ? feeds.exportOpml() : '' }))
   })
   app.post('/api/settings/file', async (req, res) => {
     const { opml, ...result } = importSettings(String(req.body.text ?? ''))
-    const brought = settings()
-    settingsChanged(Object.fromEntries(PORTABLE.filter((key) => key in brought).map((key) => [key, brought[key]])))
+    const imported = settings()
+    settingsChanged(Object.fromEntries(PORTABLE.filter((key) => key in imported).map((key) => [key, imported[key]])))
     if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
     const followed = opml ? await feeds.importOpml(opml) : null
     if (followed?.added) broadcast({ type: 'mail', accountId: FEEDS })
@@ -59,16 +55,16 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
     res.json({ ...result, feeds: followed?.added ?? 0, shown: shownSettings() })
   })
 
-  // Signatures that change go to Gmail as well; one it refuses stays in Dispatch, and the UI hears why.
+  // Changed signatures are also pushed to Gmail; one Gmail refuses stays in Dispatch and the UI is told why.
   app.post('/api/settings', (req, res) => {
     const before = settings().signatures
-    // Settings → AI changes through /api/ai, which keeps the key apart.
+    // Settings → AI is changed through /api/ai, which keeps the key separate.
     const { ai: _, ...changes } = req.body
     updateSettings(changes)
     settingsChanged(req.body)
     res.json(shownSettings())
     if (!req.body.signatures) return
-    for (const account of listAccounts().filter((a) => a.kind === 'google')) {
+    for (const account of listAccounts().filter((candidate) => candidate.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((result) => {
         const error = result as (Error & { access?: unknown }) | null
         if (!error) return

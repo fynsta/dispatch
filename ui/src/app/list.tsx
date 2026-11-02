@@ -21,10 +21,7 @@ import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 import type * as React from 'react'
 
-/**
- * The list, in place of the reader, or beside it where mail opens to its right or below it; over it, the splits of an
- * inbox as tabs, which stay while a split is empty or loads.
- */
+/** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
 export function appList(scope: AppListScope) {
   const {
     splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
@@ -49,37 +46,37 @@ export function appList(scope: AppListScope) {
     <MessageList
       threads={threads}
       index={index}
-      checked={(t) => checked.has(t.id)}
+      checked={(thread) => checked.has(thread.id)}
       selecting={picked > 0}
       isOwn={isOwn}
       accountTag={accounts.length > 1 && !view.account ? (id) => {
-            // A row of the feeds, still shown as the view changes, belongs to no account.
+            // Feed rows still shown while the view changes belong to no account.
             const account = accounts.find((a) => a.id === id)
             return account ? tagOf(account) : undefined
           } : undefined}
-      folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
-      labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
-      onLabel={(t, path) => showLabel(t.accountId, path)}
-      feedIcon={inFeeds ? (t) => feedIcons.get(t.latest.feed ?? '') : undefined}
+      folderLabel={search ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
+      labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => !(thread.folder === view.folder && l === view.folder)))}
+      onLabel={(thread, path) => showLabel(thread.accountId, path)}
+      feedIcon={inFeeds ? (thread) => feedIcons.get(thread.latest.feed ?? '') : undefined}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       drafted={hasDraft}
       doneless={isDoneless}
       answered={hasAnswer}
       forwarded={hasForward}
-      size={(t) => sizes[sizeKey(t)]}
+      size={(thread) => sizes[sizeKey(thread)]}
       openedOut={{
         isOpen: openedOut.isOpen,
         messagesOf: openedOut.messagesOf,
         onToggle: openedOut.toggle,
         onOpenAt: (i, m) => open(i, m.id),
       }}
-      task={(t) => {
-        const task = tasks.taskOf(t)
+      task={(thread) => {
+        const task = tasks.taskOf(thread)
         return task && taskMark(task)
       }}
       loading={loading}
       hasMore={hasMore}
-      // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
+      // “All done.” is only for an inbox emptied by acting on it; an empty Sent or Spam gets the plain text.
       empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       found={
@@ -117,13 +114,13 @@ export function appList(scope: AppListScope) {
       }
       onOpen={clickRow}
       onMenu={openRowMenu}
-      onHover={(t) => ((hovered.current = t), fetchAhead())}
+      onHover={(thread) => ((hovered.current = thread), fetchAhead())}
       onCheck={onCheck}
       onDrag={dragRows}
       onDragEnd={dragEnd}
       onMore={loadMore}
-      onDone={(t) => markDone([t])}
-      onStar={(t) => star([t])}
+      onDone={(thread) => markDone([thread])}
+      onStar={(thread) => star([thread])}
       onDelete={(thread) => remove([thread], t('Deleted'))}
     />
     </>

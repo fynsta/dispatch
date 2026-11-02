@@ -7,7 +7,7 @@ import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
 import { Choice, Switch } from '../components/Controls'
 
-// What a split's bell says it does, where each system shows Dispatch's unread mail (as Settings → Notifications names it).
+// Tooltips for a split's bell, naming where each system shows Dispatch's unread count.
 const NOTIFIED = {
   mac: phrase('Tells of new mail, and counts in the Dock'),
   windows: phrase('Tells of new mail, and shows on the taskbar'),
@@ -21,25 +21,24 @@ const QUIET = {
 
 type Props = {
   searches: SavedSearch[]
-  /** Where a saved search searches, in words: All accounts, an account, or a folder of one. */
+  /** Describes the scope of a saved search: All accounts, an account, or a folder of one. */
   whereOf: (search: SavedSearch) => string
   onSave: (searches: SavedSearch[]) => void
-  /** A new filter for what a search finds. */
+  /** Starts a new filter from a search. */
   onFilter: (search: SavedSearch) => void
-  /** Where the splits of the inbox show, saved as it is picked. */
+  /** Where the inbox splits show; saved as soon as it is picked. */
   splitsShown: NonNullable<Settings['splitsShown']>
   onSplitsShown: (shown: NonNullable<Settings['splitsShown']>) => void
 }
 
-// One with no name takes its words for one; one with no words goes.
+// A search without a name is named after its query; one without a query is dropped.
 const cleaned = (list: SavedSearch[]) =>
   list.filter((s) => s.query.trim()).map((s) => ({ ...s, name: s.name.trim() || s.query.trim(), query: s.query.trim() }))
 
 /**
- * Settings → Searches: the saved searches, each with its name, its words and where it searches, to change, make a filter
- * from or remove, and a new one to add. Those saved in an inbox may split it (server/mail/splits.ts): the splits come first,
- * in the order they take mail, dragged or moved with ⌥↑ and ⌥↓ by their handle into another, each telling of new mail
- * or not. Saved as the section closes, however it closes, as Writing's snippets are.
+ * Settings → Searches: edit, remove, turn into a filter, or add saved searches (name, query, scope). Searches saved
+ * in an inbox can become splits of it (server/mail/splits.ts); splits are listed first, in the order they take mail,
+ * reordered by dragging or ⌥↑/⌥↓ on the handle, and each can notify or stay quiet. Saved when the section unmounts.
  */
 export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
   const [list, setList] = useState(searches)
@@ -57,18 +56,18 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
   }, [])
 
   const edit = (id: string, change: Partial<SavedSearch>) => setList((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)))
-  // The splits first, in their order, then the rest, as they show.
+  // Splits first, in order, then the other searches.
   const splits = list.filter((s) => s.split)
   const others = list.filter((s) => !s.split)
   const ordered = (all: SavedSearch[]) => [...all.filter((s) => s.split), ...all.filter((s) => !s.split)]
-  /** Moves a search to where another is, among those of its kind. */
+  /** Moves a search to the position of another one of the same kind (split or not). */
   const moveTo = (id: string, to: string) =>
     setList((all) => {
       const next = ordered(all)
-      const from = next.findIndex((s) => s.id === id)
-      const at = next.findIndex((s) => s.id === to)
-      if (from < 0 || at < 0 || from === at || next[from].split !== next[at].split) return all
-      next.splice(at, 0, ...next.splice(from, 1))
+      const fromIndex = next.findIndex((s) => s.id === id)
+      const toIndex = next.findIndex((s) => s.id === to)
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex || next[fromIndex].split !== next[toIndex].split) return all
+      next.splice(toIndex, 0, ...next.splice(fromIndex, 1))
       return next
     })
   const moveBy = (s: SavedSearch, by: number) => {

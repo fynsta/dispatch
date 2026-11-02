@@ -15,13 +15,13 @@ export type RailItem = {
   badge?: Badge
   current: boolean
   open: () => void
-  /** Opens it in a new window, where it can be: on a ⌘-click, and from a right-click. */
+  /** Opens the section in a new window (⌘-click and context menu); absent when it can't be. */
   inWindow?: () => void
-  /** What may be dropped on it, as a conversation on Tasks to make a task of it. */
+  /** Drop target, e.g. a conversation dropped on Tasks makes a task. */
   takes?: { fits: () => boolean; onDrop: () => void }
 }
 
-/** The window's sections down its left, each in the same place and the same size, with Settings at the foot. */
+/** The section rail along the window's left edge, with Settings at the bottom. */
 export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<RailItem, 'id' | 'icon' | 'label'> & { icon: LucideIcon } }) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const [over, setOver] = useState<string | null>(null)

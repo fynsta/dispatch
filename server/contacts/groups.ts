@@ -15,23 +15,22 @@ import { callOff, current, doer, rewrite, say, standIn, standsIn, told, wait, wa
 import type { Account } from '../accounts/accounts.ts'
 import type { ContactGroup, GroupAddress } from '../api/people.js'
 
-/** A place as a route hands it over, before `placeOf` checks it. */
+/** A place as a route passes it, before `placeOf` validates it. */
 type PlaceInput = { account?: unknown; book?: unknown } | null | undefined
 type Member = { name: string; address: string }
-/** A group address, Microsoft's with the account that knows it. */
+/** A group address; Microsoft's carry the id of the account that knows them. */
 type FoundGroup = GroupAddress & { account?: string }
 type GroupAction = { place: Place; name: string; made: string }
 type MembersAction = { place: Place; group: string; add?: Member; remove?: string }
 type LabelAction = { place: Place; group: string; rename: string | null }
 
 /*
- * Contact groups (see GROUPS.md): the groups people keep among their contacts, Google's labels and CardDAV books' groups,
- * to write to all their members at once. Each is { id, name, where, members: [{ name, address }] }, `where` the account's
- * address or the book's name, so two groups of one name can be told apart. A group without a member with an address is
- * kept, to put people in: suggestions and search pass it by, as there is no one to write to.
+ * Contact groups (see GROUPS.md): Google labels and CardDAV groups, used to write to all members at once. `where` is the
+ * account's address or the book's name, to tell same-named groups apart. A group with no addressable member is kept so
+ * people can be added; suggestions and search skip it.
  */
 
-/** Every contact group of every Google account and CardDAV book, by name. */
+/** Every contact group of every Google account and CardDAV book, sorted by name. */
 export async function contactGroups() {
   const accounts = new Map(listAccounts().map((a) => [a.id, a]))
   const books = new Map(addressBooks.list().map((b) => [b.id, b]))
@@ -39,7 +38,7 @@ export async function contactGroups() {
   const found: (Omit<ContactGroup, 'place'> & { place: Place })[] = [
     ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '', place: { account } })),
     ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '', place: { book } })),
-    // What waits to be made, and to be changed, shows as done.
+    // Queued writes (see writing.ts) show as already applied.
     ...waitingOf('group').map((a) => ({ id: a.made as string, name: a.name, members: [], where: nameOf(a.place), place: a.place })),
   ]
   for (const { group, add, remove } of waitingOf('members')) {
@@ -56,10 +55,7 @@ export async function contactGroups() {
   return found.map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/**
- * Makes a contact group of no one yet named `name` where `place` says: a Google account's labels ({ account }) or a
- * CardDAV book ({ book }), as Save to contacts saves there; returns its ID, a stand-in until it is made (see writing.ts).
- */
+/** Queues an empty contact group `name` in a Google account ({ account }) or CardDAV book ({ book }); returns its id, a stand-in until it is made (see writing.ts). */
 export function newGroup(given: PlaceInput, name: string) {
   name = String(name ?? '').trim()
   if (!name) throw new Error(t('A group needs a name.'))
@@ -70,7 +66,7 @@ export function newGroup(given: PlaceInput, name: string) {
   return made
 }
 
-/** Puts someone in a contact group (`add`, { address, name }) or takes whoever has an address out of it (`remove`). */
+/** Queues adding someone to a contact group, or removing an address from it. */
 export function changeGroup(given: PlaceInput, id: string, change: { add?: { address: string; name?: string }; remove?: string }) {
   const address = String(change.add?.address ?? change.remove ?? '').trim().toLowerCase()
   if (!isAddress(address)) throw new Error(t('That isn’t an address.'))
@@ -79,7 +75,7 @@ export function changeGroup(given: PlaceInput, id: string, change: { add?: { add
   told()
 }
 
-/** Names a contact group `rename`, or with `rename` null deletes it; whoever is in it stays a contact. */
+/** Queues renaming a contact group, or deleting it when `rename` is null; its members stay contacts. */
 export function changeLabel(given: PlaceInput, id: string, rename: string | null) {
   if (rename !== null) {
     rename = String(rename ?? '').trim()
@@ -90,7 +86,7 @@ export function changeLabel(given: PlaceInput, id: string, rename: string | null
   told()
 }
 
-/** A place groups may be kept in, as { account } or { book }; throws for one that can't keep them. */
+/** Validates a place that can hold groups ({ account } or { book }); throws for one that can't. */
 function placeOf(place: PlaceInput): Place {
   if (place?.book) {
     if (!addressBooks.list().some((b) => b.id === String(place.book))) throw new Error(t('That address book is no longer there.'))
@@ -109,7 +105,7 @@ doer<GroupAction>('group', {
   where: (action) => nameOf(action.place),
   async run({ place, name, made }) {
     const id = place.book ? await addressBooks.newGroup(place.book, name) : await newGoogleGroup(googleAccount(place), name)
-    // What waits to change the group changes the one made, after a restart too.
+    // Queued changes to the stand-in id now target the real group, which also survives a restart.
     rewrite((a) => ((a.kind === 'members' || a.kind === 'label') && a.group === made ? { ...a, group: id } : a))
     return id
   },
@@ -141,23 +137,19 @@ doer<LabelAction>('label', {
 })
 
 /*
- * Group addresses: addresses the mail server sends on to many, an Exchange distribution list, a Microsoft 365 group or a
- * directory's group. Microsoft's are the groups Graph's /me/people has among whom the user writes to, once People.Read is
- * allowed (the `groups` permission); a directory's, its groups with an address. Each is
- * { address, name, kind: 'microsoft365' | 'distribution' | 'directory' | 'learnt', size }, `size` how many are in it
- * where known; Microsoft's with `account`, the ID of the account that knows it. `learnt` ones are known from mail alone,
- * as a Google Group is, which has no API (see `learntGroups`).
+ * Group addresses: addresses the mail server fans out to many people, such as an Exchange distribution list, a Microsoft
+ * 365 group or a directory group. Microsoft's come from Graph's /me/people once People.Read is allowed (the `groups`
+ * permission); a directory's are its groups with an address. `kind` is 'microsoft365' | 'distribution' | 'directory' |
+ * 'learnt'; `size` is the member count where known; Microsoft's carry `account`. `learnt` ones are inferred from mail
+ * alone, as for a Google Group, which has no API (see `learntGroups`).
  */
 
 const GROUPS_FRESH = 30 * 60_000
-// What could not be asked is asked again after this, not after GROUPS_FRESH.
+// Retry delay after a failed fetch, instead of GROUPS_FRESH.
 const GROUPS_RETRY = 60_000
 let addresses: { until: number; value: Promise<FoundGroup[]> } | null = null
 
-/**
- * Every group address known, each once, Microsoft's first; asked again after half an hour, and those learnt from mail
- * after five minutes, as mail comes into the copy on this Mac.
- */
+/** Every known group address once, Microsoft's first. Refreshed every half hour; those learnt from mail every five minutes. */
 export async function groupAddresses() {
   if (!addresses || addresses.until <= Date.now()) {
     const asked: NonNullable<typeof addresses> = { until: Date.now() + GROUPS_FRESH, value: findGroupAddresses(() => (asked.until = Date.now() + GROUPS_RETRY)) }
@@ -171,14 +163,14 @@ export async function groupAddresses() {
 const LEARNT_FRESH = 5 * 60_000
 let learnt: { until: number; value: Promise<FoundGroup[]> } | null = null
 
-/** The copy of mail changed: what was learnt from it is learnt again when next asked. */
+/** Invalidates the groups learnt from mail. */
 export const mailChanged = () => void (learnt = null)
 
-/** Forgets the group addresses and who is in them, as after an account allows its groups or their members. */
+/** Drops cached group addresses and members, e.g. after an account grants the groups or members permission. */
 export const forgetGroupAddresses = () => ((addresses = null), (learnt = null), members.clear())
 onForget(forgetGroupAddresses)
 
-/** The groups of Microsoft's accounts and the directories; `failed` hears of an ask that could not be answered, which is asked again soon. */
+/** Group addresses of the Microsoft accounts and directories; `failed` is called when a source couldn't be asked, so the result is retried soon. */
 async function findGroupAddresses(failed: () => unknown) {
   const microsoft = listAccounts().filter((a) => a.kind === 'microsoft' && !a.via)
   const found: FoundGroup[] = [
@@ -188,10 +180,10 @@ async function findGroupAddresses(failed: () => unknown) {
   return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 }
 
-// Folders whose mail says nothing of whom the user hears from.
+// Folders ignored when learning groups from mail.
 const LEFT_OUT: (string | null)[] = ['spam', 'trash', 'drafts']
 
-/** The group addresses the copy of mail on this Mac shows, in every account (see `learntGroups`). */
+/** Group addresses learnt from the cached mail of every account (see `learntGroups`). */
 async function fromMail() {
   const accounts = listAccounts()
   const own = new Set((await Promise.all(accounts.map((a) => identities(a)))).flat().map((i) => i.email.toLowerCase()))
@@ -200,13 +192,12 @@ async function fromMail() {
 }
 
 /**
- * Group addresses learnt from mail alone: an address that mail came to the user through, in To or Cc where none of the
- * user's own addresses is, from at least two people, as a team's Google Group gets it. A sender's own address, as a
- * newsletter writes to itself, and mail the user was Bcc'd on by one person don't make one. `messages` are as
- * cache.correspondence gives them, `own` the user's addresses.
+ * Group addresses inferred from mail alone: an address in To or Cc, on mail where none of the user's own addresses
+ * appears, sent by at least two different people (as with a team's Google Group). A sender's own address (newsletters)
+ * and Bcc mail from a single sender don't count. `messages` come from cache.correspondence, `own` is the user's addresses.
  */
 export function learntGroups(messages: ReturnType<typeof cache.correspondence>, own: Set<string>): FoundGroup[] {
-  const seen = new Map<string, { senders: Set<string>; names: Map<string, number> }>() // address → who wrote to it, by what names
+  const seen = new Map<string, { senders: Set<string>; names: Map<string, number> }>() // address → its senders and the display names used for it
   for (const m of messages) {
     const from = m.from?.address?.toLowerCase()
     if (!from || own.has(from) || m.to.some((p) => own.has(p.address))) continue
@@ -223,7 +214,7 @@ export function learntGroups(messages: ReturnType<typeof cache.correspondence>, 
     .map(([address, e]) => ({ address, name: [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '', kind: 'learnt', size: null }))
 }
 
-/** The groups among whom the account writes to, as Graph's /me/people has them; none until People.Read is allowed. */
+/** The groups from Graph's /me/people; empty until People.Read is allowed. */
 async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
   if (!(await mayUse(account, [PEOPLE_SCOPE]))) return []
   const token = await accessToken(account, PEOPLE_SCOPE)
@@ -243,12 +234,11 @@ async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
 }
 
 const MEMBERS_FRESH = 60 * 60_000
-const members: Map<string, { until: number; value: Promise<Member[] | null> }> = new Map() // address → { value: Promise, until }
+const members: Map<string, { until: number; value: Promise<Member[] | null> }> = new Map() // group address → cached members
 
 /**
- * Who is in the group at `address`, [{ name, address }], where a directory says, or for a Microsoft group, once its
- * account allows reading groups' members (the `group-members` permission, an admin's); null where nobody Dispatch can ask
- * does. Asked again after an hour.
+ * The members of the group at `address`: from a directory, or for a Microsoft group once its account has the
+ * `group-members` permission (needs an admin). Null when nothing Dispatch can ask knows it. Cached for an hour.
  */
 export async function groupMembers(address: string) {
   address = String(address ?? '').trim().toLowerCase()
@@ -258,7 +248,7 @@ export async function groupMembers(address: string) {
   if (known && known.until > Date.now()) return known.value
   const asked: { until: number; value: Promise<Member[] | null> } = {
     until: Date.now() + MEMBERS_FRESH,
-    // One that could not be asked is asked again soon.
+    // A failed lookup is retried soon.
     value: microsoftMembersOf(address).catch((error) => (log.warn('groups: could not ask Microsoft who is in a group', { error }), (asked.until = Date.now() + GROUPS_RETRY), null)),
   }
   members.set(address, asked)
@@ -266,7 +256,7 @@ export async function groupMembers(address: string) {
   return value
 }
 
-/** Whether a Microsoft group's members could be read once the account it is known through allowed it, and which account that is. */
+/** The account a Microsoft group is known through and whether it has the permission to read the group's members; null for other groups. */
 export async function membersAllowed(address: string) {
   const group = (await groupAddresses()).find((g) => g.address === String(address ?? '').toLowerCase() && g.account)
   const account = group && listAccounts().find((a) => a.id === group.account)
@@ -287,7 +277,7 @@ async function microsoftMembersOf(address: string): Promise<Member[] | null> {
   const filter = encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)
   const [found] = (await get(`https://graph.microsoft.com/v1.0/groups?$filter=${filter}&$select=id`)).value ?? []
   if (!found) return null
-  // A page at a time, as Graph gives them, up to a few thousand people.
+  // Follows Graph's pages, up to five (about 5,000 people).
   const people: Member[] = []
   let next: string | undefined = `https://graph.microsoft.com/v1.0/groups/${found.id}/members?$select=displayName,mail&$top=999`
   for (let pages = 0; next && pages < 5; pages++) {

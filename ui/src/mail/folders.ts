@@ -2,24 +2,24 @@ import type { Account, Folder } from '../api'
 import { phrase, t } from '../i18n'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 
-// In English; `roleName` gives them in the language shown.
+// English names; `roleName` translates them.
 export const ROLE_NAMES: Record<string, string> = {
   inbox: phrase('Inbox'),
   starred: phrase('Starred'),
   sent: phrase('Sent'),
   drafts: phrase('Drafts'),
   snoozed: phrase('Snoozed'),
-  // Gmail's, what it sorts as important by itself.
+  // Gmail's automatic importance sorting.
   important: phrase('Important'),
   archive: phrase('Done'),
   all: phrase('All mail'),
   spam: phrase('Spam'),
   trash: phrase('Trash'),
-  // Outlook's, where Teams keeps its chats; it goes among the user's own folders, as in Outlook, but no one can change it.
+  // Outlook's folder where Teams keeps chats; listed among the user's own folders but not changeable.
   history: phrase('Conversation History'),
 }
 
-/** The folders Exchange makes in every mailbox under names in the mailbox's language, by Graph's names for them (the server's `builtIn`). */
+/** Folders Exchange creates in every mailbox under localized names, keyed by Graph's well-known name (the server's `builtIn`). */
 const BUILT_IN_NAMES: Record<string, string> = {
   outbox: phrase('Outbox'),
   conversationhistory: phrase('Conversation History'),
@@ -35,21 +35,18 @@ const BUILT_IN_NAMES: Record<string, string> = {
   journal: phrase('Journal'),
 }
 
-/** A role's name in the language shown, such as Sent for every account's sent mail. */
+/** A role's display name, translated; for example "Sent" for every account's sent folder. */
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
-// The order the sidebar lists them in, as Gmail and Outlook do.
+// Sidebar order of the role folders.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
 export { deletesForGood, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 
-/** Whether an account lists `role`: in its folder with the role, or by the search that stands for it, as Gmail's Done. */
+/** Whether the account has `role`: a folder with that role, or a search standing in for it (Gmail's Done). */
 export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
   roleSearch(account?.kind, role) !== null || Boolean(list?.some((f) => f.role === role))
 
-/**
- * A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, another user's
- * inbox by whose it is, else its own.
- */
+/** A folder's display name: its role's name, Exchange's built-in folder name (translated), the owner for another user's shared inbox, else its own name. */
 export const folderName = (f: Folder) =>
   f.role && ROLE_NAMES[f.role]
     ? roleName(f.role)
@@ -60,9 +57,10 @@ export const folderName = (f: Folder) =>
         : f.name
 
 /**
- * Whether the user may do `what` in a folder another user shares, as its rights (RFC 4314) say: `seen` keep what was read,
- * `flag` star, `move` take mail out (Done, Move, Delete, Snooze, Spam), `insert` put mail in, `create` make folders in it,
- * `change` rename, move or delete it. Anything in the user's own folders, and where the server doesn't say.
+ * Whether the user may do `what` in a folder shared by another user, per its IMAP rights (RFC 4314): `seen` keep read
+ * state, `flag` star, `move` take mail out (Done, Move, Delete, Snooze, Spam), `insert` put mail in, `create` make
+ * subfolders, `change` rename, move or delete the folder. Always true for the user's own folders and when the server
+ * reports no rights.
  */
 export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'insert' | 'create' | 'change') {
   const rights = f?.shared ? f.rights : null
@@ -79,13 +77,13 @@ export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'i
       return has('k') || has('c')
     case 'change':
       return has('x') || has('c')
-    // RFC 2086's d stood for both t and e.
+    // In RFC 2086, `d` covered both `t` and `e`.
     case 'move':
       return (has('t') || has('d')) && (has('e') || has('d'))
   }
 }
 
-/** The items in the order saved, those not in it after them in the order they came in. */
+/** Sorts `items` by their position in the saved `order`; items not in it keep their relative order at the end. */
 export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {
   const at = (item: T) => {
     const i = order.indexOf(key(item))
@@ -94,7 +92,7 @@ export function inOrder<T>(items: T[], key: (item: T) => string, order: string[]
   return [...items].sort((a, b) => at(a) - at(b))
 }
 
-/** The keys with one moved to just before, or after, another. */
+/** `keys` with `from` moved to just before (or, with `after`, just after) `to`. */
 export function moved(keys: string[], from: string, to: string, after: boolean): string[] {
   const rest = keys.filter((k) => k !== from)
   const at = rest.indexOf(to)
@@ -103,9 +101,9 @@ export function moved(keys: string[], from: string, to: string, after: boolean):
 }
 
 /**
- * An account's folders as the sidebar lists them: those with a role first, in their order, then the user's own by name,
- * each under the folder it is in, with how deep it is. A folder in one that isn't listed, or that has a role, starts a tree of its own.
- * Folders the user has dragged into an order keep it among the folders beside them.
+ * An account's folders in sidebar order, each with its depth and parent: role folders first, then the user's own by
+ * name, nested under their parent folders. A folder whose parent is unlisted or has a role starts its own tree.
+ * A user-defined `order` is kept among siblings.
  */
 export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
   const hasRole = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
@@ -121,6 +119,6 @@ export function sidebarFolders(list: Folder[], order?: string[]): { folder: Fold
       ])
     return tree([...first, ...children(null)], 0, null)
   }
-  // Folders others share come last, each owner's under their inbox where it is shared too.
+  // Shared folders come last, each owner's under their inbox when that is shared too.
   return [...treeOf(list.filter((f) => !hasRole(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
 }

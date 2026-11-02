@@ -7,14 +7,14 @@ import { phrase, t } from '../i18n'
 type Typed = { name: string; email: string }
 type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
 
-// In English; translated where they show.
+// English source phrases; translated where they render.
 const HINT = {
   google: phrase('Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.'),
   microsoft: phrase('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.'),
   password: phrase('An alias or another address your mail server lets you send from.'),
 }
 
-/** Only addresses that look like one, each once, in lower case. */
+/** Keeps only valid addresses, lower-cased and deduplicated per account. */
 const cleaned = (typed: Record<string, Typed[]>) =>
   Object.fromEntries(
     Object.entries(typed).map(([id, list]) => [
@@ -26,8 +26,8 @@ const cleaned = (typed: Record<string, Typed[]>) =>
   )
 
 /**
- * The addresses each account sends from besides its own, and their signatures, in Settings; saved as the section
- * closes, however it closes. Those Gmail knows come from the server; the others are typed in here.
+ * Settings section for the extra send-as addresses of each account and their signatures. Saved when the section
+ * unmounts. Gmail's addresses come from the server; the others are typed here.
  */
 export function IdentitySettings({
   accounts,

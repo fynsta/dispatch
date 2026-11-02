@@ -4,11 +4,11 @@ import * as log from '../log.ts'
 import { folderFor } from './folders.ts'
 
 /*
- * Mail the user moves into a Microsoft account's Junk, or out of it, is told to Microsoft as junk or not, as Outlook's
- * Report does, so its filter learns. The move is IMAP's, done by outbox.js; once it is, the message is found through Graph
- * by its Message-ID and reported where it is, without Graph moving it again. Only Graph's beta has reportMessage: a
- * report that fails is logged and left, as the move stands without it. An account that hasn't allowed MAIL_WRITE_SCOPE
- * isn't asked again for an hour.
+ * Reports mail moved into or out of a Microsoft account's Junk as junk or not junk, matching Outlook's Report button,
+ * which trains Microsoft's junk filter. The move itself is done over IMAP by outbox.ts; afterwards the message is found
+ * through Graph by Message-ID and reported in place (IsMessageMoveRequested: false). reportMessage exists only in Graph's
+ * beta; a failed report is logged and the move stands. An account that hasn't granted MAIL_WRITE_SCOPE isn't asked again
+ * for an hour.
  */
 
 const REFUSED_FOR = 3600_000
@@ -17,8 +17,8 @@ const refused: Map<string, number> = new Map() // account id → when Microsoft 
 export type Account = import('../accounts/accounts.ts').Account
 
 /**
- * Reports what a move done at the server took from `from` to `to`, by the messages' Message-IDs: junk into the account's
- * Junk, not junk out of it but to Trash. Never throws.
+ * Reports a server-side move from `from` to `to` by Message-ID: into Junk is junk, out of Junk (except to Trash) is not
+ * junk. Never throws.
  */
 export async function reportMoved(account: Account, from: string, to: string, messageIds: (string | null | undefined)[]) {
   if (account.kind !== 'microsoft' || account.via || from === to) return
@@ -36,7 +36,7 @@ async function report(account: Account, messageIds: (string | null | undefined)[
   if ((refused.get(account.id) ?? 0) > Date.now() - REFUSED_FOR) return
   for (const messageId of (messageIds.filter(Boolean) as string[])) {
     try {
-      // The message moved into Junk is the one there; one taken out of it may be in any folder, as only that copy left Junk.
+      // A message moved into Junk is searched in Junk; one moved out may now be in any folder.
       const [found] = await graphMessages(account, messageId, { folder: junk ? 'junkemail' : undefined, scope: MAIL_WRITE_SCOPE })
       if (!found) {
         log.info('junk: not found to report', { account: account.id })
@@ -57,5 +57,5 @@ async function report(account: Account, messageIds: (string | null | undefined)[
   }
 }
 
-/** Forgets that the account refused, as once it signed in again and may have allowed it. */
+/** Clears the refusal, e.g. after the account signed in again and may have granted the scope. */
 export const forget = (accountId: string) => refused.delete(accountId)

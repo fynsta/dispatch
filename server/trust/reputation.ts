@@ -13,9 +13,9 @@ import { destinationOf } from './phishing.ts'
 
 const HOUR = 3600_000, LIMIT = 100_000_000
 const TRANSFER_LIMIT = 10_000_000, unzip = promisify(gunzip)
-/** The list as it was fetched, and kept in the file: when it is from, when it runs out, the links on it. */
+/** The fetched PhishTank list as cached on disk: fetch time, expiry (both epoch ms) and the listed URLs. */
 type Snapshot = { version: 1; updated: number; expires: number; urls: string[]; etag?: string }
-// Preserve paths, query strings and scheme; a bad page never condemns every URL on the host.
+// Keeps scheme, path and query so that one bad page never condemns every URL on its host.
 export function urlKey(value: string) {
   try {
     const url = new URL(value)
@@ -69,7 +69,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
       try {
         let url = `https://data.phishtank.com/data/${key ? `${encodeURIComponent(key)}/` : ''}online-valid.json.gz`
         let response!: Response
-        // PhishTank redirects downloads to its signed CDN. Follow only that fixed provider boundary, never arbitrary hosts.
+        // PhishTank redirects downloads to its signed CDN. Follow redirects only to that CDN, never to arbitrary hosts.
         for (let hops = 0; hops < 3; hops++) {
           const headers: Record<string, string> = { 'User-Agent': 'phishtank/dispatch-mail', 'Cache-Control': 'no-cache' }
           if (snapshot?.etag && new URL(url).hostname === 'cdn.phishtank.com') headers['If-None-Match'] = snapshot.etag
@@ -95,7 +95,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
           }
         } finally { await reader.cancel().catch(() => {}) }
         const compressed = Buffer.concat(chunks)
-        // The .gz file is normally an application/gzip response. fetch may already decode HTTP Content-Encoding.
+        // The .gz file is normally served as application/gzip, but fetch may already have undone a gzip Content-Encoding.
         const decoded = compressed[0] === 0x1f && compressed[1] === 0x8b
           ? await unzip(compressed, { maxOutputLength: LIMIT })
           : httpDecoded ? compressed : null
@@ -118,7 +118,7 @@ export function createReputation({ file, fetcher = globalThis.fetch, now = Date.
         error = false
         changed()
       } catch {
-        // Neither URLs nor keys go into logs or UI errors. A failed update retains only unexpired evidence.
+        // Keep URLs and the API key out of logs and UI errors. After a failed update only the unexpired cached list stays in use.
         if (generation === epoch && enabled) error = true
       } finally {
         clearTimeout(timeout)

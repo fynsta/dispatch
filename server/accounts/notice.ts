@@ -2,14 +2,14 @@ import { escapeHtml as escape } from '../mail/markdown.ts'
 import { language } from '../words.ts'
 
 /*
- * The page the browser shows when Google or Microsoft sends it back after signing in: whether that worked, what the
- * provider left out, and to go back to Dispatch. In Dispatch's colours and type (ui/src/styles.css), with its stamp
- * (assets/logo.svg), all inline: the page loads nothing, as the app's fonts and assets aren't served by name.
+ * The page the browser shows when Google or Microsoft redirects back after sign-in: whether it worked, what the provider
+ * left out, and a prompt to return to Dispatch. It uses Dispatch's colours and type (ui/src/styles.css) and its stamp
+ * (assets/logo.svg), all inline; the page loads nothing, because the app's fonts and assets aren't served by name.
  */
 
 export const STAMP = `<svg viewBox="119 119 786 786" aria-hidden="true"><path fill="var(--accent)" d="M153.6 119.47H183.47A34.13 34.13 0 0 0 251.73 119.47H281.6A34.13 34.13 0 0 0 349.87 119.47H379.73A34.13 34.13 0 0 0 448 119.47H477.87A34.13 34.13 0 0 0 546.13 119.47H576A34.13 34.13 0 0 0 644.27 119.47H674.13A34.13 34.13 0 0 0 742.4 119.47H772.27A34.13 34.13 0 0 0 840.53 119.47H870.4A34.13 34.13 0 0 0 904.53 153.6V183.47A34.13 34.13 0 0 0 904.53 251.73V281.6A34.13 34.13 0 0 0 904.53 349.87V379.73A34.13 34.13 0 0 0 904.53 448V477.87A34.13 34.13 0 0 0 904.53 546.13V576A34.13 34.13 0 0 0 904.53 644.27V674.13A34.13 34.13 0 0 0 904.53 742.4V772.27A34.13 34.13 0 0 0 904.53 840.53V870.4A34.13 34.13 0 0 0 870.4 904.53H840.53A34.13 34.13 0 0 0 772.27 904.53H742.4A34.13 34.13 0 0 0 674.13 904.53H644.27A34.13 34.13 0 0 0 576 904.53H546.13A34.13 34.13 0 0 0 477.87 904.53H448A34.13 34.13 0 0 0 379.73 904.53H349.87A34.13 34.13 0 0 0 281.6 904.53H251.73A34.13 34.13 0 0 0 183.47 904.53H153.6A34.13 34.13 0 0 0 119.47 870.4V840.53A34.13 34.13 0 0 0 119.47 772.27V742.4A34.13 34.13 0 0 0 119.47 674.13V644.27A34.13 34.13 0 0 0 119.47 576V546.13A34.13 34.13 0 0 0 119.47 477.87V448A34.13 34.13 0 0 0 119.47 379.73V349.87A34.13 34.13 0 0 0 119.47 281.6V251.73A34.13 34.13 0 0 0 119.47 183.47V153.6A34.13 34.13 0 0 0 153.6 119.47Z"/><path fill="var(--accent-fg)" fill-rule="evenodd" d="M204.8 204.8H819.2V819.2H204.8Z M221.87 221.87V802.13H802.13V221.87Z"/><path fill="var(--accent-fg)" d="M384 341.33H486.4A170.67 170.67 0 0 1 486.4 682.67H384A17.07 17.07 0 0 1 366.93 665.6V358.4A17.07 17.07 0 0 1 384 341.33Z"/></svg>`
 
-// Lucide's check and x, as the account's settings mark what is allowed and what is not.
+// Lucide's check and x icons, the same marks the account settings use for allowed and not allowed.
 const icon = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const CHECK = icon('<path d="M20 6 9 17l-5-5"/>')
 const CROSS = icon('<path d="M18 6 6 18M6 6l12 12"/>')
@@ -64,10 +64,7 @@ li svg { flex: none; width: 14px; height: 14px; color: var(--danger); }
 footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 `
 
-/**
- * The page: its `title`, a line of `text` below it, the `list` of what the provider left out, if anything, and a
- * `footer`. `failed`: the sign-in did not work.
- */
+/** Renders the page: `title`, a line of `text` below it, the `list` of what the provider left out (if any) and a `footer`. `failed` marks a sign-in that didn't work. */
 export const notice = ({ title, text = '', list = [], footer = '', failed = false }: { title: string; text?: string; list?: string[]; footer?: string; failed?: boolean }) =>
   `<!doctype html><html lang="${language()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dispatch</title><style>${STYLE}</style>` +
   `<body><main class="${failed ? 'failed' : ''}"><div class="stamp">${STAMP}<span class="badge">${failed ? CROSS : CHECK}</span></div>` +

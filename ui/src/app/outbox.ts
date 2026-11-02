@@ -4,8 +4,8 @@ import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
 
 /**
- * What waits for servers that can't be reached: what was done offline, to call off, and mail sent offline, to edit; trying
- * them again; and the replies waited for, to stop waiting.
+ * Actions on everything queued for unreachable servers: offline changes (to call off), mail sent offline (to edit),
+ * retrying, and reply reminders (to stop waiting).
  */
 export function outboxActions({
   accounts,
@@ -22,12 +22,11 @@ export function outboxActions({
   scheduled: Scheduled
   refreshOutbox: () => void
   refreshScheduled: () => void
-  /** A message off the schedule and back in the composer. */
+  /** Takes a message off the schedule and reopens it in the composer. */
   editScheduled: (id: string) => void
-  /** Loads the list again, keeping what is below its newest page. */
+  /** Reloads the list, keeping the pages below the newest. */
   reload: () => void
 }) {
-  // What waits for servers that can't be reached: what was done offline, to call off, and mail sent offline, to edit.
   const emailOf = (id: string) => accounts?.find((a) => a.id === id)?.email ?? id
   const waitingCommands = (): (Command & { accountId?: string })[] => [
     ...outbox.waiting.filter((w) => !w.wakes).map((w) => ({ id: `outbox:${w.id}`, label: t('Call off: {what}', { what: w.what }), group: t('Waiting for {account}', { account: emailOf(w.accountId) }), accountId: w.accountId, run: () => callOff(w.id) })),
@@ -43,7 +42,7 @@ export function outboxActions({
     ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: t('Try again now'), group: t('Offline'), run: tryAgain }] : []),
   ]
 
-  /** Calls off something done offline that waits for its server; the list shows it as it was before. */
+  /** Cancels a queued offline change; the list reverts to how it was before. */
   function callOff(id: string) {
     call('POST /api/outbox/cancel', { id })
       .then(() => (notify(t('Called off')), reload()))
@@ -51,10 +50,10 @@ export function outboxActions({
       .finally(refreshOutbox)
   }
 
-  /** Tries the accounts that can't be reached again now, rather than within half a minute. */
+  /** Retries unreachable accounts now instead of at the next half-minute check. */
   function tryAgain() {
     notify(t('Trying again…'), false)
-    // What waited, once done, the server tells of itself.
+    // Queued changes that complete are reported by the server itself.
     const waited = outbox.waiting.length > 0
     call('POST /api/outbox/retry')
       .then(({ offline }) => (offline.length ? notify(t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
@@ -62,7 +61,7 @@ export function outboxActions({
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }
 
-  /** What waits for an offline account's server, in the palette, each to call off; and trying again. */
+  /** Palette of what waits for offline accounts (each can be called off), plus Try again. */
   function showWaiting(accountId?: string) {
     const commands = waitingCommands().filter((c) => !accountId || !c.accountId || c.accountId === accountId)
     setOverlay({ name: 'palette', commands, placeholder: t('Waiting for a connection…') })

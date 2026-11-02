@@ -1,6 +1,6 @@
-// The sounds notifications can make beside the system's own: Settings → Notifications picks one for mail and one for
-// reminders, the window plays it from sounds/ as it is picked, and the Mac's notifications find it in the app's
-// Resources, the only place they look (scripts/tones.mjs makes them). Their names are English, marked with `phrase`.
+// Notification sounds besides the system's: Settings → Notifications picks one for mail and one for reminders. The window
+// plays it from sounds/ when picked; macOS notifications load it from the app's Resources, the only place they look
+// (scripts/tones.mjs generates them). Names are English, marked with `phrase`.
 
 const phrase = (text: string) => text
 
@@ -12,5 +12,5 @@ export const TONES: { id: string; name: string; file: string }[] = [
   { id: 'rise', name: phrase('Rise'), file: 'dispatch-rise.wav' },
 ]
 
-/** The file of a tone by its ID; undefined for the system's sound, or one no longer made. */
+/** The file for a tone ID; undefined for the system sound or an unknown ID. */
 export const toneFile = (id: string | null | undefined): string | undefined => TONES.find((tone) => tone.id === id)?.file

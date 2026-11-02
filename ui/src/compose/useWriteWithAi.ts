@@ -6,7 +6,7 @@ import { signatureBlock, signatureOf } from './drafts'
 import { type RichText } from './Editor'
 import { t } from '../i18n'
 
-/** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
+/** A Write with AI request: the mode and the text range `start`–`end` that the result replaces. */
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 
 type Scope = {
@@ -15,39 +15,38 @@ type Scope = {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   signatures: Record<string, string>
   body: React.RefObject<RichText | null>
-  /** Where the caret goes once the text has changed. */
+  /** Caret position to apply once the text has changed. */
   caret: React.RefObject<[number, number] | null>
-  /** The names a tidying spells right. */
+  /** Names that tidying should spell correctly. */
   names: () => string[]
 }
 
-/** Write with AI, ⌘J: the line that takes what to write, and the text AI writes into the draft as it comes. */
+/** Write with AI (⌘J): the instruction bar, and streaming the generated text into the draft. */
 export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, names }: Scope) {
   const [writing, setWriting] = useState<Writing | null>(null)
   const [running, setRunning] = useState(false)
   const [writeError, setWriteError] = useState<string | null>(null)
   const stopper = useRef<AbortController | null>(null)
-  // What the text was before AI last wrote in it, which ⌘Z puts back while the text is still as AI left it.
+  // The text before AI last wrote; ⌘Z restores it while the text is still as AI left it.
   const unwrite = useRef<{ before: string; after: string } | null>(null)
 
-  // Closing the composer stops what AI is writing.
   useEffect(() => () => stopper.current?.abort(), [])
 
-  /** Where what the user wrote ends: before the signature, if the text still has it. */
+  /** Offset where the user's own text ends: before the signature, if the text still has it. */
   function ownEnd(text: string) {
     const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
     const at = signature ? text.lastIndexOf(signature) : -1
     return at < 0 ? text.length : at
   }
 
-  /** What a reply or forward of plain-text mail quotes: in the text itself, below the signature, which the AI is given apart. */
+  /** The quoted original of a plain-text reply or forward, which sits below the signature; sent to the AI separately. */
   function quotedBelow(text: string) {
     const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
     const at = signature ? text.lastIndexOf(signature) : -1
     return at < 0 ? '' : text.slice(at + signature.length).trim()
   }
 
-  /** ⌘J: what is selected in the text is rewritten, else what is written, else a message or a reply is written. */
+  /** ⌘J: rewrites the selection, else the whole text, else writes a new message or reply. */
   function openWriting() {
     if (!ai || writing) return
     const end = ownEnd(draft.text)
@@ -57,7 +56,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
   }
 
-  /** Asks AI to write as `instruction` says, showing its text in the draft as it comes; with `tidy`, tidying what was dictated. */
+  /** Streams AI's text for `instruction` into the draft; with `tidy`, cleans up dictated text instead. */
   async function write(instruction: string, given: Writing | null = writing, tidy = false) {
     if (!given) return
     const { mode, start, end } = given
@@ -72,7 +71,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo, forwarding } = draft
       const original = quote || !(inReplyTo || forwarding || draft.forward) ? '' : quotedBelow(before)
-      // The mail it answers or passes on, by which the server keeps mail of an account left out of AI from the model.
+      // accountId lets the server withhold mail of accounts excluded from AI from the model.
       const asked: WriteRequest = { accountId, from, to, cc, subject, quote, ...(original && { original }), ...(inReplyTo && { inReplyTo }), ...(forwarding && { forwarding }), replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: names() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('POST /api/ai/write', asked, stop.signal, (text) => {
         if (!text) return
@@ -84,13 +83,13 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
       if (failed) setWriteError((e as Error).message)
     }
     setRunning(false)
-    // Nothing worth keeping came back: the text is as it was, and the line says so.
+    // Nothing usable came back: restore the text and report it.
     if (!stop.signal.aborted && !failed && !written.trim()) {
       if (written) setDraft((d) => ({ ...d, text: before }))
       return setWriteError(t('The model wrote nothing. Try again.'))
     }
     if (written) unwrite.current = { before, after: placed(written) }
-    // What failed keeps the line open, saying why; what came before it stays in the text.
+    // After a failure the bar stays open with the error; text already streamed stays in the draft.
     if (stop.signal.aborted || failed || !written) return
     const caretAt = start + (mode === 'selection' ? written : written.trim()).length
     caret.current = [caretAt, caretAt]
@@ -98,7 +97,7 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     body.current?.focus()
   }
 
-  /** Esc: stops what AI is writing, keeping what came, and closes the line. */
+  /** Esc: stops generation, keeps the text so far and closes the bar. */
   function closeWriting() {
     stopper.current?.abort()
     setRunning(false)

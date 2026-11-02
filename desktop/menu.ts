@@ -7,8 +7,8 @@ const mac = process.platform === 'darwin'
 export type Item = import('electron').MenuItemConstructorOptions
 
 /**
- * A key as the shortcuts write it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as
- * "G I" has none. Off the Mac ⌘ is Ctrl and ⌃ the Windows or Super key, as the window takes them there.
+ * Converts a shortcut key ("⇧M", "⌥⌘U") to an Electron accelerator ("Shift+M", "Alt+Cmd+U"); a sequence such as
+ * "G I" has none. Off the Mac ⌘ is Ctrl and ⌃ is the Windows or Super key, matching the window.
  */
 export function accelerator(key: string | undefined) {
   if (!key || key.includes(' ')) return undefined
@@ -20,18 +20,19 @@ export function accelerator(key: string | undefined) {
 }
 
 /**
- * The menu bar: the standard App, Edit and Window menus, and Dispatch's own commands, which the window runs as its
- * palette would. Each item shows its shortcut's key (server/keys.ts), or the one Settings → Shortcuts gave it.
+ * The menu bar: the standard App, Edit and Window menus plus Dispatch's own commands, which the window runs like the
+ * palette does. Each item shows its shortcut's key (server/keys.ts) or the one set in Settings → Shortcuts.
  *
- * The window sees every key first and handles its own, so a key that reaches the menu is one it left alone: only a
- * click runs such an item. The menu's own keys, such as ⌘R for Refresh, are ones the window never handles, and run it
- * either way, as long as they have ⌘ or ⌃. Windows and Linux would take the keys before the window does, C from the
- * composer among them, so there an item only shows the window's keys.
+ * The window sees every key first and handles its own, so a key that reaches the menu was one the window ignored: such
+ * an item only runs on a click. Menu-only keys, such as ⌘R for Refresh, are never handled by the window and run either
+ * way, provided they have ⌘ or ⌃. Windows and Linux would deliver keys to the menu before the window (breaking C in the
+ * composer, for one), so there an item only displays the window's key.
  *
- * On a Mac the settings are in the app menu; elsewhere, in File, with Quit, and About is in Help.
+ * On a Mac the settings are in the app menu; elsewhere they are in File, next to Quit, and About is in Help.
  *
- * `show` sends the window in front a command, `openWindow` opens another, `zoomBy` zooms every window, and `updates()` is
- * how Dispatch updates itself, where it does; `installCommand` links the `dispatch` command into the user's PATH, where it can.
+ * `show` sends a command to the frontmost window, `openWindow` opens another window, `zoomBy` zooms every window,
+ * `updates()` returns the self-update ability where there is one, and `installCommand` links the `dispatch` command
+ * into the user's PATH where possible.
  */
 export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand?: () => unknown; show: (event: import('../server/events.js').ServerEvent) => void; openWindow: (options: { link?: string }) => import('electron').BrowserWindow; zoomBy: (by: number) => void; updates: () => import('../server/api/desktop.js').Abilities['updates'] }) {
   let keys = keymap({}, mac)
@@ -43,7 +44,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
       const click: Item['click'] = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded(key ?? ''))) || run()
       return { label, accelerator: accelerator(key), ...(!mac && { registerAccelerator: own }), click }
     }
-    // A window opened here, without one in front to ask: another main window, or one at Calendar, Tasks, People or Feeds.
+    // Opens a window directly, without asking a frontmost window: another main window, or one at Calendar, Tasks, People or Feeds.
     const opening: (label: string, id: string, link?: string) => Item = (label, id, link): Item => command(label, id, false, () => openWindow({ link }).focus())
     const newWindows = [
       opening(t('New Window'), 'window-new'),
@@ -54,7 +55,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
       opening(t('People in New Window'), 'window-people', 'dispatch://people'),
       opening(t('Feeds in New Window'), 'window-feeds', 'dispatch://feeds'),
     ]
-    // Electron names the standard items in English whatever the language, so in another they are named here.
+    // Electron labels the standard items in English regardless of language, so other languages label them here.
     const english = language() === 'en'
     const standard: (role: Item['role'], label: string, submenu?: Item[]) => Item = (role, label, submenu): Item => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
     const settings = [command(t('Settings…'), 'settings'), command(t('Appearance…'), 'appearance'), command(t('Signatures, Snippets and Templates…'), 'writing'), command(t('Send-as Addresses…'), 'identities')]
@@ -112,7 +113,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
           : [{ label: t('File'), submenu: [...file, ...settings, separator, standard('close', 'Close Window'), standard('quit', 'Quit {name}')] }]),
         standard('editMenu', 'Edit', [
           ...edit,
-          // Speaking is the Mac's.
+          // Speech is Mac-only.
           ...(mac ? [separator, { label: t('Speech'), submenu: [standard('startSpeaking', 'Start Speaking'), standard('stopSpeaking', 'Stop Speaking')] }] : []),
         ]),
         {
@@ -124,8 +125,8 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
             separator,
             command(t('Refresh'), 'refresh', true),
             separator,
-            // ⌘+ is ⇧⌘= where + is over =, so ⌘= zooms in too, unseen in the menu, as in Safari. Unseen, it still needs a
-            // label: Electron throws for an item without one, and Dispatch would never open.
+            // ⌘+ is ⇧⌘= where + shares the = key, so a hidden ⌘= item zooms in too, as in Safari. Even hidden it needs a
+            // label: Electron throws for an item without one and Dispatch would never open.
             { label: t('Actual Size'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
             { label: t('Zoom In'), accelerator: 'CmdOrCtrl+Plus', click: () => zoomBy(1) },
             { label: t('Zoom In'), accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
@@ -147,8 +148,8 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
             command(t('Show Original'), 'source'),
           ],
         },
-        // Its own items, in every language, with macOS's list of the windows below them. Off the Mac, Minimize has German of
-        // its own, as macOS's names the Dock.
+        // Dispatch's own items in every language; macOS appends its list of windows below them. Off the Mac, Minimize has
+        // its own German label, because macOS's wording refers to the Dock.
         {
           ...standard('windowMenu', 'Window'),
           submenu: mac
@@ -170,19 +171,17 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
   }
 
   return {
-    /** Sets the menu bar, again once the language Dispatch speaks changes. */
+    /** Builds the menu bar; call again when the language changes. */
     set,
-    /**
-     * Shows the keys Settings → Shortcuts changed, `changed` by shortcut.
-     */
+    /** Applies the keys changed in Settings → Shortcuts, `changed` by shortcut ID. */
     keys(changed: Record<string, string[]> | undefined) {
       keys = keymap(changed ?? {}, mac)
       set()
     },
     /**
-     * The menu takes only keys with ⌘ or ⌃ from `window`. macOS lights up a menu's title for each key that matches one of
+     * Makes the menu take only keys with ⌘ or ⌃ from `window`. macOS highlights a menu title for each key matching one of
      * its items, and a letter typed into a field reaches the menu after the page, so typing "hi" flashed View and Message.
-     * Off the Mac the menu takes only its own keys anyway, and needs Alt alone to show itself.
+     * Off the Mac the menu only takes its own keys anyway, and Alt alone shows it.
      */
     takeKeysFrom(window: import('electron').BrowserWindow) {
       if (mac) window.webContents.on('before-input-event', (event, input) => window.webContents.setIgnoreMenuShortcuts(!input.meta && !input.control))

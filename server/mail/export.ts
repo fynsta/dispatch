@@ -9,35 +9,34 @@ type MailAccount = import('./imap.ts').MailAccount
 type Folder = import('../api/mail.js').Folder
 type Source = { uid: number; source?: Buffer | false; internalDate?: Date | string | false; flags?: Set<string>; labels?: Set<string> }
 
-/** How mail is written: a folder of .eml files for each folder, or one .mbox file for each. */
+/** Output format: a directory of .eml files per folder, or one .mbox file per folder. */
 export type Format = 'eml' | 'mbox'
 
-/** Where the mail is read from: the account's folders, and a folder's messages as they came; `mail.folders` and `mail.sources`. */
+/** Where mail is read from: an account's folders and a folder's raw messages (`mail.folders`, `mail.sources`). */
 export type Reading = { folders: (account: MailAccount) => Promise<Folder[]>; sources: (account: MailAccount, path: string, options?: { labels?: boolean }) => AsyncIterable<Source> }
 
-// On Gmail the folders kept: every message is in All Mail, its labels are its other folders, and only Spam and Trash are apart.
+// Gmail folders that are exported: every message is in All Mail and labels are its other "folders"; only Spam and Trash are separate.
 const GMAIL_KEPT = ['all', 'spam', 'trash']
 
-/** A folder as the names of the folders above it and its own say, from the list's `parent`s: ['Archive', '2025']. */
+/** The safe names of a folder and its ancestors, outermost first, following `parent` links: ['Archive', '2025']. */
 export function folderNames(folder: Folder, all: Folder[]) {
   const byPath = new Map(all.map((f) => [f.path, f]))
   const chain = [folder]
-  // A server's list that has a folder in itself would go round for ever.
+  // A server listing a folder as its own ancestor would otherwise loop forever.
   for (let up = byPath.get(folder.parent ?? ''); up && !chain.includes(up); up = byPath.get(up.parent ?? '')) chain.unshift(up)
   return chain.map((f) => safeName(f.name, 'Folder'))
 }
 
 /**
- * Writes the mail of `account` into `into`, a folder for the account named after it, with a folder in it for each of its
- * folders, nested as they are: with `eml`, an .eml file for each message, named after its subject, with its date as the
- * file's; with `mbox`, one .mbox file for each folder, which other mail apps import. Messages are written as they are read,
- * so that a mailbox of gigabytes is never held at once. `onFolder` hears of each folder before it is read, `onMessages(n)` of
- * every message written, with how many so far in all, and `signal` stops it, with what was written staying. A folder that
- * can't be read is reported in `failed` and the rest go on. Feeds' folders are left out, as they are not mail, and the
- * folders other users share, as their mail is theirs.
+ * Writes the account's mail into a folder named after the account inside `into`, with nested folders mirroring the
+ * mailbox. `eml` writes one .eml file per message (named by subject, file date set to the message date); `mbox` writes
+ * one .mbox file per folder, importable by other mail apps. Messages stream to disk, so a mailbox of gigabytes is never
+ * held in memory. `onFolder` is called before each folder is read, `onMessages(n)` after each message with the running
+ * total, and `signal` stops the export (what is written stays). A folder that can't be read goes into `failed` and the
+ * rest continue. Feed folders (not mail) and folders shared by other users are skipped.
  *
- * Gmail's labels are folders, so each message would be written once for each it has. As Google Takeout does, a Gmail
- * account writes All Mail, Spam and Trash alone, each message once, with its labels in an X-Gmail-Labels header.
+ * Gmail labels appear as folders, which would duplicate each message once per label. Like Google Takeout, a Gmail
+ * account exports only All Mail, Spam and Trash, each message once, with labels in an X-Gmail-Labels header.
  */
 export async function exportMail(account: MailAccount, into: string, { format, reading, signal, onFolder = () => {}, onMessages = () => {} }: { format: Format; reading: Reading; signal?: AbortSignal; onFolder?: (path: string) => void; onMessages?: (total: number) => void }) {
   const result = { folders: 0, messages: 0, failed: [] as { folder: string; error: string }[] }
@@ -64,21 +63,18 @@ export async function exportMail(account: MailAccount, into: string, { format, r
   return result
 }
 
-/** Gmail's messages with their labels written in, as Takeout writes them. */
+/** Adds labels to Gmail messages in Takeout's X-Gmail-Labels format. */
 async function* labelled(messages: AsyncIterable<Source>, role: string | null) {
   for await (const m of messages) yield { ...m, source: m.source && withTakeoutLabels(m.source, takeoutLabels({ labels: m.labels, flags: m.flags, role })) }
 }
 
-/**
- * A new file at `path`, numbered where one is there, as two folders whose names a file system takes as one (Work and work
- * on a Mac's disk) would otherwise write over each other.
- */
+/** Creates a new file at `path`, numbering it if one exists: case-insensitive file systems treat folders "Work" and "work" as one, and they would overwrite each other. */
 async function newFile(path: string) {
   const ext = extname(path)
   const base = path.slice(0, path.length - ext.length)
   for (let n = 1; ; n++) {
     try {
-      // Numbered before the extension alone, as a folder named Projects.2025 has a dot of its own.
+      // The number goes before the extension only; a folder named Projects.2025 contains a dot that isn't one.
       return await open(n < 2 ? path : `${base} ${n}${ext}`, 'wx')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
@@ -86,7 +82,7 @@ async function newFile(path: string) {
   }
 }
 
-/** One .mbox file from `messages`, written as they come; a disk that refuses them fails the folder, not the server. */
+/** Streams `messages` into one .mbox file; a disk error fails this folder, not the server. */
 async function writeMbox(path: string, messages: AsyncIterable<Source>, signal: AbortSignal | undefined, written: () => void) {
   const out = (await newFile(path)).createWriteStream()
   let failed: Error | null = null
@@ -105,20 +101,20 @@ async function writeMbox(path: string, messages: AsyncIterable<Source>, signal: 
   if (failed) throw failed
 }
 
-/** A folder of .eml files from `messages`, numbered where their subjects are the same, as the Finder numbers copies. */
+/** Writes `messages` as .eml files in `folder`; files with the same subject get numbered names. */
 async function writeEmls(folder: string, messages: AsyncIterable<Source>, signal: AbortSignal | undefined, written: () => void) {
   await mkdir(folder, { recursive: true })
-  // The next number to try for each name, so a thousand mails of one subject don't each try the thousand before.
+  // Next number to try per name, so a thousand mails with one subject don't each retry all earlier numbers.
   const next = new Map<string, number>()
   for await (const m of messages) {
     if (signal?.aborted) break
     if (!m.source) continue
-    // The subject from the headers alone, which may be in another charset or encoded.
+    // Parse only the headers to get the subject, which may be MIME-encoded or in another charset.
     const end = m.source.indexOf('\r\n\r\n')
     const name = fileName((await simpleParser(end === -1 ? m.source : m.source.subarray(0, end + 4))).subject, 'eml')
     for (let n = next.get(name) ?? 1; ; n++) {
       try {
-        // 'wx' fails where the name is taken, so nothing is written over.
+        // 'wx' fails if the name exists, so nothing is overwritten.
         await writeFile(join(folder, numbered(name, n)), m.source, { flag: 'wx' })
         next.set(name, n + 1)
         if (m.internalDate) await utimes(join(folder, numbered(name, n)), new Date(m.internalDate), new Date(m.internalDate)).catch(() => {})

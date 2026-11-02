@@ -22,23 +22,21 @@ import { byFolder, misfit, withRest, writtenTo } from './shared.ts'
 export type Source = ReturnType<typeof sourceOf>
 export type Summary = import('../api/mail.js').Summary
 
-/**
- * Mail: folders, the mailbox’s own settings, lists, reading, and what is done to messages (flags, moves, labels, mute).
- */
+/** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
 export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }: import('./shared.ts').Context) {
-  // The folders of every source: each account's, with the color each has, in Gmail (or waiting to be) or as set in
-  // Dispatch, and the feeds' once one is followed (see sources.js).
+  // The folders of every source: each account's, with its color (set in Gmail, or pending there, or in Dispatch), and the
+  // feeds' once one is followed (sources.ts).
   app.get('/api/folders', async (req, res) => {
     res.json(
       await perAccount('folders', allSources(), async (source) => {
         const [folders, kept] = await Promise.all([source.folders(), source.kind === 'mail' ? mailbox.folderColors(source.account) : {}])
         const colors: Record<string, string> = { ...kept,...(source.kind === 'mail' && outbox.colors(source.id)) }
-        return { accountId: source.id, folders: folders.map((f) => (colors[f.path] ? { ...f, color: colors[f.path] } : f)) }
+        return { accountId: source.id, folders: folders.map((folder) => (colors[folder.path] ? { ...folder, color: colors[folder.path] } : folder)) }
       }),
     )
   })
 
-  // A Gmail label's color is set in Gmail behind the answer; another folder's is kept in Dispatch.
+  // A Gmail label's color is set in Gmail in the background; another folder's color is stored in Dispatch.
   app.post('/api/folders/color', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const color = mailbox.folderColor(req.body.color ?? null)
@@ -50,9 +48,9 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json({})
   })
 
-  // Folders of the user's own: made in a folder or at the top, renamed or moved into another, deleted with those in them,
-  // in the folder list at once, at the server behind (see outbox.js). Each answers with the folders' paths; what names folders by
-  // path, such as colors and filters, follows.
+  // The user's own folders: create (inside a folder or at the top), rename or move, delete with their subfolders. The
+  // folder list changes at once and the server follows in the background (outbox.ts). Each responds with the folder paths;
+  // whatever refers to folders by path (colors, filters) follows.
   app.post('/api/folders', async (req, res) => res.json({ path: await outbox.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
 
   app.post('/api/folders/rename', async (req, res) => {
@@ -62,7 +60,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json({ path, moved })
   })
 
-  // How many folders and messages deleting a folder, or clearing Trash, takes with it, which the UI asks before it does.
+  // How many folders and messages deleting a folder or clearing Trash would remove; the UI asks before doing it.
   app.get('/api/folders/size', async (req, res) => {
     const account = getAccount(req.query.account)
     const trash = await mail.folderFor(account, 'trash')
@@ -76,17 +74,17 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json({ deleted })
   })
 
-  // Clear Trash: deletes everything in an account's Trash for good, and nothing in any other folder.
+  // Clear Trash: permanently deletes everything in an account's Trash, and nothing in any other folder.
   app.post('/api/folders/empty', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const trash = await mail.folderFor(account, 'trash')
     if (!trash || trash !== req.body.path) throw Object.assign(new Error(t('Only Trash can be cleared.')), { status: 400 })
-    // At the server after what waits before it, as every action is: a message on its way out of Trash, or brought back
-    // by undoing its delete, has left it by then.
+    // Like every action it runs at the server after the pending ones, so a message moved out of Trash, or restored by
+    // undoing its delete, has already left it.
     res.json({ deleted: outbox.empty(account, trash) })
   })
 
-  // The account's auto-reply, kept with its mail (see mailbox.js), or null where its host takes none.
+  // The account's auto-reply, stored with its mail (mailbox.ts), or null when its host supports none.
   app.get('/api/autoreply', async (req, res) => res.json(await mailbox.autoReply(getAccount(req.query.account))))
 
   app.put('/api/autoreply', async (req, res) => {
@@ -94,7 +92,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json(await mailbox.setAutoReply(getAccount(accountId), value))
   })
 
-  // The account's filters, kept with its mail where its host can, else by Dispatch; each change answers with them all.
+  // The account's filters, stored with its mail where the host supports it, else by Dispatch; each change returns them all.
   app.get('/api/filters', async (req, res) => res.json(await mailbox.filters(getAccount(req.query.account))))
 
   app.post('/api/filters', async (req, res) => res.json(await mailbox.saveFilter(getAccount(req.body.accountId), req.body.rule)))
@@ -103,30 +101,30 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
 
   app.delete('/api/filters/:id', async (req, res) => res.json(await mailbox.deleteFilter(getAccount(req.body.account), req.params.id)))
 
-  // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
-  // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
-  // copy too, a page at a time as a folder does, with `deeper` when the server may find more, in mail older than the plain
-  // text kept, which `deep` asks it for.
-  // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
-  // account without one is left out. With an account and `role`, that account's folder with the role. Starred, where an
-  // account has no folder for it, is its starred mail wherever it is, found as `is:starred` finds it; Gmail's Done is its
-  // mail out of the inbox, found as `in:done` finds it; Snoozed, before the first snooze makes it, is empty.
+  // A view is a source's folder, or, with no folder, the inbox of one source or of all accounts. A folder whose copy is
+  // complete is answered from the copy (and synced); its cursor is then `cache:` plus the number loaded. A search is also
+  // answered from the copy, a page at a time like a folder, with `deeper` set when the server may find more in mail older
+  // than the retained plain text, which `deep` requests.
+  // Without an account: every account's inbox, or with `role` each account's folder with that role (e.g. Sent), skipping
+  // accounts without one. With an account and `role`: that account's folder with the role. Starred, where an account has
+  // no such folder, is its starred mail anywhere (`is:starred`); Gmail's Done is its mail outside the inbox (`in:done`);
+  // Snoozed is empty until the first snooze creates it.
   app.get('/api/messages', async (req, res) => {
     const { q, deep } = req.query
-    // Oldest first, the list starts at a folder's oldest and pages forward in time.
+    // With order=oldest the list starts at a folder's oldest message and pages forward in time.
     const oldest = req.query.order === 'oldest'
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
     const { all, pathOf, splitOf, queryOf } = await viewOf(req.query)
-    const sources = all.filter((s) => !cursor || cursor[s.id])
+    const sources = all.filter((source) => !cursor || cursor[source.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const asked = queryOf(source)
       if (asked) return { accountId: source.id, next: null, ...(await source.search(pathOf(source), await withTaskMail(asked), Boolean(deep), cursor?.[source.id])) }
       return { accountId: source.id, ...(await source.page(pathOf(source), cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
-    // How many come after this page, where every account could say.
+    // How many come after this page, when every account can say.
     const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
-    // What the user snoozed for themselves alone, in mail others read too, stays out until it wakes; a search finds it.
+    // Mail the user snoozed only for themselves (in mail others read too) stays out until it wakes; a search finds it.
     const snoozedHere = q ? () => false : schedule.snoozedHere()
     res.json({
       messages: results.flatMap((r) => r.messages ?? []).filter((m) => !snoozedHere(m)).sort(oldest ? (a, b) => newest(b, a) : newest),
@@ -137,8 +135,8 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     })
   })
 
-  // Every message a view or a search has, not a page of it, for acting on all of them: what a search finds in the copy
-  // and on the servers both, up to EVERY an account, newest first; `more` where an account has more than that.
+  // Every message of a view or search, not just a page, for acting on all of them: a search covers the copy and the
+  // servers, up to EVERY per account, newest first; `more` is set where an account has more.
   app.get('/api/every', async (req, res) => {
     const { q } = req.query
     const { all, pathOf, splitOf, queryOf } = await viewOf(req.query)
@@ -160,7 +158,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
       } while (at != null && messages.length < EVERY)
       return { messages: messages.slice(0, EVERY), more: at != null }
     })
-    // What the user snoozed for themselves alone stays out, as in the list, so that picking all does not take it for everyone.
+    // Locally snoozed mail stays out, as in the list, so selecting all doesn't act on it for everyone.
     const snoozedHere = q ? () => false : schedule.snoozedHere()
     res.json({
       messages: results.flatMap((r) => r.messages ?? []).filter((m) => !snoozedHere(m)).sort(newest),
@@ -170,51 +168,51 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   })
 
   /**
-   * The sources a view lists, from `account`, `folder`, `role` and `split` as the UI asks for them, with each one's folder
-   * and split. Without an account, every account's inbox, or with `role` each account's folder with that role, such as
-   * Sent; an account without one is left out.
+   * The sources a view lists, from the UI's `account`, `folder`, `role` and `split`, with each one's folder and split.
+   * Without an account: every account's inbox, or with `role` each account's folder with that role (e.g. Sent), skipping
+   * accounts without one.
    */
   async function viewOf({ account, folder, role, split, q }: import('../api/mail.js').View) {
-    // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
+    // An inbox (one account's or all) lists what its splits leave, or with `split` that split's mail (splits.ts).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
     const searches = inbox ? await withSplitMail(settings().searches) : []
     const splitOf = (source: Source) => (inbox ? inboxOf(searches, source.id, split, 'account' in source ? identities.addressesOf(source.account) : []) : null)
-    // With `role`, each account's folder with the role, or the search that stands for it (roleView).
+    // With `role`: each account's folder with that role, or the search standing in for it (roleView).
     const byRole = role && !folder && account !== FEEDS
     const accounts = !account ? listAccounts() : byRole ? [getAccount(account)] : []
-    const views = new Map(byRole ? await Promise.all(accounts.map(async (a) => [a.id, await roleView(a, role)] as const)) : [])
-    const all = account && !byRole ? [sourceOf(account)] : accounts.filter((a) => !byRole || views.get(a.id)).map((a) => sourceOf(a.id))
+    const views = new Map(byRole ? await Promise.all(accounts.map(async (candidate) => [candidate.id, await roleView(candidate, role)] as const)) : [])
+    const all = account && !byRole ? [sourceOf(account)] : accounts.filter((candidate) => !byRole || views.get(candidate.id)).map((candidate) => sourceOf(candidate.id))
     const pathOf = (source: Source) => folder ?? views.get(source.id)?.path ?? 'INBOX'
     const queryOf = (source: Source) => [q, views.get(source.id)?.query].filter(Boolean).join(' ') || undefined
     return { all, pathOf, splitOf, queryOf }
   }
 
-  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is; with `whole`, a feed's
-  // item waits for its article (see feeds.message).
+  // With `peek`, the reader prefetches a message without opening it and marks it read itself when it is opened; with
+  // `whole`, a feed item waits for its full article (feeds.message).
   app.get('/api/message', async (req, res) => {
     const { account, folder, uid, peek, whole } = req.query
-    // Whom the user has written to tells mail that may not be from whom it says; see phishing.js.
+    // `writtenTo` helps flag mail that may not be from whom it claims (phishing.ts).
     res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', whole: whole === '1', writtenTo }))
     if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
   })
 
-  // The folder a message's link opens it in, in `account` if given, else the first account that has it.
+  // The folder a message's link opens in: in `account` if given, else the first account that has it.
   app.get('/api/where', (req, res) => {
     const { messageId, account } = req.query
     const found = (account ? [account] : cache.accountsWith(messageId)).map((accountId) => ({ accountId, at: cache.whereIs(accountId, messageId) })).find((w) => w.at)
     res.json(found?.at ? { accountId: found.accountId, ...found.at } : null)
   })
 
-  // What a message books, asked again once the calendars have changed, as Gmail puts its bookings there after it comes.
+  // What a message books; requested again once the calendars change, since Gmail adds its bookings after the mail arrives.
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
     const message = await sourceOf(account).message(folder, uid, { peek: true, writtenTo })
     res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as import('../api/mail.js').Booked))
   })
 
-  // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address
-  // the message was written to; either way it is marked $MDNSent, and noted here, so it isn't asked again. `automatically`
-  // when the setting sent it, not the user.
+  // Answers a message's read-receipt request: with `send`, the receipt goes to the requested address from the user's
+  // address the message was sent to; either way the message is flagged $MDNSent and noted here so it isn't asked again.
+  // `automatically` means the setting sent it, not the user.
   app.post('/api/receipt', async (req, res) => {
     const { accountId, folder, uid, send, automatically = false } = req.body
     const account = getAccount(accountId)
@@ -226,7 +224,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
       const to = [parsed.to, parsed.cc].flat().flatMap((a) => a?.value ?? []).find((p) => own.has(p.address?.toLowerCase() ?? ''))?.address?.toLowerCase()
       const from = await identities.sender(account, to).catch(() => ({ name: account.name, address: account.email }))
       const raw = await receiptFor(parsed, from, { automatically })
-      // Not kept in Sent, as other mail apps don't; Gmail and Microsoft keep it there themselves.
+      // Not saved to Sent, like other mail apps; Gmail and Microsoft save it there themselves.
       await smtp.deliver(account, raw, { from: from.address, recipients: [asked.address], inReplyTo: parsed.messageId, toSent: false })
     }
     if (parsed.messageId) saveReceipt(parsed.messageId, send ? 'sent' : 'refused')
@@ -235,13 +233,13 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json({ sent: Boolean(send) })
   })
 
-  // How many messages each of the list's conversations has, its answers in Sent or All Mail and the like too, drafts aside,
-  // by the key each was asked with; where the copy on this Mac doesn't have all of where they are, it isn't said.
+  // The message count of each listed conversation (including replies in Sent or All Mail, excluding drafts), keyed as asked.
+  // Omitted when the local copy doesn't hold every folder the conversation spans.
   app.post('/api/sizes', async (req, res) => {
     const sizes: Record<string, number> = {}
     const where: Map<string, string[]> = new Map()
     for (const { key, accountId, folder, threadId, ids } of req.body.conversations ?? []) {
-      if (accountId === FEEDS || !cache.isOpen() || !listAccounts().some((a) => a.id === accountId)) continue
+      if (accountId === FEEDS || !cache.isOpen() || !listAccounts().some((candidate) => candidate.id === accountId)) continue
       const account = getAccount(accountId)
       const at = `${accountId}\n${folder}`
       if (!where.has(at)) where.set(at, await mail.conversationFolders(account, folder).catch(() => []))
@@ -252,13 +250,13 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     res.json({ sizes })
   })
 
-  // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
+  // A conversation, found from the Message-IDs its loaded messages have and reference, or its thread ID.
   app.post('/api/conversation', async (req, res) => {
     const { accountId, folder, threadId, ids } = req.body
     res.json(await sourceOf(accountId).conversation(folder, { threadId, ids: ids ?? [] }))
   })
 
-  // Unsubscribes from the list a message came through; see unsubscribe.js for how.
+  // Unsubscribes from the list a message came through (unsubscribe.ts).
   app.post('/api/unsubscribe', async (req, res) => {
     const { accountId, folder, uid } = req.body
     const account = getAccount(accountId)
@@ -270,24 +268,24 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
     if (req.body.flag === 'seen' && req.body.value) withdrawRead(req.body.items)
     res.json({})
   })
-  // With `conversations`, { items, ids, threadId } each, the messages of those the list has not loaded go too.
+  // With `conversations` ({ items, ids, threadId } each), their messages the list hasn't loaded move too.
   app.post('/api/move', async (req, res) => res.json({ undo: await move([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
 
-  // Adds Gmail labels to conversations, { threadId, ids, subject } each, and takes others off, by their folders' paths.
+  // Adds and removes Gmail labels (given as folder paths) on conversations ({ threadId, ids, subject } each).
   app.post('/api/labels', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const conversations = (req.body.conversations ?? []).map(({ threadId = null, ids = [] }) => ({ threadId, ids }))
     const change = { add: req.body.add ?? [], remove: req.body.remove ?? [] }
-    await outbox.label(account, conversations, change, (req.body.conversations ?? []).map((c) => c.subject ?? ''))
-    // The folders of the labels added have the conversations now, which their copies get by syncing.
+    await outbox.label(account, conversations, change, (req.body.conversations ?? []).map((conversation) => conversation.subject ?? ''))
+    // The added labels' folders now contain the conversations; their copies pick that up by syncing.
     for (const path of change.add) if (cache.folder(account.id, path)) sync.soon(account, path)
     res.json({})
   })
 
   app.get('/api/muted', (req, res) => res.json(mute.list()))
 
-  // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move. With
-  // `list`, { accountId, id, name }, mutes the list they came through.
+  // Mutes conversations ({ items, ids, threadId, subject } each), which marks them done; the response is like /api/move's.
+  // With `list` ({ accountId, id, name }), also mutes the mailing list they came through.
   app.post('/api/mute', async (req, res) => {
     if (!Array.isArray(req.body.threads)) throw misfit()
     res.json({ undo: await mute.mute(await withRest(req.body.threads), req.body.list) })
@@ -299,8 +297,8 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   })
 }
 
-/** The most messages of an account that acting on everything a view or search has takes (/api/every). */
+/** The most messages per account that /api/every takes. */
 const EVERY = 10000
 
-/** Newest first, by when a message came or woke from snoozing. */
+/** Comparator: newest first, by arrival or snooze wake-up time. */
 const newest = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid

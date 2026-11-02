@@ -6,28 +6,28 @@ import { staysIn } from './hotels.ts'
 import type { Hotel } from './hotels.ts'
 
 /*
- * What became of the stays a message books, as mail of the same booking that came after says: that it is cancelled
- * (`change`). The card still shows what its message says, with the mail that cancelled it. What each message says is kept
- * with the copy of mail (cacheBookings.ts); mail that gives the same booking's number is read from the copy the first time
- * it is asked for.
+ * Tracks what became of the stays a message books, based on later mail about the same booking: currently only that
+ * it was cancelled (`change`). The card still shows what its own message says, plus the mail that cancelled it. What each
+ * message says about stays is stored in the mail cache (cacheBookings.ts); mail carrying the same booking number is read
+ * from the cache the first time it is needed.
  *
- * A stay in other mail is the same where both give the booking's number and it is the same, whoever sent it, as the hotel
- * may write of a booking made through Booking.com; else where it comes from the same sender's domain, for the same hotel on
- * the same day in.
+ * Two stays in different mails are the same booking when both give the same booking number, whoever sent them (a hotel
+ * may write about a Booking.com booking); otherwise when they come from the same sender domain for the same hotel and
+ * check-in day.
  */
 
-/** The message whose stays these are, with the address it is from and when it was sent. */
+/** The sender address and send time of the message whose stays are being checked. */
 type Mine = { address?: string; sent: string }
 
-/** What a message says of stays, as cacheBookings.ts keeps it, from those hotelsIn reads: those it books and cancels. */
+/** What a message says of stays, as cacheBookings.ts stores it: the booked and the cancelled ones as read by hotelsIn. */
 const saidOf = (stays: Hotel[]): SaidOfStays => ({ booked: stays.filter((s) => !s.cancelled).map(bare), cancelled: stays.filter((s) => s.cancelled).map(bare) })
 
-/** A stay as a message says it, without what is worked out for its card. */
+/** A stay as the message states it, without the fields derived for its card. */
 const bare = ({ event, change, cancelled, ...stay }: Hotel): Hotel => stay
 
 /**
- * `stays`, those the message `mail` books or cancels ({ messageId, sent, address }), each it books with what became of it
- * since, where later mail of the same booking cancels it; keeping what it says.
+ * Stores what the message `mail` ({ messageId, sent, address }) says about `stays`, and returns them with each booked
+ * stay's `change` set when later mail about the same booking cancels it.
  */
 export function withStayChanges(accountId: string, mail: { messageId?: string | null; sent?: Date | string | null; address?: string }, stays: Hotel[]): Hotel[] {
   keepStays(accountId, mail.messageId, mail.sent, saidOf(stays))
@@ -39,9 +39,8 @@ export function withStayChanges(accountId: string, mail: { messageId?: string | 
 }
 
 /**
- * `stays`, those `mail` books, each with what the other mail of its booking that came after says (`others`, oldest first,
- * as staysBesides gives them): `change`, `{ mail, cancelled }`, `mail` the last that cancelled it, where none booked it
- * again since.
+ * Sets `change` ({ mail, cancelled }) on each booked stay when later mail from `others` (oldest first, as staysBesides
+ * returns them) cancels it: `mail` is the last cancelling mail, unless a later mail booked it again.
  */
 export function stayChangesFor(stays: Hotel[], mail: Mine, others: Besides<SaidOfStays>[]): Hotel[] {
   return stays.map((stay) => {
@@ -55,7 +54,7 @@ export function stayChangesFor(stays: Hotel[], mail: Mine, others: Besides<SaidO
   })
 }
 
-/** Whether `other`, a stay the mail `from` says, is `stay`, which `mail` books. */
+/** Whether `other` (a stay stated by the mail `from`) is the same booking as `stay` (booked by `mail`). */
 function sameStay(stay: Hotel, other: Hotel, mail: Mine, from: Mine) {
   if (stay.reference && other.reference) return stay.reference === other.reference
   return related(domainOf(mail.address), domainOf(from.address)) && stay.checkIn.slice(0, 10) === other.checkIn.slice(0, 10) && sameName(stay.name, other.name)

@@ -4,11 +4,10 @@ import type { Keymap } from '../../../server/keys.ts'
 import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 
-/** A line of the sheet: the shortcuts it shows the keys of, by ID (see keys.ts), or keys that never change, and what they do. */
-// In English, as are the few keys written out; `t` gives them in the language shown.
+// A line of the sheet: [shortcut IDs from keys.ts, or fixed keys written out, label]. Texts are English; `t` translates.
 type Line = [string[] | string, string]
 
-/** A group of the sheet: its title, its lines, and whether its keys are words typed into search rather than keys. */
+/** [title, lines, 'typed' when the "keys" are search words typed into the search field rather than keys]. */
 export const GROUPS: [string, Line[], 'typed'?][] = [
   [
     phrase('Move around'),
@@ -200,15 +199,15 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   ],
 ]
 
-/** "G I" as the sheet says it: "G then I", its modifiers as the system says them. */
+/** Spoken form of a key sequence: "G I" becomes "G then I", with modifiers named as the system names them. */
 export const spoken = (key: string) => {
   const [first, second] = shown(key).split(' ')
   return second ? t('{first} then {second}', { first, second }) : first
 }
 
 /**
- * The keys a line shows, as the keys to press in turn for each way of doing it, or none when none of its shortcuts has
- * a key. Several shortcuts show their first keys, as "J / K"; one alone shows all of its own, as "# or ⌘⌫".
+ * Key presses for a line, one list per alternative way (empty when no shortcut has a key). Several IDs show their first
+ * keys joined by "/" ("J / K"); a single ID shows all its keys joined by "or" ("# or ⌘⌫").
  */
 function keysOf(keymap: Keymap, ids: string[]): { ways: string[][]; between: string } {
   const steps = (key: string) => shown(key).split(' ')
@@ -222,7 +221,7 @@ function keysOf(keymap: Keymap, ids: string[]): { ways: string[][]; between: str
   }
 }
 
-/** Each key as a key cap: "/" or "or" between the ways of doing it, "then" between the keys of a sequence. */
+/** Renders keys as key caps, `between` the alternatives and "then" between the keys of a sequence. */
 function Caps({ ways, between }: { ways: string[][]; between: string }) {
   return (
     <span className="caps">
@@ -241,7 +240,7 @@ function Caps({ ways, between }: { ways: string[][]; between: string }) {
   )
 }
 
-/** Every key, as it is now; ⌘, and Shortcuts in Settings change them. */
+/** Cheat sheet of the current keys (customizable in Settings → Shortcuts). */
 export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
   return (

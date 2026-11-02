@@ -2,10 +2,7 @@ import { block, components, first } from './ical.ts'
 import { data, list } from './copy.ts'
 import { SUBSCRIPTION } from './sources.ts'
 
-/**
- * One calendar as a single .ics file: every event and task its resources hold, as the server gave them, with each time
- * zone they use once. `resources` are the iCalendar texts, one per event.
- */
+/** Merges a calendar's `resources` (one iCalendar text per event) into one .ics file, with each VTIMEZONE once. */
 export function icsOf(resources: string[]) {
   const zones = new Map<string, string>()
   const parts: string[] = []
@@ -20,10 +17,7 @@ export function icsOf(resources: string[]) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Export//EN', ...zones.values(), ...parts, 'END:VCALENDAR', ''].join('\r\n')
 }
 
-/**
- * The calendars of the user's accounts, each { name, ics }, from the copy of them: the ones that hold events. Subscriptions
- * are other people's calendars, and the Birthdays calendar is made from the contacts, so neither is one.
- */
+/** The local copy's non-empty calendars as { name, ics }. Subscriptions and the generated Birthdays calendar are skipped. */
 export function calendarFiles() {
   const resources = data().prepare('SELECT ics FROM resources WHERE calendar = ?')
   return list()

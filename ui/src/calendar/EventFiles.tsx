@@ -5,7 +5,7 @@ import { carriesFiles, read } from '../compose/Composer'
 import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 
-/** The files an event links to, each opening where it is kept; in the editor (`onRemove`), each taken away with ×. */
+/** Links to an event's files; in the editor (`onRemove`) each has a × to remove it. */
 export function FileLinks({ files, onRemove }: { files: EventFile[]; onRemove?: (file: EventFile) => void }) {
   return (
     <ul className="event-files">
@@ -25,17 +25,14 @@ export function FileLinks({ files, onRemove }: { files: EventFile[]; onRemove?: 
   )
 }
 
-/**
- * The editor's files: those the event links to, and files from this Mac, added with Add or dropped on the editor, put in
- * the account's Drive or OneDrive for the event to link to. `uploading` says while they go.
- */
+/** The editor's file state: linked files plus local files added or dropped, uploaded to the account's Drive or OneDrive and linked. `uploading` is true meanwhile. */
 export function useEventFiles(account: Account | undefined, files: EventFile[], onChange: (files: EventFile[]) => void) {
   const [uploading, setUploading] = useState<string[]>([])
   const [failed, setFailed] = useState<{ error: string; access: boolean; files: File[] } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const can = account?.kind === 'google' || account?.kind === 'microsoft'
   const cloud = account?.kind === 'microsoft' ? 'OneDrive' : 'Drive'
-  // The list as it is after each file added, as several come one after the other.
+  // Current list, so files uploaded one after another append to each other's result.
   const latest = useRef(files)
   latest.current = files
 
@@ -100,6 +97,6 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
       )}
     </div>
   )
-  // A calendar with no Drive or OneDrive to put files in shows those it links to, and no way to add more.
+  // Without Drive or OneDrive, show the linked files but offer no way to add more.
   return { field, drop, shown: can || files.length > 0, uploading: uploading.length > 0 }
 }

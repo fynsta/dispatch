@@ -1,49 +1,49 @@
-// AI's routes (server/routes/ai.js): the provider, Ask, summaries, translating and writing.
+// AI's routes (server/routes/ai.ts): the provider, Ask, summaries, translating and writing.
 import type { Occurrence } from './calendar.js'
 import type { Summary } from './mail.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
 /**
- * Settings → AI: the provider and model, `url` for another server, `style` (how the user writes), the account IDs `left` out,
- * the key's last four characters, whether it can be asked, and the tokens of this month.
+ * Settings → AI: provider and model, `url` for another server, `style` (how the user writes), the account IDs `left`
+ * out, the key's last four characters, whether AI is ready to use, and this month's token usage.
  */
 export type AiState = {
   on: boolean
   provider: AiProvider | null
   model: string | null
-  /** A cheaper model for summaries and search, else `model` does them. */
+  /** A cheaper model for summaries and search; when unset, `model` does them. */
   quick: string | null
   url: string | null
   style: string
   left: string[]
   key: string | null
   ready: boolean
-  /** The model each of `model` and `quick` stands for now, where it is a family such as "Opus"; null where it is an ID. */
+  /** The model ID that `model` and `quick` currently resolve to when they name a family such as "Opus"; null when it is already an ID. */
   resolved: { model: string | null; quick: string | null }
   /**
-   * The month's use, in tokens and at list prices in dollars, in all and by model (null for use counted before models
-   * were); `cost` is null for a model whose price isn't known, and `priced` says whether every model's is.
+   * This month's use in tokens and, at list prices, dollars: in total and per model (null model for use counted before
+   * models were tracked). `cost` is null for a model whose price is unknown; `priced` says whether every model's is known.
    */
   usage: { input: number; output: number; cost: number; priced: boolean; models: { model: string | null; input: number; output: number; cost: number | null }[] }
 }
-/** What Settings → AI can be given: its fields, and `key`, the provider's key, or empty to remove it. */
+/** The changes Settings → AI can send: its fields, and `key` (the provider's key, or empty to remove it). */
 export type AiChanges = Partial<Pick<AiState, 'on' | 'provider' | 'model' | 'quick' | 'url' | 'style' | 'left'>> & { key?: string }
-/** What the provider lists: its models, their names, and the families that stand for one, with what each stands for now. */
+/** What the provider offers: its models with display names, and the model families with the model each currently resolves to. */
 export type AiCatalog = { models: string[]; names: Record<string, string>; families: { name: string; id: string }[]; resolved: AiState['resolved'] }
-/** What Ask your mail answered from: a message, or an event in the calendar, with the search that found it. */
+/** A source of an Ask answer: a message or a calendar event, with the search that found it. */
 export type Found = { summary: Summary; query: string } | { event: Occurrence; query: string }
-/** A line of what the AI routes stream: text as the model writes it, or what else they say, such as Ask's sources. */
+/** One streamed line from the AI routes: model text, or other parts such as Ask's sources. */
 export type StreamPart = { text?: string; error?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: Found[] }
-/** A task the AI suggests from a conversation: what to do, and when it is due, a day or an instant, or null. */
+/** A task the AI suggests from a conversation: its title and due day or instant (null for none). */
 export type TaskSuggestion = { title: string; due: string | null }
 
 /** A conversation for AI to read: its messages and subject. */
 export type Conversation = { items: Summary[]; subject?: string }
 /**
- * What Write with AI is given: the draft's account, identity, recipients and subject; what a reply or forward quotes, as
- * HTML (`quote`) or as text (`original`); the instruction; the draft's own text and the part `selected`; with `tidy`,
- * what was dictated, to tidy up, with the `names` of the people in the conversation.
+ * Input for Write with AI: the draft's account, sender identity, recipients and subject; what a reply or forward quotes
+ * as HTML (`quote`) or text (`original`); the instruction; the draft's text and the `selected` part; with `tidy`, the
+ * text is dictation to clean up, with the `names` of the people in the conversation.
  */
 export type WriteRequest = {
   accountId: string
@@ -54,7 +54,7 @@ export type WriteRequest = {
   quote?: string
   original?: string
   replying?: boolean
-  /** The Message-ID of the mail a reply answers or a forward passes on. */
+  /** The Message-ID of the mail being replied to or forwarded. */
   inReplyTo?: string
   forwarding?: string
   instruction?: string
@@ -63,22 +63,22 @@ export type WriteRequest = {
   text?: string
   selected?: string
 }
-/** A summary of a conversation, or with `question` an answer about it, after the questions asked `before`. */
+/** Summarize a conversation, or with `question` answer a question about it, given the earlier exchange in `before`. */
 export type SummaryRequest = Conversation & { question?: string; before?: { question: string; answer: string }[] }
-/** A message to translate into `language`, a tag such as 'de'. */
+/** A message to translate into `language` (a tag such as 'de'). */
 export type TranslateRequest = { item: Summary; subject?: string; language?: string }
 export type AskRequest = { question: string }
 
 export type Routes = {
   'PUT /api/ai': { body: AiChanges; answer: AiState }
   'POST /api/ai/check': { answer: AiCatalog }
-  // The AI routes that write as the model does answer with lines, read by apiStream.
+  // The routes that stream the model's output answer with JSON lines, read by apiStream.
   'POST /api/ai/write': { body: WriteRequest; answer: Elsewhere; lines: StreamPart }
   'POST /api/ai/summary': { body: SummaryRequest; answer: Elsewhere; lines: StreamPart }
   'POST /api/ai/translate': { body: TranslateRequest; answer: Elsewhere; lines: StreamPart }
   'POST /api/ai/tasks': { body: Conversation; answer: { suggestions: TaskSuggestion[] } }
   'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere; lines: StreamPart }
-  // Search as you'd say it: the search, and whether the model or the words on this Mac made it.
+  // Search in plain words: the resulting query, and whether the model (`ai`) or the local word reader (`words`) made it.
   'POST /api/ai/query': { body: { text: string }; answer: { query: string; by: 'ai' | 'words' } }
 }
 export type App = AppOf<Routes>

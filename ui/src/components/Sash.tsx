@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { phrase, t } from '../i18n'
 
-/** Its name, by what it sizes, as a whole sentence for each language to say its own way. */
+/** Aria labels by `label`, as whole phrases so each language can word them freely. */
 const NAMES: Record<string, string> = {
   sidebar: phrase('Resize the sidebar'),
   list: phrase('Resize the list'),
@@ -12,27 +12,27 @@ const NAMES: Record<string, string> = {
 }
 
 type Props = {
-  /** What it sizes, for its label: "sidebar", "list"… */
+  /** What it sizes, used for its aria label: "sidebar", "list"… */
   label: string
-  /** Across: the panel's width, between it and the panel beside; down: the height of the panel above. */
+  /** Horizontal sash that sizes a panel's height; otherwise vertical, sizing its width. */
   down?: boolean
-  /** Which neighbour it sizes: the one before it (on its left or above), or the one after (on its right). */
+  /** Which neighbour it sizes: the one before it (left or above) or after it (right or below). */
   sizes: 'before' | 'after'
   min: number
   max: number
-  /** Dragged smaller than `below`, the panel snaps to `to` instead, as the sidebar does to its icons; the first that
-   * applies, narrowest first. A `to` of 0 hides it, until it is dragged back out or let go there. */
+  /** Dragging below `below` snaps the panel to `to` (e.g. the sidebar to its icons); the first match wins, so list
+   * narrowest first. A `to` of 0 hides the panel until it is dragged back out. */
   snap?: { below: number; to: number }[]
-  /** The size as it is dragged, and null to go back to the standard one, on a double-click. */
+  /** Called with the size while dragging, and with null on double-click to restore the standard size. */
   onSize: (size: number | null) => void
-  /** The drag let go, with the size it ended at, to keep. */
+  /** Called when the drag ends, with the final size to keep. */
   onDone: (size: number | null) => void
 }
 
 /**
- * The edge between two panels, which drags the size of one of them; a double-click gives it its standard size again. It
- * shows in the accent color under the pointer and all the while it is dragged, wherever the pointer goes; let go, it
- * stays plain until the pointer has left it, as the edge has moved under the pointer.
+ * Draggable edge between two panels that resizes one of them; double-click restores the standard size. Drawn in the
+ * accent color on hover and throughout a drag; after a drag it stays plain until the pointer leaves, because the edge
+ * has moved under the pointer.
  */
 export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Props) {
   const drag = useRef<{ from: number; size: number; now: number } | null>(null)
@@ -40,7 +40,7 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
   const done = useRef(onDone)
   done.current = onDone
-  // Gone while dragged, it lets go there, rather than leave the pointer in its shape and the size half dragged.
+  // If unmounted mid-drag, finish the drag so the drag cursor and half-applied size don't linger.
   useEffect(
     () => () => {
       const d = drag.current

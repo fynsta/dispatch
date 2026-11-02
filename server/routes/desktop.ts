@@ -11,23 +11,21 @@ import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../report.ts'
 
-/**
- * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.
- */
+/** Routes for the desktop app around the server: windows, system integration (Handoff, Spotlight, login item) and the Shortcuts actions. */
 export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: import('./shared.ts').Context) {
-  // Drafts in windows of their own, by the ID each window has, while it is open: the window reads its draft here, and
-  // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
+  // Draft windows by ID while open: the window reads its draft here and hands what it sends to the main window, which
+  // sends it through its own composer, including the undo delay.
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
     if (!desktop?.windows) return res.status(404).json({ error: t('Drafts open in windows of their own only in the app.') })
     const id = randomUUID()
-    // With the ID it is kept by, by which what it leaves to do as it closes is done here.
+    // `kept` identifies the local copy of the draft, so closing the window can finish it here.
     windows.set(id, { draft: { ...req.body.draft, kept: req.body.draft?.kept ?? randomUUID() }, error: req.body.error })
     desktop.windows.open(id)
     res.json({ id })
   })
-  // Another main window, going where the dispatch: link `link` says: a conversation, a folder, the calendar, Tasks, People;
-  // there it shows that alone. Without a link, the whole app.
+  // Opens another main window that goes to the dispatch: link `link` (a conversation, folder, calendar, Tasks or People)
+  // and shows only that. Without a link, it shows the whole app.
   app.post('/api/windows/main', (req, res) => {
     if (!desktop?.windows?.view) return res.status(404).json({ error: t('New windows open only in the app.') })
     const id = randomUUID()
@@ -41,7 +39,7 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     if (!opened) return res.status(404).json({ error: t('This draft is no longer open here.') })
     res.json(opened)
   })
-  // Closed, with the draft kept in Drafts, sent, or to be sent at `at`.
+  // The window closed: the draft was saved to Drafts (no `draft`), or is to be sent now or at `at`.
   app.post('/api/windows/:id/close', (req, res) => {
     windows.delete(req.params.id)
     desktop?.windows?.close(req.params.id)
@@ -55,18 +53,18 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
-  // The menu bar's popover: the Dock's count as last made, and the newest unread conversations of the inboxes it counts.
+  // The menu bar popover: the last Dock count and the newest unread conversations in the inboxes it counts.
   app.get('/api/menubar', async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 5, 1), 20)
-    const quiet = new Set(quietAccounts().map((a) => a.id))
-    const accounts = listAccounts().filter((a) => !quiet.has(a.id))
+    const quiet = new Set(quietAccounts().map((account) => account.id))
+    const accounts = listAccounts().filter((account) => !quiet.has(account.id))
     const [counts, results] = await Promise.all([
       lastUnread(),
       perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread', false)).messages })),
     ])
-    res.json({ unread: counts.total, mail: latestUnread(results.filter((r) => r.messages), limit, listAccounts().length > 1) })
+    res.json({ unread: counts.total, mail: latestUnread(results.filter((result) => result.messages), limit, listAccounts().length > 1) })
   })
-  // Shown in the window, or answered as a notification's reply is: the window writes it and sends it with Undo's seconds.
+  // Opens the message in the window, or handles a reply like a notification's: the window writes and sends it, with the undo delay.
   app.post('/api/menubar', (req, res) => {
     const { action, mail: item, text } = req.body
     desktop?.windows?.main?.()
@@ -75,9 +73,9 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     res.json({})
   })
 
-  // What Shortcuts' actions read (shortcuts.ts): the accounts, how many are unread, as the Dock counts them or of one
-  // account, and the newest messages a search finds, in all the accounts or one. An account is named by its address, name
-  // or label, as in dispatch: links.
+  // Read-only data for the Shortcuts actions (shortcuts.ts): the accounts, the unread count (the Dock's total or one
+  // account's) and the newest search results across all accounts or one. An account is named by address, name or label,
+  // as in dispatch: links.
   const shortcutsAccount = (name: string | undefined) => {
     if (!name) return null
     const account = accountNamed(listAccounts(), String(name))
@@ -95,15 +93,15 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     const q = String(req.query.q ?? '').trim()
     if (!q) return res.status(400).json({ error: t('Say what to search for.') })
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
-    const results = await perAccount('search', account ? [account] : listAccounts(), async (a) => ({ account: a, messages: (await sourceOf(a.id).search('INBOX', await withTaskMail(q), false)).messages }))
-    res.json({ messages: shortcutsFound(results.filter((r) => r.messages), limit) })
+    const results = await perAccount('search', account ? [account] : listAccounts(), async (candidate) => ({ account: candidate, messages: (await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false)).messages }))
+    res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit) })
   })
 
-  // What the app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
-  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
-  // opening pages in the browser behind it, the key mail dragged out to the Finder is fetched with, and whether a
-  // keyring keeps the key secrets are encrypted with, which only Linux can be without, whether mail can go into Spotlight,
-  // whether what is read is offered to Handoff, and the default browser's name (null where it isn't known).
+  // What the app can do beyond a browser: Quick Look; whether it handles mail links ('default' if it does, 'other' if it
+  // could, null if it can't); whether it opens at login (null if it can't); printing, PDFs and draft windows; opening
+  // pages in the browser behind it; the key for mail dragged out to the Finder; whether a keyring protects the secrets'
+  // encryption key (only Linux can lack one); Spotlight indexing; Handoff of the open message; and the default
+  // browser's name (null if unknown).
   const mailApp = async () => (desktop?.mailApp ? ((await desktop.mailApp.isDefault()) ? 'default' : 'other') : null)
   app.get('/api/bug-report', (req, res) => res.json(bugReport()))
 
@@ -126,16 +124,16 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     }),
   )
 
-  // Handoff: what the window in front reads, by its account and Message-ID, offered to the user's other devices with the
-  // page that shows it in the account's webmail (handoff.js); or, reading nothing, nothing. A lookup that comes back after
-  // the next was asked for is left.
+  // Handoff: offers the message the front window is reading (by account and Message-ID) to the user's other devices,
+  // with its webmail page (handoff.ts), or nothing when no message is open. A lookup that finishes after a newer request
+  // started is discarded.
   let handingOff = 0
   app.post('/api/reading', async (req, res) => {
     const turn = ++handingOff
     res.json({})
     if (!desktop?.reading) return
     const { accountId, messageId } = req.body
-    const account = listAccounts().find((a) => a.id === accountId)
+    const account = listAccounts().find((candidate) => candidate.id === accountId)
     if (!account || !messageId) return desktop.reading(null)
     const webpage = await webpageOf(account, messageId)
     if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })
@@ -153,14 +151,14 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     res.json({ login: await desktop.login.on() })
   })
 
-  // Settings → General and ⌘K: look for an update now ('check'), or restart into the one downloaded ('install').
+  // Settings → General and ⌘K: check for an update now ('check'), or restart into the downloaded one ('install').
   app.post('/api/desktop/updates', async (req, res) => {
     if (!desktop?.updates) return res.status(404).json({ error: t('Only the app updates itself.') })
     if (req.body.action === 'install') return res.json({ installing: await desktop.updates.install(), updates: await desktop.updates.state() })
     res.json({ updates: await desktop.updates.check({ manual: true }) })
   })
 
-  // A web page opened in the browser, `behind` Dispatch, without bringing the browser forward, as a feed's item's page can.
+  // Opens a web page in the browser; with `behind`, without bringing the browser forward (used for feed items).
   app.post('/api/open', (req, res) => {
     if (!desktop?.open) return res.status(404).json({ error: t('Only the app opens pages behind it.') })
     const url = String(req.body.url ?? '')

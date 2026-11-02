@@ -17,10 +17,10 @@ import { listKey } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
-/** What the server tells the window, on /api/events, with a draft from a window of its own as the window has drafts. */
+/** An event from /api/events, with `Draft` as the window's own draft type. */
 export type ServerEvent = Event<Draft>
 
-/** What the server tells, done once the window is ready for it: links and replies from the Mac app wait for the accounts. */
+/** Handles server events. Links, replies and commands from the Mac app are queued until accounts, settings and folders have loaded. */
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
@@ -30,19 +30,19 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const { viewRole, search, setSearch, setSearchText, setView } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
-  // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
+  // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   const mailChanged = () => {
     refreshUnread()
-    // New mail may show a group it came through.
+    // New mail may reveal a group it came through.
     askGroupAddressesAgain()
-    // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
+    // Reloads the open conversation, e.g. to pick up a reply now in Sent or a re-saved draft.
     if (reading) setConversationAsked((n) => n + 1)
     if (!search) load('merge')
   }
-  // Back after the stream dropped, as after sleep or the server restarting: what changed meanwhile was told no one.
+  // After the event stream dropped (sleep, server restart) events were missed, so refresh everything.
   const catchUp = useRef(() => {})
   catchUp.current = () => {
     refreshAccounts()
@@ -67,7 +67,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     } else if (event.type === 'command') {
       runCommand(event.id)
     } else if (event.type === 'send') {
-      // Undone, or not sent, it goes back to a window of its own.
+      // If the send is undone or fails, the draft reopens in a window of its own.
       if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
       else send(event.draft, openWindow)
     } else if (event.type === 'drafts') {
@@ -83,8 +83,8 @@ export function useServerEvents(scope: UseServerEventsScope) {
     } else if (event.type === 'mail') {
       mailChanged()
     } else if (event.type === 'open') {
-      // A notification was clicked: its message, found by itself, as a dispatch: link finds one, over its account's inbox
-      // or the split it went to, whatever list shows and in whichever order.
+      // A notification was clicked: find its message by ID (like a dispatch: link does) in its account's inbox or the
+      // split it went to, whatever list is shown and in whatever order.
       setOverlay(null)
       setReading(false)
       const accountId = event.accountId ?? event.id.split(':')[0]
@@ -110,7 +110,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       if (event.id) tasks.showTask(event.id)
       else tasks.showMode('today')
     } else if (event.type === 'event') {
-      // A reminder was clicked: its event, in the calendar.
+      // A reminder was clicked: show its event in the calendar.
       calendar.showEvent(new Date(event.start), event.id)
     } else if (event.type === 'scheduled' || event.type === 'kept') {
       refreshScheduled()

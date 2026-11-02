@@ -24,58 +24,57 @@ import { hideSplash } from '../splash'
 import type { Desktop } from './shared'
 
 /*
- * What the server keeps, as the window shows it: the accounts, their folders and counts, the settings, what waits to be
- * sent, and the toast that says what went wrong. Every part of the screen reads it here (`useData`) instead of being
- * handed it, and asks for it again with the `refresh…` that belongs to it.
+ * Server data as the window shows it: accounts, folders, counts, settings, queued sends and the toast. Read through
+ * `useData`; each kind has its own `refresh…` to refetch it.
  */
 
-/** The unread counts the sidebar shows, as GET /api/unread answers. */
+/** Unread counts for the sidebar, from GET /api/unread. */
 export type Counts = {
-  /** Unread mail in each account. */
+  /** Unread mail per account. */
   unread: Record<string, number>
-  /** Unread feed items, in all feeds (INBOX) and in each, by its ID. */
+  /** Unread feed items: all feeds under INBOX, and each feed by ID. */
   feedUnread: Record<string, number>
   draftCounts: Record<string, number>
-  /** The conversations each account's drafts answer, by the Message-IDs they answer and the host's thread ID: the list marks them. */
+  /** Conversations each account's drafts reply to, by Message-IDs and the host's thread ID, so the list can mark them. */
   draftReplies: Record<string, DraftReply[]>
-  /** Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list. */
+  /** Unread mail per account and split; '' is the inbox's own list. */
   splitUnread: Record<string, Record<string, number>>
-  /** Unread mail in each folder others share, by account and folder path. */
+  /** Unread mail per account and folder path in folders others share. */
   sharedUnread: Record<string, Record<string, number>>
 }
 
 export type Data = Counts & {
-  /** The accounts in the sidebar's order; null until they are listed. */
+  /** Accounts in sidebar order; null until loaded. */
   accounts: Account[] | null
   setAccounts: Dispatch<SetStateAction<Account[] | null>>
-  /** Lists the accounts, and their folders, again. */
+  /** Refetches accounts and their folders. */
   refreshAccounts: () => Promise<void>
   folders: Record<string, Folder[]>
   foldersLoaded: boolean
-  /** Lists every account's folders again, and resolves to them, by account. */
+  /** Refetches every account's folders; resolves to them by account. */
   refreshFolders: () => Promise<Record<string, Folder[]>>
-  /** An account's name as the sidebar says it; '' for none. */
+  /** An account's sidebar name; '' when unknown. */
   nameOf: (id?: string) => string
   roleOf: (accountId: string, path: string) => string | null
   folderLabelOf: (accountId: string, path: string) => string
-  /** Whether a person is one of the accounts. */
+  /** Whether the person is one of the user's accounts. */
   isOwn: (p: Person) => boolean
-  /** The bodies of messages, fetched ahead of the reader and kept. */
+  /** Message bodies, prefetched ahead of the reader and cached. */
   bodies: Bodies
   settings: Settings
   settingsLoaded: boolean
   setSettings: Dispatch<SetStateAction<Settings>>
   saveSettings: (changes: Partial<Settings>) => void
   keymap: Keymap
-  /** A shortcut's first key, for the hints beside what it does. */
+  /** A shortcut's first key, for hints. */
   k: (id: string) => string
   desktop: Desktop
   setDesktop: Dispatch<SetStateAction<Desktop>>
-  /** What each account can send from. */
+  /** Addresses each account can send from. */
   identities: Record<string, Identity[]>
   refreshIdentities: () => void
   refreshUnread: () => void
-  /** Changes an account's unread count in the sidebar at once, by `by`, until the server's count comes. */
+  /** Adjusts an account's unread count by `by` immediately, until the server's count arrives. */
   countUnread: (accountId: string, by: number) => void
   setDraftCounts: Dispatch<SetStateAction<Record<string, number>>>
   setDraftReplies: Dispatch<SetStateAction<Record<string, DraftReply[]>>>
@@ -125,11 +124,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
   const k = (id: string) => keymap[id]?.[0]
-  // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
+  // Accounts in the order the user dragged them into in the sidebar; Tab and the palette follow it too.
   const accountOrder = settings.sidebar?.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  // Every component below renders again in the language set.
+  // Re-renders every component below when the language changes.
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])
 
@@ -165,7 +164,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return listed
   }, [notify])
 
-  // A shared mailbox whose mail Exchange sends only on its behalf, said once, as the first message goes that way.
+  // Notifies once, when the first message goes out, that an Exchange shared mailbox sends only on its behalf.
   const sendingOnBehalf = useRef<Map<string, string | undefined> | null>(null)
   useEffect(() => {
     if (!accounts) return
@@ -181,14 +180,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setAccounts(await call('GET /api/accounts'))
       await refreshFolders()
     } catch (e) {
-      // There will be nothing more to show, so the splash makes way for why.
+      // Nothing else will show, so hide the splash to reveal the error.
       hideSplash()
       notify((e as Error).message)
     }
   }, [notify, refreshFolders])
 
-  // What each account can send from; Gmail's addresses come from the server, and with them the signatures Gmail has,
-  // which may have changed the ones kept here.
+  // Send-from addresses per account. For Gmail they come from the server along with Gmail's signatures, which
+  // replace the ones kept here.
   const hasGoogle = useRef(false)
   hasGoogle.current = Boolean(accounts?.some((a) => a.kind === 'google'))
   const refreshIdentities = useCallback(() => {
@@ -226,7 +225,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [])
 
-  // The count last asked for shows, though an older answer may come after it.
+  // Only the latest request's answer is applied, even if an older one arrives later.
   const unreadAsked = useRef(0)
   const refreshUnread = useCallback(() => {
     const asked = ++unreadAsked.current
@@ -252,9 +251,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
-  // Which accounts there are: a label or color changed leaves the list as it is.
+  // Which accounts exist; a changed label or color leaves this string, and so the effect, unchanged.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
-  // And which mailboxes share folders with them, whose addresses are among those they send from.
+  // And which mailboxes share folders with them; their addresses are among the send-from addresses.
   const sharingIds = Object.values(folders).flatMap((list) => list.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
   useEffect(() => {
     if (accountIds) refreshIdentities()

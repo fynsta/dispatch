@@ -3,8 +3,8 @@ import type { Settings, Sizes } from '../api'
 import { clamp, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES } from './sizes'
 
 /**
- * The room under the toolbar, as the window is sized, and the sizes of the list and panels in it, as kept or being dragged:
- * what fits beside what. Unmeasured, as in tests, everything fits.
+ * Measures the area under the toolbar and works out panel and list sizes (saved or being dragged) and what fits beside
+ * what. Until measured (as in tests), everything fits.
  */
 export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off' | 'right'; settings: Settings; saveSettings: (changes: Partial<Settings>) => void }) {
   // 0 until measured.
@@ -18,16 +18,16 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
     roomWatch.current = new ResizeObserver(([entry]) => setRoom({ width: entry.contentRect.width, height: entry.contentRect.height }))
     roomWatch.current.observe(el)
   }, [])
-  // The sizes kept, and one being dragged, which is kept once let go.
+  // Sizes being dragged; saved to settings on release.
   const [dragged, setDragged] = useState<Sizes>({})
   const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
-  // Where mail opens beside the list, the list's size, as dragged but leaving the reader its least; where they don't both
+  // List size when mail opens beside it: the dragged size, capped to leave the reader its minimum. When both don't
   // fit, mail opens in the list's place.
   const measured = room.width > 0
   const listWidth = clamp(sizeOf('list'), SIZES.list[1], measured ? room.width - READER_BESIDE_LIST : Infinity)
   const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight[1], measured ? room.height - READER_BELOW_LIST : Infinity)
   const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
-  /** What a sash between panels needs: how far it drags, and to show and keep the size it is dragged to. */
+  /** Props for a Sash: drag limits, and callbacks that show the size while dragging and save it on release. */
   const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
     min: SIZES[name][1],
     max: Math.max(SIZES[name][1], Math.min(SIZES[name][2], max)),
@@ -36,18 +36,17 @@ export function useRoom({ pane, settings, saveSettings }: { pane: 'below' | 'off
   })
 
   /**
-   * The room for a panel on the right, the person panel or the day: whether one fits beside the conversation, and the
-   * list where it is on the conversation's left; in People, the panel gives way where the list would have less than
-   * 312 px left.
+   * Room for a right-hand panel (person panel or day): whether it fits beside the conversation (and the list, when that
+   * is on its left). In People the panel gives way once the list would have less than 312 px.
    */
   function panels({ besideList, inContacts, dayShown }: { besideList: boolean; inContacts: boolean; dayShown: boolean }) {
     const panelRoom = room.width - (besideList && pane === 'right' ? listWidth : 0)
     const panelFits = (width: number) => panelRoom - width >= READER_WIDTH
     return {
-      // A panel drags no wider than leaves the conversation its least (in People, the list), so it never gives way under the pointer.
+      // Widest a panel can be dragged while leaving the conversation (in People, the list) its minimum, so it never hides under the pointer.
       panelMax: measured ? (inContacts ? room.width - 312 : panelRoom - READER_WIDTH) : undefined,
       roomForPerson: () => !measured || panelFits(sizeOf('person')),
-      // Where the conversation would get too narrow beside the person panel or the day, they show over it instead.
+      // When the conversation would get too narrow, the person panel or day overlays it instead.
       cramped: !panelFits(dayShown ? sizeOf('day') : sizeOf('person')),
       squeezed: room.width - sizeOf('person') < 312,
     }

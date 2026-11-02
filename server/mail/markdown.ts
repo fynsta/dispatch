@@ -1,19 +1,19 @@
 /*
- * Markdown as HTML, as mail goes out with it: **bold**, *italic*, ~~struck~~, `code`, [links](https://…), lists, > quotes,
- * # headings and ![images](cid:…). One line of it is one line of the message: a single line break stays one, as in any mail.
- * It needs nothing but itself, so the composer's editor reads Markdown with the same rules (ui/src/compose/rich.ts).
+ * Markdown to HTML for outgoing mail: **bold**, *italic*, ~~struck~~, `code`, [links](https://…), lists, > quotes,
+ * # headings and ![images](cid:…). Line breaks are preserved: a single newline is a line break, as in plain mail.
+ * Self-contained so the composer's editor can parse Markdown with the same rules (ui/src/compose/rich.ts).
  */
-/** Text as HTML that shows it as written, in an element or a quoted attribute; XML reads it the same. */
+/** Escapes text for use in an HTML element or quoted attribute (also valid in XML). */
 export const escapeHtml = (text: unknown): string => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
 const QUOTED = /^ {0,3}>/
 const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/
-// Headings a little larger than the text, rather than the browser's posters.
+// Headings only slightly larger than body text, unlike the browser defaults.
 const HEADING_STYLE: Record<number, string> = { 1: 'font-size:1.4em', 2: 'font-size:1.2em', 3: 'font-size:1.05em' }
 
-/** A link's address, if it is one to follow: one without a scheme is taken for the web, and any but these are refused. */
+/** A link target: http(s), mailto and cid pass; no scheme means web (or mailto for a bare address); other schemes return null. */
 function address(url: string): string | null {
   if (/^(?:https?|mailto|cid):/i.test(url)) return url
   if (/^[a-z][\w+.-]*:/i.test(url)) return null
@@ -21,15 +21,15 @@ function address(url: string): string | null {
 }
 
 /**
- * A bare web address, as a source for a RegExp: it ends before punctuation and a closing parenthesis that opens nothing in
- * it, as in (see https://example.com), but keeps the parentheses of one that has them, as Wikipedia's.
+ * RegExp source for a bare URL. It stops before trailing punctuation and before a closing parenthesis that has no opener
+ * inside the URL, as in "(see https://example.com)", but keeps balanced parentheses (Wikipedia URLs).
  */
 export const BARE_ADDRESS = String.raw`https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])*(?:\([^\s<>"()]*\)|[^\s<>".,;:!?()\]'])`
 
-// Code, escaped characters, images, links and bare web addresses, which emphasis is never looked for inside.
+// Code spans, escapes, images, links and bare URLs: emphasis markers are never parsed inside these.
 const TOKENS = new RegExp(String.raw`(\x60+)([^\x60]|[^\x60][\s\S]*?[^\x60])\1(?!\x60)|\\([\\\x60*_[\]()#+\-.!>~])|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?\s*\)|\[((?:[^\]\\]|\\.)+)\]\(\s*<?([^\s)>]+)>?\s*\)|(${BARE_ADDRESS})`, 'g')
 
-/** One line's or paragraph's worth of Markdown as HTML. */
+/** Inline Markdown (one line or paragraph) to HTML. */
 export function inline(text: string, inLink = false): string {
   const kept: string[] = []
   const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`
@@ -40,7 +40,7 @@ export function inline(text: string, inLink = false): string {
       const url = address(src)
       return url ? keep(`<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="max-width:100%">`) : keep(escapeHtml(whole))
     }
-    // A link's words are no link of their own, which would nest one <a> in another.
+    // No links inside link text: that would nest <a> elements.
     if (inLink && (label !== undefined || bare)) return keep(escapeHtml(whole))
     if (label !== undefined) {
       const url = address(href)
@@ -57,13 +57,13 @@ export function inline(text: string, inLink = false): string {
     .replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)])
 }
 
-/** Lines of Markdown as blocks of HTML. A single line break stays one, as in any mail. */
+/** Block-level Markdown lines to HTML. A single line break stays a line break. */
 function blocks(lines: string[]): string {
   const html: string[] = []
   let i = 0
   while (i < lines.length) {
     if (!lines[i].trim()) {
-      // Blank lines between blocks: one is the space between them, each more a line of its own, as the editor shows them.
+      // Between blocks one blank line is just the separator; each extra blank line becomes a <br>, as in the editor.
       let end = i
       while (end < lines.length && !lines[end].trim()) end++
       if (html.length && end - i > 1 && end < lines.length) html.push('<br>'.repeat(end - i - 1))
@@ -82,19 +82,19 @@ function blocks(lines: string[]): string {
       while (i < lines.length) {
         const item = lines[i].match(LIST_ITEM)
         if (item && item[1].length <= indent.length && /\d/.test(item[2]) === ordered) items.push([lines[i++].slice(item[0].length)])
-        // A line indented under an item belongs to it; any other line ends the list, as Enter in an empty item does.
+        // A line indented under an item continues it; any other line ends the list (like Enter in an empty item).
         else if (lines[i].trim() && lines[i].startsWith(`${indent} `) && !(item && item[1].length <= indent.length)) (items.at(-1) as string[]).push(lines[i++].slice(indent.length).replace(/^ {1,4}/, ''))
         else break
       }
       const start = ordered && parseInt(marker) !== 1 ? ` start="${parseInt(marker)}"` : ''
       const tag = ordered ? 'ol' : 'ul'
-      // An item's first lines are its text, not a paragraph of their own.
+      // Unwrap the item's leading paragraph so its text isn't wrapped in <p>.
       const item = (lines: string[]) => blocks(lines).replace(/^<p>([\s\S]*?)<\/p>(?=\n<|$)/, '$1')
       html.push(`<${tag}${start}>${items.map((lines) => `<li>${item(lines)}</li>`).join('')}</${tag}>`)
     } else {
       const paragraph: string[] = []
       while (i < lines.length && lines[i].trim() && !QUOTED.test(lines[i]) && !HEADING.test(lines[i]) && !(paragraph.length && LIST_ITEM.test(lines[i]))) paragraph.push(lines[i++])
-      // Spaces that indent a line stay, which HTML would otherwise take out.
+      // Leading indentation becomes &nbsp; because HTML would collapse it.
       html.push(`<p>${paragraph.map((line) => inline(line).replace(/^[ \t]+/, (space) => space.replace(/\t/g, '    ').replace(/ /g, '&nbsp;'))).join('<br>\n')}</p>`)
     }
   }

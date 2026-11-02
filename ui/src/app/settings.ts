@@ -5,14 +5,14 @@ import { system } from '../platform'
 import type { AccountChanges } from '../settings/AccountSettings'
 import type { Desktop } from './shared'
 
-/** What happens when Dispatch asked to become the mail app and isn't yet: the system asks, or has the user pick it. */
+/** Notice shown when asking to become the default mail app didn't finish: the system prompts, or the user must pick Dispatch. */
 const NOT_YET = {
   mac: phrase('macOS asks whether mail links should open in Dispatch'),
   windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
   linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
 }
 
-/** What Settings does with this Mac and the accounts: opening at login, updating, the mail app, signatures, identities. */
+/** Settings actions: open at login, updates, default mail app, signatures, identities, account changes. */
 export function settingsActions(scope: SettingsActionsScope) {
   const {
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts
@@ -26,7 +26,7 @@ export function settingsActions(scope: SettingsActionsScope) {
     }
   }
 
-  /** Settings → General and ⌘K: look for an update, or restart into the one downloaded. What comes of it arrives as an 'update' event. */
+  /** Checks for an update, or restarts into the downloaded one (Settings → General, ⌘K). Progress arrives as an 'update' event. */
   async function updateDispatch(action: 'check' | 'install') {
     try {
       const { updates } = await call('POST /api/desktop/updates', { action })
@@ -56,14 +56,14 @@ export function settingsActions(scope: SettingsActionsScope) {
       .catch((e) => notify(e.message))
   }
 
-  /** Saves an account's settings: what changed of the account, shown at once, and its signature. */
+  /** Saves an account's changes (applied to the UI at once) and its signature. */
   async function saveAccount(id: string, { account, signature }: AccountChanges) {
     if (signature !== undefined) saveWriting({ signatures: { ...settings.signatures, [id]: signature } })
     if (!Object.keys(account).length) return
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
     try {
       await call('PATCH /api/accounts/:id', { id }, account)
-      // The name mail goes with is the account's own identity's.
+      // The account's own identity carries its sender name.
       if (account.name !== undefined) refreshIdentities()
     } catch (e) {
       notify((e as Error).message)

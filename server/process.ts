@@ -1,6 +1,6 @@
-// The server in a process of its own beside the app's main process, so that what keeps it busy, a sync or a large
-// search, never holds up the windows and menus (desktop/server.ts starts it). It is told how to start, startServer's
-// options as remote.js carries them, and answers with what the app calls of the server.
+// Runs the server in its own process beside the app's main process, so heavy work (sync, large searches) never blocks
+// the windows and menus (desktop/server.ts starts it). It receives startServer's options as carried by remote.ts and
+// replies with the server's callable surface for the app.
 import { described, line, rebuilt } from './remote.ts'
 import { sealer } from './sealing.ts'
 

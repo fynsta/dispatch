@@ -1,26 +1,26 @@
 import { htmlToText } from '../mail/format.ts'
 
 /*
- * Write with AI, ⌘J in the composer: a new message or a reply from a line of instruction, or the draft, or the part of it
- * selected, rewritten as the instruction says; or, with `tidy`, what was just dictated (the selection), tidied up. What goes
- * to the model: the instruction, the draft's recipients and subject, what is written (without the signature, which the UI
- * leaves out) and, for a reply or forward, the quoted original as text.
+ * Write with AI (⌘J in the composer): writes a new message or reply from an instruction, rewrites the draft or its
+ * selection as instructed, or, with `tidy`, cleans up dictated text (the selection). The model gets the instruction, the
+ * recipients and subject, the draft text (without the signature, which the UI leaves out) and, for a reply or forward, the
+ * quoted original as text.
  */
 
-// A long conversation's quote is cut here, keeping its top, where the newest messages are.
+// A long conversation's quote is cut at this many characters, keeping the top where the newest messages are.
 const QUOTE_LIMIT = 60_000
 
 /**
- * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject, tidy, names } from `me`:
- * `quote` is the HTML of what a reply or, without `replying`, a forward quotes, or `original` its text where it is plain.
+ * Prompt for `draft` (instruction, text, selected, quote, replying, to, cc, subject, tidy, names) from `me`. `quote` is the
+ * HTML quoted by a reply, or by a forward when `replying` is false; `original` is the same as plain text.
  */
 export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<import('../api/ai.js').WriteRequest>, me: { name?: string; email: string }, style = '') {
-  const said = instruction.trim()
-  // Plain-text mail is quoted in the draft's own text, each line after a >, which the UI gives apart as `original`.
+  const request = instruction.trim()
+  // A plain-text original is quoted in the draft with a leading > per line; the UI sends it separately as `original`.
   const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()
   const original = mail && `<mail>\n${mail.length > QUOTE_LIMIT ? `${mail.slice(0, QUOTE_LIMIT)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
   const heading = [to && `To: ${to}`, cc && `Cc: ${cc}`, subject && `Subject: ${subject}`].filter(Boolean).join('\n')
-  const ask = said ? `<instruction>\n${said}\n</instruction>` : ''
+  const ask = request ? `<instruction>\n${request}\n</instruction>` : ''
 
   let task
   if (tidy && selected.trim())
@@ -33,25 +33,25 @@ export function writing({ instruction = '', text = '', selected = '', quote = ''
     ].filter(Boolean)
   else if (selected.trim())
     task = [
-      `Rewrite only the part of the draft in <selection>, ${said ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}.`,
+      `Rewrite only the part of the draft in <selection>, ${request ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}.`,
       'Answer with its replacement alone, so that it fits into the draft where it stands.',
       `<draft>\n${text}\n</draft>`,
       `<selection>\n${selected}\n</selection>`,
     ]
   else if (text.trim())
     task = [
-      `Rewrite the draft in <draft>, ${said ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}, and answer with the whole of it.`,
+      `Rewrite the draft in <draft>, ${request ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}, and answer with the whole of it.`,
       `<draft>\n${text}\n</draft>`,
     ]
   else if (original && !replying)
-    task = [said ? 'Write the message that goes with the forwarded mail in <mail>, as the instruction says.' : 'Write a short message that goes with the forwarded mail in <mail>.']
+    task = [request ? 'Write the message that goes with the forwarded mail in <mail>, as the instruction says.' : 'Write a short message that goes with the forwarded mail in <mail>.']
   else if (original)
     task = [
-      said
+      request
         ? 'Write the reply to the last message in <mail> that the instruction asks for.'
         : 'Write a reply to the last message in <mail>. Where it asks for a decision only the user can make, don’t make it: leave a short question or the choice for them.',
     ]
-  else task = [said ? 'Write the message the instruction asks for.' : 'Write a short message that fits the recipients and subject.']
+  else task = [request ? 'Write the message the instruction asks for.' : 'Write a short message that fits the recipients and subject.']
 
   const prompt = [heading, original, ...task, ask].filter(Boolean).join('\n\n')
   const system = [
